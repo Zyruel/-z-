@@ -12,6 +12,13 @@
 #                                        [--avvii 30] [--senza-finale] [--forza] [--exe <file.exe>]
 #   python -I -X utf8 prove/stabilita.py --breve        la prova dello script: 12 giri, un episodio ogni 4,
 #                                                       un campione ogni 20 s, 3 avvii (circa 5 minuti)
+#   --solo <operazione> [--campione-giri 25] [--attesa 5]   ogni giro fa quella sola operazione (finestra = apri e chiudi
+#       senza toccarla, molti, entra, ricarica, filtro, vai-a, tasti, anteprima, misura, riduci; sulla principale
+#       ricarica-principale, anteprima-principale, scheda, misura-principale, f12; ferma = niente, per --attesa secondi
+#       a giro): per sapere quale operazione fa crescere la memoria (prompt 159). Con --solo gli episodi e il finale sono spenti,
+#       a meno che si chiedano (--episodio N).
+#   --opzioni "--principale --gpu=warp"   argomenti in più per la principale (un'opzione "--" la fa partire come processo a sé:
+#       --principale le dà il ruolo di principale, che riceve le cartelle)
 #   Un file build\stabilita\STOP (anche vuoto) ferma il ciclo dopo il giro in corso: segue il finale.
 # Scrive in build\stabilita\<data-ora>\: eventi.txt (tutto ciò che succede), campioni.csv (le misure) e
 # resoconto.md (riscritto a ogni campione e alla fine). Il resoconto da tenere si riassume poi in
@@ -47,6 +54,7 @@ CRASH = os.path.join(ROOT, "build", "z-f-crash.txt")   # main() lo rimette accan
 MEMORIA = os.path.join(QUI, "memoria.ps1")
 N_FILE, N_MOLTI = 200, 5000
 SOGLIA, GIRO_BASE, GIRI_VALUTA = 0.10, 10, 100   # Deciso con Zyruel (18/12/2026): oltre il 10% dal giro 10 al 100
+GIRO_PENDENZA = 50   # dal quale si calcola la pendenza (solo informazione, nessun verdetto: resoconto)
 VK = dict(INVIO=0x0D, ESC=0x1B, FINE=0x23, CASA=0x24, SINISTRA=0x25, SU=0x26, GIU=0x28, PAGGIU=0x22, F4=0x73, F5=0x74, F12=0x7B, P=0x50)
 MK_MBUTTON = 0x10
 K.OpenProcess.restype = ctypes.c_void_p
@@ -99,6 +107,10 @@ class S:   # lo stato della sessione
     registro_pos = 0
     crash_prima = None
     pausa_s = 0.0
+    solo = ""           # --solo: l'unica operazione del giro (OP_FINESTRA, OP_PRINCIPALE, "finestra", "molti", "ferma")
+    ogni_giri = 0       # --campione-giri: un campione ogni N giri, oltre ai giri 10 e 100 e ai multipli di 100
+    attesa = 5.0        # --attesa: i secondi di un giro "ferma"
+    opzioni = []        # --opzioni "--principale --gpu=warp": argomenti in più alla riga di comando della principale
 
 
 def ora():
@@ -382,7 +394,7 @@ def controlla_crash():
 def avvia_principale(cartella):
     p = Prova(S.exe)
     p.inizio_registro = os.path.getsize(p.registro) if os.path.exists(p.registro) else 0
-    h = p.avvia(cartella, principale=True)
+    h = p.avvia(cartella, principale=True, altri=S.opzioni)
     S.pids.add(p.pid)
     S.p, S.main_h = p, h
     return p, h
@@ -454,17 +466,17 @@ def giro():
         ev("la principale non risponde da 30 s", True)
         riparti("bloccata")
         p, m = S.p, S.main_h
+    if S.solo:
+        giro_solo(p, m, g)
+        leggi_registro()
+        return
     x = finestra_nuova(p, CARTELLA)
     if x:
         azioni_finestra(p, x, g)
         chiudi_finestra(p, x)
-    if g % 6 == 0:   # la cartella con 5000 file, in una finestra sua: senza doppi clic, che su un file lo aprirebbero.
+    if g % 6 == 0:   # la cartella con 5000 file.
         # Le cadenze (2, 3, 5, 6, 10) dividono 90: il giro 10 e il giro 100, tra cui si misura la crescita, sono nella stessa fase
-        x = finestra_nuova(p, os.path.join(CARTELLA, "molti"))
-        if x:
-            time.sleep(1.5)
-            rotella(x, -8); rotella(x, 8); tasto(x, VK["FINE"]); tasto(x, VK["CASA"]); time.sleep(0.3)
-            chiudi_finestra(p, x)
+        op_molti(p, g)
     azioni_principale(p, m, g)
     leggi_registro()
 
@@ -493,23 +505,109 @@ def chiudi_finestra(p, x):
     time.sleep(0.3)
 
 
+# Le operazioni, una per una: il giro intero le fa tutte insieme, `--solo <nome>` ne ripete una sola (prompt 159: 0,3 MB per
+# giro di memoria privata nella notte del 149, e non si sapeva quale operazione la facesse crescere). Il codice è uno solo.
+def op_entra(x, g):
+    doppio(x, *riga_lista(x, g % 2)); time.sleep(0.6)   # entra in a-sotto o b-altra
+    tasto(x, VK["SINISTRA"], alt=True); time.sleep(0.4)  # indietro
+
+
+def op_ricarica(x, g):
+    tasto(x, VK["F5"]); time.sleep(0.4)
+
+
+def op_filtro(x, g):
+    testo(x, "file-0"); time.sleep(0.3); tasto(x, VK["ESC"]); time.sleep(0.2)
+
+
+def op_vai_a(x, g):
+    tasto(x, VK["F4"]); time.sleep(0.2); testo(x, ("sotto", "altra", "Temp")[g % 3]); time.sleep(0.4); tasto(x, VK["ESC"]); time.sleep(0.2)
+
+
+def op_tasti(x, g):
+    clic(x, *riga_lista(x, 8)); time.sleep(0.3)
+    tasto(x, VK["GIU"], ripeti=5); tasto(x, VK["PAGGIU"], ripeti=2); tasto(x, VK["FINE"]); tasto(x, VK["CASA"]); time.sleep(0.2)
+    rotella(x, -3); rotella(x, 3); rotella(x, 1, ctrl=True); time.sleep(0.2)
+
+
+def op_anteprima(x, g):
+    tasto(x, VK["P"], alt=True); time.sleep(0.3); tasto(x, VK["P"], alt=True); time.sleep(0.3)
+
+
+def op_misura(x, g):
+    misura_finestra(x, 900, 600); time.sleep(0.3); misura_finestra(x, 1100, 720); time.sleep(0.3)
+
+
+def op_riduci(x, g):
+    U.ShowWindow(x, 7); time.sleep(0.4); U.ShowWindow(x, 4); time.sleep(0.4)   # SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE
+
+
+def op_scheda(m, g):
+    if S.schede_ok:
+        clic(m, 491, 19); time.sleep(0.7); medio(m, 580, 19); time.sleep(0.5)
+
+
+def op_misura_principale(m, g):
+    misura_finestra(m, 1000, 680); time.sleep(0.3)
+    U.ShowWindow(m, 7); time.sleep(0.5); U.ShowWindow(m, 4); time.sleep(0.5)
+
+
+def op_f12(m, g):
+    tasto(m, VK["F12"]); time.sleep(0.4); tasto(m, VK["F12"]); time.sleep(0.2)
+
+
+def op_molti(p, g):
+    """La cartella con 5000 file, in una finestra sua: senza doppi clic, che su un file lo aprirebbero"""
+    x = finestra_nuova(p, os.path.join(CARTELLA, "molti"))
+    if x:
+        time.sleep(1.5)
+        rotella(x, -8); rotella(x, 8); tasto(x, VK["FINE"]); tasto(x, VK["CASA"]); time.sleep(0.3)
+        chiudi_finestra(p, x)
+
+
+OP_FINESTRA = (("entra", op_entra), ("ricarica", op_ricarica), ("filtro", op_filtro), ("vai-a", op_vai_a), ("tasti", op_tasti),
+               ("anteprima", op_anteprima), ("misura", op_misura), ("riduci", op_riduci))   # l'ordine del giro intero
+OP_PRINCIPALE = {"ricarica-principale": op_ricarica, "anteprima-principale": op_anteprima, "scheda": op_scheda,
+                 "misura-principale": op_misura_principale, "f12": op_f12}
+MUOVONO = ("misura", "riduci", "misura-principale")   # muovono o riducono finestre: se qualcuno usa il PC si aspetta prima
+SOLO = ("finestra", "molti", "ferma") + tuple(n for n, _ in OP_FINESTRA) + tuple(OP_PRINCIPALE)
+
+
+def giro_solo(p, m, g):
+    """Il giro di `--solo`: una sola operazione, sempre la stessa. "finestra" apre e chiude una finestra senza toccarla,
+    "ferma" non fa niente per `--attesa` secondi (per sapere se conta il tempo o i giri)"""
+    nome = S.solo
+    if nome == "ferma":
+        time.sleep(S.attesa)
+    elif nome == "molti":
+        op_molti(p, g)
+    elif nome in MUOVONO and not aspetta_pc_libero():
+        return
+    elif nome in OP_PRINCIPALE:
+        OP_PRINCIPALE[nome](m, g)
+    else:
+        x = finestra_nuova(p, CARTELLA)
+        if x:
+            try:   # una finestra che resta aperta falserebbe proprio la memoria che si misura
+                for n, f in OP_FINESTRA:
+                    if n == nome:
+                        f(x, g)
+            finally:
+                chiudi_finestra(p, x)
+
+
 def azioni_finestra(p, x, g):
     """Sulla finestra nuova, aperta sulla radice (le prime due righe sono cartelle): entra e torna, ricarica, filtro,
     Vai a, anteprima, tasti, misura, riduci e ripristina"""
+    libero = None   # una sola attesa per misura e riduci
     try:
-        doppio(x, *riga_lista(x, g % 2)); time.sleep(0.6)   # entra in a-sotto o b-altra
-        tasto(x, VK["SINISTRA"], alt=True); time.sleep(0.4)  # indietro
-        tasto(x, VK["F5"]); time.sleep(0.4)
-        testo(x, "file-0"); time.sleep(0.3); tasto(x, VK["ESC"]); time.sleep(0.2)
-        tasto(x, VK["F4"]); time.sleep(0.2); testo(x, ("sotto", "altra", "Temp")[g % 3]); time.sleep(0.4); tasto(x, VK["ESC"]); time.sleep(0.2)
-        clic(x, *riga_lista(x, 8)); time.sleep(0.3)
-        tasto(x, VK["GIU"], ripeti=5); tasto(x, VK["PAGGIU"], ripeti=2); tasto(x, VK["FINE"]); tasto(x, VK["CASA"]); time.sleep(0.2)
-        rotella(x, -3); rotella(x, 3); rotella(x, 1, ctrl=True); time.sleep(0.2)
-        tasto(x, VK["P"], alt=True); time.sleep(0.3); tasto(x, VK["P"], alt=True); time.sleep(0.3)
-        if not aspetta_pc_libero():   # da qui in poi si muovono e si riducono finestre: se qualcuno è tornato si aspetta
-            return
-        misura_finestra(x, 900, 600); time.sleep(0.3); misura_finestra(x, 1100, 720); time.sleep(0.3)
-        U.ShowWindow(x, 7); time.sleep(0.4); U.ShowWindow(x, 4); time.sleep(0.4)   # SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE
+        for n, f in OP_FINESTRA:
+            if n in MUOVONO:
+                if libero is None:
+                    libero = aspetta_pc_libero()
+                if not libero:
+                    continue
+            f(x, g)
     except Exception as e:
         ev("azioni sulla finestra nuova: %r" % (e,), True)
 
@@ -518,16 +616,15 @@ def azioni_principale(p, m, g):
     """Sulla principale, che resta sulla radice, a rotazione: ricarica, scheda, anteprima, ridimensiona e riduci, F12"""
     try:
         if g % 2 == 0:
-            tasto(m, VK["F5"]); time.sleep(0.3)
-        if g % 3 == 0 and S.schede_ok:
-            clic(m, 491, 19); time.sleep(0.7); medio(m, 580, 19); time.sleep(0.5)
+            op_ricarica(m, g)
+        if g % 3 == 0:
+            op_scheda(m, g)
         if g % 5 == 0:
-            tasto(m, VK["P"], alt=True); time.sleep(0.3); tasto(m, VK["P"], alt=True); time.sleep(0.3)
+            op_anteprima(m, g)
         if g % 6 == 0 and aspetta_pc_libero():
-            misura_finestra(m, 1000, 680); time.sleep(0.3)
-            U.ShowWindow(m, 7); time.sleep(0.5); U.ShowWindow(m, 4); time.sleep(0.5)
+            op_misura_principale(m, g)
         if g % 10 == 0:
-            tasto(m, VK["F12"]); time.sleep(0.4); tasto(m, VK["F12"]); time.sleep(0.2)
+            op_f12(m, g)
     except Exception as e:
         ev("azioni sulla principale: %r" % (e,), True)
 
@@ -716,6 +813,22 @@ def finale(n_avvii):
 
 
 # --- il resoconto ---
+def pendenza(campioni, chiave):
+    """Retta ai minimi quadrati di una misura sul giro: (per giro, all'ora, numero di campioni); None con meno di 4 campioni o
+    giri tutti uguali"""
+    if len(campioni) < 4 or campioni[-1]["giro"] == campioni[0]["giro"]:
+        return None
+    n = len(campioni)
+    mx, my = sum(x["giro"] for x in campioni) / n, sum(x[chiave] for x in campioni) / n
+    sxx = sum((x["giro"] - mx) ** 2 for x in campioni)
+    if not sxx:
+        return None
+    a = sum((x["giro"] - mx) * (x[chiave] - my) for x in campioni) / sxx
+    dt = campioni[-1]["t_s"] - campioni[0]["t_s"]
+    giri = campioni[-1]["giro"] - campioni[0]["giro"]
+    return a, (a * giri / dt * 3600 if dt > 0 else 0.0), n
+
+
 def scrivi_resoconto(finito=False):
     righe = []
     durata = time.time() - S.inizio
@@ -732,6 +845,8 @@ def scrivi_resoconto(finito=False):
     righe.append("- **Durata:** %s%s, **giri:** %d, in pausa perché qualcuno usava il PC: %.0f s, riavvii della principale: %d" % (
         datetime.timedelta(seconds=int(durata)), "" if finito else " (in corso)", S.giro, S.pausa_s, S.riavvii))
     righe.append("- **Schede** col + e il clic centrale: %s" % ("sì" if S.schede_ok else "no (verifica non riuscita)"))
+    if S.solo or S.opzioni:
+        righe.append("- **Operazione sola:** %s%s; opzioni della principale: %s" % (S.solo or "no (giro intero)", " (%.0f s a giro)" % S.attesa if S.solo == "ferma" else "", " ".join(S.opzioni) or "—"))
     righe.append("")
     righe.append("## Crescite (a finestre chiuse, dal giro %d al giro %d o all'ultimo campione)" % (GIRO_BASE, GIRI_VALUTA))
     righe.append("")
@@ -761,6 +876,14 @@ def scrivi_resoconto(finito=False):
         righe.append("| %s | %.1f | %.1f | %.1f | %.1f | %+.1f (%+.1f%%) | %s | %s |" % (nome, b, min(v), max(v), u, netta, perc, verdetto, ultimo_v))
     righe.append("")
     righe.append("Campioni: %d (ogni %d s o a un giro scelto), CSV in `campioni.csv`." % (len(S.campioni), S.intervallo))
+    righe.append("")
+    # La soglia +10% tra giro 10 e giro 100 non vede una crescita lenta e continua (la notte del 20/12/2026: 0,30 MB per
+    # giro, il giro 10 cadeva su un picco): la pendenza della retta sui campioni dal giro 50 è solo un'informazione
+    for chiave, nome, unita in (("privata", "memoria privata", "MB"), ("handle", "handle", "handle")):
+        p = pendenza([x for x in S.campioni if x["giro"] >= GIRO_PENDENZA], chiave)
+        if p is not None:
+            righe.append("- Pendenza della %s dal giro %d: **%+.3f %s per giro**, %+.1f %s all'ora (retta sui campioni a finestre chiuse, con i picchi degli episodi se ce ne sono; %d campioni; senza verdetto)" % (
+                nome, GIRO_PENDENZA, p[0], unita, p[1], unita, p[2]))
     righe.append("")
     righe.append("## Tempi")
     righe.append("")
@@ -840,6 +963,13 @@ def main():
     senza_finale = "--senza-finale" in args
     if senza_finale:
         args.remove("--senza-finale")
+    if "--solo" in args:   # prima di --episodio: con --solo niente episodi e niente finale, a meno che li si chieda
+        i = args.index("--solo")
+        S.solo = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+        if S.solo not in SOLO:
+            sys.exit("--solo vuole una di queste: %s" % ", ".join(SOLO))
+        senza_finale = True
     exe = None
     if "--exe" in args:
         i = args.index("--exe")
@@ -847,8 +977,11 @@ def main():
         del args[i:i + 2]
     ore = parametro(args, "--ore", 0.0 if breve else 8.0)
     giri_max = int(parametro(args, "--giri", 12 if breve else 0))
-    episodio_ogni = int(parametro(args, "--episodio", 4 if breve else 25))
+    episodio_ogni = int(parametro(args, "--episodio", 0 if S.solo else 4 if breve else 25))
     S.intervallo = int(parametro(args, "--campione", 20 if breve else 300))
+    S.ogni_giri = int(parametro(args, "--campione-giri", 0))
+    S.attesa = parametro(args, "--attesa", 5.0)
+    S.opzioni = parametro(args, "--opzioni", "", str).split()
     n_avvii = int(parametro(args, "--avvii", 3 if breve else 30))
     if args:
         sys.exit(__doc__ or "argomenti non riconosciuti: %s" % args)
@@ -911,9 +1044,10 @@ def main():
                 if episodio_ogni and S.giro % episodio_ogni == 0:
                     episodio(tipi[(S.giro // episodio_ogni - 1) % 3])
                 controlla_crash()
-                if S.giro in (GIRO_BASE, GIRI_VALUTA) or S.giro % 100 == 0 or time.time() - ultimo_campione >= S.intervallo:
+                a_giro = S.giro in (GIRO_BASE, GIRI_VALUTA) or S.giro % 100 == 0 or (S.ogni_giri and S.giro % S.ogni_giri == 0)
+                if a_giro or time.time() - ultimo_campione >= S.intervallo:
                     S.contesto = "giro %d" % S.giro
-                    campiona("giro %d" % S.giro if S.giro in (GIRO_BASE, GIRI_VALUTA) or S.giro % 100 == 0 else "tempo")
+                    campiona("giro %d" % S.giro if a_giro else "tempo")
                     ultimo_campione = time.time()
                 errori_di_fila = 0
             except Ferma:

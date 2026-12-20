@@ -147,19 +147,46 @@ static void panesWatchStop() {
     }
 }
 
+// Le cartelle lette di un riquadro: quella della scheda attiva e quelle delle altre schede. Sono puntatori
+// nudi (si scambiano con le schede, tabSwap): nessun distruttore le libera, e senza questa ogni finestra
+// chiusa lasciava le sue, circa 115 KB con 200 voci
+static void tabListsFree(PaneState& st) {
+    delete st.cur;
+    st.cur = nullptr;
+    for (TabState& ts : st.tabs) {
+        delete ts.cur;
+        ts.cur = nullptr;
+    }
+}
+
+// Ciò che un'anteprima ha preso con new e nessun distruttore libera: la richiesta in attesa, il contenuto
+// mostrato (con la cartella che non è passata alla lista) e la cartella mostrata
+static void pvFree(Preview& v) {
+    delete v.pending;
+    v.pending = nullptr;
+    delete v.res;
+    v.res = nullptr;
+    delete v.pane.cur;
+    v.pane.cur = nullptr;
+}
+
 // La finestra chiude (winStateFree, prima del device): i riquadri non attivi lasciano texture, riga
-// del percorso e anteprima, come quello attivo fa con stateDelete
+// del percorso e anteprima, come quello attivo fa con stateDelete; di tutti, le cartelle lette
 static void panesFree() {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         if (k == A.pane) continue;
         Pane& p = A.panes[(size_t)k];
         safeRelease(p.prevSrv);
         safeRelease(p.prevTex);
+        tabListsFree(p.st);
+        if (p.pv) pvFree(*p.pv);
         delete p.cb;
         delete p.pv;
         p.cb = nullptr;
         p.pv = nullptr;
     }
+    tabListsFree(A); // il riquadro attivo vive nei campi di App e dell'anteprima (t_pv)
+    pvFree(PV);
 }
 
 // Device nuovo (WARP → GPU, GPU persa e ricreata): anche le anteprime dei riquadri non attivi rifanno
@@ -596,8 +623,7 @@ static bool paneClose(uint32_t id) {
         }
         thPaneClosed(id); // i suoi client di miniature (lista e anteprima) con le richieste non partite
         Pane& p = A.panes[(size_t)k];
-        delete p.st.cur;
-        for (TabState& ts : p.st.tabs) delete ts.cur;
+        tabListsFree(p.st);
         safeRelease(p.prevSrv);
         safeRelease(p.prevTex);
         delete p.cb;

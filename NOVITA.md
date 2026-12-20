@@ -77,6 +77,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Una finestra chiusa libera la sua cartella:** ogni finestra chiusa (con più finestre nello stesso processo)
+  lasciava in memoria la cartella letta e quella mostrata nell'anteprima, circa 115 KB con 200 voci; in una sessione
+  lunga con tante finestre aperte e chiuse la memoria cresceva senza fermarsi (0,15 MB per ogni finestra).
 - **Un clic su una voce selezionata resta sulla voce se la cartella cambia a tasto premuto:** premendo su
   una voce già selezionata e rilasciando dopo che un file è arrivato da fuori (un download, un programma che
   scrive), il cursore andava sulla voce che aveva preso il suo posto nella lista; ora va su quella premuta,

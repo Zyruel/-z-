@@ -69,23 +69,30 @@ trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
 I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
 lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
 
-- [ ] **La memoria privata della finestra principale cresce di 0,30 MB per giro e non si ferma** (notte del prompt 149,
-  20/12/2026: 3218 giri in 8 h 2 min con `prove\stabilita.py`, build a `bd11cdc`; resoconto in
-  `build\stabilita\20261220-0459`, fuori dal repository). Dal giro 100 al 3200 la privata passa da 162 a 1081 MB
-  (1108 all'ultimo campione; retta sui campioni senza i picchi della GPU persa: 0,301 MB per giro, 121 MB all'ora) e il
-  working set la segue: non si assesta, quindi non è una cache che si riempie. La soglia decisa il 18/12 (+10% dal giro
-  10 al 100) **non la vede**: il giro 10 cade su un picco (196 MB), il giro 100 è a 162 (−17,5%). Handle, GDI (65), USER
-  (44–47) e thread (39) restano fermi: deduzione, è memoria di dati o di texture, non finestre o oggetti lasciati aperti.
-  Il giro fa tutto insieme (finestre e schede aperte e chiuse, F5, filtro, «Vai a», anteprima, ridimensionamento) e
-  giri e tempo crescono insieme: non si sa quale operazione né se conta il tempo. Da fare: ripetere `stabilita.py` con
-  giri di una sola operazione per volta (0,3 MB per giro sono 90 MB in 300 giri) e una prova con la finestra ferma, poi
-  correggere con `/zw:fix`. Non corretto (prompt 149).
-- [ ] **Gli handle salgono di circa 90 in un gradino tra il giro 400 e il 436 e poi restano fermi** (stessa notte).
-  Giro 400: 743; giro 436 (06:04): 840; poi 830–849 fino alla fine (839), cioè +13,5% sul giro 10 (739) ma senza altra
-  salita nei 2800 giri dopo il gradino; thread, GDI e USER non si muovono. Per la soglia del 18/12 (giro 10 → 100: +0,8%)
-  non è una crescita. Che cosa lo causa non si sa: l'episodio `lenta` del giro 425 cade in mezzo, ma i cinque di prima
-  (giri 50–350) non hanno fatto salire niente. Da fare: contare gli handle per tipo prima e dopo il gradino (si può con
-  un campione ogni 25 giri nei giri 400–440) e capire che cosa apre un blocco di handle una volta sola.
+- [ ] **Memoria privata della finestra principale (notte del 149: +0,30 MB per giro): causa corretta, resta da confermare
+  con la prova lunga** (prompt 159). Misurato (`stabilita.py --solo finestra`, 150–300 giri, un giro = una finestra aperta
+  e chiusa senza toccarla): +0,15 MB per giro, uguale con `--gpu=warp` e `--gpu=hw`, quindi non è il driver; un
+  contatore delle allocazioni di `operator new` per punto di chiamata (provvisorio, fuori dal repository) ha mostrato
+  116 cartelle lette vive su 120 finestre chiuse: `Listing` di `A.cur` e delle schede (`listRun`) e dell'anteprima
+  (`pvRun`), puntatori nudi che nessun distruttore liberava alla chiusura. Corretto in `panes.cpp` (`tabListsFree`,
+  `pvFree`, da `panesFree`): con la correzione, stessa prova +0,01 MB per giro e allocazioni vive piatte; nel giro
+  completo (tutte le operazioni) le allocazioni vive tra il giro 30 e il 69 salgono di 48 KB in tutto. Non provato con
+  la build normale e per migliaia di giri: la pendenza sotto il rumore su `stabilita.py` lungo (retta ora nel resoconto,
+  `Pendenza della memoria privata`) resta da fare, quando il PC è libero: `python -I -X utf8 prove/stabilita.py --exe
+  <copia di build\z-f-dev.exe> --giri 1000 --campione-giri 50 --episodio 0 --senza-finale` (circa 2 h e mezza). Resta
+  a parte da guardare, se la pendenza non scende sotto circa 0,02 MB per giro, la memoria che non passa da `new`
+  (heap di sistema, texture, driver). La soglia del 18/12 (+10% dal giro 10 al 100) non vede una crescita lenta
+  (il giro 10 cadeva su un picco): proposta, da decidere con Zyruel, un secondo criterio sulla pendenza, per ora solo
+  informazione nel resoconto.
+- [ ] **Handle: gradino di circa 90 tra il giro 400 e il 436 della notte del 149, non spiegato** (prompt 159). Giro 400:
+  743; giro 436 (06:04): 840; poi 830–849 fino alla fine. Non si ripete nelle prove brevi (640–690 con oscillazioni
+  di 30–40 handle tra un campione e l'altro, senza gradino) e non sembra l'aggiornamento (deduzione dal codice: la build di
+  prova non controlla da sola, `updCheck`, `ZF_DEV`). La conta per tipo c'è ora (`prove\handle-tipi.py <pid> [--nomi]`): sul processo di
+  prova, 690 handle di cui 186 `EtwRegistration` (della shell e di D3D, non nostri), 130 `Event`, 66 `Semaphore`, 61
+  `Mutant`, 42 `Key`, 28 `File`, 28 `Thread`. Da fare: una prova a finestra ferma di circa 80 minuti (il gradino
+  della notte è cominciato circa un'ora dopo l'avvio), con `python -I -X utf8 prove/stabilita.py --exe <copia> --solo ferma
+  --ore 1.4 --campione 300 --episodio 0 --senza-finale` e, in un'altra shell, `python -I -X utf8 prove/handle-tipi.py
+  <pid> --ogni 120 --per 5000 --csv handle.csv`; se il blocco è del sistema (shell, pool di thread) scriverlo come limite.
 - [ ] **`nome.z-nuovo` resta se il processo muore tra la copia accanto e il cambio di nome** (resto della voce sulla
   sostituzione senza Cestino, prompt 147 e 157). `runSync` (`fileops.cpp`) copia la nuova accanto alla vecchia con
   `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e

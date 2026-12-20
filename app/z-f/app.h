@@ -646,7 +646,7 @@ static void panesWatchTimer(UINT id);     // panes.cpp: scatta il timer 3 (liste
 static bool panesWatchPending(bool pv);   // panes.cpp: un riquadro aspetta una rilettura da una notifica (lista o anteprima)
 static void panesWatchStop();             // panes.cpp: alla chiusura, gli osservatori dei riquadri non attivi
 static PvWatch& pvWatchOf();              // preview.cpp: l'osservatore dell'anteprima del riquadro di App (PV.watch)
-static void panesFree();                  // panes.cpp: alla chiusura, i riquadri non attivi
+static void panesFree();                  // panes.cpp: alla chiusura, i riquadri non attivi e le cartelle lette di tutti
 static void panesDeviceChanged();         // panes.cpp: le texture delle anteprime dei riquadri non attivi, sul device nuovo
 static void panesLayout();                // panes.cpp: rettangoli dei riquadri e il layout di ognuno (da layout)
 static void paneLayout();                 // app.cpp: il layout del riquadro di App, nel suo rettangolo

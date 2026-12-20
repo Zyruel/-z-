@@ -588,6 +588,12 @@ al giro ~430 poi fermi, GDI 65, USER 44–47, thread 39. La soglia del 10% (giri
 sotto il picco del giro 10. Voci in `da-sistemare.md`. PC in stand-by: no (nessun evento, campioni senza buchi). Schermo
 spento o bloccato: non provato, a corrente non si spegne mai.
 
+**Memoria di una finestra chiusa.** `panesFree` libera le cartelle lette di ogni finestra (`tabListsFree`: `Listing` di
+`A.cur`, delle schede e dei riquadri, puntatori nudi senza distruttore) e ciò che l'anteprima ha preso con `new`
+(`pvFree`). Misurato: una finestra aperta e chiusa lasciava 0,15 MB (con WARP e con GPU), ora 0,01; nel giro completo le
+allocazioni vive restano piatte. Strumenti: `stabilita.py --solo <operazione>`, `--campione-giri`, `--opzioni` e la
+pendenza nel resoconto; `prove\handle-tipi.py` conta gli handle di un processo per tipo.
+
 ## Avvio, finestra e rendering
 
 **Come funziona.**
