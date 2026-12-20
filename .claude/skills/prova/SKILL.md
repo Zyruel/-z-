@@ -51,10 +51,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     `--prova-scrittura-vuota` (senza finestra, dal 150) toglie `APPDATA` e scrive solo in `%TEMP%`: nel
     registro `make` 0, `done(false)` 3, `done(true)` 1 e «righe non scritto» 3. `--prova-menu=300` dà
     anche «modificatori che lasciano aperto» 5, «modificatori che lasciano la conferma» 5, «tasti che
-    annullano la conferma» 2 e «opzioni dopo il layout» 0; `motore-minimo --prova-scambio` (dal 156): un
-    controllo in corso non è uno scambio (0), uno scambio in corso lo è (1), il richiamo
-    `appUpdateSwapEnded` arriva 1 volta dopo il round con finestra e 2 in tutto dopo quello senza, e alla
-    fine lo scambio non è più in corso (0); `--prova-popup` ha i casi
+    annullano la conferma» 2, «modificatore tenuto premuto lascia la conferma» 1 e «opzioni dopo il
+    layout» 0; `motore-minimo --prova-scambio` (dal 156, con una seconda finestra e una già distrutta):
+    un controllo in corso non è uno scambio (0), uno scambio in corso lo è (1), il richiamo
+    `appUpdateSwapEnded` arriva 1 volta dopo il round con finestra e 2 in tutto dopo quello senza (la
+    seconda finestra dà 2), e alla fine lo scambio non è più in corso (0). `motore-minimo` esce 0 anche
+    con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
     del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.

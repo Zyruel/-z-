@@ -23,9 +23,19 @@ Per ogni voce `/zw:fix`: prima il caso che fallisce (finestra di prova con `prov
    «Rettangolo».
 3. **`z-f-crash.txt` in coda**: `OPEN_ALWAYS`, data e ora, PID, `ZF_TAG`, tetto di dimensione (senza allocazioni nel filtro);
    adattare `prove\stabilita.py`.
-4. **Uscita durante lo scambio dell'exe**: `closeDeferred` aspetta anche lo scambio in corso (la domanda del 156) e
+4. **Uscita durante lo scambio dell'exe**: `closeDeferred` aspetta anche lo scambio in corso (`updSwapRunning()`, dal 156) e
    `closeIfIdle` richiude a scambio finito. Attenzione: la finestra del consenso di Windows può restare aperta a lungo; chi
-   chiude l'ultima finestra aspetta anche quella (è la scelta decisa).
+   chiude l'ultima finestra aspetta anche quella (è la scelta decisa). Dal 156 e dalla sua revisione:
+   - dopo `git merge dev-core` [z]f non compila finché non definisce il richiamo del motore, in `fileops.cpp` subito dopo
+     `closeIfIdle`: `static void appUpdateSwapEnded() { closeIfIdle(); }` (con il commento sul perché);
+   - dopo un riavvio riuscito il motore manda `WM_CLOSE` con `updRestartAll` e poi `updSwapEnded`: il richiamo arriva anche a
+     finestre già in chiusura per il riavvio, quindi `closeIfIdle` non deve fare niente se `UI.restartOnExit` è vero;
+   - con `--new-window` un altro processo non sa dello scambio (lo stato `U` è per processo): uscire non rompe l'exe, ma va
+     detto nel DESIGN;
+   - lo scambio reale col consenso di Windows (`prove\aggiornamento-cartella.py --consenso`) e il caso «finestra nascosta in
+     attesa, poi riavvio» non sono provati dal 156: scrivili in `prove\da-verificare.md`, e prova con un programma di `prove\` o
+     con la finestra di prova tutto ciò che si può senza il clic.
+   - l'unione dà un conflitto in `NOVITA.md` (tutte e due le parti hanno voci in «Correzioni»): si tengono le due serie.
 5. ARCHITETTURA, NOVITA (Correzioni), voci tolte da `da-sistemare.md` (anche le tre del 156 dopo l'unione, se il 157 non l'ha
    già fatto), zero avvisi MSVC e zig, `/controllo`, `/zw:close`.
 
