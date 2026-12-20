@@ -3,7 +3,8 @@
 # filtra, apre "Vai a" e l'anteprima, ridimensiona, riduce e ripristina, entra in una cartella con molti
 # file; ogni tanto una GPU persa, una lettura lenta e un indirizzo che non risponde, ognuno in un processo
 # z-f-dev suo. Ogni 5 minuti misura memoria privata e working set, handle, thread, GDI e USER, e legge le
-# righe nuove di build\z-f-log.txt e lo stato di build\z-f-crash.txt. Alla fine: cicli di avvio e chiusura
+# righe nuove di build\z-f-log.txt e lo stato di z-f-crash.txt (entrambi accanto all'exe usato, con --exe quello
+# della copia). Alla fine: cicli di avvio e chiusura
 # del processo, un crash forzato per PID con la ripresa, e il resoconto.
 #
 # Uso (da Bash, nella cartella del progetto; da PowerShell lo stesso con `python -I -X utf8`):
@@ -42,7 +43,7 @@ Prova, Ferma, DATI = FZ["Prova"], FZ["Ferma"], FZ["DATI"]
 TEMP = FZ["TEMP"]
 CARTELLA = os.path.join(TEMP, "stabilita-ciclo")   # sotto %LOCALAPPDATA%\Temp\z-f-prova (/prova, sezione 3)
 USCITA = os.path.join(ROOT, "build", "stabilita")
-CRASH = os.path.join(ROOT, "build", "z-f-crash.txt")
+CRASH = os.path.join(ROOT, "build", "z-f-crash.txt")   # main() lo rimette accanto all'exe usato: z-f-crash.txt si scrive accanto all'exe (app/z-f/main.cpp)
 MEMORIA = os.path.join(QUI, "memoria.ps1")
 N_FILE, N_MOLTI = 200, 5000
 SOGLIA, GIRO_BASE, GIRI_VALUTA = 0.10, 10, 100   # Deciso con Zyruel (18/12/2026): oltre il 10% dal giro 10 al 100
@@ -341,6 +342,14 @@ def registra_anomalia(nome, codice, ms, riga):
     a["contesti"][dove()] = a["contesti"].get(dove(), 0) + 1
 
 
+def nome_crash():
+    """Il percorso di z-f-crash.txt come si scrive nei messaggi: relativo al progetto, intero se l'exe è su un altro disco"""
+    try:
+        return os.path.relpath(CRASH, ROOT)
+    except ValueError:   # relpath non sa passare da un disco all'altro
+        return CRASH
+
+
 def stato_crash():
     if not os.path.exists(CRASH):
         return None
@@ -365,7 +374,7 @@ def controlla_crash():
             testo_crash = " ".join(nuove.split())
         except OSError:
             pass
-        ev("build\\z-f-crash.txt è cambiato (%s → %s): %s" % (S.crash_prima, s, testo_crash), True)
+        ev("%s è cambiato (%s → %s): %s" % (nome_crash(), S.crash_prima, s, testo_crash), True)
         S.crash_prima = s
 
 
@@ -791,7 +800,7 @@ def scrivi_resoconto(finito=False):
     righe.append("## Crash e cedimenti")
     righe.append("")
     c = stato_crash()
-    righe.append("- `build\\z-f-crash.txt`: %s" % ("non c'è" if c is None else "c'è (%d byte, %s)" % (c[0], datetime.datetime.fromtimestamp(c[1]).strftime("%d/%m %H:%M"))))
+    righe.append("- `%s`: %s" % (nome_crash(), "non c'è" if c is None else "c'è (%d byte, %s)" % (c[0], datetime.datetime.fromtimestamp(c[1]).strftime("%d/%m %H:%M"))))
     if S.cedimenti:
         for t, d in S.cedimenti:
             righe.append("- %s %s" % (t, d))
@@ -820,6 +829,7 @@ def parametro(args, nome, default, tipo=float):
 
 
 def main():
+    global CRASH
     args = sys.argv[1:]
     breve = "--breve" in args
     if breve:
@@ -843,6 +853,7 @@ def main():
     if args:
         sys.exit(__doc__ or "argomenti non riconosciuti: %s" % args)
     S.exe = exe or os.path.join(ROOT, "build", "z-f-dev.exe")
+    CRASH = os.path.join(os.path.dirname(S.exe), "z-f-crash.txt")   # con --exe <copia> il crash di un'altra cartella non si vedrebbe
     if not os.path.exists(S.exe):
         sys.exit("non c'è %s: prima cmd //c '.\\build.bat z-f dev'" % S.exe)
     with open(S.exe, "rb") as f:

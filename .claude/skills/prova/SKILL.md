@@ -830,6 +830,12 @@ segnalare:
   cambia;
 - `chiusura: file salvati` a ogni chiusura della finestra principale (0,2–0,8 ms): si segnala
   solo se supera qualche millisecondo;
+- `chiusura: WM_DESTROY` e `chiusura: resto di DestroyWindow` sono le parti di una chiusura lenta
+  (`messaggio lento 0x0010`) e compaiono solo con lei, in coppia (notte del prompt 149: 37 coppie su
+  3218 giri, tutte dopo una GPU persa; WM_DESTROY mediana 0,7 ms, il resto di DestroyWindow mediana
+  71 ms, fino a 119; il messaggio intero fino a 120 ms): si segnalano se compaiono in un giro senza
+  GPU persa. `finestra chiusa: liberata` a ogni chiusura di una finestra (mediana 1,6 ms, da 0,4 a
+  9,5 su 3770 chiusure): è una misura, si segnala solo se cresce;
 - `profilo: finestre raccolte` a ogni salvataggio di un profilo, col numero di finestre in esadecimale
   (0,4 ms con 3): si segnala solo se supera qualche millisecondo;
 - `riquadri: riaperti` a ogni riapertura di una finestra con 2 o più riquadri (avvio, riavvio, crash,

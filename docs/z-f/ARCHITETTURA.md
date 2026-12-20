@@ -582,6 +582,12 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - **`vai-a-misura.cpp` misura il codice vero:** la unity build con `ZF_NO_MAIN` e
     `gotoSearchFuzzy` sullo stato `GT`; solo la ricerca per cartelle, non il resto di `gotoSearch`.
 
+**Stabilità (140).** Notte del 20/12/2026, build a `bd11cdc`, `prove\stabilita.py`: 8 h 2 min, 3218 giri, nessun crash,
+episodi e finale ok. Dal giro 100 al 3200: memoria privata +0,30 MB per giro (162 → 1081 MB), handle +90 circa a gradino
+al giro ~430 poi fermi, GDI 65, USER 44–47, thread 39. La soglia del 10% (giri 10–100) non scatta: la perdita sta
+sotto il picco del giro 10. Voci in `da-sistemare.md`. PC in stand-by: no (nessun evento, campioni senza buchi). Schermo
+spento o bloccato: non provato, a corrente non si spegne mai.
+
 ## Avvio, finestra e rendering
 
 **Come funziona.**

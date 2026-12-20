@@ -16,7 +16,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 Quelle del ciclo del 19/12 le ha decise Zyruel il 20/12/2026: ciò che si cambia è in «Da correggere», le scelte «tenere
 così» e il loro motivo sono in `DESIGN.md` §10, «Decisioni del 20/12/2026», le strade non scelte in `idee.md`. Nuove,
-trovate nel prompt 157:
+trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
 
 - [ ] **Il primo clic come sola attivazione: e il destro, il centrale, i tasti laterali?** (157). La decisione dice «il
   primo clic»; ho fatto solo il sinistro (`WM_LBUTTONDOWN`, `input.cpp`), perché il destro apre il menu della voce sotto
@@ -36,12 +36,56 @@ trovate nel prompt 157:
   intestazione) no: il primo clic attiva e basta, e la presa serve un secondo clic. DESIGN §7 dice «tranne la presa di
   un bordo». Strade: (a) tenere così, una regola sola per l'intestazione (consiglio); (b) anche la presa di colonna
   vale subito, e §7 lo scrive.
+- [ ] **Il ridimensionamento occupa il thread dell'interfaccia 25–95 ms: è normale?** (notte del prompt 149, 20/12/2026).
+  `messaggio lento 0x0005` (`WM_SIZE`) sempre insieme a `0x0047` (`WM_WINDOWPOSCHANGED`, che lo contiene: stesso istante,
+  stessa durata): 100 coppie in 8 h, mediana 63 ms, peggiore 95 ms, sparse (1–24 all'ora, senza aumento). In 51 di
+  100 c'è un `Present lento` allo stesso istante; di `Present lento` ce ne sono 158 (17–161 ms, mediana 39), gli altri
+  107 senza `WM_SIZE`. Altre righe della stessa famiglia: `frame lento` 22 (peggiore 49 ms), `atlante miniature
+  lento` 3 (20 ms), `attesa contesto D3D` 3 (peggiore 57 ms). Nelle prove brevi del 19/12 erano 35–93 ms: stessi numeri,
+  non peggiorano con le ore. In `core/loop.cpp`, `WM_SIZE` fa `gfxResize` e poi `render()` subito (ridimensionamento
+  fluido) sul thread dell'interfaccia, e il `Present` può aspettare DWM: deduzione, non misurata dentro il messaggio.
+  Non è un cedimento (nessun crash, `WM_NULL` peggiore 22 ms, nessun messaggio senza risposta), ma va contro «il thread
+  dell'interfaccia non aspetta il vsync» (CLAUDE.md, principio 3). Strade: (a) tenere così: è il prezzo del
+  ridimensionamento fluido e si vede solo trascinando il bordo; si scrivono i valori in `/prova` §6; (b) `render()` di
+  `WM_SIZE` senza aspettare il vsync (rimandato al ciclo dei frame); (c) prima misurare con un trascinamento vero se
+  il ritardo si sente (non fatto: la notte ridimensiona con messaggi, non col mouse).
+- [ ] **Chiudere una finestra dopo una GPU persa costa 40–120 ms sul thread dell'interfaccia** (stessa notte).
+  `messaggio lento 0x0010` (`WM_CLOSE`): 37 volte su 43 episodi `gpu`, mai in un giro normale (3218), mediana 74 ms,
+  peggiore 120; con lui le sue parti, 37 volte (ARCHITETTURA, «Una chiusura lenta»): `chiusura: WM_DESTROY` (mediana
+  0,7 ms, fino a 88) e `chiusura: resto di DestroyWindow` (mediana 71 ms, fino a 119). Solo negli episodi `gpu` anche
+  `messaggio lento 0x0086` (`WM_NCACTIVATE`) 6 volte (peggiore 63 ms), `0x0002` (`WM_DESTROY`) 4 (88 ms),
+  `0x8001` (`WM_APP_LISTING`) 1 (35 ms), `chiusura: trascinamento` 2 (80 ms), `chiusura: schede` 1 (47 ms) e
+  `chiusura: salvati e coda` 1 (88 ms). Deduzione: il rilascio delle risorse D3D dopo la perdita del device è lento e
+  cade in chiusura; la GPU persa è un caso raro. Strade: (a) tenere così e scrivere in `/prova` §6 che la chiusura lenta
+  dopo una GPU persa è normale (consiglio); (b) cercare perché il «resto di DestroyWindow» costa 70 ms con la swapchain
+  persa.
+- [ ] **Due messaggi lenti isolati nei giri normali, mai più ripetuti** (stessa notte): `messaggio lento 0x000F`
+  (`WM_PAINT`) 66 ms alle 09:11:00 e `0x800D` (`WM_APP_PREVIEW`, arriva l'anteprima) 40 ms alle 11:52:28, una volta
+  ciascuno in 3218 giri. Deduzione: un singhiozzo del PC e non del codice, perché non tornano (e `WM_NULL` peggiore è
+  22 ms in tutta la notte). Strade: (a) tenere così; se tornano in una prova, guardare che cosa girava sul PC (consiglio).
 
 ## Da correggere
 
 I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
 lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
 
+- [ ] **La memoria privata della finestra principale cresce di 0,30 MB per giro e non si ferma** (notte del prompt 149,
+  20/12/2026: 3218 giri in 8 h 2 min con `prove\stabilita.py`, build a `bd11cdc`; resoconto in
+  `build\stabilita\20261220-0459`, fuori dal repository). Dal giro 100 al 3200 la privata passa da 162 a 1081 MB
+  (1108 all'ultimo campione; retta sui campioni senza i picchi della GPU persa: 0,301 MB per giro, 121 MB all'ora) e il
+  working set la segue: non si assesta, quindi non è una cache che si riempie. La soglia decisa il 18/12 (+10% dal giro
+  10 al 100) **non la vede**: il giro 10 cade su un picco (196 MB), il giro 100 è a 162 (−17,5%). Handle, GDI (65), USER
+  (44–47) e thread (39) restano fermi: deduzione, è memoria di dati o di texture, non finestre o oggetti lasciati aperti.
+  Il giro fa tutto insieme (finestre e schede aperte e chiuse, F5, filtro, «Vai a», anteprima, ridimensionamento) e
+  giri e tempo crescono insieme: non si sa quale operazione né se conta il tempo. Da fare: ripetere `stabilita.py` con
+  giri di una sola operazione per volta (0,3 MB per giro sono 90 MB in 300 giri) e una prova con la finestra ferma, poi
+  correggere con `/zw:fix`. Non corretto (prompt 149).
+- [ ] **Gli handle salgono di circa 90 in un gradino tra il giro 400 e il 436 e poi restano fermi** (stessa notte).
+  Giro 400: 743; giro 436 (06:04): 840; poi 830–849 fino alla fine (839), cioè +13,5% sul giro 10 (739) ma senza altra
+  salita nei 2800 giri dopo il gradino; thread, GDI e USER non si muovono. Per la soglia del 18/12 (giro 10 → 100: +0,8%)
+  non è una crescita. Che cosa lo causa non si sa: l'episodio `lenta` del giro 425 cade in mezzo, ma i cinque di prima
+  (giri 50–350) non hanno fatto salire niente. Da fare: contare gli handle per tipo prima e dopo il gradino (si può con
+  un campione ogni 25 giri nei giri 400–440) e capire che cosa apre un blocco di handle una volta sola.
 - [ ] **`nome.z-nuovo` resta se il processo muore tra la copia accanto e il cambio di nome** (resto della voce sulla
   sostituzione senza Cestino, prompt 147 e 157). `runSync` (`fileops.cpp`) copia la nuova accanto alla vecchia con
   `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e
