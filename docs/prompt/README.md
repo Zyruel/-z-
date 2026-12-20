@@ -10,6 +10,8 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [149 · Stabilità di [z]f: la notte di prova e il resoconto](149-stabilita-notte.md) | pronto | — | — |
+| [156 · Motore: tre correzioni decise da Zyruel il 20/12/2026](156-core-correzioni-decise.md) | pronto | — | — |
+| [157 · [z]f: sette correzioni decise da Zyruel il 20/12/2026](157-zf-correzioni-decise.md) | pronto | 156 (solo il punto 7) | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
