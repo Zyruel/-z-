@@ -9,7 +9,6 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [149 · Stabilità di [z]f: la notte di prova e il resoconto](149-stabilita-notte.md) | in corso · ramo dev-zf | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
