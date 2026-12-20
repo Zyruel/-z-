@@ -1008,9 +1008,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (panelEdgeAt(x, y) < 0) {
                 g_actClick = ac;
                 g_actClick.at = nowMs();
-                // La tastiera va a ciò che si è toccato, come un clic (lista o anteprima): è per riquadro
+                // La tastiera va a ciò che si è toccato, come un clic (lista o anteprima): è per riquadro. Per la
+                // lista vale tutta la sua colonna, intestazione e barra in fondo comprese, come il clic che segue
                 if (pvPaneAt(x, y) || pvTextAt(x, y)) PV.keys = true;
-                else if (x >= A.listX && x < A.listR && y >= A.listTop && y < A.listTop + A.listH) PV.keys = false;
+                else if (!inPreview(x, y) && x >= A.listX && x < A.listR && y >= A.bodyY && y < A.footY) PV.keys = false;
                 return 0;
             }
         }

@@ -671,6 +671,28 @@ static void ordineVerifica() {
 }
 #endif
 
+// (prompt 157) I gruppi per Stato e il menu del filtro seguono l'ordinamento per Stato (cmpRank), non la chiave del
+// gruppo: Diversi, Solo qui, Non verificate, Uguali, In calcolo. Prima per chiave: In calcolo, Diversi, Solo qui,
+// Uguali, Non verificate
+static void gruppiStato() {
+    std::vector<TableValue> v;
+    for (uint32_t k = 0; k <= CMP_GROUP_OVER; k++) v.push_back(TableValue{ k, L"" });
+    std::sort(v.begin(), v.end(), [](const TableValue& a, const TableValue& b) { return colValueBefore(COL_STATE, a, b); });
+    std::wstring ordine;
+    for (const TableValue& x : v) ordine += (ordine.empty() ? L"" : L", ") + std::wstring(kCmpLabels[x.key]); // le etichette di colValueLabel (che qui, senza finestra, non si può chiamare: cmpHere guarda App)
+    check(ordine == L"Diversi, Solo qui, Non verificate, Uguali, In calcolo", "gruppi per Stato: l'ordine dei valori è quello di cmpRank");
+    // ogni stato, nel suo gruppo, sta dove lo mette cmpRank: due stati di gruppi diversi hanno lo stesso ordine nei due modi
+    const uint8_t st[] = { CMP_NONE, CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER };
+    bool ok = true;
+    for (uint8_t a : st)
+        for (uint8_t b : st) {
+            TableValue va{ cmpGroupOf(a), L"" }, vb{ cmpGroupOf(b), L"" };
+            if (va.key == vb.key) { ok &= !colValueBefore(COL_STATE, va, vb); continue; } // lo stesso gruppo: nessuno viene prima
+            ok &= colValueBefore(COL_STATE, va, vb) == (cmpRank(a) < cmpRank(b));
+        }
+    check(ok, "gruppi per Stato: il gruppo di ogni stato segue cmpRank (anche «con differenze» e «in calcolo»)");
+}
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     LARGE_INTEGER f;
@@ -685,6 +707,7 @@ int main() {
     ordineVerifica();
 #endif
     viewCases();
+    gruppiStato();
     contenuto();
     printf("\n%s\n", g_fail ? "ESITO: FALLITA" : "ESITO: tutto torna");
     ExitProcess(g_fail ? 1 : 0); // senza distruttori: i Listing e lo stato statico di [z]f non si distruggono in ordine

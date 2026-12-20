@@ -363,31 +363,27 @@ struct OpSink : IFileOperationProgressSink {
     HRESULT STDMETHODCALLTYPE ResumeTimer() override { return S_OK; }
 };
 
-// Nel Cestino come Explorer: la conferma segue l'impostazione del Cestino; se il Cestino non c'è o il
-// file è troppo grande, la shell avvisa che l'eliminazione è definitiva (FOF_WANTNUKEWARNING)
+// Nel Cestino come Explorer. Mai FOF_NOCONFIRMATION: con quel flag la shell non avvisa più nemmeno quando
+// elimina per sempre (provato il 20/12/2026 con \\localhost\c$: nessuna finestra, il file sparisce), e dove il
+// Cestino non c'è (rete, o un'unità senza) o il file è troppo grande l'eliminazione sarebbe definitiva senza che
+// l'utente l'abbia visto. Così la shell chiede «eliminare definitivamente?» (FOF_WANTNUKEWARNING) solo per quelle; la
+// conferma «Sposta nel Cestino?» per le altre la decide da sé l'impostazione di Windows (di norma spenta: nessuna
+// finestra, provato)
 static DWORD recycleFlags() {
-    SHELLSTATE ss = {};
-    SHGetSetSettings(&ss, SSF_NOCONFIRMRECYCLE, FALSE);
-    return FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING | (ss.fNoConfirmRecycle ? FOF_NOCONFIRMATION : 0);
+    return FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING;
 }
 
 // Esegue le operazioni (tutte dello stesso tipo) e restituisce l'esito di ogni elemento. Sul thread.
-// stepOfCommand (solo FK_RECYCLE): per chi elimina un file come passo di un comando dell'utente (la copia del
-// confronto, runSync), non perché l'ha chiesto lui. Mai FOF_NOCONFIRMATION: con quel flag la shell non avvisa più
-// nemmeno quando elimina per sempre, e dove il Cestino non c'è (rete) o il file è troppo grande la sostituzione
-// perderebbe la vecchia senza che l'utente l'abbia visto. Così, prima di eliminare per sempre, la shell chiede
-// «eliminare definitivamente?» (FOF_WANTNUKEWARNING) e solo per quelle: un «No» lascia la vecchia dov'è
-// (aborted), un «Sì» la elimina e l'esito lo dice (FoOut::path vuoto). La conferma del Cestino per le altre la
-// decide l'impostazione di Windows (di norma spenta: nessuna finestra)
-static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& items, HRESULT& hr, bool& aborted, bool stepOfCommand = false) {
+// FK_RECYCLE: un «No» alla conferma «eliminare definitivamente?» lascia l'elemento dov'è (aborted); un «Sì» lo
+// elimina e l'esito lo dice (FoOut::path vuoto: niente da rimettere a posto)
+static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& items, HRESULT& hr, bool& aborted) {
     std::vector<FoOut> out(items.size());
     hr = E_FAIL;
     aborted = false;
     IFileOperation* fo = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&fo)))) return out;
     fo->SetOwnerWindow(hwnd);
-    fo->SetOperationFlags(kind == FK_RECYCLE ? (stepOfCommand ? recycleFlags() & ~(DWORD)FOF_NOCONFIRMATION : recycleFlags())
-                                             : FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR);
+    fo->SetOperationFlags(kind == FK_RECYCLE ? recycleFlags() : FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR);
     OpSink* sink = new OpSink(items.size());
     std::unordered_map<std::wstring, IShellItem*> dirs;
     int queued = 0;
@@ -624,7 +620,7 @@ static std::wstring syncTempName(const std::wstring& dest, const wchar_t* leaf) 
 // Copia → e Copia ← del confronto: le voci in j->sync vanno in j->dest. Una "solo qui" va nella riga vuota di
 // fronte, una cartella con tutto il suo contenuto. Un file "diverso" prende il posto di quello di fronte in tre
 // tempi (CMP_COPY_RECYCLES_OLD): la nuova si copia accanto con un nome temporaneo (syncTempName), solo a copia
-// riuscita la vecchia va nel Cestino (senza la conferma del Cestino; se il Cestino non c'è o il file è troppo grande, la shell chiede
+// riuscita la vecchia va nel Cestino (se il Cestino non c'è o il file è troppo grande, la shell chiede
 // «eliminare definitivamente?» e con «No» la vecchia resta) e il nome temporaneo diventa quello vero. Così una copia che
 // fallisce o si annulla (origine in uso, disco pieno, un Annulla nella shell) non toglie niente: prima si
 // eliminava la vecchia e poi si copiava, e dove il Cestino non c'è (rete) la vecchia andava persa. L'operazione ha
@@ -754,7 +750,7 @@ static void runSync(FileJob* j) {
     for (size_t k : ready) recycles.push_back(FoItem{ swaps[swapAt[k]].to, L"", L"" });
     HRESULT hr2 = E_FAIL;
     bool abort2 = false;
-    std::vector<FoOut> rout = foRun(j->hwnd, FK_RECYCLE, recycles, hr2, abort2, true);
+    std::vector<FoOut> rout = foRun(j->hwnd, FK_RECYCLE, recycles, hr2, abort2);
     for (size_t r = 0; r < ready.size(); r++) {
         const Swap& w = swaps[swapAt[ready[r]]];
         const wchar_t* leaf = leafOf(w.to);

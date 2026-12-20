@@ -2361,12 +2361,14 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     di arrivo, se non c'è, si crea con `dirsCreate`, e non si toglie con l'annullamento); una diversa
     (`CMP_COPY_RECYCLES_OLD`, `app.h`) si copia accanto con un nome temporaneo (`syncTempName`), nello
     stesso `foRun` di copia delle altre; solo per quelle riuscite la vecchia va nel Cestino con
-    `foRun(FK_RECYCLE, …, stepOfCommand)` e il nome temporaneo diventa quello vero (`MoveFileExW` senza
+    `foRun(FK_RECYCLE, …)` e il nome temporaneo diventa quello vero (`MoveFileExW` senza
     sostituire), con la coppia `IK_RECYCLED`/`IK_CREATED`.
-  - *La conferma di `foRun`:* `stepOfCommand` toglie `FOF_NOCONFIRMATION` ma tiene
-    `FOF_WANTNUKEWARNING`: dove il Cestino non c'è (rete) o il file è troppo grande la shell chiede «eliminare
-    definitivamente?» prima di eliminare (con `FOF_NOCONFIRMATION` non avvisa), e solo lì; «No» lascia la
-    vecchia (`abort2`, contata in `syncKept` e detta dall'avviso: «N non sostituiti»), «Sì» dà `binless`.
+  - *La conferma di `foRun` (FK_RECYCLE, per ogni Cestino: Canc, annulla di una copia, sostituzione):*
+    `recycleFlags` ha `FOF_WANTNUKEWARNING` e mai `FOF_NOCONFIRMATION`: dove il Cestino non c'è (rete) o il file è
+    troppo grande la shell chiede «eliminare definitivamente?» prima di eliminare (con `FOF_NOCONFIRMATION` non
+    avvisa, provato con `\\localhost\c$`), e solo lì; la conferma «Sposta nel Cestino?» la decide da sé
+    l'impostazione di Windows (spenta: nessuna finestra). Nella sostituzione «No» lascia la vecchia (`abort2`,
+    contata in `syncKept` e detta dall'avviso: «N non sostituiti»), «Sì» dà `binless`.
   - *Cosa non toglie e cosa salta:* una copia fallita o annullata (origine in uso, Annulla nella shell)
     toglie il temporaneo e lascia la vecchia dov'è; se il Cestino non accetta la vecchia, lo stesso.
     Cartella o file contro nome di altro tipo: saltato con un avviso; cartella da tutte e due le parti:
@@ -3797,8 +3799,8 @@ di comando.
   La creazione e la rinomina partita da sola subito dopo sono una voce sola (`renameMerge`), non una
   rinomina chiesta più tardi né confermata dopo essere passati a un'altra app con la casella aperta.
 - **Copia sulle differenze del confronto** (`J_SYNC`, `runSync`): sostituisce una versione diversa copiando
-  prima la nuova accanto, e solo a copia riuscita mette la vecchia nel Cestino con `foRun(FK_RECYCLE, …, quiet)`
-  (senza la conferma della shell); la coppia vecchia/nuova è una sola voce d'annullamento, e `runInvert` la
+  prima la nuova accanto, e solo a copia riuscita mette la vecchia nel Cestino con `foRun(FK_RECYCLE, …)`
+  (dove il Cestino non c'è la shell chiede prima di eliminare per sempre, e con «No» la vecchia resta); la coppia vecchia/nuova è una sola voce d'annullamento, e `runInvert` la
   disfa e la rifà in due fasi. Dettagli in "Confronto di due riquadri collegati".
 - **Prima di toccare un elemento** il thread controlla il disco: se l'elemento non c'è più, se il
   suo posto è occupato, se la cartella è sparita, se una copia è stata modificata dopo o aveva

@@ -92,6 +92,17 @@ percorso consegnati mentre il primo, di rete muta, sta ancora leggendo aprono og
   e non un hash, file grandi per intero, tetti della visita (200.000 voci, 8 GiB), 8 letture insieme, rete senza
   guardia, Copia → e ← che saltano le cartelle con differenze, esiti ricordati.
 
+## Copia → e ← e Canc senza Cestino (prompt 157, z-f-dev, dicembre 2026)
+
+Provato il 20/12 da Claude con messaggi alla finestra e la conferma della shell premuta con UI Automation
+(`prove\confronto-messaggi-prova.py rete-conferma|grande|rete-elimina|locale|locale-elimina`), con la conferma
+dell'eliminazione spenta in Windows. Resta:
+
+- [ ] (Zyruel) Con la conferma dell'eliminazione **accesa** in Windows (Cestino, Proprietà, «Visualizza conferma
+  eliminazione»; è un'impostazione di sistema, le prove non la toccano): Canc su un file locale chiede «Sposta nel
+  Cestino?», come Explorer; Copia ← di una «diversa» su un disco locale lo chiede per ogni file che sostituisce
+  (`da-sistemare.md`, «Da decidere»). Poi rimettere l'impostazione com'era.
+
 ## Riquadri collegati (prompt 144, z-f-dev, dicembre 2026)
 
 Provato il 19/12 da Claude con messaggi alla finestra e finestre vere (`prove\riquadri-prova.py

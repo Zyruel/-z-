@@ -249,6 +249,9 @@ def rispondi(h, parole):
 
     def f(c, _):
         b = ctypes.create_unicode_buffer(256)
+        U.GetClassNameW(c, b, 256)
+        if b.value != "Button":   # solo i pulsanti: «Eliminare questi 2 elementi…» è un testo, e comincia con «elimina»
+            return True
         U.GetWindowTextW(c, b, 256)
         t = b.value.replace("&", "")
         if any(t.lower().startswith(x) for x in parole):

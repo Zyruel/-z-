@@ -9,9 +9,14 @@
 #   rete-conferma no|si   Copia ← da una condivisione di rete (\\localhost\c$, senza Cestino): la shell chiede
 #                         «eliminare definitivamente?» prima di sostituire; no = la vecchia resta, si = sostituita
 #   locale                lo stesso su un disco locale: nessuna finestra, la vecchia nel Cestino
+#   grande no|si          lo stesso con un file troppo grande per il Cestino (sparso, 2 TB), su un disco locale
+#   rete-elimina no|si    Canc su un file di rete: la shell chiede «eliminare definitivamente?»; no = resta, si = sparisce
+#   locale-elimina        Canc su un disco locale: nessuna finestra, il file va nel Cestino
 #   primo-clic            ordini diversi nei due riquadri: il primo clic sul riquadro non attivo (voce, intestazione)
-#                         lo attiva e basta
-#   gruppi-stato          i gruppi per Stato in ordine: Diversi, Solo qui, Non verificate, Uguali
+#                         lo attiva e basta (la finestra dopo il clic è identica a quella dopo F6)
+#   doppio-clic [stesso-ordine]   il doppio clic su una cartella del riquadro non attivo la apre (verifica: schede.txt)
+#   gruppi-stato          i gruppi per Stato in ordine: Diversi, Solo qui, Non verificate, Uguali (foto; l'ordine
+#                         dei valori è provato da confronto-stato-prova.cpp)
 #   vedi                  solo la foto della finestra con le due cartelle collegate e il confronto acceso
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
 import ctypes, os, runpy, shutil, subprocess, sys, time
@@ -159,7 +164,9 @@ def prova_rete_conferma(p, args):
         for _ in range(4):
             for h, cl, t, fi in dialoghi(p.pid):
                 print("  premuto:", premi(h, risp))
-            time.sleep(2.5)
+            time.sleep(0.6)
+            foto(p, "rete-subito-" + risp)   # l'avviso («N non sostituiti», «senza Cestino») dura poco: subito dopo la risposta
+            time.sleep(1.9)
             if not dialoghi(p.pid): break
     foto(p, "rete-dopo-" + risp)
     nuovo = info(os.path.join(a, "dimensione.txt"))
@@ -227,7 +234,9 @@ def prova_grande(p, args):
         for _ in range(4):
             for h, cl, t, fi in dialoghi(p.pid):
                 print("  premuto:", premi(h, risp))
-            time.sleep(2.5)
+            time.sleep(0.6)
+            foto(p, "grande-subito-" + risp)
+            time.sleep(1.9)
             if not dialoghi(p.pid): break
     nuovo = info(f)
     ok &= esito("grande: niente temporanei (.z-nuovo) in a", not [n for n in os.listdir(a) if ".z-nuovo" in n], str(sorted(os.listdir(a))))
@@ -262,7 +271,27 @@ def prova_rete_elimina(p, args):
         time.sleep(2.5)
         if not dialoghi(p.pid): break
     b = os.path.join(base, "b")
-    print("dimensione.txt di b:", info(os.path.join(b, "dimensione.txt")))
+    resta = info(os.path.join(b, "dimensione.txt")) is not None
+    ok &= esito("rete, Canc, «%s»: dimensione.txt di b %s" % ("No" if risp == "no" else "Sì", "resta" if risp == "no" else "sparisce"),
+                resta == (risp == "no"), str(info(os.path.join(b, "dimensione.txt"))))
+    return ok
+
+
+def prova_locale_elimina(p, args):
+    """Canc su un file di un disco locale: nessuna finestra della shell (la conferma del Cestino la decide l'impostazione
+    di Windows, di norma spenta) e il file va nel Cestino"""
+    base = A["cartelle"]()
+    b = os.path.join(base, "b")
+    w = apri(p, base)
+    fp(p.pid, "clic", 700, 189)       # dimensione.txt nel riquadro destro (b)
+    time.sleep(0.4)
+    fp(p.pid, "tasto", "0x2E")        # Canc
+    time.sleep(3.0)
+    d = dialoghi(p.pid)
+    for h, cl, t, fi in d:
+        print("  finestra della shell %#x classe=%s titolo=%r" % (h, cl, t))
+    ok = esito("locale, Canc: nessuna finestra della shell", not d, str(d))
+    ok &= esito("locale, Canc: dimensione.txt di b è andato nel Cestino", info(os.path.join(b, "dimensione.txt")) is None)
     return ok
 
 
@@ -294,51 +323,74 @@ def prova_gruppi_stato(p, args):
     return True
 
 
-def prova_primo_clic(p, args):
-    """Ordini diversi nei due riquadri (sinistro per Dimensione, destro per Nome): il primo clic sul riquadro non attivo lo
-    attiva e basta, qualunque cosa ci sia sotto: una voce, un'intestazione. Le foto: 1 prima, 2 dopo il clic su una voce,
-    3 dopo il clic sull'intestazione di Nome del riquadro (di nuovo) non attivo"""
-    base = A["cartelle"]()
-    w = apri(p, base)
+def uguali(f1, f2):
+    """Le due foto sono lo stesso file, byte per byte (la cattura è deterministica a finestra ferma)"""
+    with open(f1, "rb") as a, open(f2, "rb") as b:
+        return a.read() == b.read()
+
+
+def ordini_diversi(p):
+    """Il sinistro per Dimensione (dal più grande), il destro per Nome, il destro attivo e che comanda"""
     fp(p.pid, "tasto", "0x75")          # F6: il riquadro sinistro
     time.sleep(0.6)
     fp(p.pid, "clic", 495, 85)          # Dimensione: il sinistro per dimensione (non sull'imbuto, a sinistra dell'etichetta)
     time.sleep(0.6)
     fp(p.pid, "tasto", "0x75")          # F6: di nuovo il destro (per Nome), che comanda
     time.sleep(0.8)
-    foto(p, "primo-clic-1-prima")
-    fp(p.pid, "clic", 330, 189)         # una voce del riquadro sinistro, non attivo
-    time.sleep(0.8)
-    foto(p, "primo-clic-2-voce")
-    fp(p.pid, "tasto", "0x75")          # F6: di nuovo il destro
-    time.sleep(0.8)
-    fp(p.pid, "clic", 370, 85)          # l'intestazione Nome del sinistro, non attivo (oltre l'etichetta)
-    time.sleep(0.8)
-    foto(p, "primo-clic-3-intestazione")
-    return True
+
+
+def prova_primo_clic(p, args):
+    """Ordini diversi nei due riquadri (sinistro per Dimensione, destro per Nome): il primo clic sul riquadro non attivo lo
+    attiva e basta, qualunque cosa ci sia sotto (una voce, un'intestazione). Il riferimento è l'attivazione con F6 e il
+    mouse fermo nello stesso punto (hover uguale): dopo il clic la finestra deve essere identica, byte per byte (la voce non
+    selezionata, l'ordine non cambiato). Senza la correzione il clic sulla voce seleziona un'altra riga e quello
+    sull'intestazione riordina il sinistro"""
+    base = A["cartelle"]()
+    w = apri(p, base)
+    ordini_diversi(p)
+    ok = True
+    for nome, (x, y) in (("voce", (330, 189)), ("intestazione", (370, 85)), ("voce-2", (330, 241))):
+        fp(p.pid, "tasto", "0x75")      # F6: il sinistro, com'è dopo un'attivazione che non tocca altro
+        time.sleep(0.6)
+        fp(p.pid, "muovi", x, y)
+        time.sleep(1.0)
+        rif = foto(p, "primo-clic-rif-" + nome)
+        fp(p.pid, "tasto", "0x75")      # F6: il destro, di nuovo
+        time.sleep(0.6)
+        fp(p.pid, "clic", x, y)         # il clic sul sinistro, non attivo
+        time.sleep(1.0)
+        dopo = foto(p, "primo-clic-clic-" + nome)
+        ok &= esito("primo clic (%s): solo attivazione, la finestra è quella di F6" % nome, uguali(rif, dopo), rif + " " + dopo)
+        fp(p.pid, "tasto", "0x75")      # F6: il destro, perché la prossima giri come questa
+        time.sleep(0.6)
+    return ok
 
 
 def prova_doppio_clic(p, args):
     """Stessa preparazione di primo-clic (ordini diversi): il doppio clic su una cartella del riquadro non attivo la apre
-    in quel riquadro (la prima voce di una riga non cambia per il riordino dell'attivazione); la foto 2 dopo il doppio clic.
-    Poi un doppio clic su una riga vuota («manca») non apre niente"""
+    in quel riquadro (la voce è quella del primo clic anche se l'attivazione ha riordinato le righe). La verifica è
+    schede.txt dopo la chiusura: la scheda del riquadro sinistro deve essere cartella-a. Con «stesso-ordine» i due riquadri
+    restano per Nome (la riga non si sposta)"""
     base = A["cartelle"]()
     w = apri(p, base)
-    if "stesso-ordine" not in args:     # con «stesso-ordine» i due riquadri restano per Nome: la riga non si sposta e il doppio clic apre
-        fp(p.pid, "tasto", "0x75")
-        time.sleep(0.6)
-        fp(p.pid, "clic", 495, 85)
-        time.sleep(0.6)
-        fp(p.pid, "tasto", "0x75")
-        time.sleep(0.8)
+    if "stesso-ordine" not in args:
+        ordini_diversi(p)
     foto(p, "doppio-clic-1-prima")
     fp(p.pid, "doppio", 330, 267)       # «cartella-a» nel riquadro sinistro non attivo (una cartella: un file si aprirebbe nella sua app)
     time.sleep(1.2)
     foto(p, "doppio-clic-2-dopo")
-    return True
+    p.chiudi_tutte()                    # la sessione si scrive alla chiusura (riapri_schede=1)
+    try:
+        with open(os.path.join(DATI, "schede.txt"), encoding="utf-8") as f:
+            righe = [r.strip() for r in f if r.startswith("scheda=")]
+    except OSError as e:
+        righe = []
+        print("schede.txt non si legge:", e)
+    print("  schede:", righe)
+    return esito("doppio clic: il riquadro sinistro ha aperto cartella-a", len(righe) >= 1 and righe[0].startswith("scheda=") and "cartella-a" in righe[0], str(righe))
 
 
-PROVE = {"doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+PROVE = {"doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

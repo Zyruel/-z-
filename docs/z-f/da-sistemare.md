@@ -18,28 +18,19 @@ Quelle del ciclo del 19/12 le ha decise Zyruel il 20/12/2026: ciò che si cambia
 così» e il loro motivo sono in `DESIGN.md` §10, «Decisioni del 20/12/2026», le strade non scelte in `idee.md`. Nuove,
 trovate nel prompt 157:
 
-- [ ] **Canc su un file di rete elimina per sempre senza chiedere** (trovato nel 157, non toccato: fuori dal prompt; è
-  una correzione di una riga che cambia il comportamento di Elimina, quindi la scelta è di Zyruel). `recycleFlags`
-  (`fileops.cpp`) mette `FOF_NOCONFIRMATION` quando in Windows la conferma dell'eliminazione è spenta (il valore di
-  norma), e con quel flag la shell non avvisa più nemmeno quando elimina per sempre: provato il 20/12/2026 con
-  `\\localhost\c$`, Canc su un file dà nessuna finestra e il file sparisce (Explorer chiede «Rimuovere in modo
-  definitivo il file?»). Stessa cosa per un file troppo grande per il Cestino. Strada: togliere `FOF_NOCONFIRMATION`
-  e la lettura di `SHGetSetSettings` (la conferma del Cestino la decide già la shell con l'impostazione di Windows,
-  provato: nessuna finestra con la conferma spenta); l'altra è tenere com'è, e scriverlo nel DESIGN. Prova:
-  `prove\confronto-messaggi-prova.py rete-elimina no`.
 - [ ] **Il primo clic come sola attivazione: e il destro, il centrale, i tasti laterali?** (157). La decisione dice «il
   primo clic»; ho fatto solo il sinistro (`WM_LBUTTONDOWN`, `input.cpp`), perché il destro apre il menu della voce sotto
   il mouse e un destro che attiva soltanto sarebbe un gesto perso. Resta però lo stesso difetto del sinistro: con
   ordini diversi nei due riquadri e il confronto acceso il destro attiva, le righe si rifanno, e il menu è quello di
   un'altra voce. Strade: (a) lasciare così; (b) il destro attiva e apre il menu sulla voce che stava sotto prima del
   riordino; (c) il destro attiva e basta, come il sinistro (due destri per un menu).
-- [ ] **La conferma «Sposta nel Cestino?» di Windows compare anche per Copia → e ←, se l'utente l'ha accesa** (157).
-  Per far chiedere «eliminare definitivamente?» la sostituzione non può più passare `FOF_NOCONFIRMATION`
-  (`foRun`, `stepOfCommand`), quindi con l'impostazione di Windows «Visualizza conferma eliminazione» accesa la shell chiede
-  anche per ogni sostituzione che va nel Cestino. Con l'impostazione spenta (il valore di norma, quello del PC di prova)
-  nessuna finestra. Strade: (a) tenere così: la scelta è quella dell'utente in Windows, come per ogni Elimina;
-  (b) pagare con un controllo prima: dove l'impostazione è accesa, la sostituzione locale passa un `foRun` col flag e
-  il rischio «troppo grande» resta senza avviso. Consiglio (a).
+- [ ] **La conferma «Sposta nel Cestino?» di Windows, se l'utente l'ha accesa, compare anche per ogni sostituzione di
+  Copia → e ←** (157; non provata: è un'impostazione di sistema, «Visualizza conferma eliminazione», che le prove non
+  toccano). Per far chiedere «eliminare definitivamente?» `recycleFlags` (`fileops.cpp`) non passa mai `FOF_NOCONFIRMATION`,
+  come ogni Elimina: con l'impostazione accesa la shell chiede anche per ogni sostituzione che va nel Cestino. Con
+  l'impostazione spenta (il valore di norma, quello del PC di prova) nessuna finestra, provato. Strade: (a) tenere così: la
+  scelta è quella dell'utente in Windows, come per ogni Elimina (consiglio); (b) un controllo prima: dove l'impostazione è
+  accesa, la sostituzione locale non passa dalla shell per la sola conferma, e il rischio «troppo grande» resta senza avviso.
 - [ ] **Il bordo di una colonna in un riquadro non attivo: attivazione o presa?** (controllo del 157). Il bordo
   dell'anteprima del riquadro appena attivato vale subito (è un gesto), il bordo tra due colonne (`colBorderAt`,
   intestazione) no: il primo clic attiva e basta, e la presa serve un secondo clic. DESIGN §7 dice «tranne la presa di
@@ -56,14 +47,6 @@ lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 (`dev-z
   `updSwapRun` (`core/update.cpp`) gira su un thread e `closeDeferred` (`fileops.cpp`) guarda solo `UH` e il menu della
   shell, non `U.running`: se il processo esce tra lo spostamento di `z-f.exe` e la copia, l'exe manca. Il motore dà
   una domanda «lo scambio è in corso?» (156), `closeDeferred` la usa come per le operazioni sui file (157).
-- [ ] **Dopo un clic di sola attivazione la tastiera dell'anteprima resta com'era se il clic cade sull'intestazione o
-  sulla barra in fondo** (controllo del 157, nit). `WM_LBUTTONDOWN` (`input.cpp`) assegna `PV.keys` solo per i clic
-  tra `listTop` e `listTop + listH`; il vecchio codice lo assegnava per ogni clic nella lista. Le stesse tre righe
-  (`pvPaneAt || pvTextAt` / area della lista) sono ripetute in `WM_RBUTTONDOWN`: una funzione sola.
-- [ ] **«N non sostituiti» conta anche le voci non fatte per altro motivo, quando c'è un «No»** (controllo del 157, nit).
-  In `runSync` (`fileops.cpp`) con `abort2` ogni voce non riuscita finisce in `syncKept` anche se il motivo era la
-  voce sparita o un file in uso; senza «No» finisce in `fails`. Servirebbe l'esito per elemento dalla shell
-  (`foRun` dà solo `aborted` per tutta l'operazione).
 - [ ] **`nome.z-nuovo` resta se il processo muore tra la copia accanto e il cambio di nome** (resto della voce sulla
   sostituzione senza Cestino, prompt 147 e 157). `runSync` (`fileops.cpp`) copia la nuova accanto alla vecchia con
   `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e

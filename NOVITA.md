@@ -112,6 +112,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   il Cestino non c'è (una condivisione di rete) o troppo grande per lui fa chiedere alla shell «eliminare
   definitivamente?», solo per quelle. «No» lascia la vecchia dov'è, «Sì» la elimina e l'avviso dice «senza
   Cestino: non si annulla». Con il Cestino non cambia niente; con un «No» l'avviso dice «N non sostituiti».
+- **Elimina (Canc) su un file dove il Cestino non c'è chiede prima di eliminare per sempre:** su una condivisione di
+  rete, o per un file troppo grande per il Cestino, con la conferma dell'eliminazione spenta in Windows (il valore di
+  norma) il file spariva senza una finestra; ora la shell chiede «eliminare definitivamente?», come Explorer, e con
+  «No» il file resta. Con il Cestino, e con la conferma spenta, nessuna finestra come prima.
 - **Il primo clic su un riquadro non attivo fa solo da attivazione:** con il confronto e gli ordini diversi nei
   due riquadri il clic cadeva su un'altra voce (le righe si rifanno nell'ordine del riquadro nuovo prima che il
   clic sia letto); ora attiva il riquadro e basta, ovunque cada (voce, segno di ordine o filtro, titolo di
