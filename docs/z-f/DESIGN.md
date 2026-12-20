@@ -1471,7 +1471,7 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
   il confronto non c'è: la vista è fissa in Dettagli (sopra).
 - **Che cosa vuol dire "diverso".** È un'opzione (sezione 7, "Confrontare"). Predefinito: *dimensione o
   data*, senza leggere i file. L'altra scelta, *per contenuto*, è fatta; le scelte sotto sono tutte
-  *Proposta*, ognuna con la strada non scelta in `da-sistemare.md`, "Da decidere":
+  *Deciso da Zyruel il 20/12/2026* (motivo e strade non scelte in «Decisioni del 20/12/2026», in fondo):
   - **Il contenuto si confronta a blocchi, non con un hash.** Due file della stessa dimensione si leggono
     insieme a blocchi di 1 MB (`CMP_READ_BLOCK`) e si ferma al primo blocco diverso. Motivo (misurato): l'hash
     legge ogni file per intero, il confronto no (6–10 ms contro 168 ms su due file da 512 MB con il primo
@@ -1491,8 +1491,8 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
     ottica (`slowPath`) e il confronto è per dimensione e data, le cartelle presenti da tutte e due le parti
     dicono subito *non verificata*, senza lettura in sottofondo (come i totali delle cartelle, `dirsize.cpp`:
     su quei percorsi non si legge niente che l'utente non abbia chiesto). Con «per contenuto» acceso la
-    visita parte comunque, con i tetti sopra: lì l'utente ha chiesto di leggere. *Proposta*; le strade non
-    scelte sono in `da-sistemare.md`, "Da decidere".
+    visita parte comunque, con i tetti sopra: lì l'utente ha chiesto di leggere. *Deciso il 20/12/2026*; le
+    strade non scelte sono in `idee.md`.
   - **Mai visitati:** i file solo online, gli zip e i collegamenti (junction).
 - **Il percorso.** Il collegamento si salva (sezione 7, "Collegare"); il confronto no: dopo un riavvio, o
   riaprendo un profilo, si riaccende con Alt+C.
@@ -1505,8 +1505,9 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 - **Gesti.** Un gesto in corso inibisce il resto come negli altri casi (§8); la rotellina, la barra
   di scorrimento e la tastiera di un riquadro scorrono anche l'altro (sezione 7, "Righe allineate").
 - **Azioni.** Copia → e Copia ← sulle voci selezionate: fatte (sezione 7, "Confrontare"), con `foRun` e
-  `undoPush`. Le scelte di Copia → e Copia ←, tutte *Proposta* (le strade non scelte sono in
-  `da-sistemare.md`, "Da decidere"):
+  `undoPush`. Le scelte di Copia → e Copia ←, tutte *Deciso da Zyruel il 20/12/2026* (le strade non scelte sono in
+  `idee.md`; per la sostituzione senza Cestino la scelta cambia il comportamento di oggi, vedi «Decisioni del
+  20/12/2026»):
   - una «diversa» sovrascrive **senza chiedere**: la nuova si copia accanto con un nome temporaneo e, a copia
     riuscita, la vecchia va nel Cestino e il nome temporaneo prende il suo posto. Motivo: il comando è il gesto
     esplicito dell'utente sulla riga, una finestra della shell a ogni file contraddice il principio 6, e col
@@ -1514,8 +1515,9 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
     shell con la sua finestra e la sostituzione non si annulla (come la copia di oggi);
   - la vecchia **non si tocca finché la nuova non è copiata**: una copia che fallisce o si annulla non toglie
     niente. Dove il Cestino non c'è (rete, o un file troppo grande per lui) la vecchia, a copia riuscita, va via
-    per sempre e l'avviso lo dice («senza Cestino: non si annulla»). Le strade non scelte (rifiutare la
-    sostituzione, tenere la vecchia accanto, una conferma) sono in `da-sistemare.md`;
+    per sempre e l'avviso lo dice («senza Cestino: non si annulla»). **Cambia (deciso il 20/12/2026, da fare):**
+    la conferma della shell «eliminare definitivamente?» per queste sostituzioni, e solo per queste. Le strade
+    non scelte (rifiutare la sostituzione, tenere la vecchia accanto) sono in `idee.md`;
   - la data di modifica **si conserva** (la copia della shell, come ogni copia di oggi): serve perché la
     riga torni «uguale»;
   - il doppio clic su un file diverso **resta com'è** (apre il file del lato cliccato): aprire i due file in
@@ -1537,3 +1539,54 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 - **Costo misurato.** Con due cartelle di 100.000 voci già ordinate per nome: 2,1 ms sul thread, più
   2,5 ms sul thread UI per copiare le due liste (oltre la soglia di 1 ms; le liste si scrivono lì).
   Il filtro "solo differenze" sulle righe unite costa 0,2 ms. Il registro non segnala niente.
+
+#### Decisioni del 20/12/2026
+
+*Deciso da Zyruel il 20/12/2026*, sulle scelte lasciate dai prompt 147, 148 e 151–155. Il motivo di ognuna è stato
+proposto da Claude e scelto da Zyruel tra le ragioni offerte, non scritto con parole sue. Le strade non scelte sono in
+`idee.md`, «Voci di da-sistemare decise il 20/12/2026». Quello che cambia il codice è nei prompt 156 (motore) e 157
+([z]f); finché non sono fatti il comportamento di oggi resta com'è.
+
+- **Da fare, nel codice.**
+  - *Aspettare lo scambio dell'exe prima di uscire.* Con la finestra di un aggiornamento col consenso di
+    amministratore in corso, chiudere l'ultima finestra non fa uscire il processo finché lo scambio non è finito (la
+    finestra sparisce subito, come con `closePending` per le operazioni sui file). Motivo: il danno è un programma che
+    non parte più, e il costo è un controllo all'uscita.
+  - *Sostituzione senza Cestino, la conferma della shell.* Dove il Cestino non c'è (rete, o un file troppo grande
+    per lui) la sostituzione di una voce «diversa» mostra la finestra della shell «eliminare definitivamente?», e solo
+    lì (una finestra, non nostra). Motivo: è l'unico caso in cui un comando distrugge un file senza rete di sicurezza e
+    senza che l'utente l'abbia visto.
+  - *Il primo clic su un riquadro non attivo fa solo da attivazione*, ovunque cada (voce, segno di ordine o filtro,
+    titolo di gruppo, intestazione, barra di scorrimento). Motivo: è prevedibile, una regola sola. L'ancora di
+    Maiusc+freccia dopo un clic fuori dalle voci **resta com'è** (l'attivazione non tocca la selezione).
+  - *Esc su un file premuto, dopo una ricarica della cartella,* ritrova la voce per nome e rimette il cursore (§7,
+    «Rettangolo»: oggi lo dice solo «se la cartella non è stata ricaricata»). Motivo: un comportamento solo.
+  - *`confirmKey` ignora i modificatori da soli* (`keyIsModifier`): Maiusc, Ctrl, Alt e Win non annullano più
+    «Elimina?». Motivo: nessuno vuole annullare con Maiusc. Si scrive nel DESIGN comune §7, «Conferma sul posto».
+  - *`z-f-crash.txt` si scrive in coda,* con data e ora, PID e `ZF_TAG` di ogni crash e un tetto di dimensione. Motivo: la
+    notte di prova cerca i crash.
+  - *«Collega a…» non si consuma col clic sulla fila delle schede,* solo sul contenuto del riquadro. Motivo: il risultato
+    di oggi (due avvisi e niente collegamento) non serve a nessuno.
+  - *I gruppi per Stato seguono l'ordine dell'ordinamento* (`cmpRank`: Diversi, Solo qui, Non verificate, Uguali, In
+    calcolo). Motivo: due ordini sorprendono.
+- **Si tiene così** (motivo: scelte misurate o a basso rischio, per quelle del blocco A; quello scritto accanto per le altre).
+  - Copia → e ←: una «diversa» sostituisce senza chiedere, con la vecchia nel Cestino e Ctrl+Z; la data di modifica si
+    conserva; il doppio clic su un file diverso apre il file del lato cliccato; il verso delle frecce è la posizione dei
+    riquadri; **una cartella presente da tutte e due le parti si salta** (da rivedere dopo un po' d'uso; motivo: nessuna
+    sorpresa).
+  - Confronto per contenuto: a blocchi da 1 MB e non con un hash; i file grandi per intero; tetto di 200.000 voci e 8 GiB
+    per lato; otto letture insieme (non misurato su disco rotativo: `prove/solo-zyruel.md`); gli esiti ricordati senza ID del
+    file; «Confronta per contenuto» senza scorciatoia (è un'opzione a spunta, non un comando); gli esiti liberati con
+    l'ultima finestra col confronto e `CMP_PAIR_SCAN` 16; lo stato delle cartelle perso a ogni rilettura.
+  - **Rete e unità ottiche senza «per contenuto»: la guardia attuale** («non verificata», nessuna visita), motivo: niente
+    letture non chieste.
+  - **Il colore di «manca» resta `C_FAINT`**, e l'uso si aggiunge alla riga di `C_FAINT` nel DESIGN comune §2 (prompt 156).
+    Motivo: informazione ripetuta dall'altro lato.
+  - Vista allineata: il tasto destro su una riga «manca» apre il menu dello spazio vuoto senza cambiare la selezione; il
+    messaggio «manca» nel Nome di una cartella mancante resta; «Tutti» nel filtro delle altre colonne conta le voci; la
+    freccia dell'ordine va su Nome se la colonna è nascosta; il campo del filtro in fondo al riquadro che segue non mostra
+    il filtro di chi comanda.
+  - Altro: ⚙ con un menu aperto, `trayStart` senza nuovo tentativo, i glifi dei gruppi senza scorciatoia, la mappa dei
+    posti (`Group` da 72 byte), l'estrazione da zip che non si ferma con Esc a metà file, un file di rete restato «in
+    lettura» durante un crash o un aggiornamento che torna come cartella, una giunzione verso la rete che aspetta in linea
+    all'avvio, l'avviso di `iconStop` che copre anche «Explorer lento oltre 3 s».

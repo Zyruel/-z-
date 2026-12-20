@@ -437,6 +437,60 @@ riquadri collegati".
 - **Aggiornamenti su un server spento: lasciare «manca releases.json».** Nessun codice; il testo dice dove guardare.
   Frena: per un server spento dice una cosa che non si sa.
 
+### Voci di da-sistemare decise il 20/12/2026: le strade non prese (Zyruel)
+
+Le scelte sono in `DESIGN.md` §10, «Decisioni del 20/12/2026»; ogni motivo è stato proposto da Claude e scelto da
+Zyruel tra le ragioni offerte (nessuno scritto con parole sue). Qui le strade lasciate.
+
+- **B1 · Scambio dell'exe di un aggiornamento: uscire senza aspettarlo.** Nessun codice; il consenso di Windows resta e il
+  lotto della shell di norma finisce da sé. Frena: se il processo esce tra lo spostamento di `z-f.exe` e la copia,
+  l'exe manca e [z]f non parte.
+- **B2 · Sostituzione senza Cestino (rete, o un file troppo grande per lui).** (a) Rifiutarla con un avviso: nessuna
+  perdita, ma un file troppo grande per il Cestino lo scopre solo la shell, a eliminazione fatta, e su rete Copia non
+  sostituirebbe mai. (b) Tenere la vecchia come `nome.z-vecchio` accanto: nessuna perdita né finestra, ma un file in più da
+  togliere a mano e un «solo qui» nel confronto. (c-oggi) Eliminarla per sempre senza chiedere e dirlo dopo: lo stato
+  di prima. Collegato: ripulire all'apertura della cartella i `nome.z-nuovo` che restano se il processo muore tra la copia
+  accanto e il cambio di nome.
+- **B3 · Il clic su un riquadro non attivo.** (b) Calcolare la voce prima del riordino e selezionare quella: nessun clic in
+  più, ma più codice, e restano da trattare a parte i segni di ordine e filtro; la resa non è provata. Lasciare com'è.
+  Per l'ancora di Maiusc+freccia dopo un clic fuori dalle voci: spostarla anche per quei clic (serve sapere in
+  `paneClickActivate` se il clic cade su una voce).
+- **B4 · Copia di una cartella presente da tutte e due le parti: unire come la copia di oggi.** La shell chiede i conflitti
+  file per file e l'annullamento rifiuta le unioni (`IF_REPLACED`).
+- **B5 · Rete e unità ottiche senza «per contenuto».** (a) Visitare sempre: 33–37 ms per 20.000 voci per lato su rete locale,
+  molto di più su una rete vera. (b) Visitare con un tetto basso (poche migliaia di voci) e «non verificata» oltre. (c) «Uguale»
+  per nome come prima del 148: nessuna lettura, ma «uguale» può essere falso.
+- **B6 · Esc su un file premuto dopo una ricarica: lasciare.** Frena: Esc non rimette il cursore, mentre il rettangolo sì.
+- **B7 · `confirmKey` e i modificatori da soli: lasciare.** Frena: Win+Maiusc+S fa sparire «Elimina?» e lascia il menu aperto.
+- **B8 · `z-f-crash.txt`: lasciarlo com'è** (un crash è raro e il file serve a chi lo vede subito).
+- **B9 · «Collega a…» e il clic sulle schede: lasciare** (coerente con «cambiare scheda scioglie»).
+- **B10 · Il colore di «manca»: `C_DIM`.** Più leggibile (almeno 4,4:1) ma la riga vuota peserebbe quanto le date. Scartato
+  anche «decidere dopo aver visto le foto di `allineate`».
+- **B11 · I gruppi per Stato: lasciarli per valore (per chiave).** Frena: due ordini diversi per la stessa colonna.
+- **Copia → e ← (A1–A4).** (a) La finestra «Sostituisci o salta» della shell, come la copia di oggi (la sostituzione non si annulla,
+  `IF_REPLACED`); (b) una conferma sul posto nostra (una domanda sola prima di partire, ma con le «solo qui» diventa un
+  doppio gesto); data di modifica di adesso (la riga resterebbe «diversa» per la data); il doppio clic che apre i due file in
+  un programma di confronto (sopra, «Aprire due file in un programma di confronto»); il verso «→ = dal riquadro attivo all'altro»
+  (cambia verso a ogni cambio di riquadro attivo).
+- **Confronto per contenuto (A5–A12).** Un hash a 64 bit per file (14,5 GB/s contro 24,6 di `memcmp`; ricordarlo servirebbe solo
+  per più confronti dello stesso file) o un hash forte (SHA-256 di `bcrypt`: più lento, una DLL in più); leggere solo inizio,
+  fine e qualche blocco sopra una soglia, con «controllo parziale» (può dire «uguale» di due file diversi); un tetto di tempo
+  (non ripetibile), un tetto più alto (memoria: circa 100 byte a voce) o nessun tetto (un milione di file blocca il lavoro); 4
+  letture insieme (in locale 126–132 ms contro 223–228 per 10.000 file, ma su rete 13,7 s invece di 8,1 s), 16 (5,1 s su
+  rete, 16 file aperti per volta) o un numero che dipende dal tipo di unità; ID o data di creazione nella chiave degli esiti
+  ricordati (una chiamata in più per file); una scorciatoia per «Confronta per contenuto» in `kShortcuts`; ricordare lo stato
+  di una cartella solo finché nessun evento di `watch.cpp` la tocca (serve l'elenco delle cartelle sorvegliate).
+- **Vista allineata (A13–A17).** Nessun menu sul tasto destro di una riga «manca»; togliere il messaggio «manca» nel Nome di una
+  cartella mancante col confronto acceso; contare le righe nel «Tutti» del filtro delle altre colonne (le righe vuote
+  comparirebbero come un valore «Manca nel riquadro attivo» scelto dal menu: un filtro che a confronto spento svuota la
+  lista; `dev-core`); nessuna freccia dell'ordine se la colonna non si vede (nel motore, cambia anche la lista sola); il
+  testo di chi comanda in `C_DIM`, senza × né cursore, nel campo del filtro del riquadro che segue (`dev-core`).
+- **Altro (A18–A25).** `sidebarOptionsHover(-1, 0)` quando si apre un menu; un nuovo tentativo di `trayStart` dopo qualche decimo
+  di secondo se `trayFind` non trova la finestra; una scorciatoia per ogni glifo di gruppo (☆, monitor); riportare `Group` a 64
+  byte; guardare `sink.cancel` anche dentro `ZOut::flush`; un flag nella riga `scheda=` o `A.askPath` per ogni scheda riaperta
+  per i file di rete restati «in lettura»; la domanda alla lettura per ogni percorso che non è una lettera fissa conosciuta
+  (giunzioni verso la rete); due testi di `iconStop` col valore di `trayQuit` (`dev-core`).
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
