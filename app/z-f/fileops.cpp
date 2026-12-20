@@ -372,18 +372,21 @@ static DWORD recycleFlags() {
 }
 
 // Esegue le operazioni (tutte dello stesso tipo) e restituisce l'esito di ogni elemento. Sul thread.
-// quiet (solo FK_RECYCLE): senza la conferma del Cestino, che la shell chiede a ogni file; serve a chi
-// sostituisce un file per scelta dell'utente (la copia del confronto, runSync): una finestra a ogni
-// sostituzione sarebbe un'interruzione, e senza Cestino (rete) il file va via per sempre, come in ogni
-// sostituzione, e l'esito lo dice (FoOut::path vuoto)
-static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& items, HRESULT& hr, bool& aborted, bool quiet = false) {
+// stepOfCommand (solo FK_RECYCLE): per chi elimina un file come passo di un comando dell'utente (la copia del
+// confronto, runSync), non perché l'ha chiesto lui. Mai FOF_NOCONFIRMATION: con quel flag la shell non avvisa più
+// nemmeno quando elimina per sempre, e dove il Cestino non c'è (rete) o il file è troppo grande la sostituzione
+// perderebbe la vecchia senza che l'utente l'abbia visto. Così, prima di eliminare per sempre, la shell chiede
+// «eliminare definitivamente?» (FOF_WANTNUKEWARNING) e solo per quelle: un «No» lascia la vecchia dov'è
+// (aborted), un «Sì» la elimina e l'esito lo dice (FoOut::path vuoto). La conferma del Cestino per le altre la
+// decide l'impostazione di Windows (di norma spenta: nessuna finestra)
+static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& items, HRESULT& hr, bool& aborted, bool stepOfCommand = false) {
     std::vector<FoOut> out(items.size());
     hr = E_FAIL;
     aborted = false;
     IFileOperation* fo = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&fo)))) return out;
     fo->SetOwnerWindow(hwnd);
-    fo->SetOperationFlags(kind == FK_RECYCLE ? (quiet ? FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_NOCONFIRMATION : recycleFlags())
+    fo->SetOperationFlags(kind == FK_RECYCLE ? (stepOfCommand ? recycleFlags() & ~(DWORD)FOF_NOCONFIRMATION : recycleFlags())
                                              : FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR);
     OpSink* sink = new OpSink(items.size());
     std::unordered_map<std::wstring, IShellItem*> dirs;
@@ -459,6 +462,7 @@ struct FileJob {
     std::vector<SyncItem> sync;     // J_SYNC: le voci da copiare in dest
     int syncSame = 0;               // J_SYNC: le voci già uguali, non portate al lavoro (per l'avviso)
     int syncHeld = 0;               // J_SYNC: le voci tenute fuori perché non si sa o non si unisce (cartelle comuni, non verificate): l'avviso le dice
+    int syncKept = 0;               // J_SYNC: le sostituzioni a cui l'utente ha detto «No» alla conferma della shell (la vecchia resta): l'avviso le dice
     bool syncByContent = false;     // J_SYNC: il confronto decide "diverso" dal contenuto (cmpSameFile): lo stesso criterio al ricontrollo
     uint32_t destPane = 0;          // J_SYNC: il riquadro della cartella di destinazione
     int replaced = 0, binless = 0;  // J_SYNC: quelle sostituite, e tra queste le eliminate per sempre (senza Cestino)
@@ -620,7 +624,8 @@ static std::wstring syncTempName(const std::wstring& dest, const wchar_t* leaf) 
 // Copia → e Copia ← del confronto: le voci in j->sync vanno in j->dest. Una "solo qui" va nella riga vuota di
 // fronte, una cartella con tutto il suo contenuto. Un file "diverso" prende il posto di quello di fronte in tre
 // tempi (CMP_COPY_RECYCLES_OLD): la nuova si copia accanto con un nome temporaneo (syncTempName), solo a copia
-// riuscita la vecchia va nel Cestino (senza finestre) e il nome temporaneo diventa quello vero. Così una copia che
+// riuscita la vecchia va nel Cestino (senza la conferma del Cestino; se il Cestino non c'è o il file è troppo grande, la shell chiede
+// «eliminare definitivamente?» e con «No» la vecchia resta) e il nome temporaneo diventa quello vero. Così una copia che
 // fallisce o si annulla (origine in uso, disco pieno, un Annulla nella shell) non toglie niente: prima si
 // eliminava la vecchia e poi si copiava, e dove il Cestino non c'è (rete) la vecchia andava persa. L'operazione ha
 // per ogni sostituzione due voci, la vecchia nel Cestino (IK_RECYCLED) e la nuova (IK_CREATED) allo stesso
@@ -755,7 +760,8 @@ static void runSync(FileJob* j) {
         const wchar_t* leaf = leafOf(w.to);
         if (!rout[r].done) { // file in uso, permessi, annullato: la vecchia resta, la nuova no
             dropTemp(w);
-            if (!abort2) fail(leaf, L": non sostituito");
+            if (abort2) j->syncKept++; // «No» alla conferma: non è un errore, ma l'avviso deve dire che la vecchia è rimasta
+            else fail(leaf, L": non sostituito");
             continue;
         }
         bool noBin = rout[r].path.empty(); // senza Cestino (rete, o troppo grande): eliminata per sempre, non si annulla
@@ -1207,6 +1213,10 @@ static void syncNotice(const FileJob* j) {
     if (j->syncHeld > 0) { // cartelle comuni e righe non verificate: senza dirlo sembrerebbero copiate
         std::wstring held = std::to_wstring(j->syncHeld) + (j->syncHeld == 1 ? L" saltata" : L" saltate");
         t += t.empty() ? L"Niente da copiare: " + held : L"; " + held;
+    }
+    if (j->syncKept > 0) { // la vecchia è rimasta: senza dirlo, con altro copiato, non si saprebbe
+        std::wstring kept = std::to_wstring(j->syncKept) + (j->syncKept == 1 ? L" non sostituito" : L" non sostituiti");
+        t += t.empty() ? kept : L"; " + kept;
     }
     if (!j->fails.empty()) {
         t += (t.empty() ? L"" : L"; ") + j->fails[0];

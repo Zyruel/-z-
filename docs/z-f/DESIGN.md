@@ -186,8 +186,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - *Cursore passando all'altro riquadro:* il suo cursore va sulla voce della stessa riga o, se lì
     manca, su quella più vicina (a parità, la successiva, salvo che solo l'altra stia nel gruppo
     della riga); la selezione non cambia. Con la tastiera (F6) l'ancora di Maiusc+freccia va con il
-    cursore; col clic no, il clic fissa da sé l'ancora (Maiusc+clic estende dall'ultima voce
-    cliccata).
+    cursore; col clic l'ancora non si sposta (il clic sinistro su un riquadro non attivo fa solo da
+    attivazione; col destro la fissa la selezione della voce), e Maiusc+clic estende dall'ultima voce
+    cliccata.
   - *Ordine, gruppi e filtri:* comanda il riquadro attivo (o, se è attivo uno fuori dalla coppia,
     l'ultimo dei due che lo era); le righe che lì mancano vanno in fondo, per nome, o nel gruppo in
     fondo. Cambiando il riquadro attivo le righe si riordinano. Lo Stato, uguale nei due lati,
@@ -209,7 +210,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - *Cosa fa per ogni voce:* «uguale» non si tocca (l'avviso le conta); «solo qui» si copia nella riga
     vuota di fronte, una cartella con tutto il contenuto, e se la cartella di fronte «manca» la crea la
     copia; «diversa» sostituisce quella di fronte: la nuova si copia prima accanto, e solo a copia riuscita
-    la vecchia va nel Cestino senza la conferma della shell.
+    la vecchia va nel Cestino (dove il Cestino non c'è la shell chiede prima di eliminarla, §10).
   - *Cosa si salta:* un file di fronte a una cartella con lo stesso nome, o il contrario, e l'avviso lo
     dice: niente nomi nuovi, niente finestre. Una cartella che c'è dalle due parti si salta come «uguale»:
     il suo contenuto è del confronto delle cartelle (§10).
@@ -258,6 +259,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   bordo. I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
   F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
   cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
+  - Il primo clic sinistro su un riquadro non attivo fa solo da attivazione, ovunque cada: né selezione né
+    ordinamento né filtro (col confronto l'attivazione rifà le righe nell'ordine del riquadro nuovo prima che il clic
+    sia letto, e la voce cliccata sarebbe un'altra). L'ancora di Maiusc+freccia non si sposta.
+  - Il secondo clic agisce come in un riquadro attivo; il doppio clic su una voce la apre e la seleziona, ed è la
+    voce del primo clic anche se le righe si sono riordinate.
+  - Il destro, il centrale e i tasti laterali attivano e il clic vale lì.
   - La rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente).
   - Barra laterale, "Vai a" (centrato sul riquadro attivo), Incolla, Nuova cartella, Alt+P e
     Alt+Shift+P agiscono sul riquadro attivo.
@@ -385,8 +392,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     - i filtri delle colonne sono della scheda: restano con le ricariche, l'ordinamento e il cambio
       di vista, e si tolgono cambiando cartella, come il filtro per nome (§8, Esc).
   - **Raggruppa per…** (in ogni vista): Tipo, Data modifica, Data creazione, Dimensione e, col
-    confronto acceso, Stato («Diversi», «Solo qui», «Uguali», «In calcolo», «Non verificate»; le cartelle
-    «con differenze» stanno con «Diversi»).
+    confronto acceso, Stato («Diversi», «Solo qui», «Non verificate», «Uguali», «In calcolo»: l'ordine
+    dell'ordinamento per Stato, anche nel menu del filtro; le cartelle «con differenze» stanno con «Diversi»).
     - in Questo PC solo Tipo (i tipi di unità);
     - Attributi non c'è: una voce ha più attributi, e in un gruppo deve starci una volta sola;
     - il raggruppamento è della cartella, come la vista: si ricorda per cartella (`viste.txt`), le
@@ -1376,7 +1383,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 | trascina nel testo dell'anteprima (e la barra di una tabella del Markdown letto, e una casella di testo) | finché il tasto è premuto la rotellina, il clic centrale e i tasti non fanno niente; Esc finisce il trascinamento e lascia quello che ha già fatto. Seleziona i caratteri (oltre il bordo alto o basso il testo scorre; nel Markdown letto, oltre il bordo sinistro o destro di una tabella più larga del pannello, la tabella scorre di lato); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
 | trascina il bordo tra due riquadri | le loro misure, fino al minimo di ognuno; doppio clic: metà e metà |
-| clic (anche destro, centrale o laterale) in un riquadro non attivo | lo rende attivo, e il clic vale lì |
+| clic sinistro in un riquadro non attivo | lo rende attivo e basta, ovunque cada (voce, segno di ordine o filtro, titolo di gruppo, intestazione, barra di scorrimento, schede, percorso): né selezione né ordinamento né filtro |
+| clic destro, centrale o laterale in un riquadro non attivo | lo rende attivo, e il clic vale lì |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
 | clic sul pulsante dei profili (dopo ▯, o nella banda a barra chiusa) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
 | clic su ☆ o sul monitor nella banda a barra chiusa | il menu del gruppo (Preferiti, o Questo PC con le unità); una voce si apre come dalla barra aperta; Esc o un clic fuori lo chiude |
@@ -1514,10 +1522,12 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
     Cestino Ctrl+Z rimette tutto a posto. Si cambia con `CMP_COPY_RECYCLES_OLD` (`app.h`): spento, decide la
     shell con la sua finestra e la sostituzione non si annulla (come la copia di oggi);
   - la vecchia **non si tocca finché la nuova non è copiata**: una copia che fallisce o si annulla non toglie
-    niente. Dove il Cestino non c'è (rete, o un file troppo grande per lui) la vecchia, a copia riuscita, va via
-    per sempre e l'avviso lo dice («senza Cestino: non si annulla»). **Cambia (deciso il 20/12/2026, da fare):**
-    la conferma della shell «eliminare definitivamente?» per queste sostituzioni, e solo per queste. Le strade
-    non scelte (rifiutare la sostituzione, tenere la vecchia accanto) sono in `idee.md`;
+    niente;
+  - dove il Cestino non c'è (rete, o un file troppo grande per lui) la shell chiede «eliminare definitivamente?»,
+    e solo per queste sostituzioni. Con «No» la vecchia resta e la nuova no (niente da annullare; l'avviso dice
+    «N non sostituiti»); con «Sì» va via per sempre e l'avviso lo dice («senza Cestino: non si annulla»). Se in
+    Windows è attiva la conferma dell'eliminazione nel Cestino, la chiede anche qui, per ogni file. Le strade non
+    scelte (rifiutare la sostituzione, tenere la vecchia accanto) sono in `idee.md`;
   - la data di modifica **si conserva** (la copia della shell, come ogni copia di oggi): serve perché la
     riga torni «uguale»;
   - il doppio clic su un file diverso **resta com'è** (apre il file del lato cliccato): aprire i due file in
@@ -1555,10 +1565,12 @@ proposto da Claude e scelto da Zyruel tra le ragioni offerte, non scritto con pa
   - *Sostituzione senza Cestino, la conferma della shell.* Dove il Cestino non c'è (rete, o un file troppo grande
     per lui) la sostituzione di una voce «diversa» mostra la finestra della shell «eliminare definitivamente?», e solo
     lì (una finestra, non nostra). Motivo: è l'unico caso in cui un comando distrugge un file senza rete di sicurezza e
-    senza che l'utente l'abbia visto.
+    senza che l'utente l'abbia visto. *Fatto:* la shell chiede anche per un file troppo grande per il Cestino,
+    prima di eliminarlo, quindi il caso è coperto.
   - *Il primo clic su un riquadro non attivo fa solo da attivazione*, ovunque cada (voce, segno di ordine o filtro,
     titolo di gruppo, intestazione, barra di scorrimento). Motivo: è prevedibile, una regola sola. L'ancora di
-    Maiusc+freccia dopo un clic fuori dalle voci **resta com'è** (l'attivazione non tocca la selezione).
+    Maiusc+freccia dopo un clic fuori dalle voci **resta com'è** (l'attivazione non tocca la selezione). *Fatto
+    per il clic sinistro* (§7, «Riquadro attivo»); il destro, il centrale e i laterali no (da-sistemare.md, «Da decidere»).
   - *Esc su un file premuto, dopo una ricarica della cartella,* ritrova la voce per nome e rimette il cursore (§7,
     «Rettangolo»: oggi lo dice solo «se la cartella non è stata ricaricata»). Motivo: un comportamento solo.
   - *`confirmKey` ignora i modificatori da soli* (`keyIsModifier`): Maiusc, Ctrl, Alt e Win non annullano più
@@ -1568,7 +1580,7 @@ proposto da Claude e scelto da Zyruel tra le ragioni offerte, non scritto con pa
   - *«Collega a…» non si consuma col clic sulla fila delle schede,* solo sul contenuto del riquadro. Motivo: il risultato
     di oggi (due avvisi e niente collegamento) non serve a nessuno.
   - *I gruppi per Stato seguono l'ordine dell'ordinamento* (`cmpRank`: Diversi, Solo qui, Non verificate, Uguali, In
-    calcolo). Motivo: due ordini sorprendono.
+    calcolo). Motivo: due ordini sorprendono. *Fatto*, anche nel menu del filtro di Stato.
 - **Si tiene così** (motivo: scelte misurate o a basso rischio, per quelle del blocco A; quello scritto accanto per le altre).
   - Copia → e ←: una «diversa» sostituisce senza chiedere, con la vecchia nel Cestino e Ctrl+Z; la data di modifica si
     conserva; il doppio clic su un file diverso apre il file del lato cliccato; il verso delle frecce è la posizione dei

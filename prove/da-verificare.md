@@ -68,7 +68,8 @@ dell'altro riquadro, Canc e Ctrl+Z, F2, la ricerca scrivendo, Invio su una carte
 riga vuota (il menu deve essere quello dello spazio vuoto della lista); il tooltip e l'anteprima col
 cursore accanto a righe vuote; la finestra a 100% (da rifare con `prove\dev.bat --scala=1`, perché
 `ZF_SCALA=1` non basta); il tema chiaro; Pag↑/↓ che con righe vuote tra le voci muovono il cursore di
-una pagina di posti; il clic sul riquadro non attivo con ordini diversi (da decidere, `da-sistemare.md`).
+una pagina di posti. Il clic sul riquadro non attivo con ordini diversi è deciso e fatto (prompt 157), provato con
+`prove\confronto-messaggi-prova.py primo-clic` e `doppio-clic`.
 
 ## Il confronto: lo stato di ogni voce (prompt 145, z-f-dev, dicembre 2026)
 

@@ -684,9 +684,9 @@ static void cmpCursorFollow(int from) {
     }
     vi = std::max(0, std::min(vi, n - 1));
     // Il cursore si è spostato: Maiusc+freccia parte da qui, non dalla voce lasciata. Fermo, l'ancora (e un intervallo
-    // selezionato con Maiusc) resta. Col mouse resta dov'era, com'era prima del cursore che segue: un clic su una voce la
-    // fissa lui, Maiusc+clic estende dall'ultima voce cliccata; un clic fuori dalle voci (intestazione, barra di
-    // scorrimento) non la tocca (da-sistemare.md, "Da decidere")
+    // selezionato con Maiusc) resta. Col mouse resta dov'era: il primo clic su un riquadro non attivo fa solo da
+    // attivazione (input.cpp, WM_LBUTTONDOWN) e non tocca la selezione, quindi nemmeno l'ancora; Maiusc+clic
+    // estende dall'ultima voce cliccata (deciso il 20/12/2026, DESIGN §7, "Riquadro attivo")
     if (vi != A.sel && !g_activateByMouse) A.anchor = (int)A.view[(size_t)vi];
     A.sel = vi;
     ensureVisible();
@@ -1153,7 +1153,7 @@ static bool cmpCopyRight(bool* vertical) { return pairSideOf(pairHereId()) == cm
 // M_CMP_TO_RIGHT (right) e M_CMP_TO_LEFT, Ctrl+Alt+→ e ←: le voci selezionate del riquadro di partenza vanno nella
 // cartella dell'altro, a prescindere da quale dei due è attivo. Quelle "uguali" non si toccano; una "solo qui" va
 // nella riga vuota di fronte; una "diversa" sostituisce quella di fronte (runSync: la nuova prima accanto, poi
-// la vecchia nel Cestino, senza finestre). La copia è un lavoro dei file (foRun, annullabile) e le righe si aggiornano con la rilettura
+// la vecchia nel Cestino; la shell chiede solo prima di eliminarla per sempre). La copia è un lavoro dei file (foRun, annullabile) e le righe si aggiornano con la rilettura
 static void cmpCopyCommand(bool right) {
     if (g_inPane) { g_paneAfter.push_back([right] { cmpCopyCommand(right); }); return; } // App è l'anteprima (PaneScope): all'uscita
     if (g_paneOther) return;

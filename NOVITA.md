@@ -51,8 +51,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   vanno nella cartella dell'altro, e viceversa, qualunque dei due sia attivo. Una voce «solo qui» va
   nella riga vuota di fronte (una cartella con tutto il suo contenuto, creando la cartella di fronte se
   «manca»); una «diversa» prende il posto di quella di fronte: la nuova si copia prima accanto, e solo se
-  la copia riesce la vecchia va nel Cestino senza finestre e torna con Ctrl+Z (dove il Cestino non c'è,
-  come in rete, l'avviso dice che non si annulla); le «uguali» non si toccano. La copia conserva la data di modifica, quindi le
+  la copia riesce la vecchia va nel Cestino e torna con Ctrl+Z (dove il Cestino non c'è, come in rete,
+  la shell chiede prima «eliminare definitivamente?» e l'avviso dice che non si annulla); le «uguali» non si toccano. La copia conserva la data di modifica, quindi le
   righe diventano «uguali» da sole alla rilettura. Un file di fronte a una cartella con lo stesso
   nome (o viceversa) si salta e l'avviso lo dice. Si annulla e si ripete come ogni copia, anche con
   le sostituzioni.
@@ -108,6 +108,17 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Uscire durante lo scambio dell'aggiornamento non lascia un programma che non parte più:** il
   motore sa se lo scambio dell'exe con il consenso di Windows è in corso e avvisa tutte le finestre a
   scambio finito (rifiutato, fallito o riuscito), così un'app che aspettava per uscire può chiudersi.
+- **Copia → e Copia ← non eliminano più per sempre senza chiedere:** una «diversa» che sostituisce un file dove
+  il Cestino non c'è (una condivisione di rete) o troppo grande per lui fa chiedere alla shell «eliminare
+  definitivamente?», solo per quelle. «No» lascia la vecchia dov'è, «Sì» la elimina e l'avviso dice «senza
+  Cestino: non si annulla». Con il Cestino non cambia niente; con un «No» l'avviso dice «N non sostituiti».
+- **Il primo clic su un riquadro non attivo fa solo da attivazione:** con il confronto e gli ordini diversi nei
+  due riquadri il clic cadeva su un'altra voce (le righe si rifanno nell'ordine del riquadro nuovo prima che il
+  clic sia letto); ora attiva il riquadro e basta, ovunque cada (voce, segno di ordine o filtro, titolo di
+  gruppo, intestazione, barra di scorrimento). Il secondo clic agisce; un doppio clic apre la voce del primo clic.
+  Il destro, il centrale e i tasti laterali non cambiano.
+- **I gruppi per Stato seguono l'ordine dell'ordinamento per Stato:** Diversi, Solo qui, Non verificate, Uguali,
+  In calcolo (prima «In calcolo» stava in testa e «Uguali» prima di «Non verificate»), anche nel menu del filtro.
 - **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** prima il
   pulsante della versione, dopo aver scaricato e verificato la versione nuova, apriva la pagina
   della Release perché la cartella non si poteva scrivere. Ora l'icona è uno scudo e un clic

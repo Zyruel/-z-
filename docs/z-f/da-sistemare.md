@@ -14,8 +14,37 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-(Nessuna voce: quelle del ciclo del 19/12 le ha decise Zyruel il 20/12/2026. Ciò che si cambia è qui sotto, le scelte
-«tenere così» e il loro motivo sono in `DESIGN.md` §10, «Decisioni del 20/12/2026», le strade non scelte in `idee.md`.)
+Quelle del ciclo del 19/12 le ha decise Zyruel il 20/12/2026: ciò che si cambia è in «Da correggere», le scelte «tenere
+così» e il loro motivo sono in `DESIGN.md` §10, «Decisioni del 20/12/2026», le strade non scelte in `idee.md`. Nuove,
+trovate nel prompt 157:
+
+- [ ] **Canc su un file di rete elimina per sempre senza chiedere** (trovato nel 157, non toccato: fuori dal prompt; è
+  una correzione di una riga che cambia il comportamento di Elimina, quindi la scelta è di Zyruel). `recycleFlags`
+  (`fileops.cpp`) mette `FOF_NOCONFIRMATION` quando in Windows la conferma dell'eliminazione è spenta (il valore di
+  norma), e con quel flag la shell non avvisa più nemmeno quando elimina per sempre: provato il 20/12/2026 con
+  `\\localhost\c$`, Canc su un file dà nessuna finestra e il file sparisce (Explorer chiede «Rimuovere in modo
+  definitivo il file?»). Stessa cosa per un file troppo grande per il Cestino. Strada: togliere `FOF_NOCONFIRMATION`
+  e la lettura di `SHGetSetSettings` (la conferma del Cestino la decide già la shell con l'impostazione di Windows,
+  provato: nessuna finestra con la conferma spenta); l'altra è tenere com'è, e scriverlo nel DESIGN. Prova:
+  `prove\confronto-messaggi-prova.py rete-elimina no`.
+- [ ] **Il primo clic come sola attivazione: e il destro, il centrale, i tasti laterali?** (157). La decisione dice «il
+  primo clic»; ho fatto solo il sinistro (`WM_LBUTTONDOWN`, `input.cpp`), perché il destro apre il menu della voce sotto
+  il mouse e un destro che attiva soltanto sarebbe un gesto perso. Resta però lo stesso difetto del sinistro: con
+  ordini diversi nei due riquadri e il confronto acceso il destro attiva, le righe si rifanno, e il menu è quello di
+  un'altra voce. Strade: (a) lasciare così; (b) il destro attiva e apre il menu sulla voce che stava sotto prima del
+  riordino; (c) il destro attiva e basta, come il sinistro (due destri per un menu).
+- [ ] **La conferma «Sposta nel Cestino?» di Windows compare anche per Copia → e ←, se l'utente l'ha accesa** (157).
+  Per far chiedere «eliminare definitivamente?» la sostituzione non può più passare `FOF_NOCONFIRMATION`
+  (`foRun`, `stepOfCommand`), quindi con l'impostazione di Windows «Visualizza conferma eliminazione» accesa la shell chiede
+  anche per ogni sostituzione che va nel Cestino. Con l'impostazione spenta (il valore di norma, quello del PC di prova)
+  nessuna finestra. Strade: (a) tenere così: la scelta è quella dell'utente in Windows, come per ogni Elimina;
+  (b) pagare con un controllo prima: dove l'impostazione è accesa, la sostituzione locale passa un `foRun` col flag e
+  il rischio «troppo grande» resta senza avviso. Consiglio (a).
+- [ ] **Il bordo di una colonna in un riquadro non attivo: attivazione o presa?** (controllo del 157). Il bordo
+  dell'anteprima del riquadro appena attivato vale subito (è un gesto), il bordo tra due colonne (`colBorderAt`,
+  intestazione) no: il primo clic attiva e basta, e la presa serve un secondo clic. DESIGN §7 dice «tranne la presa di
+  un bordo». Strade: (a) tenere così, una regola sola per l'intestazione (consiglio); (b) anche la presa di colonna
+  vale subito, e §7 lo scrive.
 
 ## Da correggere
 
@@ -27,38 +56,29 @@ lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 (`dev-z
   `updSwapRun` (`core/update.cpp`) gira su un thread e `closeDeferred` (`fileops.cpp`) guarda solo `UH` e il menu della
   shell, non `U.running`: se il processo esce tra lo spostamento di `z-f.exe` e la copia, l'exe manca. Il motore dà
   una domanda «lo scambio è in corso?» (156), `closeDeferred` la usa come per le operazioni sui file (157).
-- [ ] **Sostituzione senza Cestino (Copia → e ←): la conferma della shell** (prompt 147, punto 6; deciso da Zyruel il
-  20/12/2026, motivo: «è l'unico caso in cui un comando distrugge un file senza rete di sicurezza e senza che l'utente
-  l'abbia visto»). Dove il Cestino non c'è (rete, o un file troppo grande per lui) `runSync` (`fileops.cpp`) la elimina
-  oggi per sempre senza chiedere; deve comparire la finestra della shell «eliminare definitivamente?», solo per queste.
-  Attenzione: per la rete si sa prima (`slowPath`), per un file troppo grande per il Cestino lo scopre solo la shell, a
-  eliminazione fatta: la sessione che lo fa deve vedere come coprire anche quel caso, o dirlo. Resta da vedere
-  anche `nome.z-nuovo` lasciato se il processo muore tra la copia accanto e il cambio di nome (nessuno lo ripulisce).
-- [ ] **Il primo clic su un riquadro non attivo fa solo da attivazione** (prompt 146b e 153; deciso da Zyruel il
-  20/12/2026, motivo: «prevedibile, una regola sola»). Vale per un clic su una voce (oggi cade su un'altra voce se gli
-  ordini dei due riquadri sono diversi: `cmpLeadChanged`, in `paneActivate`, rifà le righe prima che il clic sia letto) e
-  per il primo clic su un segno di ordine o filtro del riquadro che segue (oggi agisce con lo stato di quel riquadro). Il
-  clic su un titolo di gruppo fa già così. L'ancora di Maiusc+freccia dopo un clic fuori dalle voci resta com'è (deciso
-  il 20/12/2026, motivo: «l'attivazione non tocca la selezione»).
+- [ ] **Dopo un clic di sola attivazione la tastiera dell'anteprima resta com'era se il clic cade sull'intestazione o
+  sulla barra in fondo** (controllo del 157, nit). `WM_LBUTTONDOWN` (`input.cpp`) assegna `PV.keys` solo per i clic
+  tra `listTop` e `listTop + listH`; il vecchio codice lo assegnava per ogni clic nella lista. Le stesse tre righe
+  (`pvPaneAt || pvTextAt` / area della lista) sono ripetute in `WM_RBUTTONDOWN`: una funzione sola.
+- [ ] **«N non sostituiti» conta anche le voci non fatte per altro motivo, quando c'è un «No»** (controllo del 157, nit).
+  In `runSync` (`fileops.cpp`) con `abort2` ogni voce non riuscita finisce in `syncKept` anche se il motivo era la
+  voce sparita o un file in uso; senza «No» finisce in `fails`. Servirebbe l'esito per elemento dalla shell
+  (`foRun` dà solo `aborted` per tutta l'operazione).
+- [ ] **`nome.z-nuovo` resta se il processo muore tra la copia accanto e il cambio di nome** (resto della voce sulla
+  sostituzione senza Cestino, prompt 147 e 157). `runSync` (`fileops.cpp`) copia la nuova accanto alla vecchia con
+  `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e
+  nessuno lo ripulisce (compare come «solo qui» nel confronto). Da fare: toglierlo all'apertura della cartella, o
+  scriverlo come limite.
 - [ ] **Esc su un file premuto, dopo una ricarica della cartella: ritrovare la voce per nome** (controllo del 152; deciso
   da Zyruel il 20/12/2026, motivo: «un comportamento solo»). `dragCursorTo` (`drag.cpp`) ricorda la voce per
   `Listing::id`, che una ricarica cambia: ricordare il nome e ritrovarlo, come `listReload` (`curEntry`) e il clic
   rimandato (`DD.deferEntry`). Poi il DESIGN §7, «Rettangolo», non dice più «se la cartella non è stata ricaricata».
-- [ ] **Il tasto Windows da solo annulla la conferma «Elimina?» della tendina dei profili: correggere** (controllo del 152,
-  motore; deciso da Zyruel il 20/12/2026, motivo: «nessuno vuole annullare con Maiusc»). `confirmKey`
-  (`core/draw.cpp:272`) ignora `keyIsModifier(vk)`; si scrive nel DESIGN comune §7, «Conferma sul posto».
 - [ ] **`z-f-crash.txt`: scrivere in coda con data, ora, PID e versione** (prompt 140; deciso da Zyruel il 20/12/2026,
   motivo: «la notte di prova cerca i crash»). `crashFilter` (`app/z-f/main.cpp`) usa `OPEN_ALWAYS` e scrive in fondo, con un
   tetto di dimensione; `prove\stabilita.py` (che ne tiene una copia ogni volta che cambia) si adegua.
 - [ ] **«Collega a…» con più di due riquadri: la scelta non si consuma col clic sulla fila delle schede** (controllo del
   144; deciso da Zyruel il 20/12/2026, motivo: «il risultato attuale non serve»). `pairPicked` (`pair.cpp`, chiamata da
   `paneActivate`): un clic sul titolo di una scheda cambia scheda e non collega; solo il contenuto del riquadro sì.
-- [ ] **Il colore di «manca» resta `C_FAINT`: scrivere l'uso nel DESIGN comune** (prompt 146c; deciso da Zyruel il
-  20/12/2026, motivo: «informazione ripetuta»). Si aggiunge alla riga di `C_FAINT` in `docs/core/DESIGN.md` §2 («manca»
-  nelle righe vuote del confronto: l'informazione è ripetuta dall'altro lato); nessun cambio di codice.
-- [ ] **I gruppi per Stato seguono `cmpRank`** (dubbio (c) del 148; deciso da Zyruel il 20/12/2026, motivo: «due ordini
-  sorprendono»). In `colValueBefore` (`columns.cpp`) i gruppi Diversi, Solo qui, Non verificate, Uguali, In calcolo (oggi per
-  chiave: `kCmpLabels`), come l'ordinamento per Stato.
 
 - [ ] **Un esito ricordato può rientrare in `g_cmpV` dopo `cmpVerdictsClear`** (revisione del 155, nit; `comparefs.cpp`,
   `cmpVerdictPut`). Il confronto si spegne (`cmpOff`: nuova generazione) mentre un thread di `cmpDeepRun` o `cmpParallel`

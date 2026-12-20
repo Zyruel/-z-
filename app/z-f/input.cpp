@@ -401,6 +401,12 @@ static void appResized() {
     if (!A.inSizeMove) sessionTouch(); // ingrandita o ridotta (col bordo: WM_EXITSIZEMOVE)
 }
 
+// Il primo clic sinistro che ha solo attivato un riquadro (WM_LBUTTONDOWN): quando e quale voce c'era sotto il mouse
+// (lista e voce), prima che l'attivazione riordinasse le righe. Se è il primo clic di un doppio clic, il secondo
+// (WM_LBUTTONDBLCLK) apre quella voce, non la riga che dopo il riordino (col confronto) sta sotto il mouse
+struct ActClick { double at = -1e9; uint64_t listId = 0; uint32_t entry = UINT32_MAX; };
+static thread_local ActClick g_actClick;
+
 // ▯, il pulsante dei profili (in alto o nella banda) e i glifi dei gruppi (nella banda) sono della
 // finestra, non di un riquadro: un clic lì, con qualsiasi tasto, non attiva il riquadro che sta sotto
 // (DESIGN §7, "Riquadro attivo")
@@ -956,6 +962,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (rightGesture()) return 0; // il gesto del destro in corso: il sinistro non fa niente
         tipHide();
         MQ.lost = false; // una pressione nuova: il rettangolo chiuso prima non tiene più fermo il mouse
+        g_actClick.at = -1e9; // vale solo per il doppio clic subito dopo l'attivazione: un clic nuovo lo chiude (la attiva più sotto, se serve)
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
         if (statsAt(x, y)) { SetFocus(hwnd); return 0; } // nel pannello F12 il clic non va a ciò che copre
@@ -981,11 +988,32 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         renameCommitAll();
         if (paneRenameHolds(x, y)) return 0;
         if (paneEdgeDown(x, y, false)) return 0; // bordo tra due riquadri: le loro misure
-        // Un clic in un riquadro non attivo lo rende attivo, e vale lì: anche per la serie di clic
-        // sulle schede, che riparte dalla sua fila. Il bordo della barra laterale, ▯ e il pulsante dei
-        // profili sono della finestra: non ne attivano nessuno (e non rileggono la sua cartella)
+        // Il primo clic sinistro in un riquadro non attivo lo rende attivo e basta, ovunque cada (voce, segno di
+        // ordine o filtro, titolo di gruppo, intestazione, barra di scorrimento, schede, percorso): né selezione né
+        // ordinamento né filtro (deciso il 20/12/2026: una regola sola; col confronto l'attivazione rifà le righe nell'ordine
+        // del riquadro nuovo prima che il clic sia letto, e la voce cliccata sarebbe un'altra). Anche la serie di clic
+        // sulle schede riparte dalla sua fila. Il bordo della barra laterale, ▯ e il pulsante dei profili sono
+        // della finestra: non ne attivano nessuno (e non rileggono la sua cartella)
         int chId = chromeHit(x, y);
-        if (!windowButtonAt(x, y) && panelEdgeAt(x, y) != EDGE_SIDE && paneClickActivate(x, y)) tabBarRestart(y);
+        ActClick ac; // la voce sotto il mouse prima: l'attivazione può riordinare le righe (col confronto)
+        if (int pk = paneAt(x, y); pk >= 0 && pk != A.pane) {
+            PaneOn on(pk);
+            PaneScope ps(pvPaneAt(x, y)); // la voce di una cartella nell'anteprima del riquadro, se il clic cade lì
+            if (int r = itemAt(x, y); r >= 0 && A.cur) { ac.listId = A.cur->id; ac.entry = A.view[(size_t)r]; }
+        }
+        if (!windowButtonAt(x, y) && panelEdgeAt(x, y) != EDGE_SIDE && paneClickActivate(x, y)) {
+            tabBarRestart(y);
+            // La presa del bordo dell'anteprima del riquadro appena attivato vale subito, come prima (il gesto è
+            // dell'utente, non un clic su un contenuto): più sotto parte il trascinamento
+            if (panelEdgeAt(x, y) < 0) {
+                g_actClick = ac;
+                g_actClick.at = nowMs();
+                // La tastiera va a ciò che si è toccato, come un clic (lista o anteprima): è per riquadro
+                if (pvPaneAt(x, y) || pvTextAt(x, y)) PV.keys = true;
+                else if (x >= A.listX && x < A.listR && y >= A.listTop && y < A.listTop + A.listH) PV.keys = false;
+                return 0;
+            }
+        }
         bool onPath = onPathBar(x, y);
         if (chId != CH_NONE) { chromeExec(chId); return 0; } // ▯, profili, ← → ↑, ☆, ◨, ˅
         if (sidebarOptionsAt(x, y)) { optionsOpen(); return 0; } // ⚙ in fondo alla barra laterale o nella banda: prima del suo ramo (x < w)
@@ -1258,7 +1286,22 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // (navigate, dal PaneScope)
         if (previewTextDblClk(x, y)) return 0; // nel testo dell'anteprima: la parola
         PaneScope ps(pvPaneAt(x, y));
-        if (itemAt(x, y) >= 0 && !(wp & (MK_SHIFT | MK_CONTROL))) { A.sel = itemAt(x, y); openSelected(); }
+        int r = itemAt(x, y);
+        // Il primo clic ha solo attivato il riquadro: apre la voce che ha cliccato, non quella che dopo il riordino
+        // (col confronto) sta ora sotto il mouse (anche se sotto non c'è più una voce); se non c'è più nella vista, niente
+        const bool afterActivation = nowMs() - g_actClick.at < GetDoubleClickTime();
+        g_actClick.at = -1e9;
+        if (afterActivation) {
+            if (wp & (MK_SHIFT | MK_CONTROL)) return 0;
+            if (!A.cur || A.cur->id != g_actClick.listId || g_actClick.entry == UINT32_MAX) return 0;
+            r = viewIndexOf((int)g_actClick.entry);
+        }
+        if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL))) {
+            // Il primo clic non l'ha selezionata (era solo attivazione): come un clic, la voce diventa la sola selezionata
+            if (afterActivation || !isSel(A.view[(size_t)r])) moveCursorTo(r, false, false);
+            A.sel = r;
+            openSelected();
+        }
         return 0;
     }
     case WM_XBUTTONDOWN:

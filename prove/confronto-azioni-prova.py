@@ -203,6 +203,107 @@ def prova_rete(p, args):
     return ok
 
 
+def dialoghi(pid):
+    """Le finestre di primo livello visibili del processo che non sono finestre di [z]f: la conferma della shell
+    («eliminare definitivamente?») e la sua finestra di avanzamento. Dà [(hwnd, classe, titolo, [(classe, testo)…])]"""
+    from ctypes import wintypes as W
+    U = ctypes.windll.user32
+    out = []
+    cb_t = ctypes.WINFUNCTYPE(ctypes.c_bool, W.HWND, W.LPARAM)
+
+    def testo(h):
+        b = ctypes.create_unicode_buffer(512)
+        U.GetWindowTextW(h, b, 512)
+        return b.value
+
+    def classe(h):
+        b = ctypes.create_unicode_buffer(256)
+        U.GetClassNameW(h, b, 256)
+        return b.value
+
+    def figli(h):
+        r = []
+        def f(c, _):
+            r.append((classe(c), testo(c)))
+            return True
+        U.EnumChildWindows(h, cb_t(f), 0)
+        return r
+
+    def top(h, _):
+        pp = W.DWORD()
+        U.GetWindowThreadProcessId(h, ctypes.byref(pp))
+        if pp.value == pid and U.IsWindowVisible(h) and not classe(h).startswith("z-f"):
+            out.append((h, classe(h), testo(h), figli(h)))
+        return True
+    U.EnumWindows(cb_t(top), 0)
+    return out
+
+
+def rispondi(h, parole):
+    """Preme il pulsante della finestra h il cui testo (senza &) comincia con una delle parole, con BM_CLICK.
+    Dà il testo del pulsante premuto o None"""
+    from ctypes import wintypes as W
+    U = ctypes.windll.user32
+    cb_t = ctypes.WINFUNCTYPE(ctypes.c_bool, W.HWND, W.LPARAM)
+    trovato = []
+
+    def f(c, _):
+        b = ctypes.create_unicode_buffer(256)
+        U.GetWindowTextW(c, b, 256)
+        t = b.value.replace("&", "")
+        if any(t.lower().startswith(x) for x in parole):
+            trovato.append((c, t))
+        return True
+    U.EnumChildWindows(h, cb_t(f), 0)
+    if not trovato:
+        return None
+    U.PostMessageW(trovato[0][0], 0xF5, 0, 0)   # BM_CLICK
+    return trovato[0][1]
+
+
+def prova_rete_conferma(p, args):
+    """Senza Cestino (rete): la sostituzione di una «diversa» chiede la conferma della shell «eliminare
+    definitivamente?», e solo lì. No: la vecchia resta e la nuova no (niente temporanei); Sì: sostituita, con
+    l'avviso «senza Cestino». args[0] = la risposta («no» o «si»); senza, solo l'elenco dei dialoghi"""
+    base = cartelle()
+    assert base[1:3] == ":\\"
+    unc = "\\\\localhost\\" + base[0] + "$" + base[2:]
+    a, b = os.path.join(base, "a"), os.path.join(base, "b")
+    w = C["due_riquadri"](p, unc)
+    p.tasto(ord("C"), ALT)
+    time.sleep(2.0)
+    vecchio = info(os.path.join(a, "dimensione.txt"))
+    p.tasto(ord("A"), CTRL)
+    time.sleep(0.3)
+    p.tasto(VK_LEFT, CTRL, ALT)            # Copia ←: dimensione.txt e data.txt sono «diverse» e vanno sostituite
+    time.sleep(3.0)
+    d = dialoghi(p.pid)
+    for h, cl, t, fi in d:
+        print("  dialogo %#x classe=%s titolo=%r figli=%s" % (h, cl, t, [x for x in fi if x[1]][:12]))
+    p.png(w, PNG + "-14-rete-conferma.png")
+    ok = esito("rete: la shell chiede la conferma prima di eliminare per sempre", len(d) > 0, "nessuna finestra della shell")
+    risp = args[0] if args else ""
+    if d and risp:
+        parole = ("no", "annulla") if risp == "no" else ("sì", "si", "elimina", "yes")
+        for h, cl, t, fi in d:
+            print("  premuto:", rispondi(h, parole))
+        time.sleep(3.0)
+        # la shell può chiedere una volta per file: finché ci sono dialoghi si risponde
+        for _ in range(4):
+            d = dialoghi(p.pid)
+            if not d: break
+            for h, cl, t, fi in d: rispondi(h, parole)
+            time.sleep(2.0)
+    p.png(w, PNG + "-15-rete-dopo.png")
+    nuovo = info(os.path.join(a, "dimensione.txt"))
+    if risp == "no":
+        ok &= esito("rete, «No»: dimensione.txt di a è ancora la vecchia", nuovo == vecchio, str(nuovo) + " " + str(vecchio))
+        ok &= esito("rete, «No»: niente temporanei in a", sorted(os.listdir(a)) == sorted(["uguale.txt", "dimensione.txt", "data.txt", "solo-in-a.txt", "solo-in-b.txt", "cartella-a", "conflitto", "sotto"]), str(sorted(os.listdir(a))))
+    elif risp == "si":
+        ok &= esito("rete, «Sì»: dimensione.txt di a è quello di b", vicini(nuovo, info(os.path.join(b, "dimensione.txt"))), str(nuovo))
+    return ok
+
+
 def prova_sotto(p, args):
     """I due riquadri uno sopra l'altro (a sopra, b sotto): il verso delle frecce segue la posizione (→ da sopra a
     sotto, ← da sotto a sopra), e la voce del menu della lista dice ↓ e ↑"""
@@ -255,7 +356,7 @@ def prova_sotto(p, args):
     return ok
 
 
-PROVE = {"copia": prova_copia, "mancante": prova_mancante, "rete": prova_rete, "sotto": prova_sotto}
+PROVE = {"copia": prova_copia, "mancante": prova_mancante, "rete": prova_rete, "rete-conferma": prova_rete_conferma, "sotto": prova_sotto}
 
 
 def main():
@@ -267,7 +368,7 @@ def main():
         sys.exit(0)
     if not args or args[0] not in PROVE:
         sys.exit("uso: confronto-azioni-prova.py prepara|%s [--forza]" % "|".join(PROVE))
-    p = Prova()
+    p = Prova(os.environ.get("ZF_EXE"))   # ZF_EXE: un altro z-f-dev.exe (la build di prima, per il caso che fallisce)
     if not os.path.exists(p.exe):
         sys.exit("non c'è %s: prima cmd //c '.\\build.bat z-f dev'" % p.exe)
     aperti = Z["processi"]("z-f-dev.exe")

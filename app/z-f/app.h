@@ -626,7 +626,7 @@ struct PairFollow {
 // i < 0 o il riquadro attivo: nessuno scambio, per gli scope condizionali. Dentro un PaneScope non
 // si entra (App è un'anteprima): chi consegna lo rimanda con g_paneAfter
 static thread_local int g_paneOther = 0;
-static thread_local bool g_activateByMouse = false; // paneActivate chiamato da paneClickActivate: il clic fissa da sé l'ancora (cmpCursorFollow)
+static thread_local bool g_activateByMouse = false; // paneActivate chiamato da paneClickActivate: col mouse l'ancora non si sposta (cmpCursorFollow): il sinistro fa solo da attivazione; col destro l'ancora la fissa la selezione della voce, col centrale e i laterali non cambia
 static thread_local bool g_paneLayout = false; // layout chiesto dentro un PaneOn: lo fa l'uscita
 static thread_local uint32_t g_paneReal = 0; // l'id del riquadro attivo vero, mentre un PaneOn ne rende attivo un altro
 struct PaneOn {

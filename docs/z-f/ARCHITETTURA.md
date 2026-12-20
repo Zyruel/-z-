@@ -1355,7 +1355,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     due si scambiano con `TabState` e `ListPane`, e l'anteprima di una cartella non ha gruppi.
   - **`tableGroupsBuild`**, chiamata da `applyFilter` dopo `tableFilterInto`: `colBucket` per ogni
     voce della vista, i valori contati con `TableTally` (lo stesso contatore del menu del filtro,
-    `tableValues`), ordinati con `colValueBefore` (rovesciato se la lista è ordinata per la stessa
+    `tableValues`), ordinati con `colValueBefore` (per Stato come `cmpRank`, l'ordinamento per Stato, non per
+    chiave del valore; rovesciato se la lista è ordinata per la stessa
     colonna nel verso opposto a quello dei valori, `FileRows::valueDesc`: le date vanno dal più
     recente), poi la vista riordinata per gruppo con un ordinamento stabile per rango in O(n):
     dentro un gruppo resta l'ordinamento della lista;
@@ -2025,8 +2026,9 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **Nei riquadri non attivi** (`g_paneOther`) non si disegnano hover, gruppo sotto il mouse,
   rettangolo, menu aperti, cursore né la barra `C_ACCENT`; le miniature invece sì: ognuno ha i suoi
   client (sezione "Miniature e vista a icone").
-- **Attivare:** clic, tasto destro, centrale e laterali su un riquadro non attivo prima lo attivano
-  (`paneClickActivate` → `paneActivate`), poi fanno il loro solito; la serie di clic sulle schede
+- **Attivare:** il clic sinistro su un riquadro non attivo lo attiva e basta (`WM_LBUTTONDOWN` in `input.cpp`:
+  `paneClickActivate` → `paneActivate`, poi `return 0`: né selezione né ordinamento né filtro); tasto destro,
+  centrale e laterali lo attivano e poi fanno il loro solito. La serie di clic sulle schede
   riparte dalla fila del nuovo (`tabBarRestart`). `paneActivate` chiude il menu, conferma le
   rinomine, ferma i gesti in corso (bordi, pressione sulla selezione con `dragDisarm`, barra di
   scorrimento; il resto lo ferma il mouse rilasciato, `WM_CAPTURECHANGED`) e, come `tabActivate`,
@@ -2359,8 +2361,12 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     di arrivo, se non c'è, si crea con `dirsCreate`, e non si toglie con l'annullamento); una diversa
     (`CMP_COPY_RECYCLES_OLD`, `app.h`) si copia accanto con un nome temporaneo (`syncTempName`), nello
     stesso `foRun` di copia delle altre; solo per quelle riuscite la vecchia va nel Cestino con
-    `foRun(FK_RECYCLE, …, quiet)` (senza la conferma della shell) e il nome temporaneo diventa quello vero
-    (`MoveFileExW` senza sostituire), con la coppia `IK_RECYCLED`/`IK_CREATED`.
+    `foRun(FK_RECYCLE, …, stepOfCommand)` e il nome temporaneo diventa quello vero (`MoveFileExW` senza
+    sostituire), con la coppia `IK_RECYCLED`/`IK_CREATED`.
+  - *La conferma di `foRun`:* `stepOfCommand` toglie `FOF_NOCONFIRMATION` ma tiene
+    `FOF_WANTNUKEWARNING`: dove il Cestino non c'è (rete) o il file è troppo grande la shell chiede «eliminare
+    definitivamente?» prima di eliminare (con `FOF_NOCONFIRMATION` non avvisa), e solo lì; «No» lascia la
+    vecchia (`abort2`, contata in `syncKept` e detta dall'avviso: «N non sostituiti»), «Sì» dà `binless`.
   - *Cosa non toglie e cosa salta:* una copia fallita o annullata (origine in uso, Annulla nella shell)
     toglie il temporaneo e lascia la vecchia dov'è; se il Cestino non accetta la vecchia, lo stesso.
     Cartella o file contro nome di altro tipo: saltato con un avviso; cartella da tutte e due le parti:
@@ -2400,8 +2406,13 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     dopo `cmpLeadChanged`: dal posto del cursore del riquadro lasciato (`slot[sel]`) cerca nel nuovo la
     voce con quel posto o, se manca, la più vicina (a parità la successiva, `tableSlotLower`, tranne che
     solo la precedente stia nel gruppo del posto); cambia `A.sel` e lo porta in vista, la selezione
-    resta. `A.anchor` va con il cursore solo se l'attivazione non viene dal mouse (`g_activateByMouse`,
-    messo da `paneClickActivate`): il clic fissa da sé l'ancora, e Maiusc+clic estende dall'ultima voce.
+    resta.
+  - **L'ancora.** `A.anchor` va con il cursore solo se l'attivazione non viene dal mouse (`g_activateByMouse`,
+    messo da `paneClickActivate`): il clic sinistro fa solo da attivazione e non la sposta, col destro la fissa
+    la selezione della voce, col centrale e i laterali non cambia; Maiusc+clic estende dall'ultima voce.
+  - **Il doppio clic dopo un'attivazione.** `g_actClick` (`input.cpp`) tiene lista e voce che c'erano sotto il
+    mouse prima dell'attivazione: `WM_LBUTTONDBLCLK`, entro il tempo del doppio clic, apre quella voce e non la
+    riga che l'attivazione ha messo sotto il mouse, e la seleziona come un clic.
   - **Ciò che il riquadro che segue mostra.** `cmpHeadState()` (`compare.cpp`) dà lo stato di chi
     comanda (`cmpScrollLead()`) o, altrimenti, di App: l'intestazione (`tableHeadDraw`), il nome dei
     gruppi (`drawGroupHeads`, il tooltip) usano quello. Il menu del filtro di Stato è

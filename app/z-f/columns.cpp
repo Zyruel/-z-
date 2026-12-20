@@ -313,13 +313,19 @@ static std::wstring colValueLabel(int col, const TableValue& v) {
 // Ordine dei valori di una colonna, nel menu del filtro e nei gruppi. Tipo: i tipi di unità (Questo
 // PC), "Cartelle", "Senza estensione", poi le estensioni dalla A; date: i periodi dal più vicino, gli
 // anni dal più recente, "Senza data"; Dimensione e Attributi: per chiave (le fasce crescono, gli
-// attributi nell'ordine delle lettere)
+// attributi nell'ordine delle lettere); Stato: come l'ordinamento per Stato (cmpRank: Diversi, Solo qui,
+// Non verificate, Uguali, In calcolo), non per chiave: due ordini per la stessa colonna sorprendono
+// (deciso il 20/12/2026)
 static int colValueClass(int c, const TableValue& v) {
     if (c == COL_TYPE) return v.key >= TK_DRIVE ? 0 : v.key == TK_DIR ? 1 : v.key == TK_NOEXT ? 2 : 3;
     if (c == COL_DATE || c == COL_CTIME) return v.key < DK_NONE ? 0 : v.key > DK_NONE ? 1 : 2;
     return 0;
 }
 static bool colValueBefore(int c, const TableValue& a, const TableValue& b) {
+    if (c == COL_STATE) { // la chiave del gruppo «Non verificate» non è lo stato CMP_OVER: si traduce per leggere il rango
+        auto rank = [](uint32_t k) { return cmpRank(k == CMP_GROUP_OVER ? (uint8_t)CMP_OVER : (uint8_t)k); };
+        return rank(a.key) < rank(b.key);
+    }
     int ka = colValueClass(c, a), kb = colValueClass(c, b);
     if (ka != kb) return ka < kb;
     if (c == COL_TYPE && a.key == TK_EXT) return a.text < b.text;
