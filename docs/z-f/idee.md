@@ -464,6 +464,12 @@ Zyruel tra le ragioni offerte (nessuno scritto con parole sue). Qui le strade la
 - **B7 · `confirmKey` e i modificatori da soli: lasciare.** Frena: Win+Maiusc+S fa sparire «Elimina?» e lascia il menu aperto.
 - **B8 · `z-f-crash.txt`: lasciarlo com'è** (un crash è raro e il file serve a chi lo vede subito).
 - **B9 · «Collega a…» e il clic sulle schede: lasciare** (coerente con «cambiare scheda scioglie»).
+- **«Collega a…» alla lettera (non scelta, 20/12/2026):** il clic sulla fila delle schede (con il «+» e lo spazio a destra)
+  attiva il riquadro ma non sceglie, e la scelta resta in attesa nel riquadro di partenza, che non è più l'attivo. Costa tre
+  cose da decidere e scrivere: il clic sul contenuto del riquadro appena attivato oggi annulla la scelta
+  (`paneClickActivate`, è il riquadro attivo, quindi «quello di partenza») e andrebbe cambiato in «sceglie» se non è quello
+  di partenza; il clic sul contenuto del riquadro di partenza, non più attivo, darebbe «Impossibile collegare»
+  (`pairMake` con lo stesso riquadro) e andrebbe tradotto in «annulla»; vanno distinti la fila delle schede e il contenuto.
 - **B10 · Il colore di «manca»: `C_DIM`.** Più leggibile (almeno 4,4:1) ma la riga vuota peserebbe quanto le date. Scartato
   anche «decidere dopo aver visto le foto di `allineate`».
 - **B11 · I gruppi per Stato: lasciarli per valore (per chiave).** Frena: due ordini diversi per la stessa colonna.

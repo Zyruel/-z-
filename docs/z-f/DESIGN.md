@@ -1591,11 +1591,15 @@ ragioni offerte, non scritto con parole di chi ha deciso. Chi, quando e perché 
   - *`z-f-crash.txt` si scrive in coda,* con data e ora, PID e `ZF_TAG` di ogni crash e un tetto di dimensione. Motivo: la
     notte di prova cerca i crash. Tetto di 64 KB (`kCrashMax`), oltre il file riparte da capo; la
     versione è `ZF_TAG` + `ZF_VERSION`.
-  - *«Collega a…» non si consuma col clic sulla fila delle schede,* solo sul contenuto del riquadro.
-    Motivo: due avvisi e niente collegamento non servono a nessuno. Il clic sul titolo di una scheda
-    di un riquadro non attivo attiva il riquadro e collega, senza cambiare scheda, un avviso solo
-    (primo clic solo attivazione). Non è alla lettera «non si consuma»: quel clic sceglie, come il
-    contenuto; la lettera è in da-sistemare.md, «Da decidere».
+  - *«Collega a…»: una regola sola, il primo clic su un riquadro non attivo, ovunque cada, sceglie.*
+    **Deciso da Zyruel il 20/12/2026** (rivede la prima decisione, «non si consuma col clic sulla fila
+    delle schede»). Motivo (proposto da Claude, non confermato da Zyruel): il difetto che la prima
+    decisione voleva togliere (il clic cambiava scheda, il collegamento si scioglieva, due avvisi e
+    niente collegamento) non c'è più dal 157; il clic sul titolo di una scheda di un riquadro non
+    attivo attiva il riquadro e collega, senza cambiare scheda, un avviso solo. Vale anche per il
+    clic centrale e il destro, Indietro/Avanti del mouse e F6 (tutti da `paneActivate` → `pairPicked`).
+    Strada non scelta (alla lettera, la scelta resta in attesa dopo il clic sulla fila delle schede):
+    in `idee.md`.
   - *I gruppi per Stato seguono l'ordine dell'ordinamento* (`cmpRank`: Diversi, Solo qui, Non verificate, Uguali, In
     calcolo). Motivo: due ordini sorprendono. *Fatto*, anche nel menu del filtro di Stato.
 - **Si tiene così** (motivo: scelte misurate o a basso rischio, per quelle del blocco A; quello scritto accanto per le altre).

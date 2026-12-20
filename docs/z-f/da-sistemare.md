@@ -36,22 +36,6 @@ trovate nel prompt 157:
   intestazione) no: il primo clic attiva e basta, e la presa serve un secondo clic. DESIGN §7 dice «tranne la presa di
   un bordo». Strade: (a) tenere così, una regola sola per l'intestazione (consiglio); (b) anche la presa di colonna
   vale subito, e §7 lo scrive.
-- [ ] **«Collega a…»: il clic sul titolo di una scheda di un altro riquadro sceglie il riquadro, ma la decisione dice «non
-  si consuma»** (158). La decisione del 20/12 (DESIGN §10): «non si consuma col clic sulla fila delle schede, solo sul
-  contenuto». Dal 157 il primo clic su un riquadro non attivo è sola attivazione, e `paneActivate` → `pairPicked` collega:
-  il difetto che la decisione voleva togliere (il clic cambiava scheda e il collegamento si scioglieva, due avvisi e niente
-  collegamento) non c'è più, ma il clic sulla fila delle schede ora collega, un avviso solo (provato prima e dopo con
-  `prove\correzioni-messaggi-prova.py collega-schede`). Strade: (a) tenere così, una regola sola: il primo clic su un riquadro
-  non attivo, ovunque cada, sceglie (consiglio; non c'è altro da fare nel codice); (b) alla lettera: il clic sulla fila
-  delle schede attiva il riquadro ma non sceglie, e la scelta resta in attesa nel riquadro di partenza, che non è più
-  l'attivo. Costa tre cose da decidere e scrivere: il clic sul contenuto del riquadro appena attivato oggi **annulla** la
-  scelta (`paneClickActivate`: è il riquadro attivo, quindi «quello di partenza») e andrebbe cambiato in «sceglie» se non è
-  quello di partenza; il clic sul contenuto del riquadro di partenza, che non è più attivo, darebbe «Impossibile collegare:
-  un riquadro non c'è più» (`pairMake` con lo stesso riquadro) e andrebbe tradotto in «annulla»; e vanno distinti la fila
-  delle schede (con il «+» e lo spazio vuoto a destra) dal contenuto. Non l'ho fatto nella revisione del 158 perché la
-  premessa della decisione (il difetto) non c'è più e perché due di questi tre punti sono scelte, non righe di codice.
-  Nota: la stessa strada la fanno anche il clic centrale e il destro su un riquadro non attivo, Indietro/Avanti del mouse e
-  F6 (tutti da `paneActivate` → `pairPicked`; il centrale provato con messaggi nella revisione: il collegamento si fa).
 
 ## Da correggere
 
