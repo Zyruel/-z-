@@ -1,5 +1,5 @@
 # 157 · [z]f: tre correzioni decise da Zyruel il 20/12/2026 (senza Cestino, primo clic, gruppi per Stato)
-Stato: pronto · Dopo: — (il 156 è del motore e non serve qui; il 158 viene dopo) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — (il 156 è del motore e non serve qui; il 158 viene dopo) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Tre voci di [z]f decise da Zyruel il 20/12/2026 sono corrette e provate, e scritte nel DESIGN §7 e §10.
