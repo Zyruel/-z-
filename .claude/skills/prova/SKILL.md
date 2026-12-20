@@ -308,6 +308,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   dal suo pulsante, il menu del launcher con `icona-prova.py destro X Y` e poi
   `finestra-prova.py <pid> --classe popup foto|muovi|clic`: il PID è quello che dice `elenco` o
   `finestre.ps1`, di solito [z]f acceso; senza `--classe` i comandi vanno alla finestra principale);
+- `prove\confronto-messaggi-prova.py <vedi|menu|rete-conferma no|si|locale|grande no|si|primo-clic|doppio-clic
+  [stesso-ordine]|gruppi-stato|rete-elimina>` (dal 157): le prove del confronto a soli messaggi, con una
+  finestra ridotta e senza tasti veri; alla finestra della shell si risponde con `prove\premi-shell.ps1`.
+  `--exe <file>` prova una build di prima. Le prove con tasti veri (`confronto-azioni-prova.py`,
+  `confronto-prova.py`, `riquadri-prova.py`) vogliono il PC fermo;
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",

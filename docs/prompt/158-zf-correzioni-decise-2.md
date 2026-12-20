@@ -1,5 +1,5 @@
 # 158 · [z]f: quattro correzioni decise da Zyruel il 20/12/2026 (collega, Esc, registro dei crash, uscita durante lo scambio)
-Stato: pronto · Dopo: 156, 157 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: 156, 157 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Quattro voci di [z]f decise da Zyruel il 20/12/2026 sono corrette e provate, e scritte nel DESIGN §7 e §10.
