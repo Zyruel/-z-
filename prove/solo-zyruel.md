@@ -29,6 +29,15 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## Lo schermo bloccato e le finestre nuove (prompt 149, z-f-dev, dicembre 2026)
+
+- (Zyruel) Con il PC **bloccato** (Win+L; lo sblocco chiede la tua password, che Claude non può dare) una finestra
+  nuova di z-f-dev si apre e si chiude lo stesso: lanciare `prove\stabilita.py --breve --forza` (con `--exe` su una
+  copia), bloccare subito il PC, sbloccarlo dopo 4–5 minuti e leggere `resoconto.md`: giri fatti, nessuna riga anomala
+  nuova, schede verificate o «non verificata» (la foto dello schermo non funziona da bloccato). Non provato: la notte del
+  20/12 il PC non si è bloccato (non c'è l'evento nel registro di Windows, ma il registro di sicurezza non è leggibile
+  senza amministratore).
+
 ## Passata a 175% (z-f-dev, dicembre 2026)
 
 Le prove da fare sul monitor di Zyruel, a 175%, raccolte qui il 9/12/2026 da sezioni diverse;
