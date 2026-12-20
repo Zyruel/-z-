@@ -1,5 +1,5 @@
 # 156 · Motore: tre correzioni decise da Zyruel il 20/12/2026
-Stato: pronto · Dopo: — · In parallelo con: — (il 158 usa il punto 3: va dopo) · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · ramo dev-core · Dopo: — · In parallelo con: — (il 158 usa il punto 3: va dopo) · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Tre voci di `da-sistemare.md` che toccano il motore sono corrette, provate con `prove/motore-minimo.cpp` dove si può,
