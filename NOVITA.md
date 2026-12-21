@@ -47,6 +47,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   o no per la riga intera, e una riga che non passa sparisce da tutti e due i lati; un gruppo è uno
   solo, con il titolo sui due lati alla stessa altezza; freccia dell'ordine e imbuto sono su tutti e due
   i lati. Con 100.000 voci per lato ricostruire la vista costa da 1 a 12 ms, secondo la colonna.
+- **Il confronto: «Solo a sinistra» e «Solo a destra» al posto di «Solo qui»:** il filtro e i gruppi dello
+  Stato sono della coppia, e «Solo qui» non diceva da che parte. Ora sono due valori, ognuno col suo
+  conteggio (con i due riquadri uno sull'altro: «Solo sopra» e «Solo sotto»); il filtro su uno mostra le
+  sole righe che ci sono da quella parte, su tutti e due i lati. Nel menu della lista «Copia → nell'altro
+  riquadro» sta in una sezione sua, tra «Copia percorso» e «Rinomina», e non più in mezzo a Taglia e Copia.
 - **Le righe vuote «manca» e lo scorrimento comune:** dove una voce c'è da una parte sola, dall'altra
   c'è una riga vuota (senza tinta). I due lati
   scorrono insieme, con la rotellina (anche sul riquadro non attivo), la barra di scorrimento, la
@@ -106,8 +111,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   che non esiste: l'avviso resta dopo il ripiego sulla cartella utente, che prima lo toglieva. Chi apre
   [z]f da un altro [z]f con un percorso di rete non aspetta più.
 - **Il confronto: i due riquadri mostrano le stesse cose:** l'intestazione di tutti e due ha i segni di
-  ordine e filtro, e un gruppo per Stato ha il nome anche nell'altro lato («Solo qui · 2», non «· 2»). Il
-  menu del filtro di ogni colonna conta le righe e non le voci (con un lato solo «Solo qui» era 1 e non 3),
+  ordine e filtro, e un gruppo per Stato ha il nome anche nell'altro lato («Solo a sinistra · 2», non «· 2»). Il
+  menu del filtro di ogni colonna conta le righe e non le voci (con un lato solo i valori contavano 1 e non 3),
   e passando a un altro riquadro il cursore, a parità di distanza, resta nel gruppo del posto invece di
   saltare oltre l'intestazione; Maiusc+freccia parte dal cursore nuovo.
 - **Il confronto: una rilettura non fa più lampeggiare le due liste:** quando una delle due cartelle si
@@ -141,8 +146,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   il cursore; prima restava sulla voce premuta.
 - **`z-f-crash.txt` tiene tutti i crash, non solo l'ultimo:** ogni voce in coda con data e ora, PID e versione
   (come il tag della Release, per esempio `z-f-v1.0.0-beta.15`); il file non supera 64 KB (oltre riparte da capo) e la voce si compone senza allocare.
-- **I gruppi per Stato seguono l'ordine dell'ordinamento per Stato:** Diversi, Solo qui, Non verificate, Uguali,
-  In calcolo (prima «In calcolo» stava in testa e «Uguali» prima di «Non verificate»), anche nel menu del filtro.
+- **I gruppi per Stato seguono l'ordine dell'ordinamento per Stato:** Diversi, Solo a sinistra, Solo a destra,
+  Non verificate, Uguali, In calcolo (prima «In calcolo» stava in testa e «Uguali» prima di «Non verificate»), anche nel menu del filtro.
 - **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** prima il
   pulsante della versione, dopo aver scaricato e verificato la versione nuova, apriva la pagina
   della Release perché la cartella non si poteva scrivere. Ora l'icona è uno scudo e un clic

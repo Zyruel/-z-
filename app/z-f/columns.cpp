@@ -161,7 +161,9 @@ static const wchar_t* const kSizeLabels[] = { L"Cartelle", L"Vuoti", L"Fino a 16
                                               L"Fino a 1 GB", L"Fino a 4 GB", L"Oltre 4 GB" };
 static const wchar_t* const kAttrLabels[] = { L"Sola lettura (R)", L"Nascosto (H)", L"Sistema (S)", L"Archivio (A)",
                                               L"Compresso (C)", L"Crittografato (E)", L"Nessun attributo" };
-static const wchar_t* const kCmpLabels[] = { L"In calcolo", L"Diversi", L"Solo qui", L"Uguali", L"Non verificate" }; // per chiave di gruppo (cmpGroupOf)
+// per chiave di gruppo (cmpGroupOf, CMP_GROUP_ONLY_2); i due «Solo a…» con le due liste stanno uno sopra l'altro si dicono «Solo sopra» e «Solo sotto» (colValueLabel)
+static const wchar_t* const kCmpLabels[] = { L"In calcolo", L"Diversi", L"Solo a sinistra", L"Uguali", L"Non verificate", L"Solo a destra" };
+static const wchar_t* const kCmpLabelsVert[] = { L"Solo sopra", L"Solo sotto" };
 static constexpr int kAttrKeys = (int)(sizeof(kAttrLabels) / sizeof(kAttrLabels[0])); // le lettere e AK_NONE
 static_assert(kAttrKeys == kAttrN + 1, "un'etichetta per lettera, più Nessun attributo");
 static constexpr int kYearTable = 1980; // gli inizi d'anno precalcolati arrivano fin qui; prima si calcolano voce per voce
@@ -302,8 +304,12 @@ static std::wstring colValueLabel(int col, const TableValue& v) {
     case COL_ATTR:
         for (int i = 0; i < kAttrKeys; i++) if (v.key == 1u << i) return kAttrLabels[i];
         return L"";
-    case COL_STATE:
-        return v.key < sizeof(kCmpLabels) / sizeof(kCmpLabels[0]) ? kCmpLabels[v.key] : L"";
+    case COL_STATE: {
+        if (v.key >= sizeof(kCmpLabels) / sizeof(kCmpLabels[0])) return L"";
+        bool vertical = false;
+        if ((v.key == CMP_ONLY || v.key == CMP_GROUP_ONLY_2) && cmpHere()) cmpFirstSide(&vertical);
+        return vertical ? kCmpLabelsVert[v.key == CMP_GROUP_ONLY_2] : kCmpLabels[v.key];
+    }
     }
     return L"";
 }
@@ -311,8 +317,8 @@ static std::wstring colValueLabel(int col, const TableValue& v) {
 // Ordine dei valori di una colonna, nel menu del filtro e nei gruppi. Tipo: i tipi di unità (Questo
 // PC), "Cartelle", "Senza estensione", poi le estensioni dalla A; date: i periodi dal più vicino, gli
 // anni dal più recente, "Senza data"; Dimensione e Attributi: per chiave (le fasce crescono, gli
-// attributi nell'ordine delle lettere); Stato: come l'ordinamento per Stato (cmpRank: Diversi, Solo qui,
-// Non verificate, Uguali, In calcolo), non per chiave: due ordini per la stessa colonna sorprendono
+// attributi nell'ordine delle lettere); Stato: come l'ordinamento per Stato (cmpRank: Diversi, Solo a sinistra,
+// Solo a destra, Non verificate, Uguali, In calcolo), non per chiave: due ordini per la stessa colonna sorprendono
 // (deciso il 20/12/2026)
 static int colValueClass(int c, const TableValue& v) {
     if (c == COL_TYPE) return v.key >= TK_DRIVE ? 0 : v.key == TK_DIR ? 1 : v.key == TK_NOEXT ? 2 : 3;
@@ -320,9 +326,9 @@ static int colValueClass(int c, const TableValue& v) {
     return 0;
 }
 static bool colValueBefore(int c, const TableValue& a, const TableValue& b) {
-    if (c == COL_STATE) { // la chiave del gruppo «Non verificate» non è lo stato CMP_OVER: si traduce per leggere il rango
-        auto rank = [](uint32_t k) { return cmpRank(k == CMP_GROUP_OVER ? (uint8_t)CMP_OVER : (uint8_t)k); };
-        return rank(a.key) < rank(b.key);
+    if (c == COL_STATE) { // le chiavi dei gruppi «Non verificate» e «Solo a destra» non sono lo stato: si traducono per leggere il rango; a pari rango, per chiave (sinistra prima di destra)
+        const int ra = cmpRank(cmpStateOfGroup(a.key)), rb = cmpRank(cmpStateOfGroup(b.key));
+        return ra != rb ? ra < rb : a.key < b.key;
     }
     int ka = colValueClass(c, a), kb = colValueClass(c, b);
     if (ka != kb) return ka < kb;

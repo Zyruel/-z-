@@ -438,7 +438,7 @@ def raggruppa_stato(p, sx, sy, x):
 def prova_seguente(p, args):
     """I due riquadri hanno lo stesso stato (prompt 153, punti 1 e 3; 163: ordine, filtri e gruppi sono della coppia).
     1. il menu del filtro di Stato conta le righe; 2. l'intestazione di tutti e due i riquadri ha i segni dell'ordine
-    (Stato ↑ anche a sinistra); 3. un gruppo per Stato ha il nome in tutti e due («Solo qui · 3», non «· 3»); 4. il clic
+    (Stato ↑ anche a sinistra); 3. un gruppo per Stato ha il nome in tutti e due («Solo a sinistra · 3», non «· 3»); 4. il clic
     su un titolo di gruppo dell'altro riquadro. Coordinate di una
     finestra a tutto schermo a 175% (foto di 2552 px); le foto sono da guardare (PNG-seguente-*.png)"""
     base = cartelle()
@@ -450,7 +450,7 @@ def prova_seguente(p, args):
     p.clic(sx + 2443, sy + 85)      # l'imbuto di Stato del riquadro destro (attivo)
     time.sleep(0.8)
     p.png(w, PNG + "-seguente-1-imbuto.png")
-    p.clic(sx + 2347, sy + 168)     # «Solo qui»: tre righe (le due vuote a destra comprese), il menu resta aperto
+    p.clic(sx + 2347, sy + 168)     # «Solo qui» (oggi «Solo a sinistra» e «Solo a destra»: coordinate e conteggi da rivedere): tre righe (le due vuote a destra comprese), il menu resta aperto
     time.sleep(0.8)
     p.png(w, PNG + "-seguente-1b-solo-qui.png")
     p.clic(sx + 2340, sy + 116)     # «Tutti» toglie il filtro

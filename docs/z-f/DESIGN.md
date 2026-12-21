@@ -267,8 +267,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   riquadro di sinistra (di sopra, se i due stanno uno sull'altro) nella cartella dell'altro;
   Ctrl+Alt+← fa il contrario. Valgono per la selezione del riquadro di partenza, qualunque dei due
   sia attivo; nel menu della lista c'è la voce «Copia → nell'altro riquadro» (o «←») del riquadro
-  dove si è cliccato (con i riquadri uno sull'altro ↓ e ↑, e il tasto resta Ctrl+Alt+→ e ←; dentro
-  uno zip la voce è spenta).
+  dove si è cliccato, in una sezione sua tra «Copia percorso» e «Rinomina», con un separatore prima
+  e uno dopo, perché risalti come azione dedicata (*Deciso*, Zyruel, 21/12/2026: «risalti come
+  opzione dedicata e non in mezzo alle solite»); con i riquadri uno sull'altro ↓ e ↑, e il tasto
+  resta Ctrl+Alt+→ e ←; dentro uno zip la voce è spenta.
   - Fuori dalla finestra del confronto, o con una cartella di Questo PC o dentro uno zip, un avviso
     dice perché non valgono. Un tasto tenuto premuto non ripete la copia.
   - *Cosa fa per ogni voce:* «uguale» non si tocca (l'avviso le conta); «solo qui» si copia nella
@@ -428,8 +430,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - **filtro per colonna** su Tipo, Data modifica, Data creazione, Dimensione, Attributi e Stato;
     non Nome, che ha il filtro della barra di stato, né Destinazione. Tooltip "Filtra per tipo"
     (data di modifica, data di creazione, dimensione, attributi, stato). Il filtro per Stato con
-    «Diversi» o «Solo qui» è il filtro "solo differenze"; l'ordine per Stato mette prima le
-    differenze;
+    «Diversi», «Solo a sinistra» o «Solo a destra» è il filtro "solo differenze" (con i due riquadri
+    uno sull'altro: «Solo sopra» e «Solo sotto»); l'ordine per Stato mette prima le differenze;
   - **menu del filtro**, i valori nell'ordine del menu:
     - **Tipo**: "Cartelle", "Senza estensione", poi le estensioni in maiuscolo come nella colonna,
       dalla A; in Questo PC i tipi di unità;
@@ -453,9 +455,13 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     - i filtri delle colonne sono della scheda: restano con le ricariche, l'ordinamento e il cambio
       di vista, e si tolgono cambiando cartella, come il filtro per nome (§8, Esc).
   - **Raggruppa per…** (in ogni vista): Tipo, Data modifica, Data creazione, Dimensione e, nella
-    finestra del confronto, Stato («Diversi», «Solo qui», «Non verificate», «Uguali», «In calcolo»:
-    l'ordine dell'ordinamento per Stato, anche nel menu del filtro; le cartelle «con differenze»
-    stanno con «Diversi»).
+    finestra del confronto, Stato («Diversi», «Solo a sinistra», «Solo a destra», «Non verificate»,
+    «Uguali», «In calcolo»: l'ordine dell'ordinamento per Stato, anche nel menu del filtro; le
+    cartelle «con differenze» stanno con «Diversi»). «Solo a sinistra» e «Solo a destra» sono due
+    valori, ognuno col suo conteggio: filtri e gruppi sono della coppia, e «Solo qui» non diceva da
+    che parte (*Deciso*, Zyruel, 21/12/2026). *Proposta*: il posto è quello sullo schermo (sinistra o
+    alto), non il lato della coppia, e con i due riquadri uno sull'altro i titoli sono «Solo sopra» e
+    «Solo sotto».
     - in Questo PC solo Tipo (i tipi di unità);
     - Attributi non c'è: una voce ha più attributi, e in un gruppo deve starci una volta sola;
     - il raggruppamento è della cartella, come la vista: si ricorda per cartella (`viste.txt`), le
@@ -1247,6 +1253,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     Windows col tasto destro" (`menu_completo`) i ruoli si scambiano nella lista: il tasto destro
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
+  - nella finestra del confronto «Copia → nell'altro riquadro» (o «←») ha una sezione sua, tra
+    «Copia percorso» e «Rinomina» (§10, "Copia → e Copia ←"); senza il confronto il menu non cambia;
   - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci. Sulle voci stanno in un
     gruppo loro, dopo "Proprietà" e prima di "Altre opzioni…" (Proprietà | Nuova cartella, Nuovo
     file | Altre opzioni…), unica eccezione al "dopo tutte le altre nostre" del menu comune: non

@@ -388,7 +388,11 @@ static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, uint32_t di
     st.groupCol = c.groupCol;
     if (c.text) st.filter = c.text;
     if (c.fltType) st.colFilter.keys[COL_TYPE].push_back(TK_DIR);
-    if (c.fltState) { st.colFilter.keys[COL_STATE].push_back(CMP_DIFF); st.colFilter.keys[COL_STATE].push_back(CMP_ONLY); }
+    if (c.fltState) { // «Diversi», «Solo a sinistra» e «Solo a destra»
+        st.colFilter.keys[COL_STATE].push_back(CMP_DIFF);
+        st.colFilter.keys[COL_STATE].push_back(CMP_ONLY);
+        st.colFilter.keys[COL_STATE].push_back(CMP_GROUP_ONLY_2);
+    }
     TableValue closedV;
     if (c.closeFirst) {
         closedV = c.groupCol == COL_STATE ? TableValue{ CMP_ONLY, L"" } : TableValue{ TK_DIR, L"" };
@@ -474,7 +478,11 @@ static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, uint32_t di
         for (size_t i = 0; i < pass.size(); i++) {
             uint32_t r = pass[i];
             TableValue v;
-            if (c.groupCol == COL_STATE) v = TableValue{ rows[r].stato == CMP_BUSY ? (uint32_t)CMP_NONE : rows[r].stato, L"" };
+            if (c.groupCol == COL_STATE) { // «solo qui» si divide per il lato: senza riquadri il primo (a) è quello di sinistra (CmpRows::first)
+                uint32_t k = rows[r].stato == CMP_BUSY ? (uint32_t)CMP_NONE : rows[r].stato;
+                if (rows[r].stato == CMP_ONLY && rows[r].a == CMP_NOENT) k = CMP_GROUP_ONLY_2;
+                v = TableValue{ k, L"" };
+            }
             else {
                 int s = left(r);
                 if (ent(r, 0) != CMP_NOENT && ent(r, 1) != CMP_NOENT) {
@@ -725,15 +733,15 @@ static void ordineVerifica() {
 #endif
 
 // (prompt 157) I gruppi per Stato e il menu del filtro seguono l'ordinamento per Stato (cmpRank), non la chiave del
-// gruppo: Diversi, Solo qui, Non verificate, Uguali, In calcolo. Prima per chiave: In calcolo, Diversi, Solo qui,
-// Uguali, Non verificate
+// gruppo: Diversi, Solo a sinistra, Solo a destra, Non verificate, Uguali, In calcolo (21/12/2026: «Solo qui» diviso per
+// lato, chiavi CMP_ONLY e CMP_GROUP_ONLY_2). Prima per chiave: In calcolo, Diversi, Solo qui, Uguali, Non verificate
 static void gruppiStato() {
     std::vector<TableValue> v;
-    for (uint32_t k = 0; k <= CMP_GROUP_OVER; k++) v.push_back(TableValue{ k, L"" });
+    for (uint32_t k = 0; k <= CMP_GROUP_ONLY_2; k++) v.push_back(TableValue{ k, L"" });
     std::sort(v.begin(), v.end(), [](const TableValue& a, const TableValue& b) { return colValueBefore(COL_STATE, a, b); });
     std::wstring ordine;
     for (const TableValue& x : v) ordine += (ordine.empty() ? L"" : L", ") + std::wstring(kCmpLabels[x.key]); // le etichette di colValueLabel (che qui, senza finestra, non si può chiamare: cmpHere guarda App)
-    check(ordine == L"Diversi, Solo qui, Non verificate, Uguali, In calcolo", "gruppi per Stato: l'ordine dei valori è quello di cmpRank");
+    check(ordine == L"Diversi, Solo a sinistra, Solo a destra, Non verificate, Uguali, In calcolo", "gruppi per Stato: l'ordine dei valori è quello di cmpRank, la sinistra prima della destra");
     // ogni stato, nel suo gruppo, sta dove lo mette cmpRank: due stati di gruppi diversi hanno lo stesso ordine nei due modi
     const uint8_t st[] = { CMP_NONE, CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER };
     bool ok = true;
@@ -744,6 +752,11 @@ static void gruppiStato() {
             ok &= colValueBefore(COL_STATE, va, vb) == (cmpRank(a) < cmpRank(b));
         }
     check(ok, "gruppi per Stato: il gruppo di ogni stato segue cmpRank (anche «con differenze» e «in calcolo»)");
+    // «Solo a destra» (chiave CMP_GROUP_ONLY_2) ha il rango di CMP_ONLY: dopo «Solo a sinistra», prima di «Non verificate»
+    const TableValue sx{ CMP_ONLY, L"" }, dx{ CMP_GROUP_ONLY_2, L"" }, nv{ CMP_GROUP_OVER, L"" }, df{ CMP_DIFF, L"" };
+    check(cmpStateOfGroup(CMP_GROUP_ONLY_2) == CMP_ONLY && cmpStateOfGroup(CMP_GROUP_OVER) == CMP_OVER && cmpStateOfGroup(CMP_DIFF) == CMP_DIFF, "cmpStateOfGroup: le chiavi di gruppo che non sono uno stato");
+    check(colValueBefore(COL_STATE, sx, dx) && !colValueBefore(COL_STATE, dx, sx) && colValueBefore(COL_STATE, dx, nv) && colValueBefore(COL_STATE, df, dx),
+          "gruppi per Stato: Solo a sinistra, Solo a destra, poi Non verificate; Diversi prima");
 }
 
 // (prompt 163) Il costo dell'ordine unico: cmpSidesBuild (ordine delle righe, filtro, gruppi e le due viste) con 100.000
