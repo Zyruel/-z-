@@ -67,7 +67,11 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     `/controllo` passati, committa senza chiedere sul ramo dell'area e la "Coda:" su `dev`, poi
     pusha i rami che ha committato (mai `main`: lo ferma `.githooks/pre-push`), perché GitHub e le
     copie restino allineati (nella 1.0.0-beta.14 61 messaggi su 325 chiedevano un commit, nessuno
-    rifiutato; nella 1.0.0-beta.15 37 con "commit" e 22 con "push", nessuno rifiutato). Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
+    rifiutato; nella 1.0.0-beta.15 37 con "commit" e 22 con "push", nessuno rifiutato; nella
+    1.0.0-beta.16 20 con "commit" o "push", circa 5 dopo la correzione di un rilievo di
+    `/code-review` a sessione già chiusa). Lo stesso vale per quella correzione (il pulsante «Apply
+    these N code-review findings»): ricompilata senza avvisi e ricontrollata, si committa sullo
+    stesso ramo e si pusha senza chiedere, mai `main`. Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
     DESIGN dell'app, le prove da verificare) vanno sul ramo dell'area, nella sua copia; una sessione
     comincia lì con `git merge dev` se `dev` è avanti;
   - su `dev` il codice entra solo con un'unione (`.githooks/pre-commit` lo controlla): il ramo di
@@ -290,7 +294,9 @@ come prompt della coda, uno per gruppo, e ogni gruppo parte con `/zw:next` in un
 non "qui" uno dopo l'altro. Se `start_session` non parte nella copia dell'area (da Remote Control
 una sessione in un'altra cartella è rifiutata), si avvia nella cartella principale con il percorso
 della copia nel brief. Nella 1.0.0-beta.15 undici gruppi in una sessione sola hanno letto 296 M
-token più 69 M nei subagenti (il 27% del ciclo), con 8 compattazioni.
+token più 69 M nei subagenti (il 27% del ciclo), con 8 compattazioni. Una catena di prompt che
+Zyruel lascia correre da sola, con una revisione esterna dopo ognuno, si orchestra con
+`/orchestra` (brief pronti, primo passo `EnterWorktree`, i tre numeri della revisione).
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
 
