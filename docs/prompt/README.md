@@ -10,6 +10,10 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [166 · Le Novità in poche parole: ogni punto resta, con meno parole](166-novita-in-poche-parole.md) | pronto | 165 | — |
+| [168 · Gli script di prova del confronto tornano validi](168-prove-del-confronto-script.md) | pronto | — | — |
+| [169 · Prove a schermo col mouse vero: le finestre di [z]f](169-prove-schermo-z-f-dev.md) | pronto | 168 | — |
+| [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | 169 | — |
+| [171 · [z]f: i nit del confronto rimasti, per la beta.17](171-correzioni-confronto-nit.md) | bozza | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 

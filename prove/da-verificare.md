@@ -436,35 +436,3 @@ solo le maiuscole resta su `Z:\…` senza avviso. Con la destinazione accanto al
 andava alla destinazione, anche in locale: corretto lo stesso giorno (`entryIsLink`, `watch.cpp`), e
 `prove\giunzione-prova.py` prova 8 casi, in locale e su `Z:`. Niente altro resta aperto in questa
 sezione.
-
-## Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
-
-Le sei voci sono state tolte da `docs/z-f/da-sistemare.md`; resta lì un punto venuto dal controllo
-(F12 con l'anteprima in basso). Punto di partenza del rettangolo dopo una ricarica e rimappatura
-per nome in un posto solo: prompt 016, provati da Claude in Dettagli, in Elenco, in Icone (da una
-voce) e nell'anteprima di una cartella (Dettagli, in basso), con un file nuovo in cima durante il
-trascinamento, e in Dettagli per Dimensione con un totale di cartella arrivato a metà. Prove con
-due finestre di `prove\dev.bat` e file finti. Con la build finale (0cb09d3) Claude ha ripetuto il
-rettangolo da file-30 in Dettagli con un file nuovo in cima (2/12): l'inizio resta su file-30; la
-misura della ricarica in WinSxS è in `docs/z-f/ARCHITETTURA.md` ("Selezione col rettangolo").
-Provate da Claude il 2/12 sulla build finale anche: il tooltip dopo Alt+Tab verso una seconda
-z-f-dev sopra il mouse (spostata poi senza attivarla: la prima, inattiva col mouse sopra, non lo
-rimette); F12 con gruppi per Tipo, filtro "file" e tre .lnk a 984 × 672 (due colonne), 1984 × 1382
-(una colonna) e 404 × 664 (si perdono le ultime righe); Ctrl+rotellina con `rotella.py` e finestra
-ridimensionata con `SetWindowPos` col tasto del mouse premuto, poi un file nuovo in cima (l'inizio
-resta su file-30, anche quando in Elenco passa in un'altra colonna); rettangolo dallo spazio vuoto
-in Icone sotto file-20, che con un file nuovo va a capo a sinistra (il punto scende di una riga,
-file-20 resta fuori); rinomina aperta su file-20 con un file nuovo in cima (la casella scende con
-lei, col testo).
-
-- [ ] "frame lento" 25,3 ms al primo frame aprendo WinSxS con `prove\dev.bat` (1/12, 23:56):
-      su WARP, prima di qualsiasi ricarica; capire se è normale per 30.000 voci. Il 2/12 WinSxS
-      aperta due volte (00:12 e 00:13) senza questa voce. Il 2/12 pomeriggio, aprendo WinSxS (anche
-      ridotta a icona) e una cartella di prova da 30.000 file: "messaggio lento 0x8002" 28,7–41,3 ms
-      in 4 aperture su 5, cioè `WM_APP_GPU` (il passaggio WARP → GPU, `onGpuReady`, col primo frame
-      sulla GPU). Non viene dalla ricarica (`remapByName`, corretta lo stesso giorno).
-- [ ] "frame lento" 67,1 ms (2/12, 00:22:02) ridimensionando con `SetWindowPos` la finestra
-      di prova da 404 × 664 a 984 × 672, con F12 aperto, gruppi per Tipo e filtro: `WM_SIZE` disegna
-      subito; da capire cosa costa in quel frame. Il primo ridimensionamento di un'altra finestra
-      (00:17:40) ha dato "Present lento" 28,6 ms: forse il primo Present dopo `ResizeBuffers`
-      (deduzione).
