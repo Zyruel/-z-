@@ -344,7 +344,9 @@ static int tableFilterHeadAt(const TableCols& cols, const TableLayout& lay, cons
 static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWin& win, const TableState& st, const TableHead& hd,
                           float pad, bool act, int menuCol, double dt) {
     int arrow = tableColArrow(cols, lay, st.sortCol);
-    drawText(hd.nameX, hd.textY, tableColTitle(cols, 0, arrow == 0, st.sortDesc), C_DIM, hd.nameEnd);
+    // La freccia di Nome solo se si ordina per Nome: per una colonna che l'app ordina ma non mostra (in [z]f lo
+    // Stato del confronto, dalla sua colonna in mezzo ai due lati) arrow torna 0 e la freccia sarebbe sbagliata
+    drawText(hd.nameX, hd.textY, tableColTitle(cols, 0, arrow == 0 && st.sortCol <= 0, st.sortDesc), C_DIM, hd.nameEnd);
     if (act) hoverFadeUpdate(win.colFltFade, win.colFltGlyph, dt);
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.order[i];
