@@ -17,10 +17,10 @@ Provato col codice vero fuori dalla finestra (`uscita-scambio-prova.cpp`, `confr
 `confronto-esiti-prova.cpp`, `handle-tipi.py` su un processo vero). Restano le prove con finestre vere:
 - «Chiudi tutte le finestre» dalla barra delle applicazioni con due finestre di [z]f aperte e uno scambio dell'exe in corso
   (consenso di Windows aperto): una sparisce e aspetta, l'altra esce, e a scambio finito il processo finisce (la prova in
-  `uscita-scambio-prova.cpp` simula le due finestre in sequenza, un solo `A`);
-- il confronto con i riquadri che cambiano posto con un filtro o un gruppo per Stato attivo: dividere o chiudere un riquadro
-  (anche «Solo sopra» e «Solo sotto» con la disposizione verticale) e vedere che «Solo a sinistra» e «Solo a destra» seguono
-  il posto sullo schermo, senza un fotogramma vuoto (`cmpFrameCheck` nel registro della build di prova);
+  `uscita-scambio-prova.cpp` simula le due finestre in sequenza, un solo `A`). (Claude, 21/12: non fatto. In z-f-dev lo scambio
+  in corso si ha solo con il consenso di Windows aperto sul desktop sicuro, che i messaggi non raggiungono e che Claude non
+  approva né rifiuta; lo stato non si mette da fuori: `uscita-scambio-prova.cpp` lo mette dentro il suo processo. Resta a
+  Zyruel, con `prove\aggiornamento-cartella.py --consenso`.)
 - un percorso di rete scritto in «Vai a» che si apre vuoto: nel registro compare «elenco: cartella vuota senza «.»»?
   (la riga è diagnostica; il caso non si riproduce qui, `prove\rete.ps1` chiede il consenso di Windows).
 
@@ -30,18 +30,20 @@ Provato con i messaggi alla finestra (`prove\confronto-messaggi-prova.py`: `loca
 `zip-rifiutato`; `confronto-ordine-prova.py`, `confronto-filtro-prova.py`, `correzioni-messaggi-prova.py esc-ricarica`): la
 copia ←, il primo clic, la chiusura della finestra con una cartella di partenza rinominata da fuori (a o b), il rifiuto di `x.zip`.
 Restano le prove che i messaggi non fanno (tasti e mouse veri, la finestra davanti):
-- le prove a tasti veri riscritte per entrare da «Confronta con…» (Alt+C) non sono state eseguite, solo la sintassi controllata:
-  `confronto-prova.py` (la partenza `due_riquadri`, con F6 e la guardia di coordinate), `confronto-azioni-prova.py`,
-  `riquadri-prova.py` e le parti di `finestre-prova.py` che usano `Prova.davanti` (ora senza tasti se davanti non c'è una finestra
-  della prova). Poi rimisurare le coordinate fisse (voce di `da-sistemare.md`);
-- il cursore ↔ sul bordo di una colonna di un riquadro non attivo, e il clic che attiva e prende il bordo subito;
+- le prove a tasti veri riscritte per entrare da «Confronta con…» (Alt+C): (Claude, 21/12, passate: `confronto-prova.py` `stato`,
+  `rilettura`, `vuote`, `contenuto`, `differenze`; `confronto-azioni-prova.py` `copia` e `mancante`; `confronto-messaggi-prova.py`
+  tutte le prove; `confronto-ordine-prova.py`. `confronto-azioni-prova.py rete` fallisce 2 volte su 2, è lo script vecchio: voce di
+  `da-sistemare.md`.) Restano `confronto-prova.py` `menu`, `allineate`, `misura-vista`, `misura-filtro-stato`, `seguente`,
+  `cursore`, `gesti`, `gruppi`, `copia-differenze`, `contenuto-grande`, che si fermano finché le coordinate non sono
+  rimisurate (voce di `da-sistemare.md`), `riquadri-prova.py` e le parti di `finestre-prova.py` che usano `Prova.davanti`
+  (Claude, 21/12, passate alla prima: `finestre-prova.py impostazioni`, `tre`, `menu`, `persa`, `esterno`, `giri 10`);
 - l'interruttore «Per contenuto» dopo Esc da un menu aperto da tastiera, con il mouse fermo sopra: non resta acceso;
-- l'avviso a comparsa del motore dopo la chiusura per una cartella di partenza rinominata (le foto della finestra non lo vedono:
-  `chiude-rinomina` prova solo che la finestra se ne va);
-- Invio senza una voce in «Confronta con…»: l'avviso; e «Vai a» con una cartella chiamata `.zip` (la foto è
-  `messaggi-zip-rifiutato.png`);
-- le dimensioni delle cartelle e le destinazioni dei collegamenti dell'altro riquadro, e il loro conto che riparte quando una
-  cartella cambia nell'altro lato (costo non misurato a parte);
+- Invio senza una voce in «Confronta con…»: l'avviso; («Vai a» con una cartella chiamata `.zip`: Claude, 21/12, messaggi e
+  foto, nessuna finestra nuova);
+- il conto delle dimensioni delle cartelle e delle destinazioni dell'altro riquadro che riparte quando una cartella cambia
+  nell'altro lato (costo non misurato a parte) (Claude, 21/12: colonne Destinazione e Dimensione dei due riquadri piene entro
+  qualche secondo a finestra davanti; ordinando per Destinazione o per Dimensione l'attivazione dell'altro riquadro, subito e
+  dopo 3 s, non sposta nessuna riga: l'unica differenza è la barra del cursore);
 - Copia → con due file grandi della stessa dimensione (o di rete) e la finestra chiusa durante la rilettura: la rilettura smette,
   non si copia niente (`WinLive::gone` messo da `closeDeferred`: non provato, solo letto nel codice);
 - un confronto per contenuto con una cartella che cambia di continuo (un download in corso), per vedere che il conto delle
@@ -55,9 +57,12 @@ campioni). Da provare con Zyruel al PC, che dà il via (il monitor si riaccende 
 - spegnere il monitor con `WM_SYSCOMMAND`/`SC_MONITORPOWER` (valore 2) e lanciare `prove\stabilita.py --breve --forza`
   (circa 4 minuti, con `--exe` su una copia): le finestre nuove si aprono e si chiudono come con lo schermo acceso, e
   `attesa vsync lunga` e `Present lento` nel registro restano come nella prova breve (circa 20 righe, mediana 60 ms)
-  oppure cambiano in modo che si capisce (il `Present` di una finestra con lo schermo spento);
-- il resoconto dice se la verifica delle schede ha funzionato (usa una foto dello schermo: con il monitor spento può
-  non riuscire, e in quel caso va letto come limite dello script, non come difetto di [z]f).
+  oppure cambiano in modo che si capisce (il `Present` di una finestra con lo schermo spento). (Claude, 21/12: provato con
+  il monitor spento per 70 s, `prove\stabilita.py --giri 5 --episodio 5 --avvii 1 --senza-finale --forza` su una copia, per
+  non lasciarlo spento oltre un minuto, e riacceso con un movimento: 5 giri e un episodio di GPU persa, finestra nuova 9,6 ms
+  di mediana, chiusa 1,8 ms, nessuna riga non normale e **zero** «attesa vsync lunga» e «Present lento» (con lo schermo
+  acceso la breve ne ha circa 25 e due): con il monitor spento il vsync non aspetta. Resta la prova intera di 4 minuti e
+  una notte con lo schermo davvero spento);
 
 Provato il 20/12 da Claude con un programma di `prove\` (`prove\uscita-scambio-prova.cpp`: il codice vero di
 `closeDeferred`, `closeIfIdle` e `appUpdateSwapEnded` con lo stato dello scambio messo come `updAdminStart`, su una
@@ -80,7 +85,9 @@ clicca (il consenso è sul desktop sicuro: i messaggi non lo raggiungono):
   (DESIGN §7, «Versione e aggiornamento»).
 - `prove\stabilita.py --breve` con la copia in coda di `z-f-crash.txt` (`controlla_crash`, adattata nel 158): non
   rifatta nella revisione del 158, perché il PC era in uso (l'attività di tastiera e mouse era di pochi secondi).
-  Si prova con un crash vero della build di prova, con gli altri processi di z-f-dev chiusi per PID.
+  Si prova con un crash vero della build di prova, con gli altri processi di z-f-dev chiusi per PID. (Claude, 21/12: la
+  `--breve` con `--exe` su una copia passa, 12 giri, 3 episodi ok, 3 avvii ok, crash forzato per PID con ripresa di
+  `schede.txt` ok, «Nessun cedimento registrato»; manca solo un cedimento vero che scriva `z-f-crash.txt`.)
 
 ## Il confronto per contenuto e le cartelle con differenze (prompt 148, z-f-dev, dicembre 2026)
 

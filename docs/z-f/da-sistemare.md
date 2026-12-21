@@ -25,7 +25,15 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   provare di notte con lo schermo spento).
   (e) Una prova con un trascinamento vero del bordo (mouse vero) che dica se i 25–95 ms di `WM_SIZE`
   si sentono; poi si sceglie tra tenere (scrivere i valori in `/prova` §6) e `render()` senza vsync nel ciclo dei frame
-  (`core/loop.cpp`).
+  (`core/loop.cpp`). **Prova fatta il 21/12/2026** (Claude, mouse vero con `SendInput`, finestra 1000 × 700 di z-f-dev a 96 DPI
+  trascinata per l'angolo in basso a destra: 700 movimenti in 6,3 s, la finestra da circa 734 × 538 a 1235 × 851 px, a 100% e con
+  `--scala=1.75`; 8 catture dello schermo a metà trascinamento per prova): nel registro nessun «messaggio lento» `0x0005` né
+  `0x0047` e nessun «Present lento»; una sola «attesa vsync lunga» (63 ms, a 175%, alla chiusura); frame mediana 0,05–0,08 ms,
+  99% 0,20 ms su circa 717 frame; nelle catture nessun pixel nero puro nelle ultime 6 colonne e righe dell'area interna (sempre
+  i colori dello sfondo). Limite: 8 foto ferme non dicono se le righe sfarfallano tra un frame e l'altro, e col mouse vero i
+  25–95 ms non sono comparsi: la breve di stabilità (`PostMessage`, senza trascinamento vero) ha invece 3 volte «messaggio
+  lento 0x0005» e 3 «0x0047» da circa 70 ms e 2 «Present lento» da 69 ms nello stesso istante, al giro 3 (da che gesto
+  nascano non è stato cercato). La scelta resta a Zyruel.
 - [ ] **`prove\finestre-prova.py` è cambiato in [z]f e deve restare uguale in [z]t** (162: `Prova.davanti`, `porta_davanti` portata lì). Una sessione di
   [z]t (`dev-zt`) copia il file dal ramo di [z]f; da qui non si tocca la copia di [z]t.
 
@@ -40,11 +48,41 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   pixel per pixel se l'ordine si dà dal sinistro o dal destro, e l'ordine per Data è quello atteso (fff, ccc, eee, bbb, ddd,
   ggg, aaa). Nota per chi riprova: nel sinistro la colonna Data sta a x 208–250 e l'imbuto compare sulla sua parte destra
   al passaggio del mouse: un clic a x 230 apre il menu del filtro invece di ordinare.
+- [ ] **L'avviso della chiusura del confronto è tagliato: la causa non si legge** (prove a schermo del 21/12/2026, Claude;
+  `app/z-f/pair.cpp:118` e `watch.cpp:556`, `cmpWinClose`; `POPNOTICE_W_MAX` = 420 px in `core/theme.h`, DESIGN comune §7).
+  Passi: `confronto-messaggi-prova.py chiude-rinomina` (o a mano: «Confronta con…», poi rinominare o cancellare da fuori una
+  delle due cartelle) e una foto dell'avviso a comparsa subito dopo (la finestra `z-f-dev-popup-avviso`, visibile circa 30 ms
+  dopo l'evento): a 100%, `--scala=1.75` e `--scala=2` il testo, di 90 caratteri, arriva a «Il confronto si chiude: una delle
+  due cartelle è stata eliminata, spo…» (420 × 35, 735 × 62 e 840 × 72 px) e «spostata o rinominata», cioè proprio la causa
+  nel caso della rinomina, non si legge. Uguale per cartella rinominata e sparita, di a e di b. Da correggere: un testo più
+  corto che entri in 420 px (per esempio «Il confronto si chiude: una cartella è stata eliminata o spostata») o l'avviso che
+  va a capo (DESIGN comune §7 dice la larghezza fra 220 e 420 px e non dice cosa succede a un testo più lungo). Le foto non
+  sono salvate: si rifanno con la prova.
+- [ ] **`prove\confronto-azioni-prova.py rete` è vecchia** (prova, 21/12/2026, falliva 2 volte su 2). Dal 157 la sostituzione
+  senza Cestino (le due cartelle viste come `\\localhost\C$`) fa chiedere alla shell «Eliminare questi 2 elementi
+  definitivamente?»; il passo finale della prova (liberata l'origine, di nuovo Ctrl+Alt+←: «la stessa copia sostituisce, senza
+  Cestino») non risponde a quella finestra (foto `confronto-azioni-9-rete-libero.png`): `dimensione.txt` di a resta com'era, restano `data.txt.z-nuovo` e
+  `dimensione.txt.z-nuovo` e a fine prova il processo non finisce (lo chiude lo script per PID). Il caso è provato da
+  `confronto-messaggi-prova.py rete-conferma no|si`, passato lo stesso giorno. Da correggere: la prova risponde con
+  `premi(h, "si")` come `rete-conferma`, o si toglie.
+- [ ] **La coda delle dimensioni e delle destinazioni non conta l'altro riquadro se la finestra del confronto nasce dietro**
+  (dubbio, prove a schermo del 21/12/2026; `dirsize.cpp`, `dirSizeQueueCurrent`/`dsMayQueue`). Passi: cartelle a e b con
+  sottocartelle di dimensioni diverse e collegamenti `.lnk` con destinazioni diverse (colonna Destinazione e «Dimensione
+  cartelle» accese), `confronto-messaggi-prova.py` (la finestra del confronto nasce ridotta e torna sotto le altre, senza
+  attivarsi). Dopo 20 s il riquadro **sinistro** ha totali e destinazioni, il **destro** (attivo dopo F6) no: «Dimensione»
+  vuota sulle cartelle e «Destinazione» vuota sui collegamenti. Portata davanti la finestra (`Prova.davanti`), con due F6 e 8
+  secondi di attesa, resta uguale; con F5 arrivano tutti. Con la finestra che nasce davanti (`confronto-prova.py`, Alt+C
+  vero) i due riquadri sono pieni entro qualche secondo, quindi è un caso di finestra in secondo piano: DESIGN §7 dice
+  che la coda segue la finestra attiva e finisce il conto quando si torna da lei. Da decidere se «portata davanti» deve
+  bastare a far ripartire la coda per l'altro riquadro, o se è un limite voluto.
 - [ ] **Il confronto: due nit del controllo del 162** (`dirsize.cpp`, `compare.cpp`/`menu.cpp`). (a) `DS.keep` (per `dsTrim`) protegge
   solo le sottocartelle dell'attivo: i totali dell'altro lato, nella finestra del confronto, possono essere tolti dalla cache oltre
   `kDsCacheMax` (caso raro, solo con cache piena) e si rifanno al giro dopo. (b) `cmpCopyRight(&vertical)` e le voci «Copia ↓/↑»
   (`menu.cpp`) servivano ai riquadri uno sopra l'altro: la finestra del confronto ha sempre i due lati affiancati, quindi il ramo
-  verticale è forse irraggiungibile (si può dividere una finestra del confronto? non verificato); se non lo è, si toglie.
+  verticale è forse irraggiungibile (si può dividere una finestra del confronto? **verificato il 21/12: no**, `cmpWinRefuses` in
+  `menu.cpp` rifiuta «Dividi a destra» e «Dividi in basso» e Alt+Maiusc+→ e ↓ danno «Questo comando non c'è nella finestra del
+  confronto», senza schede né trascinamento di riquadri: i due lati non cambiano mai posto, quindi `cmpLayoutMoved` e il ramo
+  verticale non sono raggiungibili nella finestra del confronto); si toglie.
 - [ ] **«Chiudi» dal menu dell'icona, se l'icona non si toglie, apre una finestra completa solo per dirlo** (dubbio;
   `launcher.cpp`, `launcherAct` `LCH_QUIT`). Senza finestre di [z]f, `launcherNotice` lancia un processo con `--avviso=`:
   per questo avviso va meglio l'avviso a comparsa del motore (`popupNoticeShow`).
