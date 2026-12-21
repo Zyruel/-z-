@@ -448,7 +448,8 @@ static std::vector<std::wstring> profileCapture() {
 // dà nell'ordine dello schermo): l'ordine delle parti, salvato e aperto. Non ci sono quelle nascoste,
 // cioè chiuse e in attesa della fine di una copia (closeDeferred): una ridotta a icona è visibile;
 // né quelle che aspettano ancora le schede da riaprire (WinLive::starting), che avrebbero la cartella
-// utente, e le cui schede arriverebbero sopra quelle del profilo
+// utente, e le cui schede arriverebbero sopra quelle del profilo. Con lo stesso flag resta fuori anche la finestra del
+// confronto (main.cpp, winRun): non ha schede da salvare, e per lei «sta partendo» non finisce mai
 static std::vector<HWND> profOthers() {
     std::vector<HWND> live, out;
     HWND me = A.hwnd;

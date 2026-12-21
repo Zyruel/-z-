@@ -1,5 +1,5 @@
 // [z]f — due riquadri collegati navigano insieme: i due lati della finestra del confronto (DESIGN §7,
-// "Il confronto in una finestra sua").
+// "Confrontare").
 //
 // Il collegamento lo fa solo la finestra del confronto, alla nascita (cmpWinSetup, compare.cpp): il doppio
 // clic su una cartella, Indietro, Avanti e Su dell'uno portano l'altro alla cartella corrispondente.

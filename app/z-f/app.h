@@ -544,7 +544,7 @@ struct App : UiState, PaneState, TableWin {
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
     bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
     bool sessionOn = false;    // partita (device creato): salva in schede.txt (sessionTouch); la finestra del confronto no
-    // La finestra del confronto (DESIGN §10, «Il confronto in una finestra sua»; compare.cpp): due riquadri collegati
+    // La finestra del confronto (DESIGN §7, "Confrontare"; compare.cpp): due riquadri collegati
     // con il confronto acceso, senza barra laterale, anteprima e schede, che non si salva né si riapre
     bool cmpWin = false;
     bool cmpLoaded = false;             // impostazioni.txt letto: da qui barra laterale e anteprima si tengono chiuse (cmpWinQuiet)…

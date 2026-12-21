@@ -11,7 +11,7 @@
 // Uguale = stesso nome, e per un file stessa dimensione e data di modifica entro 2 s (FAT le arrotonda), o
 // per contenuto (opzione, A.cmpByContent). Il primo thread (cmpRun) legge solo ciò che c'è già nelle due liste:
 // niente disco; le coppie che chiedono il disco (stessa dimensione per contenuto, ogni cartella da tutte e due
-// le parti) restano "in calcolo" e le decide un secondo thread (cmpDeepRun, comparefs.cpp). In fondo al file i comandi
+// le parti) restano "in calcolo" e le decide un secondo thread (cmpDeepRun; i dischi sono di comparefs.cpp). In fondo al file i comandi
 // Copia → e Copia ← (cmpCopyCommand), che portano le voci selezionate nell'altro riquadro (fileops.cpp, runSync).
 //
 // Il lavoro è su un thread (principio 3; l'unione costa circa 2 ms a 100.000 voci per lato, ARCHITETTURA,
@@ -1105,7 +1105,7 @@ static void cmpOn() {
     A.dirty = true;
 }
 
-// "Confronta con…" (DESIGN §7, «Il confronto in una finestra sua»): apre "Vai a" per scegliere la cartella da
+// "Confronta con…" (DESIGN §7, "Confrontare"): apre "Vai a" per scegliere la cartella da
 // confrontare, e la scelta apre la finestra del confronto (gotoGo). La cartella di partenza, a sinistra: quella
 // selezionata nella lista (M_CMP_WITH_SEL), o quella della scheda tab (M_CMP_WITH: la scheda del menu, o la scheda
 // attiva con Alt+C). Questo PC e gli archivi non sono cartelle da confrontare
@@ -1140,7 +1140,7 @@ static void cmpContentCommand() {
     settingsSave();
     cmpOptionChanged();
     // Senza confronto acceso il clic non cambia niente che si veda: l'avviso dice che la scelta c'è
-    if (!(A.pair.on && A.pair.compare)) notice(A.cmpByContent ? L"Il confronto deciderà dal contenuto" : L"Il confronto deciderà da dimensione e data", true);
+    if (!(A.pair.on && A.pair.compare)) notice(A.cmpByContent ? L"Confronto per contenuto acceso" : L"Confronto per dimensione e data acceso", true);
     A.dirty = true;
 }
 
@@ -1205,7 +1205,7 @@ static void cmpCopyCommand(bool right) {
             if (dir && st != CMP_ONLY) { // una cartella che c'è dalle due parti (uguale, con differenze, ancora in calcolo): si salta, non si unisce
                 if (!CMP_COPY_MERGES_DIRS) { (st == CMP_SAME ? same : held)++; continue; }
             } else if (st == CMP_SAME) { same++; continue; } // già uguale: non c'è niente da fare, e senza un lavoro per dirlo
-            else if (st == CMP_BUSY) { busy++; continue; }   // il contenuto lo sta ancora leggendo un thread: non si sa se è diversa
+            else if (st == CMP_BUSY || st == CMP_NONE) { busy++; continue; } // il contenuto lo sta ancora leggendo un thread, o la voce è appena comparsa e lo stato non è arrivato: non si sa se è diversa
             else if (st == CMP_OVER) { held++; continue; }   // non si è potuta verificare: non si sostituisce a occhi chiusi
             items.push_back(SyncItem{ joinPath(src->path, src->name(x)), st });
         }
@@ -1220,7 +1220,7 @@ static void cmpCopyCommand(bool right) {
     syncCopyStart(std::move(items), same, held, A.cmpByContent, dst->path, tabTitleFor(dst->path), A.pair.pane[from], A.pair.pane[to]);
 }
 
-// --- la finestra del confronto (DESIGN §10, «Il confronto in una finestra sua») ---------------------------------
+// --- la finestra del confronto (DESIGN §7, "Confrontare") ---------------------------------
 // Una finestra di [z]f che nasce con due riquadri affiancati, collegati e col confronto acceso (calcolo, righe
 // allineate, Copia → e ←: gli stessi di sempre), senza barra laterale, anteprima e schede, e che non si salva né si
 // riapre. Chiuderla chiude il confronto (WM_DESTROY, cmpWindowClosed); il collegamento non si scioglie mai da sé
@@ -1262,7 +1262,7 @@ static void cmpWinQuiet() {
     for (size_t k = 0; k < A.panes.size(); k++) paneSt((int)k).prevOpen = false;
 }
 
-// L'interruttore «Per contenuto» nella barra in fondo del riquadro di destra, prima dei contatori (DESIGN §10): la
+// L'interruttore «Per contenuto» nella barra in fondo del riquadro di destra, prima dei contatori (DESIGN §7, "Confrontare"): la
 // scritta e la pillola di drawSwitch, col fondo dei pulsanti della barra sotto il mouse; è l'impostazione
 // confronto_contenuto (cmpContentCommand). Disegnato da destra: dà il bordo destro libero
 // per ciò che viene prima (il filtro). È della finestra, come ▯: il clic vale anche nel riquadro non attivo, senza attivarlo
@@ -1295,7 +1295,7 @@ static bool cmpSwitchAt(int x, int y) {
     return A.cmpWin && A.cmpSwW > 0 && x >= A.cmpSwX && x < A.cmpSwX + A.cmpSwW && y >= A.cmpSwY && y < A.cmpSwY + A.cmpSwH;
 }
 
-// --- la colonna di mezzo (DESIGN §10, «Il confronto in una finestra sua») ---------------------------------------
+// --- la colonna di mezzo (DESIGN §7, "Confrontare") ---------------------------------------
 //
 // Lo stato di ogni riga è un glifo colorato in una colonna sola, tra i due riquadri, al posto del bordo (paneGap, panes.cpp): niente
 // glifo per *uguale*, ≠ per *diverso* e *con differenze*, ◂ e ▸ dove la voce c'è solo a sinistra o a destra, ⋯ per *in calcolo*

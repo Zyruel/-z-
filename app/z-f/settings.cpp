@@ -137,8 +137,10 @@ static void appSettingsText(std::string& d, std::string* shared) {
     const bool prevOpen = A.prevOpen;
     if (A.cmpWin && A.cmpLoaded) {
         A.prevOpen = A.cmpPrevWas;
-        const size_t at = d.find("barra_laterale=");
-        if (at != std::string::npos && at + 15 < d.size()) d[at + 15] = A.cmpSideWas ? '1' : '0';
+        static const char kSideKey[] = "barra_laterale="; // la riga la scrive sidebarSettingsText (core/sidebar.cpp): "0" o "1" dopo il segno
+        const size_t at = d.find(kSideKey);
+        const size_t val = at + sizeof(kSideKey) - 1;
+        if (at != std::string::npos && val < d.size()) d[val] = A.cmpSideWas ? '1' : '0';
     }
     d += panePrevText(A); // della finestra, non di [z]f: non vanno a `shared`
     A.prevOpen = prevOpen;

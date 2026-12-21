@@ -147,9 +147,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   divisioni. Il nuovo apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e
   diventa attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un
   avviso (informazione) lo dice.
-- **Confrontare:** il confronto di due cartelle è una finestra a sé, con le due liste una accanto all'altra e
-  una colonna di glifi in mezzo; chiuderla chiude il confronto. I riquadri di una finestra normale non si
-  collegano tra loro.
+- **Confrontare:** il confronto di due cartelle è una finestra a sé, con le due liste una accanto
+  all'altra e una colonna di glifi in mezzo; chiuderla chiude il confronto. I riquadri di una
+  finestra normale non si collegano tra loro.
 
 ```
  Progetti\src                 │   │ Backup\src
@@ -162,108 +162,119 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 ```
 
   `▒` segna una riga tinta.
-  - **Si entra da "Confronta con…"**: nel menu del tasto destro di una cartella (una sola selezionata, non uno
-    zip né Questo PC), nel menu di una scheda e con Alt+C, che parte dalla cartella del riquadro attivo (a
-    Questo PC un avviso dice che si confrontano due cartelle). La voce apre "Vai a" e la cartella scelta va a
-    destra, quella di partenza a sinistra. Con due cartelle selezionate il destro ha "Confronta", che apre
-    subito la finestra con le due (la prima a sinistra), senza "Vai a".
-  - **"Vai a" per il confronto** ha un suo scopo: il campo vuoto dice «Confronta con quale cartella?…» (non
-    «Vai a una cartella…») e l'elenco ha solo cartelle, anche tra le schede, i preferiti e i recenti: niente
-    file, archivi zip, Questo PC né la riga «Esegui». Il percorso scritto compare solo se è una cartella.
-    Invio, Ctrl+Invio e il clic centrale scelgono allo stesso modo (niente nuova scheda); il tooltip della
-    voce dice «Confronta».
-  - **La finestra** ha solo le due liste, ognuna con la sua riga del percorso (← → ↑), e la colonna centrale:
-    niente barra laterale, anteprima né schede, perché si veda subito che non è una finestra normale. Un
-    altro confronto apre un'altra finestra. Non si riapre dopo un riavvio né con un profilo; nel riavvio di un
-    aggiornamento si chiude come le altre e non torna.
-  - **La navigazione:** il doppio clic su una cartella entra da tutte e due le parti (dove manca, l'altro
-    lato ha solo voci «solo qui»); Indietro, Avanti e Su muovono i due lati insieme, e Su si ferma alle due
-    cartelle di partenza. Il primo clic su un lato non attivo è solo attivazione (§7, «Riquadro attivo»).
-  - **«Per contenuto»** è un interruttore (`drawSwitch`) nella barra in fondo, accanto ai conteggi: resta
-    un'opzione di [z]f in `impostazioni.txt` (`confronto_contenuto`), uguale in tutte le finestre, e
-    cambiarla rifà il confronto da capo.
-  - **Copia → e ←** (Ctrl+Alt+→ e ←, anche nel menu della lista) copiano la selezione da un lato all'altro.
-  - **Lo stato sta in una colonna sola, in mezzo, fatta di glifi**: nessun glifo per *uguale*; ≠ per *diverso*
-    e *con differenze*; ◂ e ▸ per la voce che c'è solo a sinistra o solo a destra (la punta indica il lato dove
-    sta); ⋯ per *in calcolo* e ? per *non verificata*. I due lati non hanno la colonna Stato, e dove una voce
-    manca la riga è solo vuota. Un glifo colorato si legge a colpo d'occhio scorrendo, e *uguale* senza glifo
-    lascia in vista solo le differenze.
-    - **I caratteri:** Segoe UI, il predefinito, ha ≠ ma non ◂ ▸ ⋯, e il carattere del testo lo sceglie
-      l'utente. ≠ e ? si scrivono col testo; ◂ ▸ ⋯ vengono dal font di icone (`IC_CARET_LEFT`,
-      `IC_CARET_RIGHT`, `IC_MORE`). Il ≠ a testo è un po' più piccolo e sottile delle frecce: accettato.
-    - **I colori** sono due pieni, `C_CMP_DIFF_G` (ambra) e `C_CMP_ONLY_G` (verde), nel DESIGN comune §2: le
-      tinte `C_CMP_DIFF` e `C_CMP_ONLY` sono trasparenti e su un fondo vuoto non si leggono come simbolo.
-      ⋯ e ? restano `C_FAINT`.
+  - **Si entra da "Confronta con…"**: nel menu del tasto destro di una cartella (una sola
+    selezionata, non uno zip né Questo PC), nel menu di una scheda e con Alt+C, che parte dalla
+    cartella del riquadro attivo (a Questo PC un avviso dice che si confrontano due cartelle). La
+    voce apre "Vai a" e la cartella scelta va a destra, quella di partenza a sinistra. Con due
+    cartelle selezionate il destro ha "Confronta", che apre subito la finestra con le due (la prima
+    a sinistra), senza "Vai a".
+  - **"Vai a" per il confronto** ha un suo scopo: il campo vuoto dice «Confronta con quale
+    cartella?…» (non «Vai a una cartella…») e l'elenco ha solo cartelle, anche tra le schede, i
+    preferiti e i recenti: niente file, archivi zip, Questo PC né la riga «Esegui». Il percorso
+    scritto compare solo se è una cartella. Invio, Ctrl+Invio e il clic centrale scelgono allo
+    stesso modo (niente nuova scheda); il tooltip della voce dice «Confronta».
+  - **La finestra** ha solo le due liste, ognuna con la sua riga del percorso (← → ↑), e la colonna
+    centrale: niente barra laterale, anteprima né schede, perché si veda subito che non è una
+    finestra normale. Un altro confronto apre un'altra finestra. Non si riapre dopo un riavvio né
+    con un profilo; nel riavvio di un aggiornamento si chiude come le altre e non torna.
+  - **La navigazione:** il doppio clic su una cartella entra da tutte e due le parti (dove manca,
+    l'altro lato ha solo voci «solo qui»); Indietro, Avanti e Su muovono i due lati insieme, e Su si
+    ferma alle due cartelle di partenza. Il primo clic su un lato non attivo è solo attivazione (§7,
+    «Riquadro attivo»).
+  - **«Per contenuto»** è un interruttore (`drawSwitch`) nella barra in fondo, accanto ai conteggi:
+    resta un'opzione di [z]f in `impostazioni.txt` (`confronto_contenuto`), uguale in tutte le
+    finestre, e cambiarla rifà il confronto da capo.
+  - **Copia → e ←** (Ctrl+Alt+→ e ←, anche nel menu della lista) copiano la selezione da un lato
+    all'altro.
+  - **Lo stato sta in una colonna sola, in mezzo, fatta di glifi**: nessun glifo per *uguale*; ≠ per
+    *diverso* e *con differenze*; ◂ e ▸ per la voce che c'è solo a sinistra o solo a destra (la
+    punta indica il lato dove sta); ⋯ per *in calcolo* e ? per *non verificata*. I due lati non
+    hanno la colonna Stato, e dove una voce manca la riga è solo vuota. Un glifo colorato si legge a
+    colpo d'occhio scorrendo, e *uguale* senza glifo lascia in vista solo le differenze.
+    - **I caratteri:** Segoe UI, il predefinito, ha ≠ ma non ◂ ▸ ⋯, e il carattere del testo lo
+      sceglie l'utente. ≠ e ? si scrivono col testo; ◂ ▸ ⋯ vengono dal font di icone
+      (`IC_CARET_LEFT`, `IC_CARET_RIGHT`, `IC_MORE`). Il ≠ a testo è un po' più piccolo e sottile
+      delle frecce: accettato.
+    - **I colori** sono due pieni, `C_CMP_DIFF_G` (ambra) e `C_CMP_ONLY_G` (verde), nel DESIGN
+      comune §2: le tinte `C_CMP_DIFF` e `C_CMP_ONLY` sono trasparenti e su un fondo vuoto non si
+      leggono come simbolo. ⋯ e ? restano `C_FAINT`.
     - **La larghezza** è `CMP_COL_W` (`theme.h`, con `px()`): 44 px a 96 DPI, 77 a 175%, 88 a 200%.
-    - **Il bordo tra i due lati resta trascinabile** da tutto il corpo della colonna, tranne l'intestazione;
-      doppio clic = lati uguali (sezione 7, "Riquadri").
-    - La colonna ha le stesse fasce dei due lati (percorso, intestazione, lista, barre in fondo) e due linee
-      ai lati; con i gruppi, le righe delle intestazioni di gruppo restano vuote. Se la vista non è Dettagli,
-      si vede solo il fondo.
-  - **Ordine, gruppi e filtro per stato** dall'intestazione della colonna centrale: senza titolo, con la
-    freccia dell'ordine e l'imbuto del filtro (a destra, l'imbuto compare al passaggio del mouse) come le
-    altre colonne; il clic ordina, l'imbuto filtra, il destro apre il menu dei gruppi. Il tooltip dice lo
-    stato in parole: Diverso, Con differenze, Solo a sinistra, Solo a destra, In calcolo, Non verificata. Nel
-    menu delle colonne di un lato «Stato» non c'è.
-- **Stato e tinta:** ogni voce dei due lati ha uno stato, *uguale*, *diverso* o
-  *solo qui*, nel glifo della colonna centrale (sopra) e in una tinta della riga (§2 del DESIGN comune: `C_CMP_DIFF`
-  ambra per diverso, `C_CMP_ONLY` verde per solo qui; *uguale* non ha tinta, la riga normale è già il
-  segnale di "a posto"). La tinta si vede in Dettagli, sotto selezione e hover.
+    - **Il bordo tra i due lati resta trascinabile** da tutto il corpo della colonna, tranne
+      l'intestazione; doppio clic = lati uguali (sezione 7, "Riquadri").
+    - La colonna ha le stesse fasce dei due lati (percorso, intestazione, lista, barre in fondo) e
+      due linee ai lati; con i gruppi, le righe delle intestazioni di gruppo restano vuote. Se la
+      vista non è Dettagli, si vede solo il fondo.
+  - **Ordine, gruppi e filtro per stato** dall'intestazione della colonna centrale: senza titolo,
+    con la freccia dell'ordine e l'imbuto del filtro (a destra, l'imbuto compare al passaggio del
+    mouse) come le altre colonne; il clic ordina, l'imbuto filtra, il destro apre il menu dei
+    gruppi. Il tooltip dice lo stato in parole: Diverso, Con differenze, Solo a sinistra, Solo a
+    destra, In calcolo, Non verificata. Nel menu delle colonne di un lato «Stato» non c'è.
+- **Stato e tinta:** ogni voce dei due lati ha uno stato, *uguale*, *diverso* o *solo qui*, nel
+  glifo della colonna centrale (sopra) e in una tinta della riga (§2 del DESIGN comune: `C_CMP_DIFF`
+  ambra per diverso, `C_CMP_ONLY` verde per solo qui; *uguale* non ha tinta, la riga normale è già
+  il segnale di "a posto"). La tinta si vede in Dettagli, sotto selezione e hover.
 - **Gli stati che arrivano dopo:** da un thread che legge il disco. *In calcolo* (senza tinta), *con
-  differenze* (una cartella che ha dentro una differenza o un nome mancante: la tinta di *diverso*) e *non
-  verificata* (illeggibile, dentro uno zip, solo online, o oltre i tetti della visita: senza tinta).
-- **Che cosa vuol dire "diverso":** dimensione diversa o data di modifica che differisce di più di 2 s
-  (tolleranza per FAT), senza leggere i file; con «Per contenuto» la dimensione diversa, o a
-  parità di dimensione i byte diversi, e la data non conta. Una cartella presente da tutte e due le parti
-  è *in calcolo* finché non si è visitato dentro, poi *uguale* o *con differenze*.
-- **Righe allineate:** le liste dei due riquadri sono l'unione dei nomi: ogni nome ha una riga, vuota
-  dal lato dove la voce non c'è. La riga vuota non ha tinta, né sotto il mouse, e non scrive «manca»: lo
-  stato sta nella colonna di mezzo. Scorrimento, riga in vista e intestazioni dei gruppi stanno alla stessa
-  altezza nei due lati.
+  differenze* (una cartella che ha dentro una differenza o un nome mancante: la tinta di *diverso*)
+  e *non verificata* (illeggibile, dentro uno zip, solo online, o oltre i tetti della visita: senza
+  tinta).
+- **Che cosa vuol dire "diverso":** dimensione diversa o data di modifica che differisce di più di 2
+  s (tolleranza per FAT), senza leggere i file; con «Per contenuto» la dimensione diversa, o a
+  parità di dimensione i byte diversi, e la data non conta. Una cartella presente da tutte e due le
+  parti è *in calcolo* finché non si è visitato dentro, poi *uguale* o *con differenze*.
+- **Righe allineate:** le liste dei due riquadri sono l'unione dei nomi: ogni nome ha una riga,
+  vuota dal lato dove la voce non c'è. La riga vuota non ha tinta, né sotto il mouse, e non scrive
+  «manca»: lo stato sta nella colonna di mezzo. Scorrimento, riga in vista e intestazioni dei gruppi
+  stanno alla stessa altezza nei due lati.
   - *Scorrimento comune:* la rotellina, la barra di scorrimento, il trascinamento di un rettangolo o
     di un file al bordo e la tastiera scorrono i due riquadri insieme, anche con la rotellina sul
     riquadro che non è attivo; il riquadro che comanda decide il punto, l'altro lo segue senza un
     movimento suo.
-  - *Cursore:* sta solo sulle voci vere e salta le righe vuote (frecce, Home/Fine, Pag↑/↓). Un clic su
-    una riga vuota non fa niente, nemmeno toglie la selezione; il rettangolo di selezione e il
-    trascinamento che partono o passano da una riga vuota si comportano come sullo spazio vuoto della
-    lista.
+  - *Cursore:* sta solo sulle voci vere e salta le righe vuote (frecce, Home/Fine, Pag↑/↓). Un clic
+    su una riga vuota non fa niente, nemmeno toglie la selezione, e il tasto destro apre il menu
+    dello spazio vuoto senza cambiare la selezione; il rettangolo di selezione e il trascinamento
+    che partono o passano da una riga vuota si comportano come sullo spazio vuoto della lista.
   - *Cursore passando all'altro riquadro:* il suo cursore va sulla voce della stessa riga o, se lì
     manca, su quella più vicina (a parità, la successiva, salvo che solo l'altra stia nel gruppo
     della riga); la selezione non cambia. Con la tastiera (F6) l'ancora di Maiusc+freccia va con il
     cursore; col clic l'ancora non si sposta (il clic sinistro su un riquadro non attivo fa solo da
-    attivazione; col destro la fissa la selezione della voce), e Maiusc+clic estende dall'ultima voce
-    cliccata.
-  - *Ordine, gruppi e filtri:* comanda il lato attivo; le righe che lì mancano vanno in fondo, per nome, o nel gruppo in
-    fondo. Cambiando il riquadro attivo le righe si riordinano. Lo Stato, uguale nei due lati,
-    ordina, raggruppa e filtra in ogni caso. Una cartella da un lato e un file con lo stesso nome
-    dall'altro stanno su due righe, ognuna con la sua riga vuota di fronte.
+    attivazione; col destro la fissa la selezione della voce), e Maiusc+clic estende dall'ultima
+    voce cliccata.
+  - *Ordine, gruppi e filtri:* comanda il lato attivo; le righe che lì mancano vanno in fondo, per
+    nome, o nel gruppo in fondo. Cambiando il riquadro attivo le righe si riordinano. Lo Stato,
+    uguale nei due lati, ordina, raggruppa e filtra in ogni caso. Una cartella da un lato e un file
+    con lo stesso nome dall'altro stanno su due righe, ognuna con la sua riga vuota di fronte.
+  - *Colonna nascosta e filtro:* se la colonna per cui si ordina è nascosta, la freccia dell'ordine
+    va su Nome; il campo del filtro in fondo al riquadro che non comanda non mostra il filtro di chi
+    comanda.
   - *Segni e menu del filtro:* il riquadro che non comanda mostra nell'intestazione i segni di
     ordine e filtro di chi comanda, e i suoi gruppi hanno il nome di chi comanda. Il menu del filtro
     di Stato conta le righe, quelli delle altre colonne le voci (una riga vuota non ha un valore).
-  - *Vista fissa:* nella finestra del confronto i due lati stanno in Dettagli, e il cambio di vista e lo
-    zoom non fanno niente, con l'avviso «Nella finestra del confronto la vista è Dettagli».
-- **Copia → e Copia ←:** nella finestra del confronto, Ctrl+Alt+→ copia le voci selezionate del riquadro di
-  sinistra (di sopra, se i due stanno uno sull'altro) nella cartella dell'altro; Ctrl+Alt+← fa il contrario.
-  Valgono per la selezione del riquadro di partenza, qualunque dei due sia attivo; nel menu della lista
-  c'è la voce «Copia → nell'altro riquadro» (o «←») del riquadro dove si è cliccato (con i riquadri uno
-  sull'altro ↓ e ↑, e il tasto resta Ctrl+Alt+→ e ←; dentro uno zip la voce è spenta).
-  - Fuori dalla finestra del confronto, o con una cartella di Questo PC o dentro uno zip, un avviso dice
-    perché non valgono. Un tasto tenuto premuto non ripete la copia.
-  - *Cosa fa per ogni voce:* «uguale» non si tocca (l'avviso le conta); «solo qui» si copia nella riga
-    vuota di fronte, una cartella con tutto il contenuto, e se la cartella di fronte «manca» la crea la
-    copia; «diversa» sostituisce quella di fronte: la nuova si copia prima accanto, e solo a copia riuscita
-    la vecchia va nel Cestino (dove il Cestino non c'è la shell chiede prima di eliminarla, §10).
-  - *Cosa si salta:* un file di fronte a una cartella con lo stesso nome, o il contrario, e l'avviso lo
-    dice: niente nomi nuovi, niente finestre. Una cartella che c'è dalle due parti si salta come «uguale»:
-    il suo contenuto è del confronto delle cartelle (§10).
+  - *Vista fissa:* nella finestra del confronto i due lati stanno in Dettagli, e il cambio di vista
+    e lo zoom non fanno niente, con l'avviso «Nella finestra del confronto la vista è Dettagli».
+- **Copia → e Copia ←:** nella finestra del confronto, Ctrl+Alt+→ copia le voci selezionate del
+  riquadro di sinistra (di sopra, se i due stanno uno sull'altro) nella cartella dell'altro;
+  Ctrl+Alt+← fa il contrario. Valgono per la selezione del riquadro di partenza, qualunque dei due
+  sia attivo; nel menu della lista c'è la voce «Copia → nell'altro riquadro» (o «←») del riquadro
+  dove si è cliccato (con i riquadri uno sull'altro ↓ e ↑, e il tasto resta Ctrl+Alt+→ e ←; dentro
+  uno zip la voce è spenta).
+  - Fuori dalla finestra del confronto, o con una cartella di Questo PC o dentro uno zip, un avviso
+    dice perché non valgono. Un tasto tenuto premuto non ripete la copia.
+  - *Cosa fa per ogni voce:* «uguale» non si tocca (l'avviso le conta); «solo qui» si copia nella
+    riga vuota di fronte, una cartella con tutto il contenuto, e se la cartella di fronte «manca» la
+    crea la copia; «diversa» sostituisce quella di fronte: la nuova si copia prima accanto, e solo a
+    copia riuscita la vecchia va nel Cestino (dove il Cestino non c'è la shell chiede prima di
+    eliminarla, §10).
+  - *Cosa si salta:* un file di fronte a una cartella con lo stesso nome, o il contrario, e l'avviso
+    lo dice: niente nomi nuovi, niente finestre. Una cartella che c'è dalle due parti si salta come
+    «uguale»: il suo contenuto è del confronto delle cartelle (§10).
   - *Esito:* un solo avviso nella barra del riquadro di partenza («4 elementi copiati in b (2
-    sostituiti)», con le uguali e i saltati); la copia conserva la data di modifica, e a rilettura fatta
-    (l'osservatore, o una lettura dopo il lavoro in rete o con la cartella creata) le righe tornano
-    «uguali», senza che si tocchi niente. È una copia come le altre: finestre della shell per i file in
-    uso, avanzamento, Ctrl+Z e Ctrl+Y (anche per le sostituzioni: la versione di prima torna dal Cestino).
-- **Cartella mancante:** se la cartella corrispondente dall'altra parte non c'è, il lato mostra l'elenco
-  vuoto con la dicitura "manca" e il confronto resta; Questo PC non si confronta.
+    sostituiti)», con le uguali e i saltati); la copia conserva la data di modifica, e a rilettura
+    fatta (l'osservatore, o una lettura dopo il lavoro in rete o con la cartella creata) le righe
+    tornano «uguali», senza che si tocchi niente. È una copia come le altre: finestre della shell
+    per i file in uso, avanzamento, Ctrl+Z e Ctrl+Y (anche per le sostituzioni: la versione di prima
+    torna dal Cestino).
+- **Cartella mancante:** se la cartella corrispondente dall'altra parte non c'è, il lato mostra
+  l'elenco vuoto con la dicitura "manca" e il confronto resta; Questo PC non si confronta.
 - **Composizione:** ogni riquadro ha fila di schede, riga del percorso, lista, anteprima e barra in
   fondo; la barra laterale è una, a sinistra, dalla barra del titolo al fondo: la riga del percorso di
   ogni riquadro, anche del primo, comincia al suo bordo (a `paneX`), come la lista. – □ × stanno alla
@@ -297,11 +308,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   bordo. I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
   F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
   cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
-  - Il primo clic sinistro su un riquadro non attivo fa solo da attivazione, ovunque cada: né selezione né
-    ordinamento né filtro (col confronto l'attivazione rifà le righe nell'ordine del riquadro nuovo prima che il clic
-    sia letto, e la voce cliccata sarebbe un'altra). L'ancora di Maiusc+freccia non si sposta.
-  - Il secondo clic agisce come in un riquadro attivo; il doppio clic su una voce la apre e la seleziona, ed è la
-    voce del primo clic anche se le righe si sono riordinate.
+  - Il primo clic sinistro su un riquadro non attivo fa solo da attivazione, ovunque cada: né
+    selezione né ordinamento né filtro (col confronto l'attivazione rifà le righe nell'ordine del
+    riquadro nuovo prima che il clic sia letto, e la voce cliccata sarebbe un'altra). L'ancora di
+    Maiusc+freccia non si sposta.
+  - Il secondo clic agisce come in un riquadro attivo; il doppio clic su una voce la apre e la
+    seleziona, ed è la voce del primo clic anche se le righe si sono riordinate.
   - Il destro, il centrale e i tasti laterali attivano e il clic vale lì.
   - La rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente).
   - Barra laterale, "Vai a" (centrato sul riquadro attivo), Incolla, Nuova cartella, Alt+P e
@@ -325,14 +337,14 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   gruppi e del filtro, gruppi, campo del filtro in `docs/core/DESIGN.md` §7, "La tabella"; qui le
   colonne dei file e ciò che è solo di [z]f):
   - colonne, da sinistra, in ordine fisso: Nome, Destinazione, Tipo, Data modifica, Data creazione,
-    Dimensione, Attributi (quali si vedono lo dice il menu delle colonne), e per ultima Stato, solo
-    nella finestra del confronto. Nome prende lo spazio che
+    Dimensione, Attributi (quali si vedono lo dice il menu delle colonne); nella finestra del confronto
+    lo Stato non è una colonna dei due lati: sta in quella di mezzo (§7, «Confrontare»). Nome prende lo spazio che
     avanza, le altre stanno a destra, larghe quanto scelto (predefinite `TYPE_W` 110, `DATE_W` 150
-    per le due date, `SIZE_W` 100, `ATTR_W` 80, `STATE_W` 120, minimo `COL_MIN` 48). Dimensione
+    per le due date, `SIZE_W` 100, `ATTR_W` 80, minimo `COL_MIN` 48). Dimensione
     allineata a destra, le altre a sinistra;
   - il nome tiene sempre almeno `COL_NAME_MIN` (160) dall'inizio della lista: se la finestra si
     stringe cedono, una dopo l'altra fino al minimo, Destinazione, Attributi, Data creazione, Tipo,
-    Data modifica, Dimensione e, per ultima, Stato, che è il motivo per cui il confronto è acceso;
+    Data modifica e, per ultima, Dimensione;
   - una colonna che non ci sta nemmeno al minimo si nasconde, nello stesso ordine, e torna quando
     lo spazio c'è;
   - **Tipo**: l'estensione in maiuscolo ("JPG"), "Cartella" per le cartelle, vuota per i file
@@ -380,8 +392,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Intestazione colonne** (le regole comuni in `docs/core/DESIGN.md` §7, "La tabella"): tooltip
   "Ordina per tipo" (e le altre colonne).
   - **menu delle colonne** (tasto destro sull'intestazione, in ogni vista): Destinazione, Tipo,
-    Data modifica, Data creazione, Dimensione, Attributi, Stato. Stato non si sceglie: col confronto
-      acceso è spuntata e spenta (come Tipo in Questo PC), altrimenti è spenta senza spunta.
+    Data modifica, Data creazione, Dimensione, Attributi. Stato non c'è: nella finestra del confronto
+      sta nella colonna di mezzo, con i suoi menu, altrove non esiste.
     - le colonne scelte valgono per tutte le cartelle e le schede (`colonne` in
       `impostazioni.txt`; predefinite Destinazione, Tipo, Data modifica, Dimensione); Destinazione
       compare comunque solo nelle cartelle con collegamenti e in Questo PC con un'unità o un
@@ -403,10 +415,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     `colonna_destinazione` in `impostazioni.txt`, px a scala 100%);
   - clic su un'intestazione: date e Dimensione partono dal più recente e dal più grande, le altre
     dalla A (Tipo: le estensioni in ordine alfabetico, poi il nome);
-  - **filtro per colonna** su Tipo, Data modifica, Data creazione, Dimensione, Attributi e Stato; non
-    Nome, che ha il filtro della barra di stato, né Destinazione. Tooltip "Filtra per tipo" (data di
-    modifica, data di creazione, dimensione, attributi, stato). Il filtro per Stato con «Diversi» o
-    «Solo qui» è il filtro "solo differenze"; l'ordine per Stato mette prima le differenze;
+  - **filtro per colonna** su Tipo, Data modifica, Data creazione, Dimensione, Attributi e Stato;
+    non Nome, che ha il filtro della barra di stato, né Destinazione. Tooltip "Filtra per tipo"
+    (data di modifica, data di creazione, dimensione, attributi, stato). Il filtro per Stato con
+    «Diversi» o «Solo qui» è il filtro "solo differenze"; l'ordine per Stato mette prima le
+    differenze;
   - **menu del filtro**, i valori nell'ordine del menu:
     - **Tipo**: "Cartelle", "Senza estensione", poi le estensioni in maiuscolo come nella colonna,
       dalla A; in Questo PC i tipi di unità;
@@ -430,8 +443,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     - i filtri delle colonne sono della scheda: restano con le ricariche, l'ordinamento e il cambio
       di vista, e si tolgono cambiando cartella, come il filtro per nome (§8, Esc).
   - **Raggruppa per…** (in ogni vista): Tipo, Data modifica, Data creazione, Dimensione e, nella
-    finestra del confronto, Stato («Diversi», «Solo qui», «Non verificate», «Uguali», «In calcolo»: l'ordine
-    dell'ordinamento per Stato, anche nel menu del filtro; le cartelle «con differenze» stanno con «Diversi»).
+    finestra del confronto, Stato («Diversi», «Solo qui», «Non verificate», «Uguali», «In calcolo»:
+    l'ordine dell'ordinamento per Stato, anche nel menu del filtro; le cartelle «con differenze»
+    stanno con «Diversi»).
     - in Questo PC solo Tipo (i tipi di unità);
     - Attributi non c'è: una voce ha più attributi, e in un gruppo deve starci una volta sola;
     - il raggruppamento è della cartella, come la vista: si ricorda per cartella (`viste.txt`), le
@@ -533,8 +547,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     (tasto premuto, mouse fermo): allora al rilascio non vale nemmeno il clic sulla destinazione di
     un collegamento o sull'intestazione di un gruppo. Lo stesso per un file già selezionato premuto
     e non ancora trascinato (o con l'estrazione da uno zip in corso): Esc rimette il cursore dov'era
-    (la selezione non è cambiata), anche se la cartella si ricarica intanto (il cursore di prima si ritrova per
-    nome, come la voce premuta);
+    (la selezione non è cambiata), anche se la cartella si ricarica intanto (il cursore di prima si
+    ritrova per nome, come la voce premuta);
   - una ricarica della stessa cartella (un file arrivato da fuori) non lo chiude: la selezione di
     prima del clic si ritrova per nome e il rettangolo continua dalla voce dove era partito, anche
     se prima arrivano o spariscono voci (o un totale sposta le voci tra i gruppi). Dallo spazio
@@ -693,11 +707,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     all'icona. Su ⚙ (in fondo alla barra laterale o nella banda: lo disegna il motore,
     `sidebarFootDraw`) compare un pallino `C_ACCENT` di `BADGE` (6) px, a `BADGE_INSET`
     (8) px dall'angolo in alto a destra, e il suo tooltip aggiunge la stessa frase.
-  - versione nuova pronta con [z]f in una cartella dove l'utente non scrive (Program Files): l'icona è lo
-    scudo (`IC_SHIELD`) in `C_ACCENT` al posto della freccia, il testo è lo stesso, e il tooltip di ⚙
-    aggiunge "Serve il consenso di amministratore di Windows". Il clic fa lo scambio con quel consenso
-    (la finestra di Windows, non una nostra: §1.7 comune) e riapre le finestre; «No» lascia tutto
-    com'è, con l'avviso "Aggiornamento annullato".
+  - versione nuova pronta con [z]f in una cartella dove l'utente non scrive (Program Files): l'icona
+    è lo scudo (`IC_SHIELD`) in `C_ACCENT` al posto della freccia, il testo è lo stesso, e il
+    tooltip di ⚙ aggiunge "Serve il consenso di amministratore di Windows". Il clic fa lo scambio
+    con quel consenso (la finestra di Windows, non una nostra: §1.7 comune) e riapre le finestre;
+    «No» lascia tutto com'è, con l'avviso "Aggiornamento annullato".
   - chiudere l'**ultima** finestra mentre lo scambio è in corso (anche con il consenso di Windows
     ancora aperto, che l'utente può lasciare a lungo) la fa sparire e basta: il processo esce a
     scambio finito, in ogni esito (riuscito, rifiutato, fallito), come per un'operazione sui file;
@@ -1208,11 +1222,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     annullare la copia: e.txt è stato modificato dopo". Se il motivo può passare (file in uso,
     Annulla nella finestra della shell, permessi) gli elementi restano da annullare e l'avviso
     finisce con "; si può riprovare";
-  - un avviso che spiega un cambio di cartella ("La cartella è stata eliminata o spostata", o l'errore
-    del percorso con cui la finestra è partita, rete che non risponde o percorso che non c'è, prima della
-    cartella utente) resta anche dopo l'arrivo della cartella nuova; gli altri spariscono quando si cambia cartella,
-    tranne quelli arrivati mentre la cartella nuova si stava aprendo (l'esito di un lavoro partito
-    prima: dicono qualcosa di nuovo, non della cartella che si lascia);
+  - un avviso che spiega un cambio di cartella ("La cartella è stata eliminata o spostata", o
+    l'errore del percorso con cui la finestra è partita, rete che non risponde o percorso che non
+    c'è, prima della cartella utente) resta anche dopo l'arrivo della cartella nuova; gli altri
+    spariscono quando si cambia cartella, tranne quelli arrivati mentre la cartella nuova si stava
+    aprendo (l'esito di un lavoro partito prima: dicono qualcosa di nuovo, non della cartella che si
+    lascia);
   - un incolla o un rilascio nell'anteprima di una cartella ha l'esito sotto gli occhi: niente "N
     elementi copiati in …", come nella lista principale; resta l'avviso della copia nascosta dal
     filtro.
@@ -1495,137 +1510,86 @@ Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezion
 
 Il **confronto** mette le voci di due cartelle a paro e dice di ognuna se è uguale, diversa o c'è da una parte
 sola. Ha una finestra sua (sezione 7, "Confrontare"), con lo stato di ogni voce, la colonna centrale di glifi e
-la tinta; qui resta ciò che manca. Ciò che non è ancora deciso è segnato *Proposta*.
+la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
 
-- **Liste allineate, ordine, gruppi, filtri e vista fissa.** Fatti, descritti in sezione 7,
-  "Confrontare" ("Righe allineate"). Restano *Proposta di dettaglio*: una riga senza voce nel
-  riquadro che comanda non passa un filtro per colonna diverso da Stato (non ha il valore).
-- **Cartella mancante.** Fatto, descritto in sezione 7, "Confrontare": le voci dell'altro lato di una
-  cartella mancante sono "solo qui", ognuna con di fronte una riga "manca"; se la cartella compare (o la
-  crea Copia →) l'elenco si riempie.
-- **Stato di una voce.** Fatto: la colonna Stato e la tinta di due colori, descritte in sezione 7
-  ("Confrontare", "Lista"). Le righe «manca» non hanno tinta. Ordinamento, gruppi e filtro per Stato passano dalle righe unite (sopra). In Elenco e Icone
-  il confronto non c'è: la vista è fissa in Dettagli (sopra).
-- **Che cosa vuol dire "diverso".** È un'opzione (sezione 7, "Confrontare"). Predefinito: *dimensione o
-  data*, senza leggere i file. L'altra scelta, *per contenuto*, è fatta; le scelte sotto sono tutte
-  *Deciso da Zyruel il 20/12/2026* (motivo e strade non scelte in «Decisioni del 20/12/2026», in fondo):
-  - **Il contenuto si confronta a blocchi, non con un hash.** Due file della stessa dimensione si leggono
-    insieme a blocchi di 1 MB (`CMP_READ_BLOCK`) e si ferma al primo blocco diverso. Motivo (misurato): l'hash
-    legge ogni file per intero, il confronto no (6–10 ms contro 168 ms su due file da 512 MB con il primo
-    blocco diverso) e non ha collisioni; a file uguali va comunque più in fretta (116 ms contro 168 ms).
-  - **Un file già letto si ricorda** per coppia (percorsi, dimensioni e date), non con un hash: è quello che
-    l'hash darebbe. Dopo una copia si tolgono le coppie copiate.
-  - **Più file si leggono insieme** (`CMP_READ_THREADS`, 8): in locale 4 bastano (10.000 file: 560 ms uno
-    alla volta, 132 ms con 4, 223 ms con 8); 8 è scelto per la rete, dove 10.000 file da 4 KB passano da
-    45,6 s (uno alla volta) a 8,1 s (8) e 5,1 s (16).
-  - **Il file si legge per intero**, anche se è grande: nessun campione (che direbbe «uguale» di due file
-    diversi). Costa la lettura dei due file; la riga dice «in calcolo» finché non è pronta.
-  - **La visita di una cartella ha un tetto** (`CMP_DIR_MAX_ENTRIES`, 200.000 voci delle due parti insieme,
-    e `CMP_DIR_MAX_READ`, 8 GiB letti per lato, i file più piccoli per primi): oltre, lo stato è *non
-    verificata* e non si finge né «uguale» né «con differenze». Motivo: tiene la memoria e il tempo di una
-    sola cartella entro misure note (la visita costa circa 0,3 µs a voce in locale e 1 µs su rete).
-  - **Rete e unità ottiche: senza «per contenuto» non si visita niente.** Se uno dei due lati è su rete o
-    ottica (`slowPath`) e il confronto è per dimensione e data, le cartelle presenti da tutte e due le parti
-    dicono subito *non verificata*, senza lettura in sottofondo (come i totali delle cartelle, `dirsize.cpp`:
-    su quei percorsi non si legge niente che l'utente non abbia chiesto). Con «per contenuto» acceso la
-    visita parte comunque, con i tetti sopra: lì l'utente ha chiesto di leggere. *Deciso il 20/12/2026*; le
-    strade non scelte sono in `idee.md`.
+- **Liste allineate, ordine, gruppi, filtri e vista fissa.** Descritti in sezione 7, "Confrontare"
+  ("Righe allineate"). Una riga senza voce nel riquadro che comanda non passa un filtro per colonna
+  diverso da Stato (non ha il valore).
+- **Cartella mancante.** Descritta in sezione 7, "Confrontare": le voci dell'altro lato di una
+  cartella mancante sono "solo qui", ognuna con di fronte una riga vuota; se la cartella compare (o
+  la crea Copia →) l'elenco si riempie.
+- **Stato di una voce.** Il glifo nella colonna di mezzo e la tinta di due colori, descritti in
+  sezione 7 ("Confrontare", "Lista"). Le righe vuote non hanno tinta. Ordinamento, gruppi e filtro
+  per Stato passano dalle righe unite (sopra). In Elenco e Icone il confronto non c'è: la vista è
+  fissa in Dettagli (sopra).
+- **Che cosa vuol dire "diverso".** È un'opzione (sezione 7, "Confrontare"). Predefinito:
+  *dimensione o data*, senza leggere i file. L'altra scelta è *per contenuto*; le scelte sotto sono
+  decise:
+  - **Il contenuto si confronta a blocchi, non con un hash.** Due file della stessa dimensione si
+    leggono insieme a blocchi di 1 MB (`CMP_READ_BLOCK`) e si ferma al primo blocco diverso. Motivo
+    (misurato): l'hash legge ogni file per intero, il confronto no (6–10 ms contro 168 ms su due
+    file da 512 MB con il primo blocco diverso) e non ha collisioni; a file uguali va comunque più
+    in fretta (116 ms contro 168 ms).
+  - **Un file già letto si ricorda** per coppia (percorsi, dimensioni e date, senza l'ID del file),
+    non con un hash: è quello che l'hash darebbe. Dopo una copia si tolgono le coppie copiate; gli
+    esiti si liberano con l'ultima finestra che ha il confronto.
+  - **Più file si leggono insieme** (`CMP_READ_THREADS`, 8): in locale 4 bastano (10.000 file: 560
+    ms uno alla volta, 132 ms con 4, 223 ms con 8); 8 è scelto per la rete, dove 10.000 file da 4 KB
+    passano da 45,6 s (uno alla volta) a 8,1 s (8) e 5,1 s (16). Non misurato su disco rotativo
+    (`prove/solo-zyruel.md`).
+  - **«Per contenuto» non ha scorciatoia:** è un interruttore nella barra in fondo, non un comando.
+  - **Il file si legge per intero**, anche se è grande: nessun campione (che direbbe «uguale» di due
+    file diversi). Costa la lettura dei due file; la riga dice «in calcolo» finché non è pronta.
+  - **La visita di una cartella ha un tetto** (`CMP_DIR_MAX_ENTRIES`, 200.000 voci delle due parti
+    insieme, e `CMP_DIR_MAX_READ`, 8 GiB letti per lato, i file più piccoli per primi): oltre, lo
+    stato è *non verificata* e non si finge né «uguale» né «con differenze». Motivo: tiene la
+    memoria e il tempo di una sola cartella entro misure note (la visita costa circa 0,3 µs a voce
+    in locale e 1 µs su rete).
+  - **Rete e unità ottiche: senza «per contenuto» non si visita niente.** Se uno dei due lati è su
+    rete o ottica (`slowPath`) e il confronto è per dimensione e data, le cartelle presenti da tutte
+    e due le parti dicono subito *non verificata*, senza lettura in sottofondo (come i totali delle
+    cartelle, `dirsize.cpp`: su quei percorsi non si legge niente che l'utente non abbia chiesto).
+    Con «per contenuto» acceso la visita parte comunque, con i tetti sopra: lì l'utente ha chiesto
+    di leggere.
   - **Mai visitati:** i file solo online, gli zip e i collegamenti (junction).
-- **Il percorso.** Il confronto non si salva (sezione 7, "Confrontare"): dopo un riavvio, o riaprendo un
-  profilo, si riapre con "Confronta con…" (Alt+C).
-- **Proposta — stati e testi.** Nel riquadro dove la voce c'è: *uguale*, *diverso*, *solo qui*; nella
-  riga vuota dell'altro: *manca*. Una cartella presente da tutte e due le parti è *uguale* per nome:
-  se contiene differenze lo dice "con differenze" (sopra). Una cartella e un file con lo stesso
-  nome stanno su due righe (la cartella da una parte, il file dall'altra), ognuna "solo qui" con la
-  sua riga vuota di fronte: è quello che dà l'unione per nome. I colori nuovi (uguale, diverso, solo
-  qui) stanno in `core/theme.h`, con i rapporti di contrasto in `docs/core/DESIGN.md` §2.
+- **Il percorso.** Il confronto non si salva (sezione 7, "Confrontare"): dopo un riavvio, o
+  riaprendo un profilo, si riapre con "Confronta con…" (Alt+C).
 - **Gesti.** Un gesto in corso inibisce il resto come negli altri casi (§8); la rotellina, la barra
   di scorrimento e la tastiera di un riquadro scorrono anche l'altro (sezione 7, "Righe allineate").
-- **Azioni.** Copia → e Copia ← sulle voci selezionate: fatte (sezione 7, "Confrontare"), con `foRun` e
-  `undoPush`. Le scelte di Copia → e Copia ←, tutte *Deciso da Zyruel il 20/12/2026* (le strade non scelte sono in
-  `idee.md`; per la sostituzione senza Cestino la scelta cambia il comportamento di oggi, vedi «Decisioni del
-  20/12/2026»):
-  - una «diversa» sovrascrive **senza chiedere**: la nuova si copia accanto con un nome temporaneo e, a copia
-    riuscita, la vecchia va nel Cestino e il nome temporaneo prende il suo posto. Motivo: il comando è il gesto
-    esplicito dell'utente sulla riga, una finestra della shell a ogni file contraddice il principio 6, e col
-    Cestino Ctrl+Z rimette tutto a posto. Si cambia con `CMP_COPY_RECYCLES_OLD` (`app.h`): spento, decide la
-    shell con la sua finestra e la sostituzione non si annulla (come la copia di oggi);
-  - la vecchia **non si tocca finché la nuova non è copiata**: una copia che fallisce o si annulla non toglie
-    niente;
-  - dove il Cestino non c'è (rete, o un file troppo grande per lui) la shell chiede «eliminare definitivamente?»,
-    e solo per queste sostituzioni. Con «No» la vecchia resta e la nuova no (niente da annullare; l'avviso dice
-    «N non sostituiti»); con «Sì» va via per sempre e l'avviso lo dice («senza Cestino: non si annulla»). Se in
-    Windows è attiva la conferma dell'eliminazione nel Cestino, la chiede anche qui, per ogni file. Le strade non
-    scelte (rifiutare la sostituzione, tenere la vecchia accanto) sono in `idee.md`;
-  - la data di modifica **si conserva** (la copia della shell, come ogni copia di oggi): serve perché la
+- **Azioni.** Copia → e Copia ← sulle voci selezionate: fatte (sezione 7, "Confrontare"), con
+  `foRun` e `undoPush`. Le scelte di Copia → e Copia ←, tutte decise:
+  - una «diversa» sovrascrive **senza chiedere**: la nuova si copia accanto con un nome temporaneo
+    e, a copia riuscita, la vecchia va nel Cestino e il nome temporaneo prende il suo posto. Motivo:
+    il comando è il gesto esplicito dell'utente sulla riga, una finestra della shell a ogni file
+    contraddice il principio 6, e col Cestino Ctrl+Z rimette tutto a posto. Si cambia con
+    `CMP_COPY_RECYCLES_OLD` (`app.h`): spento, decide la shell con la sua finestra e la sostituzione
+    non si annulla (come la copia di oggi);
+  - la vecchia **non si tocca finché la nuova non è copiata**: una copia che fallisce o si annulla
+    non toglie niente;
+  - dove il Cestino non c'è (rete, o un file troppo grande per lui) la shell chiede «eliminare
+    definitivamente?», e solo per queste sostituzioni. Con «No» la vecchia resta e la nuova no
+    (niente da annullare; l'avviso dice «N non sostituiti»); con «Sì» va via per sempre e l'avviso
+    lo dice («senza Cestino: non si annulla»). Se in Windows è attiva la conferma dell'eliminazione
+    nel Cestino, la chiede anche qui, per ogni file;
+  - la data di modifica **si conserva** (la copia della shell, come ogni copia): serve perché la
     riga torni «uguale»;
-  - il doppio clic su un file diverso **resta com'è** (apre il file del lato cliccato): aprire i due file in
-    un programma di confronto esterno non fa parte di Copia → e Copia ←;
+  - il doppio clic su un file diverso **resta com'è** (apre il file del lato cliccato): aprire i due
+    file in un programma di confronto esterno non fa parte di Copia → e Copia ←;
   - una cartella presente da tutte e due le parti (per nome «uguale») **si salta**, non si unisce
-    (`CMP_COPY_MERGES_DIRS`): unirla farebbe chiedere alla shell i conflitti file per file su una riga che dice
-    «uguale» (o «con differenze»: non parte neanche quella, e se è l'unica cosa selezionata l'avviso lo dice);
-    il suo contenuto si guarda con il confronto delle cartelle;
-  - una riga «in calcolo» ferma l'intera copia (l'avviso dice di riprovare tra un momento: il contenuto lo sta
-    ancora leggendo un thread); una «non verificata» salta solo se stessa e l'avviso la conta tra le «saltate»;
+    (`CMP_COPY_MERGES_DIRS`): unirla farebbe chiedere alla shell i conflitti file per file su una
+    riga che dice «uguale» (o «con differenze»: non parte neanche quella, e se è l'unica cosa
+    selezionata l'avviso lo dice); il suo contenuto si guarda con il confronto delle cartelle;
+  - una riga «in calcolo» ferma l'intera copia (l'avviso dice di riprovare tra un momento: il
+    contenuto lo sta ancora leggendo un thread); una «non verificata» salta solo se stessa e
+    l'avviso la conta tra le «saltate»;
   - il verso delle frecce segue la posizione dei riquadri (sinistra → destra, sopra → sotto) e non
-    quale è attivo: la selezione di partenza è quella del riquadro da cui si parte; se lì non c'è nulla di
-    selezionato l'avviso lo dice.
+    quale è attivo: la selezione di partenza è quella del riquadro da cui si parte; se lì non c'è
+    nulla di selezionato l'avviso lo dice.
 - **Costo.** L'unione per nome gira su un thread con la generazione e si rifà a ogni rilettura di
   una delle due cartelle. Una lista ordinata per un'altra colonna prima va ordinata per nome (circa
   50 ms per 100.000 voci), sempre sul thread. Ordinare le righe unite per un'altra colonna del
-  riquadro attivo costa quanto ordinare una lista di quella grandezza (stessa misura), e si rifà a ogni
-  cambio di riquadro attivo.
+  riquadro attivo costa quanto ordinare una lista di quella grandezza (stessa misura), e si rifà a
+  ogni cambio di riquadro attivo.
 - **Costo misurato.** Con due cartelle di 100.000 voci già ordinate per nome: 2,1 ms sul thread, più
   2,5 ms sul thread UI per copiare le due liste (oltre la soglia di 1 ms; le liste si scrivono lì).
   Il filtro "solo differenze" sulle righe unite costa 0,2 ms. Il registro non segnala niente.
-
-#### Decisioni del 20/12/2026
-
-Scelte lasciate dalle prime sessioni di confronto delle cartelle, tutte decise. Il motivo di ognuna è una delle
-ragioni offerte, non scritto con parole di chi ha deciso. Chi, quando e perché sta in `locale/scelte-design.md`.
-
-- **Nel codice.**
-  - *Aspettare lo scambio dell'exe prima di uscire.* Con la finestra di un aggiornamento col consenso di
-    amministratore in corso, chiudere l'ultima finestra non fa uscire il processo finché lo scambio non è finito (la
-    finestra sparisce subito, come con `closePending` per le operazioni sui file). Motivo: il danno è un programma che
-    non parte più, e il costo è un controllo all'uscita. §7, «Versione e aggiornamento»; solo l'ultima
-    finestra aspetta (con altre aperte quella che si chiude esce subito).
-  - *Sostituzione senza Cestino, la conferma della shell.* Dove il Cestino non c'è (rete, o un file troppo grande
-    per lui) la sostituzione di una voce «diversa» mostra la finestra della shell «eliminare definitivamente?», e solo
-    lì (una finestra, non nostra). Motivo: è l'unico caso in cui un comando distrugge un file senza rete di sicurezza e
-    senza che l'utente l'abbia visto. *Fatto:* la shell chiede anche per un file troppo grande per il Cestino,
-    prima di eliminarlo, quindi il caso è coperto.
-  - *Il primo clic su un riquadro non attivo fa solo da attivazione*, ovunque cada (voce, segno di ordine o filtro,
-    titolo di gruppo, intestazione, barra di scorrimento). Motivo: è prevedibile, una regola sola. L'ancora di
-    Maiusc+freccia dopo un clic fuori dalle voci **resta com'è** (l'attivazione non tocca la selezione). *Fatto
-    per il clic sinistro* (§7, «Riquadro attivo»); il destro, il centrale e i laterali no (da-sistemare.md, «Da decidere»).
-  - *Esc su un file premuto, dopo una ricarica della cartella,* ritrova la voce per nome e rimette il cursore (§7,
-    «Rettangolo»). Motivo: un comportamento solo. `listReload` ritrova il cursore di prima come la voce premuta.
-  - *`confirmKey` ignora i modificatori da soli* (`keyIsModifier`): Maiusc, Ctrl, Alt e Win non annullano più
-    «Elimina?». Motivo: nessuno vuole annullare con Maiusc. Si scrive nel DESIGN comune §7, «Conferma sul posto».
-  - *`z-f-crash.txt` si scrive in coda,* con data e ora, PID e `ZF_TAG` di ogni crash e un tetto di dimensione. Motivo: la
-    notte di prova cerca i crash. Tetto di 64 KB (`kCrashMax`), oltre il file riparte da capo; la
-    versione è `ZF_TAG` + `ZF_VERSION`.
-  - *I gruppi per Stato seguono l'ordine dell'ordinamento* (`cmpRank`: Diversi, Solo qui, Non verificate, Uguali, In
-    calcolo). Motivo: due ordini sorprendono. *Fatto*, anche nel menu del filtro di Stato.
-- **Si tiene così** (motivo: scelte misurate o a basso rischio, per quelle del blocco A; quello scritto accanto per le altre).
-  - Copia → e ←: una «diversa» sostituisce senza chiedere, con la vecchia nel Cestino e Ctrl+Z; la data di modifica si
-    conserva; il doppio clic su un file diverso apre il file del lato cliccato; il verso delle frecce è la posizione dei
-    riquadri; **una cartella presente da tutte e due le parti si salta** (da rivedere dopo un po' d'uso; motivo: nessuna
-    sorpresa).
-  - Confronto per contenuto: a blocchi da 1 MB e non con un hash; i file grandi per intero; tetto di 200.000 voci e 8 GiB
-    per lato; otto letture insieme (non misurato su disco rotativo: `prove/solo-zyruel.md`); gli esiti ricordati senza ID del
-    file; «Per contenuto» senza scorciatoia (è un interruttore nella barra in fondo, non un comando); gli esiti liberati con
-    l'ultima finestra col confronto e `CMP_PAIR_SCAN` 16; lo stato delle cartelle perso a ogni rilettura.
-  - **Rete e unità ottiche senza «per contenuto»: la guardia attuale** («non verificata», nessuna visita), motivo: niente
-    letture non chieste.
-  - **Il colore di «manca» resta `C_FAINT`**, e l'uso si aggiunge alla riga di `C_FAINT` nel DESIGN comune §2 (prompt 156).
-    Motivo: informazione ripetuta dall'altro lato.
-  - Vista allineata: il tasto destro su una riga «manca» apre il menu dello spazio vuoto senza cambiare la selezione; il
-    messaggio «manca» nel Nome di una cartella mancante resta; «Tutti» nel filtro delle altre colonne conta le voci; la
-    freccia dell'ordine va su Nome se la colonna è nascosta; il campo del filtro in fondo al riquadro che segue non mostra
-    il filtro di chi comanda.
-  - Altro: ⚙ con un menu aperto, `trayStart` senza nuovo tentativo, i glifi dei gruppi senza scorciatoia, la mappa dei
-    posti (`Group` da 72 byte), l'estrazione da zip che non si ferma con Esc a metà file, un file di rete restato «in
-    lettura» durante un crash o un aggiornamento che torna come cartella, una giunzione verso la rete che aspetta in linea
-    all'avvio, l'avviso di `iconStop` che copre anche «Explorer lento oltre 3 s».

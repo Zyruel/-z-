@@ -55,7 +55,8 @@ static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
     const LONG owner = InterlockedCompareExchange(&g_crashBusy, me, 0);
     if (owner == me) return EXCEPTION_CONTINUE_SEARCH;
     if (owner != 0) {
-        for (int i = 0; i < 200 && g_crashBusy; i++) Sleep(10);
+        const ULONGLONG until = GetTickCount64() + (ULONGLONG)ui::CRASH_WAIT_MS;
+        while (g_crashBusy && GetTickCount64() < until) Sleep(10);
         return EXCEPTION_CONTINUE_SEARCH;
     }
     wchar_t path[MAX_PATH];
@@ -590,8 +591,8 @@ static void winOpenNew(const std::wstring& path, const std::wstring& select, con
     winLaunch(s);
 }
 
-// "Confronta": una finestra del confronto sulle due cartelle, a sinistra e a destra (DESIGN §10, «Il confronto
-// in una finestra sua»). Nasce nel processo, come "Nuova finestra", e non si salva né si riapre
+// "Confronta": una finestra del confronto sulle due cartelle, a sinistra e a destra (DESIGN §7, "Confrontare").
+// Nasce nel processo, come "Nuova finestra", e non si salva né si riapre
 static void cmpWinOpen(const std::wstring& left, const std::wstring& right) {
     WinStart* s = new WinStart;
     s->start = left;
