@@ -344,11 +344,11 @@ static int tableFilterHeadAt(const TableCols& cols, const TableLayout& lay, cons
 static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWin& win, const TableState& st, const TableHead& hd,
                           float pad, bool act, int menuCol, double dt) {
     int arrow = tableColArrow(cols, lay, st.sortCol);
-    // La freccia di Nome solo se si ordina per Nome: per una colonna che l'app ordina ma non mostra (in [z]f lo
-    // Stato del confronto, dalla sua colonna in mezzo ai due lati) arrow torna 0 e la freccia sarebbe sbagliata
-    // nameEnd non oltre nameX: niente titolo di Nome (la colonna di mezzo del confronto di [z]f ha solo l'imbuto e la freccia)
+    // La freccia passa a Nome quando la colonna ordinata non si vede (arrow 0: una finestra stretta). nameEnd non oltre
+    // nameX: niente titolo di Nome, quindi nemmeno la sua freccia (la colonna di mezzo del confronto di [z]f ha solo
+    // l'imbuto e la freccia della colonna Stato, che ordina per un'app che non la mostra tra i lati)
     if (hd.nameEnd > hd.nameX)
-        drawText(hd.nameX, hd.textY, tableColTitle(cols, 0, arrow == 0 && st.sortCol <= 0, st.sortDesc), C_DIM, hd.nameEnd);
+        drawText(hd.nameX, hd.textY, tableColTitle(cols, 0, arrow == 0, st.sortDesc), C_DIM, hd.nameEnd);
     if (act) hoverFadeUpdate(win.colFltFade, win.colFltGlyph, dt);
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.order[i];
