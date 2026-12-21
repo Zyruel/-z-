@@ -8,6 +8,7 @@ enum TipKind { TIP_NONE, TIP_ROW, TIP_SIDE, TIP_TAB, TIP_TABPLUS, TIP_TABCLOSE, 
                TIP_SIDEOFF, // glifo di una voce non raggiungibile della barra laterale (sideOffAt)
                TIP_LINK,  // destinazione di un collegamento nella colonna Destinazione (links.cpp)
                TIP_VIEW,   // vista e zoom nella barra di stato
+               TIP_CMPSW,  // l'interruttore «Per contenuto» nella barra in fondo della finestra del confronto (compare.cpp)
                TIP_OPTIONS, // pannello delle opzioni: scorciatoia troncata, o riga con una scorciatoia (options.cpp)
                TIP_GROUP,    // intestazione di un gruppo nella lista (indice in A.groups)
                TIP_NODE };    // quadratino di un nodo del JSON o dell'XML nell'anteprima (indice in PvRes::nodes, preview.cpp)

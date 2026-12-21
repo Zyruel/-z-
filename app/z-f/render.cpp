@@ -376,7 +376,7 @@ static void paneDraw(double dt, double now) {
     rect(rx0, A.pathY + A.topH - 1, rw, 1, C_LINE);
     {
         float bx = rx0 + px(ui::GAP_S) + A.navW * 3 + px(ui::GAP_M); // a sinistra ← → ↑
-        float bw = A.rowX1 - px(ui::GAP_S) - A.navW * 2 - A.navMenuW - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨
+        float bw = A.rowX1 - px(ui::GAP_S) - (A.cmpWin ? A.navW : A.navW * 2 + A.navMenuW) - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨ (nel confronto solo ☆)
         float by = A.pathY + floorf((A.topH - A.rowH) * 0.5f), bh = A.rowH;
         float ty = by + textOff;
         drawCrumbs(bx, bx + bw, by, bh, ty, dt);
@@ -427,6 +427,9 @@ static void paneDraw(double dt, double now) {
             int dirs = viewDirs();
             rightX = drawBarCounts(rightX, sy0, dirs, (int)A.view.size() - dirs, false);
         }
+        // Finestra del confronto, riquadro di destra: «Per contenuto». Il filtro ha la precedenza: nel riquadro stretto
+        // cade prima l'etichetta, poi la pillola
+        rightX = drawBarCmpSwitch(rightX, A.fltX + (A.statusH - px(ui::GAP_XS) * 2) * ui::FILTER_MIN + px(ui::GAP_L), sy0, dt);
         drawBarFilter(rightX, sy0, dt, false);
         float leftX = fx + A.fltW + px(ui::GAP_L);
         if (A.cur) {

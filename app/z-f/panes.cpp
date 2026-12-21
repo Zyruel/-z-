@@ -338,7 +338,7 @@ static float minScaleK() { return g_dpiTo > 0 ? g_dpiTo / A.scale : 1.0f; }
 // il posto ai riquadri, e un minimo che dipendesse dalla larghezza di adesso cambierebbe stringendo.
 // Chiusa resta la banda (sidebarBandW)
 static void panesMinSize(float* w, float* h) {
-    float side = A.sidebar.visible ? px(ui::SIDE_MIN) : sidebarBandW();
+    float side = A.cmpWin ? 0 : A.sidebar.visible ? px(ui::SIDE_MIN) : sidebarBandW(); // la finestra del confronto non ha né barra né banda
     *w = *h = 0;
     if (A.paneTree.empty()) { *w = (side + px(ui::PANE_MIN_W)) * minScaleK(); return; }
     *w = (side + paneMinW(0)) * minScaleK();

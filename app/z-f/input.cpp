@@ -194,6 +194,7 @@ static void hoverClear() {
     if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
     if (ListPane* p = pvPane(); p && p->hover >= 0) { p->hover = -1; A.dirty = true; }
     if (PV.viewHover) { PV.viewHover = false; A.dirty = true; }
+    if (A.cmpSwHover) { A.cmpSwHover = false; A.dirty = true; }
     if (PV.nodeHover >= 0) { PV.nodeHover = -1; A.dirty = true; }
     if (PV.mdHot >= 0 && PV.barDrag < 0 && !PV.selDrag) { PV.mdHot = -1; A.dirty = true; }
     if (ListPane* p = pvPane(); p && p->fltClearHover) { p->fltClearHover = false; A.dirty = true; }
@@ -927,9 +928,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (statsAt(x, y)) { hoverClear(); return 0; } // nel pannello F12: niente hover su ciò che copre
         if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ▯ e profili, della finestra
             int ch = chromeHit(x, y);
-            if (ch == CH_NONE || ch != CH.hover) hoverClear(); // entrando su ▯: via l'hover di prima
+            const bool sw = cmpSwitchAt(x, y); // e per l'interruttore del confronto, che è della finestra
+            // entrando su ▯: via l'hover di prima; restando su ▯ o sull'interruttore no, se no il tooltip già aperto si chiude a ogni pixel
+            const bool same = ch != CH_NONE ? ch == CH.hover : (sw && A.cmpSwHover);
+            if (!same) hoverClear();
             chromeSetHover(ch);
-            if (ch != CH_NONE) tipMouseMove(x, y); // tipTarget dà solo quelli; il tooltip già aperto resta
+            if (sw != A.cmpSwHover) { A.cmpSwHover = sw; A.dirty = true; }
+            if (ch != CH_NONE || sw) tipMouseMove(x, y); // tipTarget dà solo quelli; il tooltip già aperto resta
             return 0;
         }
         listHoverAt(x, y);
@@ -950,6 +955,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         bool vc = viewCtlAt(x, y);
         if (vc != A.viewHover) { A.viewHover = vc; A.dirty = true; }
+        bool sw = cmpSwitchAt(x, y);
+        if (sw != A.cmpSwHover) { A.cmpSwHover = sw; A.dirty = true; }
         tipMouseMove(x, y);
         return 0;
     }
@@ -994,6 +1001,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // del riquadro nuovo prima che il clic sia letto, e la voce cliccata sarebbe un'altra). Anche la serie di clic
         // sulle schede riparte dalla sua fila. Il bordo della barra laterale, ▯ e il pulsante dei profili sono
         // della finestra: non ne attivano nessuno (e non rileggono la sua cartella)
+        // L'interruttore «Per contenuto» della finestra del confronto è della finestra, come ▯: vale anche nel
+        // riquadro non attivo (sta nella barra del riquadro di destra), senza attivarlo
+        if (cmpSwitchAt(x, y)) { cmpContentCommand(); return 0; }
         int chId = chromeHit(x, y);
         ActClick ac; // la voce sotto il mouse prima: l'attivazione può riordinare le righe (col confronto)
         if (int pk = paneAt(x, y); pk >= 0 && pk != A.pane) {
@@ -1370,7 +1380,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera workDrain
         cmpWindowClosed(); // il conto delle finestre col confronto acceso (gli esiti ricordati)
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
-        restartKeep();    // le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine
+        // Le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine. Non quelle della finestra
+        // del confronto: si chiude e non torna (DESIGN §10; una riga «finestra=» senza schede aprirebbe una finestra qualunque)
+        if (!A.cmpWin) restartKeep();
         // Dopo un aggiornamento, chiusa prima di aver aperto le altre finestre: le apre adesso, o si
         // perderebbero (il file è già cancellato). Prima di winsClosing: contano, il processo resta
         restartOpenRest();

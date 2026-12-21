@@ -448,6 +448,12 @@ static bool tipBuild() {
         tipRow(L"", L"Clic per scegliere la vista");
         tipRow(L"Zoom", L"Ctrl+rotellina sulla lista, o la rotellina qui");
         break;
+    case TIP_CMPSW:
+        T.title = A.cmpByContent ? L"Confronto per contenuto: acceso" : L"Confronto per contenuto: spento";
+        tipRow(L"", A.cmpByContent ? L"«diverso» vuol dire che i byte dei due file non sono gli stessi"
+                                    : L"«diverso» vuol dire che dimensione o data non sono le stesse");
+        tipRow(L"", L"Clic per cambiare: il confronto si rifà da capo; vale anche per le altre finestre");
+        break;
     case TIP_TABLE_FILTER:
         if (g_inPane) { // nel suo PaneScope (tipBuild)
             InfoRows keys;
@@ -530,6 +536,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     int chId = chromeHit(x, y);
     if (chId != CH_NONE && chId != CH_MIN && chId != CH_MAX && chId != CH_CLOSE) { kind = TIP_CHROME; index = chId; return; }
     if (sidebarOptionsAt(x, y)) { kind = TIP_SIDE_OPTIONS; return; }
+    if (cmpSwitchAt(x, y)) { kind = TIP_CMPSW; return; } // della finestra, come ▯: anche nel riquadro non attivo
     if (paneOutside(x, y)) return; // un riquadro non attivo: il tooltip è del riquadro attivo (il clic lo rende attivo)
     if (tableFilterFieldAt(A, x, y)) { kind = TIP_TABLE_FILTER; return; }
     if (ListPane* p = pvPane(); p && tableFilterFieldAt(*p, x, y)) { kind = TIP_TABLE_FILTER; preview = true; return; } // quello dell'anteprima

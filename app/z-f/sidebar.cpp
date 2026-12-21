@@ -227,6 +227,7 @@ static void sideStartFast() {
     if (!workStart<sideFastRun>(L)) {
         A.sideFastDone = true;
         A.setRead = true;
+        if (A.cmpWin) { A.cmpSideWas = A.sidebar.visible; A.cmpPrevWas = A.prevOpen; A.cmpLoaded = true; } // come onSideLoaded: senza il file la finestra del confronto tiene chiuse barra e anteprima lo stesso (il layout di cmpWinSetup, dopo il font, le chiude)
         if (readsSession) InterlockedExchange(&g_sessionStartWait, 0); // schede.txt non si legge: si può scrivere
         // impostazioni.txt non letto: i valori di adesso sono il punto di partenza, e alle altre
         // finestre vanno solo quelli cambiati dopo, non i predefiniti (settingsShare)
@@ -482,6 +483,12 @@ static void onSideLoaded(SideLoad* L) {
     if (L->fast) {
         A.sideFastDone = true;
         if (settingsLoaded(L->settings)) fontCreate(A.scale);
+        if (A.cmpWin) { // com'erano nel file la barra laterale e l'anteprima, che la finestra del confronto tiene chiuse (cmpWinQuiet)
+            A.cmpSideWas = A.sidebar.visible;
+            A.cmpPrevWas = A.prevOpen;
+            A.cmpLoaded = true;
+            layout();
+        }
         themeApply(); // tema scelto a mano in impostazioni.txt
         if (!A.favsReady && L->fileFound && favAdopt(L->favs)) favSave();
         if (A.drives.empty()) A.drives.swap(L->drives);

@@ -17,6 +17,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Novità
 
+- **Il confronto in una finestra sua (prima fase):** con due cartelle selezionate il tasto destro ha
+  «Confronta», che apre una finestra nuova con le due cartelle affiancate, il confronto acceso e le righe
+  allineate. La finestra non ha barra laterale, anteprima né schede; doppio clic, Indietro e Avanti muovono
+  le due cartelle insieme, Su si ferma alle due di partenza. «Per contenuto» è un interruttore nella barra in
+  fondo e rifà il confronto. Non si salva: non torna con le schede riaperte, il riavvio o un profilo.
+  La colonna centrale di glifi e «Confronta con…» (Alt+C) arrivano nelle fasi dopo.
 - **Due riquadri collegati navigano insieme (Alt+L, o «Collega a…» nel menu delle schede):**
   doppio clic su una cartella, Indietro, Avanti e Su in un riquadro portano l'altro alla stessa
   cartella; se dall'altra parte non c'è, il riquadro mostra «manca». Uscire dalla cartella di partenza,

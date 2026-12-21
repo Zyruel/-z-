@@ -1472,7 +1472,10 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 
 Sostituisce il modo di entrare nel confronto (due riquadri collegati, poi "Confronta") e la colonna
 Stato ripetuta nei due lati. Il calcolo resta quello di oggi (stati, per contenuto, righe allineate,
-scorrimento comune, Copia → e ←); cambiano l'ingresso, il contenitore e dove si dice lo stato.
+scorrimento comune, Copia → e ←); cambiano l'ingresso, il contenitore e dove si dice lo stato. Costruiti: la finestra con «Confronta» su due
+cartelle, la navigazione ferma alle cartelle di partenza, il non salvarsi e l'interruttore «Per contenuto».
+Mancano la colonna centrale di glifi, «Confronta con…», Alt+C e la pulizia di «Collega a…»: finché non ci
+sono, i due lati hanno ancora la colonna Stato.
 
 ```
  Progetti\src                 │   │ Backup\src

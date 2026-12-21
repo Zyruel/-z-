@@ -103,6 +103,7 @@ static void pairNavigated(const std::wstring& select) {
     if (ok < 0 || pairTabId(A.pane) != A.pair.tab[me]) { pairCheck(); return; }
     const std::wstring& root = A.pair.root[me];
     if (!samePath(path, root) && !insidePath(path, root)) {
+        if (A.cmpWin) return; // il collegamento qui non si scioglie (DESIGN §10): una cartella sparita, che porta più su, lascia il lato com'è
         if (A.note.text.empty()) {
             pairBreak(L"Riquadri scollegati: si è usciti dalla cartella di partenza", here);
         } else {
@@ -169,9 +170,21 @@ static bool pairMake(uint32_t a, uint32_t b) {
         A.pair.tab[s] = pairTabId(k[s]);
         A.pair.root[s] = root[s];
     }
-    notice(L"Riquadri collegati: navigano insieme", true);
+    if (!A.cmpWin) notice(L"Riquadri collegati: navigano insieme", true); // la finestra del confronto nasce così: niente da dire
     sessionTouch();
     return true;
+}
+
+// Nella finestra del confronto non si esce dalle due cartelle di partenza (DESIGN §10): Su, un segmento del percorso,
+// "Vai a", un clic su un'altra cartella non fanno niente. true: path sta dentro la radice del riquadro di App (o è lei),
+// o non c'è un collegamento da rispettare. Da navigate, per le navigazioni dell'utente; quelle che il collegamento
+// stesso porta all'altro lato (PairFollow) sono già dentro la sua radice
+static bool cmpWinStays(const std::wstring& path) {
+    if (!A.cmpWin || !A.pair.on) return true;
+    const int me = pairSideOf(pairHereId());
+    if (me < 0) return true;
+    const std::wstring& root = A.pair.root[me];
+    return samePath(path, root) || insidePath(path, root);
 }
 
 // M_PAIR: collega il riquadro attivo a un altro, o lo scollega se lo è già (lo stesso comando, DESIGN §10).

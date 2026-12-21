@@ -1095,6 +1095,15 @@ static void cmpOff() {
     A.dirty = true;
 }
 
+// Il confronto si accende su una coppia già collegata: il solo punto che lo fa (cmpCommand, cmpWinSetup)
+static void cmpOn() {
+    A.pair.compare = true;
+    InterlockedIncrement(&g_cmpOnWins);
+    cmpZoomSet(true); // i due riquadri in Dettagli, e la colonna Stato compare
+    cmpStart();
+    A.dirty = true;
+}
+
 // M_COMPARE, Alt+C: acceso o spento, come "Collega a…" (un solo comando)
 static void cmpCommand() {
     if (g_inPane) { g_paneAfter.push_back([] { cmpCommand(); }); return; } // App è l'anteprima (PaneScope): all'uscita
@@ -1104,11 +1113,7 @@ static void cmpCommand() {
         return;
     }
     if (A.pair.compare) { cmpOff(); return; }
-    A.pair.compare = true;
-    InterlockedIncrement(&g_cmpOnWins);
-    cmpZoomSet(true); // i due riquadri in Dettagli, e la colonna Stato compare
-    cmpStart();
-    A.dirty = true;
+    cmpOn();
 }
 
 // L'opzione "per contenuto" è cambiata (qui, o in un'altra finestra: appSettingsOther): un confronto acceso si
@@ -1206,4 +1211,79 @@ static void cmpCopyCommand(bool right) {
         return;
     }
     syncCopyStart(std::move(items), same, held, A.cmpByContent, dst->path, tabTitleFor(dst->path), A.pair.pane[from], A.pair.pane[to]);
+}
+
+// --- la finestra del confronto (DESIGN §10, «Il confronto in una finestra sua») ---------------------------------
+// Una finestra di [z]f che nasce con due riquadri affiancati, collegati e col confronto acceso (calcolo, righe
+// allineate, Copia → e ←: gli stessi di sempre), senza barra laterale, anteprima e schede, e che non si salva né si
+// riapre. Chiuderla chiude il confronto (WM_DESTROY, cmpWindowClosed); il collegamento non si scioglie mai da sé
+
+// "Confronta" nel menu della lista con due cartelle selezionate (la prima, nell'ordine della lista, a sinistra)
+static void cmpNewCommand() {
+    // Subito, anche dentro il PaneScope dell'anteprima: la selezione è quella della lista da cui è partito il menu, e
+    // all'uscita dallo scope sarebbe quella della lista principale. La finestra nuova non dipende dalla lista
+    std::wstring left, right;
+    if (!selectedTwoFolders(left, right)) { notice(L"Per confrontare servono due cartelle selezionate", true); return; }
+    cmpWinOpen(left, right);
+}
+
+// La finestra nasce (winRun, dopo il font e la misura, prima che la cartella di sinistra sia arrivata): il riquadro
+// diviso a destra, la cartella right nel nuovo, i due collegati con le cartelle di partenza come radici e il confronto
+// acceso (come cmpCommand, ma senza i due avvisi). Resta attivo il riquadro di sinistra. Le liste arrivano dopo: il
+// confronto parte quando ci sono tutte e due (cmpListingArrived), e la vista fissa in Dettagli la mette onListing
+static void cmpWinSetup(const std::wstring& right) {
+    const uint32_t left = A.panes[(size_t)A.pane].id;
+    paneTreeSplit(left, false, false, paneNewFrom(A.pane));
+    const int k = (int)A.panes.size() - 1;
+    {
+        PaneOn on(k);
+        navigate(right, 0, std::wstring());
+    }
+    if (!pairMake(left, A.panes[(size_t)k].id)) { // una finestra del confronto senza confronto non ha senso: si chiude
+        PostMessageW(A.hwnd, WM_CLOSE, 0, 0);
+        return;
+    }
+    cmpOn();
+}
+
+// Dal layout: barra laterale e anteprima restano chiuse, senza toccare ciò che dice impostazioni.txt per le altre
+// finestre (appSettingsText scrive com'erano nel file). Prima che il file sia arrivato (cmpLoaded) niente: le chiavi
+// cambiate rispetto all'avvio, che settingsLoaded rimette sopra il file, non devono includere queste due
+static void cmpWinQuiet() {
+    if (!A.cmpWin || !A.cmpLoaded) return;
+    A.sidebar.visible = false;
+    for (size_t k = 0; k < A.panes.size(); k++) paneSt((int)k).prevOpen = false;
+}
+
+// L'interruttore «Per contenuto» nella barra in fondo del riquadro di destra, prima dei contatori (DESIGN §10): la
+// scritta e la pillola di drawSwitch, col fondo dei pulsanti della barra sotto il mouse; è lo stesso comando di
+// M_CMP_CONTENT e la stessa impostazione (confronto_contenuto). Disegnato da destra: dà il bordo destro libero
+// per ciò che viene prima (il filtro). È della finestra, come ▯: il clic vale anche nel riquadro non attivo, senza attivarlo
+static float drawBarCmpSwitch(float right, float left, float y0, double dt) {
+    if (!A.cmpWin || !A.lastPane) return right;
+    A.cmpSwW = 0; // senza posto non si clicca (solo il riquadro che lo disegna: i campi sono della finestra)
+    const wchar_t* t = L"Per contenuto";
+    int n = (int)wcslen(t);
+    const float pad = px(ui::GAP_S), sw = px(ui::SWITCH_W);
+    float tw = (float)textWidth(t, n);
+    // Il riquadro stretto: prima ci vogliono i conteggi e la vista (right è già dopo di loro). Senza posto l'etichetta
+    // va via e resta la pillola (il tooltip la dice), e se non ci sta nemmeno quella niente: non sporge sulla barra accanto
+    const float barW = px(ui::GAP_M) + 1 + px(ui::GAP_L);
+    if (pad + tw + pad + sw + pad + barW > right - left) { n = 0; tw = 0; }
+    if (pad + sw + pad + barW > right - left) return right;
+    const float w = n ? pad + tw + pad + sw + pad : pad + sw + pad, x = right - w;
+    const float fy = y0 + px(ui::GAP_XS), fh = A.statusH - px(ui::GAP_XS) * 2;
+    hoverFadeUpdate(A.cmpSwHoverFade, A.cmpSwHover ? 0 : -1, dt);
+    const float ha = hoverAlpha(A.cmpSwHoverFade, 0);
+    if (ha > 0) rrect(x, fy, w, fh, px(ui::R_S), fadeA(C_HOVER, ha));
+    if (n) drawText(x + pad, y0 + floorf((A.statusH - F.lineH) * 0.5f), t, n, C_DIM);
+    drawSwitch(x + pad + (n ? tw + pad : 0.0f), y0, A.statusH, A.cmpByContent, A.cmpSwAnim, dt, 1.0f);
+    A.cmpSwX = x; A.cmpSwY = y0; A.cmpSwW = w; A.cmpSwH = A.statusH;
+    const float bar = x - px(ui::GAP_M);
+    rect(bar, fy + px(ui::GAP_XS), 1, fh - px(ui::GAP_XS) * 2, C_LINE); // come la barretta della vista
+    return bar - px(ui::GAP_L);
+}
+
+static bool cmpSwitchAt(int x, int y) {
+    return A.cmpWin && A.cmpSwW > 0 && x >= A.cmpSwX && x < A.cmpSwX + A.cmpSwW && y >= A.cmpSwY && y < A.cmpSwY + A.cmpSwH;
 }

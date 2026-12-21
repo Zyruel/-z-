@@ -31,6 +31,9 @@ enum ChromeId { CH_SIDEBAR = CH_APP,                                    // barra
 // riga del percorso sono del riquadro di App (DESIGN §7)
 static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
     float X1 = A.rowX1;
+    // La finestra del confronto (DESIGN §10) non ha barra laterale, profili, banda né anteprima: non ci sono i
+    // pulsanti che le riguardano, e ☆ scorre a destra al posto di ˅ e ◨
+    if (A.cmpWin && (id == CH_SIDEBAR || id == CH_PROFILE || id == CH_GROUP_FAV || id == CH_GROUP_PC || id == CH_PREVIEW_POS || id == CH_PREVIEW)) return false;
     switch (id) {
     case CH_SIDEBAR: x = 0; y = 0; w = A.btnW; h = A.tabH; return true;
     case CH_PROFILE:
@@ -52,6 +55,7 @@ static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
         h = A.rowH;
         w = id == CH_PREVIEW_POS ? A.navMenuW : A.navW;
         x = X1 - px(ui::GAP_S) - A.navW;
+        if (A.cmpWin) return true; // solo ☆: all'estremo destro
         if (id != CH_PREVIEW) x -= A.navMenuW;
         if (id == CH_STAR) x -= A.navW;
         return true;
@@ -71,7 +75,14 @@ static bool chromeEnabled(int id) {
     switch (id) {
     case CH_BACK: return !A.back.empty();
     case CH_FWD:  return !A.fwd.empty();
-    case CH_UP:   return A.cur && !A.cur->path.empty() && !uncShareRoot(A.cur->path);
+    case CH_UP: {
+        if (!A.cur || A.cur->path.empty() || uncShareRoot(A.cur->path)) return false;
+        if (A.cmpWin) { // alle cartelle di partenza del confronto ↑ è spento: goUp non farebbe niente
+            std::wstring parent, child;
+            return parentOf(A.cur->path, parent, child) && cmpWinStays(parent);
+        }
+        return true;
+    }
     case CH_STAR: return A.cur && !A.cur->path.empty();
     }
     return true;
@@ -81,6 +92,7 @@ static int favIndex(const std::wstring& path); // sidebar.cpp
 
 // ▯, Ctrl+B, opzioni: mostra o nasconde la barra laterale (la lista si sposta: niente hover vecchio)
 static void sidebarToggle() {
+    if (A.cmpWin) { notice(L"La finestra del confronto non ha la barra laterale", true); return; }
     A.hover = -1;
     // sidebarShow salva e toglie l'hover della barra; una finestra stretta non ha posto per la barra e
     // per la fila di schede: si allarga
@@ -196,10 +208,12 @@ static void drawChromeProfile() {
 
 static void drawChromeTitle(double dt) {
     chromeFrame(dt); // la dissolvenza dell'hover, di tutti i pulsanti della cornice
-    drawChromeButton(CH_SIDEBAR, false);
-    drawChromeProfile();
-    drawChromeButton(CH_GROUP_FAV, false); // solo a barra chiusa (chromeRect)
-    drawChromeButton(CH_GROUP_PC, false);
+    if (!A.cmpWin) { // quella del confronto non ha né ▯, né profili, né la banda
+        drawChromeButton(CH_SIDEBAR, false);
+        drawChromeProfile();
+        drawChromeButton(CH_GROUP_FAV, false); // solo a barra chiusa (chromeRect)
+        drawChromeButton(CH_GROUP_PC, false);
+    }
     drawChromeSys(); // – □ ×
 }
 

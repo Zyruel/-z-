@@ -434,7 +434,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
-| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), il secondo thread del contenuto e delle cartelle (`cmpDeepRun`, `onCmpDeep`), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpCommand` (`M_COMPARE`), `cmpContentCommand` (`M_CMP_CONTENT`), `onCompare`, `cmpOff`; dopo `menu.cpp` |
+| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), il secondo thread del contenuto e delle cartelle (`cmpDeepRun`, `onCmpDeep`), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpCommand` (`M_COMPARE`), `cmpContentCommand` (`M_CMP_CONTENT`), `onCompare`, `cmpOff`, e la finestra del confronto (`cmpWinSetup`, `cmpWinQuiet`, `cmpNewCommand`, `drawBarCmpSwitch`, `cmpSwitchAt`); dopo `menu.cpp` |
 | `comparefs.cpp` | il disco del confronto, solo su thread (salvo `cmpVerdictsClear`, che scambia l'elenco sotto lock e libera su un thread): il contenuto di due file a blocchi (`cmpFilesEqual`), la visita di due cartelle (`cmpTree`), gli esiti ricordati (`g_cmpV`) e la lettura di più file insieme (`cmpParallel`); prima di `fileops.cpp` (lo usa `runSync`) |
 | `pair.cpp` | due riquadri collegati che navigano insieme (`PairState` in `A.pair`): il comando `M_PAIR`, il seguito dell'altro riquadro (`pairNavigated`, da `onListing`), lo scioglimento con l'avviso (`pairCheck`, `pairBreak`), la riga `collegati=` di `schede.txt` (`pairText`, `pairRestore`); dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
@@ -2481,6 +2481,49 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     configurazioni × 2 lati) e `prove\confronto-prova.py allineate|schede|misura-vista`.
   - Le strade non prese (sentinella in `view`, righe finte in `Listing::e`, sorgente di righe unite senza
     mappa) sono in `idee.md`.
+
+#### La finestra del confronto
+
+DESIGN §10, «Il confronto in una finestra sua». Il confronto si apre in una finestra di [z]f sua; il
+calcolo, le righe allineate e Copia → e ← sono quelli sopra. Sta in `compare.cpp` (in fondo), `main.cpp` e
+nei punti che la finestra tiene fuori; niente in `core/`.
+
+- **Nascita.** `cmpWinOpen(left, right)` (`main.cpp`) avvia una `WinStart` con `WinStartExtra::cmpRight`
+  (`win-extra.h`). `winRun` mette `A.cmpWin` e, dopo il primo `gfxResize` (serve il carattere per
+  il layout), `cmpWinSetup(right)`: divide la finestra in due riquadri (`paneTreeSplit`), mette la
+  cartella di destra con `navigate`, `pairMake`, confronto acceso, vista Dettagli (`cmpZoomSet`), `cmpStart`.
+  Il riquadro di sinistra resta l'attivo. `pairMake` non dà qui l'avviso dei riquadri collegati.
+- **Dove si entra.** `selectedTwoFolders` (`menu.cpp`: esattamente due cartelle in vista, escluse unità e
+  zip) mette «Confronta» (`M_CMP_NEW`, `cmpNewCommand`) in `menuOpen`, la prima in ordine di lista a sinistra;
+  con due cartelle «Apri in nuova scheda» non c'è comunque. Non c'è su zip né su Questo PC.
+- **Barra laterale e anteprima** non ci sono, senza cambiare l'impostazione delle altre finestre (la riga di
+  `impostazioni.txt` la scrive l'ultima finestra che salva): `cmpWinQuiet()`, chiamata da `layout()`, le tiene
+  chiuse solo qui, e `appSettingsText` scrive i valori che c'erano alla lettura (`cmpSideWas`, `cmpPrevWas`,
+  presi in `onSideLoaded`, o nel ramo di `sideFastStart` che non parte) e non quelli di questa finestra.
+- **Schede e pulsanti.** Niente ▯, profili, gruppi, ◨ (`chromeRect`, `drawChromeTitle`); la riga delle schede
+  resta, perché è la barra del titolo (si trascina, ha –□×), ma `tabHit` dà -1 e `drawTabs` disegna solo il
+  nome della cartella del riquadro, nella forma della scheda attiva. `cmpWinRefuses` (`menu.cpp`) ferma con un
+  avviso i comandi che aprirebbero schede, anteprima, barra laterale, divisioni, «Collega a…» e «Confronta»;
+  Ctrl+W chiude la finestra. Una cartella che arriva da fuori (`onCopyData`) apre una finestra nuova, perché
+  qui `tabNew` rifiuta.
+- **Navigazione.** Doppio clic, Indietro e Avanti sono quelli del collegamento (`pairNavigated`); `cmpWinStays`
+  (`pair.cpp`) dice se un percorso sta dentro la cartella di partenza del lato, `navigate` e `goUp` fuori da
+  lì non fanno niente (`navigate` dà l'avviso «Il confronto resta nelle due cartelle di partenza»; `goUp` e il
+  tasto ↑, spento in `chromeEnabled`, nessuno) e `pairNavigated` non scioglie mai il collegamento. Fa eccezione
+  la cartella sparita (`folderGone`, con `g_navFromDisk`): il lato risale anche oltre la cartella di partenza.
+- **Cosa non si salva.** `A.sessionOn = false` (fuori da `schede.txt`: `sessionTouch`/`sessionLeave`/
+  `sessionEnd` non la contano, e `sessionReopenArm` non arma il timer), `WinLive::starting = 1` per tutta la
+  vita (`profOthers` la salta: fuori dai profili), e `restartKeep()` non è chiamata alla chiusura (fuori da
+  `riavvio-<pid>.txt`): se in un aggiornamento resta aperta solo la finestra del confronto, il riavvio non
+  riapre niente.
+- **«Per contenuto».** `drawBarCmpSwitch` (`compare.cpp`) disegna etichetta e `drawSwitch` (`A.cmpSwAnim`)
+  nella barra in fondo, accanto ai conteggi dell'ultimo riquadro, con le misure già in `theme.h`
+  (`GAP_*`, `SWITCH_*`); clic, hover e tooltip (`TIP_CMPSW`) sono della finestra (`cmpSwitchAt`, prima di
+  `chromeHit`), come ▯, quindi valgono anche col riquadro di destra non attivo. Il clic esegue
+  `cmpContentCommand` (lo stesso comando di `M_CMP_CONTENT`, `confronto_contenuto`). Nel riquadro stretto
+  l'etichetta va via e resta la pillola, e se non ci sta nemmeno quella non si disegna (`cmpSwW` a 0).
+- *Misurato* (21/12/2026, z-f-dev MSVC, 96 DPI): «finestra nuova: contenuto» 8,8 e 9,7 ms in due aperture
+  della finestra del confronto, nessuna riga lenta nel registro.
 
 ## Icone
 

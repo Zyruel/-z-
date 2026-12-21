@@ -45,6 +45,18 @@ static std::wstring selectedFolder() {
     return joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
 }
 
+// Le due cartelle selezionate, nell'ordine della lista (la prima va a sinistra nel confronto, DESIGN §10), come
+// percorsi completi; false se la selezione non è di esattamente due cartelle, o la lista è Questo PC o uno zip
+static bool selectedTwoFolders(std::wstring& first, std::wstring& second) {
+    if (!A.cur || A.cur->isDrives || A.cur->zipLen) return false;
+    std::vector<uint32_t> sel = selectedEntries();
+    if (sel.size() != 2) return false;
+    for (uint32_t ei : sel) if (!(A.cur->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    first = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
+    second = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[1]]));
+    return true;
+}
+
 // Ciò che va tra i preferiti dalla selezione (singola): una cartella o un file, "" altrimenti. Non un
 // file dentro uno zip, che per aprirsi va estratto, né un'unità di Questo PC
 static std::wstring selectedFav(bool& file) {
@@ -338,7 +350,8 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(L"Apri", M_OPEN);
         if (file && !drives && !zip) menuAdd(L"Apri con…", M_OPENWITH);
         if (file && linkOf(A.cur, sel[0])) menuAdd(L"Apri percorso file", M_LINK_OPEN); // come Explorer
-        if (!selectedFolder().empty()) menuAdd(L"Apri in nuova scheda", M_NEWTAB);
+        if (!A.cmpWin && !selectedFolder().empty()) menuAdd(L"Apri in nuova scheda", M_NEWTAB); // la finestra del confronto non ha schede
+        if (std::wstring l, r; selectedTwoFolders(l, r)) menuAdd(L"Confronta", M_CMP_NEW); // due cartelle: la finestra del confronto (compare.cpp)
         bool favFile;
         std::wstring fav = selectedFav(favFile);
         if (!fav.empty()) menuAdd(favIndex(fav) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti", M_FAV_SEL);
@@ -477,7 +490,23 @@ static void colHidden(int col) {
     else if (refilter) rebuildView(true);
 }
 
+// I comandi che nella finestra del confronto non ci sono (DESIGN §10): niente schede, anteprima, barra laterale,
+// profili né riquadri da dividere o collegare. Il confronto è sempre acceso: è la finestra
+static bool cmpWinRefuses(int id) {
+    switch (id) {
+    case M_NEWTAB: case M_TAB_NEW: case M_TAB_NEXT: case M_TAB_PREV: case M_TAB_OTHERS:
+    case M_PREVIEW: case M_PREVIEW_RIGHT: case M_PREVIEW_BOTTOM: case M_PREVIEW_SWAP: case M_PANE_KEYS:
+    case M_SIDEBAR: case M_PROFILE_MENU:
+    case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_PAIR: case M_COMPARE:
+        return true;
+    }
+    return false;
+}
+
 static void menuRun(int id, const CmdCtx& c) {
+    // Chiudere la scheda è chiudere il confronto: la finestra (Ctrl+W), come l'unica scheda di una finestra
+    if (A.cmpWin && id == M_TAB_CLOSE) { PostMessageW(A.hwnd, WM_CLOSE, 0, 0); return; }
+    if (A.cmpWin && cmpWinRefuses(id)) { notice(L"Questo comando non c'è nella finestra del confronto", true); return; }
     int kind = c.kind, target = c.target;
     bool bg = c.bg;
     POINT pt = c.pt;
@@ -569,6 +598,7 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_CMP_CONTENT: cmpContentCommand(); break; // «per contenuto» acceso o spento (compare.cpp)
     case M_CMP_TO_RIGHT: cmpCopyCommand(true); break;  // Copia →, Copia ← sulle differenze (compare.cpp)
     case M_CMP_TO_LEFT:  cmpCopyCommand(false); break;
+    case M_CMP_NEW:      cmpNewCommand(); break;  // "Confronta": due cartelle in una finestra sua (compare.cpp)
     case M_PANE_NEXT:   paneNext(1); break;
     case M_PANE_PREV:   paneNext(-1); break;
     case M_PREVIEW_RIGHT:  previewPlace(false); break;

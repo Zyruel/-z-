@@ -28,6 +28,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_COMPARE,     // menu delle schede, Alt+C: il confronto dei due riquadri collegati, acceso o spento (compare.cpp)
               M_CMP_CONTENT, // menu delle schede: il confronto decide "diverso" dal contenuto e non da dimensione e data, acceso o spento (compare.cpp)
               M_CMP_TO_RIGHT, M_CMP_TO_LEFT, // menu della lista e Ctrl+Alt+→ / ←, col confronto: le voci selezionate del riquadro di sinistra (o sopra) a quello di destra, e viceversa (compare.cpp)
+              M_CMP_NEW,     // menu della lista, con due cartelle selezionate: "Confronta", apre la finestra del confronto (compare.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
@@ -552,7 +553,16 @@ struct App : UiState, PaneState, TableWin {
     double tabClickAt = -1e18, tabClickPrev = -1e18; // gli ultimi due clic sulla barra delle schede: tabBarPress
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
     bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
-    bool sessionOn = false;    // partita (device creato): salva in schede.txt (sessionTouch)
+    bool sessionOn = false;    // partita (device creato): salva in schede.txt (sessionTouch); la finestra del confronto no
+    // La finestra del confronto (DESIGN §10, «Il confronto in una finestra sua»; compare.cpp): due riquadri collegati
+    // con il confronto acceso, senza barra laterale, anteprima e schede, che non si salva né si riapre
+    bool cmpWin = false;
+    bool cmpLoaded = false;             // impostazioni.txt letto: da qui barra laterale e anteprima si tengono chiuse (cmpWinQuiet)…
+    bool cmpSideWas = false, cmpPrevWas = false; // …e com'erano nel file, perché lì restino quelle (appSettingsText): il confronto non le cambia alle altre finestre
+    float cmpSwX = 0, cmpSwY = 0, cmpSwW = 0, cmpSwH = 0; // l'interruttore «Per contenuto» nella barra in fondo (drawBarCmpSwitch): dove sta, per il clic e il tooltip
+    bool cmpSwHover = false;
+    HoverFade cmpSwHoverFade;
+    float cmpSwAnim = -1;               // drawSwitch (sotto zero: niente animazione alla comparsa)
     bool separateWindows = false; // finestre_separate: una cartella aperta da fuori apre una finestra nuova, non una scheda
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
@@ -614,6 +624,10 @@ struct PairFollow {
     PairFollow(const PairFollow&) = delete;
     PairFollow& operator=(const PairFollow&) = delete;
 };
+
+// Una navigazione che non è dell'utente ma del disco (la cartella è sparita, folderGone): la finestra del confronto non
+// la ferma, anche se porta fuori dalla cartella di partenza (se no il riquadro resterebbe su un elenco che non c'è più)
+static thread_local bool g_navFromDisk = false;
 
 // Dentro un PaneOn App è un riquadro non attivo, reso attivo per un momento (panes.cpp): la sua lista,
 // le sue schede, *t_cb e *t_pv sono i suoi. Quello che è della finestra e segue il riquadro attivo
@@ -693,6 +707,13 @@ static void pairCheck();                  // pair.cpp: i due riquadri e le loro 
 static void pairPicked();                 // pair.cpp: un riquadro è diventato attivo (paneActivate): è quello che "Collega a…" aspettava?
 static bool pairPickCancel();             // pair.cpp: Esc: "Collega a…" non aspetta più (true se aspettava)
 static void pairCommand();                // pair.cpp: M_PAIR, Alt+L
+static bool cmpWinStays(const std::wstring& path); // pair.cpp: nella finestra del confronto, path è dentro la cartella di partenza del riquadro di App (o è lei)? Fuori da lì non si va
+static void cmpWinSetup(const std::wstring& right); // compare.cpp: la finestra del confronto nasce divisa: la cartella di partenza a sinistra, right a destra, collegate e col confronto acceso (winRun)
+static void cmpWinQuiet();                // compare.cpp: nella finestra del confronto barra laterale e anteprima restano chiuse (layout)
+static void cmpWinOpen(const std::wstring& left, const std::wstring& right); // main.cpp: una finestra del confronto sulle due cartelle
+static void cmpNewCommand();              // compare.cpp: M_CMP_NEW, "Confronta" con due cartelle selezionate
+static float drawBarCmpSwitch(float right, float left, float y0, double dt); // compare.cpp: l'interruttore «Per contenuto» nella barra in fondo; dà il bordo destro libero per le parti prima
+static bool cmpSwitchAt(int x, int y);    // compare.cpp: il punto è sull'interruttore «Per contenuto»
 static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
