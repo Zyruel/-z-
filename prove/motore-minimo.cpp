@@ -85,8 +85,8 @@
 //     …», 1 se il testo è quello atteso; poi chiude
 //   - --prova-filtro (prompt 174): un passo per frame, con i messaggi alla finestra e Ctrl/Maiusc nella
 //     tastiera del thread, i casi del campo del filtro (lista, casella, appunti finti, clic altrove, ×,
-//     filtro cambiato dall'app, trascinamento, doppio clic); «prova filtro: …» nel registro, 1 se va come
-//     deve; poi chiude
+//     filtro cambiato dall'app, trascinamento, doppio clic, pannello F12, emoji, incolla che arriva tardi);
+//     «prova filtro: …» nel registro, 1 se va come deve; poi chiude
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
@@ -1638,12 +1638,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Il bordo della barra dal punto del cursore adesso: dopo un gesto finito sopra la tabella
         // WM_SETCURSOR arriva prima del WM_MOUSEMOVE che aggiornerebbe un valore tenuto da parte
         POINT c;
-        bool sideEdge = GetCursorPos(&c) && ScreenToClient(hwnd, &c) && !statsCovers(c.x, c.y) && sidebarEdgeAt(c.x, c.y);
+        bool at = GetCursorPos(&c) && ScreenToClient(hwnd, &c) && !statsCovers(c.x, c.y);
+        bool sideEdge = at && sidebarEdgeAt(c.x, c.y);
         if (LOWORD(lp) == HTCLIENT && (M.colHover >= 0 || M.colDrag >= 0 || sideEdge)) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
-        // Sul campo del filtro (non sulla ×) il cursore per scrivere, come su ogni casella
-        POINT f;
-        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && GetCursorPos(&f) && ScreenToClient(hwnd, &f) &&
-            (M.fltDrag || (!statsCovers(f.x, f.y) && tableFilterFieldAt(M, f.x, f.y) && !tableFilterClearAt(M, f.x, f.y)))) {
+        // Sul campo del filtro (non sulla ×) il cursore per scrivere, come su ogni casella; trascinando resta,
+        // perché col mouse preso WM_SETCURSOR non arriva
+        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && at && tableFilterFieldAt(M, c.x, c.y) && !tableFilterClearAt(M, c.x, c.y)) {
             SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
             return TRUE;
         }
@@ -1676,7 +1676,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         // Il campo del filtro: il clic lì gli dà la tastiera (casella), altrove gliela toglie
-        if (!statsCovers(x, y) && tableFilterPress(M, M, x, y, (wp & MK_SHIFT) != 0, dbl)) return 0;
+        if (statsCovers(x, y)) tableFilterBlur(M); // il pannello F12 sta sopra il campo: anche quello è altrove
+        else if (tableFilterPress(M, M, x, y, (wp & MK_SHIFT) != 0, dbl)) return 0;
         // Il bordo della barra laterale: si trascina; il doppio clic rimette la larghezza predefinita
         if (!statsCovers(x, y) && sidebarEdgeAt(x, y)) {
             if (dbl) { sidebarEdgeReset(); layout(); }
@@ -1715,7 +1716,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MBUTTONDOWN:
         tipHide();
         // Clic altrove; un gesto in corso (la selezione nella casella compresa) non si interrompe
-        if (!appBusy() && !UI.menu.open && !tableFilterFieldAt(M, GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) tableFilterBlur(M);
+        if (!appBusy() && !UI.menu.open &&
+            (statsCovers(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) || !tableFilterFieldAt(M, GET_X_LPARAM(lp), GET_Y_LPARAM(lp))))
+            tableFilterBlur(M);
         return 0;
     case WM_MOUSEWHEEL: {
         tipHide();
@@ -1776,7 +1779,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (confirmKey((UINT)wp, lp)) return 0; // Esc annulla la conferma; ogni altro tasto la annulla e prosegue, un modificatore da solo la lascia
         if (wp == VK_F12) { statsToggle(); return 0; }
         if (wp == VK_ESCAPE) { if (!M.filter.empty()) { M.filter.clear(); viewRebuild(); } return 0; }
-        if (wp == VK_BACK && !M.filter.empty()) { M.filter.pop_back(); viewRebuild(); return 0; }
+        if (wp == VK_BACK && !M.filter.empty()) { M.filter.resize((size_t)textPrevPos(M.filter, (int)M.filter.size())); viewRebuild(); return 0; }
         if (!mods && listKey(wp)) return 0;
         if (cmd == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
         else if (cmd == CMD_SEARCH || cmd == CMD_SEARCH_BIG)
@@ -2208,12 +2211,67 @@ static bool filterProbeStep() {
         ok("prova filtro: il clic sulla conferma toglie il fuoco", !M.fltFocus);
         break;
     case 15: { // il pannello F12 sopra il campo (finto, fino al frame dopo): il clic non gli arriva
+        tableFilterFocus(M, M);
         UI.statsX = 0; UI.statsY = 0; UI.statsW = 100000; UI.statsH = 100000;
+        probeClick(M.nameX, M.listTop + UI.rowH * 1.5f, false);
+        ok("prova filtro: il clic sul pannello F12 toglie il fuoco", !M.fltFocus);
         probeClickFieldEnd();
         ok("prova filtro: sotto il pannello F12 il campo non si clicca", !M.fltFocus);
+        tableFilterFocus(M, M);
+        SendMessageW(UI.hwnd, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM((int)M.nameX, (int)probeFieldY()));
+        ok("prova filtro: anche il destro sul pannello F12 toglie il fuoco", !M.fltFocus);
         UI.statsW = 0;
         break;
     }
+    case 16: // un carattere fuori dal piano base (due WM_CHAR): Backspace, frecce e Canc non lo spezzano
+        M.filter.clear(); viewRebuild();
+        tableFilterFocus(M, M);
+        probeChars(L"a\xD83D\xDE00");
+        probeKey(VK_BACK, 0);
+        ok("prova filtro: Backspace toglie un'emoji intera", M.filter == L"a");
+        probeChars(L"\xD83D\xDE00");
+        probeKey(VK_LEFT, 0); probeChars(L"b");
+        ok("prova filtro: le frecce non si fermano dentro un'emoji", M.filter == L"ab\xD83D\xDE00");
+        probeKey(VK_DELETE, 0);
+        ok("prova filtro: Canc toglie un'emoji intera", M.filter == L"ab");
+        probeKey(VK_HOME, 0); probeChars(L"\xD83D\xDE00"); probeKey(VK_HOME, 0); probeKey(VK_RIGHT, 0); probeChars(L"c");
+        ok("prova filtro: Destra salta un'emoji intera", M.filter == L"\xD83D\xDE00" L"cab");
+        { // il punto del clic: il mezzo è quello dell'emoji intera, non della sua metà spaiata
+            const wchar_t* t = L"a\xD83D\xDE00";
+            M.fltField.set(t, 0, 0);
+            float a = (float)textWidth(t, 1), e = (float)textWidth(t, 3) - a, x = M.fltField.ox + a;
+            ok("prova filtro: il clic a sinistra del mezzo di un'emoji va prima", M.fltField.indexAt((int)(x + e * 0.4f)) == 1);
+            ok("prova filtro: il clic a destra del mezzo di un'emoji va dopo", M.fltField.indexAt((int)(x + e * 0.6f)) == 3);
+        }
+        tableFilterBlur(M);
+        M.filter = L"a\xD83D\xDE00"; viewRebuild();
+        probeKey(VK_BACK, 0);
+        ok("prova filtro: dalla lista Backspace toglie un'emoji intera", M.filter == L"a");
+        break;
+    case 17: { // un Taglia che gli appunti non prendono: il testo torna dov'era
+        M.filter = L"xz"; viewRebuild();
+        tableFilterFocus(M, M);
+        ClipSet c{ UI.hwnd, L"y", nullptr, L"" };
+        c.target = &M.fltField;
+        c.at = 1;
+        c.after = L"xz";
+        ok("prova filtro: il taglio non riuscito torna", tableFilterClipRestore(M, M, c) && M.filter == L"xyz");
+        break;
+    }
+    case 18: // il testo di Ctrl+V che arriva tardi: il testo lo si dà a mano, quello del thread si scarta poi
+        M.filter = L"ab"; viewRebuild();
+        tableFilterFocus(M, M);
+        probeKey('V', KC);
+        ok("prova filtro: l'incolla chiesto arriva", tableFilterPaste(M, M, &M.fltField, L"c") && M.filter == L"abc");
+        probeKey('V', KC);
+        tableFilterBlur(M);
+        tableFilterFocus(M, M);
+        ok("prova filtro: chiesto prima di perdere la tastiera non arriva", !tableFilterPaste(M, M, &M.fltField, L"d") && M.filter == L"abc");
+        probeKey('V', KC);
+        M.filter = L"ef"; viewRebuild();
+        ok("prova filtro: chiesto per un filtro di prima non arriva", !tableFilterPaste(M, M, &M.fltField, L"d") && M.filter == L"ef");
+        g_clipGen = 0; // le richieste vere di questo passo non valgono più
+        break;
     default:
         ok("prova filtro: finita", true);
         return false;

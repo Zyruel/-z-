@@ -28,9 +28,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **Motore: nel campo del filtro strettissimo non si vede ciò che si scrive** (prompt 174, `core/table-rows.cpp`,
   `tableFilterBarDraw`). Vicino al minimo di `FILTER_MIN` (2 altezze del campo: lista molto stretta) tra l'imbuto e la ×
   non resta spazio per le lettere: si filtra, ma il testo non si legge. È così anche senza la casella (il testo si taglia
-  prima della ×); la casella ha `FIELD_PAD` (6 px) in meno. Calcolato dal codice, non visto a schermo. (a) **Proposta:** la ×
-  sparisce quando lascerebbe meno di un'altezza di testo (Esc toglie il filtro lo stesso); (b) alzare `FILTER_MIN`, così il
-  campo sparisce prima; (c) lasciare.
+  prima della ×); la casella ha `FIELD_PAD` (6 px) in meno. Visto nel programma minimo a 100%: tra l'imbuto e la × c'è
+  solo il cursore, che vicino al minimo ci finisce sopra. (a) **Proposta:** la × sparisce quando lascerebbe meno di un'altezza
+  di testo (Esc toglie il filtro lo stesso); (b) alzare `FILTER_MIN`, così il campo sparisce prima; (c) lasciare.
 - [ ] **Motore: con un menu aperto sopra la casella del filtro si vedono due cursori di testo** (prompt 174,
   `core/table-rows.cpp`, `tableFilterBarDraw`): casella con la tastiera, poi il menu con la ricerca (nel programma
   minimo Ctrl+K): il cursore resta nel filtro, anche se i tasti vanno al menu. Senza casella è già così (il campo con
@@ -40,6 +40,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 Le altre voci del 21/12/2026 le ha decise Zyruel (chi, quando e il motivo in `locale/scelte-design.md`).
 
 ## Da correggere
+
+- [ ] **[z]f e [z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-f/input.cpp`,
+  `VK_BACK`, e `app/z-t/input.cpp`, lo stesso). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo
+  resta un carattere spaiato e serve un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che la casella e
+  il programma minimo usano già: ogni app la usa sul suo ramo, quando collega la casella.
 
 - [ ] **Voci lente nel registro durante le prove del 170 (21/12/2026, 21:25–21:48)**, `build\z-f-log.txt` è condiviso da tutti i
   processi e la riga non dice quale: `messaggio lento 0x0020` (`WM_SETCURSOR`) 45,30 ms alle 21:25:01 e 46,10 / 46,29 ms alle 21:27:22–24,

@@ -510,6 +510,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     mette il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
     seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
     resta a chi l'aveva; nel campo del filtro della tabella passa alla casella ("La tabella").
+  - **Un carattere fuori dal piano base** (gran parte delle emoji: due unità di testo) non si
+    spezza: clic, frecce, Backspace e Canc non si fermano in mezzo. Le emoji composte di più
+    caratteri (bandiere, famiglie) si tolgono un pezzo per volta.
 - **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
   almeno `THUMB_MIN` (24). Nelle liste (la tabella) il cursore si prende e segue il mouse; un clic
   sulla traccia lo porta lì, centrato sotto il mouse, e lo prende, così si continua a trascinare.
@@ -638,7 +641,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       e Ctrl+A, C, X, V; Ctrl+Z e Ctrl+Y non fanno niente;
     - alla lista restano Su, Giù, PagSu, PagGiù, Invio e le altre scorciatoie;
     - Esc vuota il filtro e ridà la tastiera alla lista; un clic fuori dal campo la ridà e lascia il
-      filtro; la × vuota il filtro senza dare né togliere la tastiera;
+      filtro (spostare la finestra dalla cornice no, come in Windows); la × vuota il filtro senza
+      dare né togliere la tastiera;
     - con la tastiera il campo ha la sottolineatura `C_ACCENT` anche vuoto, e il suggerimento
       resta, `GAP_S` dopo il cursore, senza i puntini; un campo che non si disegna la perde;
   - **tooltip del campo:** "Filtro" ("Filtro: …" con il filtro scritto), come si filtra, "Togli il

@@ -1364,6 +1364,10 @@ pool e della shell, non un difetto.
       `DragEnd`, `Key`, `Char`, `Paste`, `ClipRestore`, `Blur`): quelle che cambiano il testo dicono
       se rifare la vista, e `tableFilterKey` quali tasti restano suoi. Senza chiamarle il campo non
       prende la tastiera. La collega il programma minimo (`--prova-filtro`).
+    - Il testo di Ctrl+V arriva da un thread, e con gli appunti lenti anche tardi: vale solo se
+      intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
+    - Misurato (programma minimo, 2000 disegni della barra per stato, due giri): 0,3–0,9 µs a
+      disegno, uguali con e senza la tastiera; un tasto rifà la vista, come scritto dalla lista.
   - **`TABLE_COLS` è 24** (per le colonne di [z]t); misurato insieme a 16 con `confronto.sh` (7
     giri, dicembre 2026) su 100.000 voci: gruppi per Tipo 2,8 → 3,3 ms, ordinare per Tipo 36,8 →
     39,8, valori di Tipo 2,5 → 2,9, PagGiù da cima a fondo in Dettagli con i gruppi per Tipo 1,31 →

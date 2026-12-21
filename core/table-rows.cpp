@@ -48,14 +48,15 @@ struct TableLines {
 // il fuoco, tableFilterBlur); fltTextX, dove comincia il testo all'ultimo disegno.
 // La casella (fltField) ha la tastiera solo dopo un clic (fltFocus, DESIGN comune §7); il filtro applicato
 // resta TableState::filter, che l'app legge, scrive e cambia con la scheda: la casella lo segue
-// (tableFilterSync). fltDrag: si sta selezionando col mouse. fltOne e fltMany: la parola del conteggio, che
-// l'app cambia se le sue voci non sono "elementi"
+// (tableFilterSync). fltDrag: si sta selezionando col mouse. fltPaste: un Ctrl+V chiesto da qui aspetta il
+// testo, che vale solo se intanto la tastiera non è andata via e l'app non ha cambiato il filtro. fltOne e
+// fltMany: la parola del conteggio, che l'app cambia se le sue voci non sono "elementi"
 struct TableFilterBar {
     float fltX = 0, fltY = 0, fltH = 0, fltW = 0, fltWant = 0, fltClearW = 0, fltTextX = 0;
     bool fltClearHover = false;
     HoverFade fltFade;
     TextField fltField;
-    bool fltFocus = false, fltDrag = false;
+    bool fltFocus = false, fltDrag = false, fltPaste = false;
     const wchar_t* fltOne = L"elemento";
     const wchar_t* fltMany = L"elementi";
 };
@@ -510,7 +511,7 @@ static bool tableFilterDragEnd(TableFilterBar& b);
 // Toglie la tastiera alla casella, col filtro com'è
 static void tableFilterBlur(TableFilterBar& b) {
     if (!b.fltFocus) return;
-    b.fltFocus = false;
+    b.fltFocus = b.fltPaste = false;
     tableFilterDragEnd(b);
     UI.dirty = true;
 }
@@ -520,6 +521,7 @@ static void tableFilterSync(TableFilterBar& b, const TableState& st) {
     if (b.fltField.text == st.filter) return;
     int n = (int)st.filter.size();
     b.fltField.set(st.filter, n, n);
+    b.fltPaste = false; // il testo in arrivo era per il filtro di prima
 }
 
 // Il campo del filtro nella barra in fondo, alta la barra in y0: sempre visibile (si scrive ovunque
@@ -649,6 +651,7 @@ enum FilterKey { FILTER_KEY_PASS, FILTER_KEY_TAKEN, FILTER_KEY_CHANGED };
     if (vk == VK_LEFT || vk == VK_RIGHT || vk == VK_HOME || vk == VK_END || vk == VK_BACK || vk == VK_DELETE ||
         (ctrl && !shift && (vk == 'A' || vk == 'C' || vk == 'X' || vk == 'V'))) {
         tableFilterSync(b, st);
+        if (ctrl && vk == 'V') b.fltPaste = true;
         b.fltField.key(h, vk, ctrl, shift);
         UI.dirty = true;
         return tableFilterApply(b, st) ? FILTER_KEY_CHANGED : FILTER_KEY_TAKEN;
@@ -669,6 +672,8 @@ enum FilterKey { FILTER_KEY_PASS, FILTER_KEY_TAKEN, FILTER_KEY_CHANGED };
 [[maybe_unused]] static bool tableFilterPaste(TableFilterBar& b, TableState& st, const void* target, const std::wstring& t) {
     if (target != &b.fltField || !b.fltFocus || t.empty()) return false;
     tableFilterSync(b, st);
+    if (!b.fltPaste) return false; // chiesto prima di perdere la tastiera, o per un altro filtro
+    b.fltPaste = false;
     b.fltField.insert(t);
     UI.dirty = true;
     return tableFilterApply(b, st);
