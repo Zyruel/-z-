@@ -34,9 +34,9 @@ vede in nessun diff. Protezione parziale: chi gira come l'utente può ancora cam
 ## Fuori dal compito
 La sicurezza della compilazione con zig. La firma e `/rilascio`.
 
-## Da chiedere a Zyruel
-Il controllo «sotto Program Files» ferma ogni compilazione (consigliato: un ambiente solo) o solo
-quelle da firmare.
+## Deciso da Zyruel (21/12/2026)
+Il controllo «sotto Program Files» ferma ogni compilazione: un ambiente solo, ciò che si prova è
+compilato come ciò che si firma.
 
 ## Fatto quando
 - `cmd //c '.\build.bat z-f'`, `z-f dev`, `firma` e `motore avvio` senza avvisi (zig compreso, con

@@ -35,9 +35,9 @@ disegna un cursore finto in fondo al testo e ha «elemento/elementi» scritti de
 ## Fuori dal compito
 Collegare la casella in [z]f e [z]t (un prompt sul loro ramo, da proporre). Il filtro per colonna.
 
-## Da chiedere a Zyruel
-Su, Giù, PagSu, PagGiù e Invio con il fuoco nel campo: vanno alla lista (consigliato: si filtra e si
-scende senza il mouse) o restano alla casella.
+## Deciso da Zyruel (21/12/2026)
+Su, Giù, PagSu, PagGiù e Invio con il fuoco nel campo vanno alla lista: si filtra e si scende tra i
+risultati senza mouse.
 
 ## Fatto quando
 - Nella cartella di `dev-core`, `cmd //c '.\build.bat motore avvio'`: MSVC e zig senza avvisi.

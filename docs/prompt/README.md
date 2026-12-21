@@ -10,8 +10,8 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
-| [172 · Prove a schermo col mouse vero: zip, copia lunga e il Maiusc+clic nel riquadro non attivo](172-prove-schermo-zip-copia-cursore.md) | pronto | 170 | — |
-| [171 · [z]f: i nit del confronto rimasti](171-correzioni-confronto-nit.md) | bozza | — | — |
+| [172 · Prove a schermo col mouse vero: zip, copia lunga e il Maiusc+clic nel riquadro non attivo](172-prove-schermo-zip-copia-cursore.md) | pronto | — | — |
+| [171 · [z]f: i nit del confronto rimasti](171-correzioni-confronto-nit.md) | pronto | — | — |
 | [173 · Motore: textWidth di una stringa, e drawText di un letterale](173-motore-testo-stringa-e-letterale.md) | pronto | — | — |
 | [174 · Motore: il campo del filtro è una casella dopo un clic](174-motore-campo-del-filtro-casella.md) | pronto | 173 | — |
 | [175 · Motore: le colonne senza spazio si nascondono, se l'app lo chiede](175-motore-colonne-nascoste-per-spazio.md) | pronto | 174 | — |

@@ -31,9 +31,9 @@ dati da un riquadro stretto. `tableColsPlace` cede le larghezze fino a `COL_MIN`
 ## Fuori dal compito
 L'ordine di `yield` (è dell'app). Un segno di colonne nascoste. Accenderlo in [z]f o [z]t.
 
-## Da chiedere a Zyruel
-La soglia: `COL_MIN` per tutte (consigliato) o una larghezza minima per colonna, sotto cui il testo
-non si legge.
+## Deciso da Zyruel (21/12/2026)
+La soglia è `COL_MIN` per tutte le colonne: la larghezza minima di oggi, nessun dato nuovo da dare
+nelle app.
 
 ## Fatto quando
 - Nella cartella di `dev-core`, `cmd //c '.\build.bat motore avvio'`: MSVC e zig senza avvisi.
