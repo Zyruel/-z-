@@ -1,5 +1,5 @@
 # 160 · Il confronto in una finestra sua: la colonna centrale di glifi
-Stato: pronto · Dopo: 159 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: 159 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Nella finestra del confronto lo stato di ogni riga è un glifo colorato in una colonna sola tra i due lati, con la
