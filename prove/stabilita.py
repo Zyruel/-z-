@@ -57,10 +57,11 @@ MEMORIA = os.path.join(QUI, "memoria.ps1")
 N_FILE, N_MOLTI = 200, 5000
 SOGLIA, GIRO_BASE, GIRI_VALUTA = 0.10, 10, 100   # Deciso con Zyruel (18/12/2026): oltre il 10% dal giro 10 al 100
 GIRO_PENDENZA = 50   # dal quale si calcola la pendenza della retta sui campioni (resoconto)
-# Secondo criterio, sulla memoria privata: pendenza oltre SOGLIA_PENDENZA MB per giro. Deciso con Zyruel (21/12/2026);
-# il motivo e la soglia sono proposti da Claude, da confermare: la notte del 20/12 il criterio sopra non scattò al giro
-# 100 (memoria -17,5% in quella finestra) con 0,30 MB per giro e oltre 1 GB a fine notte; 0,10 sta a tre volte il
-# residuo misurato dopo la correzione (0,03) e a un terzo del difetto. L'handle non ha il criterio: sale a gradino.
+# Secondo criterio, sulla memoria privata: pendenza oltre SOGLIA_PENDENZA MB per giro. Deciso con Zyruel (21/12/2026), che
+# ha confermato la soglia e la regola del «non valutabile» (meno di 4 campioni dal giro GIRO_PENDENZA); il motivo è
+# proposto da Claude: la notte del 20/12 il criterio sopra non scattò al giro 100 (memoria -17,5% in quella finestra) con
+# 0,30 MB per giro e oltre 1 GB a fine notte; 0,10 sta a tre volte il residuo misurato dopo la correzione (0,03) e a un
+# terzo del difetto. L'handle non ha il criterio: sale a gradino.
 SOGLIA_PENDENZA = 0.10
 VK = dict(INVIO=0x0D, ESC=0x1B, FINE=0x23, CASA=0x24, SINISTRA=0x25, SU=0x26, GIU=0x28, PAGGIU=0x22, F4=0x73, F5=0x74, F12=0x7B, P=0x50)
 MK_MBUTTON = 0x10
@@ -895,7 +896,7 @@ def scrivi_resoconto(finito=False):
         p = pendenza([x for x in S.campioni if x["giro"] >= GIRO_PENDENZA], chiave)
         if p is not None:
             if chiave == "privata":
-                verdetto = ("**SÌ**, oltre" if pendenza_oltre(p[0]) else "no, non oltre") + " la soglia di %.2f MB per giro (proposta)" % SOGLIA_PENDENZA
+                verdetto = ("**SÌ**, oltre" if pendenza_oltre(p[0]) else "no, non oltre") + " la soglia di %.2f MB per giro" % SOGLIA_PENDENZA
             else:
                 verdetto = "senza verdetto: sale a gradino"
             righe.append("- Pendenza della %s dal giro %d: **%+.3f %s per giro**, %+.1f %s all'ora (retta sui campioni a finestre chiuse, con i picchi degli episodi se ce ne sono; %d campioni; %s)" % (

@@ -363,8 +363,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   script; un file `build\stabilita\STOP` lo ferma dopo il giro in corso. La soglia (Deciso, 18/12): privata,
   handle, GDI, USER o thread oltre il 10% dal giro 10 al giro 100, a finestre chiuse. Dal 21/12 un
   secondo criterio, sulla sola memoria privata: la retta dei campioni dal giro 50 oltre 0,10 MB per
-  giro dà un SÌ nel resoconto (`SOGLIA_PENDENZA`; deciso con Zyruel, soglia e motivo proposti da
-  Claude, da confermare); l'handle resta un'informazione perché sale a gradino. Le cartelle
+  giro dà un SÌ nel resoconto, e con meno di 4 campioni «non valutabile» (`SOGLIA_PENDENZA`; Deciso con
+  Zyruel il 21/12: criterio, soglia e regola; il motivo è proposto da Claude); l'handle resta un'informazione
+  perché sale a gradino. Le cartelle
   di prova sono in `%LOCALAPPDATA%\Temp\z-f-prova\stabilita-ciclo` e le toglie lui;
 - `handle-tipi.py <pid> [--nomi] [--csv f] [--ogni N --per M]` (159): gli handle di un processo per
   tipo. Una prova di più ore va lanciata staccata dall'app, con `Invoke-CimMethod -ClassName

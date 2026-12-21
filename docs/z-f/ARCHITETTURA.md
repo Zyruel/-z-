@@ -589,7 +589,8 @@ sotto il picco del giro 10. Voci in `da-sistemare.md`. PC in stand-by: no (nessu
 spento o bloccato: non provato, a corrente non si spegne mai.
 
 **Criterio sulla pendenza.** Oltre alla soglia del 10%, il resoconto dà un verdetto sulla retta dei campioni dal giro 50
-per la memoria privata: oltre 0,10 MB per giro è un SÌ (`SOGLIA_PENDENZA`). La notte dà SÌ, la prova dei 1000 giri dopo
+per la memoria privata: oltre 0,10 MB per giro è un SÌ (`SOGLIA_PENDENZA`; deciso con Zyruel il 21/12/2026, con
+«non valutabile» sotto i 4 campioni). La notte dà SÌ, la prova dei 1000 giri dopo
 la correzione (0,03) no. L'handle resta un'informazione: sale a gradino.
 
 **Memoria di una finestra chiusa.** `panesFree` libera le cartelle lette di ogni finestra (`tabListsFree`: `Listing` di
