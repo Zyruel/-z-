@@ -14,88 +14,29 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Quelle del ciclo del 19/12 le ha decise Zyruel il 20/12/2026: ciò che si cambia è in «Da correggere», le scelte «tenere
-così» sono nelle voci di `DESIGN.md` §7 e §10 (chi, quando e il motivo in `locale/scelte-design.md`), le strade non scelte in `idee.md`. Nuove,
-trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
-
-- [ ] **Confronto, ordine unico: il costo di un filtro e del secondo riordino** (163, `/controllo`). Con l'ordine unico
-  `cmpRowsSort` riordina tutte le righe a ogni `applyFilter` (ogni tasto del campo filtro, ogni gruppo aperto o chiuso,
-  ogni arrivo dei totali delle cartelle), anche se l'ordine non è cambiato: a 100.000 voci per lato 10 ms per Data,
-  Dimensione e Tipo, 3–5 per Attributi e Stato, 1,3 per Nome (prima l'ordine delle righe veniva dall'ordine della lista,
-  O(n)). In più un cambio d'ordine fa un secondo `sortListing` (10–17 ms, l'altro riquadro: `cmpMirror`), che serve solo
-  a `cmpSnap` (Nome crescente) e all'uscita dal confronto. Strade: (a) lasciare così (sotto la soglia di un frame, e in
-  cartelle normali sono microsecondi); (b) tenere in `A.pair` l'ordine calcolato con la chiave (colonna, verso, id delle
-  liste, numero di righe), rifatto solo se cambia (da non usare per Dimensione e Destinazione, che dipendono da totali
-  e collegamenti che arrivano dopo), e riordinare l'altra lista solo se il nuovo ordine è Nome crescente, con un
-  `resort` all'uscita. (b) sono due meccanismi con le loro invalidazioni: serve una scelta prima.
-- [ ] **Confronto, ordine unico: Destinazione e totali delle cartelle del riquadro non attivo** (163, `/controllo`).
-  Le destinazioni dei collegamenti (`linksQueueCurrent`) e i totali delle cartelle (`dirsize.cpp`) si leggono solo per
-  il riquadro attivo (DESIGN §7, «Riquadri non attivi»). L'ordine per Destinazione, e i gruppi o l'ordine per Dimensione
-  sulle cartelle, usano i valori di tutti e due i lati: se l'altro riquadro non li ha ancora, le righe cambiano posto
-  quando lo si attiva e arrivano i suoi. Strade: (a) accettarlo e scriverlo nel DESIGN come limite (succede solo con
-  collegamenti o cartelle e solo la prima volta); (b) leggere collegamenti e totali anche per l'altro riquadro del
-  confronto (un lavoro in più per il riquadro che non si guarda).
-- [ ] **Il primo clic come sola attivazione: e il destro, il centrale, i tasti laterali?** (157). La decisione dice «il
-  primo clic»; ho fatto solo il sinistro (`WM_LBUTTONDOWN`, `input.cpp`), perché il destro apre il menu della voce sotto
-  il mouse e un destro che attiva soltanto sarebbe un gesto perso. Il difetto che restava (con ordini diversi nei due
-  riquadri il destro riordinava le righe e il menu era quello di un'altra voce) non c'è più: dal prompt 163 l'ordine è
-  uno per i due lati e l'attivazione non sposta niente. Resta la domanda sul gesto: (a) lasciare così, il destro attiva
-  e apre il menu sulla voce sotto il mouse (com'è ora); (b) il destro attiva e basta, come il sinistro (due destri per
-  un menu).
-- [ ] **La conferma «Sposta nel Cestino?» di Windows, se l'utente l'ha accesa, compare anche per ogni sostituzione di
-  Copia → e ←** (157; non provata: è un'impostazione di sistema, «Visualizza conferma eliminazione», che le prove non
-  toccano). Per far chiedere «eliminare definitivamente?» `recycleFlags` (`fileops.cpp`) non passa mai `FOF_NOCONFIRMATION`,
-  come ogni Elimina: con l'impostazione accesa la shell chiede anche per ogni sostituzione che va nel Cestino. Con
-  l'impostazione spenta (il valore di norma, quello del PC di prova) nessuna finestra, provato. Strade: (a) tenere così: la
-  scelta è quella dell'utente in Windows, come per ogni Elimina (consiglio); (b) un controllo prima: dove l'impostazione è
-  accesa, la sostituzione locale non passa dalla shell per la sola conferma, e il rischio «troppo grande» resta senza avviso.
-- [ ] **Il bordo di una colonna in un riquadro non attivo: attivazione o presa?** (controllo del 157). Il bordo
-  dell'anteprima del riquadro appena attivato vale subito (è un gesto), il bordo tra due colonne (`colBorderAt`,
-  intestazione) no: il primo clic attiva e basta, e la presa serve un secondo clic. DESIGN §7 dice «tranne la presa di
-  un bordo». Strade: (a) tenere così, una regola sola per l'intestazione (consiglio); (b) anche la presa di colonna
-  vale subito, e §7 lo scrive.
-- [ ] **Il ridimensionamento occupa il thread dell'interfaccia 25–95 ms: è normale?** (notte del prompt 149, 20/12/2026).
-  `messaggio lento 0x0005` (`WM_SIZE`) sempre insieme a `0x0047` (`WM_WINDOWPOSCHANGED`, che lo contiene: stesso istante,
-  stessa durata): 100 coppie in 8 h, mediana 63 ms, peggiore 95 ms, sparse (1–24 all'ora, senza aumento). In 51 di
-  100 c'è un `Present lento` allo stesso istante; di `Present lento` ce ne sono 158 (17–161 ms, mediana 39), gli altri
-  107 senza `WM_SIZE`. Altre righe della stessa famiglia: `frame lento` 22 (peggiore 49 ms), `atlante miniature
-  lento` 3 (20 ms), `attesa contesto D3D` 3 (peggiore 57 ms). Nelle prove brevi del 19/12 erano 35–93 ms: stessi numeri,
-  non peggiorano con le ore. In `core/loop.cpp`, `WM_SIZE` fa `gfxResize` e poi `render()` subito (ridimensionamento
-  fluido) sul thread dell'interfaccia, e il `Present` può aspettare DWM: deduzione, non misurata dentro il messaggio.
-  Non è un cedimento (nessun crash, `WM_NULL` peggiore 22 ms, nessun messaggio senza risposta), ma va contro «il thread
-  dell'interfaccia non aspetta il vsync» (CLAUDE.md, principio 3). Strade: (a) tenere così: è il prezzo del
-  ridimensionamento fluido e si vede solo trascinando il bordo; si scrivono i valori in `/prova` §6; (b) `render()` di
-  `WM_SIZE` senza aspettare il vsync (rimandato al ciclo dei frame); (c) prima misurare con un trascinamento vero se
-  il ritardo si sente (non fatto: la notte ridimensiona con messaggi, non col mouse).
-- [ ] **Chiudere una finestra dopo una GPU persa costa 40–120 ms sul thread dell'interfaccia** (stessa notte).
-  `messaggio lento 0x0010` (`WM_CLOSE`): 37 volte su 43 episodi `gpu`, mai in un giro normale (3218), mediana 74 ms,
-  peggiore 120; con lui le sue parti, 37 volte (ARCHITETTURA, «Una chiusura lenta»): `chiusura: WM_DESTROY` (mediana
-  0,7 ms, fino a 88) e `chiusura: resto di DestroyWindow` (mediana 71 ms, fino a 119). Solo negli episodi `gpu` anche
-  `messaggio lento 0x0086` (`WM_NCACTIVATE`) 6 volte (peggiore 63 ms), `0x0002` (`WM_DESTROY`) 4 (88 ms),
-  `0x8001` (`WM_APP_LISTING`) 1 (35 ms), `chiusura: trascinamento` 2 (80 ms), `chiusura: schede` 1 (47 ms) e
-  `chiusura: salvati e coda` 1 (88 ms). Deduzione: il rilascio delle risorse D3D dopo la perdita del device è lento e
-  cade in chiusura; la GPU persa è un caso raro. Strade: (a) tenere così e scrivere in `/prova` §6 che la chiusura lenta
-  dopo una GPU persa è normale (consiglio); (b) cercare perché il «resto di DestroyWindow» costa 70 ms con la swapchain
-  persa.
-- [ ] **Due messaggi lenti isolati nei giri normali, mai più ripetuti** (stessa notte): `messaggio lento 0x000F`
-  (`WM_PAINT`) 66 ms alle 09:11:00 e `0x800D` (`WM_APP_PREVIEW`, arriva l'anteprima) 40 ms alle 11:52:28, una volta
-  ciascuno in 3218 giri. Deduzione: un singhiozzo del PC e non del codice, perché non tornano (e `WM_NULL` peggiore è
-  22 ms in tutta la notte). Strade: (a) tenere così; se tornano in una prova, guardare che cosa girava sul PC (consiglio).
-- [ ] **La finestra del confronto in un riavvio per aggiornamento: si chiude e non torna?** (159). Il DESIGN §10 lo
-  segna *Proposta di Claude*; il codice è fatto così (`restartKeep()` non è chiamata alla chiusura, `input.cpp`).
-  Scenario: aggiornamento con una finestra normale e una del confronto aperte; dopo il riavvio c'è solo la normale.
-  Con aperta la sola finestra del confronto il riavvio non riapre niente. Strade: (a) così, il confronto non si salva
-  mai (consiglio, come la scelta del 19/12/2026); (b) riaprirla dopo il riavvio con le sue due cartelle (costa una riga
-  in `riavvio-<pid>.txt` e un caso in `restartOpenRest`).
-
-- [ ] **La finestra del confronto con una cartella di partenza sparita o rinominata da fuori** (159, `pair.cpp`
-  `pairNavigated`, `watch.cpp` `folderGone`). Sparita: il lato risale alla cartella sopra (`g_navFromDisk`), il confronto
-  e il collegamento restano accesi e la radice non cambia: Copia → e ← agiscono su quella cartella sopra, e da lì ↑ e le
-  sottocartelle sono bloccate. Rinominata: `A.pair.root` resta il nome vecchio e `cmpWinStays` blocca ogni
-  sottocartella. Strade: (a) chiudere la finestra con un avviso (consiglio: il confronto non ha più senso e i due casi
-  sono rari); (b) spegnere il confronto e lasciare le due liste; (c) seguire il nuovo nome aggiornando la radice.
+Nessuna voce aperta: le undici del 21/12/2026 le ha decise Zyruel (sotto, in «Da correggere»; chi, quando e il motivo in `locale/scelte-design.md`).
 
 ## Da correggere
+
+Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte consigliate le ha confermate senza un motivo suo, le altre le ha scelte lui):
+
+- [ ] **Scelte del 21/12/2026 da fare nel codice.** (a) Confronto: Destinazione e totali delle cartelle si leggono anche per l'altro
+  riquadro (`linksQueueCurrent`, `dirsize.cpp`), così le righe non cambiano posto quando lo si attiva; DESIGN §7, «Riquadri non
+  attivi», scrive l'eccezione. (b) La presa del bordo tra due colonne vale subito anche in un riquadro non attivo (`colBorderAt`,
+  `input.cpp`), come il bordo dell'anteprima; DESIGN §7 («tranne la presa di un bordo») va riscritto. (c) Se una cartella di
+  partenza della finestra del confronto sparisce o è rinominata da fuori, la finestra si chiude con un avviso che dice perché
+  (`pair.cpp` `pairNavigated`, `watch.cpp` `folderGone`). (d) Motore: cercare perché «resto di DestroyWindow» costa circa 70 ms
+  (fino a 119) con la swapchain persa, nella chiusura dopo una GPU persa (37 episodi su 43 `gpu` della notte del 149; `core/gfx.cpp`,
+  `core/loop.cpp`; ARCHITETTURA, «Una chiusura lenta»). (e) Una prova con un trascinamento vero del bordo (mouse vero) che dica se
+  i 25–95 ms di `WM_SIZE` si sentono; poi si sceglie tra tenere (scrivere i valori in `/prova` §6) e `render()` senza vsync nel
+  ciclo dei frame (`core/loop.cpp`).
+- [ ] **Scelte del 21/12/2026 da scrivere nei documenti (nessun codice).** Si tengono così: il riordino a ogni filtro del confronto
+  (circa 10 ms a 100.000 voci per Data, Dimensione e Tipo; DESIGN §7, *Ordine, gruppi e filtri*, con i numeri); il destro su un
+  riquadro non attivo attiva e apre il menu sulla voce sotto il mouse (DESIGN §7, «Il primo clic»); la conferma «Sposta nel
+  Cestino?» di Windows, se l'utente l'ha accesa, compare anche per le sostituzioni di Copia → e ← (DESIGN §7); i due messaggi lenti
+  isolati della notte del 149 (`WM_PAINT` 66 ms, `WM_APP_PREVIEW` 40 ms: se tornano, guardare cosa girava sul PC; `/prova` §6);
+  il confronto non si salva né si riapre in un riavvio per aggiornamento (togliere il segno *Proposta di Claude* dal DESIGN §10);
+  i quattro colori `C_CMP_*` restano in `core/theme.h` e nel DESIGN comune §2 (D-012, scelta di Zyruel).
 
 I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
 lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
@@ -138,10 +79,6 @@ Dal controllo e dalla revisione del rilascio 1.0.0-beta.16 (21/12/2026; il resto
   è §7 «Confrontare»); `docs/core/DESIGN.md` §2 ha ancora la *Proposta* di `C_GRAPH_2` (decisa e costruita?); DESIGN §10 dice
   che un file letto si ricorda «per coppia (percorsi, dimensioni e date), non con un hash», ma `g_cmpV` usa un hash a 64 bit
   della coppia (collisione trascurabile): precisare che non è un hash del contenuto.
-- [ ] **I quattro colori del confronto (`C_CMP_DIFF`, `C_CMP_ONLY` e i `_G` dei glifi) stanno in `core/theme.h` ma sono solo di
-  [z]f** (D-012, dubbio; il DESIGN comune §2 li elenca, quindi non è una violazione scritta). Strada: tenerli (come ora, comuni
-  nella tabella) oppure spostarli in `ZF_COLORS_APP` dell'`id.h` dell'app. **Da decidere con Zyruel.**
-
 - [ ] **«Vai a» per il confronto: tre dubbi del controllo del 161** (`goto.cpp`, `menu.cpp`). (a) `cmpFolderOk` e `gotoScopeOk`
   usano `zipPathLike` (solo il nome): una cartella vera chiamata `backup.zip` è rifiutata («né un archivio»), e una
   sottocartella `x.zip` proposta da «Vai a» non passa da `gotoScopeOk` (si guarda solo il padre). Strada: `Listing::zipLen`
