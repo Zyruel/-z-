@@ -135,7 +135,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   prove a messaggi (sezione 4) non succede: la finestra si avvia ridotta da PowerShell,
   `Start-Process build\z-f-dev.exe -ArgumentList "--new-window" -WindowStyle Minimized -PassThru`
   (dà il PID), e `finestra-prova.py <pid> dietro` la rimette com'era sotto tutte le altre, senza
-  attivarla. Non con `cmd //c 'start …""…'` da Bash: Git Bash rovina le virgolette vuote del titolo
+  attivarla. Non con `cmd //c 'start …'` da Bash con un titolo tra virgolette, vuoto o no (nel 173 `start /wait "x"` non ha lanciato niente): Git Bash rovina le virgolette del titolo
   e Windows mostra a Zyruel "Impossibile trovare '\\'" (successo più volte, l'ultima nel 099 e il 18/12/2026: dal 20/12/2026 lo ferma `.claude/hooks/regole.sh`, anche da PowerShell). Con lo strumento dello schermo, prima di avviarla uno screenshot; se c'è testo che non
   è nostro, la si chiude per PID e si aspetta.
 - **`build\z-f-dev.exe` in uso da una finestra non nostra** (il link fallisce con LNK1104): non la
