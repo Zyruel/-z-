@@ -1,5 +1,5 @@
 # 173 · Motore: textWidth di una stringa, e drawText di un letterale
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · ramo dev-core · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 `core/text.cpp` misura una `std::wstring` e disegna un testo fisso senza che chi chiama passi la
