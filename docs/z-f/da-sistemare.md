@@ -36,6 +36,18 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   minimo Ctrl+K): il cursore resta nel filtro, anche se i tasti vanno al menu. Senza casella è già così (il campo con
   un filtro mostra il suo cursore anche col menu aperto). (a) **Proposta:** lasciare, alla chiusura del menu la
   tastiera torna alla casella; (b) non disegnare il cursore del filtro mentre un menu è aperto.
+- [ ] **Motore: una colonna filtrata nascosta per lo spazio filtra senza che si veda** (prompt 175,
+  `TableCols::hideUnfit`, `core/table-cols.cpp`; [z]f fa già così con le sue). La finestra si stringe, la colonna
+  con il filtro sparisce con titolo e imbuto in `C_ACCENT`, la lista resta filtrata. Torna allargando. Il DESIGN
+  comune dice che nascondere una colonna **dal menu** ne toglie il filtro ("un filtro che non si vede non resta").
+  (a) **Proposta:** lasciare, il filtro non si perde per un ridimensionamento; (b) un segno nella barra in fondo
+  che dice che c'è un filtro di colonna; (c) una colonna filtrata cede per ultima e si nasconde solo se non ce ne
+  sono altre.
+- [ ] **Motore: spuntare o togliere dal menu una colonna che non ci sta non cambia niente a schermo** (175,
+  `hideUnfit`; DESIGN comune §7, "Avvisi": un'azione senza un effetto visibile dà un avviso). Finestra stretta, Tipo
+  nascosta e spuntata: il clic la toglie, un altro la rimette, e si vede solo riaprendo il menu. (a) **Proposta:**
+  lasciare, la spunta dice la scelta e la colonna torna allargando; (b) l'app avvisa ("La colonna non ci sta: allarga
+  la finestra"); (c) la voce del menu lo dice a destra.
 
 Le altre voci del 21/12/2026 le ha decise Zyruel (chi, quando e il motivo in `locale/scelte-design.md`).
 
@@ -45,6 +57,19 @@ Le altre voci del 21/12/2026 le ha decise Zyruel (chi, quando e il motivo in `lo
   `VK_BACK`, e `app/z-t/input.cpp`, lo stesso). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo
   resta un carattere spaiato e serve un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che la casella e
   il programma minimo usano già: ogni app la usa sul suo ramo, quando collega la casella.
+
+- [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
+  ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).
+  Programma minimo a 700 px (colonne già cedute a `COL_MIN`): il bordo di Dimensione trascinato di 30 px a sinistra
+  non si muove, ma la larghezza scelta passa da 90 a 48, e allargando la finestra Dimensione resta a 48. Il massimo è
+  `room` meno le altre come si vedono, quindi la richiesta viene tagliata sotto la scelta di prima. Da fare: un
+  trascinamento che allarga non salva meno della scelta di prima. Con `hideUnfit` c'è anche il caso di una colonna
+  che si nasconde a trascinamento in corso (la finestra ridimensionata da tastiera col tasto del mouse premuto): la
+  sua scelta diventa il minimo (dal codice, non provato).
+
+- [ ] **[z]f: il nascondersi delle colonne è scritto due volte** (175; `app/z-f/app.cpp`, `layoutItems`, il ciclo
+  su `need` prima di `tableColsPlace`). Il motore ora fa lo stesso con `TableCols::hideUnfit`: sul ramo di [z]f,
+  dopo l'unione di `dev-core`, si accende in `kCols` (`columns.cpp`) e il ciclo si toglie; a schermo non cambia niente.
 
 - [ ] **Voci lente nel registro durante le prove del 170 (21/12/2026, 21:25–21:48)**, `build\z-f-log.txt` è condiviso da tutti i
   processi e la riga non dice quale: `messaggio lento 0x0020` (`WM_SETCURSOR`) 45,30 ms alle 21:25:01 e 46,10 / 46,29 ms alle 21:27:22–24,

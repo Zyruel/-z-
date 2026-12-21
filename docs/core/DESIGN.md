@@ -538,16 +538,23 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     dell'app, larghe quanto scelto (minimo `COL_MIN`); con la finestra stretta cedono una dopo
     l'altra fino al minimo, nell'ordine dell'app. Lo spazio tra due testi sta nella colonna di
     sinistra, tranne dopo una allineata a destra, dove sta in quella di destra;
+    - **colonne che non stanno nemmeno al minimo**, in un'app che lo accende
+      (`TableCols::hideUnfit`): si nascondono una alla volta, nello stesso ordine in cui cedono,
+      invece di restare troncate; lo spazio che lasciano torna alle altre; la prima non si nasconde
+      mai. Restano spuntate nel menu delle colonne, la scelta non cambia e tornano da sole,
+      nell'ordine inverso, quando lo spazio c'è. Finché non si vedono non hanno bordo né imbuto, la
+      freccia dell'ordine, se era la loro, sta sulla prima, e l'ordine resta; resta anche il loro
+      filtro (*Proposta*). Senza, ogni colonna resta, troncata;
   - **intestazione:** testo `C_DIM`, freccia ↑/↓ sulla colonna di ordinamento (sulla prima se
     quella non si vede). Clic per ordinare, di nuovo per invertire; il primo clic parte dal più
     grande o recente nelle colonne che l'app dice (date, dimensioni), dalla A nelle altre. Tooltip:
     "Ordina per …", l'ordine attuale se è quella colonna, "Tasto destro: colonne da mostrare e
     raggruppamento";
   - **menu delle colonne** (tasto destro sull'intestazione): le colonne dopo la prima, con la
-    spunta su quelle che si vedono; il clic ne mostra o nasconde una. La prima non c'è: si vede
-    sempre. Nascondere la colonna per cui la lista è ordinata la riordina per la prima dalla A (la
-    freccia non resta sulla prima con le voci in un altro ordine); nascondere una colonna ne toglie
-    il filtro (un filtro che non si vede non resta);
+    spunta su quelle scelte; il clic ne mostra o nasconde una. La prima non c'è: si vede
+    sempre. Nascondere dal menu la colonna per cui la lista è ordinata la riordina per la prima
+    dalla A (la freccia non resta sulla prima con le voci in un altro ordine); nascondere dal menu
+    una colonna ne toglie il filtro (un filtro che non si vede non resta);
   - **bordi tra le colonne** (a sinistra di ogni colonna dopo la prima), a metà dello spazio tra i
     testi; si afferrano solo qui, in una fascia di `COL_GRIP` (4) per lato. Sopra la fascia:
     cursore ↔ di Windows e una linea verticale 1 px `C_LINE`, `C_SEL_EDGE` mentre la si trascina.

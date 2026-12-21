@@ -8,11 +8,14 @@
 // (/Ibuild: gli shader precompilati da build.bat z-f; senza, si compilano all'avvio)
 // Con zig, le opzioni di build_zig.bat più -Wno-unused-function: il programma non usa tutte le
 // funzioni static del motore (workDrain, fontLineH…), e zig avvisa per ognuna; MSVC no.
-// Uso: build\motore-minimo.exe [--prova-avvio] [--prova-menu=N] [--chiaro] [--barra-nascosta] [--scala=1,75]   (--chiaro: il tema chiaro, anche con Windows scuro;
-//        --scala=<n> (prompt 135): forza la scala dell'interfaccia, da 1,0 a 3,0, anche col DPI di sistema a 96)
+// Uso: build\motore-minimo.exe [--prova-avvio] [--prova-menu=N] [--chiaro] [--barra-nascosta] [--scala=1,75]
+//        [--colonne-nascoste] [--prova-colonne]
+//        (--chiaro: il tema chiaro, anche con Windows scuro; --scala=<n> (prompt 135): forza la scala
+//        dell'interfaccia, da 1,0 a 3,0, anche col DPI di sistema a 96)
 //   - a sinistra la tabella (core/table*): 300 righe lette "su un thread", che il primo frame
-//     aspetta (firstWait); clic sul titolo ordina, il bordo della colonna Numero si trascina (Esc
-//     torna a prima; il doppio clic qui non adatta la colonna: niente tableColFit), la barra di
+//     aspetta (firstWait), con le colonne Nome, Tipo, Numero e Dimensione; clic sul titolo ordina, i
+//     bordi delle colonne si trascinano (Esc torna a prima; il doppio clic qui non adatta la colonna:
+//     niente tableColFit), il tasto destro sull'intestazione apre il menu delle colonne; la barra di
 //     scorrimento si prende o salta dove si clicca (Esc torna a prima),
 //     digitare filtra, la × o Esc vuotano il filtro; il mouse fermo su titolo e filtro: i tooltip; Su, Giù,
 //     PagSu, PagGiù, Home, Fine muovono il cursore e la selezione, Invio dice la riga (un avviso)
@@ -20,6 +23,10 @@
 //     Canc, Backspace, trascinamento e doppio clic; Su, Giù, PagSu, PagGiù, Invio e le scorciatoie restano
 //     della lista; Esc vuota e torna alla lista, un clic altrove toglie il fuoco. --parola: le voci sono
 //     "riga"/"righe" nel suggerimento del campo
+//   - --colonne-nascoste (prompt 175): accende TableCols::hideUnfit: stringendo la finestra le colonne
+//     che non stanno nemmeno al minimo spariscono (Tipo, poi Dimensione, poi Numero), spuntate nel menu,
+//     e tornano allargando. --prova-colonne: i controlli della regola e del suo seguito (bordi, freccia,
+//     imbuto, menu), «prova colonne: …» nel registro, 1 se va come deve; poi chiude
 //   - a destra il pannello; il mouse fermo sopra: il tooltip
 //   - clic sul pannello, tasto destro o Ctrl+M (dalla tabella delle scorciatoie): il menu
 //   - Ctrl+K (300 voci) e Ctrl+Maiusc+K (10 000): il menu con la casella di ricerca (core/menu.cpp,
@@ -259,23 +266,38 @@ struct TooltipExtra {};
 #include "../core/popup.cpp"
 #include "../core/tray.cpp"
 
-// --- la tabella: Nome e Numero ---------------------------------------------------------------------
-enum { COL_NAME, COL_NUM, COL_COUNT };
+// --- la tabella: Nome, Numero, Tipo e Dimensione ---------------------------------------------------
+// Sullo schermo, da sinistra: Nome, Tipo, Numero, Dimensione; con la finestra stretta cedono Tipo,
+// poi Dimensione, poi Numero (un ordine diverso da quello dello schermo, apposta)
+enum { COL_NAME, COL_NUM, COL_KIND, COL_SIZE, COL_COUNT };
+// Le larghezze predefinite (un'app le ha nel suo theme.h)
+constexpr float NUM_W = 80, KIND_W = 100, SIZE_W = 90;
 static const TableColDef kColDefs[] = {
     { L"Nome", L"Ordina per nome", nullptr, nullptr, false, false, 0, true },
-    { L"Numero", L"Ordina per numero", nullptr, "numero", true, true, 80, true },
+    { L"Numero", L"Ordina per numero", nullptr, "numero", true, true, NUM_W, true },
+    { L"Tipo", L"Ordina per tipo", nullptr, "tipo", false, false, KIND_W, true },
+    { L"Dimensione", L"Ordina per dimensione", nullptr, "dimensione", true, true, SIZE_W, true },
 };
-static const int kColOrder[] = { COL_NUM };
-static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColOrder };
+static const int kColOrder[] = { COL_KIND, COL_NUM, COL_SIZE };
+static const int kColYield[] = { COL_KIND, COL_SIZE, COL_NUM };
+static TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield }; // non const: --colonne-nascoste accende hideUnfit
 constexpr uint32_t ROWS = 300;
 
-// Le righe per le funzioni table* del motore: il nome "Riga N", il numero un valore sparso
+// Le righe per le funzioni table* del motore: il nome "Riga N", il numero un valore sparso, il tipo tra
+// tre e la dimensione un altro valore sparso
 struct MiniRows {
     static int num(uint32_t r) { return (int)(r * 37 % 1000); }
     static int name(uint32_t r, wchar_t* b) { return _snwprintf(b, 15, L"Riga %03u", r + 1); }
+    static const wchar_t* kind(uint32_t r) {
+        static const wchar_t* const k[] = { L"Documento", L"Immagine", L"Archivio" };
+        return k[r % 3];
+    }
+    static int size(uint32_t r) { return (int)(r * 53 % 900) + 1; } // KB
     uint32_t count() const { return ROWS; }
     bool less(int col, uint32_t a, uint32_t b, bool desc) const {
         if (col == COL_NUM && num(a) != num(b)) return desc ? num(a) > num(b) : num(a) < num(b);
+        if (col == COL_KIND && wcscmp(kind(a), kind(b))) return (wcscmp(kind(a), kind(b)) < 0) != desc;
+        if (col == COL_SIZE && size(a) != size(b)) return desc ? size(a) > size(b) : size(a) < size(b);
         return desc && col == COL_NAME ? a > b : a < b;
     }
     bool textHas(uint32_t row, const wchar_t* lower) const {
@@ -295,14 +317,15 @@ struct MiniRows {
 // L'opzione finta: ⚙ della barra laterale (o Ctrl+,) mostra un avviso al posto delle opzioni di un'app
 static void optionsOpen();
 
-// Il bordo della colonna Numero, per il trascinamento del motore
+// I bordi delle colonne, per il trascinamento del motore
 static void layout();
 static float sideContentH(); // la barra laterale: l'altezza del contenuto (sideWalk)
 struct MiniEdges;
 
 // --- lo stato della finestra ----------------------------------------------------------------------
 enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR, CMD_OPTIONS,
-       CMD_SEARCH, CMD_SEARCH_BIG, CMD_POPUP, CMD_POPUP_SEARCH, CMD_POPNOTICE, CMD_POPNOTICE_ERR, CMD_PICK = 100 }; // i comandi: voci del menu e tasti; CMD_PICK + n: la voce n del menu con ricerca
+       CMD_SEARCH, CMD_SEARCH_BIG, CMD_POPUP, CMD_POPUP_SEARCH, CMD_POPNOTICE, CMD_POPNOTICE_ERR,
+       CMD_COL = 50, CMD_PICK = 100 }; // i comandi: voci del menu e tasti; CMD_COL + c: la colonna c nel menu delle colonne; CMD_PICK + n: la voce n del menu con ricerca
 const int SEARCH_ITEMS = 300, SEARCH_ITEMS_BIG = 10000; // le voci del menu con ricerca (Ctrl+K, Ctrl+Maiusc+K)
 enum { EDGE_SIDE = COL_COUNT };                       // il bordo della barra laterale, dopo quelli delle colonne (MiniEdges)
 const int SIDE_SECS = 3;                              // le sezioni della barra laterale (kSideSecs)
@@ -338,7 +361,7 @@ struct Mini : UiState, TableState, TableLines, TableWin, TableLayout, TableFilte
 static thread_local Mini* t_mini = nullptr;
 #define M ZF_WIN(t_mini, "M")
 
-// La colonna Numero e il bordo della barra laterale, che sta a destra di ciò che comanda
+// Le colonne della tabella e il bordo della barra laterale, che sta a destra di ciò che comanda
 struct MiniEdges {
     float& chosen(int b) { return b == EDGE_SIDE ? sidebarChosen() : M.colW[b]; }
     float shown(int b) { return b == EDGE_SIDE ? sidebarShown() : M.colWd[b]; }
@@ -398,11 +421,14 @@ static void layout() {
     M.cellH = UI.rowH;
     M.iconX = M.listX + UI.padX;
     M.nameX = M.iconX + (float)I.size + px(ui::GAP_M);
-    M.colWd[COL_NUM] = px(M.colW[COL_NUM]);
+    for (int c = 1; c < COL_COUNT; c++) M.colWd[c] = M.colOn >> c & 1 ? px(M.colW[c]) : 0; // ogni volta dalle larghezze volute
     float right = M.listR - UI.sbW - UI.padX;
     M.nameRoom = right - M.listX - px(ui::COL_MIN) * 2; // il nome tiene almeno due colonne strette
     tableColsPlace(kCols, M, right, M.nameRoom);
-    M.nameEnd = M.colX[COL_NUM] - UI.padX;
+    // Una colonna che si nasconde non ha più bordo: il mouse rimasto lì non dà il cursore ↔
+    if (M.colHover >= 0 && M.colWd[M.colHover] <= 0) M.colHover = -1;
+    // Una colonna nascosta comincia dove comincia la successiva; senza nessuna il nome arriva in fondo
+    M.nameEnd = tableColLast(kCols, M) < 0 ? right : M.colX[kColOrder[0]] - UI.padX;
     tableFilterBarPlace(M, M);
     tableClampScroll(M, M);
     sidebarScrollClamp(sideContentH()); // più alta, la barra può non avere più niente da scorrere
@@ -1341,9 +1367,14 @@ static void drawTable(double dt) {
         float nEnd = M.nameEnd; // la conferma sul posto sta a destra del nome, che si accorcia per lasciarle posto
         if (confirmIs((int)r)) nEnd = confirmDraw(M.nameEnd, y + textOff, kAskText);
         drawText(M.nameX, y + textOff, buf, n, C_TEXT, nEnd);
-        n = _snwprintf(buf, 15, L"%d", MiniRows::num(r));
-        drawTextRight(tableColStart(kCols, M, COL_NUM, UI.padX), tableColEnd(kCols, M, COL_NUM, UI.padX), y + textOff, buf, n,
-                      tableIsSel(M, r) ? C_DIM_SEL : C_DIM);
+        uint32_t dim = tableIsSel(M, r) ? C_DIM_SEL : C_DIM;
+        for (int c = 1; c < COL_COUNT; c++) {
+            if (M.colWd[c] <= 0) continue; // tolta dal menu o nascosta per lo spazio
+            float x0 = tableColStart(kCols, M, c, UI.padX), x1 = tableColEnd(kCols, M, c, UI.padX);
+            if (c == COL_KIND) { drawText(x0, y + textOff, MiniRows::kind(r), dim, x1); continue; }
+            n = c == COL_NUM ? _snwprintf(buf, 15, L"%d", MiniRows::num(r)) : _snwprintf(buf, 15, L"%d KB", MiniRows::size(r));
+            drawTextRight(x0, x1, y + textOff, buf, n, dim);
+        }
     }
     tableScrollBarDraw(M, M);
     if (M.loaded && M.view.empty()) drawText(M.iconX, M.listTop + floorf(rh * 0.5f), L"Nessun risultato per il filtro", C_DIM);
@@ -1405,8 +1436,148 @@ static void imgProbeDraw(float W, float H) {
     img(40 + 288 + 20, UI.tabH + 40 + 64 + 20, 120, 120, 0, 0, 200, 200);
 }
 
+// --- --prova-colonne: le colonne che non ci stanno nemmeno al minimo (prompt 175) -----------------
+// Gira dentro un frame, per contare i quad dell'intestazione; lavora su copie, la finestra non cambia
+static int g_colProbe = 0; // 0 niente, 1 da fare nel prossimo frame, 2 fatta
+
+static void columnsProbe() {
+    auto ok = [](const char* what, bool v) { hitchLog(what, v ? 1u : 0u, 0); };
+    TableCols on = kCols, off = kCols;
+    on.hideUnfit = true;
+    off.hideUnfit = false;
+    const float mn = px(ui::COL_MIN), right = 1000;
+    float wanted = 0;
+    for (int c = 1; c < COL_COUNT; c++) wanted += px(kColDefs[c].w);
+    auto place = [&](const TableCols& t, float room) { // come un layout dell'app: dalle larghezze volute
+        TableLayout l;
+        for (int c = 1; c < COL_COUNT; c++) l.colWd[c] = px(kColDefs[c].w);
+        tableColsPlace(t, l, right, room);
+        return l;
+    };
+    const int n = COL_COUNT - 1;
+    const float big = wanted + 50;
+
+    bool offOk = true, order = true;
+    int before = 0;
+    for (float room = big; room >= -20; room -= 1) {
+        TableLayout a = place(off, room), b = place(on, room);
+        for (int c = 1; c < COL_COUNT; c++) offOk = offOk && a.colWd[c] >= mn;
+        int gone = 0;
+        while (gone < n && b.colWd[kColYield[gone]] <= 0) gone++; // nascoste: le prime di yield
+        float sum = 0;
+        for (int k = gone; k < n; k++) {
+            float w = b.colWd[kColYield[k]];
+            order = order && w >= mn; // le altre si vedono, almeno al minimo
+            sum += w;
+        }
+        order = order && gone >= before && sum <= std::max(0.0f, room) && (room >= mn || gone == n);
+        before = gone;
+    }
+    ok("prova colonne: spento, nessuna si nasconde a nessuno spazio", offOk);
+    ok("prova colonne: spariscono nell'ordine di yield e tornano nell'inverso", order);
+
+    TableLayout wide = place(on, wanted), min = place(on, mn * n), less = place(on, mn * n - 1);
+    bool same = true, atMin = true, sameAsOff = true;
+    for (int c = 1; c < COL_COUNT; c++) {
+        same = same && wide.colWd[c] == px(kColDefs[c].w);
+        atMin = atMin && min.colWd[c] == mn;
+    }
+    for (float room = mn * n; room <= big; room += 1) {
+        TableLayout a = place(off, room), b = place(on, room);
+        for (int c = 1; c < COL_COUNT; c++) sameAsOff = sameAsOff && a.colWd[c] == b.colWd[c] && a.colX[c] == b.colX[c];
+    }
+    ok("prova colonne: spazio largo, le larghezze volute", same);
+    ok("prova colonne: tutte scendono a COL_MIN prima di sparire", atMin);
+    ok("prova colonne: con spazio per tutte, come spento", sameAsOff);
+
+    const int h = kColYield[0]; // la prima a nascondersi
+    float shown = 0;
+    int count = 0;
+    for (int c = 1; c < COL_COUNT; c++) if (less.colWd[c] > 0) { shown += less.colWd[c]; count++; }
+    ok("prova colonne: un pixel meno e sparisce la prima di yield", less.colWd[h] == 0 && count == n - 1);
+    // Lo spazio che lei lascia va alle altre: di nuovo più larghe del minimo
+    ok("prova colonne: lo spazio liberato torna alle altre", count == n - 1 && shown == mn * n - 1 && shown > mn * (n - 1));
+
+    // Ciò che legge la disposizione la tratta come larga 0
+    const float x0 = right - big - 100, x1 = right + 20, pad = UI.padX;
+    bool noBorder = true, noAt = true;
+    for (float x = x0; x <= x1; x += 1) {
+        noBorder = noBorder && tableColBorderAt(on, less, (int)x, pad) != h;
+        noAt = noAt && tableColAt(on, less, (int)x, pad) != h;
+    }
+    ok("prova colonne: nessun bordo da trascinare sulla nascosta", noBorder);
+    ok("prova colonne: l'intestazione non la trova sotto il mouse", noAt);
+    ok("prova colonne: la freccia dell'ordine passa a Nome", tableColArrow(on, less, h) == 0 && tableColArrow(on, less, COL_NUM) == COL_NUM);
+    ok("prova colonne: non è l'ultima a destra", tableColLast(on, less) != h);
+    ok("prova colonne: non toglie spazio al bordo trascinato", tableColMax(on, less, COL_NUM, big) == big - less.colWd[COL_SIZE]);
+    TableLayout none = place(on, 0);
+    bool empty = tableColLast(on, none) == -1;
+    for (float x = x0; x <= x1; x += 1)
+        empty = empty && tableColBorderAt(on, none, (int)x, pad) == -1 && tableColAt(on, none, (int)x, pad) == 0;
+    ok("prova colonne: senza spazio resta solo Nome", empty);
+
+    // L'imbuto, con le colonne che filtrano: sulla nascosta non c'è, neanche filtrata e col mouse lì
+    TableColDef defs[COL_COUNT];
+    for (int c = 0; c < COL_COUNT; c++) { defs[c] = kColDefs[c]; defs[c].filterBy = L"Filtra"; }
+    TableCols flt = on;
+    flt.defs = defs;
+    TableState st;
+    tableFilterFlip(st.colFilter, h, TableValue{ 1, L"" });
+    TableWin w;
+    tableWinInit(flt, w);
+    w.colFltHead = h;
+    TableHead hd{ x0, x1, 0, UI.rowH, floorf((UI.rowH - F.lineH) * 0.5f), x0, right - wanted - pad };
+    bool noGlyph = !tableGlyphShown(flt, less, w, st, h, h);
+    for (float x = x0; x <= x1; x += 1) {
+        int y = (int)(UI.rowH * 0.5f);
+        noGlyph = noGlyph && tableFilterHeadAt(flt, less, w, hd, (int)x, y, pad) != h &&
+                  tableGlyphAt(flt, less, w, st, hd, (int)x, y, pad, h) != h;
+    }
+    ok("prova colonne: nessun imbuto sulla nascosta", noGlyph);
+
+    // La linea del bordo, contata nei quad dell'intestazione: col mouse su un bordo uno in più che senza;
+    // col mouse (o il trascinamento) rimasto su una colonna che ora è nascosta, nessuno in più
+    auto quads = [&](int hover, int drag) {
+        TableWin v;
+        tableWinInit(on, v);
+        v.colHover = hover;
+        v.colDrag = drag;
+        TableState s;
+        uint32_t q = G.base + G.nq;
+        tableHeadDraw(on, less, v, s, hd, pad, true, -1, 0);
+        return (int)(G.base + G.nq - q);
+    };
+    int plain = quads(-1, -1);
+    ok("prova colonne: il mouse su un bordo ne disegna la linea", quads(COL_NUM, -1) == plain + 1);
+    ok("prova colonne: nessuna linea sulla colonna nascosta", quads(h, -1) == plain && quads(-1, h) == plain);
+
+    // Il menu delle colonne la tiene spuntata, e la scelta (colOn) non cambia
+    TableWin chosen;
+    tableWinInit(on, chosen);
+    uint32_t was = chosen.colOn;
+    place(on, 0);
+    tableMenuCols(on, chosen, 0, CMD_COL, 0, 0, 10, 10, nowMs());
+    bool ticked = (int)UI.menu.items.size() == n;
+    for (const MenuItem& it : UI.menu.items) ticked = ticked && it.icon == MI_CHECK;
+    menuClose();
+    ok("prova colonne: il menu la tiene spuntata", ticked && chosen.colOn == was);
+
+    // Quanto costa la disposizione (l'app la rifà a ogni layout), dove si nascondono tutte tranne l'ultima
+    // di yield, con la regola e senza
+    constexpr int TIMES = 100000;
+    volatile float sink = 0; // il compilatore non toglie il ciclo
+    for (const TableCols* t : { &off, &on }) {
+        double t0 = nowMs();
+        for (int i = 0; i < TIMES; i++) sink = sink + place(*t, mn).colWd[kColYield[n - 1]];
+        hitchLog(t == &on ? "tempo colonne: 100 000 disposizioni, con hideUnfit" : "tempo colonne: 100 000 disposizioni, senza",
+                 TIMES, nowMs() - t0);
+    }
+    ok("prova colonne: finita", true);
+}
+
 static void appDrawWindow(double dt, double) {
     float W = (float)G.w, H = (float)G.h;
+    if (g_colProbe == 1) { columnsProbe(); g_colProbe = 2; }
     drawTable(dt);
     drawSide(dt); // prima della barra del titolo, che copre le voci scorse in su
     sidebarFootDraw(dt, updBadge()); // dopo le voci: la barra in fondo con ⚙ le copre, o la banda
@@ -1753,7 +1924,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (menuInside(x, y)) return 0;
             menuClose();
         }
-        if (inPanel(x, y)) menuOpenAt((float)x, (float)y, false);
+        if (inHead(x, y)) { // le colonne da mostrare; quelle nascoste per lo spazio restano spuntate
+            M.colHover = -1; // col menu aperto il mouse è suo: niente linea del bordo né cursore ↔
+            tableMenuCols(kCols, M, 0, CMD_COL, 0, 0, (float)x, (float)y, nowMs());
+        }
+        else if (inPanel(x, y)) menuOpenAt((float)x, (float)y, false);
         return 0;
     }
     case WM_SYSKEYDOWN:
@@ -1877,6 +2052,14 @@ static void appMenuExec(int i) {
     bool byKey = g_menuByKey; // scelta da tastiera: il menu nuovo ha la prima voce attiva
     menuClose();
     if (id >= CMD_PICK) notice(L"Scelta: " + label, true);
+    else if (id > CMD_COL && id < CMD_COL + COL_COUNT) { // mostra o nasconde la colonna
+        int c = id - CMD_COL;
+        M.colOn ^= 1u << c;
+        if (!(M.colOn >> c & 1) && M.sortCol == c) { M.sortCol = COL_NAME; M.sortDesc = false; viewRebuild(); }
+        layout();
+        if (M.mx >= 0) mouseHover(M.mx, M.my); // i bordi si spostano sotto il mouse fermo (DESIGN §6)
+        UI.dirty = true;
+    }
     else if (id == CMD_SEARCH || id == CMD_SEARCH_BIG) menuOpenSearch(mx, my, id == CMD_SEARCH ? SEARCH_ITEMS : SEARCH_ITEMS_BIG, byKey); // al posto di questo
     else if (id == CMD_POPUP || id == CMD_POPUP_SEARCH) { // al posto di questo, ma fuori dalla finestra
         POINT p = { (LONG)mx, (LONG)my };
@@ -1900,7 +2083,7 @@ static const ShortcutGroup* appShortcuts(int& n) { n = (int)(sizeof(kGroups) / s
 static bool appTipWait() { return false; }
 static bool appTipBuild() {
     switch (T.kind) {
-    case TIP_TABLE_SORT: return tableTipSort(kCols, M, T.index, TIP_MENU_NONE); // qui nessun menu delle colonne
+    case TIP_TABLE_SORT: return tableTipSort(kCols, M, T.index, TIP_MENU_COLS); // qui il menu delle colonne non ha "Raggruppa per…"
     case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, M, MiniRows(), T.index, std::wstring()); // qui nessuna colonna filtra
     case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe, clic per modificare il testo", shortcutsOf(CMD_FILTER_CLEAR)); return true;
     case TIP_SIDE_OPTIONS: sidebarTipOptions(shortcutsOf(CMD_OPTIONS), updBadge() ? updMenuLabel() : std::wstring()); return true;
@@ -2285,6 +2468,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
     bool writeEmpty = false, wordRows = false; // --prova-scrittura-vuota, --parola
+    bool colProbe = false; // --prova-colonne
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     bool updProbe = false, updAsked = false; // --prova-aggiorna
@@ -2314,6 +2498,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--prova-testi")) textProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-filtro")) g_fltProbe = g_fakeClip = true;
         if (!wcscmp(__wargv[i], L"--parola")) wordRows = true; // la parola del conteggio dell'app: "riga", "righe"
+        if (!wcscmp(__wargv[i], L"--colonne-nascoste")) kCols.hideUnfit = true;
+        if (!wcscmp(__wargv[i], L"--prova-colonne")) colProbe = true;
         if (!wcsncmp(__wargv[i], L"--solo-popup", 12) && (!__wargv[i][12] || __wargv[i][12] == L'=')) {
             soloPopup = true;
             if (__wargv[i][12] == L'=') { // --solo-popup=x,y: il punto del clic sull'icona (--solo-icona)
@@ -2618,6 +2804,41 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 hitchLog("prova testi: barra laterale, settingsApply le legge", viaApply ? 1u : 0u, 0);
             }
             PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            continue;
+        }
+        if (colProbe && !first && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-colonne: un frame che fa i controlli, poi chiude
+            if (g_colProbe == 2) {
+                // Sulla finestra vera, a messaggi: il menu delle colonne aperto su un bordo ne toglie la linea
+                // e il cursore ↔; scelta una voce, l'hover va al bordo che arriva sotto il mouse; e il layout
+                // che nasconde la colonna sotto il mouse la spegne
+                auto borderX = [&](int col) {
+                    int bx = (int)M.listX;
+                    while (bx < (int)M.listR && tableColBorderAt(kCols, M, bx, UI.padX) != col) bx++;
+                    return bx;
+                };
+                int x = borderX(COL_NUM), y = (int)(M.headY + UI.rowH * 0.5f);
+                SendMessageW(UI.hwnd, WM_MOUSEMOVE, 0, MAKELPARAM(x, y));
+                hitchLog("prova colonne: il mouse sul bordo lo accende", M.colHover == COL_NUM ? 1u : 0u, 0);
+                SendMessageW(UI.hwnd, WM_RBUTTONUP, 0, MAKELPARAM(x, y));
+                hitchLog("prova colonne: col menu aperto il bordo è spento", UI.menu.open && M.colHover == -1 ? 1u : 0u, 0);
+                // La voce che toglie Numero, col mouse dove senza di lei starà il bordo di Tipo
+                M.colOn ^= 1u << COL_NUM;
+                layout();
+                int after = borderX(COL_KIND);
+                M.colOn ^= 1u << COL_NUM;
+                layout();
+                SendMessageW(UI.hwnd, WM_MOUSEMOVE, 0, MAKELPARAM(after, y)); // col menu aperto si sposta solo il mouse
+                for (int i = 0; i < (int)UI.menu.items.size(); i++)
+                    if (UI.menu.items[i].id == CMD_COL + COL_NUM) { appMenuExec(i); break; }
+                hitchLog("prova colonne: dal menu, l'hover va al bordo che arriva", !UI.menu.open && M.colWd[COL_NUM] <= 0 && M.colHover == COL_KIND ? 1u : 0u, 0);
+                M.colOn ^= 1u << COL_KIND;
+                layout();
+                hitchLog("prova colonne: la colonna che sparisce non resta sotto il mouse", M.colHover == -1 ? 1u : 0u, 0);
+                colProbe = false;
+                PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            }
+            else g_colProbe = 1;
+            UI.dirty = true;
             continue;
         }
         // Ridotta a icona la barra in fondo non c'è: la prova aspetta che la finestra torni (finestra-prova.py «dietro»)

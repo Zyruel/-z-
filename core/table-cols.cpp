@@ -4,10 +4,11 @@
 //
 // Una tabella ha la colonna 0, che prende lo spazio che avanza (in [z]f Nome), e le altre a destra,
 // nell'ordine di TableCols::order, ognuna larga quanto scelto (TableWin::colW). Con la finestra
-// stretta cedono nell'ordine di TableCols::yield, ognuna fino a COL_MIN. Lo spazio PAD_X tra due
-// testi sta nella colonna di sinistra; dopo una colonna allineata a destra in quella di destra.
-// Quali colonne si vedono lo decide l'app (in [z]f colWanted: Questo PC, l'anteprima…), che mette
-// le larghezze volute in TableLayout::colWd prima di tableColsPlace.
+// stretta cedono nell'ordine di TableCols::yield, ognuna fino a COL_MIN; se l'app lo chiede
+// (TableCols::hideUnfit) quelle che non ci stanno nemmeno al minimo si nascondono. Lo spazio PAD_X
+// tra due testi sta nella colonna di sinistra; dopo una colonna allineata a destra in quella di
+// destra. Quali colonne si vedono lo decide l'app (in [z]f colWanted: Questo PC, l'anteprima…), che
+// mette le larghezze volute in TableLayout::colWd prima di tableColsPlace.
 
 // Una colonna: titolo nell'intestazione, tooltip dell'ordinamento e dell'imbuto del filtro (nullptr:
 // la colonna non ha filtro), chiave in impostazioni.txt (nella riga delle colonne e nella larghezza),
@@ -24,12 +25,14 @@ struct TableColDef {
     bool on;
 };
 // Le colonne di una tabella: le definizioni, l'ordine da sinistra dopo la colonna 0 e quello in cui
-// cedono lo spazio (n - 1 voci ciascuno)
+// cedono lo spazio (n - 1 voci ciascuno). hideUnfit, che l'app accende: una colonna che non ci sta
+// nemmeno a COL_MIN si nasconde, nell'ordine di yield, invece di restare troncata (tableColsPlace)
 struct TableCols {
     const TableColDef* defs;
     int n;
     const int* order;
     const int* yield;
+    bool hideUnfit = false;
     const TableColDef& operator[](int c) const { return defs[c]; }
 };
 
@@ -96,11 +99,22 @@ static bool tableColsSettingsApply(const TableCols& cols, TableWin& win, const s
 }
 
 // Le colonne dopo la 0 al loro posto. In lay.colWd l'app ha messo le larghezze volute (0: non si
-// vede); se non stanno in room cedono nell'ordine di yield, ognuna fino a COL_MIN. Poi da right
-// verso sinistra: ogni colonna comincia dove finisce quella prima (una nascosta, larga 0, comincia
-// dove comincia la successiva)
+// vede), a ogni disposizione. Con hideUnfit, prima si decide quali stanno, contando ognuna a
+// COL_MIN: quelle in più si nascondono (colWd 0) nell'ordine di yield; colOn e le larghezze scelte
+// non cambiano, quindi tornano da sole quando lo spazio c'è. Poi quelle rimaste, se non stanno in
+// room, cedono nell'ordine di yield, ognuna fino a COL_MIN. Infine da right verso sinistra: ogni
+// colonna comincia dove finisce quella prima (una nascosta, larga 0, comincia dove comincia la
+// successiva)
 static void tableColsPlace(const TableCols& cols, TableLayout& lay, float right, float room) {
     float mn = px(ui::COL_MIN), total = 0;
+    if (cols.hideUnfit) {
+        int shown = 0;
+        for (int c = 1; c < cols.n; c++) shown += lay.colWd[c] > 0;
+        for (int i = 0; i < cols.n - 1 && shown * mn > room; i++) {
+            int c = cols.yield[i];
+            if (lay.colWd[c] > 0) { lay.colWd[c] = 0; shown--; }
+        }
+    }
     for (int c = 1; c < cols.n; c++) total += lay.colWd[c];
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.yield[i];
@@ -366,9 +380,12 @@ static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWi
         uint32_t gc = f ? C_ACCENT : ha > 0 ? C_TEXT : C_DIM;
         drawUiIcon(h.glyphX, hd.y, (float)F.lineH, hd.h - 1, IC_FILTER, gc);
     }
+    // Una colonna che ora non si vede non ha bordo: il mouse (o il trascinamento) può esserci rimasto
+    // sopra quando la finestra si è stretta
     int b = !act ? -1 : win.colDrag >= 0 ? win.colDrag : win.colHover;
-    if (b > 0 && b < cols.n) rect(tableColBorderX(cols, lay, b, pad), hd.y + px(ui::GAP_S), 1, hd.h - 1 - px(ui::GAP_S) * 2,
-                                  win.colDrag >= 0 ? C_SEL_EDGE : C_LINE);
+    if (b > 0 && b < cols.n && lay.colWd[b] > 0)
+        rect(tableColBorderX(cols, lay, b, pad), hd.y + px(ui::GAP_S), 1, hd.h - 1 - px(ui::GAP_S) * 2,
+             win.colDrag >= 0 ? C_SEL_EDGE : C_LINE);
 }
 
 // --- menu -----------------------------------------------------------------------------------------
