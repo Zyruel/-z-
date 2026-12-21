@@ -376,7 +376,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   prima resta; il tetto; il filtro senza allocare, con l'heap bloccato) e la chiusura dell'ultima finestra
   durante lo scambio dell'exe, con una finestra vera e il motore vero (lo stato dello scambio lo mette la
   prova: il consenso di Windows non si clicca). `correzioni-messaggi-prova.py <collega-vedi|collega-schede|
-  collega-contenuto|esc-ricarica> [--exe <file>]`: «Collega a…» e Esc dopo la ricarica, a soli messaggi;
+  collega-contenuto|esc-ricarica> [--exe <file>]`: Esc dopo la ricarica, a soli messaggi (i casi `collega-*` provavano «Collega a…», tolto dal ciclo del confronto in una finestra sua: sono da togliere, voce in `docs/z-f/da-sistemare.md`);
 - `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png> [-colori]`: una zona dello schermo coi
   pixel veri (coordinate dello screenshot dello strumento), per i colori che lo screenshot
   schiarisce (sezione 4, tema chiaro); con `-colori` stampa anche i colori della zona, i più
