@@ -366,10 +366,8 @@ static void drawMenu(double dt) {
     if (m.searching) drawField(m.field, m.x + m.vpad, my + m.vpad, m.w - m.vpad * 2, m.ih, L"Cerca…", k);
     float y = my + m.top;
     int n = menuCount();
-    if (m.searching && !n) {
-        static const wchar_t kNone[] = L"Nessun risultato";
-        drawText(m.x + m.pad, y + textOff, kNone, fadeA(C_FAINT, k), m.x + m.w - m.pad);
-    }
+    if (m.searching && !n)
+        drawText(m.x + m.pad, y + textOff, L"Nessun risultato", fadeA(C_FAINT, k), m.x + m.w - m.pad);
     static thread_local std::vector<uint8_t> markLabel, markKeys;
     uint32_t markCol = fadeA(C_ACCENT, k);
     int end = std::min(n, m.first + m.visible);

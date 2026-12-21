@@ -202,6 +202,5 @@ static void drawStats(float right, float bodyY, float barsTop) {
             drawText(vx - vw, yy, rows[i].val, vn, fadeA(C_TEXT, k));
         }
     }
-    const wchar_t* foot = L"F12 chiude";
-    drawText(sx + px(ui::GAP_L), sy + px(ui::GAP_M) + colRows * lh, foot, fadeA(C_DIM, k));
+    drawText(sx + px(ui::GAP_L), sy + px(ui::GAP_M) + colRows * lh, L"F12 chiude", fadeA(C_DIM, k));
 }

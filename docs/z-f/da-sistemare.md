@@ -16,9 +16,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **Motore: anche `textWidth` di un testo terminato da 0, senza lunghezza?** (prompt 173, `core/text.cpp`). `drawText` ha la
   forma `(x, y, const wchar_t*, col, maxX)`, `textWidth` solo puntatore e lunghezza o `std::wstring`: `textWidth(L"Errore")`
-  compila costruendo una stringa a ogni chiamata, e il motore tiene `(int)wcslen(…)` in cinque punti per non farlo
-  (`draw.cpp`: `confirmAt`, `barViewW` due volte; `menu.cpp`: le larghezze di `menuPlace` due volte, con 10.000 voci 20.000 stringhe).
-  (a) **Proposta:** aggiungere `textWidth(const wchar_t*)`, una riga, e usarla in quei cinque punti;
+  compila costruendo una stringa a ogni chiamata, e il motore tiene `(int)wcslen(…)` in sei punti per non farlo
+  (`draw.cpp`: `confirmDraw`, `confirmAt`, `barViewW` due volte; `menu.cpp`: le larghezze di `menuPlace` due volte, con 10.000 voci 20.000 stringhe).
+  (a) **Proposta:** aggiungere `textWidth(const wchar_t*)`, una riga, e usarla in quei sei punti;
   (b) restare così: un'app misura un testo fisso con la lunghezza, o paga la stringa.
 - [ ] **Motore: `drawText` con una lunghezza `unsigned` e un colore `int` o `DWORD` sceglie la forma senza lunghezza** (prompt 173,
   `core/text.cpp`). `drawText(x, y, p, n, col)` diventa `col = n`, `maxX = col`: MSVC lo dice solo con l'avviso C4244, zig no
