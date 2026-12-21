@@ -10,7 +10,6 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [166 · Le Novità in poche parole: ogni punto resta, con meno parole](166-novita-in-poche-parole.md) | pronto | 165 | — |
-| [167 · Motore: un solo elenco dei codici di rete e la riga di `saveFailLog` azzerata anche da una scrittura saltata](167-motore-rete-e-scritture-saltate.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
