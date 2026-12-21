@@ -367,7 +367,7 @@ static void paneDraw(double dt, double now) {
     rect(rx0, A.pathY + A.topH - 1, rw, 1, C_LINE);
     {
         float bx = rx0 + px(ui::GAP_S) + A.navW * 3 + px(ui::GAP_M); // a sinistra ← → ↑
-        float bw = A.rowX1 - px(ui::GAP_S) - (A.cmpWin ? A.navW : A.navW * 2 + A.navMenuW) - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨ (nel confronto solo ☆)
+        float bw = A.rowX1 - px(ui::GAP_S) - (A.cmpWin ? 0.0f : A.navW * 2 + A.navMenuW) - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨ (nel confronto niente)
         float by = A.pathY + floorf((A.topH - A.rowH) * 0.5f), bh = A.rowH;
         float ty = by + textOff;
         drawCrumbs(bx, bx + bw, by, bh, ty, dt);
@@ -401,7 +401,10 @@ static void paneDraw(double dt, double now) {
         // "caricamento…", che si fermano prima della parte destra. Si calcola prima la parte destra:
         // con la lista stretta il filtro si accorcia per lasciarle posto.
         float rightX = bx1 - A.padX + px(ui::GAP_S); // il fondo del controllo della vista sporge di GAP_S
-        {
+        if (cmpHere()) {
+            A.viewX = rightX; A.viewW = 0; // col confronto la vista è fissa (Dettagli): niente selettore, e viewCtlAt non lo trova
+            A.viewHover = false;
+        } else {
             // Vista: si clicca (menu delle viste) e ci si gira la rotellina (zoom). Sotto il mouse, e col
             // suo menu aperto, ha il fondo dei pulsanti della barra del percorso. Largo come nella
             // banda dell'anteprima (barViewW)

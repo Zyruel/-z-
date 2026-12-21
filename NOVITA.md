@@ -39,7 +39,7 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   un thread e si rifà a ogni rilettura di una delle due cartelle. Con 100.000 voci per lato il calcolo
   costa circa 2 ms sul thread, più circa 2,5 ms per copiare le due liste.
 - **Il confronto ha una vista sola, allineata, con un ordine solo per le due cartelle:** nella finestra del
-  confronto i due lati stanno in Dettagli (il cambio di vista e lo zoom dicono perché non fanno niente).
+  confronto i due lati stanno in Dettagli (il selettore della vista in fondo non c'è; il cambio di vista e lo zoom dicono perché non fanno niente).
   Ordine, filtri e gruppi sono della coppia: cambiare il riquadro attivo non sposta nessuna riga, e la
   colonna cliccata (di qualunque lato) ordina tutti e due. Ogni riga ha un valore solo per colonna: per
   Data modifica e Data creazione conta la più recente dei due lati, per Dimensione la più grande, per
