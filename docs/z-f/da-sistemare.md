@@ -69,30 +69,25 @@ trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
 I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
 lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
 
-- [ ] **Memoria privata della finestra principale (notte del 149: +0,30 MB per giro): causa corretta, resta da confermare
-  con la prova lunga** (prompt 159). Misurato (`stabilita.py --solo finestra`, 150–300 giri, un giro = una finestra aperta
+- [ ] **Memoria privata della finestra principale (notte del 149: +0,30 MB per giro): causa corretta e confermata, resta un
+  residuo di circa 0,03 MB per giro** (prompt 159). Prova lunga con la build normale (1000 giri con tutte le operazioni, 2 h
+  20 min, 43 campioni): pendenza dei soli giri multipli di 50 +0,034 MB per giro dal giro 50 (+0,030 dal 200), cioè un
+  decimo di prima; la curva sale fino al giro 500 (136,6 MB) e dopo è quasi piatta: 142,7 al 700, 145,7 all'800, 145,6 al
+  1000 (circa +0,018 MB per giro dal 500). I campioni «tempo» cadono sui picchi dei giri con 5000 file e non si
+  confrontano con quelli ai giri tondi. Misurato prima della correzione (`stabilita.py --solo finestra`, 150–300 giri, un giro = una finestra aperta
   e chiusa senza toccarla): +0,15 MB per giro, uguale con `--gpu=warp` e `--gpu=hw`, quindi non è il driver; un
   contatore delle allocazioni di `operator new` per punto di chiamata (provvisorio, fuori dal repository) ha mostrato
   116 cartelle lette vive su 120 finestre chiuse: `Listing` di `A.cur` e delle schede (`listRun`) e dell'anteprima
   (`pvRun`), puntatori nudi che nessun distruttore liberava alla chiusura. Corretto in `panes.cpp` (`tabListsFree`,
   `pvFree`, da `panesFree`): con la correzione, stessa prova +0,01 MB per giro e allocazioni vive piatte; nel giro
-  completo (tutte le operazioni) le allocazioni vive tra il giro 30 e il 69 salgono di 48 KB in tutto. Non provato con
-  la build normale e per migliaia di giri: la pendenza sotto il rumore su `stabilita.py` lungo (retta ora nel resoconto,
-  `Pendenza della memoria privata`) resta da fare, quando il PC è libero: `python -I -X utf8 prove/stabilita.py --exe
-  <copia di build\z-f-dev.exe> --giri 1000 --campione-giri 50 --episodio 0 --senza-finale` (circa 2 h e mezza). Resta
-  a parte da guardare, se la pendenza non scende sotto circa 0,02 MB per giro, la memoria che non passa da `new`
-  (heap di sistema, texture, driver). La soglia del 18/12 (+10% dal giro 10 al 100) non vede una crescita lenta
-  (il giro 10 cadeva su un picco): proposta, da decidere con Zyruel, un secondo criterio sulla pendenza, per ora solo
-  informazione nel resoconto.
-- [ ] **Handle: gradino di circa 90 tra il giro 400 e il 436 della notte del 149, non spiegato** (prompt 159). Giro 400:
-  743; giro 436 (06:04): 840; poi 830–849 fino alla fine. Non si ripete nelle prove brevi (640–690 con oscillazioni
-  di 30–40 handle tra un campione e l'altro, senza gradino) e non sembra l'aggiornamento (deduzione dal codice: la build di
-  prova non controlla da sola, `updCheck`, `ZF_DEV`). La conta per tipo c'è ora (`prove\handle-tipi.py <pid> [--nomi]`): sul processo di
-  prova, 690 handle di cui 186 `EtwRegistration` (della shell e di D3D, non nostri), 130 `Event`, 66 `Semaphore`, 61
-  `Mutant`, 42 `Key`, 28 `File`, 28 `Thread`. Da fare: una prova a finestra ferma di circa 80 minuti (il gradino
-  della notte è cominciato circa un'ora dopo l'avvio), con `python -I -X utf8 prove/stabilita.py --exe <copia> --solo ferma
-  --ore 1.4 --campione 300 --episodio 0 --senza-finale` e, in un'altra shell, `python -I -X utf8 prove/handle-tipi.py
-  <pid> --ogni 120 --per 5000 --csv handle.csv`; se il blocco è del sistema (shell, pool di thread) scriverlo come limite.
+  completo (tutte le operazioni) le allocazioni vive tra il giro 30 e il 69 salgono di 48 KB in tutto. Il residuo non
+  è spiegato: o è la fine dell'assestamento (heap che si frammenta, cache delle miniature e delle icone), o è memoria che
+  non passa da `new` (heap di sistema, texture, driver). Da fare, solo se serve: la stessa prova con 3000 giri
+  (`python -I -X utf8 prove/stabilita.py --exe <copia di build\z-f-dev.exe> --giri 3000 --campione-giri 100 --episodio 0
+  --senza-finale`, circa 7 ore) per vedere se dopo il giro 1000 la curva resta piatta; con 0,03 MB per giro una notte da
+  8 ore (circa 3400 giri) cresce di 100 MB al massimo, contro oltre 1 GB di prima. La soglia del 18/12 (+10% dal giro
+  10 al 100) non vede una crescita lenta (il giro 10 cadeva su un picco): proposta, da decidere con Zyruel, un secondo
+  criterio sulla pendenza, per ora solo informazione nel resoconto.
 - [ ] **`nome.z-nuovo` resta se il processo muore tra la copia accanto e il cambio di nome** (resto della voce sulla
   sostituzione senza Cestino, prompt 147 e 157). `runSync` (`fileops.cpp`) copia la nuova accanto alla vecchia con
   `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e

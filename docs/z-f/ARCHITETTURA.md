@@ -594,6 +594,12 @@ spento o bloccato: non provato, a corrente non si spegne mai.
 allocazioni vive restano piatte. Strumenti: `stabilita.py --solo <operazione>`, `--campione-giri`, `--opzioni` e la
 pendenza nel resoconto; `prove\handle-tipi.py` conta gli handle di un processo per tipo.
 
+**Handle: un blocco, non una crescita.** Con le miniature la principale prende una volta circa 80–140 handle in più
+(`Mutant`, `Key`, `File`, `Event`) e poi resta ferma: ogni thread del pool (`thThread`, `thumbs.cpp`) crea al primo
+uso la sua `IThumbnailCache`, che per la shell apre i file `thumbcache_*` e le loro sincronizzazioni. Il gradino arriva
+quando un thread del pool lavora per la prima volta, quindi a momenti diversi; a finestra ferma non c'è. Limite del
+pool e della shell, non un difetto.
+
 ## Avvio, finestra e rendering
 
 **Come funziona.**
