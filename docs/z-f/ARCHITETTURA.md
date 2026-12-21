@@ -492,6 +492,20 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   le parti di WM_DESTROY oltre `LOG_CLOSE_PART` (`chiusura: schede`, `appunti`, `dialoghi`,
   `trascinamento`, `salvati e coda`) e `chiusura: resto di DestroyWindow` (finestre figlie con la
   swapchain, DWM).
+  - *La chiusura dopo una GPU persa, misurata* (21/12/2026, prompt 164, MSVC, di giorno; il caso che
+    riproduce è `build\motore-minimo.exe --prova-chiusura[=N] [--gpu-persa]`, che scrive «prova
+    chiusura: …» a pezzi). Di giorno la chiusura dopo una GPU persa e ripristinata costa come una
+    senza: nel motore minimo, 12 + 12 giri alternati, mediana 9,5 ms contro 10,8; in z-f-dev (8 giri
+    ciascuno, non alternati) 13,5 contro 10,4. Nascondere prima la finestra, lasciare prima la swapchain
+    (0,1–0,2 ms) o distruggere prima la finestra figlia non migliora: z-f-dev 11,4 e 11,6 ms, motore
+    minimo (modo 3, alternato) 8,9 contro 9,5. Un «resto di DestroyWindow» lento è comparso una volta su
+    57 chiusure di z-f-dev, con la swapchain già lasciata: 69 ms, di cui 56 in un `WM_KILLFOCUS`
+    annidato (`DefWindowProc`: i nostri `tipHide` e `menuClose` non costano niente) e 3,3 il nostro
+    `WM_DESTROY`. Nei registri accumulati (30–100 ms) compare anche senza GPU persa, in 55 chiusure su
+    747, e in 50 casi su 55 senza un nostro messaggio annidato lento. *Limite:* il tempo è nel sistema,
+    non nella swapchain né nei nostri gestori; i 74 ms di mediana della notte del 20/12 (37 episodi `gpu`
+    su 43) non si riproducono di giorno, e la causa di quella notte non è dimostrata (da provare di
+    notte, per esempio con lo schermo spento): nel motore non c'è niente da correggere.
 - **Pannello F12:** l'adattatore usato, i tempi di ogni fase dell'avvio e di ogni funzione (quali,
   lo dice ogni area qui sotto), il messaggio più lento e l'attesa del vsync più lunga.
   - **Peso del processo**, in fondo alla sezione della cartella: memoria privata e working set
