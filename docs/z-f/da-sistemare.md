@@ -18,12 +18,30 @@ Quelle del ciclo del 19/12 le ha decise Zyruel il 20/12/2026: ciò che si cambia
 così» sono nelle voci di `DESIGN.md` §7 e §10 (chi, quando e il motivo in `locale/scelte-design.md`), le strade non scelte in `idee.md`. Nuove,
 trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
 
+- [ ] **Confronto, ordine unico: il costo di un filtro e del secondo riordino** (163, `/controllo`). Con l'ordine unico
+  `cmpRowsSort` riordina tutte le righe a ogni `applyFilter` (ogni tasto del campo filtro, ogni gruppo aperto o chiuso,
+  ogni arrivo dei totali delle cartelle), anche se l'ordine non è cambiato: a 100.000 voci per lato 10 ms per Data,
+  Dimensione e Tipo, 3–5 per Attributi e Stato, 1,3 per Nome (prima l'ordine delle righe veniva dall'ordine della lista,
+  O(n)). In più un cambio d'ordine fa un secondo `sortListing` (10–17 ms, l'altro riquadro: `cmpMirror`), che serve solo
+  a `cmpSnap` (Nome crescente) e all'uscita dal confronto. Strade: (a) lasciare così (sotto la soglia di un frame, e in
+  cartelle normali sono microsecondi); (b) tenere in `A.pair` l'ordine calcolato con la chiave (colonna, verso, id delle
+  liste, numero di righe), rifatto solo se cambia (da non usare per Dimensione e Destinazione, che dipendono da totali
+  e collegamenti che arrivano dopo), e riordinare l'altra lista solo se il nuovo ordine è Nome crescente, con un
+  `resort` all'uscita. (b) sono due meccanismi con le loro invalidazioni: serve una scelta prima.
+- [ ] **Confronto, ordine unico: Destinazione e totali delle cartelle del riquadro non attivo** (163, `/controllo`).
+  Le destinazioni dei collegamenti (`linksQueueCurrent`) e i totali delle cartelle (`dirsize.cpp`) si leggono solo per
+  il riquadro attivo (DESIGN §7, «Riquadri non attivi»). L'ordine per Destinazione, e i gruppi o l'ordine per Dimensione
+  sulle cartelle, usano i valori di tutti e due i lati: se l'altro riquadro non li ha ancora, le righe cambiano posto
+  quando lo si attiva e arrivano i suoi. Strade: (a) accettarlo e scriverlo nel DESIGN come limite (succede solo con
+  collegamenti o cartelle e solo la prima volta); (b) leggere collegamenti e totali anche per l'altro riquadro del
+  confronto (un lavoro in più per il riquadro che non si guarda).
 - [ ] **Il primo clic come sola attivazione: e il destro, il centrale, i tasti laterali?** (157). La decisione dice «il
   primo clic»; ho fatto solo il sinistro (`WM_LBUTTONDOWN`, `input.cpp`), perché il destro apre il menu della voce sotto
-  il mouse e un destro che attiva soltanto sarebbe un gesto perso. Resta però lo stesso difetto del sinistro: con
-  ordini diversi nei due riquadri e il confronto acceso il destro attiva, le righe si rifanno, e il menu è quello di
-  un'altra voce. Strade: (a) lasciare così; (b) il destro attiva e apre il menu sulla voce che stava sotto prima del
-  riordino; (c) il destro attiva e basta, come il sinistro (due destri per un menu).
+  il mouse e un destro che attiva soltanto sarebbe un gesto perso. Il difetto che restava (con ordini diversi nei due
+  riquadri il destro riordinava le righe e il menu era quello di un'altra voce) non c'è più: dal prompt 163 l'ordine è
+  uno per i due lati e l'attivazione non sposta niente. Resta la domanda sul gesto: (a) lasciare così, il destro attiva
+  e apre il menu sulla voce sotto il mouse (com'è ora); (b) il destro attiva e basta, come il sinistro (due destri per
+  un menu).
 - [ ] **La conferma «Sposta nel Cestino?» di Windows, se l'utente l'ha accesa, compare anche per ogni sostituzione di
   Copia → e ←** (157; non provata: è un'impostazione di sistema, «Visualizza conferma eliminazione», che le prove non
   toccano). Per far chiedere «eliminare definitivamente?» `recycleFlags` (`fileops.cpp`) non passa mai `FOF_NOCONFIRMATION`,

@@ -461,7 +461,7 @@ static void paneActivate(int i) {
     clampScroll();
     updateTitle();
     A.dirty = true;
-    cmpLeadChanged(); // col confronto, ordine, gruppi e filtri delle righe unite sono ora di questo riquadro
+    cmpLeadChanged(); // col confronto questo riquadro comanda lo scorrimento (ordine, gruppi e filtri sono della coppia)
     cmpCursorFollow(from); // e il cursore sta sul posto dell'altro
 }
 

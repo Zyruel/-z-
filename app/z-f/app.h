@@ -303,8 +303,6 @@ struct TabDragState {
 // CMP_SAME; le coppie che chiedono il disco partono CMP_BUSY e prendono CMP_SAME, CMP_DIFF, CMP_DIRDIFF o CMP_OVER
 // dal secondo thread). 12 byte per nome
 constexpr uint32_t CMP_NOENT = UINT32_MAX;
-constexpr uint32_t CMP_MISS_KEY = UINT32_MAX; // il valore di gruppo delle righe senza voce nel riquadro che comanda (colValueLabel: "Manca…")
-constexpr uint32_t CMP_MISS_FLAG = 1u << 31;  // lo stesso per una colonna a bit (Attributi), dove la chiave è un insieme di attributi: un bit che Windows non usa
 struct CmpRow { uint32_t a = CMP_NOENT, b = CMP_NOENT; uint8_t stato = 0; };
 
 // Una voce della copia del confronto (Copia → e Copia ←, compare.cpp → fileops.cpp, syncCopyStart): il percorso
@@ -353,15 +351,15 @@ struct PairState {
     uint64_t cmpGen = 0;
     double cmpMs = 0, cmpSnapMs = 0;
     uint32_t cmpN = 0;
-    // Le righe unite per nome dell'ultimo risultato (cmpRows: dall'unione sul thread, cmpRowOf: per ogni
-    // voce di un lato la sua riga) e le liste a cui appartengono (Listing::id; 0: nessuna riga). Le prime
-    // cmpDirs righe sono cartelle. Sul thread UI; vecchie appena una delle due liste cambia
+    // Le righe unite per nome dell'ultimo risultato (cmpRows: dall'unione sul thread) e le liste a cui
+    // appartengono (Listing::id, e cmpLen: quante voci avevano; 0: nessuna riga). Le prime cmpDirs righe
+    // sono cartelle. Sul thread UI; vecchie appena una delle due liste cambia
     std::vector<CmpRow> cmpRows;
-    std::vector<uint32_t> cmpRowOf[2];
+    uint32_t cmpLen[2] = {};
     uint64_t cmpId[2] = {};
     uint32_t cmpDirs = 0;
-    // Il lato (0 o 1) che comanda ordine, gruppi e filtri delle righe unite: il riquadro attivo se è uno dei
-    // due, altrimenti l'ultimo che lo è stato
+    // Il lato (0 o 1) che comanda lo scorrimento comune (ordine, gruppi e filtri sono della coppia): il riquadro
+    // attivo se è uno dei due, altrimenti l'ultimo che lo è stato
     int lead = 0;
     double cmpViewMs = 0; // F12: l'ultima vista allineata (ordine, filtro, gruppi e i due riquadri)
     double cmpCarryMs = 0; // F12: l'ultima volta che una rilettura ha portato lo stato e le righe di prima (cmpCarry)
@@ -713,12 +711,11 @@ static bool cmpHere();                    // compare.cpp: il confronto è acceso
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
 static bool cmpViewBuild();               // compare.cpp: da applyFilter, con il confronto: ordine, filtro e gruppi delle righe unite e la vista dei due riquadri (false: le righe non valgono, vista normale)
-static void cmpLeadChanged();             // compare.cpp: il riquadro attivo è cambiato (paneActivate): l'ordine, i gruppi e i filtri sono del nuovo
+static void cmpLeadChanged();             // compare.cpp: il riquadro attivo è cambiato (paneActivate): lo scorrimento è ora il suo (ordine, gruppi e filtri sono della coppia, non cambiano)
 static void cmpCursorFollow(int from);    // compare.cpp: dopo paneActivate, dal riquadro from all'altro dei due: il cursore va alla voce dello stesso posto
 static PaneState* cmpScrollLead();        // compare.cpp: col confronto, in un riquadro che non comanda: lo stato di quello che comanda (lo scorrimento è suo); altrimenti nullptr
 static bool cmpScrollFollow();            // compare.cpp: il riquadro di App prende lo scorrimento di chi comanda (true se lo ha preso)
-static bool cmpMenuFilter(int c, float x, double t0); // compare.cpp: il menu del filtro dello Stato con i conteggi delle righe (menuOpenFilter); false: il menu di sempre
-static const TableState& cmpHeadState();  // compare.cpp: lo stato di ciò che le righe di App mostrano: segni dell'intestazione e colonna dei gruppi (chi comanda, se App lo segue; altrimenti App)
+static bool cmpMenuFilter(int c, float x, double t0); // compare.cpp: il menu del filtro di una colonna con i conteggi delle righe unite (menuOpenFilter); false: il menu di sempre
 #ifdef ZF_DEV
 static void cmpFrameCheck();              // compare.cpp (solo build di prova): il registro dice un fotogramma disegnato con le righe unite cadute (prove\confronto-prova.py rilettura)
 #endif

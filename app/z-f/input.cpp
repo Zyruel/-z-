@@ -405,8 +405,8 @@ static void appResized() {
 }
 
 // Il primo clic sinistro che ha solo attivato un riquadro (WM_LBUTTONDOWN): quando e quale voce c'era sotto il mouse
-// (lista e voce), prima che l'attivazione riordinasse le righe. Se è il primo clic di un doppio clic, il secondo
-// (WM_LBUTTONDBLCLK) apre quella voce, non la riga che dopo il riordino (col confronto) sta sotto il mouse
+// (lista e voce). Se è il primo clic di un doppio clic, il secondo (WM_LBUTTONDBLCLK) apre quella voce, anche se
+// nel frattempo la lista si è mossa (una rilettura, lo scorrimento comune del confronto)
 struct ActClick { double at = -1e9; uint64_t listId = 0; uint32_t entry = UINT32_MAX; };
 static thread_local ActClick g_actClick;
 
@@ -1001,8 +1001,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (paneEdgeDown(x, y, false)) return 0; // bordo tra due riquadri: le loro misure
         // Il primo clic sinistro in un riquadro non attivo lo rende attivo e basta, ovunque cada (voce, segno di
         // ordine o filtro, titolo di gruppo, intestazione, barra di scorrimento, schede, percorso): né selezione né
-        // ordinamento né filtro (deciso il 20/12/2026: una regola sola; col confronto l'attivazione rifà le righe nell'ordine
-        // del riquadro nuovo prima che il clic sia letto, e la voce cliccata sarebbe un'altra). Anche la serie di clic
+        // ordinamento né filtro (deciso il 20/12/2026: una regola sola). Anche la serie di clic
         // sulle schede riparte dalla sua fila. Il bordo della barra laterale, ▯ e il pulsante dei profili sono
         // della finestra: non ne attivano nessuno (e non rileggono la sua cartella)
         // L'interruttore «Per contenuto» della finestra del confronto è della finestra, come ▯: vale anche nel
@@ -1303,8 +1302,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (previewTextDblClk(x, y)) return 0; // nel testo dell'anteprima: la parola
         PaneScope ps(pvPaneAt(x, y));
         int r = itemAt(x, y);
-        // Il primo clic ha solo attivato il riquadro: apre la voce che ha cliccato, non quella che dopo il riordino
-        // (col confronto) sta ora sotto il mouse (anche se sotto non c'è più una voce); se non c'è più nella vista, niente
+        // Il primo clic ha solo attivato il riquadro: apre la voce che ha cliccato, non quella che dopo uno spostamento
+        // della lista sta ora sotto il mouse (anche se sotto non c'è più una voce); se non c'è più nella vista, niente
         const bool afterActivation = nowMs() - g_actClick.at < GetDoubleClickTime();
         g_actClick.at = -1e9;
         if (afterActivation) {

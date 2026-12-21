@@ -42,7 +42,7 @@ struct CmpRes {
     uint64_t id[2] = {};
     std::vector<uint8_t> st[2];    // CMP_* di ogni voce, per indice di Entry
     std::vector<CmpRow> rows;      // le righe unite, in ordine di nome: cartelle prima
-    std::vector<uint32_t> rowOf[2];// per indice di Entry di ogni lato, la sua riga
+    uint32_t len[2] = {};          // quante voci avevano le due liste: le righe valgono solo per liste di questa misura
     uint32_t dirs = 0;             // le prime dirs righe sono cartelle
     double ms = 0;
 };
@@ -169,26 +169,15 @@ static void cmpMerge(const CmpSide& A_, const CmpSide& B_, std::vector<uint8_t>&
     for (uint8_t& s : sb) if (s == CMP_NONE) s = CMP_ONLY;
 }
 
-// Per ogni voce di un lato la sua riga (la vista del riquadro che comanda le ordina per la sua colonna e da lì
-// ricava l'ordine delle righe), e quante righe sono cartelle: sono le prime, perché l'unione le mette prima
-static void cmpRowIndexE(const std::vector<Entry>& ea, const std::vector<Entry>& eb, const std::vector<CmpRow>& rows,
-                         std::vector<uint32_t> rowOf[2], uint32_t& dirs) {
-    rowOf[0].assign(ea.size(), CMP_NOENT);
-    rowOf[1].assign(eb.size(), CMP_NOENT);
-    dirs = 0;
-    bool inDirs = true;
+// Quante righe sono cartelle: sono le prime, perché l'unione le mette prima (cmpRowsSort ordina le due fasce a parte)
+static uint32_t cmpRowDirs(const std::vector<Entry>& ea, const std::vector<Entry>& eb, const std::vector<CmpRow>& rows) {
+    uint32_t dirs = 0;
     for (uint32_t i = 0; i < (uint32_t)rows.size(); i++) {
         const CmpRow& w = rows[i];
-        if (w.a != CMP_NOENT) rowOf[0][w.a] = i;
-        if (w.b != CMP_NOENT) rowOf[1][w.b] = i;
-        if (inDirs) {
-            if (cmpIsDir(w.a != CMP_NOENT ? ea[w.a] : eb[w.b])) dirs = i + 1;
-            else inDirs = false;
-        }
+        if (!cmpIsDir(w.a != CMP_NOENT ? ea[w.a] : eb[w.b])) break;
+        dirs = i + 1;
     }
-}
-static void cmpRowIndex(const CmpSide& a, const CmpSide& b, const std::vector<CmpRow>& rows, std::vector<uint32_t> rowOf[2], uint32_t& dirs) {
-    cmpRowIndexE(a.e, b.e, rows, rowOf, dirs);
+    return dirs;
 }
 
 #ifdef ZF_DEV
@@ -224,7 +213,8 @@ static void cmpRun(std::unique_ptr<CmpReq> r) {
     res->id[0] = r->s[0].id;
     res->id[1] = r->s[1].id;
     cmpMerge(r->s[0], r->s[1], res->st[0], res->st[1], res->rows, r->byContent);
-    cmpRowIndex(r->s[0], r->s[1], res->rows, res->rowOf, res->dirs);
+    for (int s = 0; s < 2; s++) res->len[s] = (uint32_t)r->s[s].e.size();
+    res->dirs = cmpRowDirs(r->s[0].e, r->s[1].e, res->rows);
     res->ms = nowMs() - t0;
     workPost<WM_APP_COMPARE>(r->hwnd, res);
 }
@@ -260,7 +250,7 @@ static uint64_t cmpGenNew() {
 static void cmpRowsDrop() {
     A.pair.cmpBusy = 0;
     std::vector<CmpRow>().swap(A.pair.cmpRows);
-    for (int s = 0; s < 2; s++) std::vector<uint32_t>().swap(A.pair.cmpRowOf[s]);
+    A.pair.cmpLen[0] = A.pair.cmpLen[1] = 0;
     A.pair.cmpId[0] = A.pair.cmpId[1] = 0;
     A.pair.cmpDirs = 0;
     A.pair.cmpViewMs = A.pair.cmpCarryMs = 0; // F12 non mostra il tempo di una vista che non c'è più
@@ -312,55 +302,68 @@ static void cmpListingArrived() {
     if (cmpHere()) cmpStart();
 }
 
-// --- la vista allineata: le righe unite, ordinate, filtrate e raggruppate dal riquadro che comanda -------------
+// --- la vista allineata: le righe unite, ordinate, filtrate e raggruppate per la coppia ---------------------------
 //
 // Col confronto acceso la vista di un riquadro (TableState::view) resta fatta di sole voci vere, ma sono quelle
 // delle righe unite visibili, nell'ordine delle righe, e la mappa dei posti (TableState::slot, core/table.h)
-// dice dove sta ognuna: un posto senza voce è la riga "manca". Ordine, gruppi e filtri sono del riquadro che
-// comanda (DESIGN §10, "Ordine, gruppi e filtri: comanda il riquadro attivo"); l'altro li segue.
+// dice dove sta ognuna: un posto senza voce è una riga vuota. Ordine, gruppi e filtri sono della coppia, non di
+// un riquadro (DESIGN §7, "Righe allineate"): ogni riga ha un valore solo per colonna, preso dai due lati, e il
+// cambio del riquadro attivo non sposta niente. Il riquadro dove l'utente agisce li dà all'altro (cmpMirror).
 
-// Il valore di un gruppo "manca" (le righe senza una voce nel riquadro che comanda): una chiave che nessuna
-// colonna usa. Sta sempre in fondo (cmpViewBuild); il testo lo dà colValueLabel
-static inline bool cmpMissValue(const TableValue& v) {
-    return v.text.empty() && (v.key == CMP_MISS_KEY || v.key == CMP_MISS_FLAG);
-}
-
-// Le righe unite come righe della tabella del motore (core/table.h), viste dal lato lead: filtro per testo e per
-// colonna, valori e gruppi. Non ordina: l'ordine delle righe lo fa cmpViewBuild dall'ordine delle voci del
-// riquadro, che c'è già (tableSort sulle righe costerebbe quanto riordinare le voci, circa 50 ms a 100.000)
+// Le righe unite come righe della tabella del motore (core/table.h): filtro per testo e per colonna, valori,
+// gruppi e, in cmpRowsSort, l'ordine. Il valore di una riga in una colonna è uno solo: se la voce c'è da un lato
+// solo, la sua; da tutti e due, per Data modifica e Data creazione la più recente, per Dimensione la più grande,
+// per Attributi l'unione, per le altre (Tipo, Destinazione) quella di sinistra
 struct CmpRows {
     const CmpRow* r;
     uint32_t n;
-    int lead;               // il lato (0 primo riquadro, 1 secondo) che comanda
-    FileRows fr;            // le voci del riquadro che comanda, con il ColCtx delle colonne filtrate e raggruppate
-    const Listing* ol;      // la lista dell'altro lato: i suoi nomi contano per il filtro per testo
-    CmpRows(const std::vector<CmpRow>& rows, int leadSide, const Listing* own, const Listing* other, uint32_t cols)
-        : r(rows.data()), n((uint32_t)rows.size()), lead(leadSide), fr(own, cols), ol(other) {}
+    FileRows fr[2];         // le voci dei due lati (0 primo riquadro, 1 secondo), con il ColCtx delle colonne filtrate e raggruppate
+    CmpRows(const std::vector<CmpRow>& rows, const Listing* l0, const Listing* l1, uint32_t cols)
+        : r(rows.data()), n((uint32_t)rows.size()), fr{ FileRows(l0, cols), FileRows(l1, cols) } {}
     uint32_t ent(uint32_t row, int side) const { return side ? r[row].b : r[row].a; }
-    uint32_t mine(uint32_t row) const { return ent(row, lead); }
     uint32_t count() const { return n; }
     // Il nome di qualunque dei due lati
     bool textHas(uint32_t row, const wchar_t* lower) const {
-        uint32_t e = mine(row), o = ent(row, 1 - lead);
-        return (e != CMP_NOENT && fr.textHas(e, lower)) || (o != CMP_NOENT && wcsstr(ol->lowerName(ol->e[o]), lower) != nullptr);
+        uint32_t a = r[row].a, b = r[row].b;
+        return (a != CMP_NOENT && fr[0].textHas(a, lower)) || (b != CMP_NOENT && fr[1].textHas(b, lower));
     }
-    // Lo Stato è della riga (uguale nei due lati); le altre colonne sono della voce del riquadro che comanda, e
-    // una riga senza voce non ha un valore: per un filtro non passa mai (la chiave che nessuno sceglie), per i
-    // gruppi è il suo gruppo "manca"
+    // Il lato che dà il valore della riga per le colonne che scelgono una voce: l'unico che c'è, o per le date la
+    // più recente (a pari data, la sinistra), o la sinistra
+    int pick(int col, uint32_t row) const {
+        const uint32_t a = r[row].a, b = r[row].b;
+        if (a == CMP_NOENT) return 1;
+        if (b == CMP_NOENT) return 0;
+        if (col == COL_DATE) return fr[1].E[b].mtime > fr[0].E[a].mtime ? 1 : 0;
+        if (col == COL_CTIME) return fr[1].E[b].ctime > fr[0].E[a].ctime ? 1 : 0;
+        return 0;
+    }
+    // Lo Stato è della riga (uguale nei due lati). Dimensione: la chiave più alta (le fasce crescono, «cartella senza
+    // totale» è la più bassa). Attributi: gli attributi dei due lati insieme
     TableBucket bucket(int col, uint32_t row) const {
         if (col == COL_STATE) return { cmpGroupOf(r[row].stato), nullptr };
-        uint32_t e = mine(row);
-        if (e == CMP_NOENT) return { fr.flags(col) ? CMP_MISS_FLAG : CMP_MISS_KEY, nullptr };
-        return fr.bucket(col, e);
+        const uint32_t a = r[row].a, b = r[row].b;
+        if (col == COL_SIZE && a != CMP_NOENT && b != CMP_NOENT) {
+            TableBucket x = fr[0].bucket(col, a), y = fr[1].bucket(col, b);
+            return y.key > x.key ? y : x;
+        }
+        if (col == COL_ATTR && a != CMP_NOENT && b != CMP_NOENT) {
+            const uint32_t x = fr[0].bucket(col, a).key, y = fr[1].bucket(col, b).key;
+            const uint32_t m = (x == AK_NONE ? 0 : x) | (y == AK_NONE ? 0 : y);
+            return { m ? m : AK_NONE, nullptr };
+        }
+        const int s = pick(col, row);
+        return fr[s].bucket(col, s ? b : a);
     }
-    std::wstring label(int col, const TableValue& v) const { return fr.label(col, v); }
-    bool valueBefore(int col, const TableValue& a, const TableValue& b) const { return fr.valueBefore(col, a, b); }
-    bool valueDesc(int col) const { return fr.valueDesc(col); }
-    bool flags(int col) const { return fr.flags(col); }
-    bool groupable(int col) const { return col == COL_STATE || fr.groupable(col); }
+    std::wstring label(int col, const TableValue& v) const { return fr[0].label(col, v); }
+    bool valueBefore(int col, const TableValue& a, const TableValue& b) const { return fr[0].valueBefore(col, a, b); }
+    bool valueDesc(int col) const { return fr[0].valueDesc(col); }
+    bool flags(int col) const { return fr[0].flags(col); }
+    bool groupable(int col) const { return col == COL_STATE || fr[0].groupable(col); }
 };
 
-// Il lato che comanda: il riquadro attivo se è uno dei due, altrimenti l'ultimo che lo è stato
+// Il lato che comanda lo scorrimento: il riquadro attivo se è uno dei due, altrimenti l'ultimo che lo è stato.
+// Lo scorrimento (cmpScrollLead) e da quale riquadro si rifà la vista (cmpViewApply): ordine, gruppi e filtri non
+// dipendono dal riquadro attivo
 static int cmpLead() {
     int s = pairSideOf(paneActiveId());
     if (s >= 0) A.pair.lead = s;
@@ -373,7 +376,7 @@ static bool cmpRowsValid(int ka, int kb) {
     const Listing* l[2] = { paneSt(ka).cur, paneSt(kb).cur };
     for (int s = 0; s < 2; s++) {
         if (!l[s] || !A.pair.cmpId[s] || l[s]->id != A.pair.cmpId[s]) return false;
-        if (A.pair.cmpRowOf[s].size() != l[s]->e.size()) return false;
+        if (A.pair.cmpLen[s] != l[s]->e.size()) return false;
     }
     return true;
 }
@@ -408,17 +411,101 @@ static void cmpSideApply(int k, CmpSideView& v, uint32_t slots) {
     A.counts.dirty = true;
 }
 
-// Ordine, filtro e gruppi delle righe unite per lo stato st del riquadro che comanda (src: le sue voci e le righe;
-// rowOf: la riga di ognuna; dirs: quante righe sono cartelle), e da lì le viste dei due riquadri e i loro posti
-// (slots: 0 per un lato senza righe vuote, che non ha bisogno della mappa). Non tocca lo stato dell'app: la
-// prova (prove\confronto-stato-prova.cpp) la chiama da sola. false se le righe non sono di queste liste
-static bool cmpSidesBuild(const CmpRows& src, const TableState& st, const std::vector<uint32_t>& rowOf, uint32_t dirs,
+// L'ordine delle righe unite per la colonna col (rows è già per nome, cartelle prima: Nome è quell'ordine, o il suo
+// rovescio dentro cartelle e file). Cartelle sempre prima; poi il valore della riga (CmpRows): per Data modifica,
+// Data creazione e Dimensione il più recente o il più grande dei due lati, per Attributi l'unione, per Tipo e
+// Destinazione quello di sinistra (di destra se a sinistra manca la voce); a parità il nome, e per Destinazione
+// le righe senza destinazione in fondo, in tutti e due i versi. Come FileRows::less, ma sulle righe: nessuna
+// delle due liste ha un ordine che valga per l'altra. Con desc anche il nome si rovescia (come less)
+static void cmpRowsSort(const CmpRows& src, int col, bool desc, uint32_t dirs, std::vector<uint32_t>& out) {
+    const uint32_t R = src.n;
+    // Attributi: il rango di ogni insieme di lettere, come le legge la colonna ("A" prima di "HA", senza prima di tutto)
+    uint32_t attrRank[1u << kAttrN] = {};
+    if (col == COL_ATTR) {
+        std::vector<std::pair<std::wstring, uint32_t>> txt;
+        for (uint32_t m = 0; m < (1u << kAttrN); m++) {
+            wchar_t b[8];
+            uint32_t attr = 0;
+            for (int i = 0; i < kAttrN; i++) if (m >> i & 1) attr |= kAttrBits[i];
+            attrText(attr, b);
+            txt.push_back({ b, m });
+        }
+        std::sort(txt.begin(), txt.end());
+        for (uint32_t k = 0; k < (uint32_t)txt.size(); k++) attrRank[txt[k].second] = k;
+    }
+    // La chiave di ogni riga: un numero, o un testo (Tipo: l'estensione; Destinazione: dove va, nullptr senza)
+    std::vector<uint64_t> num;
+    std::vector<const wchar_t*> txt;
+    std::vector<const std::wstring*> link[2]; // Destinazione: per voce di ogni lato
+    if (col == COL_DATE || col == COL_CTIME || col == COL_SIZE || col == COL_ATTR) {
+        num.resize(R);
+        for (uint32_t i = 0; i < R; i++) {
+            uint64_t v = 0;
+            uint32_t m = 0;
+            for (int s = 0; s < 2; s++) {
+                const uint32_t e = src.ent(i, s);
+                if (e == CMP_NOENT) continue;
+                const Entry& x = src.fr[s].E[e];
+                if (col == COL_DATE) v = std::max<uint64_t>(v, x.mtime);
+                else if (col == COL_CTIME) v = std::max<uint64_t>(v, x.ctime);
+                else if (col == COL_SIZE) v = std::max<uint64_t>(v, x.size);
+                else for (int k = 0; k < kAttrN; k++) if (x.attr & kAttrBits[k]) m |= 1u << k;
+            }
+            num[i] = col == COL_ATTR ? attrRank[m] : v;
+        }
+    } else if (col == COL_TYPE || col == COL_LINK) {
+        txt.assign(R, nullptr);
+        if (col == COL_LINK)
+            for (int s = 0; s < 2; s++) {
+                const Listing* l = src.fr[s].l;
+                link[s].assign(l ? l->e.size() : 0, nullptr);
+                if (l) for (size_t k = 0; k < l->lnk.size(); k++) if (!l->lnkTo[k].path.empty()) link[s][l->lnk[k]] = &l->lnkTo[k].path;
+            }
+        for (uint32_t i = 0; i < R; i++) {
+            const int s = src.ent(i, 0) != CMP_NOENT ? 0 : 1;
+            const uint32_t e = src.ent(i, s);
+            const Entry& x = src.fr[s].E[e];
+            if (col == COL_TYPE) txt[i] = x.extOff && !cmpIsDir(x) ? src.fr[s].l->lowerName(x) + x.extOff : L"";
+            else if (link[s][e]) txt[i] = link[s][e]->c_str();
+        }
+    }
+    auto seg = [&](uint32_t from, uint32_t to) {
+        const size_t base = out.size();
+        for (uint32_t i = from; i < to; i++) out.push_back(i);
+        auto first = out.begin() + (std::ptrdiff_t)base;
+        if (col == COL_NAME) {
+            if (desc) std::reverse(first, out.end());
+        } else if (!num.empty()) {
+            std::sort(first, out.end(), [&](uint32_t a, uint32_t b) {
+                int c = num[a] < num[b] ? -1 : (num[a] > num[b] ? 1 : 0);
+                if (!c) c = a < b ? -1 : (a > b ? 1 : 0); // a parità di tutto 0: un ordine debole stretto anche con desc
+                return desc ? c > 0 : c < 0;
+            });
+        } else if (!txt.empty()) {
+            std::sort(first, out.end(), [&](uint32_t a, uint32_t b) {
+                const wchar_t *p = txt[a], *q = txt[b];
+                if (col == COL_LINK && !p != !q) return p != nullptr;
+                int c = p && q ? (col == COL_LINK ? _wcsicmp(p, q) : wcscmp(p, q)) : 0;
+                if (!c) c = a < b ? -1 : (a > b ? 1 : 0); // a parità di tutto 0: un ordine debole stretto anche con desc
+                return desc ? c > 0 : c < 0;
+            });
+        }
+    };
+    seg(0, dirs);
+    seg(dirs, R);
+}
+
+// Ordine, filtro e gruppi delle righe unite per lo stato st della coppia (src: le voci dei due lati e le righe;
+// dirs: quante righe sono cartelle), e da lì le viste dei due riquadri e i loro posti (slots: 0 per un lato senza
+// righe vuote, che non ha bisogno della mappa). Non tocca lo stato dell'app: la prova
+// (prove\confronto-stato-prova.cpp) la chiama da sola. Che le righe siano di queste liste lo controlla chi chiama
+// (cmpRowsValid): qui false solo se l'ordine non ha dato una posizione per riga
+static bool cmpSidesBuild(const CmpRows& src, const TableState& st, uint32_t dirs,
                           CmpSideView sv[2], uint32_t slots[2], double* filterMs, double* groupMs = nullptr) {
     const CmpRow* rows = src.r;
     const uint32_t R = src.n;
-    // 1. L'ordine delle righe: quello delle voci del riquadro che comanda (st.order, già per la sua colonna), con
-    // in fondo, per nome, le righe che lì mancano. Per Stato non c'è un ordine delle voci da seguire (la riga
-    // ha lo stato anche dove la voce non c'è): cartelle prima, poi differenze, solo qui, non verificate, uguali; dentro, per nome
+    // 1. L'ordine delle righe. Per Stato (la riga ha lo stato anche dove una voce non c'è): cartelle prima, poi
+    // differenze, solo qui, non verificate, uguali; dentro, per nome. Per le altre colonne cmpRowsSort
     TableState rs;
     rs.order.reserve(R);
     if (st.sortCol == COL_STATE) {
@@ -431,11 +518,9 @@ static bool cmpSidesBuild(const CmpRows& src, const TableState& st, const std::v
         seg(0, dirs);
         seg(dirs, R);
     } else {
-        if (st.order.size() != src.fr.count() || rowOf.size() != st.order.size()) return false;
-        for (uint32_t e : st.order) rs.order.push_back(rowOf[e]);
-        for (uint32_t i = 0; i < R; i++) if (src.mine(i) == CMP_NOENT) rs.order.push_back(i);
+        cmpRowsSort(src, st.sortCol, st.sortDesc, dirs, rs.order);
     }
-    if (rs.order.size() != R) return false; // una voce senza riga: le righe non sono di queste liste
+    if (rs.order.size() != R) return false;
     // 2. Filtro e gruppi sulle righe; i gruppi chiusi si tolgono dopo (qui contano le righe di tutto il gruppo)
     rs.filter = st.filter;
     rs.colFilter = st.colFilter;
@@ -449,7 +534,7 @@ static bool cmpSidesBuild(const CmpRows& src, const TableState& st, const std::v
     tableGroupsBuild(src, rs);
     if (groupMs) *groupMs = rs.groups.empty() ? 0 : nowMs() - t2;
     // 3. Le due viste: ognuna le sue voci, nell'ordine delle righe, con il posto di ognuna; le righe senza voce sono
-    // posti vuoti. Il gruppo "manca" (righe senza voce dove si comanda) va in fondo, qualunque sia il verso
+    // posti vuoti. Un gruppo è uno solo per la coppia: i due lati ne hanno l'intestazione alla stessa altezza
     uint32_t pos = 0;
     if (rs.groups.empty()) {
         for (uint32_t row : rs.view) {
@@ -458,15 +543,7 @@ static bool cmpSidesBuild(const CmpRows& src, const TableState& st, const std::v
             pos++;
         }
     } else {
-        std::vector<int> go;
-        int miss = -1;
-        for (int g = 0; g < (int)rs.groups.size(); g++) {
-            if (cmpMissValue(rs.groups[(size_t)g].v)) miss = g;
-            else go.push_back(g);
-        }
-        if (miss >= 0) go.push_back(miss);
-        for (int gi : go) {
-            const Group& g = rs.groups[(size_t)gi];
+        for (const Group& g : rs.groups) {
             bool closed = false;
             for (const TableValue& v : st.groupClosed) if (tableValueSame(v, g.v)) { closed = true; break; }
             Group out[2];
@@ -505,26 +582,44 @@ static bool cmpSidesBuild(const CmpRows& src, const TableState& st, const std::v
     return true;
 }
 
+// Il riquadro di App dà all'altro dei due ordine, filtro per testo, filtri di colonna, gruppi e gruppi chiusi: sono della
+// coppia, e dove l'utente agisce sta la verità (DESIGN §7, "Righe allineate"). Un ordine diverso vuol dire anche
+// l'ordine delle voci della lista dell'altro (PaneState::order), che il thread del confronto e chi esce dal confronto
+// leggono: si rifà qui, senza vista (la fa cmpViewBuild). L'altro riquadro non è mai quello di App: paneSt dà il suo
+// stato, non A
+static void cmpMirror(int ko) {
+    PaneState& o = paneSt(ko);
+    if (o.filter != A.filter) o.filter = A.filter;
+    o.colFilter = A.colFilter;
+    o.groupCol = A.groupCol;
+    o.groupClosed = A.groupClosed;
+    if (o.sortCol == A.sortCol && o.sortDesc == A.sortDesc) return;
+    o.sortCol = A.sortCol;
+    o.sortDesc = A.sortDesc;
+    if (!o.cur || o.order.size() != o.cur->e.size()) return; // una lista che si sta rileggendo: la lettura nuova arriva già ordinata così
+    if (o.sortCol == COL_SIZE) dirSizeFill(o.cur); // le cartelle col totale già contato
+    sortListing(o.cur, o.order, o.sortCol, o.sortDesc);
+}
+
 // Chiamata da applyFilter (app.cpp) di un riquadro in confronto: rifà ordine, filtro e gruppi delle righe unite
-// con quello che comanda e la vista dei due riquadri. false se le righe non valgono per le liste di adesso (una
-// è appena stata riletta: il risultato nuovo arriva da solo): allora la vista è quella di sempre
+// come li ha questo riquadro, li dà all'altro e rifà la vista dei due. false se le righe non valgono per le liste
+// di adesso (una è appena stata riletta: il risultato nuovo arriva da solo): allora la vista è quella di sempre
 static bool cmpViewBuild() {
     if (!cmpHere()) return false;
-    const int me = pairSideOf(pairHereId());
-    const int lead = cmpLead(), other = 1 - lead;
-    const int kl = paneIndex(A.pair.pane[lead]), ko = paneIndex(A.pair.pane[other]);
+    const int me = pairSideOf(pairHereId()), other = 1 - me;
+    const int ko = paneIndex(A.pair.pane[other]);
     if (!cmpRowsValidHere()) return false;
-    if (me != lead) { // il riquadro che non comanda: la vista la rifà quello che comanda, per tutti e due
-        { PaneOn on(kl); refilterQuiet(); } // anche cursore e selezione di chi comanda restano sulle sue voci
-        return cmpRowsValidHere(); // false: le righe sono cadute, questo è già a vista normale
-    }
-    // Da qui App è il riquadro che comanda
+    // Da qui App è il riquadro dove si agisce (o che ha ricevuto le righe): ordine, filtri e gruppi sono i suoi, e l'altro li prende
     double t0 = nowMs();
-    CmpRows src(A.pair.cmpRows, lead, A.cur, paneSt(ko).cur, viewCtxCols());
+    cmpMirror(ko);
+    const Listing* lists[2];
+    lists[me] = A.cur;
+    lists[other] = paneSt(ko).cur;
+    CmpRows src(A.pair.cmpRows, lists[0], lists[1], viewCtxCols());
     CmpSideView sv[2];
     uint32_t slots[2];
     double filterMs = 0, groupMs = 0;
-    if (!cmpSidesBuild(src, A, A.pair.cmpRowOf[lead], A.pair.cmpDirs, sv, slots, &filterMs, &groupMs)) {
+    if (!cmpSidesBuild(src, A, A.pair.cmpDirs, sv, slots, &filterMs, &groupMs)) {
         // Le righe non sono di queste liste (una è cambiata senza che ce ne accorgessimo): si buttano, anche l'altro
         // riquadro torna alla vista normale (senza righe cadute resterebbe con la vista di prima) e se ne chiedono di nuove
         cmpRowsDrop();
@@ -532,10 +627,10 @@ static bool cmpViewBuild() {
         cmpStart();
         return false;
     }
-    A.view.swap(sv[lead].view);
-    A.slot.swap(sv[lead].slot);
-    A.slots = slots[lead];
-    A.groups.swap(sv[lead].groups);
+    A.view.swap(sv[me].view);
+    A.slot.swap(sv[me].slot);
+    A.slots = slots[me];
+    A.groups.swap(sv[me].groups);
     groupsPlace();
     cmpSideApply(ko, sv[other], slots[other]);
     double t2 = nowMs();
@@ -546,8 +641,8 @@ static bool cmpViewBuild() {
     return true;
 }
 
-// Le righe sono arrivate, o è cambiato il riquadro che comanda: la vista dei due si rifà da quello che comanda.
-// Fuori da ogni scambio di riquadri (da un messaggio o da un comando)
+// Le righe sono arrivate: la vista dei due si rifà, dal riquadro attivo (o dall'ultimo dei due che lo era: ordine,
+// filtri e gruppi sono uguali nei due). Fuori da ogni scambio di riquadri (da un messaggio o da un comando)
 static void cmpViewApply() {
     int k = paneIndex(A.pair.pane[cmpLead()]);
     if (k < 0) return;
@@ -556,7 +651,7 @@ static void cmpViewApply() {
     A.dirty = true;
 }
 
-// L'ordine, i gruppi o un filtro del riquadro che comanda guardano lo Stato? Solo allora un cambio di stato (cmpDeepRun)
+// L'ordine, i gruppi o un filtro della coppia guardano lo Stato? Solo allora un cambio di stato (cmpDeepRun)
 // sposta le righe
 static bool cmpViewUsesState() {
     int k = paneIndex(A.pair.pane[cmpLead()]);
@@ -565,13 +660,13 @@ static bool cmpViewUsesState() {
     return s.sortCol == COL_STATE || s.groupCol == COL_STATE || s.colFilter.on(COL_STATE);
 }
 
-// Il riquadro attivo è un altro (paneActivate): se è uno dei due, ordine, gruppi e filtri sono i suoi
+// Il riquadro attivo è un altro (paneActivate): se è uno dei due, lo scorrimento è ora il suo. Le righe non si
+// spostano: ordine, gruppi e filtri sono della coppia (DESIGN §7, "Righe allineate")
 static void cmpLeadChanged() {
     if (!A.pair.on || !A.pair.compare || g_inPane || g_paneOther) return;
     int s = pairSideOf(paneActiveId());
     if (s < 0 || s == A.pair.lead) return;
     A.pair.lead = s;
-    cmpViewApply();
 }
 
 // --- scorrimento comune e cursore (DESIGN §7, "Righe allineate") ----------------------------------------------
@@ -580,9 +675,9 @@ static void cmpLeadChanged() {
 // che comanda (il riquadro attivo, o l'ultimo dei due che lo era), e l'altro lo prende a ogni frame. Chi scorre da
 // solo un riquadro che non comanda (rotellina, trascinamento di file) passa da scrollBy (app.cpp), che cambia quello
 // di chi comanda; tutti gli altri gesti (barra, tastiera, rettangolo, ensureVisible) agiscono nel riquadro attivo,
-// che è quello che comanda. Un posto solo per la regola: qui.
+// che di solito è quello che comanda (con 3 o più riquadri può non esserlo). Un posto solo per la regola: qui.
 
-// Lo stato del riquadro che comanda, se il riquadro di App è l'altro dei due e le righe valgono (le due viste sono
+// Lo stato del riquadro che comanda lo scorrimento, se il riquadro di App è l'altro dei due e le righe valgono (le due viste sono
 // allineate, e hanno la stessa lunghezza dei contenuti); altrimenti nullptr: lo scorrimento di App è suo
 static PaneState* cmpScrollLead() {
     if (!cmpHere()) return nullptr;
@@ -606,26 +701,16 @@ static bool cmpScrollFollow() {
     return true;
 }
 
-// Lo stato da cui App prende i segni di ordine e filtro dell'intestazione e il nome dei gruppi. Col confronto le righe
-// seguono chi comanda, e il riquadro che segue ha ancora i suoi (un ordinamento per Dimensione, nessun gruppo) che non
-// c'entrano con ciò che mostra: l'intestazione e i gruppi dicono quelli di chi comanda (DESIGN §7, "Righe allineate").
-// Senza il confronto, o con le righe cadute, è App. Il riquadro attivo comanda sempre: il tooltip e il mouse, che
-// agiscono solo su di lui, usano App
-static const TableState& cmpHeadState() {
-    const PaneState* s = cmpScrollLead();
-    return s ? static_cast<const TableState&>(*s) : static_cast<const TableState&>(A);
-}
-
-// Il menu del filtro dello Stato col confronto: i conteggi sono delle righe unite, non delle voci del riquadro. Lo Stato
-// è della riga: una riga "solo qui" che nel riquadro che comanda manca (la voce è dall'altra parte) si vede, vuota, e il
-// filtro per Stato la tiene, ma le voci del riquadro non la contano. Le altre colonne sono della voce, e una riga
-// senza voce non ha un valore: lì le righe con un valore sono tante quante le voci, e il menu di sempre le conta giuste.
-// true se il menu è aperto (colonna Stato, confronto acceso, questo riquadro comanda e le righe valgono)
+// Il menu del filtro di una colonna col confronto: i conteggi sono delle righe unite (ogni riga un valore, preso dai
+// due lati: CmpRows), non delle voci del riquadro. true se il menu è aperto (confronto acceso e righe valide)
 static bool cmpMenuFilter(int c, float x, double t0) {
-    if (c != COL_STATE || !cmpHere()) return false;
+    if (!cmpHere()) return false;
     const int me = pairSideOf(pairHereId());
-    if (!cmpRowsValidHere()) return false; // il menu è del riquadro attivo, che comanda: le righe sono viste da lui
-    CmpRows rows(A.pair.cmpRows, me, A.cur, paneSt(paneIndex(A.pair.pane[1 - me])).cur, A.colFilter.cols(c) | 1u << c);
+    if (!cmpRowsValidHere()) return false;
+    const Listing* lists[2];
+    lists[me] = A.cur;
+    lists[1 - me] = paneSt(paneIndex(A.pair.pane[1 - me])).cur;
+    CmpRows rows(A.pair.cmpRows, lists[0], lists[1], A.colFilter.cols(c) | 1u << c);
     TableState rs; // il motore conta le righe di st.order: qui sono le righe unite, non le voci di App
     rs.order.reserve(A.pair.cmpRows.size());
     for (uint32_t i = 0; i < (uint32_t)A.pair.cmpRows.size(); i++) rs.order.push_back(i);
@@ -649,7 +734,7 @@ static void cmpFrameCheck() {
 
 // Il riquadro attivo era from, ed è uno dei due: il suo cursore va alla voce dello stesso posto di quello che aveva
 // l'altro, o se lì manca (riga vuota) alla voce più vicina, la successiva se a pari distanza (DESIGN §7, "Righe allineate").
-// Dopo cmpLeadChanged: le viste sono già nell'ordine del riquadro nuovo, quindi i posti sono quelli di adesso. La
+// L'ordine è uno per i due lati: i posti dell'altro sono gli stessi di questo (cmpLeadChanged non rifà la vista). La
 // selezione resta com'è: si sposta solo il cursore
 static void cmpCursorFollow(int from) {
     if (!cmpHere() || from < 0 || from >= (int)A.panes.size() || from == A.pane || A.view.empty()) return;
@@ -699,6 +784,9 @@ static void cmpCursorFollow(int from) {
 // voce sparita lascia la riga all'altro lato (solo qui), una voce nuova ha una riga sua in fondo. Così la vista dei
 // due riquadri resta quella allineata (cmpRowsValid vale) invece di cadere alla vista normale per il tempo del
 // calcolo: a 100.000 voci per lato un fotogramma intermedio si vedeva a ogni rilettura (registro, prova `rilettura 100k`).
+// Le righe nuove stanno in fondo anche se sono cartelle (le prime cmpDirs righe sono quelle di prima): per qualche
+// decina di ms, finché non arriva il risultato, una cartella nuova sta tra i file e un file nuovo non è al suo posto
+// per nome, per ogni colonna
 // s: il lato di l; other: la lista dell'altro lato, che non è cambiata
 static void cmpCarryRows(const Listing* l, int s, const Listing* other, const std::vector<uint32_t>& nm) {
     std::vector<CmpRow> rows;
@@ -721,7 +809,8 @@ static void cmpCarryRows(const Listing* l, int s, const Listing* other, const st
         rows.push_back(w);
     }
     A.pair.cmpRows.swap(rows);
-    cmpRowIndexE(s ? other->e : l->e, s ? l->e : other->e, A.pair.cmpRows, A.pair.cmpRowOf, A.pair.cmpDirs);
+    A.pair.cmpDirs = cmpRowDirs(s ? other->e : l->e, s ? l->e : other->e, A.pair.cmpRows);
+    A.pair.cmpLen[s] = (uint32_t)l->e.size();
     A.pair.cmpId[s] = l->id;
     cmpGenNew(); // un risultato (o un lotto del lavoro lungo) delle righe di prima non vale più: gli indici sono cambiati
 }
@@ -740,7 +829,7 @@ static void cmpCarry(const Listing* old, Listing* l) {
     const int ko = paneIndex(A.pair.pane[1 - s]);
     const Listing* other = ko < 0 ? nullptr : paneSt(ko).cur;
     bool rows = other && A.pair.cmpId[s] == old->id && A.pair.cmpId[1 - s] == other->id &&
-                      A.pair.cmpRowOf[s].size() == old->e.size() && A.pair.cmpRowOf[1 - s].size() == other->e.size();
+                      A.pair.cmpLen[s] == old->e.size() && A.pair.cmpLen[1 - s] == other->e.size();
     std::vector<uint32_t> nm;
     if (rows) nm.assign(old->e.size(), CMP_NOENT);
     const size_t on = std::min(old->e.size(), old->cmp.size());
@@ -810,12 +899,13 @@ static void cmpFixAll() {
         PaneOn on(k);
         colHidden(COL_STATE);
         // Uno dei due riquadri collegati (gli id restano anche se il collegamento si è sciolto), o raggruppato per
-        // Stato: ordine, filtri e gruppi tornano i suoi, e le voci senza i posti. Anche il riquadro che seguiva
-        // l'altro, senza righe vuote, aveva le voci nell'ordine di quello che comandava
+        // Stato: la vista torna quella normale con l'ordine, i filtri e i gruppi che ha ora (quelli della coppia:
+        // cmpMirror li ha copiati), e le voci senza i posti. Anche un riquadro senza righe vuote aveva le voci
+        // nell'ordine della coppia
         if (cmpPaired(id) || A.slots || A.groupCol == COL_STATE) refilterQuiet();
         if (!cmpPaired(id)) continue;
         // Le altre schede dei due riquadri: la scheda lasciata (se il collegamento si è rotto) ha ancora la vista
-        // fissa, la mappa dei posti e le voci nell'ordine di chi comandava; tornando attiva si riordina da sé
+        // fissa, la mappa dei posti e le voci nell'ordine della coppia; tornando attiva si riordina da sé
         // (resort), con la vista della sua cartella
         for (int i = 0; i < (int)A.tabs.size(); i++) {
             if (i == A.tab) continue; // il guscio della scheda viva è vuoto: il suo stato è in App
@@ -1012,8 +1102,8 @@ static void cmpDeepStart() {
     onCmpDeep(res.release());
 }
 
-// Un lotto di esiti: le righe e le voci dei due lati prendono il loro stato, e la vista si rifà dal riquadro che
-// comanda (ordine, filtro e gruppi per Stato dipendono da lui). Un lotto di una richiesta superata, o di liste
+// Un lotto di esiti: le righe e le voci dei due lati prendono il loro stato, e la vista si rifà dal riquadro di App
+// (ordine, filtro e gruppi per Stato dipendono dallo stato della coppia). Un lotto di una richiesta superata, o di liste
 // che intanto sono cambiate, non vale
 static void onCmpDeep(CmpDeepRes* raw, bool viewNow) {
     std::unique_ptr<CmpDeepRes> r(raw);
@@ -1023,7 +1113,7 @@ static void onCmpDeep(CmpDeepRes* raw, bool viewNow) {
         int k = paneIndex(A.pair.pane[s]);
         l[s] = k < 0 ? nullptr : paneSt(k).cur;
         if (!l[s] || l[s]->id != r->id[s] || A.pair.cmpId[s] != r->id[s]) return;
-        if (l[s]->cmp.size() != l[s]->e.size() || A.pair.cmpRowOf[s].size() != l[s]->e.size()) return;
+        if (l[s]->cmp.size() != l[s]->e.size() || A.pair.cmpLen[s] != l[s]->e.size()) return;
     }
     for (const auto& u : r->upd) {
         if (u.first >= A.pair.cmpRows.size()) continue;
@@ -1038,7 +1128,7 @@ static void onCmpDeep(CmpDeepRes* raw, bool viewNow) {
     A.pair.cmpDeepEntries = r->entries;
     A.pair.cmpDeepFiles = r->files;
     A.pair.cmpDeepDirs = r->dirs;
-    // Un lotto rifà la vista solo se ordine, gruppi o un filtro del riquadro che comanda dipendono dallo Stato: altrimenti
+    // Un lotto rifà la vista solo se ordine, gruppi o un filtro della coppia dipendono dallo Stato: altrimenti
     // le righe stanno dove stavano (un rifacimento ogni 100 ms sotto un rettangolo di selezione o un trascinamento non
     // cambia niente di ciò che l'utente ha in mano), e basta ridisegnare la colonna e la tinta. viewNow falso: lo fa chi chiama
     if (!r->upd.empty() && viewNow && cmpViewUsesState()) cmpViewApply();
@@ -1060,12 +1150,12 @@ static void onCompare(CmpRes* raw) {
     for (int s = 0; s < 2; s++) {
         l[s]->cmp = std::move(r->st[s]);
         A.pair.cmpId[s] = r->id[s];
-        A.pair.cmpRowOf[s] = std::move(r->rowOf[s]);
+        A.pair.cmpLen[s] = r->len[s];
     }
     A.pair.cmpRows = std::move(r->rows);
     A.pair.cmpDirs = r->dirs;
     cmpDeepStart(); // le righe "in calcolo" (contenuto, cartelle): il resto lo dice un secondo thread, a lotti
-    cmpViewApply(); // la vista dei due, dal riquadro che comanda (con le righe che cmpDeepStart ha deciso subito)
+    cmpViewApply(); // la vista dei due, dal riquadro di App (con le righe che cmpDeepStart ha deciso subito)
 }
 
 // Le finestre del processo col confronto acceso: gli esiti ricordati (g_cmpV) sono di tutte, e si liberano quando
@@ -1299,7 +1389,7 @@ static bool cmpSwitchAt(int x, int y) {
 //
 // Lo stato di ogni riga è un glifo colorato in una colonna sola, tra i due riquadri, al posto del bordo (paneGap, panes.cpp): niente
 // glifo per *uguale*, ≠ per *diverso* e *con differenze*, ◂ e ▸ dove la voce c'è solo a sinistra o a destra, ⋯ per *in calcolo*
-// e ? per *non verificata*. Si disegna dal riquadro attivo, che comanda: le sue righe (posti, anche quelli vuoti) sono le
+// e ? per *non verificata*. Si disegna dal riquadro attivo: le sue righe (posti, anche quelli vuoti) sono le
 // stesse alla stessa altezza dell'altro, e lo scorrimento è uno. L'intestazione è senza titolo, con la freccia dell'ordine e
 // l'imbuto del filtro come le altre colonne (tableHeadDraw, del motore, con la sola colonna Stato); ordine, filtro e gruppi
 // restano quelli di COL_STATE dei riquadri. I lati e il fondo sono suoi: nessuno dei due riquadri li disegna.
@@ -1421,7 +1511,7 @@ static void cmpColDraw(double dt) {
         TableLayout lay;
         TableHead hd;
         cmpColHead(g, lay, hd);
-        tableHeadDraw(cmpColCols(), lay, A.cmpColWin, cmpHeadState(), hd, 0, true, colFltMenu(), dt);
+        tableHeadDraw(cmpColCols(), lay, A.cmpColWin, A, hd, 0, true, colFltMenu(), dt);
         if (A.cur && A.listH > 0) {
             clipBegin(x, A.listTop, x + w, A.listTop + A.listH);
             cmpColEachRow([&](const CmpColCell& c, float y) { if (c.glyph) cmpColGlyphDraw(c.glyph, x, w, y); });
@@ -1450,7 +1540,7 @@ static int cmpColGlyphAt(int x, int y) {
     TableLayout lay;
     TableHead hd;
     cmpColHead(g, lay, hd);
-    return tableGlyphAt(cmpColCols(), lay, A.cmpColWin, cmpHeadState(), hd, x, y, 0, colFltMenu());
+    return tableGlyphAt(cmpColCols(), lay, A.cmpColWin, A, hd, x, y, 0, colFltMenu());
 }
 
 static bool cmpColHover(int x, int y) {
@@ -1472,7 +1562,7 @@ static bool cmpColDown(int x, int y) {
         TableLayout lay;
         TableHead hd;
         cmpColHead(cmpColGeom(), lay, hd);
-        menuOpenFilter(COL_STATE, tableGlyphBox(cmpColCols(), lay, cmpHeadState(), hd, COL_STATE, 0).x); // il filtro per stato
+        menuOpenFilter(COL_STATE, tableGlyphBox(cmpColCols(), lay, A, hd, COL_STATE, 0).x); // il filtro per stato
     } else {
         colSortClick(COL_STATE);
     }

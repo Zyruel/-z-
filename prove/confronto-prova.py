@@ -226,7 +226,7 @@ def prova_allineate(p, args):
     p.clic(sx + 2310, sy + 85)                   # il titolo Dimensione del riquadro destro (attivo)
     time.sleep(0.8)
     p.png(w, PNG + "-allineate-dimensione.png")
-    p.clic(sx + 800, sy + 600)                   # il riquadro sinistro diventa quello che comanda
+    p.clic(sx + 800, sy + 600)                   # il riquadro sinistro diventa quello attivo: le righe non si spostano
     time.sleep(0.8)
     p.png(w, PNG + "-allineate-sinistro.png")
     p.clic(sx + 350, sy + 979)                   # il campo del filtro in fondo: i nomi con "solo"
@@ -306,7 +306,7 @@ def prova_misura_vista(p, args):
     p.clic(sx + 2310, sy + 85)                   # Dimensione
     time.sleep(1.5)
     p.png(w, PNG + "-vista-2-dimensione.png")
-    p.clic(sx + 800, sy + 400)                   # il riquadro sinistro comanda
+    p.clic(sx + 800, sy + 400)                   # il riquadro sinistro diventa attivo: le righe non si spostano
     time.sleep(1.5)
     p.png(w, PNG + "-vista-3-cambio.png")
     p.clic(sx + 350, sy + 979)
@@ -436,10 +436,10 @@ def raggruppa_stato(p, sx, sy, x):
 
 
 def prova_seguente(p, args):
-    """Il riquadro che segue (prompt 153, punti 1 e 3): con il confronto le righe sono di chi comanda e il riquadro
-    che segue deve mostrarlo. 1. il menu del filtro di Stato conta le righe; 2. l'intestazione del riquadro che
-    segue ha i segni di chi comanda (Stato ↑ anche a sinistra); 3. un gruppo per Stato ha il nome nel riquadro che
-    segue («Solo qui · 3», non «· 3»); 4. il clic su un titolo di gruppo del riquadro che segue. Coordinate di una
+    """I due riquadri hanno lo stesso stato (prompt 153, punti 1 e 3; 163: ordine, filtri e gruppi sono della coppia).
+    1. il menu del filtro di Stato conta le righe; 2. l'intestazione di tutti e due i riquadri ha i segni dell'ordine
+    (Stato ↑ anche a sinistra); 3. un gruppo per Stato ha il nome in tutti e due («Solo qui · 3», non «· 3»); 4. il clic
+    su un titolo di gruppo dell'altro riquadro. Coordinate di una
     finestra a tutto schermo a 175% (foto di 2552 px); le foto sono da guardare (PNG-seguente-*.png)"""
     base = cartelle()
     w = due_riquadri(p, base)
@@ -447,7 +447,7 @@ def prova_seguente(p, args):
     time.sleep(1.5)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
-    p.clic(sx + 2443, sy + 85)      # l'imbuto di Stato del riquadro destro (attivo, comanda)
+    p.clic(sx + 2443, sy + 85)      # l'imbuto di Stato del riquadro destro (attivo)
     time.sleep(0.8)
     p.png(w, PNG + "-seguente-1-imbuto.png")
     p.clic(sx + 2347, sy + 168)     # «Solo qui»: tre righe (le due vuote a destra comprese), il menu resta aperto
@@ -457,12 +457,12 @@ def prova_seguente(p, args):
     time.sleep(0.5)
     p.tasto(0x1B)
     time.sleep(0.4)
-    p.clic(sx + 2420, sy + 85)      # il titolo Stato: ordina; il sinistro segue
+    p.clic(sx + 2420, sy + 85)      # il titolo Stato: ordina tutti e due
     time.sleep(0.8)
     p.png(w, PNG + "-seguente-2-testata.png")
     raggruppa_stato(p, sx, sy, 2100)
     p.png(w, PNG + "-seguente-3-gruppi.png")
-    p.clic(sx + 700, sy + 111)      # l'intestazione del primo gruppo nel riquadro sinistro, che segue
+    p.clic(sx + 700, sy + 111)      # l'intestazione del primo gruppo nel riquadro sinistro, non attivo
     time.sleep(0.8)
     p.png(w, PNG + "-seguente-4-clic-gruppo.png")
     return True
@@ -470,7 +470,7 @@ def prova_seguente(p, args):
 
 def prova_cursore(p, args):
     """Il cursore che segue il cambio di riquadro (prompt 153, punto 2): tutti e due i riquadri per Stato; il cursore
-    del destro su «solo-in-b» (a sinistra, che comanda dopo F6, è l'ultima riga del gruppo «Solo qui» e lì manca): passando a sinistra con F6
+    del destro su «solo-in-b» (a sinistra, dopo F6, la riga di fronte è vuota): passando a sinistra con F6
     va alla voce dello stesso gruppo («solo-in-a.txt», una riga sopra), non a «sotto» oltre l'intestazione del gruppo
     dopo (a pari distanza vinceva la successiva); poi Maiusc+freccia giù parte da lì, non dalla voce su cui si era
     cliccato prima a sinistra. In fondo, col mouse l'ancora resta dov'era: un Maiusc+clic in un riquadro non attivo
@@ -481,15 +481,14 @@ def prova_cursore(p, args):
     time.sleep(1.5)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
-    raggruppa_stato(p, sx, sy, 2100)            # destro (attivo)
+    raggruppa_stato(p, sx, sy, 2100)            # destro (attivo): i gruppi sono della coppia, anche il sinistro li ha
     p.tasto(0x75)                               # F6: a sinistra
     time.sleep(0.8)
-    raggruppa_stato(p, sx, sy, 700)
     p.clic(sx + 320, sy + 137)                  # una voce di sinistra: l'ancora è lì (data.txt)
     time.sleep(0.5)
     p.tasto(0x75)                               # F6: a destra
     time.sleep(0.8)
-    p.clic(sx + 1480, sy + 223)                 # «solo-in-b.txt»: a destra, che comanda, le voci vengono prima delle righe vuote
+    p.clic(sx + 1480, sy + 223)                 # «solo-in-b.txt»: a destra le voci vengono prima delle righe vuote
     time.sleep(0.6)
     p.png(w, PNG + "-cursore-1-destro.png")
     p.tasto(0x75)                               # F6: a sinistra, il cursore segue
@@ -588,7 +587,7 @@ def prova_gesti(p, args):
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
     riga = lambda i: sy + 111 + 26 * i
-    # 1. destro (attivo, comanda): f002 (riga 2) selezionata
+    # 1. destro (attivo): f002 (riga 2) selezionata
     p.clic(sx + 1480, riga(2))
     p.png(w, PNG + "-gesti-1-destro.png")
     # 2. Fine: l'ultima voce (f119) e sotto le righe vuote di coda; un clic su una riga vuota non toglie la selezione
@@ -606,8 +605,8 @@ def prova_gesti(p, args):
     p.png(w, PNG + "-gesti-5-destro-vuota.png")
     p.tasto(0x1B)
     time.sleep(0.4)
-    # 5. Incolla: f001 (solo in b, riga 1) copiata dal destro e incollata nel sinistro (F6: comanda lui, le righe si
-    # riordinano e il cursore va alla voce più vicina); f001 diventa uguale
+    # 5. Incolla: f001 (solo in b, riga 1) copiata dal destro e incollata nel sinistro (F6: il cursore va alla voce
+    # più vicina); f001 diventa uguale
     p.tasto(VK_HOME)
     time.sleep(0.6)
     p.clic(sx + 1480, riga(1))
@@ -620,7 +619,7 @@ def prova_gesti(p, args):
     p.tasto(VK_HOME)
     time.sleep(0.8)
     p.png(w, PNG + "-gesti-7-incolla.png")
-    # 6. trascinamento con Ctrl dal sinistro (comanda): f000 (riga 1, solo in a) sull'altro riquadro, sulla riga vuota
+    # 6. trascinamento con Ctrl dal sinistro: f000 (riga 1, solo in a) sull'altro riquadro, sulla riga vuota
     # che le sta di fronte: la copia in b
     p.clic(sx + 320, riga(1))
     p.trascina((sx + 320, riga(1)), (sx + 2000, riga(1)), mod=(Z["CTRL"],))

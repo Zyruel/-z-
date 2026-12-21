@@ -154,7 +154,6 @@ static const uint64_t kSizeTop[] = { 0, 16ull << 10, 1ull << 20, 128ull << 20, 1
 // Attributi: un bit per lettera (kAttrBits, nel loro ordine), anche più d'uno; AK_NONE senza nessuno
 static constexpr int kAttrN = (int)(sizeof(kAttrBits) / sizeof(kAttrBits[0]));
 static constexpr uint32_t AK_NONE = 1u << kAttrN;
-static_assert(AK_NONE < CMP_MISS_FLAG, "il bit del gruppo «manca» del confronto non deve essere un attributo (compare.cpp)");
 
 static const wchar_t* const kDateLabels[] = { L"Data futura", L"Oggi", L"Ieri", L"Questa settimana", L"Settimana scorsa",
                                               L"Questo mese", L"Mese scorso", L"Quest'anno", L"Senza data" };
@@ -287,9 +286,6 @@ static TableBucket colBucket(int col, uint32_t i, const ColCtx& c) {
 
 // Testo di un valore (menu del filtro, tooltip). Attributi: v.key è un bit solo
 static std::wstring colValueLabel(int col, const TableValue& v) {
-    // Col confronto, le righe senza voce nel riquadro che comanda formano il loro gruppo (compare.cpp)
-    if (cmpHere() && v.text.empty() && (v.key == CMP_MISS_KEY || (col == COL_ATTR && v.key == CMP_MISS_FLAG)))
-        return L"Manca nel riquadro attivo";
     switch (col) {
     case COL_TYPE: {
         if (v.key >= TK_DRIVE) return driveKind(v.key - TK_DRIVE);
