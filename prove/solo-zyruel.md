@@ -49,7 +49,7 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 
 - [ ] (Zyruel) [da «Il motore: l'icona nell'area di notifica (prompt 130)»] A 175% in `build\motore-minimo.exe --icona`: l'icona piccola è nitida e il menu si apre nel punto del clic.
 - [ ] (Zyruel) [da «Il motore: l'avviso a comparsa (prompt 126)»] A 175% in `build\motore-minimo.exe` (Ctrl+N): la distanza dall'angolo, l'altezza delle righe e la larghezza dell'avviso.
-- [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra.
+- [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra. (Claude, 21/12, `z-f-dev.exe --menu=900,300 --scala=1.75` e `--scala=2` su un monitor a 100%, [z]f spento: si apre nel punto indicato, testo e icone di cartelle e `.txt` nitidi, a 200% sale per non uscire dallo schermo; i preferiti `.exe` e `.lnk` del `preferiti.txt` di z-f-dev puntano a file che non ci sono più e non hanno icona. Il giudizio e Windows a 175% vero restano a Zyruel.)
 
 ## Un percorso di rete non fa aspettare la finestra (prompt 154, z-f-dev, dicembre 2026)
 
@@ -97,26 +97,16 @@ Provato il 21/12 da Claude con messaggi alla finestra e finestre vere, a 100%: A
 cartella e quello di una scheda, solo cartelle in «Vai a», Alt+L che non fa niente, un `schede.txt` con
 `collegati=` aperto anche dopo un crash. Resta:
 
-- [ ] (Zyruel) A 175% e a 200%: il suggerimento «Confronta con quale cartella?…» e le voci «Confronta con…»
-  si leggono (il campo e il menu non si troncano); e il giudizio a occhio: «Vai a» che si apre dalla voce di
-  menu, con la cartella scelta che finisce a destra.
-- [ ] (Zyruel) Col mouse vero: il clic centrale e Ctrl+Invio su una cartella dell'elenco di «Vai a» aprono
-  la finestra del confronto (non una scheda); il tooltip della voce dice «Confronta».
+- [ ] (Zyruel) A 175% e a 200%: il giudizio a occhio sul suggerimento «Confronta con quale cartella?…» e sulle voci
+  «Confronta con…» (Claude, 21/12, con `--scala=1.75` e `--scala=2` su un monitor a 100%: il suggerimento e la voce di
+  menu si leggono interi, senza troncamenti, il pannello di «Vai a» sta dentro la finestra; non vale per Windows a
+  175% vero), e «Vai a» che si apre dalla voce di menu, con la cartella scelta che finisce a destra.
 
 ## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
 
 - [ ] (Zyruel) Il pallino di una versione nuova pronta su ⚙, in fondo alla barra laterale e nella
   banda, e il tooltip che lo dice: serve un aggiornamento vero (il motore lo disegna, già provato
   in `motore-minimo`; qui resta il collegamento con `updBadge`).
-
-## Il menu contestuale: Nuovo in fondo, via "Mostra come…" (prompt 114, z-f-dev, dicembre 2026)
-
-Provato il 17/12 da Claude con i messaggi alla finestra: ordine del menu su un file, su più voci,
-su una cartella, dentro uno zip (voci e sfondo), in "Questo PC" (voce e sfondo) e sullo sfondo di
-una cartella; la vista cambia dal controllo nella barra di stato; build MSVC senza avvisi.
-
-- [ ] (Zyruel) Ctrl+Shift+2 e Ctrl+Shift+5 cambiano ancora la vista (lo stato dei tasti non si
-  manda con i messaggi; la tabella `kShortcuts` e `menuRun` non sono cambiate).
 
 ## La memoria e la CPU a riposo (prompt 112, z-f-dev, dicembre 2026)
 
@@ -130,7 +120,7 @@ una cartella; la vista cambia dal controllo nella barra di stato; build MSVC sen
 - [ ] (Zyruel) Dopo il push: il `README.md` di suite su GitHub si legge bene (impaginazione, link, immagini).
 - [ ] (Zyruel) [da «Il motore: il menu con la casella di ricerca (prompt 122)»] In `build\motore-minimo.exe`, Ctrl+K: l'aspetto del menu con la casella di ricerca va bene. Poi la scelta sull'altezza che segue le voci (`locale/idee.md`).
 - [ ] (Zyruel, importante) [da «L'aggiornamento da una cartella (prompt 124)»] Al prossimo rilascio, il percorso reale da GitHub di [z]f e [z]t con il codice del 124 (non lanciare un rilascio solo per questo).
-- [ ] (Zyruel) [da da-sistemare.md, 18/12] Alt+Tab vero con un gesto in corso (tasto del mouse giù su una barra di tabella, sulla casella di rinomina, sulla casella di «Vai a» con Ctrl+P): tornando nella finestra i tasti funzionano e Esc chiude il gesto. Con `WM_CAPTURECHANGED` mandato a mano è provato (barra di tabella e rinomina); manca solo che Windows lo mandi davvero con Alt+Tab. Se non lo manda, `g_fieldDrag`/`barDrag` restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente.
+- [ ] (Zyruel) [da da-sistemare.md, 18/12] Alt+Tab vero con un gesto in corso (tasto del mouse giù su una barra di tabella, sulla casella di rinomina, sulla casella di «Vai a» con Ctrl+P): tornando nella finestra i tasti funzionano e Esc chiude il gesto. Con `WM_CAPTURECHANGED` mandato a mano è provato (barra di tabella e rinomina); manca solo che Windows lo mandi davvero con Alt+Tab. (Claude, 21/12, con tasto del mouse e Alt+Tab veri di `SendInput`, andata e ritorno: nella barra di scorrimento della lista, nella casella di rinomina (F2) e nella casella di «Vai a» (Ctrl+P) i tasti funzionano al ritorno a tasto ancora giù, lo scorrimento resta dove era, Esc chiude la rinomina e svuota poi chiude «Vai a»; resta la barra di una tabella del Markdown letto nell'anteprima, non provata.) Se non lo manda, `g_fieldDrag`/`barDrag` restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente.
 
 ## Il motore: correzioni prima della 1.0.0-beta.15 (motore-minimo, dicembre 2026)
 
@@ -138,7 +128,9 @@ una cartella; la vista cambia dal controllo nella barra di stato; build MSVC sen
   l'icona con Win+B e le frecce, il menu si apre con la prima voce evidenziata, come con Invio; il destro
   vero del mouse no. Provato da Claude solo con i messaggi come li manda Windows 11 per Invio (il tasto
   Menu come `WM_CONTEXTMENU` nel punto dell'icona, mouse altrove): che Windows 11 faccia lo stesso col
-  tasto vero non è verificato.
+  tasto vero non è verificato. (Claude, 21/12: tentato con Win+B, le frecce e il tasto Menu veri, non riuscito: l'icona
+  di `z-f-dev.exe --icona` sta nell'area nascosta, e con i tasti simulati il fuoco è finito sull'icona di un'altra app,
+  il cui menu è rimasto aperto; non si riprova da script.)
 
 - [ ] (Zyruel) L'icona vicino all'orologio con [z]f avviato come amministratore (prompt 151, 19/12): «Chiudi» del menu
   da un [z]f non elevato la toglie, e dopo un Explorer riavviato (`Stop-Process explorer` e `explorer.exe`, o
@@ -218,7 +210,8 @@ Provato da Claude il 18/12 con `prove\giunzione-prova.py` (8 casi, anche su `Z:`
 
 - [ ] (Zyruel) Un link simbolico a cartella (`mklink /D`: vuole la modalità sviluppatore o
   l'amministratore) aperto e rinominato da fuori, anche con la destinazione nella stessa cartella:
-  la lista segue il nome nuovo, come per una giunzione.
+  la lista segue il nome nuovo, come per una giunzione. (Claude, 21/12: non provabile da qui, la modalità sviluppatore è
+  spenta e `mklink /D` dà «privilegi insufficienti»; senza amministratore resta a Zyruel.)
 - [ ] (Zyruel) Una cartella su una `Z:` collegata a un server vero, rinominata da un altro PC o da
   Explorer: la lista resta su `Z:\…`, e una rinomina di sole maiuscole non dà "Cartella spostata
   in" (con `ren` su `\\127.0.0.1\C$` va).

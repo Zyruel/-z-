@@ -102,6 +102,17 @@ lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 1
 
 Dal controllo e dalla revisione del rilascio 1.0.0-beta.16 (21/12/2026; il resto è stato corretto nel rilascio), nit e dubbi:
 
+- [ ] **`prove\confronto-ordine-prova.py`: l'ordine per Data non viene mai applicato** (prova, trovato il 21/12 nelle prove a
+  schermo del rilascio). Nel ciclo di `prova_ordine`, `clic(100, 500)` rende attivo il riquadro sinistro e poi `clic(726, 85)`
+  cade sull'intestazione «Data modifica» del **destro**, non attivo: il primo clic su un riquadro non attivo lo attiva e basta
+  (prompt 157), quindi l'ordine resta Dimensione e le foto `ordine-data-*.png` mostrano ancora «Dimensione ↓»: le righe
+  «uguali» confrontano due foto con lo stesso ordine di prima e la prova passa senza provare niente su Data. Da correggere:
+  attivare il riquadro dell'intestazione prima di cliccarla (come fa il clic su `(800, 500)` per il destro), o cliccare
+  la Data del sinistro (x 212) e poi, dopo aver attivato il destro, quella del destro (x 726). Verificato a mano con
+  `ord2.py` (messaggi, stessi riquadri attivati prima): per Nome, Data e Dimensione le righe sotto la prima sono identiche
+  pixel per pixel se l'ordine si dà dal sinistro o dal destro, e l'ordine per Data è quello atteso (fff, ccc, eee, bbb, ddd,
+  ggg, aaa). Nota per chi riprova: nel sinistro la colonna Data sta a x 208–250 e l'imbuto compare sulla sua parte destra
+  al passaggio del mouse: un clic a x 230 apre il menu del filtro invece di ordinare.
 - [ ] **La finestra del confronto: hover dell'interruttore «Per contenuto» e presa del bordo** (nit/dubbio). (a)
   `A.cmpSwHover` si aggiorna solo in `WM_MOUSEMOVE`: con il mouse fermo sull'interruttore, un menu aperto da tastiera e chiuso
   con Esc lo lascia evidenziato fino al movimento dopo; `hoverFollowList` (`input.cpp`) segue già `CH.hover` e dovrebbe
