@@ -5,6 +5,7 @@
 #   attiva <pid>                porta davanti la finestra principale del PID (SetForegroundWindow con il trucco di Alt)
 #   mouse <x> <y>               sposta il mouse (pixel dello schermo)
 #   clic [sx|dx|doppio]         un clic nel punto dove sta il mouse (doppio: due clic a 60 ms)
+#   clicdue <x> <y1> <y2> [ms]  due clic in due punti, a ms l'uno dall'altro (120)
 #   tasto <combo> [ms]          ctrl+n, ctrl+shift+p, ctrl+b, esc, ctrl+comma ... (SendInput con i codici di scansione); ms = quanto tenuto
 #   altnum <cifre>              Alt tenuto, le cifre dal tastierino, Alt rilasciato (Alt+0200)
 #   testo <testo>               caratteri come KEYEVENTF_UNICODE
@@ -109,6 +110,10 @@ elif cmd == "clic":
     dn, up = (2, 4) if m != "dx" else (8, 16)
     for _ in range(2 if m == "doppio" else 1):
         mouse_ev(dn); time.sleep(0.03); mouse_ev(up); time.sleep(0.06 if m == "doppio" else 0)
+elif cmd == "clicdue":  # clicdue x y1 y2 [ms]: due clic sinistri in punti diversi, a ms l'uno dall'altro (predefinito 120)
+    x, y1, y2 = int(a[1]), int(a[2]), int(a[3]); ms = int(a[4]) if len(a) > 4 else 120
+    u.SetCursorPos(x, y1); time.sleep(0.15); mouse_ev(2); mouse_ev(4)
+    time.sleep(ms / 1000); u.SetCursorPos(x, y2); mouse_ev(2); mouse_ev(4)
 elif cmd == "tasto":
     combo(a[1], int(a[2]) if len(a) > 2 else 0)
 elif cmd == "altnum":

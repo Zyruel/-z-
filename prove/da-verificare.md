@@ -259,9 +259,10 @@ tasto e l'altezza ogni 5 ms: il primo toglie una riga, il secondo (194 ms dopo, 
 un'altra; un quarto 483 ms dopo ma spostato di 3 px (fuori dal rettangolo del doppio clic, 4 × 4) ne toglie
 un'altra. `build.bat motore avvio` senza avvisi.
 
-- [ ] Nel menu a comparsa con la ricerca (`build\motore-minimo.exe`, Ctrl+Maiusc+P), con una tastiera che
-  ha il tastierino: Alt+0200 scrive «È» nella casella e il menu resta aperto. Con due lingue della
-  tastiera, Alt+Maiusc cambia lingua e la casella riceve la parola dopo (provato con una lingua sola).
+Alt+0200 con i tasti del tastierino veri (21/12, Claude, `SendInput`): la casella riceve «È» e il menu resta aperto.
+
+- [ ] Con due lingue della tastiera, Alt+Maiusc cambia lingua e la casella riceve la parola dopo (provato con
+  una lingua sola; qui ce n'è una).
 
 ## Il motore: l'icona nell'area di notifica (prompt 130, motore-minimo, dicembre 2026)
 
@@ -324,9 +325,10 @@ Provato il 17/12 da Claude con i messaggi alla finestra e `prove\memoria.ps1`: a
 livelli (+0,3 MB), totali identici, un file che cambia (5 cartelle contate dopo 130 s), il ritorno su
 una scheda (15), build MSVC e zig senza avvisi.
 
-- [ ] Con l'anteprima chiusa (Alt+P) e [z]f ridotto a icona, sul profilo utente per 10 minuti
-  (`prove\memoria.ps1 -Ids <pid> -Every 1 -For 600 -Csv <file>`): il working set privato resta
-  sotto i 30 MB e nessun picco sopra i 40.
+Misurata il 21/12 (Claude, `z-f-dev.exe --new-window` ridotto a icona, `memoria.ps1 -Every 1 -For 600`, 441
+campioni): working set privato 19,4–22,3 MB (sotto 30, nessun picco sopra 40); CPU 100% di un core fra 3 e 10 s
+dall'avvio, poi 0,04% in media. Alt+P mandato 6 s dopo l'avvio, non verificato con una foto (la finestra è ridotta):
+il 100% dei primi secondi è avvio, non riposo.
 
 ## Il motore: l'avviso a comparsa (prompt 126, motore-minimo, dicembre 2026)
 
@@ -338,18 +340,12 @@ due clic ravvicinati (sullo stesso punto il secondo non fa niente, su un altro t
 foto dell'angolo con due avvisi uguale a prima, e col cursore vero sopra l'avviso per 6 s (oltre la sua
 scadenza) resta visibile e a cursore uscito sparisce dopo 3,75 s.
 
-- [x] Col mouse vero, a mano: la riga sotto il mouse si accende (Ctrl+N nel programma minimo, il mouse
-  sull'avviso). Il tempo passato sopra senza i 100 ms in più o in meno del giro del timer non si
-  misura a questa precisione: il motore guarda dov'è il cursore (`GetCursorPos`) e l'uscita arriva da
-  `WM_MOUSELEAVE`. (Claude, 21/12, `prove\motore-mouse.py`, `SendInput` a 100%: foto dell'angolo con e senza
-  il mouse sulla riga: con il mouse il fondo della riga è più chiaro e azzurrato. Passata; da togliere
-  alla prossima pulizia.)
-- [ ] Un clic vero sulla riga la toglie; un doppio clic sulla stessa riga ne toglie una sola; due clic
-  veloci su due righe diverse ne tolgono due.
-- [ ] Il fuoco: scrivere in un'altra finestra (il Blocco note, per esempio) mentre l'avviso compare:
-  il testo continua a entrare e l'avviso non prende la tastiera.
-- [ ] Cinque o sei avvisi di fila (Ctrl+N tenuto premuto un momento, o più colpi): al massimo cinque righe,
-  la più vecchia sparisce, la finestra cresce verso l'alto senza un lampo del fondo.
+Col mouse e la tastiera veri il 21/12 (Claude, `prove\motore-mouse.py`, `SendInput` a 100%, PC fermo): la riga
+sotto il mouse si accende (foto dell'angolo con e senza mouse); un clic toglie una riga, un doppio clic sulla stessa
+ne toglie una sola, due clic a 150 ms su due righe ne tolgono due; sette Ctrl+N di fila: al massimo cinque righe
+(143 px), il bordo in basso fermo; con una finestra davanti che non è la nostra (un campo di testo in un programma
+di prova) il testo continua a entrare mentre l'avviso è sullo schermo, e un clic sull'avviso non porta via il fuoco.
+Resta da guardare a occhio solo il lampo del fondo mentre la finestra cresce (non si vede in una foto).
 
 ## ⚙ in fondo alla barra laterale e la banda (motore-minimo, dicembre 2026)
 
@@ -357,10 +353,9 @@ Provato il 17/12 da Claude con `prove\finestra-prova.py` a 100%: foto con la bar
 `--barra-nascosta`, clic su ⚙ nei due stati (l'avviso), tasto destro su ⚙ (nessun menu), `build.bat
 motore avvio` senza avvisi.
 
-- [ ] Ctrl+B con il mouse fermo su ⚙: l'evidenziazione di ⚙ resta (non si può mandare con i messaggi:
-  Ctrl).
-- [ ] Una barra con tante voci, più alta della finestra: le voci scorrono e finiscono sopra la barra
-  in fondo, senza comparire sotto ⚙.
+Col mouse e la tastiera veri il 21/12 (Claude, 100%): Ctrl+B con il mouse fermo su ⚙, nei due sensi: ⚙ resta
+evidenziato (foto prima, dopo e al ritorno); con la finestra 700 × 250 e la rotellina sulla barra le voci scorrono e
+finiscono sopra la barra in fondo, niente sotto ⚙.
 
 ## Disegno, menu, tooltip e avvisi nel motore (prompt 068, z-f-dev, dicembre 2026)
 
