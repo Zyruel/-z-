@@ -1,5 +1,5 @@
 # 166 · Le Novità in poche parole: ogni punto resta, con meno parole
-Stato: pronto · Dopo: 170 · In parallelo con: — · Esecuzione: — · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: pronto · Dopo: 172 · In parallelo con: — · Esecuzione: — · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 La sezione della versione in corso di `NOVITA.md` (è anche la nota della Release) porta gli stessi punti di prima, uno per riga e in poche parole, e l'intestazione di `NOVITA.md` dice come si scrive una voce nuova.
