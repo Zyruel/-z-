@@ -21,7 +21,13 @@ Con `/zw:fix` per ogni gruppo (prima i casi che la correzione tocca, poi il codi
 sul codice di ognuno:
 1. **Finestra del confronto:** hover dell'interruttore in `hoverFollowList`, presa del bordo della colonna di mezzo senza
    `COL_GRIP`, i tre dubbi di «Vai a», il collegamento che non riesce e chiude la finestra senza dire perché, la cartella di
-   partenza sparita o rinominata (dopo la scelta di Zyruel).
+   partenza sparita o rinominata (deciso il 21/12: la finestra si chiude con un avviso che dice perché); Destinazione e
+   totali delle cartelle letti anche per l'altro riquadro del confronto (deciso il 21/12; `linksQueueCurrent`,
+   `dirsize.cpp`); la presa del bordo tra due colonne che vale subito anche in un riquadro non attivo (deciso il 21/12;
+   `colBorderAt`, DESIGN §7). Le scelte del 21/12 sono nella voce «Scelte del 21/12/2026 da fare nel codice» di
+   `da-sistemare.md`.
+   **Documenti** (si scrivono con questo gruppo): la voce «Scelte del 21/12/2026 da scrivere nei documenti» di `da-sistemare.md` (nessun codice: DESIGN
+   §7 e §10, `/prova` §6 senza toccare la skill, che la fa la sessione madre).
 2. **Codice che non può più girare:** `pairCheck`/`pairBreak` fuori dalle schede e dalla chiusura dei riquadri, la misura di
    `COL_STATE` in `listmouse.cpp`.
 3. **Prove:** togliere quelle del collegamento (`riquadri-prova.py`, `correzioni-messaggi-prova.py`, le parti di
@@ -37,10 +43,8 @@ Le voci di memoria e stabilità (+0,30 MB per giro, handle), la rete (`fileGet`,
 `saveFailLog`) e lo scambio dell'exe: un altro prompt, sono di altre aree. Le scelte restano a Zyruel.
 
 ## Da chiedere a Zyruel
-- La finestra del confronto con la cartella di partenza sparita o rinominata (chiudere, spegnere il confronto, seguire il nome).
-- I quattro colori `C_CMP_*` in `core/theme.h`: tenerli o spostarli in `ZF_COLORS_APP`.
-- Il primo clic come sola attivazione: e il destro, il centrale, i laterali (il destro e il centrale sull'interruttore sono
-  già fuori dall'attivazione dalla beta.16).
+Niente: le undici scelte di «Da decidere» le ha prese il 21/12/2026 (cartella di partenza sparita, colori `C_CMP_*`, primo
+clic con il destro, riordino a ogni filtro, Destinazione e totali, bordo di colonna, ecc.).
 
 ## Fatto quando
 - Le voci del confronto sono tolte da `da-sistemare.md`, o decise e scritte.
