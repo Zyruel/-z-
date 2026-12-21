@@ -88,6 +88,10 @@ lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 1
   8 ore (circa 3400 giri) cresce di 100 MB al massimo, contro oltre 1 GB di prima. La soglia del 18/12 (+10% dal giro
   10 al 100) non vede una crescita lenta (il giro 10 cadeva su un picco): proposta, da decidere con Zyruel, un secondo
   criterio sulla pendenza, per ora solo informazione nel resoconto.
+- [ ] **`handle-tipi.py`: l'analisi del file `--csv` e il confronto di due istantanee `--nomi` si fanno ancora a mano**
+  (prompt 159, ritrovati tre volte con Python in linea: i salti del totale tra due campioni, i tipi che crescono tra due
+  finestre di tempo, i nomi in più tra due istantanee). Da fare: `--salti N` (stampa i campioni dove il totale cambia di
+  almeno N) e `--confronta a.txt b.txt` (nomi in più o in meno per tipo).
 - [ ] **`nome.z-nuovo` resta se il processo muore tra la copia accanto e il cambio di nome** (resto della voce sulla
   sostituzione senza Cestino, prompt 147 e 157). `runSync` (`fileops.cpp`) copia la nuova accanto alla vecchia con
   `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e
