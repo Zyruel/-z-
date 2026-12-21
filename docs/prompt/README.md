@@ -9,7 +9,7 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [160 · Il confronto in una finestra sua: la colonna centrale di glifi](160-confronto-colonna-centrale.md) | pronto | 159 | — |
+| [160 · Il confronto in una finestra sua: la colonna centrale di glifi](160-confronto-colonna-centrale.md) | in corso · ramo dev-zf | 159 | — |
 | [161 · Il confronto in una finestra sua: "Confronta con…" e la pulizia del collegamento](161-confronto-ingresso.md) | pronto | 160 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
