@@ -10,7 +10,6 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [162 · Correzioni del confronto in una finestra sua, dopo la 1.0.0-beta.16](162-correzioni-confronto-beta16.md) | pronto | — | — |
-| [164 · Il motore: la chiusura lenta dopo una GPU persa](164-chiusura-lenta-gpu-persa.md) | pronto | — | 162 |
 | [165 · Correzioni di [z]f: memoria, rete, scambio dell'exe e il disco del confronto](165-correzioni-memoria-rete-exe.md) | pronto | 162 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
