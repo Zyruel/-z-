@@ -6,11 +6,12 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti](140-stabilita-sessione-lunga.md) | pronto | — | — |
+| [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
+| [172 · Prove a schermo col mouse vero: zip, copia lunga e il Maiusc+clic nel riquadro non attivo](172-prove-schermo-zip-copia-cursore.md) | pronto | 170 | — |
+| [171 · [z]f: i nit del confronto rimasti](171-correzioni-confronto-nit.md) | bozza | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 

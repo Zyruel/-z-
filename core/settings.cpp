@@ -109,7 +109,8 @@ static CRITICAL_SECTION g_saveLock, g_writeLock;
 // posto di data): per un file che scrivono anche le altre finestre, che sono altri processi, da
 // rileggere per non cancellare le loro modifiche (in [z]f profili.txt). make mette write a false se non c'è
 // niente da scrivere (e allora done non si chiama); altrimenti done dice se il file è stato scritto,
-// così chi ha preparato il testo tiene le sue modifiche per la prossima volta se non lo è
+// così chi ha preparato il testo tiene le sue modifiche per la prossima volta se non lo è. Senza cartella
+// dei dati make non si chiama e done(false) sì: chi aspetta l'esito deve accettarlo anche senza il suo make
 struct MergeWrite { std::string (*make)(bool& write); void (*done)(bool ok); };
 struct PendingWrite { std::wstring name; std::string data; const MergeWrite* merge = nullptr; };
 static std::vector<PendingWrite> g_pendingWrites;
@@ -138,13 +139,33 @@ static void saveTmpSweep(const std::wstring& fp) {
     FindClose(f);
 }
 
+// L'ultimo esito con cui un file non si è scritto: solo dal thread di scrittura, con g_writeLock. noDir:
+// la cartella dei dati manca (il codice è 0, come per una scrittura corta senza errore: due cause diverse)
+struct SaveFail { std::wstring name; DWORD err; bool noDir; };
+static std::vector<SaveFail> g_saveFails;
+
 // Una scrittura persa lascia una riga nel registro (nome del file, codice di Windows nel campo
 // numerico): senza, l'utente se ne accorge al prossimo avvio, quando un'impostazione non c'è. Non un
 // notice(): da un thread di scrittura non si tocca la finestra. Il registro lo scrive il suo thread;
 // all'uscita le righe arrivano dopo saveFlush con il logFlush che l'app chiama subito dopo.
-static void saveFailLog(const std::wstring& name, DWORD err) {
+// Una riga sola per nome finché l'esito non cambia: con il disco pieno o la cartella non scrivibile
+// il salvataggio fallisce a ogni cambio di impostazione (e [z]f ritenta ogni PROFILE_RETRY), e il
+// registro crescerebbe a ogni tentativo. La riga torna quando il codice cambia o dopo una scrittura riuscita
+// o saltata (un MergeWrite che mette write a false): un esito nuovo, buono o no, chiude il precedente.
+// Se la scrittura è saltata perché il file da fondere non si legge (in [z]f i profili) e poi fallisce di
+// nuovo con lo stesso codice, la riga torna: sono due episodi, e i tentativi sono limitati dall'app
+static void saveFailLog(const std::wstring& name, DWORD err, bool noDir = false) {
+    SaveFail* known = nullptr;
+    for (SaveFail& f : g_saveFails) if (f.name == name) known = &f;
+    if (known && known->err == err && known->noDir == noDir) return;
+    if (known) { known->err = err; known->noDir = noDir; }
+    else g_saveFails.push_back(SaveFail{ name, err, noDir });
     std::string what = toUtf8(name) + " non scritto"; // oltre 22 caratteri la colonna si allarga, non si taglia
     hitchLog(what.c_str(), err, 0);
+}
+static void saveFailClear(const std::wstring& name) {
+    g_saveFails.erase(std::remove_if(g_saveFails.begin(), g_saveFails.end(),
+                                     [&](const SaveFail& f) { return f.name == name; }), g_saveFails.end());
 }
 
 // flush (non nullo): saveFlush, sul thread UI all'uscita: lì niente pulizia dei temporanei, una
@@ -157,10 +178,14 @@ static DWORD WINAPI saveThread(void* flush) {
     LeaveCriticalSection(&g_saveLock);
     for (const PendingWrite& w : todo) {
         std::wstring fp = zfDataPath(w.name.c_str());
-        if (fp.empty()) { saveFailLog(w.name, 0); continue; } // niente cartella dei dati: nessun codice di Windows da dire
+        if (fp.empty()) { // niente cartella dei dati: nessun codice di Windows da dire
+            saveFailLog(w.name, 0, true);
+            if (w.merge) w.merge->done(false); // senza make: chi aspetta l'esito tiene le sue modifiche (profilesDone, [z]f)
+            continue;
+        }
         bool write = true;
         std::string merged = w.merge ? w.merge->make(write) : std::string();
-        if (!write) continue;
+        if (!write) { saveFailClear(w.name); continue; } // l'esito di prima è chiuso: il prossimo fallimento, anche con lo stesso codice, ha la sua riga
         const std::string& data = w.merge ? merged : w.data;
         CreateDirectoryW(fp.substr(0, fp.find_last_of(L'\\')).c_str(), nullptr);
         // Il temporaneo è di questo processo: due finestre che salvano insieme lo stesso file
@@ -184,6 +209,7 @@ static DWORD WINAPI saveThread(void* flush) {
             else Sleep(ui::SAVE_RETRY);
         }
         if (!ok) { DeleteFileW(tmp.c_str()); saveFailLog(w.name, err); }
+        else saveFailClear(w.name);
         if (w.merge) w.merge->done(ok);
         if (!flush) saveTmpSweep(fp);
     }

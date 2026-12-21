@@ -3,28 +3,83 @@
 typedef UINT(WINAPI* PFN_GetDpiForWindow)(HWND);
 static PFN_GetDpiForWindow pGetDpiForWindow;
 
-// In caso di crash: codice e indirizzo (relativo al modulo) in z-f-crash.txt accanto all'exe
+// In caso di crash: data e ora, PID, versione, codice e indirizzo (relativo al modulo) in z-f-crash.txt accanto
+// all'exe, in coda (un crash dopo l'altro: la notte di prova ne cerca, DESIGN §10). Il file non supera
+// kCrashMax: oltre, riparte da capo (il più vecchio non serve a chi cerca l'ultimo). Il filtro gira con il
+// processo nello stato che si è rotto: niente di nostro che alloca (né new né malloc né std::string), solo la pila
+// e chiamate di Windows. La voce si compone in crashText, provata con l'heap del processo bloccato
+// (prove\crash-prova.cpp); l'apertura del file (CreateFileW) prende dall'heap il percorso in forma NT, come
+// ogni programma che scrive un file: non si evita con le chiamate documentate
+static const DWORD kCrashMax = 64 * 1024;
+static int crashText(const EXCEPTION_POINTERS* ep, char* buf, int size, wchar_t* modW /* MAX_PATH, di lavoro */) {
+    HMODULE mod = nullptr;
+    void* addr = ep->ExceptionRecord->ExceptionAddress;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)addr, &mod);
+    // Il nome del modulo (senza cartella, al più 60 caratteri) in UTF-8 con WideCharToMultiByte: GetModuleFileNameA
+    // converte con un buffer preso dall'heap. La pila è poca (con una pila esaurita il filtro gira sull'ultima pagina)
+    char modName[3 * 60 + 1] = "?";
+    if (mod && GetModuleFileNameW(mod, modW, MAX_PATH)) {
+        const wchar_t* base = modW;
+        for (const wchar_t* c = modW; *c; c++) if (*c == L'\\') base = c + 1;
+        int n = WideCharToMultiByte(CP_UTF8, 0, base, (int)wcsnlen(base, 60), modName, (int)sizeof(modName) - 1, nullptr, nullptr);
+        modName[n > 0 ? n : 0] = 0;
+        if (n <= 0) { modName[0] = '?'; modName[1] = 0; }
+    }
+    // La versione col prefisso del tag (ZF_TAG + ZF_VERSION), in ASCII: sono letterali stretti
+    static const wchar_t kTagVer[] = ZF_TAG ZF_VERSION
+#ifdef ZF_DEV
+        L" (prova)"
+#endif
+        ;
+    char ver[sizeof(kTagVer) / sizeof(wchar_t)];
+    for (size_t i = 0; i < sizeof(ver); i++) ver[i] = (char)kTagVer[i];
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    int len = _snprintf(buf, (size_t)size - 1,
+                        "[%04d-%02d-%02d %02d:%02d:%02d] PID %lu %s\r\neccezione 0x%08lX a %p\r\nmodulo %s + 0x%llX\r\n\r\n",
+                        t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
+                        (unsigned long)GetCurrentProcessId(), ver,
+                        (unsigned long)ep->ExceptionRecord->ExceptionCode, addr, modName,
+                        (unsigned long long)((uint8_t*)addr - (uint8_t*)mod));
+    return len < 0 ? size - 1 : len; // il nome del modulo non c'è tutto: la riga si taglia, il resto c'è
+}
+
+// Il thread che sta scrivendo la voce (0: nessuno). Un secondo crash dentro il filtro, sullo stesso thread, rientrerebbe
+// qui senza fine finché la pila non finisce: torna subito. Un altro thread che cede nel frattempo aspetta (poco) che la
+// voce sia scritta, perché tornare lascerebbe il processo finire a metà della scrittura
+static volatile LONG g_crashBusy = 0;
+
 static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
+    const LONG me = (LONG)GetCurrentThreadId();
+    const LONG owner = InterlockedCompareExchange(&g_crashBusy, me, 0);
+    if (owner == me) return EXCEPTION_CONTINUE_SEARCH;
+    if (owner != 0) {
+        const ULONGLONG until = GetTickCount64() + (ULONGLONG)ui::CRASH_WAIT_MS;
+        while (g_crashBusy && GetTickCount64() < until) Sleep(10);
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
     while (n && path[n - 1] != L'\\') n--;
     wcscpy(path + n, L"z-f-crash.txt");
-    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    // Condiviso in lettura e scrittura: due processi che cedono insieme, o la prova che lo legge, non si bloccano
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, 0, nullptr);
     if (f != INVALID_HANDLE_VALUE) {
+        DWORD size = GetFileSize(f, nullptr);
+        if (size == INVALID_FILE_SIZE || size >= kCrashMax) { // oltre il tetto (o illeggibile): da capo
+            SetFilePointer(f, 0, nullptr, FILE_BEGIN);
+            SetEndOfFile(f);
+        } else {
+            SetFilePointer(f, 0, nullptr, FILE_END);
+        }
         char buf[512];
-        HMODULE mod = nullptr;
-        void* addr = ep->ExceptionRecord->ExceptionAddress;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           (LPCWSTR)addr, &mod);
-        char modName[MAX_PATH] = "?";
-        if (mod) GetModuleFileNameA(mod, modName, MAX_PATH);
-        int len = _snprintf(buf, 511, "eccezione 0x%08lX a %p\r\nmodulo %s + 0x%llX\r\n",
-                            (unsigned long)ep->ExceptionRecord->ExceptionCode, addr, modName,
-                            (unsigned long long)((uint8_t*)addr - (uint8_t*)mod));
+        int len = crashText(ep, buf, (int)sizeof(buf), path); // il percorso non serve più: il suo spazio fa da lavoro
         DWORD w;
         WriteFile(f, buf, (DWORD)len, &w, nullptr);
         CloseHandle(f);
     }
+    InterlockedExchange(&g_crashBusy, 0);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -56,6 +111,19 @@ static HWND findMainInstance() {
     return hidden;
 }
 
+// Il percorso sta su una rete o un disco ottico: chiederne gli attributi può aspettare un timeout lungo.
+// GetDriveTypeW non va in rete (il tipo di una lettera è nella tabella locale delle unità); \\server\… e
+// \\?\UNC\… sono di rete anche senza lettera. Non slowPath (app.cpp): quella decide dall'elenco delle unità
+// della barra laterale, che prima della finestra non c'è. Una giunzione o un collegamento simbolico locale
+// che porta in rete passa per locale (da-sistemare.md)
+static bool startArgSlow(const std::wstring& p) {
+    if (pathIsUnc(p)) return true;
+    const wchar_t c = pathLetter(p); // anche \\?\C:\…
+    if (!c) return false;
+    wchar_t root[4] = { c, L':', L'\\', 0 };
+    return slowDriveType(GetDriveTypeW(root));
+}
+
 // Percorso dalla riga di comando: assoluto, senza virgolette; un file diventa cartella + voce
 static void resolveStartArg(std::wstring arg, std::wstring& path, std::wstring& select) {
     bool sel = false;
@@ -65,9 +133,15 @@ static void resolveStartArg(std::wstring arg, std::wstring& path, std::wstring& 
     wchar_t full[1024];
     DWORD n = GetFullPathNameW(arg.c_str(), 1024, full, nullptr);
     if (n && n < 1024) arg = full;
-    // Prima della finestra: qui il thread non serve ancora l'interfaccia
-    DWORD at = GetFileAttributesW(longPath(arg).c_str());
-    bool file = at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY);
+    // Prima della finestra, e solo per un percorso locale: su una rete che non risponde GetFileAttributesW
+    // aspetta il timeout di SMB (21 s con \\192.0.2.1\prova, misurato il 19/12/2026) e la finestra non
+    // comparirebbe (principi 3 e 6). Là la domanda "è un file?" la fa la lettura della cartella sul suo
+    // thread (ListRequest::ask, onListing) e la finestra parte col percorso com'è
+    bool file = false;
+    if (!sel && !startArgSlow(arg)) {
+        DWORD at = GetFileAttributesW(longPath(arg).c_str());
+        file = at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY);
+    }
     // Uno zip (doppio clic fuori da [z]f, con l'integrazione: integration.cpp) si apre come una cartella
     if (sel || (file && !zipNameEnd(arg, arg.size()))) {
         while (arg.size() > 3 && arg.back() == L'\\') arg.pop_back();
@@ -99,7 +173,7 @@ static LRESULT copyDataSend(HWND w, const std::wstring& path, const std::wstring
 // Consegna la cartella a una finestra di [z]f già aperta (Forward)
 static Forward forwardToRunning(const std::wstring& path, const std::wstring& select) {
     // Il mutex resta aperto finché il processo principale ha una finestra (lo chiude l'ultima nel
-    // suo WM_DESTROY, winsClosing): dice "[z]f principale in esecuzione".
+    // suo WM_DESTROY, winsClosingState): dice "[z]f principale in esecuzione".
     // Serve per i due avvii quasi simultanei: il secondo aspetta che la finestra del primo esista.
     HANDLE m = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
     g_instanceMutex = m; // se non si consegna, il processo principale diventa questo (FWD_NONE)
@@ -122,6 +196,17 @@ static Forward forwardToRunning(const std::wstring& path, const std::wstring& se
     return FWD_NEW;
 }
 
+// Una finestra chiusa ma ancora in attesa di un'operazione sui file torna visibile (riaprire [z]f): anche `gone`
+// (messo da closeDeferred per fermare la rilettura di Copia → e ←) torna a 0, altrimenti la prima Copia dopo la
+// riapertura uscirebbe senza copiare
+static void closePendingUndo() {
+    A.closePending = false;
+    winHidden(false);
+    sessionReshown();
+    if (WIN_LIVE) InterlockedExchange(&WIN_LIVE->gone, 0);
+    ShowWindow(A.hwnd, SW_SHOW);
+}
+
 // Ricezione in una finestra del processo principale (findMainInstance)
 static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     if (cd && cd->dwData == ZF_COPYDATA_NOTICE && cd->cbData >= sizeof(wchar_t) && cd->lpData) { // il menu del launcher: un file che non si apre
@@ -129,7 +214,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
         while (!t.empty() && t.back() == 0) t.pop_back();
         // L'avviso si vede solo se la finestra è davanti (come per una cartella): senza il giro di
         // finestre_separate, che aprirebbe una finestra nuova vuota
-        if (A.closePending) { A.closePending = false; winHidden(false); sessionReshown(); ShowWindow(A.hwnd, SW_SHOW); }
+        if (A.closePending) closePendingUndo();
         openFromOutside(std::wstring(), std::wstring());
         notice(t, false);
         A.dirty = true;
@@ -143,9 +228,11 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     if (bar == std::wstring::npos) return 0;
     // finestre_separate: una finestra nuova di questo processo, come Ctrl+N (chi ha avviato [z]f
     // ha già dato al processo il permesso di venire in primo piano)
-    if (A.separateWindows) { winOpenNew(msg.substr(bar + 1), msg.substr(0, bar)); return 1; }
+    // Anche se questa è la finestra del confronto: non ha schede (tabNew rifiuta), quindi una cartella da
+    // fuori non può diventare una scheda sua
+    if (A.separateWindows || A.cmpWin) { winOpenNew(msg.substr(bar + 1), msg.substr(0, bar)); return 1; }
     // Chiusa ma ancora in attesa di un'operazione sui file: riaprire [z]f la fa tornare
-    if (A.closePending) { A.closePending = false; winHidden(false); sessionReshown(); ShowWindow(A.hwnd, SW_SHOW); }
+    if (A.closePending) closePendingUndo();
     openFromOutside(msg.substr(bar + 1), msg.substr(0, bar));
     // WM_COPYDATA arriva con SendMessage: GetMessageW lo esegue dentro di sé e non torna al ciclo, che
     // disegnerebbe solo al prossimo messaggio (la scheda già aperta con la voce scelta restava ferma
@@ -229,29 +316,72 @@ static void winStateFree() {
 // finisce con l'ultima: il thread principale, chiusa la sua, aspetta le altre e poi salva i file
 // in coda una volta sola (wWinMain).
 static volatile LONG g_winCount = 0;  // finestre vive o in partenza; si conta prima di creare il thread
-// Le stesse, finché non comincia la loro chiusura (WM_DESTROY, winsClosing): l'ultima che chiude
+// Le stesse, finché non comincia la loro chiusura (WM_DESTROY, winsClosingState): l'ultima che chiude
 // libera il mutex dell'istanza. Non g_winCount, che scende a fine thread: due finestre che
-// chiudono insieme non lo vedrebbero mai a 1, e chi avvia [z]f aspetterebbe FWD_WAIT per niente
-static volatile LONG g_winsOpen = 0;
+// chiudono insieme non lo vedrebbero mai a 1, e chi avvia [z]f aspetterebbe FWD_WAIT per niente.
+// Un valore solo a 64 bit: nei 32 bassi le finestre aperte, negli alti quelle chiuse dall'utente che aspettano la fine di
+// un'operazione sui file (closeDeferred, winHidden: ancora aperte, ma per schede.txt la sessione è finita con l'ultima che
+// si vedeva). Un conto solo perché due contatori letti uno dopo l'altro darebbero, a due finestre che finiscono insieme,
+// un «nessuna visibile» sfasato: così ogni uscita è un'operazione sola e il conto che vede è quello dopo la sua
+static volatile LONG64 g_winsState = 0;
+static const LONG64 WINS_HID = 1LL << 32;
+static LONG winsOpenOf(LONG64 v) { return (LONG)(v & 0xFFFFFFFF); }
+static LONG winsHiddenOf(LONG64 v) { return (LONG)(v >> 32); }
 static HANDLE g_winsGone = nullptr;   // evento: l'ultima finestra ha finito
 static HINSTANCE g_inst = nullptr;
 static float g_sysScale = 1;          // scala del sistema, per la misura della finestra prima di conoscerne lo schermo
 // L'elenco delle finestre vive (g_wins, winsEach), le impostazioni mandate alle altre (winsShare) e il
 // posto di una finestra (placeParse, winPlaceSet) sono del motore: core/windows.cpp
 
-// Una finestra comincia a chiudere (WM_DESTROY, una volta): true se è l'ultima del processo, e
-// nessun'altra sta partendo
-static bool winsClosing() { return InterlockedDecrement(&g_winsOpen) == 0; }
+// Una finestra comincia a chiudere (WM_DESTROY, una volta; wasHidden: era chiusa in attesa, A.closePending): true se è
+// l'ultima del processo, e nessun'altra sta partendo. shownLast: dopo di lei nessuna finestra visibile resta (le altre
+// sono nascoste in attesa). Tutti e due dal conto dopo la sua uscita, con l'uscita
+static bool winsClosingState(bool wasHidden, bool& shownLast) {
+    LONG64 v = InterlockedAdd64(&g_winsState, -1 - (wasHidden ? WINS_HID : 0));
+    shownLast = winsOpenOf(v) - winsHiddenOf(v) <= 0;
+    return winsOpenOf(v) == 0;
+}
 
-// Le finestre chiuse dall'utente che aspettano la fine di un'operazione sui file (closeDeferred): sono
-// ancora in g_winsOpen, ma per schede.txt la sessione è finita con l'ultima che si vedeva
-static volatile LONG g_winsHidden = 0;
+// Una finestra che non è partita (senza WM_DESTROY, quindi mai nascosta in attesa)
+static bool winsClosing() {
+    bool shown;
+    return winsClosingState(false, shown);
+}
+
+// Le finestre che hanno deciso di uscire senza aspettare (winsLeaveClaim) e non hanno ancora cominciato a chiudere
+// (winsLeft, dopo winsClosingState). Chi resta a tenere vivo il processo è winsOpenOf(g_winsState) - g_winsLeaving
+static volatile LONG g_winsLeaving = 0;
+
+// Questa finestra può uscire adesso senza lasciare il processo senza nessuna finestra che aspetti? (una nascosta in
+// attesa, closeDeferred, conta come aperta e lo tiene vivo.) Chiudere l'ultima fa uscire il processo, quindi lascia l'exe
+// a metà se lo scambio di un aggiornamento è in corso (fileops.cpp, closeBlocked). La decisione e il conto sono
+// un'operazione sola: due finestre che chiudono insieme (due WM_CLOSE su due thread, o due nascoste che finiscono
+// insieme) non si vedono più a due ciascuna e non escono tutte e due. La prima prenota l'uscita e la tiene
+// (A.leaving) fino a winsLeft; la seconda, se resta senza compagne, non la ottiene e aspetta
+static bool winsLeaveClaim() {
+    if (A.leaving) return true;
+    LONG l = InterlockedIncrement(&g_winsLeaving);
+    if (winsOpenOf(InterlockedCompareExchange64(&g_winsState, 0, 0)) - l <= 0) { // sarebbe l'ultima a restare: non esce
+        InterlockedDecrement(&g_winsLeaving);
+        return false;
+    }
+    A.leaving = true;
+    return true;
+}
+
+// Dopo winsClosingState (prima l'uno e poi l'altro: tra i due un'altra finestra vede una compagna in meno, e aspetta senza
+// danno; il contrario la farebbe uscire con una in più): la prenotazione di questa finestra finisce con la sua chiusura
+static void winsLeft() {
+    if (!A.leaving) return;
+    A.leaving = false;
+    InterlockedDecrement(&g_winsLeaving);
+}
+
+// Questa finestra è chiusa in attesa di un'operazione sui file (closeDeferred), o torna visibile
 static void winHidden(bool on) {
-    if (on) InterlockedIncrement(&g_winsHidden); else InterlockedDecrement(&g_winsHidden);
+    InterlockedAdd64(&g_winsState, on ? WINS_HID : -WINS_HID);
     sessionHidden(on);
 }
-// Dopo winsClosing (e winHidden(false) di una finestra che era nascosta): nessuna finestra visibile resta
-static bool winsShownLast() { return InterlockedCompareExchange(&g_winsOpen, 0, 0) - InterlockedCompareExchange(&g_winsHidden, 0, 0) <= 0; }
 
 // Una finestra in più che non parte: l'avviso nella finestra che l'ha chiesta (startFailed). e 0:
 // nessun codice di Windows
@@ -264,6 +394,10 @@ static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
 static int winRun(WinStart& s) {
     winStateNew();
     A.startOptions = s.options;
+    A.cmpWin = !s.cmpRight.empty();
+    // La finestra del confronto non entra nei profili (profOthers guarda WinLive::starting: per lei un «sta partendo» che
+    // non finisce mai) né in schede.txt (sessionOn resta falso, qui sotto) né in riavvio-<pid>.txt (input.cpp, WM_DESTROY)
+    if (A.cmpWin) InterlockedExchange(&WIN_LIVE->starting, 1);
     A.startNotice = s.notice;
     A.restartPid = s.restartPid;
     A.startLines = std::move(s.lines);
@@ -304,7 +438,7 @@ static int winRun(WinStart& s) {
     LeaveCriticalSection(&g_winsLock);
     SetWindowPos(A.hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); // cornice di [z]f
     // Ogni finestra del processo principale riceve le cartelle aperte da fuori (findMainInstance). Il
-    // mutex non può chiudersi intanto: questa finestra conta già in g_winsOpen
+    // mutex non può chiudersi intanto: questa finestra conta già in g_winsState
     if (g_instanceMutex) SetPropW(A.hwnd, kInstanceProp, (HANDLE)1);
     if (s.placeState >= 0) { // si riapre dov'era (la posizione "normale"; ingrandita o ridotta si mostra dopo)
         WINDOWPLACEMENT wp = {};
@@ -329,7 +463,13 @@ static int winRun(WinStart& s) {
 
     // Prima lettura (cartella e barra laterale) in parallelo con l'inizializzazione della GPU
     if (deferStart) { A.startDeferred = true; A.startDefault = start; InterlockedExchange(&WIN_LIVE->starting, 1); }
-    else navigate(start, 0, s.select);
+    else {
+        // Senza voce da selezionare il percorso può essere un file di rete (resolveStartArg non l'ha chiesto).
+        // Vale per ogni finestra con un percorso (anche Ctrl+N, una scheda portata fuori): se la lettura
+        // riesce, la domanda non parte
+        if (s.select.empty()) A.askPath = start;
+        navigate(start, 0, s.select);
+    }
     sideStartFast();
 
     // La finestra compare subito (sfondo del tema); il contenuto arriva quando D3D è pronto.
@@ -359,8 +499,9 @@ static int winRun(WinStart& s) {
         return 1;
     }
     A.stGfx = winAgeMs();
-    // La finestra è partita: da qui è in schede.txt (prima, una che non parte lascerebbe un falso crash)
-    A.sessionOn = true;
+    // La finestra è partita: da qui è in schede.txt (prima, una che non parte lascerebbe un falso crash).
+    // Quella del confronto no: non si salva né si riapre (DESIGN §10)
+    A.sessionOn = !A.cmpWin;
     sessionTouch();
     sessionReopenArm(); // aperta mentre il file dice "riaperto=" (dopo un crash)
     fontCreate(A.scale);
@@ -370,6 +511,7 @@ static int winRun(WinStart& s) {
     RECT rc;
     GetClientRect(A.hwnd, &rc);
     gfxResize(rc.right, rc.bottom);
+    if (A.cmpWin) cmpWinSetup(s.cmpRight); // dopo il font e la misura (il layout li vuole), prima che arrivi la prima cartella
     // Disegna subito sul device definitivo (una finestra in più, o solo GPU): il primo Present su
     // una swapchain nuova costa al driver 15–30 ms, circa una volta su due (finestre-prova.py giri,
     // 4/12). Un frame del solo fondo presentato qui non lo nasconde: la cartella è già letta e il
@@ -466,7 +608,7 @@ static DWORD WINAPI winThread(void* p) {
 // non può finire, né liberare il mutex dell'istanza, tra la richiesta e la partenza
 static void winCount() {
     InterlockedIncrement(&g_winCount);
-    InterlockedIncrement(&g_winsOpen);
+    InterlockedIncrement64(&g_winsState);
 }
 
 // Un thread con la sua finestra, nello stesso processo, chiesto da questa finestra
@@ -496,6 +638,15 @@ static void winOpenNew(const std::wstring& path, const std::wstring& select, con
         s->placeState = 0;
         s->placeActive = 1;
     }
+    winLaunch(s);
+}
+
+// "Confronta": una finestra del confronto sulle due cartelle, a sinistra e a destra (DESIGN §7, "Confrontare").
+// Nasce nel processo, come "Nuova finestra", e non si salva né si riapre
+static void cmpWinOpen(const std::wstring& left, const std::wstring& right) {
+    WinStart* s = new WinStart;
+    s->start = left;
+    s->cmpRight = right;
     winLaunch(s);
 }
 

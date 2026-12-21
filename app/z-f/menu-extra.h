@@ -28,6 +28,10 @@ struct MenuExtra {
     // MENU_SIDE: la voce stessa, ritrovata per percorso e tipo quando si esegue (sideFind): una
     // rilettura della barra a menu aperto (un'unità collegata, un'altra disconnessa) sposta gli indici
     SideItem side;
+    // MENU_SIDEGROUP: le voci del gruppo, copiate all'apertura e ritrovate per percorso e tipo alla scelta
+    // (sideFind), come side. Stesso indice di items (un separatore o la nota disattivata ha una voce vuota):
+    // l'id di una voce è M_SIDEGRP_ITEM + l'indice, e l'icona di un file dai suoi attributi (appItemIcon)
+    std::vector<SideItem> groupItems;
     bool preview = false; // della lista dell'anteprima (voci, sfondo, vista): si esegue nel suo PaneScope
     std::wstring forPath;  // …e di questa sua cartella: se intanto è cambiata, non si esegue
 };

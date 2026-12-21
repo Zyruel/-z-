@@ -169,7 +169,7 @@ static void titleLayout() {
     A.capW = px(ui::CAPTION_W);
     float right = A.rowX1 - (A.lastPane ? A.capW * 3 : 0) - (A.topRow ? px(ui::DRAG_MIN) : 0) - A.rowH * ui::TAB_PLUS_W;
     float x0 = A.rowX0;
-    if (A.firstPane) {
+    if (A.firstPane && !A.cmpWin) { // la finestra del confronto non ha ▯ né profili: la fila comincia con la sua cartella
         // Profili: icona con la ˅ sull'angolo e nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX;
         // chrome.cpp). Il blocco ▯ profili sta sopra la barra laterale e il nome prende lo spazio che
         // resta della sua larghezza (a SIDE_MIN poco o niente: allora solo l'icona, il tooltip dice il
@@ -230,6 +230,7 @@ static float sideKeep() {
 static void layout() {
     if (g_inPane) { g_paneAfter.push_back(layout); return; } // App è l'anteprima (PaneScope): all'uscita
     if (g_paneOther) { g_paneLayout = true; return; }        // un riquadro non attivo (PaneOn): all'uscita
+    cmpWinQuiet(); // la finestra del confronto: niente barra laterale né anteprima
     A.rowH = rowHeightNow();
     A.topH = (float)(int)(A.rowH * ui::PATH_BAR);
     A.headH = A.rowH;
@@ -249,7 +250,8 @@ static void layout() {
     // Dalla barra del titolo (la sua linea in fondo ne è il bordo in alto) fino in fondo alla finestra: la
     // riga del percorso, il filtro e le barre in basso stanno a destra (render.cpp; DESIGN §7). Con le opzioni
     // (true): ⚙ in fondo alla barra, e a barra chiusa la banda (sidebarBandW) con ▯ e i profili
-    sidebarLayout(A.tabH, (float)G.h, sideKeep(), true);
+    // La finestra del confronto non ha né la barra né la banda (senza opzioni: larghezza 0 a barra chiusa)
+    sidebarLayout(A.tabH, (float)G.h, sideKeep(), !A.cmpWin);
     A.timesH = A.timesBar ? A.rowH : 0;
     A.footH = A.statusH + A.timesH;
     panesLayout(); // i rettangoli, poi paneLayout per ogni riquadro (quelli non attivi nel loro PaneOn)
@@ -359,18 +361,33 @@ static float dragScrollRows(float d, float unit) {
 static float lineLen() { return tableLineLen(lines()); }
 static float viewLen() { return tableViewLen(lines()); }
 static float groupHeadLen() { return tableGroupHeadLen(lines()); }
-static int groupLines(const Group& g) { return tableGroupLines(lines(), g); }
+static int groupLines(const Group& g) { return tableGroupLines(A, lines(), g); }
 static void groupsPlace() { tableGroupsPlace(A, lines()); }
 static int groupOf(int vi) { return tableGroupOf(A, vi); }
 static int groupAtLen(float a) { return tableGroupAtLen(A, a); }
 static float itemAlong(int vi) { return tableItemAlong(A, lines(), vi); }
 static float maxScroll() { return tableMaxScroll(A, lines()); }
 static void clampScroll() { tableClampScroll(A, lines()); }
+// Lo scorrimento della lista di App cambia di d (pixel lungo l'asse, col segno); jump: senza animazione. Col
+// confronto acceso lo scorrimento è uno, di chi comanda (DESIGN §7, "Righe allineate"): in un riquadro che non
+// comanda il cambio va a quello che comanda, e questo lo segue subito (cmpScrollFollow, compare.cpp). Lo usano la
+// rotellina e il trascinamento al bordo, che possono agire su un riquadro non attivo
+static void scrollBy(float d, bool jump) {
+    if (PaneState* lead = cmpScrollLead()) {
+        lead->scrollTarget = std::max(lead->scrollTarget + d, 0.0f); // il massimo lo mette chi comanda (clampScroll a ogni frame): la sua lista può essere più alta o più bassa di questa
+        // Chi comanda non è il riquadro attivo (3 o più riquadri): nessuno chiede i frame della sua animazione
+        if (jump || paneActiveId() != A.pair.pane[A.pair.lead]) lead->scrollY = lead->scrollTarget;
+        cmpScrollFollow();
+        return;
+    }
+    A.scrollTarget += d;
+    clampScroll();
+    if (jump) A.scrollY = A.scrollTarget;
+}
 // Rotellina sulla lista di App (anche l'anteprima nel suo PaneScope), con lo scorrimento morbido.
 // Icone: una riga di voci a scatto; Elenco: una colonna (scorre in orizzontale)
 static void listWheel(float lines) {
-    A.scrollTarget -= lines * (gridView() ? A.cellH : listView() ? A.cellW : A.rowH * ui::WHEEL_LINES);
-    clampScroll();
+    scrollBy(-lines * (gridView() ? A.cellH : listView() ? A.cellW : A.rowH * ui::WHEEL_LINES), false);
     A.dirty = true;
 }
 
@@ -417,14 +434,17 @@ static CellParts gridParts(int vi) {
     return { { tx, b.y + pad, A.thumbPx, A.thumbPx }, { b.x + px(ui::GAP_S), ny, b.w - px(ui::GAP_S) * 2, b.y + b.h - pad - ny } };
 }
 
-// Voce sotto il punto (coordinate della finestra), -1 se nessuna
-static int itemAt(int x, int y) {
+// Voce sotto il punto (coordinate della finestra), -1 se nessuna. blank: il punto sta su una riga vuota del
+// confronto (la riga "manca", DESIGN §7, "Righe allineate"): per i gesti un clic lì non fa niente, nemmeno toglie la selezione
+static int itemAt(int x, int y, bool* blank = nullptr) {
+    if (blank) *blank = false;
     if (y < A.listTop || y >= A.listTop + A.listH || x < A.listX || x >= itemsRight()) return -1;
     float ox, oy;
     scrollOffset(ox, oy);
     float cx = x + ox - A.cellX, cy = y - A.listTop + oy;
     float along = listView() ? cx : cy, cross = listView() ? cy : cx;
     int first = 0, n = (int)A.view.size();
+    const Group* grp = nullptr;
     if (!A.groups.empty()) { // il gruppo lungo l'asse; fuori dalle sue voci (intestazione, spazio tra i gruppi) nessuna
         const Group& g = A.groups[groupAtLen(along)];
         along -= g.at + groupHeadLen();
@@ -432,9 +452,16 @@ static int itemAt(int x, int y) {
         if (along < 0 || cross < 0) return -1;
         first = g.first;
         n = g.n;
+        grp = &g;
     }
     int line = (int)floorf(along / lineLen()), k = listView() ? (int)floorf(cross / A.cellH) : gridView() ? (int)floorf(cross / A.cellW) : 0;
     if (line < 0 || k < 0 || k >= A.perLine) return -1;
+    if (tableSlotted(A, lines())) { // il confronto: la linea è un posto, che può essere una riga vuota (nessuna voce)
+        if (grp && line >= (int)grp->slots) return -1;
+        int vi = tableSlotItem(A, lines(), (grp ? (int)grp->slot0 : 0) + line);
+        if (vi < 0 && blank) *blank = line < (grp ? (int)grp->slots : (int)A.slots); // un posto senza voce, non lo spazio sotto l'ultimo
+        return vi;
+    }
     int i = line * A.perLine + k;
     return i < n ? first + i : -1;
 }
@@ -497,16 +524,23 @@ static void dayTimerUpdate() {
 
 // Applica i filtri all'ordine corrente (la tabella del motore, sulle voci di A.cur)
 static void applyFilter() {
-    double t0 = nowMs();
-    FileRows rows(A.cur, viewCtxCols()); // una per filtro e gruppi: i totali delle cartelle si leggono una volta sola
-    tableFilterInto(rows, A, A.view, -1);
-    double t1 = nowMs();
-    A.filterMs = t1 - t0;
-    tableGroupsBuild(rows, A); // i gruppi dopo i filtri: un gruppo c'è solo se ha voci che passano
-    groupsPlace();
-    if (!A.groups.empty()) {
-        A.groupMs = nowMs() - t1;
-        if (A.groupMs > ui::LOG_MSG) hitchLog("gruppi lenti", (unsigned)A.view.size(), A.groupMs);
+    // Col confronto acceso la vista è fatta dalle righe unite dei due riquadri (compare.cpp), ordinate,
+    // filtrate e raggruppate come vuole la coppia (lo stato del riquadro dove si agisce); senza, o se le righe non valgono (una lista
+    // appena riletta), è quella di sempre, senza la mappa dei posti
+    if (!cmpViewBuild()) {
+        A.slot.clear();
+        A.slots = 0;
+        double t0 = nowMs();
+        FileRows rows(A.cur, viewCtxCols()); // una per filtro e gruppi: i totali delle cartelle si leggono una volta sola
+        tableFilterInto(rows, A, A.view, -1);
+        double t1 = nowMs();
+        A.filterMs = t1 - t0;
+        tableGroupsBuild(rows, A); // i gruppi dopo i filtri: un gruppo c'è solo se ha voci che passano
+        groupsPlace();
+        if (!A.groups.empty()) {
+            A.groupMs = nowMs() - t1;
+            if (A.groupMs > ui::LOG_MSG) hitchLog("gruppi lenti", (unsigned)A.view.size(), A.groupMs);
+        }
     }
     A.counts.dirty = true; // un filtro diverso può dare lo stesso numero di voci, ma non le stesse
     dayTimerUpdate();
@@ -537,11 +571,7 @@ static void rebuildView(bool keepSelection) {
 // chiudere un gruppo non cambia) va alla prima voce dei gruppi dopo quel gruppo: all'ultima voce
 // prima, se dopo non ce ne sono di aperti. Se la selezione esce tutta dalla vista, si seleziona la
 // voce al cursore, come rebuildView e listReload: non si resta senza nessuna voce selezionata
-static void refilterQuiet(int closed = -1) {
-    if (!A.cur) return;
-    bool hadSel = selCount(nullptr) > 0;
-    uint32_t selEntry = A.sel >= 0 && A.sel < (int)A.view.size() ? A.view[A.sel] : UINT32_MAX;
-    applyFilter();
+static void viewKeepSel(bool hadSel, uint32_t selEntry, int closed = -1) {
     int sel = -1;
     for (int i = 0; selEntry != UINT32_MAX && i < (int)A.view.size(); i++)
         if (A.view[i] == selEntry) { sel = i; break; }
@@ -550,6 +580,14 @@ static void refilterQuiet(int closed = -1) {
     selKeepVisible();
     if (hadSel && selCount(nullptr) == 0) selOnly(A.sel);
     clampScroll();
+}
+// (viewKeepSel sopra è la parte che tiene cursore e selezione: refilterQuiet è applyFilter e lei)
+static void refilterQuiet(int closed = -1) {
+    if (!A.cur) return;
+    bool hadSel = selCount(nullptr) > 0;
+    uint32_t selEntry = A.sel >= 0 && A.sel < (int)A.view.size() ? A.view[A.sel] : UINT32_MAX;
+    applyFilter();
+    viewKeepSel(hadSel, selEntry, closed); // anche il confronto, per la vista dell'altro riquadro (cmpSideApply)
     A.dirty = true;
 }
 
@@ -588,6 +626,15 @@ static void resort() {
     rebuildView(true);
 }
 
+// Il clic sul titolo di una colonna: ordina per lei, o inverte il verso se è già quella (date e dimensioni
+// cominciano dal più recente e dal più grande, il resto dalla A). Anche l'intestazione di mezzo del confronto
+static void colSortClick(int col) {
+    if (col == A.sortCol) A.sortDesc = !A.sortDesc;
+    else { A.sortCol = col; A.sortDesc = kCols[col].desc; }
+    resort();
+    A.dirty = true;
+}
+
 static bool parentOf(std::wstring p, std::wstring& parent, std::wstring& child);
 
 static void navigate(const std::wstring& path, int history, const std::wstring& selectName, bool refresh = false) {
@@ -604,7 +651,18 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         g_paneAfter.push_back([p, history, s, refresh] { navigate(p, history, s, refresh); });
         return;
     }
-    std::unique_ptr<ListRequest> r(new ListRequest{ A.hwnd, A.gen = workGen(), path, A.sortCol, A.sortDesc, refresh });
+    // La finestra del confronto non esce dalle due cartelle di partenza (pair.cpp, cmpWinStays): Su, un segmento
+    // del percorso, "Vai a" non fanno niente. Quello che il collegamento porta all'altro lato (PairFollow) è già dentro
+    if (A.cmpWin && !refresh && !g_pairFollow && !g_navFromDisk && !cmpWinStays(path)) {
+        notice(L"Il confronto resta nelle due cartelle di partenza", true);
+        return;
+    }
+    if (!refresh && !g_pairFollow) pairNavStart(); // una navigazione dell'utente: la lettura non è più del collegamento
+    // Una sola navigazione: la prima dopo che il percorso è arrivato da fuori (askPath)
+    const bool ask = !refresh && !A.askPath.empty() && samePath(A.askPath, path);
+    A.askPath.clear();
+    if (!refresh) A.loadAsk = ask;
+    std::unique_ptr<ListRequest> r(new ListRequest{ A.hwnd, A.gen = workGen(), path, A.sortCol, A.sortDesc, refresh, g_pairFollow > 0, ask });
     if (refresh) {
         A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
         A.refreshInFlight = workStart<listRun>(r);
@@ -629,21 +687,6 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
     SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr); // per mostrare "caricamento…" se è lento
 }
 
-// La rete non ha risposto (server spento, condivisione o connessione sparita)
-static bool netDown(DWORD e) {
-    switch (e) {
-    case ERROR_BAD_NETPATH: case ERROR_UNEXP_NET_ERR: case ERROR_NETNAME_DELETED: case ERROR_BAD_NET_NAME:
-    case ERROR_SEM_TIMEOUT: case ERROR_CONNECTION_UNAVAIL: case ERROR_NO_NET_OR_BAD_PATH: case ERROR_NO_NETWORK:
-    case ERROR_NETWORK_UNREACHABLE: case ERROR_HOST_UNREACHABLE: case ERROR_CONNECTION_ABORTED: case ERROR_NOT_CONNECTED:
-        return true;
-    default: return false;
-    }
-}
-// La condivisione intera non si apre: la rete non risponde o il server rifiuta le credenziali (1326,
-// provato con un server raggiungibile). Non dice niente della cartella, che c'è ancora quando si può
-// entrare. "Accesso negato" no: può riguardare una cartella sola.
-static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE; }
-
 // Perché una cartella (o un preferito-file) non si apre, in una frase con la maiuscola: l'avviso comincia
 // da qui, e drag.cpp o l'anteprima la abbassano o la usano come nota. errWhy (fileops.cpp) è invece il
 // perché di un elemento che un'operazione non ha potuto usare, dopo i due punti, in minuscolo: i codici in
@@ -652,7 +695,7 @@ static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE;
 static const wchar_t* errText(DWORD e, bool file = false) {
     // 67 è anche una condivisione scritta male su un server acceso: il suo testo, ma resta in netDown
     // (la voce prende il glifo come per una condivisione sparita)
-    if (e != ERROR_BAD_NETPATH && e != ERROR_BAD_NET_NAME && netDown(e)) return L"Rete non raggiungibile";
+    if (netErrorCode(e)) return L"Rete non raggiungibile";
     switch (e) {
     case ERROR_LOGON_FAILURE:    return L"Il server non accetta le credenziali";
     case ERROR_ACCESS_DENIED:    return L"Accesso negato";
@@ -671,13 +714,15 @@ static const wchar_t* errText(DWORD e, bool file = false) {
 // La cartella p non si legge (err). Un'unità o un percorso di rete scollegato lo dice la sua voce
 // nella barra laterale (glifo e tooltip): l'avviso serve solo se nessuna voce visibile lo mostra
 // file: p è un file (un preferito-file che non si apre), per il testo
-static void listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
-    if (sideNetResult(p, err)) return;
+// true se l'avviso è stato dato (non se lo dice già la voce della barra laterale)
+static bool listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
+    if (sideNetResult(p, err)) return false;
     wchar_t buf[512];
     _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(err, file), p.c_str(), (unsigned long)err);
     buf[511] = 0;
     A.noticeKeep = false; // questo errore sostituisce l'avviso che doveva restare
     notice(buf, false);
+    return true;
 }
 
 
@@ -766,13 +811,20 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     // senza ritrovarla il rilascio vedrebbe un'altra lista e il clic non aprirebbe la cartella
     bool linkHere = old && A.linkPress >= 0 && A.linkPressFor == old->id;
     int linkEntry = linkHere && A.linkPress < (int)A.view.size() ? (int)A.view[A.linkPress] : -1;
+    // Il clic rimandato su una voce già selezionata (premuto, non ancora rilasciato): una voce, non un indice
+    int deferEntry = dragDeferEntry(old);
+    bool deferHere = deferEntry >= 0;
+    // Il cursore di prima della pressione (Esc lo rimette): anche lui una voce, non di un Listing::id che la ricarica cambia
+    int beforeEntry = dragCurBeforeEntry(old);
+    bool beforeHere = beforeEntry >= 0;
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
+    cmpCarry(old, l); // lo stato di prima fino al nuovo (confronto acceso)
     applyFilter();
     bool hadSel = false;
     if (old) {
-        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry, &linkEntry });
+        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry, &linkEntry, &deferEntry, &beforeEntry });
         mqReload(old, l); // un rettangolo in corso: la sua selezione di prima del clic e il punto di partenza
     } else {
         selReset();
@@ -780,6 +832,8 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     delete old;
 
     if (linkHere) { A.linkPressFor = l->id; A.linkPress = viewIndexOf(linkEntry); }
+    if (deferHere) dragDeferSet(deferEntry, l->id);
+    if (beforeHere) dragCurBeforeSet(beforeEntry, l->id);
     selKeepVisible();
     A.sel = viewIndexOf(curEntry);
     if (A.sel < 0) A.sel = std::max(0, std::min(oldSel, (int)A.view.size() - 1)); // eliminata: resta lì
@@ -896,13 +950,22 @@ static void onListing(Listing* l) {
         }
         if (oldPath != l->path) updateTitle(); // cartella seguita dopo uno spostamento, anche di sole maiuscole
         if (A.refreshAgain) { A.refreshAgain = false; requestRefresh(); }
+        cmpListingArrived(); // riletta: lo stato di ogni voce si rifà (confronto acceso)
+        return;
+    }
+    // Un percorso da fuori che era un file (ListRequest::ask): la cartella che lo contiene, con la voce
+    // selezionata, come per /select, o per un file locale (se quella cartella è già in un'altra scheda, ci si
+    // passa). La generazione nuova di navigate scarta questa
+    std::wstring parent, child;
+    if (l->startFile && parentOf(l->path, parent, child) && !parent.empty()) {
+        delete l;
+        if (!openedElsewhere(parent, child)) navigate(parent, A.pendingHistory, child);
         return;
     }
     A.loading = false;
     if (l->err) {
-        listErrNotice(l->path, l->err);
-        if (l->err == ERROR_PATH_NOT_FOUND || l->err == ERROR_FILE_NOT_FOUND || l->err == ERROR_DIRECTORY ||
-            l->err == ERROR_INVALID_NAME)
+        const bool noted = listErrNotice(l->path, l->err);
+        if (errNoFolder(l->err))
             recentForget(l->path); // sparita: "Vai a" non la propone più (un'unità non pronta invece resta)
         bool first = !A.cur;
         // Non apriva proprio questa e la rete non risponde: rileggerla fallirebbe allo stesso modo,
@@ -930,11 +993,17 @@ static void onListing(Listing* l) {
             A.changeAt = 0;
             if (!same) { watchTimerStop(); requestRefresh(); }
         }
-        if (first && !A.fellBack) { // il percorso iniziale non esiste: ripiego (una volta per riquadro) sulla cartella utente
+        // Non nella finestra del confronto: la cartella utente è fuori dalle due di partenza (navigate la fermerebbe) e il riquadro
+        // resta vuoto con l'avviso dell'errore vero
+        if (first && !A.fellBack && !A.cmpWin) { // il percorso iniziale non esiste: ripiego (una volta per riquadro) sulla cartella utente
             A.fellBack = true;
+            // L'avviso dell'errore (rete che non risponde, percorso che non c'è) spiega proprio questo cambio
+            // di cartella: senza, la lettura della cartella utente lo toglieva appena arrivata
+            if (noted) A.noticeKeep = true; // non lo spegne: può essere già acceso da un avviso d'avvio
             std::wstring home = userHome();
             navigate(home.empty() ? L"C:\\" : home, 0, L"");
         }
+        cmpListingArrived(); // l'altro lato può aver aspettato questo (pairNavigated): senza, la colonna resterebbe vuota
         return;
     }
     // Dopo l'errore: se la cartella nuova non si apre si resta in quella di prima, con la sua voce
@@ -945,7 +1014,8 @@ static void onListing(Listing* l) {
     // La voce ricordata da Indietro e Avanti invece cede: la Nuova cartella appena fatta, tornando
     // con Alt+← prima della rilettura, ha ancora la sua rinomina da far partire
     bool fromHistory = A.pendingHistory == 2 || A.pendingHistory == 3;
-    bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && (A.pendingSelect.empty() || fromHistory) &&
+    // (una cartella che manca non ha voci da ritrovare: e requestRefresh la rileggerebbe senza fine)
+    bool keepAfter = A.cur && !l->missing && !A.selectAfterRefresh.empty() && (A.pendingSelect.empty() || fromHistory) &&
                      _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
     if (!keepAfter) selectAfterForget();
     // I cambiamenti segnati durante l'apertura (refreshAgain) e il timer dell'osservatore armato da
@@ -1007,7 +1077,7 @@ static void onListing(Listing* l) {
     }
     A.cur = l;
     A.fellBack = false; // una cartella letta: la prossima scheda senza cartella (una in attesa che non si apre) può ripiegare di nuovo
-    recentVisit(l->path);
+    if (!l->missing) recentVisit(l->path); // una cartella che manca non è un posto dove si è stati
     sideNetResult(l->path, 0); // letta: la sua voce di rete, se era scollegata, è tornata
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
@@ -1019,7 +1089,8 @@ static void onListing(Listing* l) {
     else if (A.noticeGen != l->gen) A.note.text.clear(); // non se è arrivato durante questo caricamento
     A.filter.clear();
     A.colFilter.clear(); // i filtri sono della cartella: cambiandola si tolgono tutti
-    A.zoom = viewZoomOf(readPath, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
+    int zoomOf = viewZoomOf(readPath, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
+    A.zoom = cmpHere() ? ZOOM_DETAILS : zoomOf; // col confronto la vista è fissa in Dettagli: quella della cartella torna spegnendolo
     A.groupClosed.clear(); // i gruppi chiusi sono della scheda finché resta nella cartella
     applyFilter();
     A.sel = 0;
@@ -1042,7 +1113,8 @@ static void onListing(Listing* l) {
     // perché riavviarlo scarterebbe una notifica arrivata dopo la lettura e prima di qui, e
     // riaprirebbe la cartella (in rete anche secondi). Se è partito senza una lettura confronta la
     // data con questa
-    if (!watchingPath(l->path)) startWatch(l->path, l);
+    if (l->missing) stopWatch(); // niente da osservare: requestRefresh la rilegge dove può comparire
+    else if (!watchingPath(l->path)) startWatch(l->path, l);
     else if (!A.watchChecked) watchCheck(l);
     updateTitle();
     dirSizeQueueCurrent();
@@ -1054,11 +1126,14 @@ static void onListing(Listing* l) {
     bool reread = again;
     if (keepAfter && !selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
         reread = true;
+    const std::wstring pairSel = A.pendingSelect; // la rilettura qui sotto è una navigazione: azzera pendingSelect
     if (reread) {
         if (A.changePending) watchTimerStop(); // questa rilettura parte dopo la notifica: la copre
         requestRefresh();
     }
     A.dirty = true;
+    pairNavigated(pairSel); // l'avviso di uno scioglimento resta, e l'altro riquadro parte da una lista a posto
+    cmpListingArrived();    // l'ultima cosa: il confronto vede l'altro lato già in lettura (pairNavigated), non la cartella di prima
 }
 
 static std::wstring joinPath(const std::wstring& dir, const wchar_t* name) {
@@ -1067,14 +1142,21 @@ static std::wstring joinPath(const std::wstring& dir, const wchar_t* name) {
     return dir + L'\\' + name;
 }
 
+// La lettera dell'unità di p, anche nella forma \\?\C:\…; 0 se non ne ha
+static wchar_t pathLetter(const std::wstring& p) {
+    size_t i = p.compare(0, 4, L"\\\\?\\") == 0 ? 4 : 0;
+    return p.size() >= i + 2 && p[i + 1] == L':' ? p[i] : 0;
+}
+// \\server\… o \\?\UNC\…: di rete senza lettera
+static bool pathIsUnc(const std::wstring& p) { return !pathLetter(p) && p.size() >= 2 && p[0] == L'\\' && p[1] == L'\\'; }
 // Tipo dell'unità che contiene p secondo l'elenco drives (A.drives sul thread UI, o quello appena
 // letto dal thread della barra laterale): \\server\… conta come rete, una lettera che non c'è come
 // DRIVE_UNKNOWN. Solo testo, niente disco.
 static UINT pathDriveType(const std::wstring& p, const std::vector<SideItem>& drives) {
-    if (p.size() >= 2 && p[0] == L'\\' && p[1] == L'\\') return DRIVE_REMOTE;
-    if (p.size() < 2 || p[1] != L':') return DRIVE_UNKNOWN;
+    const wchar_t c = pathLetter(p);
+    if (!c) return pathIsUnc(p) ? DRIVE_REMOTE : DRIVE_UNKNOWN;
     for (const SideItem& d : drives)
-        if (d.drive && towupper(d.path[0]) == towupper(p[0])) return d.driveType;
+        if (d.drive && towupper(d.path[0]) == towupper(c)) return d.driveType;
     return DRIVE_UNKNOWN;
 }
 static bool slowDriveType(UINT t) { return t == DRIVE_REMOTE || t == DRIVE_CDROM; }
@@ -1120,7 +1202,11 @@ static bool parentOf(std::wstring p, std::wstring& parent, std::wstring& child) 
 static void goUp() {
     if (!A.cur || A.cur->path.empty() || uncShareRoot(A.cur->path)) return;
     std::wstring parent, child;
-    if (parentOf(A.cur->path, parent, child)) navigate(parent, 1, child);
+    if (!parentOf(A.cur->path, parent, child)) return;
+    // Alle cartelle di partenza del confronto il pulsante ↑ è spento (chromeEnabled); i tasti (Alt+↑, Backspace) lo dicono con
+    // lo stesso avviso di navigate, senza cambiare cartella
+    if (A.cmpWin && !cmpWinStays(parent)) { notice(L"Il confronto resta nelle due cartelle di partenza", true); return; }
+    navigate(parent, 1, child);
 }
 
 static void goBack() {

@@ -13,6 +13,124 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
+Una voce è una riga di circa 20 parole (25 al massimo): `- **Titolo:** frase.`, un punto per riga.
+Resta ciò che l'utente vede o preme (menu, tasti, testi dell'interfaccia) e cosa cambia per lui, con i
+`#N` delle issue. Cade ciò che serve a chi legge il codice: misure, perché tecnico, com'era prima, nomi
+interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
+
+## 1.0.0-beta.16 (dicembre 2026)
+
+### Novità
+
+- **Confronta con… (Alt+C):** il tasto destro su una cartella o su una scheda lo ha; Alt+C parte dalla cartella del riquadro attivo.
+- **«Vai a» per il confronto:** mostra solo cartelle e chiede «Confronta con quale cartella?…»; Invio, Ctrl+Invio e clic centrale scelgono allo stesso modo.
+- **Confronta:** con due cartelle selezionate il tasto destro apre subito la finestra del confronto.
+- **La finestra del confronto:** le due cartelle affiancate con le righe allineate, senza barra laterale, anteprima né schede.
+- **Navigare nel confronto:** doppio clic, Indietro e Avanti muovono le due cartelle insieme; Su si ferma alle due di partenza.
+- **Per contenuto:** un interruttore nella barra in fondo che rifà il confronto.
+- **Il confronto non si salva:** non torna con le schede riaperte, il riavvio o un profilo.
+- **«Collega a…» (Alt+L), «Confronta» e «Confronta per contenuto» tolti dal menu delle schede:** un `schede.txt` o un profilo con `collegati=` si apre lo stesso.
+- **Una colonna di glifi tra i due lati:** ≠ ambra diverso, ◂ ▸ verde una parte sola, ⋯ in calcolo, ? non verificata.
+- **I lati non hanno più** la colonna Stato né la parola «manca».
+- **L'intestazione della colonna di mezzo** ordina, filtra («solo differenze») e raggruppa per stato; il bordo si trascina.
+- **Lo stato di ogni voce:** *uguale*, *diversa* (dimensione diversa o date oltre 2 secondi) o *solo qui*.
+- **Lo stato si calcola su un thread** e si rifà a ogni rilettura di una delle due cartelle.
+- **La tinta:** le righe diverse o solo qui hanno una tinta leggera, ambra e verde, nel tema chiaro e nello scuro.
+- **Ordinare, raggruppare e filtrare per stato:** le differenze vengono prima; il filtro «Diversi» è quello solo-differenze, dall'imbuto.
+- **Una vista sola, in Dettagli:** niente selettore di vista né stella dei preferiti; il cambio di vista e lo zoom dicono perché non fanno niente.
+- **Ordine, filtri e gruppi sono della coppia:** cambiare riquadro attivo non sposta righe; la colonna cliccata, di qualunque lato, ordina tutti e due.
+- **Un valore per colonna in ogni riga:** data più recente, dimensione più grande, unione degli attributi, ordine dei nomi.
+- **Un filtro vale per la riga intera:** se non passa, la riga sparisce da tutti e due i lati.
+- **Un gruppo solo,** con il titolo sui due lati alla stessa altezza; freccia dell'ordine e imbuto su tutti e due.
+- **«Solo a sinistra» e «Solo a destra»** al posto di «Solo qui», nel filtro e nei gruppi dello Stato, ognuno col suo conteggio.
+- **Il filtro su «Solo a sinistra» o «a destra»** mostra solo le righe di quella parte, su tutti e due i lati.
+- **«Copia → nell'altro riquadro»** nel menu della lista sta in una sezione sua, tra «Copia percorso» e «Rinomina».
+- **Righe vuote:** dove una voce c'è da una parte sola, dall'altra c'è una riga vuota, senza tinta.
+- **Scorrimento comune:** i due lati scorrono insieme con rotellina (anche sul riquadro non attivo), barra, tastiera e trascinamento al bordo.
+- **I titoli dei gruppi** stanno alla stessa altezza sui due lati.
+- **Il cursore salta le righe vuote;** un clic su una riga vuota non fa niente, nemmeno toglie la selezione.
+- **Rettangolo di selezione e trascinamento** che passano da una riga vuota si comportano come sullo spazio vuoto.
+- **Cambiando riquadro** il cursore va sulla voce della stessa riga o sulla più vicina.
+- **Copia → e Copia ← sulle differenze (Ctrl+Alt+→, Ctrl+Alt+←):** col confronto acceso copiano le voci selezionate nella cartella dell'altro riquadro, qualunque sia attivo.
+- **Copia di una voce «solo qui»:** va nella riga vuota di fronte; una cartella arriva con tutto il contenuto, creando quella di fronte se «manca».
+- **Copia di una «diversa»:** prende il posto di quella di fronte; la vecchia va nel Cestino solo se la copia riesce, e torna con Ctrl+Z.
+- **Dove il Cestino non c'è** (come in rete) la shell chiede «eliminare definitivamente?» e l'avviso dice che non si annulla.
+- **Le «uguali» non si toccano;** la copia conserva la data di modifica, quindi alla rilettura le righe diventano «uguali».
+- **Un file di fronte a una cartella con lo stesso nome** (o viceversa) si salta, e l'avviso lo dice.
+- **Si annulla e si ripete** come ogni copia, anche con le sostituzioni.
+- **Per contenuto (barra in fondo del confronto):** un interruttore salvato, uguale in tutte le finestre.
+- **Due file della stessa dimensione** sono *uguali* se i byte coincidono (la data non conta), *diversi* se un byte differisce.
+- **«In calcolo»** finché un thread in sottofondo, annullabile come una navigazione, non ha letto.
+- **Una cartella presente da tutte e due le parti** dice «in calcolo», poi *uguale* o *con differenze* (anche in una sottocartella).
+- **Il filtro «Diversi»** tiene le cartelle «con differenze».
+- **«Non verificata»:** file solo online, zip e visite oltre i tetti (200.000 voci, 8 GiB letti per lato).
+- **Su rete e unità ottiche senza «per contenuto»** le cartelle comuni dicono subito «non verificata»: niente letture in sottofondo non chieste.
+- **Copia → e Copia ← usano lo stesso criterio:** una cartella «con differenze» o «non verificata» si salta, e l'avviso conta le saltate.
+- **«Preferiti» ha la ☆** a sinistra del titolo e **«Questo PC»** il glifo del monitor al posto dell'icona del PC, con i nomi allineati.
+- **A barra chiusa,** nella banda a sinistra sotto i profili, gli stessi due glifi: un clic apre un menu con le voci del gruppo.
+- **Una voce del menu dei glifi** si apre come dalla barra aperta, nel riquadro attivo; Esc o un clic fuori chiudono il menu.
+
+### Ottimizzazioni
+
+- **Il confronto per contenuto crea i thread di lettura una volta per lavoro,** non per ogni gruppo di 128 file.
+- **Una lettura appesa** (una condivisione che cade) si annulla quando il confronto è superato.
+- **Gli esiti dei file già letti** non si ricordano più dopo la chiusura dell'ultima finestra del confronto.
+
+### Correzioni
+
+- **Aggiornamento:** timeout, nome sparito, connessione caduta e nessuna rete dicono tutti «il server non risponde».
+- **Chiudere più finestre durante un aggiornamento:** non escono più tutte insieme; una aspetta la fine dello scambio, come l'ultima.
+- **Il confronto dopo una cancellazione di massa:** le voci rimaste tengono il loro stato e le righe restano allineate.
+- **Prove della memoria:** `prove\handle-tipi.py` trova i salti di handle e confronta due elenchi di nomi.
+- **Il bordo tra due colonne del confronto** si afferra subito anche nel riquadro non attivo (compare il cursore ↔).
+- **La colonna di mezzo del confronto** si trascina per tutta la sua larghezza.
+- **L'interruttore «Per contenuto»** si illumina anche a mouse fermo dopo Esc da un menu.
+- **«Vai a» del confronto dice perché non va avanti** (Invio su una cartella non confrontabile, una cartella «.zip»).
+- **Il tooltip** dice con quale cartella si confronta.
+- **Se una cartella di partenza sparisce,** cambia nome o il collegamento non riesce, la finestra del confronto si chiude con un avviso.
+- **Destinazione dei collegamenti e totali delle cartelle** si leggono anche per il riquadro non attivo.
+- **Copia → e Copia ← con la finestra che si chiude:** la rilettura prima della copia smette e non copia niente.
+- **F12 mostra** le fasi di una sostituzione (disco, copia, Cestino, rinomina) e il disegno della colonna di mezzo.
+- **Dopo Ctrl+Z di una copia** la cartella creata resta (scritto in DESIGN).
+- **Una finestra chiusa libera la sua cartella** dalla memoria: con tante finestre aperte e chiuse non cresce più.
+- **Clic su una voce selezionata:** se la cartella cambia a tasto premuto, il cursore resta sulla voce premuta.
+- **«Chiudi» dell'icona dice quando non riesce:** con un'icona accesa da un processo con più diritti compare l'avviso «Icona non tolta: c'è ancora…».
+- **Il confronto non rallenta** con migliaia di nomi che differiscono solo per accenti o maiuscole.
+- **A confronto spento** gli esiti dei file ricordati si liberano.
+- **La finestra compare subito** anche con un percorso di rete che non risponde («caricamento…»); quando la rete rinuncia, un avviso lo dice.
+- **Un percorso che non esiste:** l'avviso resta anche dopo il ripiego sulla cartella utente.
+- **Aprire [z]f da un altro [z]f** con un percorso di rete non aspetta più.
+- **Intestazioni del confronto:** tutti e due i riquadri mostrano i segni di ordine e filtro.
+- **Un gruppo per Stato** ha il nome anche nell'altro lato («Solo a sinistra · 2», non «· 2»).
+- **Il menu del filtro di ogni colonna** conta le righe e non le voci.
+- **Cambiando riquadro** il cursore, a parità di distanza, resta nel gruppo del posto invece di saltare oltre l'intestazione.
+- **Maiusc+freccia** nel confronto parte dal cursore nuovo.
+- **Una rilettura non fa più lampeggiare le due liste:** le righe allineate restano finché non arriva il confronto nuovo.
+- **Un tasto modificatore da solo** (Maiusc, Ctrl, Alt, Windows) non annulla più «Elimina?» o «Togli?»; ogni altro tasto sì.
+- **Uscire durante lo scambio dell'aggiornamento** non lascia un programma che non parte più: le finestre in attesa si chiudono a scambio finito.
+- **Copia → e Copia ← non eliminano più per sempre senza chiedere:** dove il Cestino non c'è, la shell chiede «eliminare definitivamente?».
+- **Vale per le «diverse»** su una rete o troppo grandi per il Cestino.
+- **«No» alla domanda** lascia la vecchia dov'è e l'avviso dice «N non sostituiti»; «Sì» la elimina e l'avviso dice «senza Cestino: non si annulla».
+- **Elimina (Canc) dove il Cestino non c'è** (rete, file troppo grande) chiede «eliminare definitivamente?», come Explorer; con «No» il file resta.
+- **Il primo clic su un riquadro non attivo** lo attiva e basta, ovunque cada; il secondo clic agisce.
+- **Un doppio clic** su un riquadro non attivo apre la voce del primo clic.
+- **Chiudere l'ultima finestra durante l'aggiornamento** non lascia un [z]f che non parte più: il processo esce a scambio finito.
+- **Esc su un file premuto** rimette il cursore anche se la cartella si è riletta o è arrivato un file da fuori.
+- **`z-f-crash.txt` tiene tutti i crash,** non solo l'ultimo: ogni voce ha data e ora, PID e versione.
+- **I gruppi per Stato** seguono l'ordine dello Stato: Diversi, Solo a sinistra, Solo a destra, Non verificate, Uguali, In calcolo; anche nel menu del filtro.
+- **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** l'icona è uno scudo e un clic installa con il consenso di amministratore.
+- **Dopo l'installazione protetta** le finestre si riaprono senza diritti; «No» al consenso lascia tutto com'è.
+- **La copia di prima** dell'exe va nella cartella dei dati di [z]f e la toglie il prossimo avvio.
+- **Il tasto Windows da solo** (Win+Maiusc+S e simili) non chiude più i menu: i menu e «Vai a» ignorano gli stessi modificatori.
+- **Esc su un file già selezionato e premuto** lascia selezione e cursore com'erano, come il rettangolo di selezione.
+- **Il registro non si riempie** quando un file non si può salvare: una riga per file finché l'errore non cambia.
+- **I profili non salvati** per la cartella dei dati assente restano in attesa invece di sembrare salvati.
+- **L'evidenziazione di ⚙** in fondo alla barra laterale si aggiorna anche se la finestra cambia altezza a mouse fermo.
+- **Il tasto Menu sull'icona vicino all'orologio** evidenzia la prima voce, come Invio e Spazio; il tasto destro apre il menu senza voce evidenziata.
+- **Una cartella degli aggiornamenti su un server spento lo dice:** «il server … non risponde (codice N)», non più «manca releases.json».
+- **L'icona vicino all'orologio** ubbidisce a «Chiudi» e al riavvio di Explorer anche con [z]f amministratore.
+- **Togliere l'icona** non aspetta più 3 secondi se è di un [z]f con le finestre aperte.
+
 ## 1.0.0-beta.15 (dicembre 2026)
 
 ### Ottimizzazioni

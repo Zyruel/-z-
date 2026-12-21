@@ -47,9 +47,10 @@ static volatile LONG g_profOpGen = 0;
 static uint32_t g_profWrittenGen = 0; // le modifiche comprese nell'ultimo testo preparato: gen fino a questa (con g_writeLock)
 
 // Le righe di una finestra di un profilo (come in schede.txt, tabs.cpp): l'anteprima (panePrevLine,
-// le chiavi di impostazioni.txt), le schede e, con più riquadri, l'albero e i blocchi
+// le chiavi di impostazioni.txt), le schede e, con più riquadri, l'albero e i blocchi. "collegati=" è la riga di un
+// profilo di prima: layoutParse la ignora, qui basta che non finisca tra le impostazioni
 static bool profTabLine(const std::wstring& l) { return !l.compare(0, 7, L"attiva=") || !l.compare(0, 7, L"scheda="); }
-static bool profPaneLine(const std::wstring& l) { return !l.compare(0, 9, L"riquadri=") || !l.compare(0, 9, L"riquadro=") || !l.compare(0, 16, L"riquadro_attivo="); }
+static bool profPaneLine(const std::wstring& l) { return !l.compare(0, 9, L"riquadri=") || !l.compare(0, 9, L"riquadro=") || !l.compare(0, 16, L"riquadro_attivo=") || !l.compare(0, 10, L"collegati="); }
 static bool profWinLine(const std::wstring& l) { return !l.compare(0, 9, L"finestra="); }
 
 // Le finestre di un profilo: le righe di ognuna e il suo posto ("" se non c'è: un profilo di prima,
@@ -447,7 +448,8 @@ static std::vector<std::wstring> profileCapture() {
 // dà nell'ordine dello schermo): l'ordine delle parti, salvato e aperto. Non ci sono quelle nascoste,
 // cioè chiuse e in attesa della fine di una copia (closeDeferred): una ridotta a icona è visibile;
 // né quelle che aspettano ancora le schede da riaprire (WinLive::starting), che avrebbero la cartella
-// utente, e le cui schede arriverebbero sopra quelle del profilo
+// utente, e le cui schede arriverebbero sopra quelle del profilo. Con lo stesso flag resta fuori anche la finestra del
+// confronto (main.cpp, winRun): non ha schede da salvare, e per lei «sta partendo» non finisce mai
 static std::vector<HWND> profOthers() {
     std::vector<HWND> live, out;
     HWND me = A.hwnd;

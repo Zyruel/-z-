@@ -45,6 +45,25 @@ static std::wstring selectedFolder() {
     return joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
 }
 
+// Una cartella che si può confrontare: non Questo PC ("") e non un archivio (il confronto legge il disco). Sul thread
+// UI: zipPathLike guarda solo il nome (zipSplit toccherebbe il disco), e una cartella chiamata "x.zip" resta fuori
+static bool cmpFolderOk(const std::wstring& path) {
+    return !path.empty() && !zipPathLike(path);
+}
+
+// Le due cartelle selezionate, nell'ordine della lista (la prima va a sinistra nel confronto, DESIGN §10), come
+// percorsi completi; false se la selezione non è di esattamente due cartelle da confrontare (cmpFolderOk), o la lista
+// è Questo PC o uno zip
+static bool selectedTwoFolders(std::wstring& first, std::wstring& second) {
+    if (!A.cur || A.cur->isDrives || A.cur->zipLen) return false;
+    std::vector<uint32_t> sel = selectedEntries();
+    if (sel.size() != 2) return false;
+    for (uint32_t ei : sel) if (!(A.cur->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    first = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
+    second = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[1]]));
+    return cmpFolderOk(first) && cmpFolderOk(second);
+}
+
 // Ciò che va tra i preferiti dalla selezione (singola): una cartella o un file, "" altrimenti. Non un
 // file dentro uno zip, che per aprirsi va estratto, né un'unità di Questo PC
 static std::wstring selectedFav(bool& file) {
@@ -115,6 +134,57 @@ static void menuOpenSideOff(int i, float gx) {
     if (m.y < rowY + A.sidebar.itemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
 }
 
+// Le voci di un gruppo della barra laterale (id = M_SIDEGRP_ITEM + indice in items, e in A.menu.groupItems)
+enum { M_SIDEGRP_ITEM = 6000 };
+
+// Il menu di un gruppo, dal suo glifo nella banda (barra chiusa): Preferiti, o Questo PC con le unità e
+// i percorsi di rete. Si apre a destra della banda, con il bordo alto all'altezza del glifo (DESIGN §7).
+// Le voci sono copie: alla scelta si ritrovano per percorso e tipo (sideFind), la barra può essere stata
+// riletta nel frattempo
+static void sideGroupMenuOpen(int group) {
+    double t0 = nowMs();
+    float x, y, w, h;
+    if (!chromeRect(CH_GROUP_FAV + group, x, y, w, h)) return; // barra aperta o glifo nascosto: niente menu
+    PopupMenu& m = A.menu;
+    m.items.clear();
+    m.labels.clear();
+    m.paths.clear();
+    m.groupItems.clear();
+    m.kind = MENU_SIDEGROUP;
+    m.target = group;
+    m.hot = -1;
+    // paths e groupItems restano allineati a items: un separatore o una nota hanno la loro voce vuota
+    auto sync = [&] { m.paths.resize(m.items.size()); m.groupItems.resize(m.items.size()); };
+    // Una voce: etichetta e icona della barra (cartella, file, unità; Questo PC quella della shell, perché
+    // MenuItem non ha glifi); il percorso dà l'icona della shell (appItemIcon)
+    auto add = [&](const SideItem& it) {
+        m.labels.push_back(it.label);
+        MenuItem mi{ m.labels.back().c_str(), L"", M_SIDEGRP_ITEM + (int)m.items.size(), true };
+        mi.icon = it.path.empty() || it.drive ? MI_DRIVE : it.file ? MI_FILE : MI_FOLDER;
+        mi.dim = sideHidden(it);
+        m.items.push_back(mi);
+        sync();
+        m.paths.back() = it.path.empty() ? std::wstring(kThisPc) : it.path;
+        m.groupItems.back() = it;
+    };
+    if (group == SIDEGRP_FAV) {
+        for (const SideItem& f : A.favs) add(f);
+        if (A.favs.empty()) { // come la nota della barra
+            m.labels.push_back(sideFavNote());
+            m.items.push_back(MenuItem{ m.labels.back().c_str(), L"", M_SIDEGRP_ITEM, false });
+            sync();
+        }
+    } else {
+        add(sidePc());
+        if (!A.drives.empty()) {
+            menuSep();
+            sync();
+            for (const SideItem& d : A.drives) add(d);
+        }
+    }
+    menuPlace(x + w + px(ui::GAP_XS), y, false, t0);
+}
+
 static void menuOpenTab(float cx, float cy, int i) {
     double t0 = nowMs();
     PopupMenu& m = A.menu;
@@ -126,6 +196,7 @@ static void menuOpenTab(float cx, float cy, int i) {
     menuSep();
     menuAdd(L"Dividi a destra", M_SPLIT_RIGHT); // il riquadro attivo, sulla stessa cartella (DESIGN §7)
     menuAdd(L"Dividi in basso", M_SPLIT_DOWN);
+    menuAdd(L"Confronta con…", M_CMP_WITH, cmpFolderOk(tabPath(i))); // la cartella della scheda a sinistra, "Vai a" per scegliere quella di destra (compare.cpp); spenta in Questo PC e negli archivi
     menuSep();
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);
     menuAdd(L"Chiudi le altre schede", M_TAB_OTHERS, A.tabs.size() > 1);
@@ -231,7 +302,12 @@ static uint32_t colShownNow() {
 static void menuOpenHeader(float cx, float cy) {
     double t0 = nowMs();
     uint32_t fixed = A.cur && A.cur->isDrives ? 1u << COL_TYPE : 0;
-    tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0);
+    // Nella finestra del confronto lo Stato non è una colonna dei riquadri (sta in mezzo, con i suoi menu): niente voce
+    tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0,
+                  A.cmpWin ? 1u << COL_STATE : 0);
+    if (!A.cmpWin) { // senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
+        for (MenuItem& it : UI.menu.items) if (it.id == M_COLUMN + COL_STATE) it.enabled = false;
+    }
 }
 
 // "Raggruppa per…": "Nessun gruppo" (M_GROUP + COL_NAME) e le colonne per cui si raggruppa
@@ -247,6 +323,7 @@ static void menuOpenGroup(float x, float y) {
 static void menuOpenFilter(int c, float x) {
     double t0 = nowMs();
     if (!A.cur || !colFilterable(c)) return;
+    if (cmpMenuFilter(c, x, t0)) return; // col confronto i valori si contano sulle righe unite
     FileRows rows(A.cur, A.colFilter.cols(c) | 1u << c);
     tableMenuFilter(kCols, A, A, rows, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0);
 }
@@ -277,7 +354,9 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(L"Apri", M_OPEN);
         if (file && !drives && !zip) menuAdd(L"Apri con…", M_OPENWITH);
         if (file && linkOf(A.cur, sel[0])) menuAdd(L"Apri percorso file", M_LINK_OPEN); // come Explorer
-        if (!selectedFolder().empty()) menuAdd(L"Apri in nuova scheda", M_NEWTAB);
+        if (!A.cmpWin && !selectedFolder().empty()) menuAdd(L"Apri in nuova scheda", M_NEWTAB); // la finestra del confronto non ha schede
+        if (std::wstring l, r; selectedTwoFolders(l, r)) menuAdd(L"Confronta", M_CMP_NEW); // due cartelle: la finestra del confronto (compare.cpp)
+        else if (!A.cmpWin && !drives && !zip && cmpFolderOk(selectedFolder())) menuAdd(L"Confronta con…", M_CMP_WITH_SEL); // una cartella: "Vai a" per scegliere l'altra (compare.cpp)
         bool favFile;
         std::wstring fav = selectedFav(favFile);
         if (!fav.empty()) menuAdd(favIndex(fav) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti", M_FAV_SEL);
@@ -288,6 +367,13 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         }
         menuAdd(L"Copia percorso", M_COPYPATH);
         menuSep();
+        if (!drives && cmpHere()) { // col confronto: la selezione nell'altro riquadro collegato (compare.cpp, DESIGN §10), in una sezione sua (scelta di Zyruel, 21/12/2026); dentro uno zip resta, spenta come Taglia
+            bool vertical = false;
+            bool right = cmpCopyRight(&vertical);
+            menuAdd(vertical ? (right ? L"Copia \x2193 nell'altro riquadro" : L"Copia \x2191 nell'altro riquadro")
+                             : (right ? L"Copia \x2192 nell'altro riquadro" : L"Copia \x2190 nell'altro riquadro"), right ? M_CMP_TO_RIGHT : M_CMP_TO_LEFT, !zip);
+            menuSep();
+        }
         // Le azioni che tolgono qualcosa vanno da sole, in fondo alle nostre e prima di Proprietà e
         // Altre opzioni…, così non si prendono per sbaglio al posto di quella accanto (DESIGN §7,
         // "Menu contestuale"; scelta di Zyruel). Dopo Proprietà viene solo il gruppo Nuova cartella /
@@ -410,7 +496,23 @@ static void colHidden(int col) {
     else if (refilter) rebuildView(true);
 }
 
+// I comandi che nella finestra del confronto non ci sono (DESIGN §10): niente schede, anteprima, barra laterale,
+// profili né riquadri da dividere o collegare. Il confronto è sempre acceso: è la finestra
+static bool cmpWinRefuses(int id) {
+    switch (id) {
+    case M_NEWTAB: case M_TAB_NEW: case M_TAB_NEXT: case M_TAB_PREV: case M_TAB_OTHERS:
+    case M_PREVIEW: case M_PREVIEW_RIGHT: case M_PREVIEW_BOTTOM: case M_PREVIEW_SWAP: case M_PANE_KEYS:
+    case M_SIDEBAR: case M_PROFILE_MENU:
+    case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_CMP_WITH: case M_CMP_WITH_SEL:
+        return true;
+    }
+    return false;
+}
+
 static void menuRun(int id, const CmdCtx& c) {
+    // Chiudere la scheda è chiudere il confronto: la finestra (Ctrl+W), come l'unica scheda di una finestra
+    if (A.cmpWin && id == M_TAB_CLOSE) { PostMessageW(A.hwnd, WM_CLOSE, 0, 0); return; }
+    if (A.cmpWin && cmpWinRefuses(id)) { notice(L"Questo comando non c'è nella finestra del confronto", true); return; }
     int kind = c.kind, target = c.target;
     bool bg = c.bg;
     POINT pt = c.pt;
@@ -418,6 +520,7 @@ static void menuRun(int id, const CmdCtx& c) {
     std::wstring sidePath = si ? si->path : L"";
     if (id >= M_COLUMN && id < M_COLUMN_END) { // menu delle colonne: mostra o nasconde, per tutte le cartelle
         int col = id - M_COLUMN;
+        if (col == COL_STATE) return; // non si sceglie: c'è col confronto acceso (colWanted); la voce è spenta (menuOpenHeader)
         uint32_t shown = colShownNow();
         A.colOn ^= 1u << col;
         if (!(A.colOn >> col & 1)) colHidden(col);
@@ -496,6 +599,10 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_PREVIEW:     previewToggle(); break;
     case M_SPLIT_RIGHT: paneSplit(false); break; // riquadri (panes.cpp)
     case M_SPLIT_DOWN:  paneSplit(true); break;
+    case M_CMP_WITH: case M_CMP_WITH_SEL: cmpWithCommand(id, target); break; // "Confronta con…": "Vai a" per la cartella da confrontare (compare.cpp)
+    case M_CMP_TO_RIGHT: cmpCopyCommand(true); break;  // Copia →, Copia ← sulle differenze (compare.cpp)
+    case M_CMP_TO_LEFT:  cmpCopyCommand(false); break;
+    case M_CMP_NEW:      cmpNewCommand(); break;  // "Confronta": due cartelle in una finestra sua (compare.cpp)
     case M_PANE_NEXT:   paneNext(1); break;
     case M_PANE_PREV:   paneNext(-1); break;
     case M_PREVIEW_RIGHT:  previewPlace(false); break;
@@ -560,6 +667,16 @@ static void appMenuExec(int i) {
         return;
     }
     int id = m.items[i].id;
+    if (m.kind == MENU_SIDEGROUP) { // una voce del gruppo: si apre come dalla barra aperta (clic semplice)
+        size_t k = (size_t)(id - M_SIDEGRP_ITEM);
+        bool known = k < m.groupItems.size();
+        SideItem it = known ? m.groupItems[k] : SideItem();
+        menuClose();
+        if (!known) return;
+        if (sideFind(it) < 0) { notice(kSideGone, false); return; }
+        sideOpen(it, false);
+        return;
+    }
     CmdCtx c;
     c.bg = m.background;
     c.pt = m.screenPt;
@@ -570,7 +687,7 @@ static void appMenuExec(int i) {
     if (c.kind == MENU_SIDE) c.target = sideFind(m.side);
     std::wstring itemPath = (c.kind == MENU_CRUMB && i < (int)m.paths.size()) ? m.paths[i] : L"";
     menuClose();
-    if (c.kind == MENU_SIDE && c.target < 0) { notice(L"La voce non è più nella barra laterale", false); return; }
+    if (c.kind == MENU_SIDE && c.target < 0) { notice(kSideGone, false); return; }
     if (c.kind == MENU_CRUMB) { if (!itemPath.empty()) navigate(itemPath, 1, L""); return; }
     if (c.kind == MENU_DROP) { g_dropChoice = id; return; } // lo esegue chi ha aperto il menu (drag.cpp)
     if (m.preview) { // dell'anteprima: nel suo PaneScope, se mostra ancora quella cartella
@@ -597,6 +714,7 @@ static void onContextMenu(POINT pt) {
         POINT c = pt;
         ScreenToClient(A.hwnd, &c);
         if (A.menu.open && menuInside(c.x, c.y)) return;
+        if (cmpColMenu(c.x, c.y)) return; // intestazione della colonna di mezzo del confronto: i gruppi
         // La fascia di un bordo (tra due riquadri, barra laterale, anteprima) si trascina: niente menu
         // (DESIGN §7, "Bordi"). Prima delle schede: quella del bordo orizzontale copre le prime righe
         // della fila di schede del riquadro sotto, come per il tasto sinistro

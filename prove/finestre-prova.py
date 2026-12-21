@@ -231,7 +231,29 @@ class Prova:
         u.SetWindowPos(h, 0, l + w * i, t, w - 8, min(b - t, 1000), 0x14)  # SWP_NOZORDER | SWP_NOACTIVATE
         time.sleep(0.3)
 
+    def _davanti_senza_tasti(self, h):
+        """Con il PC fermo da ore Windows non lascia attivare una finestra di un altro processo, e davanti resta
+        l'app di Claude (o un'altra): la finestra va davanti senza mandare tasti a nessuno (SetForegroundWindow
+        col thread di input di chi sta davanti). Solo se nessuno usa il PC (LIBERO_S)"""
+        fg = u.GetForegroundWindow()
+        if fg == h:
+            return
+        if libero_s() < LIBERO_S:
+            raise Ferma("davanti c'è un'altra finestra e il PC non è fermo da %d s: qualcuno lo usa" % LIBERO_S)
+        t_fg = u.GetWindowThreadProcessId(fg, None)
+        t_me = ctypes.windll.kernel32.GetCurrentThreadId()
+        u.AttachThreadInput(t_me, t_fg, True)
+        u.SetForegroundWindow(h)
+        u.BringWindowToTop(h)
+        u.AttachThreadInput(t_me, t_fg, False)
+        time.sleep(0.4)
+        if u.GetForegroundWindow() != h:
+            raise Ferma("la finestra non è venuta davanti")
+
     def davanti(self, h):
+        # Davanti non c'è una finestra della prova: niente tasti (l'Alt aprirebbe la barra dei menu a un'app di Zyruel)
+        if not self._della_prova(u.GetForegroundWindow()):
+            return self._davanti_senza_tasti(h)
         # Alt premuto e rilasciato: Windows lascia passare SetForegroundWindow da un altro processo.
         # Prima il controllo: con un'app di Zyruel davanti, l'Alt le aprirebbe la barra dei menu
         self._nostra_davanti()
@@ -508,10 +530,16 @@ class Prova:
                 subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)  # senza finestre non c'è WM_CLOSE da mandare
             self.esplora_proc = set()
 
-    def rotella(self, h, scatti):
-        """WM_MOUSEWHEEL al centro della finestra, come rotella.py: niente mouse vero"""
-        r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
-        x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+    def rotella(self, h, scatti, fx=None, fy=None):
+        """WM_MOUSEWHEEL al centro della finestra, come rotella.py: niente mouse vero. Con fx, fy (frazioni dell'area
+        interna: per esempio 0.25 e 0.5 nel riquadro sinistro di una finestra a due riquadri) nel punto scelto"""
+        if fx is not None and fy is not None:
+            r = W.RECT(); u.GetClientRect(h, ctypes.byref(r))
+            o = W.POINT(0, 0); u.ClientToScreen(h, ctypes.byref(o))
+            x, y = o.x + int(r.right * fx), o.y + int(r.bottom * fy)
+        else:
+            r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+            x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
         u.PostMessageW(h, WM_MOUSEWHEEL, (ctypes.c_uint16(scatti * 120).value << 16), (y << 16) | (x & 0xFFFF))
 
     def risponde(self, h):
@@ -1015,7 +1043,7 @@ def server_aggiornamenti(lenti, attesa):
             if n in lenti:
                 time.sleep(attesa)
             c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]")
-            c.shutdown(socket.SHUT_WR)  # chiusura pulita contro il reset (WinHTTP 12030), come aggiornamenti-prova.py
+            c.shutdown(socket.SHUT_WR)  # chiusura pulita contro il reset; il corpo è di 2 byte, dove il 12030 quasi non viene (con un corpo grande sì: prove\aggiornamenti-prova.py chiude con SO_LINGER)
             c.settimeout(5)
             while c.recv(4096):
                 pass

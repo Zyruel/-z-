@@ -429,6 +429,11 @@ static void requestRefresh() {
     if (A.refreshInFlight) { A.refreshAgain = true; return; }
     A.refreshStart = A.changeAt > 0 ? A.changeAt : nowMs();
     A.changeAt = 0;
+    if (A.cur->missing) { // la cartella non c'era: se compare si apre come una navigazione (una rilettura sparita risalirebbe: folderGone), se no resta "manca"
+        PairFollow keep;
+        navigate(A.cur->path, 0, L"");
+        return;
+    }
     navigate(A.cur->path, 0, L"", true);
 }
 
@@ -443,7 +448,8 @@ static void refreshNow() {
     if (g_inPane) { previewWatch(A.cur, true); previewRefresh(); return; } // F5 o "Aggiorna" nell'anteprima
     previewWatchRetry(0);
     if (!A.cur) return;
-    if (!A.watching) startWatch(A.cur->path);
+    if (A.cur->missing) stopWatch(); // se la cartella compare, onListing la osserva
+    else if (!A.watching) startWatch(A.cur->path);
     A.changeAt = nowMs();
     requestRefresh();
 }
@@ -462,7 +468,7 @@ static void watchTimerStop() {
 static void watchRetry(DWORD units) {
     if (!A.cur || A.loading || A.watching) return;
     // "Questo PC" e uno zip non si osservano apposta (startWatch): rileggerli a ogni attivazione è inutile
-    if (A.cur->path.empty() || A.cur->zipLen) return;
+    if (A.cur->path.empty() || A.cur->zipLen || A.cur->missing) return; // (manca: nessun osservatore da far ripartire)
     if (units && !(units & driveBit(A.cur->path))) return;
     startWatch(A.cur->path);
     A.changeAt = nowMs();
@@ -497,6 +503,8 @@ static void folderGone(std::wstring p) {
         p.resize(A.cur->zipLen); // dentro uno zip sparito o illeggibile: si va dove stava l'archivio
     while (p.size() > 3 && p.back() == L'\\') p.pop_back();
     size_t k = p.find_last_of(L'\\');
+    g_navFromDisk = true; // per la finestra del confronto (navigate): si risale anche oltre la cartella di partenza
+    struct Reset { ~Reset() { g_navFromDisk = false; } } reset;
     if (uncShareRoot(p)) {
         navigate(L"", 0, L""); // condivisione sparita: sopra c'è solo \\server, che non si elenca
     } else if (k != std::wstring::npos && k >= 2) {
@@ -542,6 +550,12 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
         return;
     }
     if (gone) { folderGone(A.cur->path); return; }
+    // Nella finestra del confronto una cartella di partenza spostata o rinominata da fuori toglie il senso del confronto:
+    // si chiude (DESIGN §7). La rilettura seguita non passa da pairNavigated (è una ricarica, non una navigazione)
+    if (A.cmpWin && !cmpWinStays(n)) {
+        cmpWinFolderGone();
+        return;
+    }
     // Tornata al nome che la lista mostra. Basta solo se nessuna rilettura è in corso: quella di uno
     // spostamento di prima (A → A0 e subito A0 → A) leggerebbe A0, che non c'è più (folderGone)
     if (n == A.cur->path && !A.refreshInFlight) return;

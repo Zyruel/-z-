@@ -160,8 +160,11 @@ codice di `core/` è una segnalazione (D-012). Le macro di `id.h` (`ZF_VERSION`,
     `PostMessage` con un puntatore nel `lParam`, un dato senza la sua riga `ZF_WORK` accanto alla
     struttura, un contatore `++` per "l'ultima richiesta" al posto di `workGen`. Restano fuori, ed è
     giusto così: i thread che vivono quanto qualcosa (osservatori di `watch.cpp`, `smThread`,
-    `filedlg.cpp`, `winThread`, `saveThread`, `logThread`), l'avvio della GPU (`hwThread`,
-    `gpuRecoverThread`, `d3dPreload`), le code del processo (`dsThread`, `iconThread`,
+    `filedlg.cpp`, `winThread`, `saveThread`, `logThread`, `trayThread`: quanto l'icona nell'area
+    di notifica, `core/tray.cpp`, non consegna niente alla finestra), l'avvio della GPU (`hwThread`,
+    `gpuRecoverThread`, `d3dPreload`), `CmpGroup` (`comparefs.cpp`: thread di lettura che vivono quanto
+    il lavoro del confronto, `cmpDeepRun`, e si annullano con lui; non consegnano niente alla finestra), `cmpVerdictTrashRun`
+    (`comparefs.cpp`: thread di sola liberazione dei nodi di `g_cmpV`, non consegna niente), le code del processo (`dsThread`, `iconThread`,
     `linksThread`, `thThread`: consegnano con `workPostOnce`, smettono con `workGone`), `profPost`
     (`profiles.cpp`: la stessa consegna col lock delle finestre), `updFinish` (`core/update.cpp`:
     `PostMessageW` col lock dell'aggiornamento; se non consegna, `updOrphan`, che è anche il
@@ -294,7 +297,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `linkRead`/`linkOf`/`linkReveal`, `netPlacesRead`, `parentOf`, `notice`, `shellOpenStart`, `drawSpinner`, `drawFold`/`drawFoldArrow`/`drawFoldName` (il titolo che apre e chiude: la freccia ˅/› non si disegna a mano), `drawUiIconMenu`/`uiIconMenuW` (un pulsante che apre solo un menu: la ˅ sull'angolo dell'icona, non accanto),
   `drawBarBand`/`drawBarCount`/`drawBarView`/`drawBarFilter` (barre in fondo, lista e anteprima),
   `drawListItems`/`layoutItems` con `ListPane` e `PaneScope` (lista e anteprima di una cartella),
-  `remapByName`, le colonne e i gruppi (`columns.cpp`: `FileRows`, `colBucket`; la tabella del motore, `core/table.h`: `TableFilter`, `tableFilterInto`, `tableValues`, `tableGroupsBuild`; le colonne, `core/table-cols.cpp`: `tableColsPlace`, `tableColSetWidth`, `tableDragStart`/`Move`/`End`, `tableColFit`, `tableHeadDraw`, `tableMenuCols`/`tableMenuGroups`/`tableMenuFilter`; le righe, `core/table-rows.cpp`: `TableLines` con `lines()`, `TableFilterBar`, `tableSel*`/`tableSelEach`, `tableEnsureVisible`/`tableScrollToItem`, `tableLineStep`/`tablePageStep`, `tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`),
+  `remapByName`, le colonne e i gruppi (`columns.cpp`: `FileRows`, `colBucket`; la tabella del motore, `core/table.h`: `TableFilter`, `tableFilterInto`, `tableValues`, `tableGroupsBuild`; le colonne, `core/table-cols.cpp`: `tableColsPlace`, `tableColSetWidth`, `tableDragStart`/`Move`/`End`, `tableColFit`, `tableHeadDraw`, `tableMenuCols`/`tableMenuGroups`/`tableMenuFilter`; le righe, `core/table-rows.cpp`: `TableLines` con `lines()`, `TableFilterBar`, `tableSel*`/`tableSelEach`, `tableEnsureVisible`/`tableScrollToItem`, `tableLineStep`/`tablePageStep`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong` con `TableState::slot` (la mappa dei posti), `tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`),
   `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`layoutParse`/`tabsRestore`/`panesRestore`, `panePrevText`/`panePrevApply`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
   `restartLaunch`, la cornice (`core/chrome.cpp`, i pulsanti di [z]f in `chrome.cpp`). Anche due funzioni nostre quasi uguali in moduli
   diversi.
@@ -361,6 +364,9 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture (`firstWait`,
   `core/avvio.cpp`).
+- L'attesa di `trayStop` (al massimo `ui::TRAY_WAIT_MS`, che la shell tolga l'icona: a fine processo, non
+  durante l'uso) e quella di `trayQuit` (che la finestra dell'icona sparisca e il suo mutex si liberi, al
+  massimo `ui::TRAY_WAIT_MS`: solo da un thread, come il launcher di un'app), `core/tray.cpp`.
 - I debiti tecnici noti di CLAUDE.md (l'attesa vsync lunga, i ritocchi da 1 px): non si
   segnalano come nuovi, solo se il codice li peggiora.
 

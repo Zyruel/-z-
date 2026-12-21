@@ -16,15 +16,42 @@ static void appFrameBegin(double dt) {
     // lo scorrimento non lascia un vuoto in fondo. Qui, dopo il layout e prima dell'hover, perché i punti
     // che cambiano il contenuto sono tanti e l'hover deve seguire le voci già spostate
     if (A.sidebar.visible) sidebarScrollClamp(sideContentH());
+    // La barra si è aperta (un profilo applicato a questa finestra, profilePreview) con il menu di un
+    // gruppo aperto: i glifi della banda non ci sono più, il menu resterebbe senza il suo
+    if (A.sidebar.visible && A.menu.open && A.menu.kind == MENU_SIDEGROUP) menuClose();
     previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
     hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
 }
 
 // --- i richiami del disegno del motore (core/draw.cpp) -----------------------------------------
-// Le icone di una voce di un pannello (menu, "Vai a"): cartella, unità o file (MI_FILE, un file che c'è),
-// la stessa icona della lista
+static DWORD sideOff(const SideItem& it); // sidebar.cpp (viene dopo)
+static int sideFind(const SideItem& it);
+static const SideItem* sideItem(int i);
+// Il preferito-file di una voce del menu di un gruppo, ritrovato dal suo percorso (iconPath è &paths[i], e
+// groupItems ha lo stesso indice): ne servono gli attributi e se la sua rete risponde, come nella barra.
+// nullptr se la voce non è di quel menu
+static const SideItem* groupItemOf(const std::wstring* iconPath) {
+    const PopupMenu& m = A.menu;
+    if (!m.open || m.kind != MENU_SIDEGROUP || !iconPath || m.paths.empty() || iconPath < m.paths.data() ||
+        iconPath >= m.paths.data() + m.paths.size()) return nullptr;
+    size_t i = (size_t)(iconPath - m.paths.data());
+    if (i >= m.groupItems.size()) return nullptr;
+    // La voce viva della barra, se c'è ancora: gli attributi arrivano dai thread della barra dopo
+    // l'apertura del menu, e la copia presa allora li avrebbe a 0 per tutta la vita del menu
+    if (int k = sideFind(m.groupItems[i]); k >= 0)
+        if (const SideItem* live = sideItem(k)) return live;
+    return &m.groupItems[i];
+}
+
+// Le icone di una voce di un pannello (menu, "Vai a"): cartella, unità (o Questo PC, con kThisPc come
+// percorso) o file (MI_FILE, un file che c'è), la stessa icona della lista. Un preferito-file del menu di
+// un gruppo segue le regole della barra (iconForFile: attributi non ancora letti, file solo online, rete
+// spenta: niente lettura della shell, che aspetterebbe 20–45 s)
 static void appItemIcon(int icon, const std::wstring* iconPath, bool dim, float x, float y, float ih, float k) {
-    const IconEntry* ie = icon == MI_FILE && iconPath ? iconForFile(*iconPath, FILE_ATTRIBUTE_NORMAL, false)
+    const SideItem* gi = icon == MI_FILE ? groupItemOf(iconPath) : nullptr;
+    const IconEntry* ie = icon == MI_FILE && iconPath ? (gi ? iconForFile(*iconPath, gi->attr, sideOff(*gi) != 0)
+                                                           : iconForFile(*iconPath, FILE_ATTRIBUTE_NORMAL, false))
+                        : icon == MI_DRIVE && iconPath && *iconPath == kThisPc ? iconForKey(L"<questo-pc>", kThisPc, 0, false, false)
                         : icon == MI_DRIVE && iconPath ? iconForKey(*iconPath, *iconPath, 0, false, false, slowPath(*iconPath))
                                                 : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
     if (ie) drawIcon(x, y + floorf((ih - I.size) * 0.5f), *ie, fadeA(dim ? C_ICON_HIDDEN : C_ICON, k));
@@ -93,8 +120,16 @@ static int viewDirs() {
     return c.dirs;
 }
 
-// Fondo di una voce (finestra): selezione e hover, del motore (core/table-rows.cpp)
-static void drawItemBg(int vi, float x, float y, float w, float h) { tableItemBgDraw(A, lines(), vi, x, y, w, h); }
+// Fondo di una voce (finestra): selezione e hover, del motore (core/table-rows.cpp). Col confronto acceso,
+// in Dettagli, la riga di una voce diversa o solo qui ha sotto la sua tinta (DESIGN §10): trasparente, così
+// la selezione e il passaggio del mouse ci stanno sopra
+static void drawItemBg(int vi, float x, float y, float w, float h) {
+    if (A.zoom == ZOOM_DETAILS && A.cur && vi >= 0 && vi < (int)A.view.size() && cmpHere()) {
+        uint8_t st = cmpOf(A.cur, A.view[vi]);
+        if (st == CMP_DIFF || st == CMP_DIRDIFF || st == CMP_ONLY) rrect(x, y, w, h, px(ui::R_S), st == CMP_ONLY ? C_CMP_ONLY : C_CMP_DIFF);
+    }
+    tableItemBgDraw(A, lines(), vi, x, y, w, h);
+}
 
 // Icona di una voce in Dettagli ed Elenco, in (x, y): finché non arriva il segnaposto (cartella o
 // foglio), poi l'icona vera che lo sostituisce con una dissolvenza incrociata
@@ -121,7 +156,8 @@ static void drawRowIcon(const Entry& e, float x, float y, double now) {
 // (A.groupHover) solo nel riquadro attivo. In Elenco la riga in alto finisce come il nome in una
 // colonna (listParts)
 static void drawGroupHeads(float s0, float ox, float oy) {
-    tableGroupHeadsDraw(A, lines(), s0, ox, oy, g_paneOther ? -1 : A.groupHover, [](const Group& g) { return colValueLabel(A.groupCol, g.v); });
+    const int gc = A.groupCol; // una volta per frame, non per intestazione
+    tableGroupHeadsDraw(A, lines(), s0, ox, oy, g_paneOther ? -1 : A.groupHover, [gc](const Group& g) { return colValueLabel(gc, g.v); });
 }
 
 // Voci della lista di App (virtualizzate: solo quelle visibili), cursore, rettangolo e barra di
@@ -201,6 +237,8 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             }
         }
     } else {
+        // Col confronto le righe senza voce (la mappa dei posti) sono vuote e neutre, senza scritta: lo stato sta nella
+        // colonna di mezzo (DESIGN §7, "Righe allineate": nessuna tinta, né selezione né hover: il mouse non le trova, itemAt)
         for (int i = first; i < last; i++) {
             float y = A.listTop + itemRect(i).y - oy;
             const Entry& e = A.cur->e[A.view[i]];
@@ -266,7 +304,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
     // Barra di scorrimento: verticale a destra, in Elenco orizzontale in fondo alla lista
     tableScrollBarDraw(A, lines());
     if (A.view.empty() && A.groups.empty()) { // con i gruppi tutti chiusi restano le intestazioni
-        const wchar_t* msg = !filtering() ? L"Cartella vuota" : L"Nessun risultato per il filtro";
+        const wchar_t* msg = A.cur && A.cur->missing ? kCmpMissText : !filtering() ? L"Cartella vuota" : L"Nessun risultato per il filtro";
         drawText(iconX, A.listTop + A.rowH * 0.5f, msg, (int)wcslen(msg), C_DIM);
     }
 }
@@ -284,6 +322,9 @@ static void paneDraw(double dt, double now) {
     // Quello che è della finestra (un mouse, un menu, i bordi trascinati, gli avvisi) si vede solo nel
     // riquadro attivo: negli altri niente hover, menu aperti né cursore (DESIGN §7, "Riquadro attivo")
     bool act = !g_paneOther;
+#ifdef ZF_DEV
+    cmpFrameCheck();
+#endif
     float textOff = floorf((A.rowH - F.lineH) * 0.5f);
     // --- voci (virtualizzate: solo quelle visibili) ---
     drawListItems(dt, now, false, act && !previewHasKeys());
@@ -313,7 +354,7 @@ static void paneDraw(double dt, double now) {
         }
         A.sortX[A.sortN] = x;
     } else { // titoli, freccia, imbuto del filtro e bordo sotto il mouse: il motore (i bordi dei pannelli non sono qui)
-        tableHeadDraw(kCols, A, A, A, colHead(), A.padX, act, colFltMenu(), dt);
+        tableHeadDraw(kCols, A, A, A, colHead(), A.padX, act, colFltMenu(), dt); // col confronto ordine e filtri sono uguali nei due riquadri (cmpMirror)
     }
 
     drawPreview(dt);
@@ -326,7 +367,7 @@ static void paneDraw(double dt, double now) {
     rect(rx0, A.pathY + A.topH - 1, rw, 1, C_LINE);
     {
         float bx = rx0 + px(ui::GAP_S) + A.navW * 3 + px(ui::GAP_M); // a sinistra ← → ↑
-        float bw = A.rowX1 - px(ui::GAP_S) - A.navW * 2 - A.navMenuW - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨
+        float bw = A.rowX1 - px(ui::GAP_S) - (A.cmpWin ? 0.0f : A.navW * 2 + A.navMenuW) - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨ (nel confronto niente)
         float by = A.pathY + floorf((A.topH - A.rowH) * 0.5f), bh = A.rowH;
         float ty = by + textOff;
         drawCrumbs(bx, bx + bw, by, bh, ty, dt);
@@ -360,7 +401,10 @@ static void paneDraw(double dt, double now) {
         // "caricamento…", che si fermano prima della parte destra. Si calcola prima la parte destra:
         // con la lista stretta il filtro si accorcia per lasciarle posto.
         float rightX = bx1 - A.padX + px(ui::GAP_S); // il fondo del controllo della vista sporge di GAP_S
-        {
+        if (cmpHere()) {
+            A.viewX = rightX; A.viewW = 0; // col confronto la vista è fissa (Dettagli): niente selettore, e viewCtlAt non lo trova
+            A.viewHover = false;
+        } else {
             // Vista: si clicca (menu delle viste) e ci si gira la rotellina (zoom). Sotto il mouse, e col
             // suo menu aperto, ha il fondo dei pulsanti della barra del percorso. Largo come nella
             // banda dell'anteprima (barViewW)
@@ -377,6 +421,9 @@ static void paneDraw(double dt, double now) {
             int dirs = viewDirs();
             rightX = drawBarCounts(rightX, sy0, dirs, (int)A.view.size() - dirs, false);
         }
+        // Finestra del confronto, riquadro di destra: «Per contenuto». Il filtro ha la precedenza: nel riquadro stretto
+        // cade prima l'etichetta, poi la pillola
+        rightX = drawBarCmpSwitch(rightX, A.fltX + (A.statusH - px(ui::GAP_XS) * 2) * ui::FILTER_MIN + px(ui::GAP_L), sy0, dt);
         drawBarFilter(rightX, sy0, dt, false);
         float leftX = fx + A.fltW + px(ui::GAP_L);
         if (A.cur) {
@@ -402,6 +449,7 @@ static void paneDraw(double dt, double now) {
 // F12 si apre o si chiude (statsToggle): i peggiori di [z]f ripartono da zero, come quelli del motore
 static void appStatsReset() {
     A.prevPaneMax = A.dropUiMax = A.mqMax = A.crumbMax = 0;
+    A.pair.cmpColMax = 0;
     A.th.texMax = A.th.syncMax = A.th.cellsMax = 0;
 }
 
@@ -424,6 +472,19 @@ static void appStatsRows(StatsRows& s, int part) {
         if (I.firstAt > 0) s.row(L"prima icona", L"a %.1f ms%s", I.firstAt, L"");
         return;
     }
+    if (A.pair.compare) { // il confronto di due riquadri collegati (compare.cpp)
+        if (A.pair.cmpN) s.rowf(L"confronto", L"%.2f ms (thread) · copia %.2f ms · %u voci", A.pair.cmpMs, A.pair.cmpSnapMs, (unsigned)A.pair.cmpN);
+        else s.rowf(L"confronto", L"in attesa delle due cartelle");
+        if (A.pair.cmpViewMs > 0) s.rowf(L"vista allineata", L"%.2f ms · %u righe unite", A.pair.cmpViewMs, (unsigned)A.pair.cmpRows.size());
+        if (A.pair.cmpCarryMs > 0) s.rowf(L"rilettura", L"%.2f ms · stato di prima portato", A.pair.cmpCarryMs);
+        if (A.cmpWin && A.pair.cmpColMax > 0) s.rowf(L"colonna di mezzo", L"%.2f ms · peggiore %.2f ms", A.pair.cmpColMs, A.pair.cmpColMax);
+        if (A.pair.cmpDeepMs > 0 || A.pair.cmpBusy) { // il lavoro lungo (thread): contenuto dei file e cartelle con differenze
+            s.rowf(L"contenuto e cartelle", L"%.0f ms (thread) · %u file · %u cartelle · %u in calcolo", A.pair.cmpDeepMs,
+                   (unsigned)A.pair.cmpDeepFiles, (unsigned)A.pair.cmpDeepDirs, (unsigned)A.pair.cmpBusy);
+            s.rowf(L"visita", L"%llu voci · %.1f MB letti · preparazione %.2f ms (UI)", (unsigned long long)A.pair.cmpDeepEntries,
+                   (double)A.pair.cmpDeepBytes / 1048576.0, A.pair.cmpDeepPrepMs);
+        }
+    }
     if (A.cur && A.cur->path.empty()) s.rowf(L"aggiornamento automatico", L"—");
     else s.rowf(L"aggiornamento automatico", L"%s · %d notifiche · %d ricariche", A.watching ? L"attivo" : L"non attivo",
                 A.notifyCount, A.refreshCount);
@@ -436,6 +497,9 @@ static void appStatsRows(StatsRows& s, int part) {
     if (A.dropMs > 0) s.row(L"trascinamento: rilascio e operazione (thread)", L"%.1f ms%s", A.dropMs, L"");
     if (A.dropUiMax > 0) s.row(L"trascinamento: chiamata più lenta (UI)", L"%.2f ms%s", A.dropUiMax, L"");
     if (A.fileOpMs > 0) s.row(L"copia, spostamento, Cestino (thread)", L"%.1f ms%s", A.fileOpMs, L"");
+    if (A.cmpWin && A.syncMs[1] > 0) // Copia → e ←: le fasi (la sostituzione di una «diversa» è a tre tempi)
+        s.rowf(L"Copia → ←: le fasi (thread)", L"disco %.1f · copia %.1f · Cestino %.1f · rinomina %.1f ms · %d sost.",
+               A.syncMs[0], A.syncMs[1], A.syncMs[2], A.syncMs[3], A.syncReplaced);
     if (A.copyNamesN > 0) {
         wchar_t ex[32];
         _snwprintf(ex, 31, A.copyNamesN == 1 ? L" (%d nome)" : L" (%d nomi)", A.copyNamesN); ex[31] = 0;
@@ -566,6 +630,7 @@ static void appDrawWindow(double dt, double now) {
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
     sidebarFootDraw(dt, updBadge()); // dopo le voci: ⚙ in fondo alla barra le copre; chiusa, la banda (pallino: versione nuova pronta)
+    cmpColDraw(dt); // la colonna di mezzo della finestra del confronto (al posto del bordo tra i due riquadri, che panesDrawEdges salta)
     panesDrawEdges();
     drawChromeTitle(dt); // ▯, profili e pulsanti di sistema: della finestra
 

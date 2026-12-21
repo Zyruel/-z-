@@ -15,6 +15,30 @@ constexpr float PROFILE_MENU_W = 220;   // tendina dei profili, larghezza minima
 constexpr float PANE_MIN_W = 340, PANE_MIN_H = 240;
 constexpr float DATE_W = 150, SIZE_W = 100;     // colonne: larghezze predefinite (impostazioni.txt le cambia); DATE_W anche Data creazione
 constexpr float TYPE_W = 110, ATTR_W = 80;      // colonne Tipo (ci sta "Percorso di rete" di Questo PC) e Attributi
+constexpr float STATE_W = 120;     // colonna Stato del confronto tra cartelle (ci sta "con differenze", il testo più lungo)
+// La colonna di mezzo della finestra del confronto (DESIGN §10): sta al posto del bordo tra i due riquadri, larga
+// quanto serve a un glifo (≠ ◂ ▸ ⋯ ?) e, nell'intestazione senza titolo, alla freccia dell'ordine e all'imbuto del
+// filtro. Scelta sulle foto a 100%, 175% e 200%
+constexpr float CMP_COL_W = 44;
+// Due date di modifica che differiscono di meno non sono una differenza: FAT le arrotonda a 2 s (confronto
+// tra cartelle, intervalli da 100 ns come i FILETIME)
+constexpr uint64_t CMP_MTIME_TOL = 2ull * 10000000ull;
+// Il confronto per contenuto e le cartelle con differenze (comparefs.cpp, DESIGN §10: le scelte sono lì, qui si
+// cambiano). Un blocco di lettura per file, per lato: i file di un confronto si leggono a blocchi e si
+// fermano al primo diverso. I tetti di una visita ricorsiva (una cartella con differenze): oltre uno dei due la
+// riga dice "non verificata", senza dire uguale
+constexpr size_t   CMP_READ_BLOCK = 1u << 20;              // byte letti per volta da ognuno dei due file
+constexpr size_t   CMP_DEEP_GROUP_N = 128;                   // file letti per volta dal thread del contenuto: uno stop costa al più un gruppo
+constexpr size_t   CMP_READ_THREADS_MAX = 16;                // il più che la misura può provare (WaitForMultipleObjects ne vuole al massimo 64)
+constexpr DWORD    CMP_WAIT_MS = 100;                      // l'attesa dei thread di lettura guarda stop() ogni tanto (cmpParallel)
+constexpr size_t   CMP_READ_THREADS = 8;                  // file letti insieme (a coppie) durante il confronto per contenuto
+constexpr uint64_t CMP_DIR_MAX_ENTRIES = 200000;           // voci (file e cartelle) viste, di tutti e due i lati, per una cartella
+constexpr uint64_t CMP_DIR_MAX_READ = 8ull << 30;          // byte di contenuto letti (per lato) per una cartella; un file della lista non ha tetto
+constexpr uint64_t CMP_VERDICT_MAX = 200000;               // coppie di file ricordate (esito del confronto per contenuto, finché data e dimensione non cambiano)
+constexpr size_t   CMP_VERDICT_TRASH_N = 4096;             // esiti ricordati: oltre tanti, svuotando i nodi si liberano su un thread (cmpVerdictsClear), sotto qui sul thread dell'interfaccia
+constexpr size_t   CMP_PAIR_SCAN = 16;                    // cmpMerge: un gruppo di nomi con la stessa chiave si abbina a scansione fino a tanti confronti (lati per lati) o se un lato ha al più 2 voci, oltre ordinando per nome minuscolo
+constexpr double   CMP_DEEP_BATCH_MS = 100;                // il thread consegna gli esiti a lotti, al massimo uno ogni tanto (un rifacimento della vista ognuno)
+constexpr size_t   CMP_DEEP_BATCH_N = 512;                 // …o appena sono tanti
 constexpr float LINK_W = 300;      // colonna Destinazione (cartelle con collegamenti): larghezza predefinita
 constexpr float LINK_MAX = 0.5f;   // colonna Destinazione: al massimo questa frazione dello spazio tra l'inizio della lista e la colonna dopo (mai più larga di Nome)
 constexpr float COL_NAME_MIN = 160; // spazio minimo della colonna Nome, dall'inizio della lista
@@ -83,6 +107,7 @@ constexpr int SIDE_RELOAD = 5000;  // tornando a [z]f, unità e preferiti si ril
 constexpr int SESSION_SAVE_DELAY = 1000; // schede.txt dopo un cambio di schede o di posto: una scrittura per una serie di cambi (sessionTouch)
 constexpr int SESSION_END_GRACE = 5000;    // dopo un WM_ENDSESSION: un salvataggio più tardi vuol dire che il processo è rimasto vivo (sessionOnTimer)
 constexpr int SESSION_REOPEN_GRACE = 10000; // finestre riaperte dopo un crash: per questo tempo un altro crash non le riapre (sessionStartLines)
+constexpr int CRASH_WAIT_MS = 2000;     // un secondo crash mentre il primo scrive il registro (crashFilter): attesa massima, poi il sistema fa il suo
 constexpr int PROFILE_LOCK_WAIT = 1000; // profili.txt: attesa massima del mutex delle altre finestre (rilettura e rinomina), poi si scrive lo stesso
 constexpr int PROFILE_RETRY = 5000;     // profili.txt non scritto (non si apre, antivirus): il tentativo dopo…
 constexpr int PROFILE_RETRY_MAX = 12;   // …e quanti di fila (un minuto), poi un avviso e il tentativo all'uscita

@@ -1204,7 +1204,7 @@ static void viewApply(int zoom, int group) {
     int fv = firstVisibleItem();
     uint32_t top = fv < (int)A.view.size() ? A.view[fv] : UINT32_MAX;
     bool regroup = group != A.groupCol;
-    A.zoom = zoom;
+    A.zoom = cmpHere() ? ZOOM_DETAILS : zoom; // col confronto la vista è fissa in Dettagli
     if (regroup) {
         A.groupCol = group;
         A.groupClosed.clear();
@@ -1248,8 +1248,10 @@ static void viewRemember() {
     if (!A.cur) return;
     std::wstring k = pathKey(A.cur->path);
     int g = grouped() ? A.groupCol : -1; // una colonna che qui non raggruppa non si scrive
-    if (A.zoom == ZOOM_DETAILS && g < 0) A.viewFolders.erase(k);
-    else A.viewFolders[k] = { ++A.viewUse, A.zoom, g };
+    // Col confronto A.zoom è Dettagli per forza: la vista scelta per la cartella resta quella di viste.txt
+    int zoom = cmpHere() ? viewZoomOf(A.cur->path, nullptr) : A.zoom;
+    if (zoom == ZOOM_DETAILS && g < 0) A.viewFolders.erase(k);
+    else A.viewFolders[k] = { ++A.viewUse, zoom, g };
     viewsSave();
 }
 
@@ -1257,6 +1259,11 @@ static void viewRemember() {
 // Ctrl+rotellina). Si ricorda per cartella
 static void viewZoom(int zoom) {
     if (g_inPane) { previewZoom(zoom); return; } // la lista dell'anteprima ha la sua vista (menu, scorciatoie)
+    if (cmpHere()) { // la vista è fissa in Dettagli: lo dice, e non cambia niente (nemmeno viste.txt)
+        if (zoom != ZOOM_DETAILS) // chiedere Dettagli, che c'è già, non ha niente da spiegare
+            notice(L"Nella finestra del confronto la vista è Dettagli", true);
+        return;
+    }
     zoom = std::max((int)ZOOM_DETAILS, std::min((int)ZOOM_MAX, zoom));
     if (zoom == A.zoom) return;
     viewApply(zoom, A.groupCol);

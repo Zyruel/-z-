@@ -64,6 +64,13 @@ if [ "$1" = "--prova" ]; then
 0|git commit -q -F - <<'EOF'\nMai --no-verify ne' push su main\nEOF
 0|grep -n \"taskkill /IM\" CLAUDE.md
 0|cmd //c '.\\build.bat z-f dev'
+2|cmd //c 'start \"\" /wait build\\z-f-dev.exe'
+2|cmd /c start \"\" build\\z-f-dev.exe
+2|cd build && cmd.exe //c \"start \\\"\\\" x.exe\"
+0|cmd //c 'prove\\avvio.bat 1'
+0|cmd //c start /wait build\\x.exe
+0|powershell -Command Start-Process -Wait build\\z-f-dev.exe
+0|grep -n 'start \"\"' CLAUDE.md
 2|cd app/z-f && python - <<'EOF'\np='tooltip.cpp'\ns=open(p,encoding='utf-8').read()\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF
 2|python3 -c \"open('core/nuovo','w').write('x')\"
 2|python3 -c \"open('app\\\\z-f\\\\nuovo', mode='a').write('x')\"
@@ -74,6 +81,12 @@ if [ "$1" = "--prova" ]; then
 0|python - <<'EOF'\nimport json\nopen('dati.json','w').write('{}')\nEOF
 0|python -I prove/rotella.py 1234 2
 0|python -I -X utf8 prove/formattata-prova.py
+2|sed -i 's/a/b/' docs/prompt/README.md
+2|cd docs && sed -E -i \"s/a/b/\" prompt/120-x.md
+2|sed --in-place 's/a/b/' NOVITA.md
+0|sed -n 10,20p docs/prompt/README.md
+0|sed -i 's/a/b/' build/x.txt
+0|grep -n x a.md | sed 's/a/b/'
 CASI
     # Controllo dello schermo: JSON intero (atteso|strumento|input)
     while IFS='|' read -r atteso t i; do
@@ -142,6 +155,15 @@ chk "${A}get-process${N}z-f[^;]*[|][^;]*(stop-process|[.]kill|closemainwindow)" 
 chk "${A}(pkill|killall)${N}z-f" "$m"
 chk "${A}wmic${N}z-f${N}(terminate|delete)" "$m"
 
+# "cmd … start "" programma": le virgolette vuote del titolo si perdono (Git Bash e PowerShell 5.1 le
+# rovinano), cmd prende \\ o il primo argomento per il programma e la shell mostra a Zyruel, sul suo
+# schermo, «Impossibile trovare '\\'». Successo più volte (/prova: «successo più volte, l'ultima nel
+# 099», e il 18/12/2026) nonostante la nota scritta nella skill: ora lo ferma l'hook. Si lancia con
+# prove\avvio.bat o prove\dev.bat, o con Start-Process da PowerShell.
+E='[\\]*"[\\]*"'                      # due virgolette di fila, con gli escape del JSON (anche annidati)
+chk "${A}cmd([.]exe)?${N}${S}start[[:space:]]+(${E}|'')" \
+    "usa cmd … start \"\": le virgolette vuote del titolo si perdono, cmd legge \\\\ come programma e la shell mostra «Impossibile trovare '\\\\'» sullo schermo di Zyruel. Per avviare la finestra di prova: prove\\dev.bat, prove\\avvio.bat, oppure Start-Process da PowerShell (/prova, sezioni 2 e 3)."
+
 # Registro: l'interruttore "[z]f al posto di Explorer" lo usa Zyruel, non Claude. Eccezione (D-025):
 # le chiavi finte delle prove di [z]t (--avvio-prova=<chiave>) sotto HKCU\Software\z-t-prova. Passa
 # solo un comando in cui ogni chiave, scritta HKCU\ o HKCU:\, sta lì sotto senza risalire con "..";
@@ -182,5 +204,10 @@ PY="${A}(python3?|py)([.]exe)?([[:space:]]${N})?[[:space:]](-c|-)([[:space:]]|$)
 W="(open[(][^)]*,[[:space:]]*(mode[[:space:]]*=[[:space:]]*)?[\\]*[${Q}][wa]|write_(text|bytes)[(])"
 F="([.](cpp|h|hlsl|md)([^[:alnum:]]|$)|(core|app)[/\\])"
 [[ $cmd =~ $PY && $cmd =~ $W && $cmd =~ $F ]] && blocca "modifica sorgenti o documenti con uno script Python in linea. Le modifiche ai file si fanno con lo strumento Edit (CLAUDE.md, \"Convenzioni del codice\"). Per un cambio meccanico uguale su molti file: uno script in un file dello scratchpad, con un assert per ogni sostituzione."
+
+# Documenti modificati con sed -i: nella 1.0.0-beta.15 20 volte su file tracciati, 11 sulla tabella
+# della coda (docs/prompt/README.md). Nei .md i backslash dei percorsi si rovinano: si usa Edit.
+chk "${A}sed[[:space:]]([^;&|]*[[:space:]])?(-[a-z]*i|--in-place)${N}[.]md([^[:alnum:]]|$)" \
+    "modifica un .md con sed -i. I documenti si modificano con lo strumento Edit (CLAUDE.md, \"Provare\": i backslash dei percorsi)."
 
 exit 0

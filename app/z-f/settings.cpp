@@ -132,13 +132,25 @@ static void appSettingsText(std::string& d, std::string* shared) {
     put("colonne", cols);
     tableColsSettingsText(kCols, A, d, shared);
     put("estensioni", b(A.showExt));
+    // La finestra del confronto tiene chiuse barra laterale e anteprima (cmpWinQuiet), ma il file dice com'erano: a una
+    // finestra nuova non cambia niente. L'anteprima qui, la barra con la riga che il motore ha già messo in d
+    const bool prevOpen = A.prevOpen;
+    if (A.cmpWin && A.cmpLoaded) {
+        A.prevOpen = A.cmpPrevWas;
+        static const char kSideKey[] = "barra_laterale="; // la riga la scrive sidebarSettingsText (core/sidebar.cpp): "0" o "1" dopo il segno
+        const size_t at = d.find(kSideKey);
+        const size_t val = at + sizeof(kSideKey) - 1;
+        if (at != std::string::npos && val < d.size()) d[val] = A.cmpSideWas ? '1' : '0';
+    }
     d += panePrevText(A); // della finestra, non di [z]f: non vanno a `shared`
+    A.prevOpen = prevOpen;
     d += winPrevText(false); // la barra laterale la scrive il motore
     put("anteprima_formattata", b(A.prevFormat));
     put("carattere_anteprima", toUtf8(FM.face));
     put("annulla_dopo_riavvio", b(A.undoPersist));
     put("menu_completo", b(A.shellMenu));
     put("dimensione_cartelle", b(A.dirSizes));
+    put("confronto_contenuto", b(A.cmpByContent));
     put("dialoghi", b(A.dialogJump));
     put("riapri_schede", b(A.reopenTabs));
     put("finestre_separate", b(A.separateWindows));
@@ -169,6 +181,7 @@ static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
     else if (k == L"annulla_dopo_riavvio") A.undoPersist = v == L"1";
     else if (k == L"menu_completo") A.shellMenu = v == L"1";
     else if (k == L"dimensione_cartelle") A.dirSizes = v != L"0";
+    else if (k == L"confronto_contenuto") A.cmpByContent = v == L"1";
     else if (k == L"dialoghi") A.dialogJump = v != L"0";
     else if (k == L"griglia_dimensione") { // fino alla 1.0.0-beta.5: non si riscrive, decide solo le righe "griglia" di viste.txt
         static const int kOld[] = { ZOOM_SMALL, ZOOM_MEDIUM, ZOOM_LARGE };

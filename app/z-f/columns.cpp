@@ -13,12 +13,16 @@ static const TableColDef kColDefs[COL_COUNT] = {
     { L"Tipo",           L"Ordina per tipo",              L"Filtra per tipo",              "tipo",         false, false, ui::TYPE_W, true },
     { L"Data creazione", L"Ordina per data di creazione", L"Filtra per data di creazione", "creazione",    false, true,  ui::DATE_W, false },
     { L"Attributi",      L"Ordina per attributi",         L"Filtra per attributi",         "attributi",    false, false, ui::ATTR_W, false },
+    // Stato: solo con il confronto acceso (colWanted), per questo non si sceglie dal menu delle colonne:
+    // il suo bit di colOn non conta mai, e resta spento anche per chi aggiorna da un file di prima
+    { L"Stato",          L"Ordina per stato",             L"Filtra per stato",             "stato",        false, false, ui::STATE_W, false },
 };
 // Da sinistra, dopo Nome (che c'è sempre)
-static const int kColOrder[COL_COUNT - 1] = { COL_LINK, COL_TYPE, COL_DATE, COL_CTIME, COL_SIZE, COL_ATTR };
+static const int kColOrder[COL_COUNT - 1] = { COL_LINK, COL_TYPE, COL_DATE, COL_CTIME, COL_SIZE, COL_ATTR, COL_STATE };
 // Con la finestra stretta cedono in quest'ordine, ognuna fino al minimo, prima che Nome scenda
-// sotto COL_NAME_MIN: prima le meno usate, per ultime data e dimensione
-static const int kColYield[COL_COUNT - 1] = { COL_LINK, COL_ATTR, COL_CTIME, COL_TYPE, COL_DATE, COL_SIZE };
+// sotto COL_NAME_MIN: prima le meno usate, per ultime data e dimensione, e lo Stato, che è il motivo
+// per cui il confronto è acceso
+static const int kColYield[COL_COUNT - 1] = { COL_LINK, COL_ATTR, COL_CTIME, COL_TYPE, COL_DATE, COL_SIZE, COL_STATE };
 // Le colonne dei file per le funzioni del motore (core/table-cols.cpp); kCols[c] è la definizione
 static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield };
 
@@ -29,6 +33,9 @@ static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield };
 static bool colWanted(int c, bool noDate) {
     if (c == COL_NAME) return true;
     if (A.cur && A.cur->isDrives) return c == COL_TYPE || (c == COL_LINK && (A.colOn >> c & 1) && !A.cur->lnk.empty());
+    // Stato: mai una colonna dei riquadri. Il confronto c'è solo nella finestra del confronto, e lì lo Stato è la colonna di
+    // glifi tra i due riquadri (compare.cpp, cmpColDraw): i riquadri non hanno la colonna né la parola «manca» (DESIGN §10)
+    if (c == COL_STATE) return false;
     if (!(A.colOn >> c & 1)) return false;
     if (noDate) return c == COL_SIZE;
     if (c == COL_LINK) return A.cur && !A.cur->lnk.empty();
@@ -58,7 +65,25 @@ static std::wstring colTitle(int col, bool arrow) { return tableColTitle(kCols, 
 // Colonna con questa chiave di impostazioni.txt, -1 se nessuna
 static int colByKey(const std::wstring& k) { return tableColByKey(kCols, k); }
 
-// Testo della cella di Tipo, delle date o di Attributi per una voce (buf: almeno 64 caratteri);
+// Lo stato di confronto della voce i di l (CMP_NONE finché il thread non l'ha consegnato)
+static inline uint8_t cmpOf(const Listing* l, uint32_t i) { return i < l->cmp.size() ? l->cmp[i] : (uint8_t)CMP_NONE; }
+// Il testo della riga vuota di fronte a una voce dell'altro riquadro (DESIGN §7, "Righe allineate"): sta nella
+// colonna Stato
+static const wchar_t kCmpMissText[] = L"manca";
+// Il testo della cella di Stato (DESIGN §10): vuoto finché lo stato non c'è
+static const wchar_t* cmpText(uint8_t st) {
+    switch (st) {
+    case CMP_DIFF:    return L"diverso";
+    case CMP_ONLY:    return L"solo qui";
+    case CMP_SAME:    return L"uguale";
+    case CMP_BUSY:    return L"in calcolo";
+    case CMP_DIRDIFF: return L"con differenze";
+    case CMP_OVER:    return L"non verificata";
+    }
+    return L"";
+}
+
+// Testo della cella di Tipo, delle date, di Attributi o di Stato per una voce (buf: almeno 64 caratteri);
 // 0 se la cella è vuota. Destinazione e Dimensione hanno il loro disegno (render.cpp)
 static int colText(const Listing* l, int c, const Entry& e, wchar_t* buf) {
     switch (c) {
@@ -75,6 +100,14 @@ static int colText(const Listing* l, int c, const Entry& e, wchar_t* buf) {
     case COL_DATE:  return fmtDate(e.mtime, buf);
     case COL_CTIME: return e.ctime ? fmtDate(e.ctime, buf) : 0;
     case COL_ATTR:  return attrText(e.attr, buf);
+    case COL_STATE: {
+        // L'indice dalla posizione di e in l->e: una voce che non ne fa parte (una copia) non ha stato
+        bool in = &e >= l->e.data() && &e < l->e.data() + l->e.size();
+        const wchar_t* t = cmpText(in ? cmpOf(l, (uint32_t)(&e - l->e.data())) : (uint8_t)CMP_NONE);
+        int n = (int)wcslen(t);
+        wmemcpy(buf, t, n + 1);
+        return n;
+    }
     }
     return 0;
 }
@@ -126,6 +159,9 @@ static const wchar_t* const kSizeLabels[] = { L"Cartelle", L"Vuoti", L"Fino a 16
                                               L"Fino a 1 GB", L"Fino a 4 GB", L"Oltre 4 GB" };
 static const wchar_t* const kAttrLabels[] = { L"Sola lettura (R)", L"Nascosto (H)", L"Sistema (S)", L"Archivio (A)",
                                               L"Compresso (C)", L"Crittografato (E)", L"Nessun attributo" };
+// per chiave di gruppo (cmpGroupOf, CMP_GROUP_ONLY_2); i due «Solo a…» con le due liste stanno uno sopra l'altro si dicono «Solo sopra» e «Solo sotto» (colValueLabel)
+static const wchar_t* const kCmpLabels[] = { L"In calcolo", L"Diversi", L"Solo a sinistra", L"Uguali", L"Non verificate", L"Solo a destra" };
+static const wchar_t* const kCmpLabelsVert[] = { L"Solo sopra", L"Solo sotto" };
 static constexpr int kAttrKeys = (int)(sizeof(kAttrLabels) / sizeof(kAttrLabels[0])); // le lettere e AK_NONE
 static_assert(kAttrKeys == kAttrN + 1, "un'etichetta per lettera, più Nessun attributo");
 static constexpr int kYearTable = 1980; // gli inizi d'anno precalcolati arrivano fin qui; prima si calcolano voce per voce
@@ -243,6 +279,14 @@ static TableBucket colBucket(int col, uint32_t i, const ColCtx& c) {
         for (int i = 0; i < kAttrN; i++) if (e.attr & kAttrBits[i]) m |= 1u << i;
         return { m ? m : AK_NONE, nullptr };
     }
+    case COL_STATE: {
+        // Il ripiego senza righe valide (cmpViewBuild: righe in calcolo, liste cambiate) guarda le voci del riquadro, che
+        // non sanno il lato: «solo qui» di quello che sta a destra (o sotto) è la chiave 5, come nelle righe unite
+        // (CmpRows::bucket), o un filtro su «Solo a destra» lo svuoterebbe per qualche fotogramma
+        const uint8_t g = cmpGroupOf(cmpOf(l, i));
+        if (g == CMP_ONLY && l == A.cur && cmpHereSecond()) return { CMP_GROUP_ONLY_2, nullptr };
+        return { g, nullptr };
+    }
     }
     return { 0, nullptr };
 }
@@ -265,6 +309,12 @@ static std::wstring colValueLabel(int col, const TableValue& v) {
     case COL_ATTR:
         for (int i = 0; i < kAttrKeys; i++) if (v.key == 1u << i) return kAttrLabels[i];
         return L"";
+    case COL_STATE: {
+        if (v.key >= sizeof(kCmpLabels) / sizeof(kCmpLabels[0])) return L"";
+        // Come stavano i riquadri quando la vista è stata fatta (A.pair.cmpVert), non adesso: le etichette e le chiavi sono dello stesso momento
+        const bool vertical = (v.key == CMP_ONLY || v.key == CMP_GROUP_ONLY_2) && cmpHere() && A.pair.cmpVert;
+        return vertical ? kCmpLabelsVert[v.key == CMP_GROUP_ONLY_2] : kCmpLabels[v.key];
+    }
     }
     return L"";
 }
@@ -272,13 +322,19 @@ static std::wstring colValueLabel(int col, const TableValue& v) {
 // Ordine dei valori di una colonna, nel menu del filtro e nei gruppi. Tipo: i tipi di unità (Questo
 // PC), "Cartelle", "Senza estensione", poi le estensioni dalla A; date: i periodi dal più vicino, gli
 // anni dal più recente, "Senza data"; Dimensione e Attributi: per chiave (le fasce crescono, gli
-// attributi nell'ordine delle lettere)
+// attributi nell'ordine delle lettere); Stato: come l'ordinamento per Stato (cmpRank: Diversi, Solo a sinistra,
+// Solo a destra, Non verificate, Uguali, In calcolo), non per chiave: due ordini per la stessa colonna sorprendono
+// (deciso il 20/12/2026)
 static int colValueClass(int c, const TableValue& v) {
     if (c == COL_TYPE) return v.key >= TK_DRIVE ? 0 : v.key == TK_DIR ? 1 : v.key == TK_NOEXT ? 2 : 3;
     if (c == COL_DATE || c == COL_CTIME) return v.key < DK_NONE ? 0 : v.key > DK_NONE ? 1 : 2;
     return 0;
 }
 static bool colValueBefore(int c, const TableValue& a, const TableValue& b) {
+    if (c == COL_STATE) { // le chiavi dei gruppi «Non verificate» e «Solo a destra» non sono lo stato: si traducono per leggere il rango; a pari rango, per chiave (sinistra prima di destra)
+        const int ra = cmpRank(cmpStateOfGroup(a.key)), rb = cmpRank(cmpStateOfGroup(b.key));
+        return ra != rb ? ra < rb : a.key < b.key;
+    }
     int ka = colValueClass(c, a), kb = colValueClass(c, b);
     if (ka != kb) return ka < kb;
     if (c == COL_TYPE && a.key == TK_EXT) return a.text < b.text;
@@ -287,11 +343,12 @@ static bool colValueBefore(int c, const TableValue& a, const TableValue& b) {
 }
 
 // --- gruppi: le voci della vista divise per il valore di una colonna ----------------------------
-// Tipo, date e Dimensione; Attributi no: una voce ha più attributi, e in un gruppo sta una volta
-// sola (scelta di Zyruel). In Questo PC solo Tipo, i tipi di unità
+// Tipo, date, Dimensione e (col confronto acceso) Stato; Attributi no: una voce ha più attributi, e in
+// un gruppo sta una volta sola (scelta di Zyruel). In Questo PC solo Tipo, i tipi di unità
 static bool colGroupable(int c, const Listing* l) {
     if (!l) return false;
     if (l->isDrives) return c == COL_TYPE;
+    if (c == COL_STATE) return cmpHere(); // solo dove c'è il confronto
     return c == COL_TYPE || c == COL_DATE || c == COL_CTIME || c == COL_SIZE;
 }
 // La lista di App è raggruppata (anche con la vista vuota: la geometria di Elenco cambia lo stesso)
@@ -361,6 +418,10 @@ struct FileRows {
             attrText(x.attr, p);
             attrText(y.attr, q);
             c = wcscmp(p, q);
+        } else if (col == COL_STATE) {
+            // Le differenze prima; senza stato (non ancora calcolato, o in calcolo) in fondo
+            int p = cmpRank(cmpOf(l, a)), q = cmpRank(cmpOf(l, b));
+            c = p < q ? -1 : (p > q ? 1 : 0);
         } else if (col == COL_LINK) {
             const std::wstring *p = tg[a], *q = tg[b];
             if (!p != !q) return p != nullptr; // senza destinazione in fondo, in tutti e due i versi

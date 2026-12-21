@@ -36,6 +36,7 @@ static TabState tabTake(int i) {
             sh.pending = true;
             sh.pendingPath = A.loadPath;
             sh.pendingSelect = A.pendingSelect;
+            sh.pendingAsk = A.loadAsk;
             sh.pendingHistory = A.pendingHistory;
             sh.pendingMoved.swap(A.movedTo);
         }

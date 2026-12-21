@@ -60,6 +60,14 @@
     X(C_ON_CLOSE,       rgba(0xff, 0xff, 0xff),            rgba(0xff, 0xff, 0xff))         /* il suo simbolo */ \
     X(C_KNOB_ON,        rgba(0x10, 0x10, 0x10),            rgba(0xff, 0xff, 0xff))         /* pallino di un interruttore acceso, sul fondo C_ACCENT */ \
     X(C_GRAPH_2,        rgba(0xff, 0xa9, 0x4d),           rgba(0xb3, 0x5a, 0x00))         /* seconda serie di un grafico (scrittura, invio), sola linea sopra l'area C_ACCENT: sopra 3:1 su C_INPUT nei due temi */ \
+    /* Tinta di una riga che dice una differenza (il confronto tra due cartelle di [z]f): trasparente, */ \
+    /* sotto il testo. Sul fondo C_BG il testo C_TEXT resta sopra 10:1 e C_DIM sopra 4,4:1 nei due temi */ \
+    X(C_CMP_DIFF,       rgba(0xe8, 0xb8, 0x4a, 24),        rgba(0xe0, 0xa8, 0x30, 64))     /* la voce c'è da tutte e due le parti ed è diversa */ \
+    X(C_CMP_ONLY,       rgba(0x4a, 0xc2, 0x7a, 22),        rgba(0x1e, 0x9e, 0x57, 46))     /* la voce c'è solo da questa parte */ \
+    /* Gli stessi colori pieni, per i glifi della colonna di mezzo del confronto: la tinta trasparente non si legge */ \
+    /* come simbolo. Sopra 3:1 su C_BG nei due temi (scuro 9,3 e 7,5; chiaro 4,2 e 5,0) */ \
+    X(C_CMP_DIFF_G,     rgba(0xe8, 0xb8, 0x4a),            rgba(0xa9, 0x70, 0x0c))         /* glifo di una voce diversa (≠) */ \
+    X(C_CMP_ONLY_G,     rgba(0x4a, 0xc2, 0x7a),            rgba(0x16, 0x80, 0x48))         /* glifo di una voce che c'è da una parte sola (◂ ▸) */ \
     /* Sintassi nell'anteprima formattata (JSON, e XML con gli stessi: SYN_TAG, SYN_ATTR, SYN_ENTITY in */ \
     /* preview.cpp): punteggiatura e commenti in C_DIM, il resto C_TEXT. */ \
     /* Contrasti su C_BG: scuro 11,4 6,5 10 5,8; chiaro 7,7 7,8 4,6 8,6 */ \
@@ -284,16 +292,19 @@ constexpr double SCALE_FORCED_MIN = 1.0, SCALE_FORCED_MAX = 3.0;
 constexpr int POPUP_LATE_WAIT = 100;
 // L'icona nell'area di notifica (core/tray.cpp): se non si aggiunge (all'accesso l'area può non essere
 // pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi resta ad aspettare TaskbarCreated;
-// TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona, e quanto trayStop che la
-// shell la tolga
+// TRAY_WAIT_MS: quanto trayQuit aspetta che la finestra dell'icona sparisca e il suo mutex si liberi
+// (controllando ogni FWD_POLL), e quanto trayStop che la shell tolga l'icona; lo usa anche il launcher
+// di un'app per aspettare che l'icona compaia
 constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;
 constexpr int UPD_DELAY_TEST = 2000; // con --aggiorna-da (server di prova)
 constexpr int UPD_OLD_WAIT = 10000;  // dopo "Aggiorna": attesa massima che la versione di prima esca (sul thread)
+constexpr int UPD_VERIFY_TRIES = 5, UPD_VERIFY_WAIT = 400; // lo scambio con i diritti: riletture dell'exe copiato (antivirus) · ms tra l'una e l'altra
 constexpr long long UPD_EVERY = 24 * 3600;
 constexpr int UPD_TIMEOUT = 10000, UPD_TIMEOUT_READ = 30000; // rete: risoluzione, connessione, invio · lettura
+constexpr int UPD_NET_SLOW_MS = 5000; // fileGet: un percorso di rete che dà «percorso non trovato» solo dopo così tanto è un server che non risponde, non un nome sbagliato (che lo dà subito)
 constexpr int UPD_TRIES = 2; // tentativi di una GET che finisce con il 12030 (connessione chiusa dal server) prima della risposta
 constexpr int UPD_JSON_MAX = 2 << 20, UPD_EXE_MAX = 64 << 20, UPD_SIG_MAX = 4096; // risposte più grandi si scartano (UPD_SIG_MAX: il file .sig)
 // Release chieste a GitHub per pagina (una pagina da 10 sono circa 110 KB, con le note) e pagine al

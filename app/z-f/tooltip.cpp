@@ -344,11 +344,23 @@ static bool tipBuild() {
         break;
     }
     case TIP_TABLE_SORT: // il menu delle colonne, in ogni vista, ha i gruppi con una cartella (menuOpenHeader)
+        if (A.cmpWin && T.index == COL_STATE) { // la colonna di mezzo del confronto: col tasto destro solo i gruppi
+            if (!tableTipSort(kCols, A, T.index, TIP_MENU_NONE)) return false;
+            tipRow(L"", L"Tasto destro: raggruppa per…");
+            break;
+        }
         return tableTipSort(kCols, A, T.index, A.cur ? TIP_MENU_GROUPS : TIP_MENU_COLS);
+    case TIP_CMPSTATE: { // un glifo della colonna di mezzo del confronto: lo stato per parola
+        std::wstring note;
+        T.rows.clear();
+        T.title = cmpColTipTitle(T.index, &note);
+        if (!note.empty()) tipRow(L"", note);
+        break;
+    }
     case TIP_GROUP: { // intestazione di un gruppo: chiude o apre
         if (T.index < 0 || T.index >= (int)A.groups.size() || T.owner != (const void*)A.cur) return false;
         const Group& g = A.groups[T.index];
-        T.title = colValueLabel(A.groupCol, g.v);
+        T.title = colValueLabel(A.groupCol, g.v); // il tooltip è del riquadro attivo: i gruppi sono della coppia, e A li ha uguali
         tipRow(L"Voci", withThousands((uint64_t)g.total));
         tipRow(L"", g.closed ? L"Clic: apri il gruppo" : L"Clic: chiudi il gruppo");
         T.group = g; // ciò che mostra, per tipGroupFollow
@@ -423,6 +435,14 @@ static bool tipBuild() {
             tipRow(L"Sulla voce", L"salva (aggiorna) \x00B7 elimina (due clic, o Canc due volte)"); // i glifi non hanno un tooltip loro: sono in un menu
             tipRow(L"Scorciatoia", shortcutsOf(M_PROFILE_MENU));
             break;
+        case CH_GROUP_FAV: // a barra chiusa: il nome del gruppo, come il titolo della barra aperta
+            T.title = L"Preferiti";
+            tipRow(L"", L"Clic per aprire l'elenco");
+            break;
+        case CH_GROUP_PC:
+            T.title = L"Questo PC";
+            tipRow(L"", L"Clic per aprire l'elenco: Questo PC e le unità");
+            break;
         default: return false;
         }
         break;
@@ -439,6 +459,12 @@ static bool tipBuild() {
         T.title = std::wstring(L"Vista: ") + viewName(A.zoom);
         tipRow(L"", L"Clic per scegliere la vista");
         tipRow(L"Zoom", L"Ctrl+rotellina sulla lista, o la rotellina qui");
+        break;
+    case TIP_CMPSW:
+        T.title = A.cmpByContent ? L"Confronto per contenuto: acceso" : L"Confronto per contenuto: spento";
+        tipRow(L"", A.cmpByContent ? L"«diverso» vuol dire che i byte dei due file non sono gli stessi"
+                                    : L"«diverso» vuol dire che dimensione o data non sono le stesse");
+        tipRow(L"", L"Clic per cambiare: il confronto si rifà da capo; vale anche per le altre finestre");
         break;
     case TIP_TABLE_FILTER:
         if (g_inPane) { // nel suo PaneScope (tipBuild)
@@ -522,6 +548,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     int chId = chromeHit(x, y);
     if (chId != CH_NONE && chId != CH_MIN && chId != CH_MAX && chId != CH_CLOSE) { kind = TIP_CHROME; index = chId; return; }
     if (sidebarOptionsAt(x, y)) { kind = TIP_SIDE_OPTIONS; return; }
+    if (cmpSwitchAt(x, y)) { kind = TIP_CMPSW; return; } // della finestra, come ▯: anche nel riquadro non attivo
     if (paneOutside(x, y)) return; // un riquadro non attivo: il tooltip è del riquadro attivo (il clic lo rende attivo)
     if (tableFilterFieldAt(A, x, y)) { kind = TIP_TABLE_FILTER; return; }
     if (ListPane* p = pvPane(); p && tableFilterFieldAt(*p, x, y)) { kind = TIP_TABLE_FILTER; preview = true; return; } // quello dell'anteprima
@@ -542,6 +569,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
         if (r >= 0) { kind = TIP_ROW; index = (int)A.view[r]; preview = true; }
         return;
     }
+    if (cmpColTip(x, y, kind, index)) return; // la colonna di mezzo del confronto: la sua intestazione o un glifo
     if (x < A.listX || x >= itemsRight()) return;
     // L'intestazione: in Dettagli quella del motore (titoli e imbuti; sul bordo il clic non ordina:
     // niente "Ordina per…"), in Elenco e Icone le etichette di [z]f per ordinare (colAt)
