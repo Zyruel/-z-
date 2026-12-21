@@ -260,7 +260,7 @@ static bool gestureBusy(bool wheel = false) {
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
     profConfirmDrop(); // la tendina dei profili si è chiusa con la conferma accesa
-    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || pressCancel() || dragHoldHover(pvDragCancel()) || dragHoldHover(fieldDragCancel()) || confirmCancel() || pairPickCancel())) return; // scheda in mano, rettangolo (anche solo premuto), colonna, bordo, preferito trascinato, barra di scorrimento, file premuto (anche durante l'estrazione dallo zip): si torna a prima; selezione del testo, barra di una tabella Markdown e casella: finiscono lì; cestino o profilo: niente conferma; per ultimo la scelta del riquadro da collegare, che non è un gesto: Esc tocca prima ciò che il mouse ha in mano
+    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || pressCancel() || dragHoldHover(pvDragCancel()) || dragHoldHover(fieldDragCancel()) || confirmCancel())) return; // scheda in mano, rettangolo (anche solo premuto), colonna, bordo, preferito trascinato, barra di scorrimento, file premuto (anche durante l'estrazione dallo zip): si torna a prima; selezione del testo, barra di una tabella Markdown e casella: finiscono lì; cestino o profilo: niente conferma. Esc tocca prima ciò che il mouse ha in mano
     if (gestureBusy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
     // Il cestino di un preferito non ha un tasto che conferma: ogni altro tasto annulla e prosegue,
     // uno tenuto premuto non conta (confirmKey). Nella tendina dei profili, dove Canc conferma, i
@@ -297,7 +297,7 @@ static void onKey(WPARAM vk, bool alt) {
     switch (cmd) {
     case M_BACK: case M_FWD: case M_UP: case M_EDIT_PATH: case M_GOTO: case M_PREVIEW: case M_PREVIEW_SWAP: case M_SIDEBAR: case M_OPTIONS:
     case M_NEW_WINDOW: case M_TAB_NEW: case M_TAB_CLOSE: case M_FAV_TOGGLE: case M_UNDO: case M_REDO: case M_PANE_KEYS:
-    case M_PROFILE_MENU: case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_PAIR: case M_COMPARE: case M_CMP_TO_RIGHT: case M_CMP_TO_LEFT: case M_PANE_NEXT: case M_PANE_PREV:
+    case M_PROFILE_MENU: case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_CMP_WITH: case M_CMP_TO_RIGHT: case M_CMP_TO_LEFT: case M_PANE_NEXT: case M_PANE_PREV:
     case M_STATS: case M_TAB_NEXT: case M_TAB_PREV: case M_FONT_STEP: case M_FONT_RESET:
         window = true;
         break;
@@ -1260,6 +1260,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Doppio clic nella casella: la parola. Non se il primo clic era su una voce di menu che l'ha
         // fatta comparire lì sotto ("Rinomina" sopra il nome, in Icone): il secondo non va a lei
         if (nowMs() - g_menuClickAt >= GetDoubleClickTime() && fieldMouseDown(x, y, false, true)) return 0;
+        // "Confronta con…" apre "Vai a" dalla voce di menu: il secondo clic non sceglie la cartella che
+        // l'elenco, appena comparso, ha sotto il mouse
+        if (GT.open && nowMs() - g_menuClickAt < GetDoubleClickTime()) return 0;
         if (gotoDblClk(x, y, (wp & MK_CONTROL) != 0)) return 0;
         // Un menu rimasto aperto dopo il primo clic (voci a spunta): il secondo conta come un clic, al
         // rilascio. Senza, finirebbe alla voce della lista che il menu copre

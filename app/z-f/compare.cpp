@@ -1,7 +1,7 @@
-// [z]f — il confronto tra due cartelle collegate: lo stato di ogni voce (DESIGN §10, "Confronto tra
-// cartelle e navigazione collegata").
+// [z]f — il confronto tra due cartelle: lo stato di ogni voce (DESIGN §7, "Confrontare"), e "Confronta con…"
+// (cmpWithCommand) che porta alla finestra del confronto.
 //
-// Sopra il collegamento (pair.cpp) un secondo comando (M_COMPARE) accende il confronto: ogni voce dei due
+// Sopra il collegamento (pair.cpp) la finestra del confronto (cmpWinSetup) accende il confronto: ogni voce dei due
 // riquadri è "uguale", "diversa" o "solo qui" (e, finché un secondo thread non l'ha deciso, "in calcolo"; una
 // cartella può essere "con differenze", una coppia "non verificata"). Lo stato sta in Listing::cmp (per indice di voce) e lo
 // mostrano la colonna Stato (columns.cpp; nella finestra del confronto la colonna di mezzo, in fondo a questo file) e la
@@ -639,7 +639,7 @@ static bool cmpMenuFilter(int c, float x, double t0) {
 // Per prove\confronto-prova.py `rilettura`: un fotogramma disegnato con il confronto acceso e le righe non valide (non
 // sono delle liste che i due riquadri mostrano) è, per un attimo, la vista normale in uno e quella allineata
 // nell'altro; una foto non lo prende (dura un fotogramma), il registro sì. Lo stesso lo scrive anche un fotogramma
-// legittimo (avvio, Alt+C, cartella cambiata): la prova guarda solo che non ne arrivino durante le riletture. Solo nella
+// legittimo (avvio della finestra, cartella cambiata): la prova guarda solo che non ne arrivino durante le riletture. Solo nella
 // build di prova
 static void cmpFrameCheck() {
     if (cmpHere() && !cmpRowsValidHere())
@@ -814,7 +814,7 @@ static void cmpFixAll() {
         // l'altro, senza righe vuote, aveva le voci nell'ordine di quello che comandava
         if (cmpPaired(id) || A.slots || A.groupCol == COL_STATE) refilterQuiet();
         if (!cmpPaired(id)) continue;
-        // Le altre schede dei due riquadri: la scheda lasciata (che ha rotto il collegamento) ha ancora la vista
+        // Le altre schede dei due riquadri: la scheda lasciata (se il collegamento si è rotto) ha ancora la vista
         // fissa, la mappa dei posti e le voci nell'ordine di chi comandava; tornando attiva si riordina da sé
         // (resort), con la vista della sua cartella
         for (int i = 0; i < (int)A.tabs.size(); i++) {
@@ -1079,7 +1079,7 @@ static void cmpWinGone() {
 // Una finestra col confronto acceso si chiude (WM_DESTROY): senza lo spegnimento di cmpOff, solo il conto
 static void cmpWindowClosed() { if (A.pair.compare) cmpWinGone(); }
 
-// Il confronto si spegne, perché lo si è chiesto o perché il collegamento si scioglie (pairBreak). Qui il
+// Il confronto si spegne, perché il collegamento si scioglie (pairBreak) o la finestra si chiude. Qui il
 // poco che si può fare da qualunque punto: un risultato in arrivo non vale più, gli stati si liberano; il
 // resto (ordine, filtro, gruppi, layout dei riquadri) lo sistema un messaggio, fuori da ogni scambio
 static void cmpOff() {
@@ -1096,7 +1096,7 @@ static void cmpOff() {
     A.dirty = true;
 }
 
-// Il confronto si accende su una coppia già collegata: il solo punto che lo fa (cmpCommand, cmpWinSetup)
+// Il confronto si accende su una coppia già collegata: il solo punto che lo fa (cmpWinSetup)
 static void cmpOn() {
     A.pair.compare = true;
     InterlockedIncrement(&g_cmpOnWins);
@@ -1105,16 +1105,23 @@ static void cmpOn() {
     A.dirty = true;
 }
 
-// M_COMPARE, Alt+C: acceso o spento, come "Collega a…" (un solo comando)
-static void cmpCommand() {
-    if (g_inPane) { g_paneAfter.push_back([] { cmpCommand(); }); return; } // App è l'anteprima (PaneScope): all'uscita
+// "Confronta con…" (DESIGN §7, «Il confronto in una finestra sua»): apre "Vai a" per scegliere la cartella da
+// confrontare, e la scelta apre la finestra del confronto (gotoGo). La cartella di partenza, a sinistra: quella
+// selezionata nella lista (M_CMP_WITH_SEL), o quella della scheda tab (M_CMP_WITH: la scheda del menu, o la scheda
+// attiva con Alt+C). Questo PC e gli archivi non sono cartelle da confrontare
+static void cmpWithCommand(int id, int tab) {
+    // La selezione è quella della lista da cui è partito il menu, anche dentro il PaneScope dell'anteprima: subito.
+    // Gli altri due partono dalla scheda e non dipendono dalla lista
+    if (g_inPane && id != M_CMP_WITH_SEL) { g_paneAfter.push_back([id, tab] { cmpWithCommand(id, tab); }); return; }
     if (g_paneOther) return;
-    if (!pairOn(A.pane)) {
-        notice(L"Impossibile confrontare: servono due riquadri collegati (Alt+L)", true);
+    const std::wstring from = id == M_CMP_WITH_SEL ? selectedFolder() : tabPath(tab);
+    if (!cmpFolderOk(from)) {
+        notice(L"Si confrontano due cartelle: non Questo PC né un archivio", true);
         return;
     }
-    if (A.pair.compare) { cmpOff(); return; }
-    cmpOn();
+    // "Vai a" legge la lista (cartella corrente, passaggio del mouse): nel PaneScope sarebbe quella dell'anteprima
+    if (g_inPane) { g_paneAfter.push_back([from] { gotoOpenCompare(from); }); return; }
+    gotoOpenCompare(from);
 }
 
 // L'opzione "per contenuto" è cambiata (qui, o in un'altra finestra: appSettingsOther): un confronto acceso si
@@ -1124,7 +1131,7 @@ static void cmpOptionChanged() {
     if (A.pair.on && A.pair.compare) cmpStart();
 }
 
-// M_CMP_CONTENT: "diverso" dal contenuto (la dimensione cambia, o i byte) invece che da dimensione e data; la
+// L'interruttore «Per contenuto» della finestra del confronto: "diverso" dal contenuto (la dimensione cambia, o i byte) invece che da dimensione e data; la
 // scelta resta in impostazioni.txt
 static void cmpContentCommand() {
     if (g_inPane) { g_paneAfter.push_back([] { cmpContentCommand(); }); return; } // App è l'anteprima (PaneScope): all'uscita
@@ -1164,8 +1171,7 @@ static void cmpCopyCommand(bool right) {
     if (g_inPane) { g_paneAfter.push_back([right] { cmpCopyCommand(right); }); return; } // App è l'anteprima (PaneScope): all'uscita
     if (g_paneOther) return;
     if (!A.pair.on || !A.pair.compare) {
-        notice(A.pair.on ? L"Copia → e Copia ← valgono col confronto acceso: " + shortcutsOf(M_COMPARE)
-                         : L"Copia → e Copia ← valgono con due riquadri collegati e il confronto acceso: " + shortcutsOf(M_PAIR) + L", poi " + shortcutsOf(M_COMPARE), true);
+        notice(L"Copia → e Copia ← valgono nella finestra del confronto («Confronta con…», " + shortcutsOf(M_CMP_WITH) + L")", true);
         return;
     }
     if (g_syncRunning) { notice(L"Una copia del confronto è ancora in corso", true); return; } // anche il tasto tenuto premuto
@@ -1230,7 +1236,7 @@ static void cmpNewCommand() {
 
 // La finestra nasce (winRun, dopo il font e la misura, prima che la cartella di sinistra sia arrivata): il riquadro
 // diviso a destra, la cartella right nel nuovo, i due collegati con le cartelle di partenza come radici e il confronto
-// acceso (come cmpCommand, ma senza i due avvisi). Resta attivo il riquadro di sinistra. Le liste arrivano dopo: il
+// acceso. Resta attivo il riquadro di sinistra. Le liste arrivano dopo: il
 // confronto parte quando ci sono tutte e due (cmpListingArrived), e la vista fissa in Dettagli la mette onListing
 static void cmpWinSetup(const std::wstring& right) {
     const uint32_t left = A.panes[(size_t)A.pane].id;
@@ -1257,8 +1263,8 @@ static void cmpWinQuiet() {
 }
 
 // L'interruttore «Per contenuto» nella barra in fondo del riquadro di destra, prima dei contatori (DESIGN §10): la
-// scritta e la pillola di drawSwitch, col fondo dei pulsanti della barra sotto il mouse; è lo stesso comando di
-// M_CMP_CONTENT e la stessa impostazione (confronto_contenuto). Disegnato da destra: dà il bordo destro libero
+// scritta e la pillola di drawSwitch, col fondo dei pulsanti della barra sotto il mouse; è l'impostazione
+// confronto_contenuto (cmpContentCommand). Disegnato da destra: dà il bordo destro libero
 // per ciò che viene prima (il filtro). È della finestra, come ▯: il clic vale anche nel riquadro non attivo, senza attivarlo
 static float drawBarCmpSwitch(float right, float left, float y0, double dt) {
     if (!A.cmpWin || !A.lastPane) return right;

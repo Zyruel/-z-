@@ -62,8 +62,7 @@ static Shortcut kTabs[] = {
     { { K(M_TAB_CLOSE, KC, 'W'), { L"clic centrale sulla scheda", 0 } }, L"Chiude la scheda (l'ultima di un riquadro chiude il riquadro)" },
     { { K(M_SPLIT_RIGHT, KA | KS, VK_RIGHT), K(M_SPLIT_DOWN, KA | KS, VK_DOWN) }, L"Divide il riquadro a destra · in basso, sulla stessa cartella" },
     { { K(M_PANE_NEXT, 0, VK_F6), K(M_PANE_PREV, KS, VK_F6), { L"clic nel riquadro", 0 } }, L"Passa al riquadro successivo · precedente" },
-    { { K(M_PAIR, KA, 'L') }, L"Collega il riquadro attivo a un altro (con più di due, un clic su quello da collegare): doppio clic, Indietro, Avanti e Su dell'uno portano l'altro alla stessa cartella; lo stesso comando li scollega" },
-    { { K(M_COMPARE, KA, 'C') }, L"Accende o spegne il confronto dei due riquadri collegati: la colonna Stato (uguale, diverso, solo qui; con \"Confronta per contenuto\" anche i byte) e una tinta sulle righe che differiscono" },
+    { { K(M_CMP_WITH, KA, 'C') }, L"Apre Vai a per scegliere una cartella e la confronta, in una finestra del confronto, con quella del riquadro attivo (la scelta a destra)" },
     { { K(M_CMP_TO_RIGHT, KC | KA, VK_RIGHT), K(M_CMP_TO_LEFT, KC | KA, VK_LEFT) }, L"Col confronto acceso copia le voci selezionate del riquadro di sinistra (o di sopra) in quello di destra · di destra in quello di sinistra: le \"solo qui\" nella riga vuota di fronte, le \"diverse\" al posto di quelle di fronte (che vanno nel Cestino); si annulla con Ctrl+Z" },
     { { { L"Trascina il bordo tra due riquadri", 0 }, { L"doppio clic", 0 } }, L"Cambia le misure dei riquadri · li fa uguali" },
     { { K(M_TAB_NEXT, KC, VK_TAB), K(M_TAB_PREV, KC | KS, VK_TAB) }, L"Passa alla scheda successiva · precedente" },
@@ -284,10 +283,7 @@ static void appSettingsOther(bool font) {
     if (font) { scrollToItem(b.first); clampScroll(); } // resta in vista la stessa voce
     if (b.dirSizes != A.dirSizes) { if (viewUsesDirTotals()) refilterQuiet(); dirSizeQueueCurrent(); }
     if (b.prevFormat != A.prevFormat) previewFormatChanged();
-    if (b.cmpByContent != A.cmpByContent) { // il confronto acceso si rifà; si chiude solo il menu che ha la voce (la sua spunta è vecchia), non un menu di file o della shell
-        if (UI.menu.open) for (const MenuItem& it : UI.menu.items) if (it.id == M_CMP_CONTENT) { menuClose(); break; }
-        cmpOptionChanged();
-    }
+    if (b.cmpByContent != A.cmpByContent) cmpOptionChanged(); // il confronto acceso si rifà
 }
 
 // Clic sull'icona accanto alla versione: aggiorna, apre la Release, o controlla di nuovo (core/update.cpp)

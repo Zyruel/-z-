@@ -17,38 +17,36 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Novità
 
-- **Il confronto in una finestra sua (prime due fasi):** con due cartelle selezionate il tasto destro ha
-  «Confronta», che apre una finestra nuova con le due cartelle affiancate, il confronto acceso e le righe
-  allineate. La finestra non ha barra laterale, anteprima né schede; doppio clic, Indietro e Avanti muovono
+- **Il confronto in una finestra sua («Confronta con…», Alt+C):** il tasto destro su una cartella o su una
+  scheda ha «Confronta con…», e Alt+C lo fa dalla cartella del riquadro attivo: apre «Vai a», che qui mostra
+  solo cartelle (niente file, zip, Questo PC né riga «Esegui») e chiede «Confronta con quale cartella?…».
+  Invio, Ctrl+Invio e il clic centrale scelgono allo stesso modo, e la cartella scelta si confronta con quella
+  di partenza in una finestra nuova. Con due cartelle selezionate il tasto destro ha «Confronta», che apre
+  subito la finestra. «Collega a…» (Alt+L), «Confronta» e «Confronta per contenuto» sono spariti dal menu
+  delle schede: un `schede.txt` o un profilo di prima con la riga `collegati=` si apre lo stesso, senza
+  errori. La finestra ha le due cartelle affiancate e le righe
+  allineate, e non ha barra laterale, anteprima né schede; doppio clic, Indietro e Avanti muovono
   le due cartelle insieme, Su si ferma alle due di partenza. «Per contenuto» è un interruttore nella barra in
   fondo e rifà il confronto. Non si salva: non torna con le schede riaperte, il riavvio o un profilo.
   Lo stato di ogni voce sta in una colonna di glifi tra i due lati (≠ ambra per diverso, ◂ ▸ verde per la voce
   che c'è da una parte sola, ⋯ e ? per in calcolo e non verificata) e i lati non hanno più la colonna Stato né
   la parola «manca»; l'intestazione della colonna ordina, filtra («solo differenze») e raggruppa per stato, e
-  il bordo si trascina. «Confronta con…» (Alt+C) arriva nella fase dopo.
-- **Due riquadri collegati navigano insieme (Alt+L, o «Collega a…» nel menu delle schede):**
-  doppio clic su una cartella, Indietro, Avanti e Su in un riquadro portano l'altro alla stessa
-  cartella; se dall'altra parte non c'è, il riquadro mostra «manca». Uscire dalla cartella di partenza,
-  chiudere uno dei due riquadri o cambiare scheda scioglie il collegamento con un avviso; lo stesso
-  comando lo toglie. Il collegamento torna con i profili, il riavvio e le schede riaperte. È la prima
-  fase del confronto tra cartelle.
-- **Il confronto di due riquadri collegati (Alt+C, o «Confronta» nel menu delle schede):** ogni voce
-  dice se è *uguale*, *diversa* (dimensione diversa, o data che differisce di più di 2 secondi) o *solo
-  qui*, in una colonna **Stato** di Dettagli, e le righe diverse o solo qui prendono una tinta leggera
-  (ambra e verde, nel tema chiaro e nello scuro). La colonna si ordina (le differenze prima), si
-  raggruppa e si filtra dall'imbuto («Diversi» è il filtro solo-differenze). Lo stato si calcola su
-  un thread e si rifà a ogni rilettura di una delle due cartelle; scollegare i riquadri spegne il
-  confronto. Con 100.000 voci per lato il calcolo costa circa 2 ms sul thread, più circa 2,5 ms per
-  copiare le due liste.
-- **Il confronto ha una vista sola, allineata, e comanda il riquadro attivo:** a confronto acceso i
-  due riquadri passano in Dettagli e ci restano (il cambio di vista e lo zoom dicono perché non
-  fanno niente), spegnendolo ognuno torna alla sua vista. Ordine, filtro e gruppi sono quelli del
-  riquadro attivo, e l'altro ne segue le righe (la voce che manca da una parte va in fondo; il filtro
+  il bordo si trascina.
+- **Lo stato di ogni voce del confronto:** ogni voce dice se è *uguale*, *diversa* (dimensione diversa, o
+  data che differisce di più di 2 secondi) o *solo qui*, e le righe diverse o solo qui prendono una tinta
+  leggera (ambra e verde, nel tema chiaro e nello scuro). Lo stato si ordina (le differenze prima), si
+  raggruppa e si filtra dall'imbuto («Diversi» è il filtro solo-differenze), si calcola su
+  un thread e si rifà a ogni rilettura di una delle due cartelle. Con 100.000 voci per lato il calcolo
+  costa circa 2 ms sul thread, più circa 2,5 ms per copiare le due liste.
+- **Il confronto ha una vista sola, allineata, e comanda il lato attivo:** nella finestra del confronto i
+  due lati stanno in Dettagli (il cambio di vista e lo zoom dicono perché non
+  fanno niente). Ordine, filtro e gruppi sono quelli del
+  lato attivo, e l'altro ne segue le righe (la voce che manca da una parte va in fondo; il filtro
   per testo cerca il nome da entrambi i lati; si può raggruppare e filtrare per Stato e per Tipo).
-  Cambiando riquadro attivo le righe si riordinano. Con 100.000 voci per lato ricostruire la vista
+  Cambiando lato attivo le righe si riordinano. Con 100.000 voci per lato ricostruire la vista
   costa da 1 a 2,5 ms.
 - **Le righe vuote «manca» e lo scorrimento comune:** dove una voce c'è da una parte sola, dall'altra
-  c'è una riga vuota con «manca» in grigio nella colonna Stato (senza tinta). I due riquadri
+  c'è una riga vuota (senza tinta). I due lati
   scorrono insieme, con la rotellina (anche sul riquadro non attivo), la barra di scorrimento, la
   tastiera e il trascinamento al bordo, e i titoli dei gruppi stanno alla stessa altezza. Il cursore
   salta le righe vuote; un clic su una riga vuota non fa niente (nemmeno toglie la selezione); il
@@ -65,8 +63,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   righe diventano «uguali» da sole alla rilettura. Un file di fronte a una cartella con lo stesso
   nome (o viceversa) si salta e l'avviso lo dice. Si annulla e si ripete come ogni copia, anche con
   le sostituzioni.
-- **Il confronto per contenuto e le cartelle «con differenze» («Confronta per contenuto» nel menu delle
-  schede):** un'opzione a spunta, salvata e uguale in tutte le finestre. Acceso, due file della stessa
+- **Il confronto per contenuto e le cartelle «con differenze» («Per contenuto» nella barra in fondo della
+  finestra del confronto):** un interruttore, salvato e uguale in tutte le finestre. Acceso, due file della stessa
   dimensione si dicono *uguali* se i byte sono gli stessi (la data non conta) e *diversi* al primo blocco di
   1 MB che differisce; la riga dice «in calcolo» finché un thread, in sottofondo e annullabile come una
   navigazione, non ha letto. Una cartella presente da tutte e due le parti dice «in calcolo» e poi
@@ -133,9 +131,6 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   clic sia letto); ora attiva il riquadro e basta, ovunque cada (voce, segno di ordine o filtro, titolo di
   gruppo, intestazione, barra di scorrimento). Il secondo clic agisce; un doppio clic apre la voce del primo clic.
   Il destro, il centrale e i tasti laterali non cambiano.
-- **«Collega a…» con più di due riquadri collega anche con il clic sul titolo di una scheda:** il clic su una
-  scheda del riquadro da collegare cambiava la scheda, e la scheda nuova scioglieva il collegamento appena fatto
-  (due avvisi e niente collegamento); ora quel primo clic attiva il riquadro e collega, senza cambiare scheda.
 - **Chiudere l'ultima finestra durante l'aggiornamento non lascia un [z]f che non parte più:** se il consenso
   di amministratore di Windows per lo scambio dell'exe è aperto o lo scambio sta lavorando, la finestra sparisce e
   il processo esce a scambio finito (riuscito, rifiutato o fallito), come per un'operazione sui file; con altre

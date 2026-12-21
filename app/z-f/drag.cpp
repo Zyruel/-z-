@@ -136,11 +136,6 @@ static void dropDescribe() {
 }
 
 // --- destinazione sotto il mouse --------------------------------------------------------
-static std::wstring tabPath(int i) {
-    if (i == A.tab) return A.cur ? A.cur->path : L"";
-    return tabPathOf(A.tabs[i]);
-}
-
 // La destinazione sotto il punto, nel riquadro di App: la barra laterale e le sue cose sono della
 // finestra, il resto (scheda, percorso, lista, anteprima) del riquadro. dropTargetAt la chiama nel
 // riquadro sotto il mouse, quello attivo o un altro (PaneOn)

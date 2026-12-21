@@ -175,6 +175,10 @@ struct GoExec {
 struct GotoPanel {
     GoExec ex;
     bool execRow = false;         // il primo risultato è la riga "Esegui"
+    // "Confronta con…" (gotoOpenCompare): la cartella di partenza, a sinistra. Non vuota = "Vai a" sceglie la cartella di
+    // destra del confronto: solo cartelle vere (non Questo PC, non archivi, non file), niente riga "Esegui", niente scheda
+    // nuova, e la scelta apre la finestra del confronto invece di navigare. Vuota al chiudersi
+    std::wstring cmpFrom;
     bool open = false;
     double openedAt = 0, closedAt = -1e18;
     TextField field;
@@ -473,8 +477,13 @@ static void onGotoRun(GoRun* r) {
 }
 
 // --- voci in memoria ---------------------------------------------------------------------------
+// Il percorso può essere una scelta di questo "Vai a"? Sempre, tranne per "Confronta con…": lì solo una cartella
+// vera (non Questo PC, non un archivio)
+static bool gotoScopeOk(const std::wstring& path) { return GT.cmpFrom.empty() || cmpFolderOk(path); }
+
 static void gotoAddItem(std::unordered_map<std::wstring, int>& seen, const std::wstring& path,
                         const std::wstring& label, int bonus, int recent, bool drive) {
+    if (!gotoScopeOk(path)) return;
     std::wstring k = dirKey(path);
     auto it = seen.find(k);
     if (it != seen.end()) { // la stessa cartella da più fonti: i bonus si sommano
@@ -555,11 +564,12 @@ static void gotoBuild() {
     };
     for (int i = 0; i < (int)A.tabs.size(); i++) {
         const Listing* l = i == A.tab ? A.cur : A.tabs[i].cur;
-        if (l && !l->path.empty() && !l->isDrives) activate(gotoDirFromListing(l), i == A.tab ? GB_CUR_CHILD : GB_TAB_CHILD);
+        if (l && !l->path.empty() && !l->isDrives && gotoScopeOk(l->path)) activate(gotoDirFromListing(l), i == A.tab ? GB_CUR_CHILD : GB_TAB_CHILD);
     }
-    for (const SideItem& f : A.favs) if (!favPlain(f)) activate(gotoDir(f.path), 0);
+    for (const SideItem& f : A.favs) if (!favPlain(f) && gotoScopeOk(f.path)) activate(gotoDir(f.path), 0);
     std::sort(ranked.begin(), ranked.end(), [](const std::pair<float, int>& a, const std::pair<float, int>& b) { return a.first > b.first; });
-    for (int i = 0; i < (int)ranked.size() && i < gotolim::READ_RECENTS; i++) activate(gotoDir(GT.recents[ranked[i].second].path), 0);
+    for (int i = 0; i < (int)ranked.size() && i < gotolim::READ_RECENTS; i++)
+        if (gotoScopeOk(GT.recents[ranked[i].second].path)) activate(gotoDir(GT.recents[ranked[i].second].path), 0);
     for (const GoActive& a : GT.active) A.gotoCands += (int)GT.dirs[a.dir].names.size();
     gotoRead(toRead);
 }
@@ -650,7 +660,7 @@ static void gotoTop(size_t keep) {
 // Campo vuoto: le cartelle recenti, dalla più "di casa", esclusa quella aperta
 static void gotoSearchEmpty() {
     uint64_t now = fileTimeNow();
-    std::wstring cur = A.cur ? A.cur->path : L"\x1";
+    std::wstring cur = !GT.cmpFrom.empty() ? GT.cmpFrom : A.cur ? A.cur->path : L"\x1"; // la cartella che si confronta, non quella aperta, per "Confronta con…"
     for (int i = 0; i < (int)GT.items.size(); i++) {
         const GoItem& g = GT.items[i];
         if (g.recent < 0 || samePath(g.path, cur)) continue;
@@ -719,7 +729,11 @@ static void gotoSearchPath(const std::wstring& text) {
     GT.typed = rest.empty() && !dir.empty() ? dir : p;
     // "\\server" da solo non si può elencare
     bool canList = dir.size() >= 3 && !(dir[0] == L'\\' && dir.find(L'\\', 2) == std::wstring::npos);
-    if (!canList) { GT.res.push_back({ -2, 0, 0, 0 }); return; }
+    // Il percorso scritto come voce: non sapendo se è una cartella (un file, un nome che non c'è) "Confronta con…" non
+    // lo offre. Solo quello di cui la lettura ha detto che si elenca (known)
+    auto typedRow = [&](bool known) { if (GT.cmpFrom.empty() || known) GT.res.push_back({ -2, 0, 0, 0 }); };
+    if (!canList) { typedRow(false); return; }
+    if (!gotoScopeOk(dir)) return; // dentro un archivio: niente da scegliere
     if (A.cur && samePath(A.cur->path, dir) && !A.cur->isDrives) GT.absDir = gotoDirFromListing(A.cur);
     else GT.absDir = gotoDir(dir);
     GoDir& d = GT.dirs[GT.absDir];
@@ -730,7 +744,7 @@ static void gotoSearchPath(const std::wstring& text) {
     foldText(rest, GT.q);
     int m = (int)GT.q.size();
     if (!m) { // la cartella stessa, poi tutte le sottocartelle nell'ordine della lista
-        GT.res.push_back({ -2, 0, 0, 0 });
+        typedRow(d.ok);
         for (int c = 0; c < (int)d.names.size(); c++) GT.res.push_back({ GT.absDir, c, -c, 0 });
         return;
     }
@@ -739,7 +753,7 @@ static void gotoSearchPath(const std::wstring& text) {
         if (s >= 0) GT.res.push_back({ GT.absDir, c, s + (d.hidden[c] ? GB_HIDDEN : 0), 0 });
     }
     gotoTop(gotolim::RESULTS);
-    if (GT.res.empty()) GT.res.push_back({ -2, 0, 0, 0 }); // niente: si può comunque provare ad aprirlo
+    if (GT.res.empty()) typedRow(false); // niente: si può comunque provare ad aprirlo (non per il confronto: una cartella che non c'è non si confronta)
 }
 
 static bool gotoIsPathText(const std::wstring& t) {
@@ -795,10 +809,11 @@ static void gotoSearch(bool keepHot) {
     if (t.empty()) gotoSearchEmpty();
     else if (gotoIsPathText(t)) gotoSearchPath(t);
     else gotoSearchFuzzy(t);
-    gotoRunAsk(t); // un file o un comando? l'esito arriva da un thread (onGotoRun)
+    const bool run = GT.cmpFrom.empty(); // "Confronta con…" sceglie una cartella: un file o un comando non c'entrano
+    if (run) gotoRunAsk(t); // un file o un comando? l'esito arriva da un thread (onGotoRun)
     std::wstring keptParams;
-    bool kept = !t.empty() && gotoExecKeeps(t, keptParams); // la riga di prima, in attesa dell'esito per questo testo
-    if (!t.empty() && ((GT.ex.have && GT.ex.forText == t) || kept)) { // in cima, e voce attiva (hot = 0 qui sotto)
+    bool kept = run && !t.empty() && gotoExecKeeps(t, keptParams); // la riga di prima, in attesa dell'esito per questo testo
+    if (run && !t.empty() && ((GT.ex.have && GT.ex.forText == t) || kept)) { // in cima, e voce attiva (hot = 0 qui sotto)
         GT.ex.shownParams = kept ? keptParams : GT.ex.params;
         GT.res.insert(GT.res.begin(), GoRes{ -3, 0, 0, 0 });
         GT.execRow = true;
@@ -847,6 +862,7 @@ static void gotoClose() {
     if (!GT.open) return;
     gotoWaitCancel();
     GT.open = false;
+    GT.cmpFrom.clear();
     GT.closedAt = nowMs();
     tipHide();
     A.dirty = true;
@@ -893,8 +909,20 @@ static void gotoOpenHere() {
     gotoStart(p);
 }
 
+// "Confronta con…" (M_CMP_WITH, Alt+C): "Vai a" per scegliere la cartella da confrontare con from (la sua, a sinistra).
+// Se "Vai a" era già aperto, si riparte: le voci e lo scopo cambiano
+static void gotoOpenCompare(const std::wstring& from) {
+    if (GT.open) gotoClose();
+    GT.cmpFrom = from;
+    gotoStart(L"");
+}
+
 static void gotoGo(const std::wstring& p, bool newTab) {
+    // La cartella di partenza scritta per intero: un confronto con se stessa dice "uguale" per ogni voce. "Vai a" resta aperto
+    if (!GT.cmpFrom.empty() && samePath(GT.cmpFrom, p)) { notice(L"Scegli un'altra cartella", true); return; }
+    const std::wstring from = GT.cmpFrom; // gotoClose lo azzera
     gotoClose();
+    if (!from.empty()) { cmpWinOpen(from, p); return; } // la scelta è la cartella di destra; Ctrl+Invio e clic centrale come Invio
     if (newTab) tabNew(p, false);
     else navigate(p, 1, L"");
 }
@@ -1171,7 +1199,7 @@ static void drawGoto(double dt) {
     drawPanel(GT.x, GT.y - dy, GT.w, GT.h, px(ui::R_M), k);
     // Casella di testo
     float fx = GT.x + gap, fw = GT.w - gap * 2, fh = A.rowH, fy = GT.fieldY - dy;
-    drawField(GT.field, fx, fy, fw, fh, L"Vai a una cartella\x2026", k);
+    drawField(GT.field, fx, fy, fw, fh, GT.cmpFrom.empty() ? L"Vai a una cartella\x2026" : L"Confronta con quale cartella?\x2026", k); // lo scopo, dove si scrive (DESIGN §7)
     // Voci
     int n = (int)GT.res.size();
     float ih = GT.ih, textOff = floorf((ih - F.lineH) * 0.5f);
@@ -1231,8 +1259,10 @@ static bool gotoTipBuild(int index) {
                           L", l'ultima " + dateLine(rc.last));
     }
     if (favIndex(p) >= 0) tipRow(L"", L"Tra i preferiti");
-    tipRow(L"Apri", shortcutFor(M_OPEN)); // i tasti da kShortcuts; solo Invio, perché qui un clic apre (shortcutsOf aggiungerebbe "doppio clic")
-    tipRow(L"Nuova scheda", shortcutsOf(M_GOTO_NEWTAB));
+    // I tasti da kShortcuts; solo Invio, perché qui un clic apre (shortcutsOf aggiungerebbe "doppio clic"). Per il
+    // confronto la scelta lo apre, e non c'è una scheda nuova
+    tipRow(GT.cmpFrom.empty() ? L"Apri" : L"Confronta", shortcutFor(M_OPEN));
+    if (GT.cmpFrom.empty()) tipRow(L"Nuova scheda", shortcutsOf(M_GOTO_NEWTAB));
     tipRow(L"Sottocartelle", shortcutsOf(M_GOTO_ENTER));
     return true;
 }

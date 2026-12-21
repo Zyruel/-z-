@@ -61,6 +61,14 @@ static std::wstring tabPathOf(const TabState& t) {
     return t.pending ? t.pendingPath : t.cur ? t.cur->path : std::wstring();
 }
 
+// La cartella della scheda i, anche quella attiva (nei campi di App): "" per Questo PC, prima della prima lettura
+// e per un indice che non c'è
+static std::wstring tabPath(int i) {
+    if (i < 0 || i >= (int)A.tabs.size()) return std::wstring();
+    if (i == A.tab) return A.cur ? A.cur->path : std::wstring();
+    return tabPathOf(A.tabs[(size_t)i]);
+}
+
 static void updateTitle() {
     if (g_paneOther) { sessionTouch(); return; } // il titolo è del riquadro attivo (PaneOn, app.h)
     std::wstring t = L"[z]f";
@@ -314,9 +322,7 @@ static bool openedElsewhere(const std::wstring& parent, const std::wstring& sele
 //   riquadri=A500 R S400 R R   l'albero in pre-ordine: R un riquadro; A<n> due affiancati, S<n> uno
 //                              sopra l'altro, con n per mille dello spazio al primo dei due figli
 //   riquadro_attivo=2          il riquadro attivo (numero d'ordine, da 1)
-//   collegati=1|2|<radice>|<radice>
-//                              solo con due riquadri collegati (pair.cpp): i loro numeri d'ordine e le
-//                              cartelle di quando si sono collegati; senza la riga non lo sono
+//   (collegati=…               la riga di una versione di prima: non si scrive più, si ignora)
 //   riquadro=1                 comincia il blocco del riquadro 1: le quattro righe della sua anteprima
 //   anteprima=1                (stesse chiavi di impostazioni.txt, panePrevText; nel blocco del riquadro
 //                              attivo anche le cinque della finestra, winPrevText), poi "attiva=" e
@@ -397,7 +403,7 @@ static std::string tabsSerialize() {
     paneTreeText(0, t, leaves);
     int act = 1;
     for (size_t k = 0; k < leaves.size(); k++) if (leaves[k] == A.panes[(size_t)A.pane].id) act = (int)k + 1;
-    d = "riquadri=" + t + "\r\nriquadro_attivo=" + std::to_string(act) + "\r\n" + pairText(leaves);
+    d = "riquadri=" + t + "\r\nriquadro_attivo=" + std::to_string(act) + "\r\n";
     for (size_t k = 0; k < leaves.size(); k++) {
         int i = paneIndex(leaves[k]);
         if (i < 0) continue; // un albero che non torna con i riquadri non si scrive: il blocco manca e chi legge lo vede
@@ -760,16 +766,7 @@ static bool layoutParse(const std::vector<std::wstring>& lines, SavedLayout& L) 
             if (savedTreeParse(l.substr(9), t)) { L.tree.swap(t); hasTree = true; }
         }
         else if (!l.compare(0, 16, L"riquadro_attivo=")) activeNo = _wtoi(l.c_str() + 16);
-        else if (!l.compare(0, 10, L"collegati=")) { // "<n>|<n>|<radice>|<radice>": pairText
-            size_t b1 = l.find(L'|', 10), b2 = b1 == std::wstring::npos ? b1 : l.find(L'|', b1 + 1);
-            size_t b3 = b2 == std::wstring::npos ? b2 : l.find(L'|', b2 + 1);
-            if (b3 != std::wstring::npos) {
-                L.pair.a = _wtoi(l.c_str() + 10);
-                L.pair.b = _wtoi(l.c_str() + b1 + 1);
-                L.pair.rootA = l.substr(b2 + 1, b3 - b2 - 1);
-                L.pair.rootB = l.substr(b3 + 1);
-            }
-        }
+        else if (!l.compare(0, 10, L"collegati=")) continue; // di un'altra versione: i riquadri di una finestra normale non si collegano più (DESIGN §7)
         else if (!l.compare(0, 9, L"riquadro=")) {
             int n = _wtoi(l.c_str() + 9);
             cur = n >= 1 && n <= kSavedBlocksMax ? n - 1 : -1; // un numero senza senso: le sue righe si saltano

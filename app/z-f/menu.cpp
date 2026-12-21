@@ -57,6 +57,12 @@ static bool selectedTwoFolders(std::wstring& first, std::wstring& second) {
     return true;
 }
 
+// Una cartella che si può confrontare: non Questo PC ("") e non un archivio (il confronto legge il disco). Sul thread
+// UI: zipPathLike guarda solo il nome (zipSplit toccherebbe il disco), e una cartella chiamata "x.zip" resta fuori
+static bool cmpFolderOk(const std::wstring& path) {
+    return !path.empty() && !zipPathLike(path);
+}
+
 // Ciò che va tra i preferiti dalla selezione (singola): una cartella o un file, "" altrimenti. Non un
 // file dentro uno zip, che per aprirsi va estratto, né un'unità di Questo PC
 static std::wstring selectedFav(bool& file) {
@@ -189,12 +195,7 @@ static void menuOpenTab(float cx, float cy, int i) {
     menuSep();
     menuAdd(L"Dividi a destra", M_SPLIT_RIGHT); // il riquadro attivo, sulla stessa cartella (DESIGN §7)
     menuAdd(L"Dividi in basso", M_SPLIT_DOWN);
-    menuAdd(L"Collega a…", M_PAIR); // il riquadro attivo e un altro navigano insieme; la spunta dice che lo sono, un altro clic li scollega (pair.cpp)
-    if (pairOn(A.pane)) m.items.back().icon = MI_CHECK;
-    menuAdd(L"Confronta", M_COMPARE, pairOn(A.pane)); // sopra il collegamento: stato di ogni voce, colonna Stato e tinta (compare.cpp)
-    if (A.pair.compare && pairOn(A.pane)) m.items.back().icon = MI_CHECK;
-    menuAdd(L"Confronta per contenuto", M_CMP_CONTENT, pairOn(A.pane)); // «diverso» dai byte e non da dimensione e data; la spunta dice che è acceso (compare.cpp)
-    if (A.cmpByContent) m.items.back().icon = MI_CHECK;
+    menuAdd(L"Confronta con…", M_CMP_WITH, cmpFolderOk(tabPath(i))); // la cartella della scheda a sinistra, "Vai a" per scegliere quella di destra (compare.cpp); spenta in Questo PC e negli archivi
     menuSep();
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);
     menuAdd(L"Chiudi le altre schede", M_TAB_OTHERS, A.tabs.size() > 1);
@@ -355,6 +356,7 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         if (file && linkOf(A.cur, sel[0])) menuAdd(L"Apri percorso file", M_LINK_OPEN); // come Explorer
         if (!A.cmpWin && !selectedFolder().empty()) menuAdd(L"Apri in nuova scheda", M_NEWTAB); // la finestra del confronto non ha schede
         if (std::wstring l, r; selectedTwoFolders(l, r)) menuAdd(L"Confronta", M_CMP_NEW); // due cartelle: la finestra del confronto (compare.cpp)
+        else if (!A.cmpWin && !drives && !zip && !selectedFolder().empty()) menuAdd(L"Confronta con…", M_CMP_WITH_SEL); // una cartella: "Vai a" per scegliere l'altra (compare.cpp)
         bool favFile;
         std::wstring fav = selectedFav(favFile);
         if (!fav.empty()) menuAdd(favIndex(fav) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti", M_FAV_SEL);
@@ -500,7 +502,7 @@ static bool cmpWinRefuses(int id) {
     case M_NEWTAB: case M_TAB_NEW: case M_TAB_NEXT: case M_TAB_PREV: case M_TAB_OTHERS:
     case M_PREVIEW: case M_PREVIEW_RIGHT: case M_PREVIEW_BOTTOM: case M_PREVIEW_SWAP: case M_PANE_KEYS:
     case M_SIDEBAR: case M_PROFILE_MENU:
-    case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_PAIR: case M_COMPARE:
+    case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_CMP_WITH: case M_CMP_WITH_SEL:
         return true;
     }
     return false;
@@ -596,9 +598,7 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_PREVIEW:     previewToggle(); break;
     case M_SPLIT_RIGHT: paneSplit(false); break; // riquadri (panes.cpp)
     case M_SPLIT_DOWN:  paneSplit(true); break;
-    case M_PAIR:        pairCommand(); break; // riquadri collegati (pair.cpp)
-    case M_COMPARE:     cmpCommand(); break;  // il confronto dei due (compare.cpp)
-    case M_CMP_CONTENT: cmpContentCommand(); break; // «per contenuto» acceso o spento (compare.cpp)
+    case M_CMP_WITH: case M_CMP_WITH_SEL: cmpWithCommand(id, target); break; // "Confronta con…": "Vai a" per la cartella da confrontare (compare.cpp)
     case M_CMP_TO_RIGHT: cmpCopyCommand(true); break;  // Copia →, Copia ← sulle differenze (compare.cpp)
     case M_CMP_TO_LEFT:  cmpCopyCommand(false); break;
     case M_CMP_NEW:      cmpNewCommand(); break;  // "Confronta": due cartelle in una finestra sua (compare.cpp)

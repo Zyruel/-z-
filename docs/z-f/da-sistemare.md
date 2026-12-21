@@ -82,6 +82,23 @@ trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
 I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
 lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
 
+- [ ] **«Vai a» per il confronto: tre dubbi del controllo del 161** (`goto.cpp`, `menu.cpp`). (a) `cmpFolderOk` e `gotoScopeOk`
+  usano `zipPathLike` (solo il nome): una cartella vera chiamata `backup.zip` è rifiutata («né un archivio»), e una
+  sottocartella `x.zip` proposta da «Vai a» non passa da `gotoScopeOk` (si guarda solo il padre). Strada: `Listing::zipLen`
+  per le schede e rifiutare i nomi `.zip` alla scelta, oppure scriverlo come limite. (b) Invio su un percorso incollato prima
+  della fine della lettura non fa niente e non avvisa, perché la riga del percorso scritto compare solo con `d.ok`
+  (`gotoWaitStart` potrebbe aspettare l'esito). (c) Il suggerimento non dice la cartella di partenza (con Alt+C o la scheda
+  non attiva non si vede cosa sta a sinistra): `tipRow(L"Con", GT.cmpFrom)` nel tooltip. In più: `M_CMP_WITH_SEL` non ha
+  scorciatoia (parte da un'altra cartella di Alt+C): scriverlo tra le eccezioni di DESIGN comune §8.
+- [ ] **Le prove del collegamento dei riquadri provano una funzione tolta** (161, `prove\`): con «Collega a…» (Alt+L)
+  fuori dal programma, `riquadri-prova.py` (`collegati`, `collegati-manca`, `collegati-profilo`, `collegati-scelta`),
+  `correzioni-messaggi-prova.py` (`collega-vedi`, `collega-schede`, `collega-contenuto`) e le parti di
+  `confronto-prova.py`, `confronto-messaggi-prova.py` e `finestre-prova.py` che accendono il confronto con Alt+L e
+  Alt+C falliscono (cercano la riga `collegati=` o la voce nel menu delle schede). Correzione: togliere quelle
+  prove, e portare ciò che serve ancora (il confronto, il contenuto, le righe vuote) a entrare da «Confronta con…»
+  o da «Confronta» con due cartelle; `prove\riquadri-prova.py` e la voce di `/prova` §3 (`correzioni-messaggi-prova.py
+  <collega-…>`) si aggiornano con loro. La modifica a `.claude/skills/prova` la fa chi ha il permesso di cambiare `.claude/`.
+
 - [ ] **`appSettingsText` corregge a mano la riga `barra_laterale=`** (159, `settings.cpp`: `d.find("barra_laterale=")`
   e il carattere dopo). Funziona perché il motore scrive quella riga con il valore in un carattere solo; accoppia [z]f
   al formato di `sidebarSettingsText` (`core/sidebar.cpp`). Scenario: se il motore cambia la riga (due cifre, un
