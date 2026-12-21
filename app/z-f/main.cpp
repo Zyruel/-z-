@@ -196,6 +196,17 @@ static Forward forwardToRunning(const std::wstring& path, const std::wstring& se
     return FWD_NEW;
 }
 
+// Una finestra chiusa ma ancora in attesa di un'operazione sui file torna visibile (riaprire [z]f): anche `gone`
+// (messo da closeDeferred per fermare la rilettura di Copia → e ←) torna a 0, altrimenti la prima Copia dopo la
+// riapertura uscirebbe senza copiare
+static void closePendingUndo() {
+    A.closePending = false;
+    winHidden(false);
+    sessionReshown();
+    if (WIN_LIVE) InterlockedExchange(&WIN_LIVE->gone, 0);
+    ShowWindow(A.hwnd, SW_SHOW);
+}
+
 // Ricezione in una finestra del processo principale (findMainInstance)
 static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     if (cd && cd->dwData == ZF_COPYDATA_NOTICE && cd->cbData >= sizeof(wchar_t) && cd->lpData) { // il menu del launcher: un file che non si apre
@@ -203,7 +214,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
         while (!t.empty() && t.back() == 0) t.pop_back();
         // L'avviso si vede solo se la finestra è davanti (come per una cartella): senza il giro di
         // finestre_separate, che aprirebbe una finestra nuova vuota
-        if (A.closePending) { A.closePending = false; winHidden(false); sessionReshown(); ShowWindow(A.hwnd, SW_SHOW); }
+        if (A.closePending) closePendingUndo();
         openFromOutside(std::wstring(), std::wstring());
         notice(t, false);
         A.dirty = true;
@@ -221,7 +232,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     // fuori non può diventare una scheda sua
     if (A.separateWindows || A.cmpWin) { winOpenNew(msg.substr(bar + 1), msg.substr(0, bar)); return 1; }
     // Chiusa ma ancora in attesa di un'operazione sui file: riaprire [z]f la fa tornare
-    if (A.closePending) { A.closePending = false; winHidden(false); sessionReshown(); ShowWindow(A.hwnd, SW_SHOW); }
+    if (A.closePending) closePendingUndo();
     openFromOutside(msg.substr(bar + 1), msg.substr(0, bar));
     // WM_COPYDATA arriva con SendMessage: GetMessageW lo esegue dentro di sé e non torna al ciclo, che
     // disegnerebbe solo al prossimo messaggio (la scheda già aperta con la voce scelta restava ferma
