@@ -1,10 +1,11 @@
-// [z]f — il confronto tra due cartelle collegate: lo stato di ogni voce (DESIGN §10, "Confronto tra
-// cartelle e navigazione collegata").
+// [z]f — il confronto tra due cartelle: lo stato di ogni voce (DESIGN §7, "Confrontare"), e "Confronta con…"
+// (cmpWithCommand) che porta alla finestra del confronto.
 //
-// Sopra il collegamento (pair.cpp) un secondo comando (M_COMPARE) accende il confronto: ogni voce dei due
+// Sopra il collegamento (pair.cpp) la finestra del confronto (cmpWinSetup) accende il confronto: ogni voce dei due
 // riquadri è "uguale", "diversa" o "solo qui" (e, finché un secondo thread non l'ha deciso, "in calcolo"; una
 // cartella può essere "con differenze", una coppia "non verificata"). Lo stato sta in Listing::cmp (per indice di voce) e lo
-// mostrano la colonna Stato (columns.cpp) e la tinta della riga (render.cpp); ordine, gruppi e filtro
+// mostrano la colonna Stato (columns.cpp; nella finestra del confronto la colonna di mezzo, in fondo a questo file) e la
+// tinta della riga (render.cpp); ordine, gruppi e filtro
 // "solo differenze" passano dai menu delle colonne come per le altre.
 //
 // Uguale = stesso nome, e per un file stessa dimensione e data di modifica entro 2 s (FAT le arrotonda), o
@@ -638,7 +639,7 @@ static bool cmpMenuFilter(int c, float x, double t0) {
 // Per prove\confronto-prova.py `rilettura`: un fotogramma disegnato con il confronto acceso e le righe non valide (non
 // sono delle liste che i due riquadri mostrano) è, per un attimo, la vista normale in uno e quella allineata
 // nell'altro; una foto non lo prende (dura un fotogramma), il registro sì. Lo stesso lo scrive anche un fotogramma
-// legittimo (avvio, Alt+C, cartella cambiata): la prova guarda solo che non ne arrivino durante le riletture. Solo nella
+// legittimo (avvio della finestra, cartella cambiata): la prova guarda solo che non ne arrivino durante le riletture. Solo nella
 // build di prova
 static void cmpFrameCheck() {
     if (cmpHere() && !cmpRowsValidHere())
@@ -788,7 +789,7 @@ static void cmpZoomSet(bool on) {
         moved[(size_t)k] = 1;
     }
     tipHide();
-    layout(); // la colonna Stato compare o se ne va, e la geometria è quella della vista nuova
+    layout(); // la colonna Stato compare o se ne va (fuori dalla finestra del confronto), e la geometria è quella della vista nuova
     for (int k = 0; k < n; k++) {
         if (!moved[(size_t)k]) continue;
         PaneOn go(k);
@@ -813,7 +814,7 @@ static void cmpFixAll() {
         // l'altro, senza righe vuote, aveva le voci nell'ordine di quello che comandava
         if (cmpPaired(id) || A.slots || A.groupCol == COL_STATE) refilterQuiet();
         if (!cmpPaired(id)) continue;
-        // Le altre schede dei due riquadri: la scheda lasciata (che ha rotto il collegamento) ha ancora la vista
+        // Le altre schede dei due riquadri: la scheda lasciata (se il collegamento si è rotto) ha ancora la vista
         // fissa, la mappa dei posti e le voci nell'ordine di chi comandava; tornando attiva si riordina da sé
         // (resort), con la vista della sua cartella
         for (int i = 0; i < (int)A.tabs.size(); i++) {
@@ -1078,7 +1079,7 @@ static void cmpWinGone() {
 // Una finestra col confronto acceso si chiude (WM_DESTROY): senza lo spegnimento di cmpOff, solo il conto
 static void cmpWindowClosed() { if (A.pair.compare) cmpWinGone(); }
 
-// Il confronto si spegne, perché lo si è chiesto o perché il collegamento si scioglie (pairBreak). Qui il
+// Il confronto si spegne, perché il collegamento si scioglie (pairBreak) o la finestra si chiude. Qui il
 // poco che si può fare da qualunque punto: un risultato in arrivo non vale più, gli stati si liberano; il
 // resto (ordine, filtro, gruppi, layout dei riquadri) lo sistema un messaggio, fuori da ogni scambio
 static void cmpOff() {
@@ -1095,20 +1096,32 @@ static void cmpOff() {
     A.dirty = true;
 }
 
-// M_COMPARE, Alt+C: acceso o spento, come "Collega a…" (un solo comando)
-static void cmpCommand() {
-    if (g_inPane) { g_paneAfter.push_back([] { cmpCommand(); }); return; } // App è l'anteprima (PaneScope): all'uscita
-    if (g_paneOther) return;
-    if (!pairOn(A.pane)) {
-        notice(L"Impossibile confrontare: servono due riquadri collegati (Alt+L)", true);
-        return;
-    }
-    if (A.pair.compare) { cmpOff(); return; }
+// Il confronto si accende su una coppia già collegata: il solo punto che lo fa (cmpWinSetup)
+static void cmpOn() {
     A.pair.compare = true;
     InterlockedIncrement(&g_cmpOnWins);
-    cmpZoomSet(true); // i due riquadri in Dettagli, e la colonna Stato compare
+    cmpZoomSet(true); // i due riquadri in Dettagli, e la colonna Stato compare (non nella finestra del confronto: lì c'è quella di mezzo)
     cmpStart();
     A.dirty = true;
+}
+
+// "Confronta con…" (DESIGN §7, «Il confronto in una finestra sua»): apre "Vai a" per scegliere la cartella da
+// confrontare, e la scelta apre la finestra del confronto (gotoGo). La cartella di partenza, a sinistra: quella
+// selezionata nella lista (M_CMP_WITH_SEL), o quella della scheda tab (M_CMP_WITH: la scheda del menu, o la scheda
+// attiva con Alt+C). Questo PC e gli archivi non sono cartelle da confrontare
+static void cmpWithCommand(int id, int tab) {
+    // La selezione è quella della lista da cui è partito il menu, anche dentro il PaneScope dell'anteprima: subito.
+    // Gli altri due partono dalla scheda e non dipendono dalla lista
+    if (g_inPane && id != M_CMP_WITH_SEL) { g_paneAfter.push_back([id, tab] { cmpWithCommand(id, tab); }); return; }
+    if (g_paneOther) return;
+    const std::wstring from = id == M_CMP_WITH_SEL ? selectedFolder() : tabPath(tab);
+    if (!cmpFolderOk(from)) {
+        notice(L"Si confrontano due cartelle: non Questo PC né un archivio", true);
+        return;
+    }
+    // "Vai a" legge la lista (cartella corrente, passaggio del mouse): nel PaneScope sarebbe quella dell'anteprima
+    if (g_inPane) { g_paneAfter.push_back([from] { gotoOpenCompare(from); }); return; }
+    gotoOpenCompare(from);
 }
 
 // L'opzione "per contenuto" è cambiata (qui, o in un'altra finestra: appSettingsOther): un confronto acceso si
@@ -1118,7 +1131,7 @@ static void cmpOptionChanged() {
     if (A.pair.on && A.pair.compare) cmpStart();
 }
 
-// M_CMP_CONTENT: "diverso" dal contenuto (la dimensione cambia, o i byte) invece che da dimensione e data; la
+// L'interruttore «Per contenuto» della finestra del confronto: "diverso" dal contenuto (la dimensione cambia, o i byte) invece che da dimensione e data; la
 // scelta resta in impostazioni.txt
 static void cmpContentCommand() {
     if (g_inPane) { g_paneAfter.push_back([] { cmpContentCommand(); }); return; } // App è l'anteprima (PaneScope): all'uscita
@@ -1158,8 +1171,7 @@ static void cmpCopyCommand(bool right) {
     if (g_inPane) { g_paneAfter.push_back([right] { cmpCopyCommand(right); }); return; } // App è l'anteprima (PaneScope): all'uscita
     if (g_paneOther) return;
     if (!A.pair.on || !A.pair.compare) {
-        notice(A.pair.on ? L"Copia → e Copia ← valgono col confronto acceso: " + shortcutsOf(M_COMPARE)
-                         : L"Copia → e Copia ← valgono con due riquadri collegati e il confronto acceso: " + shortcutsOf(M_PAIR) + L", poi " + shortcutsOf(M_COMPARE), true);
+        notice(L"Copia → e Copia ← valgono nella finestra del confronto («Confronta con…», " + shortcutsOf(M_CMP_WITH) + L")", true);
         return;
     }
     if (g_syncRunning) { notice(L"Una copia del confronto è ancora in corso", true); return; } // anche il tasto tenuto premuto
@@ -1206,4 +1218,305 @@ static void cmpCopyCommand(bool right) {
         return;
     }
     syncCopyStart(std::move(items), same, held, A.cmpByContent, dst->path, tabTitleFor(dst->path), A.pair.pane[from], A.pair.pane[to]);
+}
+
+// --- la finestra del confronto (DESIGN §10, «Il confronto in una finestra sua») ---------------------------------
+// Una finestra di [z]f che nasce con due riquadri affiancati, collegati e col confronto acceso (calcolo, righe
+// allineate, Copia → e ←: gli stessi di sempre), senza barra laterale, anteprima e schede, e che non si salva né si
+// riapre. Chiuderla chiude il confronto (WM_DESTROY, cmpWindowClosed); il collegamento non si scioglie mai da sé
+
+// "Confronta" nel menu della lista con due cartelle selezionate (la prima, nell'ordine della lista, a sinistra)
+static void cmpNewCommand() {
+    // Subito, anche dentro il PaneScope dell'anteprima: la selezione è quella della lista da cui è partito il menu, e
+    // all'uscita dallo scope sarebbe quella della lista principale. La finestra nuova non dipende dalla lista
+    std::wstring left, right;
+    if (!selectedTwoFolders(left, right)) { notice(L"Per confrontare servono due cartelle selezionate", true); return; }
+    cmpWinOpen(left, right);
+}
+
+// La finestra nasce (winRun, dopo il font e la misura, prima che la cartella di sinistra sia arrivata): il riquadro
+// diviso a destra, la cartella right nel nuovo, i due collegati con le cartelle di partenza come radici e il confronto
+// acceso. Resta attivo il riquadro di sinistra. Le liste arrivano dopo: il
+// confronto parte quando ci sono tutte e due (cmpListingArrived), e la vista fissa in Dettagli la mette onListing
+static void cmpWinSetup(const std::wstring& right) {
+    const uint32_t left = A.panes[(size_t)A.pane].id;
+    paneTreeSplit(left, false, false, paneNewFrom(A.pane));
+    const int k = (int)A.panes.size() - 1;
+    {
+        PaneOn on(k);
+        navigate(right, 0, std::wstring());
+    }
+    if (!pairMake(left, A.panes[(size_t)k].id)) { // una finestra del confronto senza confronto non ha senso: si chiude
+        PostMessageW(A.hwnd, WM_CLOSE, 0, 0);
+        return;
+    }
+    cmpOn();
+}
+
+// Dal layout: barra laterale e anteprima restano chiuse, senza toccare ciò che dice impostazioni.txt per le altre
+// finestre (appSettingsText scrive com'erano nel file). Prima che il file sia arrivato (cmpLoaded) niente: le chiavi
+// cambiate rispetto all'avvio, che settingsLoaded rimette sopra il file, non devono includere queste due
+static void cmpWinQuiet() {
+    if (!A.cmpWin || !A.cmpLoaded) return;
+    A.sidebar.visible = false;
+    for (size_t k = 0; k < A.panes.size(); k++) paneSt((int)k).prevOpen = false;
+}
+
+// L'interruttore «Per contenuto» nella barra in fondo del riquadro di destra, prima dei contatori (DESIGN §10): la
+// scritta e la pillola di drawSwitch, col fondo dei pulsanti della barra sotto il mouse; è l'impostazione
+// confronto_contenuto (cmpContentCommand). Disegnato da destra: dà il bordo destro libero
+// per ciò che viene prima (il filtro). È della finestra, come ▯: il clic vale anche nel riquadro non attivo, senza attivarlo
+static float drawBarCmpSwitch(float right, float left, float y0, double dt) {
+    if (!A.cmpWin || !A.lastPane) return right;
+    A.cmpSwW = 0; // senza posto non si clicca (solo il riquadro che lo disegna: i campi sono della finestra)
+    const wchar_t* t = L"Per contenuto";
+    int n = (int)wcslen(t);
+    const float pad = px(ui::GAP_S), sw = px(ui::SWITCH_W);
+    float tw = (float)textWidth(t, n);
+    // Il riquadro stretto: prima ci vogliono i conteggi e la vista (right è già dopo di loro). Senza posto l'etichetta
+    // va via e resta la pillola (il tooltip la dice), e se non ci sta nemmeno quella niente: non sporge sulla barra accanto
+    const float barW = px(ui::GAP_M) + 1 + px(ui::GAP_L);
+    if (pad + tw + pad + sw + pad + barW > right - left) { n = 0; tw = 0; }
+    if (pad + sw + pad + barW > right - left) return right;
+    const float w = n ? pad + tw + pad + sw + pad : pad + sw + pad, x = right - w;
+    const float fy = y0 + px(ui::GAP_XS), fh = A.statusH - px(ui::GAP_XS) * 2;
+    hoverFadeUpdate(A.cmpSwHoverFade, A.cmpSwHover ? 0 : -1, dt);
+    const float ha = hoverAlpha(A.cmpSwHoverFade, 0);
+    if (ha > 0) rrect(x, fy, w, fh, px(ui::R_S), fadeA(C_HOVER, ha));
+    if (n) drawText(x + pad, y0 + floorf((A.statusH - F.lineH) * 0.5f), t, n, C_DIM);
+    drawSwitch(x + pad + (n ? tw + pad : 0.0f), y0, A.statusH, A.cmpByContent, A.cmpSwAnim, dt, 1.0f);
+    A.cmpSwX = x; A.cmpSwY = y0; A.cmpSwW = w; A.cmpSwH = A.statusH;
+    const float bar = x - px(ui::GAP_M);
+    rect(bar, fy + px(ui::GAP_XS), 1, fh - px(ui::GAP_XS) * 2, C_LINE); // come la barretta della vista
+    return bar - px(ui::GAP_L);
+}
+
+static bool cmpSwitchAt(int x, int y) {
+    return A.cmpWin && A.cmpSwW > 0 && x >= A.cmpSwX && x < A.cmpSwX + A.cmpSwW && y >= A.cmpSwY && y < A.cmpSwY + A.cmpSwH;
+}
+
+// --- la colonna di mezzo (DESIGN §10, «Il confronto in una finestra sua») ---------------------------------------
+//
+// Lo stato di ogni riga è un glifo colorato in una colonna sola, tra i due riquadri, al posto del bordo (paneGap, panes.cpp): niente
+// glifo per *uguale*, ≠ per *diverso* e *con differenze*, ◂ e ▸ dove la voce c'è solo a sinistra o a destra, ⋯ per *in calcolo*
+// e ? per *non verificata*. Si disegna dal riquadro attivo, che comanda: le sue righe (posti, anche quelli vuoti) sono le
+// stesse alla stessa altezza dell'altro, e lo scorrimento è uno. L'intestazione è senza titolo, con la freccia dell'ordine e
+// l'imbuto del filtro come le altre colonne (tableHeadDraw, del motore, con la sola colonna Stato); ordine, filtro e gruppi
+// restano quelli di COL_STATE dei riquadri. I lati e il fondo sono suoi: nessuno dei due riquadri li disegna.
+
+enum { CG_NONE, CG_DIFF, CG_LEFT, CG_RIGHT, CG_BUSY, CG_OVER };
+
+// Dove sta la colonna: x e larghezza tra i due riquadri, y0 e y1 sono quelle della finestra. ok: la finestra ha la colonna
+// (due riquadri affiancati nella finestra del confronto, anche prima che il confronto sia acceso)
+struct CmpColGeom { float x = 0, w = 0, y0 = 0, y1 = 0; bool ok = false; };
+static CmpColGeom cmpColGeom() {
+    CmpColGeom g;
+    if (!A.cmpWin || A.paneTree.empty()) return g;
+    const PaneNode& d = A.paneTree[0];
+    if (d.down || d.a < 0 || !paneIsCmpCol(0)) return g;
+    const PaneNode& a = A.paneTree[(size_t)d.a];
+    g.x = a.x + a.w;
+    g.w = paneGap(0);
+    g.y0 = d.y;
+    g.y1 = d.y + d.h;
+    g.ok = true;
+    return g;
+}
+
+// Le colonne del motore per l'intestazione di mezzo: Stato, senza titolo e con i testi dei suoi tooltip, e Nome senza titolo
+// (tableHeadDraw lo disegna sempre). Il resto delle definizioni non si usa: nessuna di quelle colonne ha larghezza.
+// Allineata a destra: il motore dà il posto all'imbuto a sinistra del titolo e lo tiene fermo quando compare
+static const TableCols& cmpColCols() {
+    static const TableCols cols = [] {
+        static TableColDef d[COL_COUNT];
+        d[COL_NAME] = kColDefs[COL_NAME];
+        d[COL_NAME].title = L"";
+        d[COL_STATE] = kColDefs[COL_STATE];
+        d[COL_STATE].title = L"";
+        d[COL_STATE].right = true;
+        return TableCols{ d, COL_COUNT, kColOrder, kColYield };
+    }();
+    return cols;
+}
+
+// La disposizione e l'intestazione della colonna di mezzo, per le funzioni del motore: Stato è l'unica colonna e occupa
+// la colonna meno un margine per lato; il titolo di Nome (che non c'è) non ha posto
+static void cmpColHead(const CmpColGeom& g, TableLayout& lay, TableHead& hd) {
+    const float pad = px(ui::GAP_S);
+    lay.colX[COL_STATE] = g.x + pad;
+    lay.colWd[COL_STATE] = g.w - pad * 2;
+    // nameEnd non oltre nameX: il motore non disegna il titolo di Nome
+    hd = { g.x, g.x + g.w, A.bodyY, A.headH, A.bodyY + floorf((A.rowH - F.lineH) * 0.5f), 0.0f, 0.0f };
+}
+
+// Il glifo di una riga e lo stato che dice. vi: la voce nella vista del riquadro attivo, -1 se il posto è una riga vuota (la
+// voce c'è solo nell'altro). leftHere: il riquadro attivo è quello di sinistra. onLeft: dove sta la voce, per ◂ e ▸
+struct CmpColCell { int glyph = CG_NONE; uint8_t st = CMP_NONE; bool onLeft = false; };
+static CmpColCell cmpColCellOf(int vi, bool leftHere) {
+    CmpColCell c;
+    if (vi < 0) {
+        c.st = CMP_ONLY;
+        c.onLeft = !leftHere;
+    } else {
+        c.st = cmpOf(A.cur, A.view[(size_t)vi]);
+        c.onLeft = leftHere;
+    }
+    switch (c.st) {
+    case CMP_DIFF: case CMP_DIRDIFF: c.glyph = CG_DIFF; break;
+    case CMP_ONLY: c.glyph = c.onLeft ? CG_LEFT : CG_RIGHT; break;
+    case CMP_BUSY: c.glyph = CG_BUSY; break;
+    case CMP_OVER: c.glyph = CG_OVER; break;
+    }
+    return c;
+}
+
+// Un carattere del testo, al centro della colonna (x, w) nella riga che comincia a y
+static void cmpColChar(wchar_t ch, float x, float w, float y, uint32_t col) {
+    float tw = (float)textWidth(&ch, 1);
+    drawText(x + floorf((w - tw) * 0.5f), y + floorf((A.rowH - F.lineH) * 0.5f), &ch, 1, col);
+}
+
+static void cmpColGlyphDraw(int glyph, float x, float w, float y) {
+    switch (glyph) {
+    case CG_DIFF:  cmpColChar(L'\x2260', x, w, y, C_CMP_DIFF_G); break;
+    case CG_LEFT:  drawUiIcon(x, y, w, A.rowH, IC_CARET_LEFT, C_CMP_ONLY_G); break;
+    case CG_RIGHT: drawUiIcon(x, y, w, A.rowH, IC_CARET_RIGHT, C_CMP_ONLY_G); break;
+    case CG_BUSY:  drawUiIcon(x, y, w, A.rowH, IC_MORE, C_FAINT); break;
+    case CG_OVER:  cmpColChar(L'?', x, w, y, C_FAINT); break;
+    }
+}
+
+// I posti visibili della lista del riquadro attivo e dove cadono: per disegnarli e per il tooltip. oy: lo scorrimento
+// che sposta le righe (con la dissolvenza d'ingresso della lista, come drawListItems)
+template <class Fn> static void cmpColEachRow(Fn&& fn) {
+    float ox, oy;
+    scrollOffset(ox, oy);
+    oy -= floorf((1 - A.listFade) * px(ui::LIST_ENTER_DY));
+    int s0, s1;
+    tableSlotsInSpan(A, lines(), oy, oy + viewLen(), s0, s1);
+    const bool leftHere = cmpCopyRight(nullptr);
+    for (int s = s0; s < s1; s++)
+        fn(cmpColCellOf(tableSlotItem(A, lines(), s), leftHere), A.listTop + tableSlotAlong(A, lines(), s) - oy);
+}
+
+// La colonna c'è e il confronto è acceso: l'intestazione e i glifi hanno senso (prima, solo il fondo)
+static bool cmpColLive() { return A.zoom == ZOOM_DETAILS && cmpHere(); }
+
+static void cmpColDraw(double dt) {
+    const CmpColGeom g = cmpColGeom();
+    if (!g.ok) return;
+    const float x = g.x, w = g.w;
+    // Il fondo, a fasce come quelle dei due riquadri: la fila delle schede (la barra del titolo), la riga del percorso,
+    // l'intestazione, la lista e le barre in fondo
+    rect(x, A.tabY, w, A.tabH, C_TABBAR);
+    rect(x, A.tabY + A.tabH - 1, w, 1, C_LINE);
+    rect(x, A.pathY, w, A.topH, C_BAR);
+    rect(x, A.pathY + A.topH - 1, w, 1, C_LINE);
+    rect(x, A.bodyY, w, A.headH, C_HEADER);
+    rect(x, A.bodyY + A.headH - 1, w, 1, C_LINE);
+    rect(x, A.listTop, w, A.listH, C_BG);
+    drawBarBand(x, x + w, A.footY - A.statusH, A.statusH);
+    if (A.timesH > 0) drawBarBand(x, x + w, A.footY - A.statusH - A.timesH, A.timesH);
+    if (cmpColLive()) {
+        TableLayout lay;
+        TableHead hd;
+        cmpColHead(g, lay, hd);
+        tableHeadDraw(cmpColCols(), lay, A.cmpColWin, cmpHeadState(), hd, 0, true, colFltMenu(), dt);
+        if (A.cur && A.listH > 0) {
+            clipBegin(x, A.listTop, x + w, A.listTop + A.listH);
+            cmpColEachRow([&](const CmpColCell& c, float y) { if (c.glyph) cmpColGlyphDraw(c.glyph, x, w, y); });
+            // Entrando in una cartella i glifi si dissolvono come le righe dei lati (la stessa copertura di drawListItems)
+            if (A.listFade < 1) rect(x, A.listTop, w, A.listH, fadeA(C_BG, (1 - A.listFade) * ui::LIST_ENTER_COVER));
+            clipEnd();
+        }
+    }
+    // I due lati, sopra tutto: come il bordo tra due riquadri (C_SEL_EDGE mentre si trascina)
+    const uint32_t lc = A.paneDrag == 0 ? C_SEL_EDGE : C_LINE;
+    rect(x, g.y0, 1, g.y1 - g.y0, lc);
+    rect(x + w - 1, g.y0, 1, g.y1 - g.y0, lc);
+}
+
+static int cmpColAt(int x, int y) {
+    const CmpColGeom g = cmpColGeom();
+    if (!g.ok || !cmpColLive() || x < g.x || x >= g.x + g.w) return CMC_NONE;
+    if (y >= A.bodyY && y < A.listTop) return CMC_HEAD;
+    if (y >= A.listTop && y < A.listTop + A.listH) return CMC_ROW;
+    return CMC_NONE;
+}
+
+// L'imbuto dell'intestazione di mezzo sotto il punto: COL_STATE o -1
+static int cmpColGlyphAt(int x, int y) {
+    const CmpColGeom g = cmpColGeom();
+    TableLayout lay;
+    TableHead hd;
+    cmpColHead(g, lay, hd);
+    return tableGlyphAt(cmpColCols(), lay, A.cmpColWin, cmpHeadState(), hd, x, y, 0, colFltMenu());
+}
+
+static bool cmpColHover(int x, int y) {
+    const bool head = cmpColAt(x, y) == CMC_HEAD;
+    TableWin& w = A.cmpColWin;
+    bool changed = false;
+    const int fh = head ? COL_STATE : -1;
+    if (fh != w.colFltHead) { w.colFltHead = fh; changed = true; }
+    const int fg = head ? cmpColGlyphAt(x, y) : -1; // dopo colFltHead: se l'imbuto si vede ne dipende (tableGlyphShown)
+    if (fg != w.colFltGlyph) { w.colFltGlyph = fg; changed = true; }
+    if (changed) A.dirty = true;
+    return changed;
+}
+
+static bool cmpColDown(int x, int y) {
+    if (cmpColAt(x, y) != CMC_HEAD) return false;
+    tipHide();
+    if (cmpColGlyphAt(x, y) >= 0) {
+        TableLayout lay;
+        TableHead hd;
+        cmpColHead(cmpColGeom(), lay, hd);
+        menuOpenFilter(COL_STATE, tableGlyphBox(cmpColCols(), lay, cmpHeadState(), hd, COL_STATE, 0).x); // il filtro per stato
+    } else {
+        colSortClick(COL_STATE);
+    }
+    return true;
+}
+
+static bool cmpColMenu(int x, int y) {
+    if (cmpColAt(x, y) != CMC_HEAD) return false;
+    if (A.cur) menuOpenGroup((float)x, (float)y); // la colonna di mezzo non ha colonne da mostrare: solo i gruppi, che senza cartella non ci sono
+    return true;
+}
+
+// Il tooltip sotto il punto: l'intestazione (titolo e imbuto, del motore, con la colonna Stato) o un glifo (l'indice dice lo
+// stato e dove sta la voce, cmpColTipTitle). true se il punto è della colonna, anche senza tooltip (una riga uguale)
+static bool cmpColTip(int x, int y, int& kind, int& index) {
+    const int at = cmpColAt(x, y);
+    if (at == CMC_NONE) return false;
+    if (at == CMC_HEAD) {
+        kind = cmpColGlyphAt(x, y) >= 0 ? TIP_TABLE_COLFILTER : TIP_TABLE_SORT;
+        index = COL_STATE;
+        return true;
+    }
+    cmpColEachRow([&](const CmpColCell& c, float ry) {
+        if (c.glyph && y >= ry && y < ry + A.rowH) { kind = TIP_CMPSTATE; index = c.st | (c.onLeft ? 0 : 0x100); }
+    });
+    return true;
+}
+
+// Lo stato per parola, nel titolo del tooltip, e sotto che cosa vuol dire (note, se non nullptr)
+static std::wstring cmpColTipTitle(int index, std::wstring* note) {
+    const uint8_t st = (uint8_t)(index & 0xFF);
+    const bool onLeft = (index & 0x100) == 0;
+    std::wstring n;
+    std::wstring t;
+    switch (st) {
+    case CMP_DIFF:
+        t = L"Diverso";
+        n = A.cmpByContent ? L"I byte dei due file non sono gli stessi" : L"Dimensione o data di modifica non sono le stesse";
+        break;
+    case CMP_DIRDIFF: t = L"Con differenze"; n = L"La cartella c'è da tutte e due le parti, ma dentro non è uguale"; break;
+    case CMP_ONLY:    t = onLeft ? L"Solo a sinistra" : L"Solo a destra"; n = L"Dall'altra parte non c'è"; break;
+    case CMP_BUSY:    t = L"In calcolo"; n = L"Il contenuto si sta ancora leggendo"; break;
+    case CMP_OVER:    t = L"Non verificata"; n = L"Non si è potuta controllare (troppo grande, lenta o illeggibile)"; break;
+    }
+    if (note) *note = n;
+    return t;
 }

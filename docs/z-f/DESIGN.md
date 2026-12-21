@@ -147,38 +147,79 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   divisioni. Il nuovo apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e
   diventa attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un
   avviso (informazione) lo dice.
-- **Collegare:** "Collega a…" (Alt+L), nel menu delle schede dopo le due divisioni, lega il riquadro
-  attivo a un altro: doppio clic su una cartella, Indietro, Avanti e Su di uno portano l'altro alla
-  cartella corrispondente (lo stesso percorso relativo alla radice, cioè la cartella di ognuno
-  quando li si è collegati). Una sola coppia per finestra. Lo stesso comando scollega; la voce ha la spunta
-  finché il riquadro è collegato.
-  - Con due soli riquadri collega subito; con più di due un avviso chiede il clic sul riquadro da
-    collegare (Esc, o il passare dell'avviso, annulla).
-  - Il primo clic su un riquadro non attivo è solo attivazione (§7, «Riquadro attivo»): anche il
-    clic sul titolo di una sua scheda lo sceglie, senza cambiare scheda (che scioglierebbe il
-    collegamento appena fatto).
-- **Confrontare:** "Confronta" (Alt+C), nel menu delle schede sotto "Collega a…", c'è (spenta) solo se
-  il riquadro è collegato, con la spunta quando il confronto è acceso; senza collegamento Alt+C dà un
-  avviso. Scollegare spegne il confronto.
-- **Confronta per contenuto:** voce a spunta del menu delle schede, sotto "Confronta" (abilitata come lui con i
-  riquadri collegati, senza scorciatoia). È un'opzione di [z]f, salvata in `impostazioni.txt` e uguale in tutte le
-  finestre. Il confronto acceso si rifà da capo quando cambia; spento, il clic dà un avviso che dice come
-  deciderà dal prossimo confronto.
-- **Stato e tinta:** col confronto acceso ogni voce dei due riquadri ha uno stato, *uguale*, *diverso* o
-  *solo qui*, nella colonna Stato (sotto) e in una tinta della riga (§2 del DESIGN comune: `C_CMP_DIFF`
+- **Confrontare:** il confronto di due cartelle è una finestra a sé, con le due liste una accanto all'altra e
+  una colonna di glifi in mezzo; chiuderla chiude il confronto. I riquadri di una finestra normale non si
+  collegano tra loro.
+
+```
+ Progetti\src                 │   │ Backup\src
+ Nome        Dim     Data     │   │ Nome        Dim     Data
+ a.txt       12 KB   10/12    │   │ a.txt       12 KB   10/12
+▒b.txt       12 KB   10/12    │ ≠ │▒b.txt       14 KB   18/12
+▒c.txt       3 KB    09/12    │ ◂ │
+                              │ ▸ │▒d.txt       1 KB    20/12
+ lib\                         │ ⋯ │ lib\
+```
+
+  `▒` segna una riga tinta.
+  - **Si entra da "Confronta con…"**: nel menu del tasto destro di una cartella (una sola selezionata, non uno
+    zip né Questo PC), nel menu di una scheda e con Alt+C, che parte dalla cartella del riquadro attivo (a
+    Questo PC un avviso dice che si confrontano due cartelle). La voce apre "Vai a" e la cartella scelta va a
+    destra, quella di partenza a sinistra. Con due cartelle selezionate il destro ha "Confronta", che apre
+    subito la finestra con le due (la prima a sinistra), senza "Vai a".
+  - **"Vai a" per il confronto** ha un suo scopo: il campo vuoto dice «Confronta con quale cartella?…» (non
+    «Vai a una cartella…») e l'elenco ha solo cartelle, anche tra le schede, i preferiti e i recenti: niente
+    file, archivi zip, Questo PC né la riga «Esegui». Il percorso scritto compare solo se è una cartella.
+    Invio, Ctrl+Invio e il clic centrale scelgono allo stesso modo (niente nuova scheda); il tooltip della
+    voce dice «Confronta».
+  - **La finestra** ha solo le due liste, ognuna con la sua riga del percorso (← → ↑), e la colonna centrale:
+    niente barra laterale, anteprima né schede, perché si veda subito che non è una finestra normale. Un
+    altro confronto apre un'altra finestra. Non si riapre dopo un riavvio né con un profilo; nel riavvio di un
+    aggiornamento si chiude come le altre e non torna.
+  - **La navigazione:** il doppio clic su una cartella entra da tutte e due le parti (dove manca, l'altro
+    lato ha solo voci «solo qui»); Indietro, Avanti e Su muovono i due lati insieme, e Su si ferma alle due
+    cartelle di partenza. Il primo clic su un lato non attivo è solo attivazione (§7, «Riquadro attivo»).
+  - **«Per contenuto»** è un interruttore (`drawSwitch`) nella barra in fondo, accanto ai conteggi: resta
+    un'opzione di [z]f in `impostazioni.txt` (`confronto_contenuto`), uguale in tutte le finestre, e
+    cambiarla rifà il confronto da capo.
+  - **Copia → e ←** (Ctrl+Alt+→ e ←, anche nel menu della lista) copiano la selezione da un lato all'altro.
+  - **Lo stato sta in una colonna sola, in mezzo, fatta di glifi**: nessun glifo per *uguale*; ≠ per *diverso*
+    e *con differenze*; ◂ e ▸ per la voce che c'è solo a sinistra o solo a destra (la punta indica il lato dove
+    sta); ⋯ per *in calcolo* e ? per *non verificata*. I due lati non hanno la colonna Stato, e dove una voce
+    manca la riga è solo vuota. Un glifo colorato si legge a colpo d'occhio scorrendo, e *uguale* senza glifo
+    lascia in vista solo le differenze.
+    - **I caratteri:** Segoe UI, il predefinito, ha ≠ ma non ◂ ▸ ⋯, e il carattere del testo lo sceglie
+      l'utente. ≠ e ? si scrivono col testo; ◂ ▸ ⋯ vengono dal font di icone (`IC_CARET_LEFT`,
+      `IC_CARET_RIGHT`, `IC_MORE`). Il ≠ a testo è un po' più piccolo e sottile delle frecce: accettato.
+    - **I colori** sono due pieni, `C_CMP_DIFF_G` (ambra) e `C_CMP_ONLY_G` (verde), nel DESIGN comune §2: le
+      tinte `C_CMP_DIFF` e `C_CMP_ONLY` sono trasparenti e su un fondo vuoto non si leggono come simbolo.
+      ⋯ e ? restano `C_FAINT`.
+    - **La larghezza** è `CMP_COL_W` (`theme.h`, con `px()`): 44 px a 96 DPI, 77 a 175%, 88 a 200%.
+    - **Il bordo tra i due lati resta trascinabile** da tutto il corpo della colonna, tranne l'intestazione;
+      doppio clic = lati uguali (sezione 7, "Riquadri").
+    - La colonna ha le stesse fasce dei due lati (percorso, intestazione, lista, barre in fondo) e due linee
+      ai lati; con i gruppi, le righe delle intestazioni di gruppo restano vuote. Se la vista non è Dettagli,
+      si vede solo il fondo.
+  - **Ordine, gruppi e filtro per stato** dall'intestazione della colonna centrale: senza titolo, con la
+    freccia dell'ordine e l'imbuto del filtro (a destra, l'imbuto compare al passaggio del mouse) come le
+    altre colonne; il clic ordina, l'imbuto filtra, il destro apre il menu dei gruppi. Il tooltip dice lo
+    stato in parole: Diverso, Con differenze, Solo a sinistra, Solo a destra, In calcolo, Non verificata. Nel
+    menu delle colonne di un lato «Stato» non c'è.
+- **Stato e tinta:** ogni voce dei due lati ha uno stato, *uguale*, *diverso* o
+  *solo qui*, nel glifo della colonna centrale (sopra) e in una tinta della riga (§2 del DESIGN comune: `C_CMP_DIFF`
   ambra per diverso, `C_CMP_ONLY` verde per solo qui; *uguale* non ha tinta, la riga normale è già il
   segnale di "a posto"). La tinta si vede in Dettagli, sotto selezione e hover.
 - **Gli stati che arrivano dopo:** da un thread che legge il disco. *In calcolo* (senza tinta), *con
   differenze* (una cartella che ha dentro una differenza o un nome mancante: la tinta di *diverso*) e *non
   verificata* (illeggibile, dentro uno zip, solo online, o oltre i tetti della visita: senza tinta).
 - **Che cosa vuol dire "diverso":** dimensione diversa o data di modifica che differisce di più di 2 s
-  (tolleranza per FAT), senza leggere i file; con "Confronta per contenuto" la dimensione diversa, o a
+  (tolleranza per FAT), senza leggere i file; con «Per contenuto» la dimensione diversa, o a
   parità di dimensione i byte diversi, e la data non conta. Una cartella presente da tutte e due le parti
   è *in calcolo* finché non si è visitato dentro, poi *uguale* o *con differenze*.
 - **Righe allineate:** le liste dei due riquadri sono l'unione dei nomi: ogni nome ha una riga, vuota
-  dal lato dove la voce non c'è. La riga vuota dice «manca» in `C_FAINT` nella colonna Stato e non ha
-  tinta, né sotto il mouse; il resto della riga è vuoto. Scorrimento, riga in vista e intestazioni dei
-  gruppi stanno alla stessa altezza nei due riquadri.
+  dal lato dove la voce non c'è. La riga vuota non ha tinta, né sotto il mouse, e non scrive «manca»: lo
+  stato sta nella colonna di mezzo. Scorrimento, riga in vista e intestazioni dei gruppi stanno alla stessa
+  altezza nei due lati.
   - *Scorrimento comune:* la rotellina, la barra di scorrimento, il trascinamento di un rettangolo o
     di un file al bordo e la tastiera scorrono i due riquadri insieme, anche con la rotellina sul
     riquadro che non è attivo; il riquadro che comanda decide il punto, l'altro lo segue senza un
@@ -193,24 +234,22 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     cursore; col clic l'ancora non si sposta (il clic sinistro su un riquadro non attivo fa solo da
     attivazione; col destro la fissa la selezione della voce), e Maiusc+clic estende dall'ultima voce
     cliccata.
-  - *Ordine, gruppi e filtri:* comanda il riquadro attivo (o, se è attivo uno fuori dalla coppia,
-    l'ultimo dei due che lo era); le righe che lì mancano vanno in fondo, per nome, o nel gruppo in
+  - *Ordine, gruppi e filtri:* comanda il lato attivo; le righe che lì mancano vanno in fondo, per nome, o nel gruppo in
     fondo. Cambiando il riquadro attivo le righe si riordinano. Lo Stato, uguale nei due lati,
     ordina, raggruppa e filtra in ogni caso. Una cartella da un lato e un file con lo stesso nome
     dall'altro stanno su due righe, ognuna con la sua riga vuota di fronte.
   - *Segni e menu del filtro:* il riquadro che non comanda mostra nell'intestazione i segni di
     ordine e filtro di chi comanda, e i suoi gruppi hanno il nome di chi comanda. Il menu del filtro
     di Stato conta le righe, quelli delle altre colonne le voci (una riga vuota non ha un valore).
-  - *Vista fissa:* col confronto acceso i due riquadri stanno in Dettagli, e il cambio di vista e lo
-    zoom non fanno niente, con l'avviso «Con il confronto la vista è Dettagli: Alt+C lo spegne».
-    Spegnendo, ogni riquadro torna alla vista che aveva.
-- **Copia → e Copia ←:** col confronto acceso, Ctrl+Alt+→ copia le voci selezionate del riquadro di
+  - *Vista fissa:* nella finestra del confronto i due lati stanno in Dettagli, e il cambio di vista e lo
+    zoom non fanno niente, con l'avviso «Nella finestra del confronto la vista è Dettagli».
+- **Copia → e Copia ←:** nella finestra del confronto, Ctrl+Alt+→ copia le voci selezionate del riquadro di
   sinistra (di sopra, se i due stanno uno sull'altro) nella cartella dell'altro; Ctrl+Alt+← fa il contrario.
   Valgono per la selezione del riquadro di partenza, qualunque dei due sia attivo; nel menu della lista
   c'è la voce «Copia → nell'altro riquadro» (o «←») del riquadro dove si è cliccato (con i riquadri uno
-  sull'altro ↓ e ↑, e il tasto resta Ctrl+Alt+→ e ←; dentro uno zip la voce è spenta). Senza confronto,
-  o con una cartella di Questo PC o dentro uno zip, un avviso dice perché non valgono. Un tasto tenuto
-  premuto non ripete la copia.
+  sull'altro ↓ e ↑, e il tasto resta Ctrl+Alt+→ e ←; dentro uno zip la voce è spenta).
+  - Fuori dalla finestra del confronto, o con una cartella di Questo PC o dentro uno zip, un avviso dice
+    perché non valgono. Un tasto tenuto premuto non ripete la copia.
   - *Cosa fa per ogni voce:* «uguale» non si tocca (l'avviso le conta); «solo qui» si copia nella riga
     vuota di fronte, una cartella con tutto il contenuto, e se la cartella di fronte «manca» la crea la
     copia; «diversa» sostituisce quella di fronte: la nuova si copia prima accanto, e solo a copia riuscita
@@ -223,13 +262,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     (l'osservatore, o una lettura dopo il lavoro in rete o con la cartella creata) le righe tornano
     «uguali», senza che si tocchi niente. È una copia come le altre: finestre della shell per i file in
     uso, avanzamento, Ctrl+Z e Ctrl+Y (anche per le sostituzioni: la versione di prima torna dal Cestino).
-- **Quando si scioglie:** con un avviso (informazione) e basta, quando si esce dalla radice (sopra,
-  un'altra unità, un preferito, un percorso scritto), quando si chiude uno dei due riquadri (l'avviso
-  va a quello che resta) e quando in uno dei due cambia la scheda attiva; il comando lo ricrea. Se
-  l'uscita è dovuta a una cartella sparita, il suo avviso resta e lo scioglimento gli si accoda.
-  Se la cartella corrispondente dall'altra parte non c'è, il riquadro mostra l'elenco vuoto con la
-  dicitura "manca" e il collegamento resta; Questo PC non si collega. Si salva con i riquadri (profili,
-  riavvio, schede riaperte).
+- **Cartella mancante:** se la cartella corrispondente dall'altra parte non c'è, il lato mostra l'elenco
+  vuoto con la dicitura "manca" e il confronto resta; Questo PC non si confronta.
 - **Composizione:** ogni riquadro ha fila di schede, riga del percorso, lista, anteprima e barra in
   fondo; la barra laterale è una, a sinistra, dalla barra del titolo al fondo: la riga del percorso di
   ogni riquadro, anche del primo, comincia al suo bordo (a `paneX`), come la lista. – □ × stanno alla
@@ -292,7 +326,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   colonne dei file e ciò che è solo di [z]f):
   - colonne, da sinistra, in ordine fisso: Nome, Destinazione, Tipo, Data modifica, Data creazione,
     Dimensione, Attributi (quali si vedono lo dice il menu delle colonne), e per ultima Stato, solo
-    con il confronto acceso. Nome prende lo spazio che
+    nella finestra del confronto. Nome prende lo spazio che
     avanza, le altre stanno a destra, larghe quanto scelto (predefinite `TYPE_W` 110, `DATE_W` 150
     per le due date, `SIZE_W` 100, `ATTR_W` 80, `STATE_W` 120, minimo `COL_MIN` 48). Dimensione
     allineata a destra, le altre a sinistra;
@@ -395,8 +429,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       titolo; il menu si apre solo in Dettagli;
     - i filtri delle colonne sono della scheda: restano con le ricariche, l'ordinamento e il cambio
       di vista, e si tolgono cambiando cartella, come il filtro per nome (§8, Esc).
-  - **Raggruppa per…** (in ogni vista): Tipo, Data modifica, Data creazione, Dimensione e, col
-    confronto acceso, Stato («Diversi», «Solo qui», «Non verificate», «Uguali», «In calcolo»: l'ordine
+  - **Raggruppa per…** (in ogni vista): Tipo, Data modifica, Data creazione, Dimensione e, nella
+    finestra del confronto, Stato («Diversi», «Solo qui», «Non verificate», «Uguali», «In calcolo»: l'ordine
     dell'ordinamento per Stato, anche nel menu del filtro; le cartelle «con differenze» stanno con «Diversi»).
     - in Questo PC solo Tipo (i tipi di unità);
     - Attributi non c'è: una voce ha più attributi, e in un gruppo deve starci una volta sola;
@@ -1457,37 +1491,18 @@ In `docs/core/DESIGN.md` §9.
 
 Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7.
 
-### Confronto tra cartelle e navigazione collegata
+### Confronto tra cartelle
 
-Due riquadri si **collegano**: navigano insieme, e sopra si può accendere il **confronto**, che mette
-le loro voci a paro e dice di ognuna se è uguale, diversa o c'è da una parte sola. Non è una vista
-nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il collegamento c'è già
-(sezione 7, "Collegare") e con lui lo stato di ogni voce, la colonna Stato e la tinta (sezione 7,
-"Confrontare"); qui resta ciò che manca. Ciò che non è ancora deciso è segnato *Proposta*.
-
-```
- A: Progetti\src                    │ B: Backup\src
- Nome        Dim     Stato          │ Nome        Dim     Stato
- a.txt       12 KB   uguale         │ a.txt       12 KB   uguale
-▒b.txt       12 KB   diverso        │▒b.txt       14 KB   diverso
-▒c.txt       3 KB    solo qui       │▒(manca)             manca
-▒(manca)             manca          │▒d.txt       1 KB    solo qui
-```
-
-`▒` segna una riga tinta. Con il confronto spento le liste sono normali, senza righe vuote.
+Il **confronto** mette le voci di due cartelle a paro e dice di ognuna se è uguale, diversa o c'è da una parte
+sola. Ha una finestra sua (sezione 7, "Confrontare"), con lo stato di ogni voce, la colonna centrale di glifi e
+la tinta; qui resta ciò che manca. Ciò che non è ancora deciso è segnato *Proposta*.
 
 - **Liste allineate, ordine, gruppi, filtri e vista fissa.** Fatti, descritti in sezione 7,
   "Confrontare" ("Righe allineate"). Restano *Proposta di dettaglio*: una riga senza voce nel
   riquadro che comanda non passa un filtro per colonna diverso da Stato (non ha il valore).
-- **Due interruttori.** *Navigazione collegata*, da sola: doppio clic, Indietro, Avanti e Su di un
-  riquadro portano l'altro alla cartella corrispondente; le liste restano normali (senza righe vuote,
-  senza scorrimento agganciato). *Confronto*, sopra il primo: righe allineate, stati, scorrimento e
-  cursore insieme. Le voci "Collega a…" e "Confronta" sono nel menu delle schede (sezione 7). Le righe
-  allineate e lo scorrimento comune sono fatti (sezione 7).
-- **Come si collega, uscire dalla cartella di partenza, cartella mancante.** Fatti, descritti in
-  sezione 7, "Collegare". Col confronto le voci dell'altro lato di una cartella mancante sono "solo
-  qui", ognuna con di fronte una riga "manca"; se la cartella compare (o la crea Copia →) l'elenco si
-  riempie.
+- **Cartella mancante.** Fatto, descritto in sezione 7, "Confrontare": le voci dell'altro lato di una
+  cartella mancante sono "solo qui", ognuna con di fronte una riga "manca"; se la cartella compare (o la
+  crea Copia →) l'elenco si riempie.
 - **Stato di una voce.** Fatto: la colonna Stato e la tinta di due colori, descritte in sezione 7
   ("Confrontare", "Lista"). Le righe «manca» non hanno tinta. Ordinamento, gruppi e filtro per Stato passano dalle righe unite (sopra). In Elenco e Icone
   il confronto non c'è: la vista è fissa in Dettagli (sopra).
@@ -1516,8 +1531,8 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
     visita parte comunque, con i tetti sopra: lì l'utente ha chiesto di leggere. *Deciso il 20/12/2026*; le
     strade non scelte sono in `idee.md`.
   - **Mai visitati:** i file solo online, gli zip e i collegamenti (junction).
-- **Il percorso.** Il collegamento si salva (sezione 7, "Collegare"); il confronto no: dopo un riavvio, o
-  riaprendo un profilo, si riaccende con Alt+C.
+- **Il percorso.** Il confronto non si salva (sezione 7, "Confrontare"): dopo un riavvio, o riaprendo un
+  profilo, si riapre con "Confronta con…" (Alt+C).
 - **Proposta — stati e testi.** Nel riquadro dove la voce c'è: *uguale*, *diverso*, *solo qui*; nella
   riga vuota dell'altro: *manca*. Una cartella presente da tutte e due le parti è *uguale* per nome:
   se contiene differenze lo dice "con differenze" (sopra). Una cartella e un file con lo stesso
@@ -1591,15 +1606,6 @@ ragioni offerte, non scritto con parole di chi ha deciso. Chi, quando e perché 
   - *`z-f-crash.txt` si scrive in coda,* con data e ora, PID e `ZF_TAG` di ogni crash e un tetto di dimensione. Motivo: la
     notte di prova cerca i crash. Tetto di 64 KB (`kCrashMax`), oltre il file riparte da capo; la
     versione è `ZF_TAG` + `ZF_VERSION`.
-  - *«Collega a…»: una regola sola, il primo clic su un riquadro non attivo, ovunque cada, sceglie.*
-    **Deciso da Zyruel il 20/12/2026** (rivede la prima decisione, «non si consuma col clic sulla fila
-    delle schede»). Motivo (proposto da Claude, non confermato da Zyruel): il difetto che la prima
-    decisione voleva togliere (il clic cambiava scheda, il collegamento si scioglieva, due avvisi e
-    niente collegamento) non c'è più dal 157; il clic sul titolo di una scheda di un riquadro non
-    attivo attiva il riquadro e collega, senza cambiare scheda, un avviso solo. Vale anche per il
-    clic centrale e il destro, Indietro/Avanti del mouse e F6 (tutti da `paneActivate` → `pairPicked`).
-    Strada non scelta (alla lettera, la scelta resta in attesa dopo il clic sulla fila delle schede):
-    in `idee.md`.
   - *I gruppi per Stato seguono l'ordine dell'ordinamento* (`cmpRank`: Diversi, Solo qui, Non verificate, Uguali, In
     calcolo). Motivo: due ordini sorprendono. *Fatto*, anche nel menu del filtro di Stato.
 - **Si tiene così** (motivo: scelte misurate o a basso rischio, per quelle del blocco A; quello scritto accanto per le altre).
@@ -1609,7 +1615,7 @@ ragioni offerte, non scritto con parole di chi ha deciso. Chi, quando e perché 
     sorpresa).
   - Confronto per contenuto: a blocchi da 1 MB e non con un hash; i file grandi per intero; tetto di 200.000 voci e 8 GiB
     per lato; otto letture insieme (non misurato su disco rotativo: `prove/solo-zyruel.md`); gli esiti ricordati senza ID del
-    file; «Confronta per contenuto» senza scorciatoia (è un'opzione a spunta, non un comando); gli esiti liberati con
+    file; «Per contenuto» senza scorciatoia (è un interruttore nella barra in fondo, non un comando); gli esiti liberati con
     l'ultima finestra col confronto e `CMP_PAIR_SCAN` 16; lo stato delle cartelle perso a ogni rilettura.
   - **Rete e unità ottiche senza «per contenuto»: la guardia attuale** («non verificata», nessuna visita), motivo: niente
     letture non chieste.

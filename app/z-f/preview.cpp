@@ -2359,6 +2359,7 @@ static void onPreviewResult(PvRes* o) {
 }
 
 static void previewToggle() {
+    if (A.cmpWin) { notice(L"La finestra del confronto non ha l'anteprima", true); return; }
     A.prevOpen = !A.prevOpen;
     if (!A.prevOpen) { // niente resta in memoria; riaprendo si rilegge
         pvClear();

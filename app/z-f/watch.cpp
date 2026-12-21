@@ -503,6 +503,8 @@ static void folderGone(std::wstring p) {
         p.resize(A.cur->zipLen); // dentro uno zip sparito o illeggibile: si va dove stava l'archivio
     while (p.size() > 3 && p.back() == L'\\') p.pop_back();
     size_t k = p.find_last_of(L'\\');
+    g_navFromDisk = true; // per la finestra del confronto (navigate): si risale anche oltre la cartella di partenza
+    struct Reset { ~Reset() { g_navFromDisk = false; } } reset;
     if (uncShareRoot(p)) {
         navigate(L"", 0, L""); // condivisione sparita: sopra c'è solo \\server, che non si elenca
     } else if (k != std::wstring::npos && k >= 2) {

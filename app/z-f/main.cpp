@@ -216,7 +216,9 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     if (bar == std::wstring::npos) return 0;
     // finestre_separate: una finestra nuova di questo processo, come Ctrl+N (chi ha avviato [z]f
     // ha già dato al processo il permesso di venire in primo piano)
-    if (A.separateWindows) { winOpenNew(msg.substr(bar + 1), msg.substr(0, bar)); return 1; }
+    // Anche se questa è la finestra del confronto: non ha schede (tabNew rifiuta), quindi una cartella da
+    // fuori non può diventare una scheda sua
+    if (A.separateWindows || A.cmpWin) { winOpenNew(msg.substr(bar + 1), msg.substr(0, bar)); return 1; }
     // Chiusa ma ancora in attesa di un'operazione sui file: riaprire [z]f la fa tornare
     if (A.closePending) { A.closePending = false; winHidden(false); sessionReshown(); ShowWindow(A.hwnd, SW_SHOW); }
     openFromOutside(msg.substr(bar + 1), msg.substr(0, bar));
@@ -341,6 +343,10 @@ static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
 static int winRun(WinStart& s) {
     winStateNew();
     A.startOptions = s.options;
+    A.cmpWin = !s.cmpRight.empty();
+    // La finestra del confronto non entra nei profili (profOthers guarda WinLive::starting: per lei un «sta partendo» che
+    // non finisce mai) né in schede.txt (sessionOn resta falso, qui sotto) né in riavvio-<pid>.txt (input.cpp, WM_DESTROY)
+    if (A.cmpWin) InterlockedExchange(&WIN_LIVE->starting, 1);
     A.startNotice = s.notice;
     A.restartPid = s.restartPid;
     A.startLines = std::move(s.lines);
@@ -442,8 +448,9 @@ static int winRun(WinStart& s) {
         return 1;
     }
     A.stGfx = winAgeMs();
-    // La finestra è partita: da qui è in schede.txt (prima, una che non parte lascerebbe un falso crash)
-    A.sessionOn = true;
+    // La finestra è partita: da qui è in schede.txt (prima, una che non parte lascerebbe un falso crash).
+    // Quella del confronto no: non si salva né si riapre (DESIGN §10)
+    A.sessionOn = !A.cmpWin;
     sessionTouch();
     sessionReopenArm(); // aperta mentre il file dice "riaperto=" (dopo un crash)
     fontCreate(A.scale);
@@ -453,6 +460,7 @@ static int winRun(WinStart& s) {
     RECT rc;
     GetClientRect(A.hwnd, &rc);
     gfxResize(rc.right, rc.bottom);
+    if (A.cmpWin) cmpWinSetup(s.cmpRight); // dopo il font e la misura (il layout li vuole), prima che arrivi la prima cartella
     // Disegna subito sul device definitivo (una finestra in più, o solo GPU): il primo Present su
     // una swapchain nuova costa al driver 15–30 ms, circa una volta su due (finestre-prova.py giri,
     // 4/12). Un frame del solo fondo presentato qui non lo nasconde: la cartella è già letta e il
@@ -579,6 +587,15 @@ static void winOpenNew(const std::wstring& path, const std::wstring& select, con
         s->placeState = 0;
         s->placeActive = 1;
     }
+    winLaunch(s);
+}
+
+// "Confronta": una finestra del confronto sulle due cartelle, a sinistra e a destra (DESIGN §10, «Il confronto
+// in una finestra sua»). Nasce nel processo, come "Nuova finestra", e non si salva né si riapre
+static void cmpWinOpen(const std::wstring& left, const std::wstring& right) {
+    WinStart* s = new WinStart;
+    s->start = left;
+    s->cmpRight = right;
     winLaunch(s);
 }
 

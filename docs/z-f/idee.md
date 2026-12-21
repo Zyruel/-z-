@@ -402,6 +402,40 @@ Le scelte sono in `DESIGN.md` §10. Qui le altre strade, con il loro costo.
 - **Stato solo con una tinta e un segno (=, ≠, →, ←) accanto al nome.** Nessuna colonna, ma niente
   ordinamento, gruppi e filtro per stato dai menu delle colonne.
 
+### Il confronto in una finestra sua: le strade non prese (Zyruel, 21/12/2026)
+
+Le scelte sono in `DESIGN.md` §10, «Il confronto in una finestra sua».
+
+- **Dove si apre.** (a) *Una modalità del corpo centrale:* il corpo della finestra corrente diventa il
+  confronto e nasconde gli altri riquadri finché non si esce (Esc o ×). Tutto in una finestra, ma lo stato
+  dei riquadri nascosti va salvato e rimesso. (b) *Una scheda di confronto* nel riquadro attivo, con i due
+  lati dentro: sopravvive al cambio di scheda e si salva con le schede, ma in un riquadro stretto i due lati
+  stanno scomodi.
+- **"Collega a…" e "Confronta".** (a) Tenere solo "Collega a…" per la navigazione in parallelo senza stati,
+  con Alt+C che apre "Confronta con…" (la consigliata da Claude). (b) Lasciare tutto com'è accanto alla
+  finestra nuova: due strade per la stessa cosa.
+- **I glifi.** → e ← al posto di ◂ e ▸, il verso in cui la voce andrebbe copiata (coerente con Copia → e
+  ←): ma «solo a sinistra» con una freccia che punta a destra si legge meno subito. Scartata anche
+  «un'immagine di prova delle serie prima di scegliere».
+- La colonna Stato scritta in tutti e due i lati, e la parola «manca» nella riga vuota: lo stato è uno per
+  riga, e lo si ripeteva.
+- **Ordine e filtro per stato.** (a) Solo un filtro rapido «Solo differenze» (un tasto e una voce), senza
+  ordine né gruppi per stato: meno codice, ma si perde ciò che c'è oggi. (b) Nessuno: la colonna centrale
+  solo da guardare.
+- **Alt+C** senza scorciatoia: solo dal tasto destro, Alt+C libero per altro.
+- **Due cartelle selezionate**: niente "Confronta" diretto, sempre "Confronta con…" e "Vai a".
+- **Il doppio clic su una cartella.** (a) Apre un'altra finestra di confronto per quella coppia: niente
+  navigazione dentro una finestra, ma una finestra in più a ogni livello. (b) Apre la cartella del lato
+  cliccato in una finestra normale: il confronto vede un livello solo.
+- **Che cosa ha la finestra.** Con la barra laterale (serve poco, le cartelle sono già scelte, e toglie
+  larghezza), o con barra e anteprima come una finestra normale (la più stretta per due liste).
+- **Schede di confronto**, una coppia per scheda: più confronti in una finestra, ma regole nuove per
+  salvarle, trascinarle e dar loro un titolo.
+- **Riaprirla dopo un riavvio**, con le due cartelle e il confronto rifatto: comodo per un lavoro lungo, ma
+  al riavvio parte una lettura non chiesta, e cambia la scelta del 19/12/2026.
+- **"Per contenuto"** come voce a spunta nel menu dell'intestazione centrale (si trova solo se lo si cerca)
+  o solo nel pannello delle opzioni (lontano dal confronto).
+
 ### Confronto tra cartelle: righe allineate, le strade non prese (Zyruel, 19/12/2026, prompt 146)
 
 Le scelte sono in `DESIGN.md` §10; la rappresentazione in `ARCHITETTURA.md`, "Confronto di due

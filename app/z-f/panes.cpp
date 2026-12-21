@@ -259,13 +259,21 @@ static int paneTreeCopy(int n, std::vector<PaneNode>& t) {
     return at;
 }
 
+// Quanto sta tra i due figli del nodo n: il bordo di 1 px, e nella finestra del confronto, tra i suoi due riquadri
+// affiancati, la colonna di mezzo (DESIGN §10, cmpColDraw in compare.cpp)
+static float paneGap(int n) {
+    return A.cmpWin && n == 0 && !A.paneTree[0].down ? px(ui::CMP_COL_W) : 1.0f;
+}
+// Il bordo n è la colonna di mezzo (e non una linea di 1 px)
+static bool paneIsCmpCol(int n) { return paneGap(n) > 1; }
+
 // Larghezza e altezza minime del sottoalbero n: affiancati si sommano (più il bordo), uno sopra
 // l'altro vale il più grande
 static float paneMinW(int n) {
     const PaneNode& d = A.paneTree[(size_t)n];
     if (d.a < 0) return px(ui::PANE_MIN_W);
     float a = paneMinW(d.a), b = paneMinW(d.b);
-    return d.down ? std::max(a, b) : a + b + 1;
+    return d.down ? std::max(a, b) : a + b + paneGap(n);
 }
 static float paneMinH(int n) {
     const PaneNode& d = A.paneTree[(size_t)n];
@@ -294,9 +302,9 @@ static void paneTreePlace(int n, float x, float y, float w, float h) {
         s.paneX = x; s.paneY = y; s.paneW = w; s.paneH = h;
         return;
     }
-    float len = (d.down ? h : w) - 1, la = paneSplitLen(n, len, d.frac), lb = len - la;
+    float gap = paneGap(n), len = (d.down ? h : w) - gap, la = paneSplitLen(n, len, d.frac), lb = len - la;
     if (d.down) { paneTreePlace(d.a, x, y, w, la); paneTreePlace(d.b, x, y + la + 1, w, lb); }
-    else { paneTreePlace(d.a, x, y, la, h); paneTreePlace(d.b, x + la + 1, y, lb, h); }
+    else { paneTreePlace(d.a, x, y, la, h); paneTreePlace(d.b, x + la + gap, y, lb, h); }
 }
 
 // Da layout: il rettangolo di ogni riquadro (a destra della barra laterale), le sue righe in alto, poi
@@ -338,7 +346,7 @@ static float minScaleK() { return g_dpiTo > 0 ? g_dpiTo / A.scale : 1.0f; }
 // il posto ai riquadri, e un minimo che dipendesse dalla larghezza di adesso cambierebbe stringendo.
 // Chiusa resta la banda (sidebarBandW)
 static void panesMinSize(float* w, float* h) {
-    float side = A.sidebar.visible ? px(ui::SIDE_MIN) : sidebarBandW();
+    float side = A.cmpWin ? 0 : A.sidebar.visible ? px(ui::SIDE_MIN) : sidebarBandW(); // la finestra del confronto non ha né barra né banda
     *w = *h = 0;
     if (A.paneTree.empty()) { *w = (side + px(ui::PANE_MIN_W)) * minScaleK(); return; }
     *w = (side + paneMinW(0)) * minScaleK();
@@ -376,19 +384,19 @@ static void panesDraw(double dt, double now) {
     paneDrawClipped(dt, now);
 }
 
-// La riga di 1 px tra i due figli del nodo n
+// La riga di 1 px tra i due figli del nodo n (nella finestra del confronto, la colonna di mezzo: w è la sua larghezza)
 static void paneEdgeLine(int n, float& x, float& y, float& w, float& h) {
     const PaneNode& d = A.paneTree[(size_t)n];
     const PaneNode& a = A.paneTree[(size_t)d.a];
     if (d.down) { x = d.x; y = a.y + a.h; w = d.w; h = 1; }
-    else { x = a.x + a.w; y = d.y; w = 1; h = d.h; }
+    else { x = a.x + a.w; y = d.y; w = paneGap(n); h = d.h; }
 }
 
 // I bordi tra i riquadri, sopra tutto quello che contengono: C_LINE, C_SEL_EDGE mentre si trascina
-// (come i bordi dei pannelli)
+// (come i bordi dei pannelli). Quello della finestra del confronto è la colonna di mezzo, che disegna i suoi due lati (cmpColDraw)
 static void panesDrawEdges() {
     for (int n = 0; n < (int)A.paneTree.size(); n++) {
-        if (A.paneTree[(size_t)n].a < 0) continue;
+        if (A.paneTree[(size_t)n].a < 0 || paneIsCmpCol(n)) continue;
         float x, y, w, h;
         paneEdgeLine(n, x, y, w, h);
         rect(x, y, w, h, n == A.paneDrag ? C_SEL_EDGE : C_LINE);
@@ -455,14 +463,13 @@ static void paneActivate(int i) {
     A.dirty = true;
     cmpLeadChanged(); // col confronto, ordine, gruppi e filtri delle righe unite sono ora di questo riquadro
     cmpCursorFollow(from); // e il cursore sta sul posto dell'altro
-    pairPicked(); // "Collega a…" con più di due riquadri aspettava questo
 }
 
 static bool paneClickActivate(int x, int y) {
     if (A.panes.size() < 2) return false;
     int k = paneAt(x, y);
     if (k < 0) return false;
-    if (k == A.pane) { pairPickCancel(); return false; } // "Collega a…" aspettava un altro riquadro: il clic su quello di partenza la annulla
+    if (k == A.pane) return false;
     g_activateByMouse = true;
     paneActivate(k);
     g_activateByMouse = false;
@@ -686,19 +693,9 @@ static void panesRestore(const SavedLayout& L, int how) {
     double t0 = nowMs();
     const SavedPane& me = L.panes[(size_t)L.active];
     if (how != PR_APPLY && !me.prev.empty()) panePrevApply(A, me.prev);
-    // I due riquadri collegati riaprono la cartella salvata anche se dall'altra parte non c'è più ("manca",
-    // come l'ultima volta): senza, il ripiego sulla cartella utente la porta fuori dalla radice e il
-    // collegamento si scioglie con un avviso che non dice il vero (pairRestore lo riprende dopo)
-    const int np = (int)L.panes.size();
-    auto linked = [&](size_t i) {
-        return how != PR_ADD && L.pair.a >= 1 && L.pair.b >= 1 && L.pair.a <= np && L.pair.b <= np && L.pair.a != L.pair.b &&
-               ((int)i == L.pair.a - 1 || (int)i == L.pair.b - 1);
-    };
-    if (linked((size_t)L.active)) g_pairFollow++;
     if (how == PR_REPLACE) tabsRestore(me.tabs, me.active, true);
     else if (how == PR_ADD) tabsRestore(me.tabs, me.active, false);
     else tabsReplace(me.tabs, me.active);
-    if (linked((size_t)L.active)) g_pairFollow--;
     if (L.panes.size() < 2 || L.tree.empty() || A.panes.size() != 1) return;
     std::vector<uint32_t> ids(L.panes.size(), 0);
     ids[(size_t)L.active] = A.panes[(size_t)A.pane].id;
@@ -727,12 +724,9 @@ static void panesRestore(const SavedLayout& L, int how) {
         int k = paneIndex(ids[i]);
         if (k < 0) continue;
         PaneOn on(k);
-        if (linked(i)) g_pairFollow++;
         tabsRestore(L.panes[i].tabs, L.panes[i].active, true);
-        if (linked(i)) g_pairFollow--;
     }
     layout();
-    if (how != PR_ADD) pairRestore(L, ids); // con PR_ADD la scheda attiva non è quella salvata: il collegamento non si rifà
     sessionTouch();
     A.dirty = true;
     hitchLog("riquadri: riaperti", (unsigned)L.panes.size(), nowMs() - t0); // raro (avvio, profilo): sempre nel registro, come "profilo: finestre raccolte"
@@ -809,6 +803,12 @@ static int paneEdgeAt(int x, int y) {
         if (A.paneTree[(size_t)n].a < 0) continue;
         float lx, ly, lw, lh;
         paneEdgeLine(n, lx, ly, lw, lh);
+        // La colonna di mezzo del confronto (DESIGN §10): si trascina da tutto il suo corpo, dalla riga del
+        // percorso al fondo, tranne l'intestazione, che ordina e filtra; la fila delle schede resta la barra del titolo
+        if (paneIsCmpCol(n)) {
+            if (y >= A.pathY && !(y >= A.bodyY && y < A.listTop) && x >= lx - gb && x <= lx + lw + g) return n;
+            continue;
+        }
         if (A.paneTree[(size_t)n].down ? (x >= lx && x < lx + lw && y >= ly - gb && y <= ly + g)
                                        : (y >= ly && y < ly + lh && x >= lx - gb && x <= lx + g)) return n;
     }
@@ -848,7 +848,7 @@ static bool paneEdgeDown(int x, int y, bool dbl) {
 static bool paneDragMove(int x, int y) {
     if (A.paneDrag < 0) return false;
     PaneNode& d = A.paneTree[(size_t)A.paneDrag];
-    float len = (d.down ? d.h : d.w) - 1;
+    float len = (d.down ? d.h : d.w) - paneGap(A.paneDrag);
     if (len <= 0) return true;
     float from = floorf(len * A.paneDragFrac0), at = (float)((d.down ? y : x) - A.paneDragAt0);
     d.frac = paneSplitLen(A.paneDrag, len, (from + at) / len) / len; // la parte che si vede, non oltre i minimi

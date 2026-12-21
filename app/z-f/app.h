@@ -24,10 +24,10 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_TEXT_COPY, M_TEXT_ALL, // testo dell'anteprima: copia la selezione, seleziona tutto (preview.cpp)
               M_PROFILE, M_PROFILE_NEW, // tendina dei profili: un profilo (la voce i è PF.v[i]), "Crea profilo…" (profiles.cpp)
               M_SPLIT_RIGHT, M_SPLIT_DOWN, // menu delle schede: divide il riquadro attivo a destra, in basso (panes.cpp)
-              M_PAIR,        // menu delle schede, Alt+L: collega il riquadro attivo a un altro, o lo scollega (pair.cpp)
-              M_COMPARE,     // menu delle schede, Alt+C: il confronto dei due riquadri collegati, acceso o spento (compare.cpp)
-              M_CMP_CONTENT, // menu delle schede: il confronto decide "diverso" dal contenuto e non da dimensione e data, acceso o spento (compare.cpp)
+              M_CMP_WITH,    // menu delle schede e Alt+C: "Confronta con…", "Vai a" per scegliere la cartella di destra (la scheda del menu, o la cartella del riquadro attivo con Alt+C); goto.cpp
+              M_CMP_WITH_SEL, // menu della lista, con una sola cartella selezionata: "Confronta con…" su quella cartella (Alt+C parte invece dalla cartella del riquadro)
               M_CMP_TO_RIGHT, M_CMP_TO_LEFT, // menu della lista e Ctrl+Alt+→ / ←, col confronto: le voci selezionate del riquadro di sinistra (o sopra) a quello di destra, e viceversa (compare.cpp)
+              M_CMP_NEW,     // menu della lista, con due cartelle selezionate: "Confronta", apre la finestra del confronto (compare.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
@@ -202,13 +202,10 @@ struct RestartRest { std::wstring place; std::vector<std::wstring> lines; };
 struct SavedTab { std::wstring path, select; };
 struct SavedNode { int a = -1, b = -1; bool down = false; float frac = 0.5f; };
 struct SavedPane { std::vector<SavedTab> tabs; int active = 0; std::vector<std::wstring> prev; };
-// Il collegamento dei riquadri (pair.cpp): i loro numeri d'ordine tra le foglie (da 1; 0: nessun collegamento) e le radici
-struct SavedPair { int a = 0, b = 0; std::wstring rootA, rootB; };
 struct SavedLayout {
     std::vector<SavedNode> tree; // vuoto con un riquadro solo
     std::vector<SavedPane> panes;
     int active = 0;              // il riquadro attivo
-    SavedPair pair;
 };
 enum { PR_REPLACE, PR_ADD, PR_APPLY }; // panesRestore: finestra appena nata senza cartella, con una cartella già in arrivo, un profilo in una finestra che c'è
 
@@ -349,12 +346,6 @@ struct PairState {
     // La lettura in corso di un riquadro l'ha chiesta il collegamento (non l'utente): una navigazione
     // dell'altro lato la sostituisce, una dell'utente no (pairNavigated)
     bool following[2] = {};
-    // "Collega a…" con più di due riquadri: il prossimo riquadro che diventa attivo (un clic, F6)
-    // è quello da collegare a pickFrom, se arriva prima di pickUntil
-    bool picking = false;
-    uint32_t pickFrom = 0;
-    double pickUntil = 0;
-    size_t pickPanes = 0; // quanti riquadri c'erano: dividere o chiudere durante la scelta non è un clic su uno da collegare
     // Il confronto (compare.cpp): acceso sopra il collegamento, che lo scioglie con sé. cmpGen: la richiesta
     // più recente al thread, quella che il risultato deve avere per valere; cmpMs/cmpSnapMs/cmpN: l'ultimo
     // calcolo (thread), la copia delle liste che lo precede (UI) e le voci dei due lati, per F12
@@ -552,7 +543,17 @@ struct App : UiState, PaneState, TableWin {
     double tabClickAt = -1e18, tabClickPrev = -1e18; // gli ultimi due clic sulla barra delle schede: tabBarPress
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
     bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
-    bool sessionOn = false;    // partita (device creato): salva in schede.txt (sessionTouch)
+    bool sessionOn = false;    // partita (device creato): salva in schede.txt (sessionTouch); la finestra del confronto no
+    // La finestra del confronto (DESIGN §10, «Il confronto in una finestra sua»; compare.cpp): due riquadri collegati
+    // con il confronto acceso, senza barra laterale, anteprima e schede, che non si salva né si riapre
+    bool cmpWin = false;
+    bool cmpLoaded = false;             // impostazioni.txt letto: da qui barra laterale e anteprima si tengono chiuse (cmpWinQuiet)…
+    bool cmpSideWas = false, cmpPrevWas = false; // …e com'erano nel file, perché lì restino quelle (appSettingsText): il confronto non le cambia alle altre finestre
+    float cmpSwX = 0, cmpSwY = 0, cmpSwW = 0, cmpSwH = 0; // l'interruttore «Per contenuto» nella barra in fondo (drawBarCmpSwitch): dove sta, per il clic e il tooltip
+    bool cmpSwHover = false;
+    HoverFade cmpSwHoverFade;
+    float cmpSwAnim = -1;               // drawSwitch (sotto zero: niente animazione alla comparsa)
+    TableWin cmpColWin;                 // l'intestazione della colonna di mezzo: l'imbuto sotto il mouse e la sua dissolvenza (cmpColDraw); sono della finestra, non del riquadro
     bool separateWindows = false; // finestre_separate: una cartella aperta da fuori apre una finestra nuova, non una scheda
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
@@ -615,6 +616,10 @@ struct PairFollow {
     PairFollow& operator=(const PairFollow&) = delete;
 };
 
+// Una navigazione che non è dell'utente ma del disco (la cartella è sparita, folderGone): la finestra del confronto non
+// la ferma, anche se porta fuori dalla cartella di partenza (se no il riquadro resterebbe su un elenco che non c'è più)
+static thread_local bool g_navFromDisk = false;
+
 // Dentro un PaneOn App è un riquadro non attivo, reso attivo per un momento (panes.cpp): la sua lista,
 // le sue schede, *t_cb e *t_pv sono i suoi. Quello che è della finestra e segue il riquadro attivo
 // non gira per lui: il layout si rimanda all'uscita (quello della finestra, col riquadro attivo); il
@@ -670,7 +675,6 @@ static void paneActivate(int i);          // panes.cpp
 static void paneSplit(bool down);         // panes.cpp: Dividi a destra, in basso
 static bool paneCloseLast();              // panes.cpp: l'ultima scheda del riquadro attivo si chiude: true se chiude il riquadro
 static void paneNext(int dir);            // panes.cpp: F6, Maiusc+F6
-static void paneOnlyOneNotice();          // panes.cpp: l'avviso di un comando che vuole più riquadri, con uno solo
 static void panesOthers(void (*f)());     // panes.cpp: f in ogni riquadro non attivo (PaneOn)
 static void panesLoadingTimer();          // panes.cpp: "caricamento…" di un riquadro che carica ancora (timer 2)
 static void panesNoticeTimer();           // panes.cpp: gli avvisi scaduti di tutti i riquadri si tolgono, il timer 1 va al prossimo
@@ -690,9 +694,21 @@ static PaneState& paneSt(int k);          // panes.cpp: lo stato del riquadro k 
 static void pairNavigated(const std::wstring& select); // pair.cpp: il riquadro di App ha aperto una cartella (onListing): l'altro lo segue, o il collegamento si scioglie
 static void pairNavStart();               // pair.cpp: il riquadro di App naviga per conto suo (navigate): la sua lettura non è più del collegamento
 static void pairCheck();                  // pair.cpp: i due riquadri e le loro schede ci sono ancora? se no il collegamento si scioglie con un avviso
-static void pairPicked();                 // pair.cpp: un riquadro è diventato attivo (paneActivate): è quello che "Collega a…" aspettava?
-static bool pairPickCancel();             // pair.cpp: Esc: "Collega a…" non aspetta più (true se aspettava)
-static void pairCommand();                // pair.cpp: M_PAIR, Alt+L
+static bool cmpWinStays(const std::wstring& path); // pair.cpp: nella finestra del confronto, path è dentro la cartella di partenza del riquadro di App (o è lei)? Fuori da lì non si va
+static void cmpWinSetup(const std::wstring& right); // compare.cpp: la finestra del confronto nasce divisa: la cartella di partenza a sinistra, right a destra, collegate e col confronto acceso (winRun)
+static void cmpWinQuiet();                // compare.cpp: nella finestra del confronto barra laterale e anteprima restano chiuse (layout)
+static void cmpWinOpen(const std::wstring& left, const std::wstring& right); // main.cpp: una finestra del confronto sulle due cartelle
+static void cmpNewCommand();              // compare.cpp: M_CMP_NEW, "Confronta" con due cartelle selezionate
+static float drawBarCmpSwitch(float right, float left, float y0, double dt); // compare.cpp: l'interruttore «Per contenuto» nella barra in fondo; dà il bordo destro libero per le parti prima
+static bool cmpSwitchAt(int x, int y);    // compare.cpp: il punto è sull'interruttore «Per contenuto»
+enum { CMC_NONE, CMC_HEAD, CMC_ROW };        // dove cade un punto nella colonna di mezzo: fuori, intestazione, righe
+static void cmpColDraw(double dt);        // compare.cpp: la colonna di mezzo della finestra del confronto (fondo, intestazione, glifi, i suoi due lati)
+static int cmpColAt(int x, int y);        // compare.cpp: CMC_HEAD, CMC_ROW o CMC_NONE per il punto (x, y)
+static bool cmpColHover(int x, int y);    // compare.cpp: l'imbuto dell'intestazione di mezzo sotto il mouse; true se è cambiato
+static bool cmpColDown(int x, int y);     // compare.cpp: clic sull'intestazione di mezzo: ordina, o l'imbuto apre il filtro (true: era suo)
+static bool cmpColMenu(int x, int y);     // compare.cpp: tasto destro sull'intestazione di mezzo: i gruppi (true: era suo)
+static bool cmpColTip(int x, int y, int& kind, int& index); // compare.cpp: il tooltip della colonna di mezzo (true: il punto è suo)
+static std::wstring cmpColTipTitle(int index, std::wstring* note); // compare.cpp: il titolo (e la riga sotto) del tooltip di un glifo
 static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
@@ -706,18 +722,15 @@ static const TableState& cmpHeadState();  // compare.cpp: lo stato di ciò che l
 #ifdef ZF_DEV
 static void cmpFrameCheck();              // compare.cpp (solo build di prova): il registro dice un fotogramma disegnato con le righe unite cadute (prove\confronto-prova.py rilettura)
 #endif
-static void cmpCommand();                 // compare.cpp: M_COMPARE, Alt+C
+static void cmpWithCommand(int id, int tab); // compare.cpp: M_CMP_WITH (tab: la scheda del menu, o quella attiva, A.tab, con Alt+C) e M_CMP_WITH_SEL: apre "Vai a" per scegliere la cartella da confrontare
 static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
 static bool cmpCopyRight(bool* vertical); // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista); vertical: stanno uno sull'altro
 static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static void onCmpDeep(struct CmpDeepRes* r, bool viewNow = true); // compare.cpp: gli esiti del lavoro lungo (contenuto, cartelle), a lotti (WM_APP_CMPDEEP)
-static void cmpContentCommand();          // compare.cpp: M_CMP_CONTENT, "per contenuto" acceso o spento
+static void cmpContentCommand();          // compare.cpp: l'interruttore «Per contenuto» della finestra del confronto, acceso o spento
 static void cmpOptionChanged();           // compare.cpp: l'opzione è cambiata (anche in un'altra finestra): il confronto acceso si rifà
-static bool pairOn(int k);                // pair.cpp: il riquadro k è uno dei due collegati
-static std::string pairText(const std::vector<uint32_t>& leaves); // pair.cpp: la riga "collegati=" per tabs.cpp (vuota se non c'è)
-static void pairRestore(const struct SavedLayout& L, const std::vector<uint32_t>& ids); // pair.cpp: il collegamento salvato, dopo che i riquadri sono tornati
 static void panesCollapse();              // panes.cpp: chiude tutti i riquadri tranne l'attivo (un profilo si apre al posto di quelli di prima)
 static void panesRestore(const SavedLayout& L, int how); // panes.cpp: i riquadri salvati (PR_REPLACE, PR_ADD, PR_APPLY)
 static bool tabDragArm(int x, int y, int tab); // tabdrag.cpp: la scheda tab è stata premuta: oltre la soglia si trascina
@@ -848,6 +861,7 @@ static void recentForget(const std::wstring& path);  // goto.cpp: cartella che n
 static void recentLoaded(const std::vector<std::wstring>& lines, bool read = true); // goto.cpp: recenti.txt letto all'avvio
 static void gotoOpen();                              // goto.cpp
 static void gotoOpenHere();                          // goto.cpp: dalla cartella aperta (clic sul percorso, Ctrl+L, F4)
+static void gotoOpenCompare(const std::wstring& from); // goto.cpp: "Vai a" per scegliere la cartella di destra del confronto con from (solo cartelle; la scelta apre la finestra del confronto)
 static bool gotoIsOpen();                            // goto.cpp
 static void gotoWaitTimer();                         // goto.cpp: timer 25, l'Invio che aspetta l'esito della verifica
 static void drawGoto(double dt);                     // goto.cpp

@@ -16,6 +16,10 @@ constexpr float PANE_MIN_W = 340, PANE_MIN_H = 240;
 constexpr float DATE_W = 150, SIZE_W = 100;     // colonne: larghezze predefinite (impostazioni.txt le cambia); DATE_W anche Data creazione
 constexpr float TYPE_W = 110, ATTR_W = 80;      // colonne Tipo (ci sta "Percorso di rete" di Questo PC) e Attributi
 constexpr float STATE_W = 120;     // colonna Stato del confronto tra cartelle (ci sta "con differenze", il testo più lungo)
+// La colonna di mezzo della finestra del confronto (DESIGN §10): sta al posto del bordo tra i due riquadri, larga
+// quanto serve a un glifo (≠ ◂ ▸ ⋯ ?) e, nell'intestazione senza titolo, alla freccia dell'ordine e all'imbuto del
+// filtro. Scelta sulle foto a 100%, 175% e 200%
+constexpr float CMP_COL_W = 44;
 // Due date di modifica che differiscono di meno non sono una differenza: FAT le arrotonda a 2 s (confronto
 // tra cartelle, intervalli da 100 ns come i FILETIME)
 constexpr uint64_t CMP_MTIME_TOL = 2ull * 10000000ull;

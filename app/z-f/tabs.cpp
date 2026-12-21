@@ -61,6 +61,14 @@ static std::wstring tabPathOf(const TabState& t) {
     return t.pending ? t.pendingPath : t.cur ? t.cur->path : std::wstring();
 }
 
+// La cartella della scheda i, anche quella attiva (nei campi di App): "" per Questo PC, prima della prima lettura
+// e per un indice che non c'è
+static std::wstring tabPath(int i) {
+    if (i < 0 || i >= (int)A.tabs.size()) return std::wstring();
+    if (i == A.tab) return A.cur ? A.cur->path : std::wstring();
+    return tabPathOf(A.tabs[(size_t)i]);
+}
+
 static void updateTitle() {
     if (g_paneOther) { sessionTouch(); return; } // il titolo è del riquadro attivo (PaneOn, app.h)
     std::wstring t = L"[z]f";
@@ -139,6 +147,8 @@ static void tabActivate(int i) {
 
 // Nuova scheda accanto a quella corrente
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select, bool ask) {
+    // Una finestra del confronto è un confronto, non ha schede (DESIGN §10): un altro confronto apre un'altra finestra
+    if (A.cmpWin) { notice(L"La finestra del confronto non ha schede", true); return; }
     TabState t;
     t.pending = true;
     t.pendingPath = path;
@@ -312,9 +322,7 @@ static bool openedElsewhere(const std::wstring& parent, const std::wstring& sele
 //   riquadri=A500 R S400 R R   l'albero in pre-ordine: R un riquadro; A<n> due affiancati, S<n> uno
 //                              sopra l'altro, con n per mille dello spazio al primo dei due figli
 //   riquadro_attivo=2          il riquadro attivo (numero d'ordine, da 1)
-//   collegati=1|2|<radice>|<radice>
-//                              solo con due riquadri collegati (pair.cpp): i loro numeri d'ordine e le
-//                              cartelle di quando si sono collegati; senza la riga non lo sono
+//   (collegati=…               la riga di una versione di prima: non si scrive più, si ignora)
 //   riquadro=1                 comincia il blocco del riquadro 1: le quattro righe della sua anteprima
 //   anteprima=1                (stesse chiavi di impostazioni.txt, panePrevText; nel blocco del riquadro
 //                              attivo anche le cinque della finestra, winPrevText), poi "attiva=" e
@@ -395,7 +403,7 @@ static std::string tabsSerialize() {
     paneTreeText(0, t, leaves);
     int act = 1;
     for (size_t k = 0; k < leaves.size(); k++) if (leaves[k] == A.panes[(size_t)A.pane].id) act = (int)k + 1;
-    d = "riquadri=" + t + "\r\nriquadro_attivo=" + std::to_string(act) + "\r\n" + pairText(leaves);
+    d = "riquadri=" + t + "\r\nriquadro_attivo=" + std::to_string(act) + "\r\n";
     for (size_t k = 0; k < leaves.size(); k++) {
         int i = paneIndex(leaves[k]);
         if (i < 0) continue; // un albero che non torna con i riquadri non si scrive: il blocco manca e chi legge lo vede
@@ -573,6 +581,7 @@ static void sessionOnTimer() {
 // Ogni finestra aperta mentre il file dice "riaperto=" arma il timer 24 per la fine di quel tempo:
 // allora salva, e il file torna "aperto=" anche se la principale si è chiusa prima
 static void sessionReopenArm() {
+    if (!A.sessionOn) return; // la finestra del confronto non si salva: il timer la metterebbe in schede.txt
     AcquireSRWLockShared(&g_sessionLock);
     ULONGLONG until = g_sessionReopenUntil, now = GetTickCount64();
     ReleaseSRWLockShared(&g_sessionLock);
@@ -757,16 +766,7 @@ static bool layoutParse(const std::vector<std::wstring>& lines, SavedLayout& L) 
             if (savedTreeParse(l.substr(9), t)) { L.tree.swap(t); hasTree = true; }
         }
         else if (!l.compare(0, 16, L"riquadro_attivo=")) activeNo = _wtoi(l.c_str() + 16);
-        else if (!l.compare(0, 10, L"collegati=")) { // "<n>|<n>|<radice>|<radice>": pairText
-            size_t b1 = l.find(L'|', 10), b2 = b1 == std::wstring::npos ? b1 : l.find(L'|', b1 + 1);
-            size_t b3 = b2 == std::wstring::npos ? b2 : l.find(L'|', b2 + 1);
-            if (b3 != std::wstring::npos) {
-                L.pair.a = _wtoi(l.c_str() + 10);
-                L.pair.b = _wtoi(l.c_str() + b1 + 1);
-                L.pair.rootA = l.substr(b2 + 1, b3 - b2 - 1);
-                L.pair.rootB = l.substr(b3 + 1);
-            }
-        }
+        else if (!l.compare(0, 10, L"collegati=")) continue; // di un'altra versione: i riquadri di una finestra normale non si collegano più (DESIGN §7)
         else if (!l.compare(0, 9, L"riquadro=")) {
             int n = _wtoi(l.c_str() + 9);
             cur = n >= 1 && n <= kSavedBlocksMax ? n - 1 : -1; // un numero senza senso: le sue righe si saltano
@@ -963,6 +963,7 @@ static float tabWidth() {
 // la ×. plusHit: sopra il +.
 static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
     *closeHit = *plusHit = false;
+    if (A.cmpWin) return -1; // niente schede: la fila è solo la barra del titolo, per trascinare la finestra (drawTabs)
     if (A.tabH <= 0 || y < A.tabY || y >= A.tabY + A.tabH || x >= A.rowX1) return -1; // y < 0: il mouse sopra la finestra
     float tw = tabWidth(), x0 = A.tabStripX;
     int n = (int)A.tabs.size();
@@ -978,12 +979,37 @@ static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
 // barra C_ACCENT della scheda attiva solo nel riquadro attivo: negli altri la scheda attiva resta C_BAR
 // senza barra (DESIGN §7, "Riquadro attivo"). ▯, profili e pulsanti di sistema li disegna render
 // (drawChromeTitle), della finestra
+// Le tre parti della scheda attiva, uguali nella fila di schede e nella finestra del confronto (che ha il solo nome del
+// riquadro): la forma con gli angoli superiori da R_M, la pillola in alto, lontana dagli angoli, e la linea sotto la
+// fila, interrotta sotto di lei
+static void tabShapeDraw(float x, float top, float th, float tw) { rrect(x, top, tw - 1, th + px(ui::R_M), px(ui::R_M), C_BAR); }
+static void tabAccentDraw(float x, float top, float tw) {
+    float in = px(ui::R_M), eh = std::max(1.0f, px(ui::EDGE));
+    rrect(x + in, top, tw - in * 2, eh, eh * 0.5f, C_ACCENT);
+}
+static void tabBaseLineDraw(float rowX0, float rowX1, float ax, float tw, float ly) {
+    rect(rowX0, ly, ax - rowX0, 1, C_LINE);
+    rect(ax + tw - 1, ly, rowX1 - (ax + tw - 1), 1, C_LINE);
+}
+
 static void drawTabs(double dt) {
     if (A.tabH <= 0) return;
     bool pact = !g_paneOther;
     float x1 = A.rowX1, tw = tabWidth(), x0 = A.tabStripX, t0 = px(ui::TAB_TOP), top = A.tabY + t0, th = A.tabH - t0;
     float textY = top + floorf((th - F.lineH) * 0.5f);
     rect(A.rowX0, A.tabY, x1 - A.rowX0, A.tabH, C_TABBAR);
+    if (A.cmpWin) { // la finestra del confronto non ha schede: la cartella del riquadro nella forma della scheda attiva, senza × né +
+        std::wstring t = tabTitle(A.tab);
+        float nameW = std::min(A.tabStripW, std::max(px(ui::TAB_MIN), (float)textWidth(t.c_str(), (int)t.size()) + px(ui::TAB_TEXT_X) * 2));
+        float x = A.tabStripX;
+        if (nameW > 0) {
+            tabShapeDraw(x, top, th, nameW);
+            drawText(x + px(ui::TAB_TEXT_X), textY, t, pact ? C_TEXT : C_DIM, x + nameW - px(ui::TAB_TEXT_X));
+            if (pact) tabAccentDraw(x, top, nameW - 1); // il riquadro attivo: come l'indicatore della scheda attiva
+        }
+        tabBaseLineDraw(A.rowX0, x1, x, nameW, A.tabY + A.tabH - 1);
+        return;
+    }
     int hover = pact ? A.tabHover : -1;
     if (pact) {
         hoverFadeUpdate(A.tabFade, A.tabHover, dt);
@@ -998,7 +1024,7 @@ static void drawTabs(double dt) {
         float x = x0 + i * tw;
         bool act = i == A.tab, hov = i == hover;
         // Scheda attiva: angoli superiori da 8 px, si fonde con la riga del percorso (che la copre sotto)
-        if (act) rrect(x, top, tw - 1, th + px(ui::R_M), px(ui::R_M), C_BAR);
+        if (act) tabShapeDraw(x, top, th, tw);
         float ha = act || !pact ? 0 : hoverAlpha(A.tabFade, i);
         if (ha > 0) rrect(x + px(ui::GAP_XS), top + px(ui::GAP_XS), tw - 1 - px(ui::GAP_XS) * 2, th - px(ui::GAP_S), px(ui::R_S), fadeA(C_HOVER, ha));
         if (!act && i + 1 != A.tab) rect(x + tw - 1, top + px(ui::TAB_SEP_INSET), 1, th - px(ui::TAB_SEP_INSET) * 2, C_LINE);
@@ -1013,16 +1039,11 @@ static void drawTabs(double dt) {
             drawUiIcon(cx, top, closeW, th, IC_CLOSE, C_DIM);
         }
     }
-    if (pact) { // indicatore della scheda attiva: pillola in alto, lontana dagli angoli arrotondati
-        float in = px(ui::R_M), eh = std::max(1.0f, px(ui::EDGE));
-        rrect(floorf(A.tabLineX) + in, top, A.tabLineW - in * 2, eh, eh * 0.5f, C_ACCENT);
-    }
+    if (pact) tabAccentDraw(floorf(A.tabLineX), top, A.tabLineW); // indicatore della scheda attiva
     float plusX = x0 + A.tabs.size() * tw;
     float pa = pact ? hoverAlpha(A.tabBtnFade, 0) : 0;
     if (pa > 0) drawChromeBg(plusX, top, A.rowH * ui::TAB_PLUS_W, th, C_HOVER, pa);
     drawUiIcon(plusX, top, A.rowH * ui::TAB_PLUS_W, th, IC_ADD, C_DIM);
     // linea sotto la fila, interrotta sotto la scheda attiva
-    float ax = x0 + A.tab * tw, ly = A.tabY + A.tabH - 1;
-    rect(A.rowX0, ly, ax - A.rowX0, 1, C_LINE);
-    rect(ax + tw - 1, ly, x1 - (ax + tw - 1), 1, C_LINE);
+    tabBaseLineDraw(A.rowX0, x1, x0 + A.tab * tw, tw, A.tabY + A.tabH - 1);
 }

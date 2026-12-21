@@ -132,7 +132,16 @@ static void appSettingsText(std::string& d, std::string* shared) {
     put("colonne", cols);
     tableColsSettingsText(kCols, A, d, shared);
     put("estensioni", b(A.showExt));
+    // La finestra del confronto tiene chiuse barra laterale e anteprima (cmpWinQuiet), ma il file dice com'erano: a una
+    // finestra nuova non cambia niente. L'anteprima qui, la barra con la riga che il motore ha già messo in d
+    const bool prevOpen = A.prevOpen;
+    if (A.cmpWin && A.cmpLoaded) {
+        A.prevOpen = A.cmpPrevWas;
+        const size_t at = d.find("barra_laterale=");
+        if (at != std::string::npos && at + 15 < d.size()) d[at + 15] = A.cmpSideWas ? '1' : '0';
+    }
     d += panePrevText(A); // della finestra, non di [z]f: non vanno a `shared`
+    A.prevOpen = prevOpen;
     d += winPrevText(false); // la barra laterale la scrive il motore
     put("anteprima_formattata", b(A.prevFormat));
     put("carattere_anteprima", toUtf8(FM.face));

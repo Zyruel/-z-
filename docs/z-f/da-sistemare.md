@@ -63,11 +63,52 @@ trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
   (`WM_PAINT`) 66 ms alle 09:11:00 e `0x800D` (`WM_APP_PREVIEW`, arriva l'anteprima) 40 ms alle 11:52:28, una volta
   ciascuno in 3218 giri. Deduzione: un singhiozzo del PC e non del codice, perché non tornano (e `WM_NULL` peggiore è
   22 ms in tutta la notte). Strade: (a) tenere così; se tornano in una prova, guardare che cosa girava sul PC (consiglio).
+- [ ] **La finestra del confronto in un riavvio per aggiornamento: si chiude e non torna?** (159). Il DESIGN §10 lo
+  segna *Proposta di Claude*; il codice è fatto così (`restartKeep()` non è chiamata alla chiusura, `input.cpp`).
+  Scenario: aggiornamento con una finestra normale e una del confronto aperte; dopo il riavvio c'è solo la normale.
+  Con aperta la sola finestra del confronto il riavvio non riapre niente. Strade: (a) così, il confronto non si salva
+  mai (consiglio, come la scelta del 19/12/2026); (b) riaprirla dopo il riavvio con le sue due cartelle (costa una riga
+  in `riavvio-<pid>.txt` e un caso in `restartOpenRest`).
+
+- [ ] **La finestra del confronto con una cartella di partenza sparita o rinominata da fuori** (159, `pair.cpp`
+  `pairNavigated`, `watch.cpp` `folderGone`). Sparita: il lato risale alla cartella sopra (`g_navFromDisk`), il confronto
+  e il collegamento restano accesi e la radice non cambia: Copia → e ← agiscono su quella cartella sopra, e da lì ↑ e le
+  sottocartelle sono bloccate. Rinominata: `A.pair.root` resta il nome vecchio e `cmpWinStays` blocca ogni
+  sottocartella. Strade: (a) chiudere la finestra con un avviso (consiglio: il confronto non ha più senso e i due casi
+  sono rari); (b) spegnere il confronto e lasciare le due liste; (c) seguire il nuovo nome aggiornando la radice.
 
 ## Da correggere
 
 I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
 lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
+
+- [ ] **«Vai a» per il confronto: tre dubbi del controllo del 161** (`goto.cpp`, `menu.cpp`). (a) `cmpFolderOk` e `gotoScopeOk`
+  usano `zipPathLike` (solo il nome): una cartella vera chiamata `backup.zip` è rifiutata («né un archivio»), e una
+  sottocartella `x.zip` proposta da «Vai a» non passa da `gotoScopeOk` (si guarda solo il padre). Strada: `Listing::zipLen`
+  per le schede e rifiutare i nomi `.zip` alla scelta, oppure scriverlo come limite. (b) Invio su un percorso incollato prima
+  della fine della lettura non fa niente e non avvisa, perché la riga del percorso scritto compare solo con `d.ok`
+  (`gotoWaitStart` potrebbe aspettare l'esito). (c) Il suggerimento non dice la cartella di partenza (con Alt+C o la scheda
+  non attiva non si vede cosa sta a sinistra): `tipRow(L"Con", GT.cmpFrom)` nel tooltip. In più: `M_CMP_WITH_SEL` non ha
+  scorciatoia (parte da un'altra cartella di Alt+C): scriverlo tra le eccezioni di DESIGN comune §8.
+- [ ] **Le prove del collegamento dei riquadri provano una funzione tolta** (161, `prove\`): con «Collega a…» (Alt+L)
+  fuori dal programma, `riquadri-prova.py` (`collegati`, `collegati-manca`, `collegati-profilo`, `collegati-scelta`),
+  `correzioni-messaggi-prova.py` (`collega-vedi`, `collega-schede`, `collega-contenuto`) e le parti di
+  `confronto-prova.py`, `confronto-messaggi-prova.py` e `finestre-prova.py` che accendono il confronto con Alt+L e
+  Alt+C falliscono (cercano la riga `collegati=` o la voce nel menu delle schede). Correzione: togliere quelle
+  prove, e portare ciò che serve ancora (il confronto, il contenuto, le righe vuote) a entrare da «Confronta con…»
+  o da «Confronta» con due cartelle; `prove\riquadri-prova.py` e la voce di `/prova` §3 (`correzioni-messaggi-prova.py
+  <collega-…>`) si aggiornano con loro. La modifica a `.claude/skills/prova` la fa chi ha il permesso di cambiare `.claude/`.
+
+- [ ] **`appSettingsText` corregge a mano la riga `barra_laterale=`** (159, `settings.cpp`: `d.find("barra_laterale=")`
+  e il carattere dopo). Funziona perché il motore scrive quella riga con il valore in un carattere solo; accoppia [z]f
+  al formato di `sidebarSettingsText` (`core/sidebar.cpp`). Scenario: se il motore cambia la riga (due cifre, un
+  nome), la finestra del confronto scrive il valore sbagliato nel file. Correzione: un richiamo del motore (un
+  valore che `sidebarSettingsText` usa al posto di `UI.sidebar.visible`), nel ramo `dev-core`.
+- [ ] **La finestra del confronto che non riesce a collegare i due lati si chiude senza dire perché** (159,
+  `compare.cpp` `cmpWinSetup`). Se `pairMake` fallisce (radice vuota: non successo in prova) la finestra posta
+  `WM_CLOSE` e l'avviso «Impossibile collegare…» sparisce con lei; `winRun` continua i passi d'avvio fino alla chiusura.
+  Scenario: una cartella scelta da «Confronta» che sparisce tra il menu e l'apertura. Correzione: dare l'avviso nella
+  finestra di partenza (l'esito va a chi l'ha aperta) o aprire la finestra solo con le due cartelle già lette.
 
 - [ ] **Memoria privata della finestra principale (notte del 149: +0,30 MB per giro): causa corretta e confermata, resta un
   residuo di circa 0,03 MB per giro** (prompt 159). Prova lunga con la build normale (1000 giri con tutte le operazioni, 2 h

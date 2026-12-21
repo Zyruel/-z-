@@ -1261,7 +1261,7 @@ static void viewZoom(int zoom) {
     if (g_inPane) { previewZoom(zoom); return; } // la lista dell'anteprima ha la sua vista (menu, scorciatoie)
     if (cmpHere()) { // la vista è fissa in Dettagli: lo dice, e non cambia niente (nemmeno viste.txt)
         if (zoom != ZOOM_DETAILS) // chiedere Dettagli, che c'è già, non ha niente da spiegare
-            notice(L"Con il confronto la vista è Dettagli: " + shortcutsOf(M_COMPARE) + L" lo spegne", true);
+            notice(L"Nella finestra del confronto la vista è Dettagli", true);
         return;
     }
     zoom = std::max((int)ZOOM_DETAILS, std::min((int)ZOOM_MAX, zoom));

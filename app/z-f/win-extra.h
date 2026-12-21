@@ -10,4 +10,5 @@ struct WinStartExtra {
     bool thisPc = false;                 // start vuoto: Questo PC (una scheda lasciata fuori dalla finestra), non la cartella utente
     bool options = false;                // dal menu del launcher: dopo il primo frame il pannello delle opzioni (--opzioni)
     std::wstring notice;                 // …o un avviso (--avviso=): un file del menu del launcher che non si è aperto
+    std::wstring cmpRight;               // finestra del confronto (cmpWinOpen): start è la cartella di sinistra, questa quella di destra
 };

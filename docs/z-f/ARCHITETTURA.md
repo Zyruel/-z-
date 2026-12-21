@@ -434,13 +434,13 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
-| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), il secondo thread del contenuto e delle cartelle (`cmpDeepRun`, `onCmpDeep`), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpCommand` (`M_COMPARE`), `cmpContentCommand` (`M_CMP_CONTENT`), `onCompare`, `cmpOff`; dopo `menu.cpp` |
+| `compare.cpp` | il confronto delle due cartelle: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), il secondo thread del contenuto e delle cartelle (`cmpDeepRun`, `onCmpDeep`), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpWithCommand` («Confronta con…»: `M_CMP_WITH`, `M_CMP_WITH_SEL`), `cmpContentCommand`, `onCompare`, `cmpOff`, e la finestra del confronto (`cmpWinSetup`, `cmpWinQuiet`, `cmpNewCommand`, `drawBarCmpSwitch`, `cmpSwitchAt`), la colonna di mezzo (`cmpColDraw`, `cmpColDown`, `cmpColTip`…); dopo `menu.cpp` |
 | `comparefs.cpp` | il disco del confronto, solo su thread (salvo `cmpVerdictsClear`, che scambia l'elenco sotto lock e libera su un thread): il contenuto di due file a blocchi (`cmpFilesEqual`), la visita di due cartelle (`cmpTree`), gli esiti ricordati (`g_cmpV`) e la lettura di più file insieme (`cmpParallel`); prima di `fileops.cpp` (lo usa `runSync`) |
-| `pair.cpp` | due riquadri collegati che navigano insieme (`PairState` in `A.pair`): il comando `M_PAIR`, il seguito dell'altro riquadro (`pairNavigated`, da `onListing`), lo scioglimento con l'avviso (`pairCheck`, `pairBreak`), la riga `collegati=` di `schede.txt` (`pairText`, `pairRestore`); dopo `panes.cpp` |
+| `pair.cpp` | i due lati della finestra del confronto che navigano insieme (`PairState` in `A.pair`): il legame fatto alla nascita (`pairMake`), il seguito dell'altro lato (`pairNavigated`, da `onListing`), `pairCheck`, `pairBreak`, `cmpWinStays`; dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
 | `runcmd.cpp` | file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (`runAnalyze`, solo su un thread; provato da `prove\vai-a-esegue-prova.cpp`) |
-| `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello, riga "Esegui" |
+| `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello, riga "Esegui"; lo scopo «Confronta con…» (`GotoPanel::cmpFrom`, `gotoOpenCompare`) |
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
 | `tabdrag.cpp` | scheda trascinata: riordino nella fila, passaggio a un altro riquadro, divisione di un riquadro da una guida |
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
@@ -2207,14 +2207,15 @@ sempre lascia intatte le circa 4000 righe scritte con `A.` (circa 1550 a campi d
 alla navigazione, 170 alle schede; un puntatore al riquadro attivo in ogni accesso ne avrebbe
 cambiate circa 1900), e uno scambio costa qualche spostamento di vettori.
 
-### Riquadri collegati (`pair.cpp`)
+### I due lati del confronto che navigano insieme (`pair.cpp`)
 
-DESIGN §7, "Collegare". Il nome non è `link`: in [z]f i collegamenti sono i `.lnk`.
+DESIGN §7, "Confrontare". Il nome non è `link`: in [z]f i collegamenti sono i `.lnk`. Il legame lo fa solo la
+finestra del confronto, alla nascita (`cmpWinSetup` → `pairMake`); non c'è un comando per collegare due
+riquadri di una finestra normale.
 
 - **Stato:** `A.pair` (`PairState`, `app.h`): i due riquadri per `Pane::id`, la scheda attiva di
-  ciascuno (`TabState::id`), le due radici, `following[k]` (la lettura in corso del riquadro k l'ha
-  chiesta il collegamento, non l'utente) e la scelta in corso del riquadro da collegare. Una coppia
-  per finestra.
+  ciascuno (`TabState::id`), le due radici e `following[k]` (la lettura in corso del riquadro k l'ha
+  chiesta il legame, non l'utente). Una coppia per finestra.
 - **Il seguito:** `onListing` chiama `pairNavigated` quando una cartella è arrivata, quindi vale per
   doppio clic, Indietro, Avanti, Su, un percorso scritto e un preferito. Se la cartella è dentro la
   radice, l'altro riquadro riceve `navigate` (in un `PaneOn`, con `PairFollow`: `g_pairFollow` spegne
@@ -2228,26 +2229,28 @@ DESIGN §7, "Collegare". Il nome non è `link`: in [z]f i collegamenti sono i `.
   avvia l'osservatore né registra il recente, e `requestRefresh` (F5, o la notifica che arriva dal
   padre) rilegge con lo stesso permesso, così l'elenco si riempie quando la cartella compare.
 - **Quando si scioglie:** `pairCheck` (da `tabActivate`, `tabClose`, `paneClose` e `tabDragEnd`)
-  controlla che i due riquadri ci siano e che la scheda attiva sia quella di quando si è collegato.
-- **Salvare e riaprire:** una riga `collegati=<n>|<m>|<radice>|<radice>` in `schede.txt`, in
-  `riavvio-<pid>.txt` e nei profili (`profPaneLine` la accetta), con i due riquadri come numero
-  d'ordine tra le foglie (da 1, come `riquadro=`); `layoutParse` la mette in `SavedLayout::pair` e
-  `panesRestore` chiama `pairRestore`, che lega solo se la scheda attiva di ognuno sta dentro la sua
-  radice. Un file di prima non ha la riga e un riquadro solo non la scrive. I due riquadri riaprono
-  la cartella salvata dentro un `PairFollow` (`panesRestore`): se dall'altra parte non c'è più, resta
-  "manca" invece del ripiego sulla cartella utente, che li porterebbe fuori dalla radice.
-- **La scelta con più di due riquadri:** `pairPicking` vale finché dura l'avviso (`pickUntil`,
-  `NOTICE_INFO`); `paneActivate` chiama `pairPicked`, quindi vale il clic come F6; Esc, per ultimo
-  nella catena di `onKey`, la annulla.
+  controlla che i due riquadri ci siano e che la scheda attiva sia quella di quando si è collegato; nella
+  finestra del confronto (senza schede) il legame non si scioglie da sé.
+- **Non si salva:** `tabsSerialize` e i profili non scrivono più la riga `collegati=`; `layoutParse` (e
+  `profPaneLine`) la riconosce in un file di una versione di prima e la ignora, senza errori.
 - *Misurato* (19/12/2026, z-f-dev MSVC, 100%, cartelle di prova): nessuna riga nuova nel registro
   (nessun `hitchLog` oltre le soglie); `pairNavigated`, `pairCheck` e `pairTarget` sono confronti e
   concatenazioni di stringhe sul thread UI, senza disco. L'altro riquadro si apre come per
-  un doppio clic: la lettura è quella di `navigate`, già in F12 ("lettura cartella"). Prove: `prove\riquadri-prova.py
-  collegati`, `collegati-manca`, `collegati-profilo`, `collegati-scelta`.
+  un doppio clic: la lettura è quella di `navigate`, già in F12 ("lettura cartella").
 
-### Confronto di due riquadri collegati (`compare.cpp`)
+### Confronto di due cartelle (`compare.cpp`)
 
 DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colHidden`).
+
+- **L'ingresso:** `cmpWithCommand` (`M_CMP_WITH` dal menu di una scheda e da Alt+C, `M_CMP_WITH_SEL` dal menu di
+  una cartella) prende la cartella di partenza (`tabPath`, `selectedFolder`; `cmpFolderOk` esclude Questo
+  PC e gli archivi, solo dal nome: niente disco sul thread UI) e chiama `gotoOpenCompare` (`goto.cpp`).
+- **Lo scopo di «Vai a»:** `GotoPanel::cmpFrom` finché il pannello è aperto (`gotoClose` lo azzera):
+  `gotoScopeOk` tiene solo cartelle in `gotoAddItem` e in `gotoBuild` (schede, preferiti, recenti), il percorso
+  scritto compare solo se la lettura dice che è una cartella, e `gotoSearch` non dà la riga «Esegui». `gotoGo`,
+  con lo scopo, apre `cmpWinOpen(partenza, scelta)` invece di navigare (Invio, Ctrl+Invio e clic centrale uguali).
+  *Misurato* (21/12/2026, z-f-dev MSVC, 100%, cartella di prova): nessuna riga nuova nel registro; `gotoScopeOk`
+  guarda solo il nome (`zipPathLike`), senza disco, quindi la ricerca costa come prima.
 
 - **Stato:** in `A.pair` `compare` (acceso), `cmpGen` (la generazione del lavoro), `cmpMs`/`cmpSnapMs`/
   `cmpN` (le misure per F12); per voce `Listing::cmp` (un byte per indice di `e`: `CMP_DIFF`, `CMP_ONLY`,
@@ -2255,7 +2258,7 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   mettono prima). Gli stati che arrivano dal secondo thread: `CMP_BUSY` («in calcolo»), `CMP_DIRDIFF` («con
   differenze», nel gruppo «Diversi»), `CMP_OVER` («non verificata», gruppo `CMP_GROUP_OVER`). Si scrive solo sul
   thread UI. L'opzione è `A.cmpByContent`, `confronto_contenuto` in `impostazioni.txt` (condivisa con le altre
-  finestre; `M_CMP_CONTENT`, «Confronta per contenuto», nel menu delle schede).
+  finestre; l'interruttore «Per contenuto» nella barra in fondo della finestra del confronto, `cmpContentCommand`).
 - **Quando:** `cmpHere()` è vero solo nel riquadro di una coppia con il confronto acceso, fuori da un
   `PaneScope`. `cmpListingArrived()` (da tutte e due le uscite di `onListing`) rifà il calcolo a ogni arrivo
   di una delle due liste; `cmpStart()` copia sul thread UI le liste dei due riquadri (`CmpSide`: `e`,
@@ -2390,7 +2393,7 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     rilettura, cambio del riquadro attivo (`paneActivate` → `cmpLeadChanged`) e cambio di ordine,
     filtro o gruppi (`applyFilter` → `cmpViewBuild`). Senza confronto, in Elenco/Icone o in un
     `PaneScope` non cambia niente.
-  - **Vista fissa.** `cmpCommand` porta le due liste in Dettagli (`cmpZoomSet`); `viewZoom` dà solo
+  - **Vista fissa.** Le due liste stanno in Dettagli finché `cmpHere()` è vero; `viewZoom` dà solo
     un avviso, `viewApply` e `onListing` usano Dettagli con `cmpHere()`, `viewRemember` salva la
     vista vera (`viewZoomOf` del disco). `cmpOff` e `pairBreak` (`cmpFixAll`) la rimettono da
     `viste.txt`: niente stato in più, niente scritture.
@@ -2481,6 +2484,82 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     configurazioni × 2 lati) e `prove\confronto-prova.py allineate|schede|misura-vista`.
   - Le strade non prese (sentinella in `view`, righe finte in `Listing::e`, sorgente di righe unite senza
     mappa) sono in `idee.md`.
+
+#### La finestra del confronto
+
+DESIGN §10, «Il confronto in una finestra sua». Il confronto si apre in una finestra di [z]f sua; il
+calcolo, le righe allineate e Copia → e ← sono quelli sopra. Sta in `compare.cpp` (in fondo), `main.cpp` e
+nei punti che la finestra tiene fuori; niente in `core/`.
+
+- **Nascita.** `cmpWinOpen(left, right)` (`main.cpp`) avvia una `WinStart` con `WinStartExtra::cmpRight`
+  (`win-extra.h`). `winRun` mette `A.cmpWin` e, dopo il primo `gfxResize` (serve il carattere per
+  il layout), `cmpWinSetup(right)`: divide la finestra in due riquadri (`paneTreeSplit`), mette la
+  cartella di destra con `navigate`, `pairMake`, confronto acceso, `cmpStart`. La vista è Dettagli perché
+  `cmpHere()` è vero. Il riquadro di sinistra resta l'attivo. `pairMake` non dà avvisi.
+- **Dove si entra.** `selectedTwoFolders` (`menu.cpp`: esattamente due cartelle in vista, escluse unità e
+  zip) mette «Confronta» (`M_CMP_NEW`, `cmpNewCommand`) in `menuOpen`, la prima in ordine di lista a sinistra;
+  con due cartelle «Apri in nuova scheda» non c'è comunque. Non c'è su zip né su Questo PC.
+- **Barra laterale e anteprima** non ci sono, senza cambiare l'impostazione delle altre finestre (la riga di
+  `impostazioni.txt` la scrive l'ultima finestra che salva): `cmpWinQuiet()`, chiamata da `layout()`, le tiene
+  chiuse solo qui, e `appSettingsText` scrive i valori che c'erano alla lettura (`cmpSideWas`, `cmpPrevWas`,
+  presi in `onSideLoaded`, o nel ramo di `sideFastStart` che non parte) e non quelli di questa finestra.
+- **Schede e pulsanti.** Niente ▯, profili, gruppi, ◨ (`chromeRect`, `drawChromeTitle`); la riga delle schede
+  resta, perché è la barra del titolo (si trascina, ha –□×), ma `tabHit` dà -1 e `drawTabs` disegna solo il
+  nome della cartella del riquadro, nella forma della scheda attiva. `cmpWinRefuses` (`menu.cpp`) ferma con un
+  avviso i comandi che aprirebbero schede, anteprima, barra laterale, divisioni, «Confronta con…» e «Confronta»;
+  Ctrl+W chiude la finestra. Una cartella che arriva da fuori (`onCopyData`) apre una finestra nuova, perché
+  qui `tabNew` rifiuta.
+- **Navigazione.** Doppio clic, Indietro e Avanti sono quelli del collegamento (`pairNavigated`); `cmpWinStays`
+  (`pair.cpp`) dice se un percorso sta dentro la cartella di partenza del lato, `navigate` e `goUp` fuori da
+  lì non fanno niente (`navigate` dà l'avviso «Il confronto resta nelle due cartelle di partenza»; `goUp` e il
+  tasto ↑, spento in `chromeEnabled`, nessuno) e `pairNavigated` non scioglie mai il collegamento. Fa eccezione
+  la cartella sparita (`folderGone`, con `g_navFromDisk`): il lato risale anche oltre la cartella di partenza.
+- **Cosa non si salva.** `A.sessionOn = false` (fuori da `schede.txt`: `sessionTouch`/`sessionLeave`/
+  `sessionEnd` non la contano, e `sessionReopenArm` non arma il timer), `WinLive::starting = 1` per tutta la
+  vita (`profOthers` la salta: fuori dai profili), e `restartKeep()` non è chiamata alla chiusura (fuori da
+  `riavvio-<pid>.txt`): se in un aggiornamento resta aperta solo la finestra del confronto, il riavvio non
+  riapre niente.
+- **«Per contenuto».** `drawBarCmpSwitch` (`compare.cpp`) disegna etichetta e `drawSwitch` (`A.cmpSwAnim`)
+  nella barra in fondo, accanto ai conteggi dell'ultimo riquadro, con le misure già in `theme.h`
+  (`GAP_*`, `SWITCH_*`); clic, hover e tooltip (`TIP_CMPSW`) sono della finestra (`cmpSwitchAt`, prima di
+  `chromeHit`), come ▯, quindi valgono anche col riquadro di destra non attivo. Il clic esegue
+  `cmpContentCommand` (`confronto_contenuto`). Nel riquadro stretto
+  l'etichetta va via e resta la pillola, e se non ci sta nemmeno quella non si disegna (`cmpSwW` a 0).
+- **La colonna di mezzo** (DESIGN §10). Lo stato di ogni voce si dice in una colonna sola tra i due lati, e i
+  lati non hanno più la colonna Stato: `colWanted` la nega a `COL_STATE` quando `A.cmpWin`. `COL_STATE`
+  resta la colonna logica di ordine, filtro e gruppi (`cmpRank`, `cmpGroupOf`, `colBucket`, `FileRows`);
+  la colonna vera non esiste più fuori dalla finestra del confronto (`colWanted` la nega se `cmpHere()` è falso).
+  - *Geometria.* `paneGap(n)` (`panes.cpp`) è la larghezza del bordo: 1 px di sempre, `px(ui::CMP_COL_W)`
+    per la radice affiancata della finestra del confronto (`paneIsCmpCol`). Lo usano `paneTreePlace`,
+    `paneMinW`, `paneEdgeLine`, `paneDragMove`; `panesDrawEdges` non disegna il bordo dove la colonna ha le
+    sue linee. `paneEdgeAt` afferra la colonna da tutto il corpo (dalla riga del percorso in giù,
+    intestazione esclusa), così trascinamento e doppio clic (lati uguali) sono quelli di ogni bordo.
+  - *Fasce e intestazione* (`cmpColDraw`, in fondo a `compare.cpp`, da `appDrawWindow` prima di
+    `panesDrawEdges`): le fasce come quelle dei lati (schede, percorso, intestazione, lista, barre in fondo
+    con `drawBarBand`) e l'intestazione con `tableHeadDraw` del motore su un layout locale di una sola
+    colonna (`cmpColCols`, `cmpColHead`: titoli vuoti, `COL_STATE` a destra, `nameEnd` non oltre `nameX`
+    perché il titolo di Nome non si disegni), con uno stato proprio, `A.cmpColWin` (`TableWin`: imbuto,
+    dissolvenza).
+  - *Righe.* `cmpColEachRow` ripete la scelta dei posti dei lati (`scrollOffset`, `tableSlotsInSpan`,
+    `tableSlotItem`, `tableSlotAlong`, con lo spostamento e la copertura d'ingresso della lista) e il glifo
+    è quello di `cmpColCellOf` (`cmpColGlyphDraw`: ≠ e ? col testo, ◂ ▸ ⋯ con `drawUiIcon` e `IC_CARET_LEFT`,
+    `IC_CARET_RIGHT`, `IC_MORE`, nei colori `C_CMP_DIFF_G`, `C_CMP_ONLY_G`, `C_FAINT`). Il lato in cui sta
+    la voce lo dà `cmpCopyRight(nullptr)` (il riquadro attivo è quello di sinistra?). La colonna è «viva»
+    (intestazione e glifi) solo in Dettagli col confronto acceso (`cmpColLive`).
+  - *Mouse.* `cmpColAt`/`cmpColHover`/`cmpColDown`/`cmpColMenu` (`input.cpp`, `menu.cpp`): il clic
+    sull'intestazione ordina (`colSortClick`, la stessa dell'intestazione di una lista), quello sull'imbuto
+    apre `menuOpenFilter(COL_STATE)`, il destro `menuOpenGroup`; il doppio clic sull'intestazione non fa
+    altro, e l'hover non agisce durante un gesto né sotto F12. `menuOpenHeader` passa a `tableMenuCols` la
+    maschera delle colonne senza voce (Stato, nei lati). Il tooltip è `TIP_CMPSTATE` (`cmpColTip`,
+    `cmpColTipTitle`) per le righe e `TIP_TABLE_SORT` per l'intestazione.
+  - *Nel motore* (ramo `dev-core`): `IC_CARET_LEFT`/`IC_CARET_RIGHT`/`IC_MORE` (`core/text.cpp`),
+    `C_CMP_DIFF_G`/`C_CMP_ONLY_G` (`core/theme.h`), in `tableHeadDraw` la freccia di Nome solo se si ordina
+    per Nome (senza, per una colonna ordinata ma larga 0 finiva sul titolo di Nome) e niente titolo di Nome
+    con `nameEnd` non oltre `nameX`, e in `tableMenuCols` il parametro `hidden`.
+- *Misurato* (21/12/2026, z-f-dev MSVC, 96 DPI): «finestra nuova: contenuto» 8,8 e 9,7 ms in due aperture
+  della finestra del confronto, nessuna riga lenta nel registro. Con la colonna di mezzo (13 voci, 175%, F12) la
+  preparazione del frame è 0,11 ms, peggiore 1,27 ms: il disegno della colonna sta dentro il frame e fa una passata
+  sui posti visibili, senza una misura sua.
 
 ## Icone
 
@@ -3846,7 +3925,7 @@ di comando.
 - **Copia sulle differenze del confronto** (`J_SYNC`, `runSync`): sostituisce una versione diversa copiando
   prima la nuova accanto, e solo a copia riuscita mette la vecchia nel Cestino con `foRun(FK_RECYCLE, …)`
   (dove il Cestino non c'è la shell chiede prima di eliminare per sempre, e con «No» la vecchia resta); la coppia vecchia/nuova è una sola voce d'annullamento, e `runInvert` la
-  disfa e la rifà in due fasi. Dettagli in "Confronto di due riquadri collegati".
+  disfa e la rifà in due fasi. Dettagli in "Confronto di due cartelle".
 - **Prima di toccare un elemento** il thread controlla il disco: se l'elemento non c'è più, se il
   suo posto è occupato, se la cartella è sparita, se una copia è stata modificata dopo o aveva
   sostituito un file, lo salta e lo dice; non sostituisce mai niente. Se il motivo può passare

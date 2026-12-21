@@ -169,7 +169,7 @@ static void titleLayout() {
     A.capW = px(ui::CAPTION_W);
     float right = A.rowX1 - (A.lastPane ? A.capW * 3 : 0) - (A.topRow ? px(ui::DRAG_MIN) : 0) - A.rowH * ui::TAB_PLUS_W;
     float x0 = A.rowX0;
-    if (A.firstPane) {
+    if (A.firstPane && !A.cmpWin) { // la finestra del confronto non ha ▯ né profili: la fila comincia con la sua cartella
         // Profili: icona con la ˅ sull'angolo e nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX;
         // chrome.cpp). Il blocco ▯ profili sta sopra la barra laterale e il nome prende lo spazio che
         // resta della sua larghezza (a SIDE_MIN poco o niente: allora solo l'icona, il tooltip dice il
@@ -230,6 +230,7 @@ static float sideKeep() {
 static void layout() {
     if (g_inPane) { g_paneAfter.push_back(layout); return; } // App è l'anteprima (PaneScope): all'uscita
     if (g_paneOther) { g_paneLayout = true; return; }        // un riquadro non attivo (PaneOn): all'uscita
+    cmpWinQuiet(); // la finestra del confronto: niente barra laterale né anteprima
     A.rowH = rowHeightNow();
     A.topH = (float)(int)(A.rowH * ui::PATH_BAR);
     A.headH = A.rowH;
@@ -249,7 +250,8 @@ static void layout() {
     // Dalla barra del titolo (la sua linea in fondo ne è il bordo in alto) fino in fondo alla finestra: la
     // riga del percorso, il filtro e le barre in basso stanno a destra (render.cpp; DESIGN §7). Con le opzioni
     // (true): ⚙ in fondo alla barra, e a barra chiusa la banda (sidebarBandW) con ▯ e i profili
-    sidebarLayout(A.tabH, (float)G.h, sideKeep(), true);
+    // La finestra del confronto non ha né la barra né la banda (senza opzioni: larghezza 0 a barra chiusa)
+    sidebarLayout(A.tabH, (float)G.h, sideKeep(), !A.cmpWin);
     A.timesH = A.timesBar ? A.rowH : 0;
     A.footH = A.statusH + A.timesH;
     panesLayout(); // i rettangoli, poi paneLayout per ogni riquadro (quelli non attivi nel loro PaneOn)
@@ -624,6 +626,15 @@ static void resort() {
     rebuildView(true);
 }
 
+// Il clic sul titolo di una colonna: ordina per lei, o inverte il verso se è già quella (date e dimensioni
+// cominciano dal più recente e dal più grande, il resto dalla A). Anche l'intestazione di mezzo del confronto
+static void colSortClick(int col) {
+    if (col == A.sortCol) A.sortDesc = !A.sortDesc;
+    else { A.sortCol = col; A.sortDesc = kCols[col].desc; }
+    resort();
+    A.dirty = true;
+}
+
 static bool parentOf(std::wstring p, std::wstring& parent, std::wstring& child);
 
 static void navigate(const std::wstring& path, int history, const std::wstring& selectName, bool refresh = false) {
@@ -638,6 +649,12 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
             return;
         }
         g_paneAfter.push_back([p, history, s, refresh] { navigate(p, history, s, refresh); });
+        return;
+    }
+    // La finestra del confronto non esce dalle due cartelle di partenza (pair.cpp, cmpWinStays): Su, un segmento
+    // del percorso, "Vai a" non fanno niente. Quello che il collegamento porta all'altro lato (PairFollow) è già dentro
+    if (A.cmpWin && !refresh && !g_pairFollow && !g_navFromDisk && !cmpWinStays(path)) {
+        notice(L"Il confronto resta nelle due cartelle di partenza", true);
         return;
     }
     if (!refresh && !g_pairFollow) pairNavStart(); // una navigazione dell'utente: la lettura non è più del collegamento
@@ -976,7 +993,9 @@ static void onListing(Listing* l) {
             A.changeAt = 0;
             if (!same) { watchTimerStop(); requestRefresh(); }
         }
-        if (first && !A.fellBack) { // il percorso iniziale non esiste: ripiego (una volta per riquadro) sulla cartella utente
+        // Non nella finestra del confronto: la cartella utente è fuori dalle due di partenza (navigate la fermerebbe) e il riquadro
+        // resta vuoto con l'avviso dell'errore vero
+        if (first && !A.fellBack && !A.cmpWin) { // il percorso iniziale non esiste: ripiego (una volta per riquadro) sulla cartella utente
             A.fellBack = true;
             // L'avviso dell'errore (rete che non risponde, percorso che non c'è) spiega proprio questo cambio
             // di cartella: senza, la lettura della cartella utente lo toglieva appena arrivata
@@ -1183,7 +1202,9 @@ static bool parentOf(std::wstring p, std::wstring& parent, std::wstring& child) 
 static void goUp() {
     if (!A.cur || A.cur->path.empty() || uncShareRoot(A.cur->path)) return;
     std::wstring parent, child;
-    if (parentOf(A.cur->path, parent, child)) navigate(parent, 1, child);
+    if (!parentOf(A.cur->path, parent, child)) return;
+    if (A.cmpWin && !cmpWinStays(parent)) return; // alle cartelle di partenza del confronto, Su non fa niente (il pulsante ↑ è spento, chromeEnabled; i tasti restano muti)
+    navigate(parent, 1, child);
 }
 
 static void goBack() {

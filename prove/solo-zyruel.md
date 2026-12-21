@@ -112,19 +112,17 @@ dell'eliminazione spenta in Windows. Resta:
   Cestino?», come Explorer; Copia ← di una «diversa» su un disco locale lo chiede per ogni file che sostituisce
   (`da-sistemare.md`, «Da decidere»). Poi rimettere l'impostazione com'era.
 
-## Riquadri collegati (prompt 144, z-f-dev, dicembre 2026)
+## «Confronta con…» e «Vai a» per il confronto (prompt 161, z-f-dev, dicembre 2026)
 
-Provato il 19/12 da Claude con messaggi alla finestra e finestre vere (`prove\riquadri-prova.py
-collegati`, `collegati-manca`, `collegati-profilo`, `collegati-scelta`), a 100%. Restano:
+Provato il 21/12 da Claude con messaggi alla finestra e finestre vere, a 100%: Alt+C, il menu di una
+cartella e quello di una scheda, solo cartelle in «Vai a», Alt+L che non fa niente, un `schede.txt` con
+`collegati=` aperto anche dopo un crash. Resta:
 
-- [ ] (Zyruel) Col mouse vero, con tre riquadri: Alt+L e un clic sul contenuto di un altro riquadro lo
-  collega; un clic fuori dall'avviso (dopo 2,5 s) è solo un clic; lo stesso comando scollega.
-- [ ] (Zyruel) A 175%: l'avviso «Riquadri collegati: navigano insieme» e «Riquadri scollegati: …» si leggono
-  nella barra del riquadro (in un riquadro stretto con l'anteprima aperta il testo si tronca, come per
-  ogni avviso); la parola «manca» in un elenco vuoto è al suo posto.
-- [ ] (Zyruel) Il doppio clic su una cartella in un riquadro porta l'altro nella stessa cartella senza
-  scatti, e Alt+← / Alt+→ / Alt+↑ fanno lo stesso; la voce «Collega a…» del menu delle schede ha la
-  spunta finché i riquadri sono collegati.
+- [ ] (Zyruel) A 175% e a 200%: il suggerimento «Confronta con quale cartella?…» e le voci «Confronta con…»
+  si leggono (il campo e il menu non si troncano); e il giudizio a occhio: «Vai a» che si apre dalla voce di
+  menu, con la cartella scelta che finisce a destra.
+- [ ] (Zyruel) Col mouse vero: il clic centrale e Ctrl+Invio su una cartella dell'elenco di «Vai a» aprono
+  la finestra del confronto (non una scheda); il tooltip della voce dice «Confronta».
 
 ## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
 
