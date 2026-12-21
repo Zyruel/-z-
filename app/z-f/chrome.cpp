@@ -32,8 +32,8 @@ enum ChromeId { CH_SIDEBAR = CH_APP,                                    // barra
 static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
     float X1 = A.rowX1;
     // La finestra del confronto (DESIGN §10) non ha barra laterale, profili, banda né anteprima: non ci sono i
-    // pulsanti che le riguardano, e ☆ scorre a destra al posto di ˅ e ◨
-    if (A.cmpWin && (id == CH_SIDEBAR || id == CH_PROFILE || id == CH_GROUP_FAV || id == CH_GROUP_PC || id == CH_PREVIEW_POS || id == CH_PREVIEW)) return false;
+    // pulsanti che le riguardano, e nemmeno ☆ (le cartelle del confronto non si aggiungono ai preferiti)
+    if (A.cmpWin && (id == CH_SIDEBAR || id == CH_PROFILE || id == CH_GROUP_FAV || id == CH_GROUP_PC || id == CH_STAR || id == CH_PREVIEW_POS || id == CH_PREVIEW)) return false;
     switch (id) {
     case CH_SIDEBAR: x = 0; y = 0; w = A.btnW; h = A.tabH; return true;
     case CH_PROFILE:
@@ -55,7 +55,6 @@ static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
         h = A.rowH;
         w = id == CH_PREVIEW_POS ? A.navMenuW : A.navW;
         x = X1 - px(ui::GAP_S) - A.navW;
-        if (A.cmpWin) return true; // solo ☆: all'estremo destro
         if (id != CH_PREVIEW) x -= A.navMenuW;
         if (id == CH_STAR) x -= A.navW;
         return true;

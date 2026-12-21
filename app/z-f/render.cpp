@@ -367,7 +367,7 @@ static void paneDraw(double dt, double now) {
     rect(rx0, A.pathY + A.topH - 1, rw, 1, C_LINE);
     {
         float bx = rx0 + px(ui::GAP_S) + A.navW * 3 + px(ui::GAP_M); // a sinistra ← → ↑
-        float bw = A.rowX1 - px(ui::GAP_S) - (A.cmpWin ? A.navW : A.navW * 2 + A.navMenuW) - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨ (nel confronto solo ☆)
+        float bw = A.rowX1 - px(ui::GAP_S) - (A.cmpWin ? 0.0f : A.navW * 2 + A.navMenuW) - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨ (nel confronto niente)
         float by = A.pathY + floorf((A.topH - A.rowH) * 0.5f), bh = A.rowH;
         float ty = by + textOff;
         drawCrumbs(bx, bx + bw, by, bh, ty, dt);
