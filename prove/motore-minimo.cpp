@@ -66,6 +66,10 @@
 //     --gpu=warp e --gpu=hw scelgono il renderer (come in [z]f)
 //   - --barra-nascosta: parte con la barra laterale nascosta (la banda), per le foto con i messaggi
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
+//   - --prova-chiusura[=N] [--gpu-persa] (prompt 164): dopo 8 frame sul renderer definitivo (con --gpu-persa: poi la GPU
+//     persa come con ZF_GPU_PERSA, il ripristino e altri 8 frame) chiude la finestra e scrive nel registro, a pezzi,
+//     quanto costa («prova chiusura: …»); N è il modo (0 DestroyWindow com'è nelle app, 1 prima nascosta, 2 prima la
+//     swapchain lasciata, 3 prima la figlia della swapchain distrutta, 4 nascosta e swapchain lasciata)
 //   - --prova-tooltip: dopo il primo frame traccia un elemento, manda alla finestra un clic vero
 //     (WM_LBUTTONDOWN, quindi da uiWndProc) e lo ritraccia: dopo il clic il tooltip non deve ripartire
 //     finché il mouse non passa a un altro elemento o esce; nel registro «prova tooltip: …», 1 se va
@@ -1449,8 +1453,47 @@ static void tipMouseMove(int x, int y) {
     tipTrack(x, y, kind, index, owner);
 }
 
+// --prova-chiusura[=N] [--gpu-persa] (prompt 164): i modi N sono nel commento d'intestazione. Ogni pezzo
+// va nel registro («prova chiusura: …»), da confrontare tra i modi e tra con e senza GPU persa.
+static int g_closeProbe = -1;
+static bool g_closeLoss = false;
+constexpr int CLOSE_MODES = 5;           // i modi 0..4
+constexpr int CLOSE_FRAMES = 8;          // frame sul renderer definitivo prima della perdita, e dopo il ripristino prima di chiudere
+constexpr UINT CLOSE_TICK_MS = 20;       // il timer che sveglia il ciclo mentre la finestra non disegna (GPU persa)
+constexpr double CLOSE_WAIT_MS = 30000;  // oltre, la prova chiude lo stesso (il driver non passa alla GPU, il ripristino non arriva)
+
+static void closeProbeRun(HWND hwnd) {
+    double t0 = nowMs();
+    auto lap = [&](const char* what) { double n = nowMs(); hitchLog(what, (unsigned)g_closeProbe, n - t0); t0 = nowMs(); };
+    const int m = g_closeProbe;
+    winsRemove(hwnd); // la voce messa dalla prova della GPU persa (la chiusura vera lo fa nel suo WM_DESTROY)
+    if (m == 1 || m == 4) { ShowWindow(hwnd, SW_HIDE); lap("prova chiusura: nascondi"); }
+    if (m == 2 || m == 4) {
+        if (G.d) { // come gfxRelease, ma solo la swapchain: il resto lo lascia a coreStateFree
+            CtxLock l(G.d);
+            G.ctx->ClearState();
+            G.ctx->Flush();
+            lap("prova chiusura: ClearState + Flush");
+            safeRelease(G.rtv);
+            lap("prova chiusura: rilascio rtv");
+            safeRelease(G.swap);
+            lap("prova chiusura: rilascio swapchain");
+        }
+    }
+    if (m == 3 && UI.viewWnd) {
+        DestroyWindow(UI.viewWnd);
+        UI.viewWnd = nullptr;
+        lap("prova chiusura: DestroyWindow della figlia");
+    }
+    DestroyWindow(hwnd);
+    lap("prova chiusura: DestroyWindow");
+}
+
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
+    case WM_CLOSE:
+        if (g_closeProbe >= 0) { closeProbeRun(hwnd); return 0; }
+        break;
     case WM_APP_ROWS: onRows((RowsLoad*)lp); return 0;
     case WM_APP_TICK: M.switchOn = !M.switchOn; UI.dirty = true; return 0;
     case WM_APP_SAMPLE: graphSample(); return 0;
@@ -1873,6 +1916,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--prova-avviso")) noticeProbe = true;
         if (!wcsncmp(__wargv[i], L"--prova-menu=", 13)) menuProbe = std::max(1, _wtoi(__wargv[i] + 13));
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe = true;
+        if (!wcscmp(__wargv[i], L"--prova-chiusura")) g_closeProbe = 0;
+        if (!wcsncmp(__wargv[i], L"--prova-chiusura=", 17)) { // un modo che non c'è falserebbe le misure: la prova non parte
+            int n = _wtoi(__wargv[i] + 17);
+            if (n < 0 || n >= CLOSE_MODES) return 1;
+            g_closeProbe = n;
+        }
+        if (!wcscmp(__wargv[i], L"--gpu-persa")) g_closeLoss = true;
         if (!wcsncmp(__wargv[i], L"--prova-immagine", 16)) g_imgProbe = __wargv[i][16] == L'=' ? std::max(0, _wtoi(__wargv[i] + 17)) : 0;
         if (!wcscmp(__wargv[i], L"--gpu=warp")) g_gpuPref = GPU_WARP; // le stesse opzioni di [z]f, solo per le misure
         if (!wcscmp(__wargv[i], L"--gpu=hw")) g_gpuPref = GPU_HW;
@@ -1998,9 +2048,37 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // sveglia a ogni giro, così la prova si chiude lo stesso (un colpo solo può arrivare prima della
     // scadenza misurata con nowMs, e allora nessuno sveglierebbe più il ciclo)
     if (probe) SetTimer(UI.hwnd, TIMER_PROBE, (UINT)ui::PROBE_FRAME_WAIT, nullptr);
+    int closeStep = 0, closeFrames = 0; // --prova-chiusura: 0 frame sul renderer definitivo, 1 la GPU persa aspetta il ripristino, 2 frame sul device nuovo, 3 chiusa
+    const double closeFrom = nowMs();
+    if (g_closeProbe >= 0) SetTimer(UI.hwnd, TIMER_PROBE, CLOSE_TICK_MS, nullptr);
     for (;;) {
         bool drew = false; // loopStep lo scrive solo quando disegna
         if (!loopStep(&drew)) break;
+        if (g_closeProbe >= 0 && closeStep < 3 && (!first || nowMs() - closeFrom > CLOSE_WAIT_MS)) { // il primo frame non è nella serie
+            UI.dirty = true;
+            if (nowMs() - closeFrom > CLOSE_WAIT_MS) { // un passo che non arriva non appende la prova
+                hitchLog("prova chiusura: scaduta al passo", (unsigned)closeStep, 0);
+                closeStep = 3;
+                PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            } else if (closeStep == 0 && drew && (UI.switched || g_gpuPref == GPU_WARP) && ++closeFrames >= CLOSE_FRAMES) {
+                if (g_closeLoss) {
+                    // Il programma minimo non ha l'elenco delle finestre (le app ci entrano da sole): senza, il device
+                    // nuovo di gpuRecoverThread non ha a chi dire WM_APP_GPU, come per la prova dello scambio
+                    EnterCriticalSection(&g_winsLock);
+                    g_wins.push_back(WinEntry{ UI.hwnd, nullptr });
+                    LeaveCriticalSection(&g_winsLock);
+                    gpuLost(DXGI_ERROR_DEVICE_RESET); // come render() con ZF_GPU_PERSA
+                    closeStep = 1;
+                }
+                else closeStep = 2;
+                closeFrames = 0;
+            } else if (closeStep == 1 && !UI.gpuLost && UI.gpuRecoveries > 0) closeStep = 2;
+            else if (closeStep == 2 && drew && ++closeFrames >= CLOSE_FRAMES) {
+                closeStep = 3;
+                hitchLog("prova chiusura: pronta", (unsigned)UI.gpuRecoveries, 0);
+                PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            }
+        }
         if (drew && first) { first = false; UI.stFirst = winAgeMs(); if (probe) probeFirstFrameLog(); winIconSet(); continue; } // il frame dell'avvio non è nella serie
         if (tipProbe && !first) { // --prova-tooltip: i casi del clic sul tooltip (DESIGN, "Tooltip"); ognuno scrive 1 se va come deve
             tipProbe = false;
@@ -2348,7 +2426,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool stopped = trayStop(); // l'icona si toglie con la finestra, a fine processo: aspetta NIM_DELETE
     // Che l'icona sparisca dall'area di notifica Windows non lo dice una volta tolta la finestra: lo vede a occhio chi prova (da-verificare.md)
     if (g_trayProbe) hitchLog("prova icona: finestra tolta alla chiusura", stopped && !trayFindOwn() ? 1u : 0u, nowMs() - stopAt);
+    double freeAt = nowMs();
     coreStateFree();
+    if (g_closeProbe >= 0) hitchLog("prova chiusura: coreStateFree", (unsigned)g_closeProbe, nowMs() - freeAt);
     stateDelete(t_mini);
     t_ui = nullptr;
     logFlush();
