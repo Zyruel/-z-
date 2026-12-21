@@ -338,10 +338,12 @@ due clic ravvicinati (sullo stesso punto il secondo non fa niente, su un altro t
 foto dell'angolo con due avvisi uguale a prima, e col cursore vero sopra l'avviso per 6 s (oltre la sua
 scadenza) resta visibile e a cursore uscito sparisce dopo 3,75 s.
 
-- [ ] Col mouse vero, a mano: la riga sotto il mouse si accende (Ctrl+N nel programma minimo, il mouse
+- [x] Col mouse vero, a mano: la riga sotto il mouse si accende (Ctrl+N nel programma minimo, il mouse
   sull'avviso). Il tempo passato sopra senza i 100 ms in più o in meno del giro del timer non si
   misura a questa precisione: il motore guarda dov'è il cursore (`GetCursorPos`) e l'uscita arriva da
-  `WM_MOUSELEAVE`.
+  `WM_MOUSELEAVE`. (Claude, 21/12, `prove\motore-mouse.py`, `SendInput` a 100%: foto dell'angolo con e senza
+  il mouse sulla riga: con il mouse il fondo della riga è più chiaro e azzurrato. Passata; da togliere
+  alla prossima pulizia.)
 - [ ] Un clic vero sulla riga la toglie; un doppio clic sulla stessa riga ne toglie una sola; due clic
   veloci su due righe diverse ne tolgono due.
 - [ ] Il fuoco: scrivere in un'altra finestra (il Blocco note, per esempio) mentre l'avviso compare:
