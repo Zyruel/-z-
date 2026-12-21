@@ -31,6 +31,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   prima della ×); la casella ha `FIELD_PAD` (6 px) in meno. Calcolato dal codice, non visto a schermo. (a) **Proposta:** la ×
   sparisce quando lascerebbe meno di un'altezza di testo (Esc toglie il filtro lo stesso); (b) alzare `FILTER_MIN`, così il
   campo sparisce prima; (c) lasciare.
+- [ ] **Motore: con un menu aperto sopra la casella del filtro si vedono due cursori di testo** (prompt 174,
+  `core/table-rows.cpp`, `tableFilterBarDraw`): casella con la tastiera, poi il menu con la ricerca (nel programma
+  minimo Ctrl+K): il cursore resta nel filtro, anche se i tasti vanno al menu. Senza casella è già così (il campo con
+  un filtro mostra il suo cursore anche col menu aperto). (a) **Proposta:** lasciare, alla chiusura del menu la
+  tastiera torna alla casella; (b) non disegnare il cursore del filtro mentre un menu è aperto.
 
 Le altre voci del 21/12/2026 le ha decise Zyruel (chi, quando e il motivo in `locale/scelte-design.md`).
 
