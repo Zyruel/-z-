@@ -49,7 +49,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     lettura (`(Get-Item $f).IsReadOnly = $true`) il registro ha "impostazioni.txt non scritto"
     con il codice di Windows (0x0005), con il file scrivibile nessuna riga; poi si toglie il file.
     `--prova-scrittura-vuota` (senza finestra, dal 150) toglie `APPDATA` e scrive solo in `%TEMP%`: nel
-    registro `make` 0, `done(false)` 3, `done(true)` 1 e «righe non scritto» 3. `--prova-menu=300` dà
+    registro `make` 0, `done(false)` 3, `done(true)` 1 e «righe non scritto» 3, «prova rete: codici sbagliati» 0, «righe due fallite» 1, «righe fallita saltata fallita» 2 e
+    «make saltati» 1. `--prova-menu=300` dà
     anche «modificatori che lasciano aperto» 5, «modificatori che lasciano la conferma» 5, «tasti che
     annullano la conferma» 2, «modificatore tenuto premuto lascia la conferma» 1 e «opzioni dopo il
     layout» 0; `motore-minimo --prova-scambio` (dal 156, con una seconda finestra e una già distrutta):
