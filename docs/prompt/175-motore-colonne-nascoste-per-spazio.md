@@ -1,5 +1,5 @@
 # 175 · Motore: le colonne che non stanno nemmeno al minimo si nascondono, se l'app lo chiede
-Stato: pronto · Dopo: 174 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · ramo dev-core · Dopo: 174 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 In un'app che lo accende, con la tabella stretta le colonne al minimo si nascondono una alla volta
