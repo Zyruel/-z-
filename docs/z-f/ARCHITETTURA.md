@@ -434,7 +434,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
-| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), il secondo thread del contenuto e delle cartelle (`cmpDeepRun`, `onCmpDeep`), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpCommand` (`M_COMPARE`), `cmpContentCommand` (`M_CMP_CONTENT`), `onCompare`, `cmpOff`, e la finestra del confronto (`cmpWinSetup`, `cmpWinQuiet`, `cmpNewCommand`, `drawBarCmpSwitch`, `cmpSwitchAt`); dopo `menu.cpp` |
+| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), il secondo thread del contenuto e delle cartelle (`cmpDeepRun`, `onCmpDeep`), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpCommand` (`M_COMPARE`), `cmpContentCommand` (`M_CMP_CONTENT`), `onCompare`, `cmpOff`, e la finestra del confronto (`cmpWinSetup`, `cmpWinQuiet`, `cmpNewCommand`, `drawBarCmpSwitch`, `cmpSwitchAt`), la colonna di mezzo (`cmpColDraw`, `cmpColDown`, `cmpColTip`…); dopo `menu.cpp` |
 | `comparefs.cpp` | il disco del confronto, solo su thread (salvo `cmpVerdictsClear`, che scambia l'elenco sotto lock e libera su un thread): il contenuto di due file a blocchi (`cmpFilesEqual`), la visita di due cartelle (`cmpTree`), gli esiti ricordati (`g_cmpV`) e la lettura di più file insieme (`cmpParallel`); prima di `fileops.cpp` (lo usa `runSync`) |
 | `pair.cpp` | due riquadri collegati che navigano insieme (`PairState` in `A.pair`): il comando `M_PAIR`, il seguito dell'altro riquadro (`pairNavigated`, da `onListing`), lo scioglimento con l'avviso (`pairCheck`, `pairBreak`), la riga `collegati=` di `schede.txt` (`pairText`, `pairRestore`); dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
@@ -2522,8 +2522,41 @@ nei punti che la finestra tiene fuori; niente in `core/`.
   `chromeHit`), come ▯, quindi valgono anche col riquadro di destra non attivo. Il clic esegue
   `cmpContentCommand` (lo stesso comando di `M_CMP_CONTENT`, `confronto_contenuto`). Nel riquadro stretto
   l'etichetta va via e resta la pillola, e se non ci sta nemmeno quella non si disegna (`cmpSwW` a 0).
+- **La colonna di mezzo** (DESIGN §10). Lo stato di ogni voce si dice in una colonna sola tra i due lati, e i
+  lati non hanno più la colonna Stato: `colWanted` la nega a `COL_STATE` quando `A.cmpWin`. `COL_STATE`
+  resta la colonna logica di ordine, filtro e gruppi (`cmpRank`, `cmpGroupOf`, `colBucket`, `FileRows`);
+  fuori dalla finestra (due riquadri collegati) è ancora una colonna vera.
+  - *Geometria.* `paneGap(n)` (`panes.cpp`) è la larghezza del bordo: 1 px di sempre, `px(ui::CMP_COL_W)`
+    per la radice affiancata della finestra del confronto (`paneIsCmpCol`). Lo usano `paneTreePlace`,
+    `paneMinW`, `paneEdgeLine`, `paneDragMove`; `panesDrawEdges` non disegna il bordo dove la colonna ha le
+    sue linee. `paneEdgeAt` afferra la colonna da tutto il corpo (dalla riga del percorso in giù,
+    intestazione esclusa), così trascinamento e doppio clic (lati uguali) sono quelli di ogni bordo.
+  - *Fasce e intestazione* (`cmpColDraw`, in fondo a `compare.cpp`, da `appDrawWindow` prima di
+    `panesDrawEdges`): le fasce come quelle dei lati (schede, percorso, intestazione, lista, barre in fondo
+    con `drawBarBand`) e l'intestazione con `tableHeadDraw` del motore su un layout locale di una sola
+    colonna (`cmpColCols`, `cmpColHead`: titoli vuoti, `COL_STATE` a destra, `nameEnd` non oltre `nameX`
+    perché il titolo di Nome non si disegni), con uno stato proprio, `A.cmpColWin` (`TableWin`: imbuto,
+    dissolvenza).
+  - *Righe.* `cmpColEachRow` ripete la scelta dei posti dei lati (`scrollOffset`, `tableSlotsInSpan`,
+    `tableSlotItem`, `tableSlotAlong`, con lo spostamento e la copertura d'ingresso della lista) e il glifo
+    è quello di `cmpColCellOf` (`cmpColGlyphDraw`: ≠ e ? col testo, ◂ ▸ ⋯ con `drawUiIcon` e `IC_CARET_LEFT`,
+    `IC_CARET_RIGHT`, `IC_MORE`, nei colori `C_CMP_DIFF_G`, `C_CMP_ONLY_G`, `C_FAINT`). Il lato in cui sta
+    la voce lo dà `cmpCopyRight(nullptr)` (il riquadro attivo è quello di sinistra?). La colonna è «viva»
+    (intestazione e glifi) solo in Dettagli col confronto acceso (`cmpColLive`).
+  - *Mouse.* `cmpColAt`/`cmpColHover`/`cmpColDown`/`cmpColMenu` (`input.cpp`, `menu.cpp`): il clic
+    sull'intestazione ordina (`colSortClick`, la stessa dell'intestazione di una lista), quello sull'imbuto
+    apre `menuOpenFilter(COL_STATE)`, il destro `menuOpenGroup`; il doppio clic sull'intestazione non fa
+    altro, e l'hover non agisce durante un gesto né sotto F12. `menuOpenHeader` passa a `tableMenuCols` la
+    maschera delle colonne senza voce (Stato, nei lati). Il tooltip è `TIP_CMPSTATE` (`cmpColTip`,
+    `cmpColTipTitle`) per le righe e `TIP_TABLE_SORT` per l'intestazione.
+  - *Nel motore* (ramo `dev-core`): `IC_CARET_LEFT`/`IC_CARET_RIGHT`/`IC_MORE` (`core/text.cpp`),
+    `C_CMP_DIFF_G`/`C_CMP_ONLY_G` (`core/theme.h`), in `tableHeadDraw` la freccia di Nome solo se si ordina
+    per Nome (senza, per una colonna ordinata ma larga 0 finiva sul titolo di Nome) e niente titolo di Nome
+    con `nameEnd` non oltre `nameX`, e in `tableMenuCols` il parametro `hidden`.
 - *Misurato* (21/12/2026, z-f-dev MSVC, 96 DPI): «finestra nuova: contenuto» 8,8 e 9,7 ms in due aperture
-  della finestra del confronto, nessuna riga lenta nel registro.
+  della finestra del confronto, nessuna riga lenta nel registro. Con la colonna di mezzo (13 voci, 175%, F12) la
+  preparazione del frame è 0,11 ms, peggiore 1,27 ms: il disegno della colonna sta dentro il frame e fa una passata
+  sui posti visibili, senza una misura sua.
 
 ## Icone
 

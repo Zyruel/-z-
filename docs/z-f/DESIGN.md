@@ -180,7 +180,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   è *in calcolo* finché non si è visitato dentro, poi *uguale* o *con differenze*.
 - **Righe allineate:** le liste dei due riquadri sono l'unione dei nomi: ogni nome ha una riga, vuota
   dal lato dove la voce non c'è. La riga vuota dice «manca» in `C_FAINT` nella colonna Stato e non ha
-  tinta, né sotto il mouse; il resto della riga è vuoto. Scorrimento, riga in vista e intestazioni dei
+  tinta, né sotto il mouse; il resto della riga è vuoto (nella finestra del confronto, sezione 10, lo stato
+  sta nella colonna di mezzo e la riga vuota non scrive «manca»). Scorrimento, riga in vista e intestazioni dei
   gruppi stanno alla stessa altezza nei due riquadri.
   - *Scorrimento comune:* la rotellina, la barra di scorrimento, il trascinamento di un rettangolo o
     di un file al bordo e la tastiera scorrono i due riquadri insieme, anche con la rotellina sul
@@ -1472,10 +1473,12 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 
 Sostituisce il modo di entrare nel confronto (due riquadri collegati, poi "Confronta") e la colonna
 Stato ripetuta nei due lati. Il calcolo resta quello di oggi (stati, per contenuto, righe allineate,
-scorrimento comune, Copia → e ←); cambiano l'ingresso, il contenitore e dove si dice lo stato. Costruiti: la finestra con «Confronta» su due
-cartelle, la navigazione ferma alle cartelle di partenza, il non salvarsi e l'interruttore «Per contenuto».
-Mancano la colonna centrale di glifi, «Confronta con…», Alt+C e la pulizia di «Collega a…»: finché non ci
-sono, i due lati hanno ancora la colonna Stato.
+scorrimento comune, Copia → e ←); cambiano l'ingresso, il contenitore e dove si dice lo stato.
+
+Costruiti: la finestra con «Confronta» su due cartelle, la navigazione ferma alle cartelle di partenza, il
+non salvarsi, l'interruttore «Per contenuto» e la colonna centrale di glifi (i due lati della finestra non
+hanno più la colonna Stato). Mancano «Confronta con…», Alt+C e la pulizia di «Collega a…»: finché non ci
+sono, due riquadri collegati fuori da questa finestra hanno ancora la colonna Stato.
 
 ```
  Progetti\src                 │   │ Backup\src
@@ -1502,15 +1505,35 @@ sono, i due lati hanno ancora la colonna Stato.
   `C_CMP_ONLY` verde, sul glifo e come tinta della riga): nessun glifo per *uguale*; ≠ per *diverso* e *con
   differenze*; ◂ e ▸ per la voce che c'è solo a sinistra o solo a destra (la punta indica il lato dove sta);
   ⋯ per *in calcolo* e ? per *non verificata*, in `C_FAINT`. I due lati non hanno più la colonna Stato, e
-  dove una voce manca la riga è solo vuota. *Deciso da Zyruel il 21/12/2026* (forma e colori; non ancora
-  verificato che i caratteri ci siano nei font della suite). Motivo (proposto da Claude, scelto da Zyruel):
-  un simbolo colorato si legge a colpo d'occhio scorrendo, più in fretta di una parola, e *uguale* senza
-  glifo lascia in vista solo le differenze.
+  dove una voce manca la riga è solo vuota.
+  - **Perché glifi**: un simbolo colorato si legge a colpo d'occhio scorrendo, più in fretta di una
+    parola, e *uguale* senza glifo lascia in vista solo le differenze.
+  - **I caratteri.** Segoe UI, il predefinito, ha ≠ ma non ◂ ▸ ⋯ (li ha Segoe UI Symbol, ma il carattere
+    del testo lo sceglie l'utente). ≠ e ? si scrivono col testo; ◂ ▸ ⋯ vengono dal font di icone
+    (`IC_CARET_LEFT` U+EDD9, `IC_CARET_RIGHT` U+EDDA, `IC_MORE` U+E712, presenti in Segoe Fluent Icons e
+    in Segoe MDL2 Assets). Il ≠ a testo è un po' più piccolo e sottile delle frecce: accettato. Un
+    carattere scelto senza ≠ lo mostrerebbe come un quadratino.
+  - **I colori** sono due pieni, `C_CMP_DIFF_G` (ambra) e `C_CMP_ONLY_G` (verde), nel DESIGN comune §2:
+    le tinte `C_CMP_DIFF` e `C_CMP_ONLY` sono trasparenti e su un fondo vuoto non si leggono come
+    simbolo. ⋯ e ? restano `C_FAINT`.
+  - **La larghezza** è `CMP_COL_W` (`theme.h`, con `px()`): 44 px a 96 DPI, 77 a 175%, 88 a 200%. Il
+    glifo ha aria attorno e l'imbuto con la freccia dell'ordine entrano a destra.
+  - **Il bordo tra i due riquadri resta trascinabile**: si afferra da tutto il corpo della colonna,
+    tranne l'intestazione; doppio clic = lati uguali; cursore e linea evidenziata come ogni bordo
+    (sezione 7, "Riquadri"). Motivo: chi vuole più spazio per un lato lo prende.
+  - La colonna ha le stesse fasce dei due riquadri (schede, percorso, intestazione, lista, barre in
+    fondo) e due linee ai lati; con i gruppi, le righe delle intestazioni di gruppo restano vuote. Se
+    la vista non è Dettagli, si vede solo il fondo.
 - **Ordine, gruppi e filtro per stato dall'intestazione della colonna centrale**: senza titolo, con la
   freccia dell'ordine e l'imbuto del filtro come le altre colonne (il disegno di `tableHeadDraw`); il clic
-  ordina, l'imbuto filtra, il destro apre il menu dei gruppi. *Deciso da Zyruel il 21/12/2026*. Motivo
-  (proposto da Claude, scelto da Zyruel): in una cartella grande «solo differenze» e i gruppi per stato
-  sono il modo per arrivare subito a ciò che conta.
+  ordina, l'imbuto filtra, il destro apre il menu dei gruppi. Motivo: in una cartella grande «solo
+  differenze» e i gruppi per stato sono il modo per arrivare subito a ciò che conta.
+  - Il contenuto dell'intestazione sta a destra della colonna, come nelle colonne a destra: la freccia e
+    l'imbuto, che compare al passaggio del mouse.
+  - Il tooltip dice lo stato in parole: Diverso, Con differenze, Solo a sinistra, Solo a destra, In
+    calcolo, Non verificata.
+  - Nel menu delle colonne (tasto destro sull'intestazione di un lato) «Stato» non c'è: la colonna non si
+    mostra né si nasconde.
 - **Alt+C apre "Confronta con…"** dalla cartella del riquadro attivo: "Vai a", e la cartella scelta va a
   destra. *Deciso da Zyruel il 21/12/2026*. Motivo (proposto da Claude, scelto da Zyruel): si confronta
   senza mouse.
@@ -1539,8 +1562,6 @@ sono, i due lati hanno ancora la colonna Stato.
   dove si guarda.
 - **Copia → e ←** restano come oggi nella finestra del confronto (Ctrl+Alt+→ e ←, la voce nel menu della
   lista): scelta ovvia di Claude, il calcolo e la copia non cambiano.
-- *Proposta di Claude, da scegliere nella sessione del codice:* la larghezza della colonna centrale, in
-  `theme.h`, sulle foto a 100%, 175% e 200%.
 
 #### Prima del 21/12/2026
 

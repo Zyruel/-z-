@@ -344,7 +344,19 @@ static bool tipBuild() {
         break;
     }
     case TIP_TABLE_SORT: // il menu delle colonne, in ogni vista, ha i gruppi con una cartella (menuOpenHeader)
+        if (A.cmpWin && T.index == COL_STATE) { // la colonna di mezzo del confronto: col tasto destro solo i gruppi
+            if (!tableTipSort(kCols, cmpHeadState(), T.index, TIP_MENU_NONE)) return false;
+            tipRow(L"", L"Tasto destro: raggruppa per…");
+            break;
+        }
         return tableTipSort(kCols, A, T.index, A.cur ? TIP_MENU_GROUPS : TIP_MENU_COLS);
+    case TIP_CMPSTATE: { // un glifo della colonna di mezzo del confronto: lo stato per parola
+        std::wstring note;
+        T.rows.clear();
+        T.title = cmpColTipTitle(T.index, &note);
+        if (!note.empty()) tipRow(L"", note);
+        break;
+    }
     case TIP_GROUP: { // intestazione di un gruppo: chiude o apre
         if (T.index < 0 || T.index >= (int)A.groups.size() || T.owner != (const void*)A.cur) return false;
         const Group& g = A.groups[T.index];
@@ -557,6 +569,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
         if (r >= 0) { kind = TIP_ROW; index = (int)A.view[r]; preview = true; }
         return;
     }
+    if (cmpColTip(x, y, kind, index)) return; // la colonna di mezzo del confronto: la sua intestazione o un glifo
     if (x < A.listX || x >= itemsRight()) return;
     // L'intestazione: in Dettagli quella del motore (titoli e imbuti; sul bordo il clic non ordina:
     // niente "Ordina per…"), in Elenco e Icone le etichette di [z]f per ordinare (colAt)

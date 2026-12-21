@@ -4,7 +4,8 @@
 // Sopra il collegamento (pair.cpp) un secondo comando (M_COMPARE) accende il confronto: ogni voce dei due
 // riquadri è "uguale", "diversa" o "solo qui" (e, finché un secondo thread non l'ha deciso, "in calcolo"; una
 // cartella può essere "con differenze", una coppia "non verificata"). Lo stato sta in Listing::cmp (per indice di voce) e lo
-// mostrano la colonna Stato (columns.cpp) e la tinta della riga (render.cpp); ordine, gruppi e filtro
+// mostrano la colonna Stato (columns.cpp; nella finestra del confronto la colonna di mezzo, in fondo a questo file) e la
+// tinta della riga (render.cpp); ordine, gruppi e filtro
 // "solo differenze" passano dai menu delle colonne come per le altre.
 //
 // Uguale = stesso nome, e per un file stessa dimensione e data di modifica entro 2 s (FAT le arrotonda), o
@@ -788,7 +789,7 @@ static void cmpZoomSet(bool on) {
         moved[(size_t)k] = 1;
     }
     tipHide();
-    layout(); // la colonna Stato compare o se ne va, e la geometria è quella della vista nuova
+    layout(); // la colonna Stato compare o se ne va (fuori dalla finestra del confronto), e la geometria è quella della vista nuova
     for (int k = 0; k < n; k++) {
         if (!moved[(size_t)k]) continue;
         PaneOn go(k);
@@ -1099,7 +1100,7 @@ static void cmpOff() {
 static void cmpOn() {
     A.pair.compare = true;
     InterlockedIncrement(&g_cmpOnWins);
-    cmpZoomSet(true); // i due riquadri in Dettagli, e la colonna Stato compare
+    cmpZoomSet(true); // i due riquadri in Dettagli, e la colonna Stato compare (non nella finestra del confronto: lì c'è quella di mezzo)
     cmpStart();
     A.dirty = true;
 }
@@ -1286,4 +1287,230 @@ static float drawBarCmpSwitch(float right, float left, float y0, double dt) {
 
 static bool cmpSwitchAt(int x, int y) {
     return A.cmpWin && A.cmpSwW > 0 && x >= A.cmpSwX && x < A.cmpSwX + A.cmpSwW && y >= A.cmpSwY && y < A.cmpSwY + A.cmpSwH;
+}
+
+// --- la colonna di mezzo (DESIGN §10, «Il confronto in una finestra sua») ---------------------------------------
+//
+// Lo stato di ogni riga è un glifo colorato in una colonna sola, tra i due riquadri, al posto del bordo (paneGap, panes.cpp): niente
+// glifo per *uguale*, ≠ per *diverso* e *con differenze*, ◂ e ▸ dove la voce c'è solo a sinistra o a destra, ⋯ per *in calcolo*
+// e ? per *non verificata*. Si disegna dal riquadro attivo, che comanda: le sue righe (posti, anche quelli vuoti) sono le
+// stesse alla stessa altezza dell'altro, e lo scorrimento è uno. L'intestazione è senza titolo, con la freccia dell'ordine e
+// l'imbuto del filtro come le altre colonne (tableHeadDraw, del motore, con la sola colonna Stato); ordine, filtro e gruppi
+// restano quelli di COL_STATE dei riquadri. I lati e il fondo sono suoi: nessuno dei due riquadri li disegna.
+
+enum { CG_NONE, CG_DIFF, CG_LEFT, CG_RIGHT, CG_BUSY, CG_OVER };
+
+// Dove sta la colonna: x e larghezza tra i due riquadri, y0 e y1 sono quelle della finestra. ok: la finestra ha la colonna
+// (due riquadri affiancati nella finestra del confronto, anche prima che il confronto sia acceso)
+struct CmpColGeom { float x = 0, w = 0, y0 = 0, y1 = 0; bool ok = false; };
+static CmpColGeom cmpColGeom() {
+    CmpColGeom g;
+    if (!A.cmpWin || A.paneTree.empty()) return g;
+    const PaneNode& d = A.paneTree[0];
+    if (d.down || d.a < 0 || !paneIsCmpCol(0)) return g;
+    const PaneNode& a = A.paneTree[(size_t)d.a];
+    g.x = a.x + a.w;
+    g.w = paneGap(0);
+    g.y0 = d.y;
+    g.y1 = d.y + d.h;
+    g.ok = true;
+    return g;
+}
+
+// Le colonne del motore per l'intestazione di mezzo: Stato, senza titolo e con i testi dei suoi tooltip, e Nome senza titolo
+// (tableHeadDraw lo disegna sempre). Il resto delle definizioni non si usa: nessuna di quelle colonne ha larghezza.
+// Allineata a destra: il motore dà il posto all'imbuto a sinistra del titolo e lo tiene fermo quando compare
+static const TableCols& cmpColCols() {
+    static const TableCols cols = [] {
+        static TableColDef d[COL_COUNT];
+        d[COL_NAME] = kColDefs[COL_NAME];
+        d[COL_NAME].title = L"";
+        d[COL_STATE] = kColDefs[COL_STATE];
+        d[COL_STATE].title = L"";
+        d[COL_STATE].right = true;
+        return TableCols{ d, COL_COUNT, kColOrder, kColYield };
+    }();
+    return cols;
+}
+
+// La disposizione e l'intestazione della colonna di mezzo, per le funzioni del motore: Stato è l'unica colonna e occupa
+// la colonna meno un margine per lato; il titolo di Nome (che non c'è) non ha posto
+static void cmpColHead(const CmpColGeom& g, TableLayout& lay, TableHead& hd) {
+    const float pad = px(ui::GAP_S);
+    lay.colX[COL_STATE] = g.x + pad;
+    lay.colWd[COL_STATE] = g.w - pad * 2;
+    // nameEnd non oltre nameX: il motore non disegna il titolo di Nome
+    hd = { g.x, g.x + g.w, A.bodyY, A.headH, A.bodyY + floorf((A.rowH - F.lineH) * 0.5f), 0.0f, 0.0f };
+}
+
+// Il glifo di una riga e lo stato che dice. vi: la voce nella vista del riquadro attivo, -1 se il posto è una riga vuota (la
+// voce c'è solo nell'altro). leftHere: il riquadro attivo è quello di sinistra. onLeft: dove sta la voce, per ◂ e ▸
+struct CmpColCell { int glyph = CG_NONE; uint8_t st = CMP_NONE; bool onLeft = false; };
+static CmpColCell cmpColCellOf(int vi, bool leftHere) {
+    CmpColCell c;
+    if (vi < 0) {
+        c.st = CMP_ONLY;
+        c.onLeft = !leftHere;
+    } else {
+        c.st = cmpOf(A.cur, A.view[(size_t)vi]);
+        c.onLeft = leftHere;
+    }
+    switch (c.st) {
+    case CMP_DIFF: case CMP_DIRDIFF: c.glyph = CG_DIFF; break;
+    case CMP_ONLY: c.glyph = c.onLeft ? CG_LEFT : CG_RIGHT; break;
+    case CMP_BUSY: c.glyph = CG_BUSY; break;
+    case CMP_OVER: c.glyph = CG_OVER; break;
+    }
+    return c;
+}
+
+// Un carattere del testo, al centro della colonna (x, w) nella riga che comincia a y
+static void cmpColChar(wchar_t ch, float x, float w, float y, uint32_t col) {
+    float tw = (float)textWidth(&ch, 1);
+    drawText(x + floorf((w - tw) * 0.5f), y + floorf((A.rowH - F.lineH) * 0.5f), &ch, 1, col);
+}
+
+static void cmpColGlyphDraw(int glyph, float x, float w, float y) {
+    switch (glyph) {
+    case CG_DIFF:  cmpColChar(L'\x2260', x, w, y, C_CMP_DIFF_G); break;
+    case CG_LEFT:  drawUiIcon(x, y, w, A.rowH, IC_CARET_LEFT, C_CMP_ONLY_G); break;
+    case CG_RIGHT: drawUiIcon(x, y, w, A.rowH, IC_CARET_RIGHT, C_CMP_ONLY_G); break;
+    case CG_BUSY:  drawUiIcon(x, y, w, A.rowH, IC_MORE, C_FAINT); break;
+    case CG_OVER:  cmpColChar(L'?', x, w, y, C_FAINT); break;
+    }
+}
+
+// I posti visibili della lista del riquadro attivo e dove cadono: per disegnarli e per il tooltip. oy: lo scorrimento
+// che sposta le righe (con la dissolvenza d'ingresso della lista, come drawListItems)
+template <class Fn> static void cmpColEachRow(Fn&& fn) {
+    float ox, oy;
+    scrollOffset(ox, oy);
+    oy -= floorf((1 - A.listFade) * px(ui::LIST_ENTER_DY));
+    int s0, s1;
+    tableSlotsInSpan(A, lines(), oy, oy + viewLen(), s0, s1);
+    const bool leftHere = cmpCopyRight(nullptr);
+    for (int s = s0; s < s1; s++)
+        fn(cmpColCellOf(tableSlotItem(A, lines(), s), leftHere), A.listTop + tableSlotAlong(A, lines(), s) - oy);
+}
+
+// La colonna c'è e il confronto è acceso: l'intestazione e i glifi hanno senso (prima, solo il fondo)
+static bool cmpColLive() { return A.zoom == ZOOM_DETAILS && cmpHere(); }
+
+static void cmpColDraw(double dt) {
+    const CmpColGeom g = cmpColGeom();
+    if (!g.ok) return;
+    const float x = g.x, w = g.w;
+    // Il fondo, a fasce come quelle dei due riquadri: la fila delle schede (la barra del titolo), la riga del percorso,
+    // l'intestazione, la lista e le barre in fondo
+    rect(x, A.tabY, w, A.tabH, C_TABBAR);
+    rect(x, A.tabY + A.tabH - 1, w, 1, C_LINE);
+    rect(x, A.pathY, w, A.topH, C_BAR);
+    rect(x, A.pathY + A.topH - 1, w, 1, C_LINE);
+    rect(x, A.bodyY, w, A.headH, C_HEADER);
+    rect(x, A.bodyY + A.headH - 1, w, 1, C_LINE);
+    rect(x, A.listTop, w, A.listH, C_BG);
+    drawBarBand(x, x + w, A.footY - A.statusH, A.statusH);
+    if (A.timesH > 0) drawBarBand(x, x + w, A.footY - A.statusH - A.timesH, A.timesH);
+    if (cmpColLive()) {
+        TableLayout lay;
+        TableHead hd;
+        cmpColHead(g, lay, hd);
+        tableHeadDraw(cmpColCols(), lay, A.cmpColWin, cmpHeadState(), hd, 0, true, colFltMenu(), dt);
+        if (A.cur && A.listH > 0) {
+            clipBegin(x, A.listTop, x + w, A.listTop + A.listH);
+            cmpColEachRow([&](const CmpColCell& c, float y) { if (c.glyph) cmpColGlyphDraw(c.glyph, x, w, y); });
+            // Entrando in una cartella i glifi si dissolvono come le righe dei lati (la stessa copertura di drawListItems)
+            if (A.listFade < 1) rect(x, A.listTop, w, A.listH, fadeA(C_BG, (1 - A.listFade) * ui::LIST_ENTER_COVER));
+            clipEnd();
+        }
+    }
+    // I due lati, sopra tutto: come il bordo tra due riquadri (C_SEL_EDGE mentre si trascina)
+    const uint32_t lc = A.paneDrag == 0 ? C_SEL_EDGE : C_LINE;
+    rect(x, g.y0, 1, g.y1 - g.y0, lc);
+    rect(x + w - 1, g.y0, 1, g.y1 - g.y0, lc);
+}
+
+static int cmpColAt(int x, int y) {
+    const CmpColGeom g = cmpColGeom();
+    if (!g.ok || !cmpColLive() || x < g.x || x >= g.x + g.w) return CMC_NONE;
+    if (y >= A.bodyY && y < A.listTop) return CMC_HEAD;
+    if (y >= A.listTop && y < A.listTop + A.listH) return CMC_ROW;
+    return CMC_NONE;
+}
+
+// L'imbuto dell'intestazione di mezzo sotto il punto: COL_STATE o -1
+static int cmpColGlyphAt(int x, int y) {
+    const CmpColGeom g = cmpColGeom();
+    TableLayout lay;
+    TableHead hd;
+    cmpColHead(g, lay, hd);
+    return tableGlyphAt(cmpColCols(), lay, A.cmpColWin, cmpHeadState(), hd, x, y, 0, colFltMenu());
+}
+
+static bool cmpColHover(int x, int y) {
+    const bool head = cmpColAt(x, y) == CMC_HEAD;
+    TableWin& w = A.cmpColWin;
+    bool changed = false;
+    const int fh = head ? COL_STATE : -1;
+    if (fh != w.colFltHead) { w.colFltHead = fh; changed = true; }
+    const int fg = head ? cmpColGlyphAt(x, y) : -1; // dopo colFltHead: se l'imbuto si vede ne dipende (tableGlyphShown)
+    if (fg != w.colFltGlyph) { w.colFltGlyph = fg; changed = true; }
+    if (changed) A.dirty = true;
+    return changed;
+}
+
+static bool cmpColDown(int x, int y) {
+    if (cmpColAt(x, y) != CMC_HEAD) return false;
+    tipHide();
+    if (cmpColGlyphAt(x, y) >= 0) {
+        TableLayout lay;
+        TableHead hd;
+        cmpColHead(cmpColGeom(), lay, hd);
+        menuOpenFilter(COL_STATE, tableGlyphBox(cmpColCols(), lay, cmpHeadState(), hd, COL_STATE, 0).x); // il filtro per stato
+    } else {
+        colSortClick(COL_STATE);
+    }
+    return true;
+}
+
+static bool cmpColMenu(int x, int y) {
+    if (cmpColAt(x, y) != CMC_HEAD) return false;
+    if (A.cur) menuOpenGroup((float)x, (float)y); // la colonna di mezzo non ha colonne da mostrare: solo i gruppi, che senza cartella non ci sono
+    return true;
+}
+
+// Il tooltip sotto il punto: l'intestazione (titolo e imbuto, del motore, con la colonna Stato) o un glifo (l'indice dice lo
+// stato e dove sta la voce, cmpColTipTitle). true se il punto è della colonna, anche senza tooltip (una riga uguale)
+static bool cmpColTip(int x, int y, int& kind, int& index) {
+    const int at = cmpColAt(x, y);
+    if (at == CMC_NONE) return false;
+    if (at == CMC_HEAD) {
+        kind = cmpColGlyphAt(x, y) >= 0 ? TIP_TABLE_COLFILTER : TIP_TABLE_SORT;
+        index = COL_STATE;
+        return true;
+    }
+    cmpColEachRow([&](const CmpColCell& c, float ry) {
+        if (c.glyph && y >= ry && y < ry + A.rowH) { kind = TIP_CMPSTATE; index = c.st | (c.onLeft ? 0 : 0x100); }
+    });
+    return true;
+}
+
+// Lo stato per parola, nel titolo del tooltip, e sotto che cosa vuol dire (note, se non nullptr)
+static std::wstring cmpColTipTitle(int index, std::wstring* note) {
+    const uint8_t st = (uint8_t)(index & 0xFF);
+    const bool onLeft = (index & 0x100) == 0;
+    std::wstring n;
+    std::wstring t;
+    switch (st) {
+    case CMP_DIFF:
+        t = L"Diverso";
+        n = A.cmpByContent ? L"I byte dei due file non sono gli stessi" : L"Dimensione o data di modifica non sono le stesse";
+        break;
+    case CMP_DIRDIFF: t = L"Con differenze"; n = L"La cartella c'è da tutte e due le parti, ma dentro non è uguale"; break;
+    case CMP_ONLY:    t = onLeft ? L"Solo a sinistra" : L"Solo a destra"; n = L"Dall'altra parte non c'è"; break;
+    case CMP_BUSY:    t = L"In calcolo"; n = L"Il contenuto si sta ancora leggendo"; break;
+    case CMP_OVER:    t = L"Non verificata"; n = L"Non si è potuta controllare (troppo grande, lenta o illeggibile)"; break;
+    }
+    if (note) *note = n;
+    return t;
 }

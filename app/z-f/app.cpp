@@ -626,6 +626,15 @@ static void resort() {
     rebuildView(true);
 }
 
+// Il clic sul titolo di una colonna: ordina per lei, o inverte il verso se è già quella (date e dimensioni
+// cominciano dal più recente e dal più grande, il resto dalla A). Anche l'intestazione di mezzo del confronto
+static void colSortClick(int col) {
+    if (col == A.sortCol) A.sortDesc = !A.sortDesc;
+    else { A.sortCol = col; A.sortDesc = kCols[col].desc; }
+    resort();
+    A.dirty = true;
+}
+
 static bool parentOf(std::wstring p, std::wstring& parent, std::wstring& child);
 
 static void navigate(const std::wstring& path, int history, const std::wstring& selectName, bool refresh = false) {

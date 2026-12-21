@@ -301,9 +301,12 @@ static void menuOpenHeader(float cx, float cy) {
     double t0 = nowMs();
     uint32_t fixed = A.cur && A.cur->isDrives ? 1u << COL_TYPE : 0;
     if (cmpHere()) fixed |= 1u << COL_STATE; // col confronto acceso c'è sempre: spuntata e spenta, come Tipo in Questo PC
-    tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0);
-    if (!cmpHere()) // senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
+    // Nella finestra del confronto lo Stato non è una colonna dei riquadri (sta in mezzo, con i suoi menu): niente voce
+    tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0,
+                  A.cmpWin ? 1u << COL_STATE : 0);
+    if (!A.cmpWin && !cmpHere()) { // senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
         for (MenuItem& it : UI.menu.items) if (it.id == M_COLUMN + COL_STATE) it.enabled = false;
+    }
 }
 
 // "Raggruppa per…": "Nessun gruppo" (M_GROUP + COL_NAME) e le colonne per cui si raggruppa
@@ -710,6 +713,7 @@ static void onContextMenu(POINT pt) {
         POINT c = pt;
         ScreenToClient(A.hwnd, &c);
         if (A.menu.open && menuInside(c.x, c.y)) return;
+        if (cmpColMenu(c.x, c.y)) return; // intestazione della colonna di mezzo del confronto: i gruppi
         // La fascia di un bordo (tra due riquadri, barra laterale, anteprima) si trascina: niente menu
         // (DESIGN §7, "Bordi"). Prima delle schede: quella del bordo orizzontale copre le prime righe
         // della fila di schede del riquadro sotto, come per il tasto sinistro

@@ -189,6 +189,7 @@ static void hoverClear() {
     sidebarOptionsHover(-1, -1);
     if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
     if (A.colFltHead >= 0 || A.colFltGlyph >= 0) { A.colFltHead = A.colFltGlyph = -1; A.dirty = true; }
+    if (A.cmpColWin.colFltHead >= 0 || A.cmpColWin.colFltGlyph >= 0) { A.cmpColWin.colFltHead = A.cmpColWin.colFltGlyph = -1; A.dirty = true; }
     if (A.favTrashHover >= 0) { A.favTrashHover = -1; A.dirty = true; }
     if (A.sideOffHover >= 0) { A.sideOffHover = -1; A.dirty = true; }
     if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
@@ -224,6 +225,7 @@ static void hoverFollowList() {
     // Anche l'intestazione delle colonne: dopo Esc dal menu del filtro, o con Ctrl+B e Alt+P che la
     // spostano, l'imbuto resterebbe acceso su una colonna che non è più sotto il mouse
     bool moved = colHeadHoverAt(c.x, c.y);
+    moved |= cmpColHover(c.x, c.y);
     moved |= listHoverAt(c.x, c.y);
     moved |= sideHoverAt(c.x, c.y);
     // ⚙: il layout (sidebarLayout) rifà l'hover dall'ultimo punto dato, che qui torna quello vero del mouse. Serve
@@ -926,6 +928,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.thumbDrag) { tableScrollBarMove(A, lines(), x, y); return 0; }
         if (ListPane* p = pvPane(); p && p->thumbDrag) { PaneScope ps(p); tableScrollBarMove(A, lines(), x, y); return 0; }
         if (statsAt(x, y)) { hoverClear(); return 0; } // nel pannello F12: niente hover su ciò che copre
+        cmpColHover(x, y); // l'intestazione di mezzo del confronto: non durante un gesto (la barra di scorrimento) né sotto F12
         if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ▯ e profili, della finestra
             int ch = chromeHit(x, y);
             const bool sw = cmpSwitchAt(x, y); // e per l'interruttore del confronto, che è della finestra
@@ -994,6 +997,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (optionsMouseDown(x, y)) return 0;
         renameCommitAll();
         if (paneRenameHolds(x, y)) return 0;
+        if (cmpColDown(x, y)) return 0; // intestazione della colonna di mezzo del confronto: ordina, o l'imbuto apre il filtro
         if (paneEdgeDown(x, y, false)) return 0; // bordo tra due riquadri: le loro misure
         // Il primo clic sinistro in un riquadro non attivo lo rende attivo e basta, ovunque cada (voce, segno di
         // ordine o filtro, titolo di gruppo, intestazione, barra di scorrimento, schede, percorso): né selezione né
@@ -1082,10 +1086,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (int fc = colGlyphAt(x, y); fc >= 0) { menuOpenFilter(fc, colGlyphBox(fc).x); return 0; } // imbuto: il filtro della colonna
             int col = colAt(x);
             if (col < 0) return 0; // Elenco e Icone: fuori dalle etichette
-            if (col == A.sortCol) A.sortDesc = !A.sortDesc;
-            else { A.sortCol = col; A.sortDesc = kCols[col].desc; } // date e dimensioni dal più recente e dal più grande, il resto dalla A
-            resort();
-            A.dirty = true;
+            colSortClick(col);
             return 0;
         }
         PaneScope ps(pp);
@@ -1273,6 +1274,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if ((chId != CH_NONE && !nav) || sidebarOptionsAt(x, y)) return 0;
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
         if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
+        if (cmpColAt(x, y) == CMC_HEAD) return 0; // intestazione di mezzo: il secondo clic non ordina di nuovo né riapre il filtro (come nelle altre colonne)
         if (paneEdgeDown(x, y, true)) return 0; // bordo tra due riquadri: i due lati uguali
         if (y >= A.tabY && y < A.tabY + A.tabH && A.tabHoldW > 0) { // × cliccate in fretta: sotto il mouse c'è già la × della scheda dopo
             bool closeHit, plusHit;

@@ -631,6 +631,7 @@ static void appDrawWindow(double dt, double now) {
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
     sidebarFootDraw(dt, updBadge()); // dopo le voci: ⚙ in fondo alla barra le copre; chiusa, la banda (pallino: versione nuova pronta)
+    cmpColDraw(dt); // la colonna di mezzo della finestra del confronto (al posto del bordo tra i due riquadri, che panesDrawEdges salta)
     panesDrawEdges();
     drawChromeTitle(dt); // ▯, profili e pulsanti di sistema: della finestra
 

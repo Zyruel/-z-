@@ -34,8 +34,10 @@ static bool colWanted(int c, bool noDate) {
     if (c == COL_NAME) return true;
     if (A.cur && A.cur->isDrives) return c == COL_TYPE || (c == COL_LINK && (A.colOn >> c & 1) && !A.cur->lnk.empty());
     // Stato: c'è col confronto acceso di questo riquadro, e non si sceglie (colOn non conta: un impostazioni.txt
-    // di prima non lo conosce, e col confronto acceso la colonna è il suo scopo). Né nell'anteprima
-    if (c == COL_STATE) return !noDate && cmpHere();
+    // di prima non lo conosce, e col confronto acceso la colonna è il suo scopo). Né nell'anteprima. Non nella finestra
+    // del confronto: lì lo Stato è la colonna di glifi tra i due riquadri (compare.cpp, cmpColDraw), e i riquadri
+    // non hanno più la colonna né la parola «manca» (DESIGN §10)
+    if (c == COL_STATE) return !noDate && cmpHere() && !A.cmpWin;
     if (!(A.colOn >> c & 1)) return false;
     if (noDate) return c == COL_SIZE;
     if (c == COL_LINK) return A.cur && !A.cur->lnk.empty();

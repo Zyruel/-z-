@@ -563,6 +563,7 @@ struct App : UiState, PaneState, TableWin {
     bool cmpSwHover = false;
     HoverFade cmpSwHoverFade;
     float cmpSwAnim = -1;               // drawSwitch (sotto zero: niente animazione alla comparsa)
+    TableWin cmpColWin;                 // l'intestazione della colonna di mezzo: l'imbuto sotto il mouse e la sua dissolvenza (cmpColDraw); sono della finestra, non del riquadro
     bool separateWindows = false; // finestre_separate: una cartella aperta da fuori apre una finestra nuova, non una scheda
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
@@ -714,6 +715,14 @@ static void cmpWinOpen(const std::wstring& left, const std::wstring& right); // 
 static void cmpNewCommand();              // compare.cpp: M_CMP_NEW, "Confronta" con due cartelle selezionate
 static float drawBarCmpSwitch(float right, float left, float y0, double dt); // compare.cpp: l'interruttore «Per contenuto» nella barra in fondo; dà il bordo destro libero per le parti prima
 static bool cmpSwitchAt(int x, int y);    // compare.cpp: il punto è sull'interruttore «Per contenuto»
+enum { CMC_NONE, CMC_HEAD, CMC_ROW };        // dove cade un punto nella colonna di mezzo: fuori, intestazione, righe
+static void cmpColDraw(double dt);        // compare.cpp: la colonna di mezzo della finestra del confronto (fondo, intestazione, glifi, i suoi due lati)
+static int cmpColAt(int x, int y);        // compare.cpp: CMC_HEAD, CMC_ROW o CMC_NONE per il punto (x, y)
+static bool cmpColHover(int x, int y);    // compare.cpp: l'imbuto dell'intestazione di mezzo sotto il mouse; true se è cambiato
+static bool cmpColDown(int x, int y);     // compare.cpp: clic sull'intestazione di mezzo: ordina, o l'imbuto apre il filtro (true: era suo)
+static bool cmpColMenu(int x, int y);     // compare.cpp: tasto destro sull'intestazione di mezzo: i gruppi (true: era suo)
+static bool cmpColTip(int x, int y, int& kind, int& index); // compare.cpp: il tooltip della colonna di mezzo (true: il punto è suo)
+static std::wstring cmpColTipTitle(int index, std::wstring* note); // compare.cpp: il titolo (e la riga sotto) del tooltip di un glifo
 static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà

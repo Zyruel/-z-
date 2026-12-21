@@ -11,6 +11,20 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il confronto in una finestra sua: la colonna di mezzo (prompt 160, z-f-dev, dicembre 2026)
+
+Provato il 21/12 da Claude con `finestra-prova.py` (messaggi, foto a 100%, 175% e 200%, scuro e chiaro): i glifi nei
+colori giusti, nessuna colonna Stato nei lati, clic sull'intestazione che ordina, imbuto con «Diversi» che filtra,
+destro con «Stato» tra i gruppi, trascinamento del bordo e doppio clic sul corpo. Restano, perché i messaggi non
+tengono il mouse (`/prova` §4.2):
+- col mouse vero sulla colonna di mezzo: il tooltip di una riga («Diverso», «Solo a sinistra»…), quello
+  dell'intestazione (ordine e «Tasto destro: raggruppa per…»), l'imbuto che compare al passaggio e il cursore di
+  ridimensionamento sul corpo della colonna (non sull'intestazione);
+- Esc durante il trascinamento del bordo dalla colonna di mezzo: i due lati tornano com'erano;
+- un doppio clic su una riga vuota di un lato dopo aver spostato il bordo con un filtro e i gruppi per stato accesi:
+  una volta, in una prova a messaggi, filtro e gruppi sono spariti (ordine per Nome) e non si è riusciti a
+  rifarlo in sei tentativi con gli stessi gesti; se succede, scrivere i passi in `docs/z-f/da-sistemare.md`.
+
 ## Lo schermo spento e le finestre nuove (prompt 149, z-f-dev, dicembre 2026)
 
 La notte di stabilità del 20/12 non l'ha provato: a corrente Windows ha schermo e stand-by su «mai» e lo script chiede
