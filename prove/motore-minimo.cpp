@@ -1346,10 +1346,10 @@ static void appDrawWindow(double dt, double) {
     // L'icona grande della shell (quella dei .txt, chiesta su un thread); finché non c'è, niente
     if (const IconEntry* ie = iconBigForKey(L".txt", L"file.txt", FILE_ATTRIBUTE_NORMAL, true))
         drawIconBig(tx, hy, *ie, fadeA(C_ICON, e.k));
-    drawText(tx + I.bigSize + px(ui::GAP_M), hy + floorf(((float)I.bigSize - F.lineH) * 0.5f), std::wstring(L"Un pannello del motore (drawPanel)"), fadeA(C_TEXT, e.k), te);
+    drawText(tx + I.bigSize + px(ui::GAP_M), hy + floorf(((float)I.bigSize - F.lineH) * 0.5f), L"Un pannello del motore (drawPanel)", fadeA(C_TEXT, e.k), te);
     drawText(tx, ty, L"Clic, tasto destro o " + std::wstring(shortcutFor(CMD_MENU)) + L": il menu", fadeA(C_DIM, e.k), te);
-    drawText(tx, ty + UI.rowH, std::wstring(L"Mouse fermo qui: il tooltip"), fadeA(C_DIM, e.k), te);
-    drawText(tx, ty + UI.rowH * 2, std::wstring(L"F12: le statistiche"), fadeA(C_DIM, e.k), te);
+    drawText(tx, ty + UI.rowH, L"Mouse fermo qui: il tooltip", fadeA(C_DIM, e.k), te);
+    drawText(tx, ty + UI.rowH * 2, L"F12: le statistiche", fadeA(C_DIM, e.k), te);
     // Un percorso lungo, a capo dopo uno spazio o un "\" (textLineEnd con i caratteri di rottura)
     int pn = (int)wcslen(kLongPath);
     for (int start = 0, line = 0; start < pn && line < 3; line++) {
@@ -1360,7 +1360,7 @@ static void appDrawWindow(double dt, double) {
     }
     // L'interruttore del motore, che il lavoro periodico accende e spegne
     float sy = M.py0 + head + UI.rowH * 6;
-    drawText(tx, sy + floorf((UI.rowH - F.lineH) * 0.5f), std::wstring(L"Interruttore (drawSwitch, WorkEvery)"), fadeA(C_TEXT, e.k), te - px(ui::SWITCH_W) - px(ui::GAP_M));
+    drawText(tx, sy + floorf((UI.rowH - F.lineH) * 0.5f), L"Interruttore (drawSwitch, WorkEvery)", fadeA(C_TEXT, e.k), te - px(ui::SWITCH_W) - px(ui::GAP_M));
     drawSwitch(te - px(ui::SWITCH_W), sy, UI.rowH, M.switchOn, M.switchAnim, dt, e.k);
     // I grafici (core/graph.cpp): sopra il nome e, a destra, il valore attuale, il massimo a vista e
     // per la scala sul massimo la scala (DESIGN §7)
@@ -1369,13 +1369,13 @@ static void appDrawWindow(double dt, double) {
         const GraphHist& g = M.graph[i];
         float top = graphTop(g, i == 0 ? 100.0f : 0.0f, 1024, 1024); // il disco in byte al secondo, scritti in KB/s, MB/s
         float ly = gy + floorf((UI.rowH - F.lineH) * 0.5f);
-        drawText(tx, ly, std::wstring(kGraphName[i]), fadeA(C_DIM, e.k), te);
+        drawText(tx, ly, kGraphName[i], fadeA(C_DIM, e.k), te);
         std::wstring v = g.count ? graphValueText(i, graphAt(g, 0, 0)) + L" \x00B7 max " + graphValueText(i, graphMax(g)) : std::wstring();
         float vr = te; // la scala sul massimo, in C_DIM, dopo il valore
         if (i == 1) {
             std::wstring sc = L" \x00B7 su " + rateText(top);
             drawTextRight(tx, te, ly, sc.c_str(), (int)sc.size(), fadeA(C_DIM, e.k));
-            vr = te - (float)textWidth(sc.c_str(), (int)sc.size());
+            vr = te - (float)textWidth(sc);
         }
         drawTextRight(tx, vr, ly, v.c_str(), (int)v.size(), fadeA(C_TEXT, e.k));
         M.graphBox[i] = { tx, gy + UI.rowH, te - tx, UI.rowH * 3 };

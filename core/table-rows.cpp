@@ -486,7 +486,7 @@ static void tableGroupHeadsDraw(const TableState& st, const TableLines& ln, floa
         drawFoldArrow(ln.iconX + dx, y, iconS, rh, !g.closed, on);
         std::wstring name = label(g), count = L" \x00B7 " + withThousands((uint64_t)g.total);
         float x = drawFoldName(ln.nameX + dx, y + textOff, name.c_str(), (int)name.size(), on, end);
-        drawText(x, y + textOff, count.c_str(), (int)count.size(), C_DIM, end);
+        drawText(x, y + textOff, count, C_DIM, end);
     }
 }
 

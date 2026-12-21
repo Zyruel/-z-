@@ -162,8 +162,8 @@ static void drawTooltip() {
     float labW = 0, valW = 0, titleW = 0;
     for (auto& l : tl) titleW = std::max(titleW, (float)textWidth(T.title.c_str() + l.first, l.second));
     for (auto& r : T.rows) {
-        labW = std::max(labW, (float)textWidth(r.first.c_str(), (int)r.first.size()));
-        valW = std::max(valW, (float)textWidth(r.second.c_str(), (int)r.second.size()));
+        labW = std::max(labW, (float)textWidth(r.first));
+        valW = std::max(valW, (float)textWidth(r.second));
     }
     float rowsW = labW > 0 ? labW + gap + valW : valW;
     float w = std::min(maxW, std::max(titleW, rowsW) + pad * 2);

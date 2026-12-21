@@ -193,15 +193,15 @@ static void drawStats(float right, float bodyY, float barsTop) {
         float yy = sy + px(ui::GAP_M);
         float lx = sx + c * (pw + colGap) + px(ui::GAP_L), vx = sx + c * (pw + colGap) + pw - px(ui::GAP_L);
         for (int i = colStart[c]; i < colEnd[c]; i++, yy += lh) {
-            if (rows[i].head) { drawText(lx, yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_ACCENT, k)); continue; }
+            if (rows[i].head) { drawText(lx, yy, rows[i].label, fadeA(C_ACCENT, k)); continue; }
             int vn = (int)wcslen(rows[i].val);
             if (wcscmp(rows[i].label, L"GPU") != 0) decimalComma(rows[i].val, vn); // il nome della scheda video resta com'è
             float vw = (float)textWidth(rows[i].val, vn);
             // Il valore vince: un'etichetta che non ci sta finisce in "…" invece di passarci sotto
-            drawText(lx + px(ui::GAP_M), yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_DIM, k), vx - vw - px(ui::GAP_M));
+            drawText(lx + px(ui::GAP_M), yy, rows[i].label, fadeA(C_DIM, k), vx - vw - px(ui::GAP_M));
             drawText(vx - vw, yy, rows[i].val, vn, fadeA(C_TEXT, k));
         }
     }
     const wchar_t* foot = L"F12 chiude";
-    drawText(sx + px(ui::GAP_L), sy + px(ui::GAP_M) + colRows * lh, foot, (int)wcslen(foot), fadeA(C_DIM, k));
+    drawText(sx + px(ui::GAP_L), sy + px(ui::GAP_M) + colRows * lh, foot, fadeA(C_DIM, k));
 }

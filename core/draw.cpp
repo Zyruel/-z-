@@ -46,7 +46,7 @@ static void drawMarqueeRect(float x, float y, float w, float h) {
 // dentro la finestra, sopra il mouse se sotto non c'è posto
 static void drawCursorLabel(POINT pt, const std::wstring& s, float maxW) {
     float pad = px(ui::TIP_PAD), m = px(ui::GAP_S);
-    float w = std::min(textWidth(s.c_str(), (int)s.size()) + pad * 2, maxW), h = (float)F.lineH + pad * 2;
+    float w = std::min(textWidth(s) + pad * 2, maxW), h = (float)F.lineH + pad * 2;
     float x = pt.x + px(ui::TIP_OFFSET_X), y = pt.y + px(ui::TIP_OFFSET_Y);
     if (x + w > G.w - m) x = std::max(m, G.w - m - w);
     if (y + h > G.h - m) y = std::max(m, (float)pt.y - h - px(ui::GAP_M));
@@ -113,7 +113,7 @@ static void drawField(TextField& f, float x, float y, float w, float h, const wc
     float ty = y + floorf((h - F.lineH) * 0.5f);
     float inner = w - pad * 2;
     float cx = (float)textWidth(f.text.c_str(), f.caret);
-    float total = (float)textWidth(f.text.c_str(), (int)f.text.size());
+    float total = (float)textWidth(f.text);
     if (cx - f.scroll > inner - 2) f.scroll = cx - inner + 2;
     if (cx - f.scroll < 0) f.scroll = cx;
     f.scroll = std::max(0.0f, std::min(f.scroll, std::max(0.0f, total - inner + 2)));
@@ -333,7 +333,7 @@ static float drawBarView(float right, float y0, float w, uint32_t icon, const wc
     float iw = (float)F.lineH, pad = px(ui::GAP_S), x = right - w;
     if (hover > 0) rrect(x, fy, w, fh, px(ui::R_S), fadeA(C_HOVER, hover));
     drawUiIcon(x + pad, y0, iw, UI.statusH, icon, C_FAINT);
-    drawText(x + pad + iw + px(ui::GAP_S), y0 + floorf((UI.statusH - F.lineH) * 0.5f), name, (int)wcslen(name), C_DIM);
+    drawText(x + pad + iw + px(ui::GAP_S), y0 + floorf((UI.statusH - F.lineH) * 0.5f), name, C_DIM);
     float bar = x - px(ui::GAP_M);
     if (sep) rect(bar, fy + px(ui::GAP_XS), 1, fh - px(ui::GAP_XS) * 2, C_LINE);
     return bar - px(ui::GAP_L);

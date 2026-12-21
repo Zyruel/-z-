@@ -448,6 +448,7 @@ static int textWidth(const wchar_t* s, int n) {
     for (int i = 0; i < n;) w += glyphGet(decodeUtf16(s, n, i)).adv;
     return w;
 }
+static int textWidth(const std::wstring& s) { return textWidth(s.c_str(), (int)s.size()); }
 
 // Larghezza del testo con le cifre più larghe al posto di quelle vere: con le cifre tabulari
 // (Segoe UI) è esatta, con un carattere a cifre proporzionali è per eccesso, quindi non tronca. Per
@@ -496,6 +497,11 @@ static float drawTextMarked(float x, float y, const wchar_t* s, int n, uint32_t 
 
 static float drawText(float x, float y, const wchar_t* s, int n, uint32_t col, float maxX = 1e9f) {
     return drawTextMarked(x, y, s, n, col, maxX, nullptr, 0);
+}
+// Senza la lunghezza, per un testo terminato da 0. Senza questa forma un testo fisso con maxX sarebbe
+// ambiguo tra quella sopra e quella di std::wstring, e senza maxX costruirebbe una stringa a ogni frame
+static float drawText(float x, float y, const wchar_t* s, uint32_t col, float maxX = 1e9f) {
+    return drawText(x, y, s, (int)wcslen(s), col, maxX);
 }
 
 // Testo su più righe (spiegazioni delle opzioni): fine della riga che comincia in start e sta in

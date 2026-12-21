@@ -14,7 +14,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Nessuna voce aperta (le undici del 21/12/2026 e quella della copia delle liste del confronto le ha decise Zyruel; chi, quando e il motivo in `locale/scelte-design.md`).
+- [ ] **Motore: anche `textWidth` di un testo terminato da 0, senza lunghezza?** (prompt 173, `core/text.cpp`). `drawText` ha la
+  forma `(x, y, const wchar_t*, col, maxX)`, `textWidth` solo puntatore e lunghezza o `std::wstring`: `textWidth(L"Errore")`
+  compila costruendo una stringa a ogni chiamata, e il motore tiene `(int)wcslen(…)` in cinque punti per non farlo
+  (`draw.cpp`: `confirmAt`, `barViewW` due volte; `menu.cpp`: le larghezze di `menuPlace` due volte, con 10.000 voci 20.000 stringhe).
+  (a) **Proposta:** aggiungere `textWidth(const wchar_t*)`, una riga, e usarla in quei cinque punti;
+  (b) restare così: un'app misura un testo fisso con la lunghezza, o paga la stringa.
+- [ ] **Motore: `drawText` con una lunghezza `unsigned` e un colore `int` o `DWORD` sceglie la forma senza lunghezza** (prompt 173,
+  `core/text.cpp`). `drawText(x, y, p, n, col)` diventa `col = n`, `maxX = col`: MSVC lo dice solo con l'avviso C4244, zig no
+  (misurato con le tre firme in un programma a parte). Oggi nessuna chiamata del motore e di [z]f è così (compilano senza
+  avvisi). (a) **Proposta:** lasciare, l'avviso ferma la compilazione a zero avvisi; (b) accettare in quella forma solo un
+  `maxX` in virgola mobile (modello con `enable_if`): la chiamata diventa un errore di ambiguità, e così un `maxX` intero.
+
+Le altre voci del 21/12/2026 le ha decise Zyruel (chi, quando e il motivo in `locale/scelte-design.md`).
 
 ## Da correggere
 

@@ -181,7 +181,7 @@ static std::wstring tableColTitle(const TableCols& cols, int c, bool arrow, bool
 // glyph: l'imbuto si vede
 struct TableHeadParts { float textX, textEnd, glyphX; };
 static TableHeadParts tableHeadParts(const TableCols& cols, const TableLayout& lay, int c, const std::wstring& t, bool glyph, float pad) {
-    float x0 = tableColStart(cols, lay, c, pad), x1 = tableColEnd(cols, lay, c, pad), tw = (float)textWidth(t.c_str(), (int)t.size());
+    float x0 = tableColStart(cols, lay, c, pad), x1 = tableColEnd(cols, lay, c, pad), tw = (float)textWidth(t);
     float gw = glyph ? (float)F.lineH + px(ui::GAP_XS) : 0;
     TableHeadParts h;
     if (cols[c].right) {
@@ -283,7 +283,7 @@ template <class R, class E>
 static void tableColFit(const TableCols& cols, const TableLayout& lay, TableWin& win, const TableState& st, const R& rows, E& e, int c, float pad) {
     double t0 = nowMs();
     std::wstring head = tableColTitle(cols, c, true, st.sortDesc);
-    float w = (float)textWidth(head.c_str(), (int)head.size());
+    float w = (float)textWidth(head);
     rows.fitTexts(c, st.view, [&w](const wchar_t* s, int n, bool digits) {
         w = std::max(w, digits ? digitsWidth(s, n) : (float)textWidth(s, n));
     });
