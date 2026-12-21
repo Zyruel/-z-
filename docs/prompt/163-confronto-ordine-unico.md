@@ -1,5 +1,5 @@
 # 163 · Il confronto: un ordine solo per le due cartelle
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f` (il motore, se serve, su `dev-core`)
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f` (il motore, se serve, su `dev-core`)
 
 ## Obiettivo
 Nella finestra del confronto le righe si ordinano come unione delle due cartelle, con un ordine solo, uguale per i due lati: cambiare il riquadro attivo non sposta nessuna riga.
