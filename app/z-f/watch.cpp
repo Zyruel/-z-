@@ -553,7 +553,7 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
     // Nella finestra del confronto una cartella di partenza spostata o rinominata da fuori toglie il senso del confronto:
     // si chiude (DESIGN §7). La rilettura seguita non passa da pairNavigated (è una ricarica, non una navigazione)
     if (A.cmpWin && !cmpWinStays(n)) {
-        cmpWinClose(L"Il confronto si chiude: una delle due cartelle è stata eliminata, spostata o rinominata");
+        cmpWinFolderGone();
         return;
     }
     // Tornata al nome che la lista mostra. Basta solo se nessuna rilettura è in corso: quella di uno

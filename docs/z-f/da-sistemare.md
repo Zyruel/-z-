@@ -48,16 +48,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   pixel per pixel se l'ordine si dà dal sinistro o dal destro, e l'ordine per Data è quello atteso (fff, ccc, eee, bbb, ddd,
   ggg, aaa). Nota per chi riprova: nel sinistro la colonna Data sta a x 208–250 e l'imbuto compare sulla sua parte destra
   al passaggio del mouse: un clic a x 230 apre il menu del filtro invece di ordinare.
-- [ ] **L'avviso della chiusura del confronto è tagliato: la causa non si legge** (prove a schermo del 21/12/2026, Claude;
-  `app/z-f/pair.cpp:118` e `watch.cpp:556`, `cmpWinClose`; `POPNOTICE_W_MAX` = 420 px in `core/theme.h`, DESIGN comune §7).
-  Passi: `confronto-messaggi-prova.py chiude-rinomina` (o a mano: «Confronta con…», poi rinominare o cancellare da fuori una
-  delle due cartelle) e una foto dell'avviso a comparsa subito dopo (la finestra `z-f-dev-popup-avviso`, visibile circa 30 ms
-  dopo l'evento): a 100%, `--scala=1.75` e `--scala=2` il testo, di 90 caratteri, arriva a «Il confronto si chiude: una delle
-  due cartelle è stata eliminata, spo…» (420 × 35, 735 × 62 e 840 × 72 px) e «spostata o rinominata», cioè proprio la causa
-  nel caso della rinomina, non si legge. Uguale per cartella rinominata e sparita, di a e di b. Da correggere: un testo più
-  corto che entri in 420 px (per esempio «Il confronto si chiude: una cartella è stata eliminata o spostata») o l'avviso che
-  va a capo (DESIGN comune §7 dice la larghezza fra 220 e 420 px e non dice cosa succede a un testo più lungo). Le foto non
-  sono salvate: si rifanno con la prova.
 - [ ] **`prove\confronto-azioni-prova.py rete` è vecchia** (prova, 21/12/2026, falliva 2 volte su 2). Dal 157 la sostituzione
   senza Cestino (le due cartelle viste come `\\localhost\C$`) fa chiedere alla shell «Eliminare questi 2 elementi
   definitivamente?»; il passo finale della prova (liberata l'origine, di nuovo Ctrl+Alt+←: «la stessa copia sostituisce, senza
