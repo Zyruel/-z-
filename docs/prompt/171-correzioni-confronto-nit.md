@@ -1,11 +1,11 @@
-# 171 · [z]f: i nit del confronto rimasti, per la beta.17
+# 171 · [z]f: i nit del confronto rimasti
 Stato: bozza · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Le voci di codice di `docs/z-f/da-sistemare.md` sul confronto e sulla lista sono corrette, ognuna con il suo caso provato prima, e tolte dal file.
 
 ## Perché
-Restavano aperte alla 1.0.0-beta.16 e non toccano ciò che Zyruel vede di solito; correggerle prima del rilascio avrebbe obbligato a rifare build, firma e commit «Versione». Il prompt è una bozza: Zyruel sceglie quali voci entrano (circa 6 per prompt).
+Sono le voci di codice rimaste in `da-sistemare.md` mentre la 1.0.0-beta.16 non è ancora pubblicata. Se Zyruel le vuole nella beta.16, dopo il prompt si rifanno build, firma, commit «Versione» e revisione sul codice nuovo (`/rilascio`); altrimenti restano per la versione dopo. Il prompt è una bozza: Zyruel sceglie se e quali voci entrano (circa 6 per prompt).
 
 ## Da leggere
 - `docs/z-f/da-sistemare.md`: le voci «La coda delle dimensioni e delle destinazioni non conta l'altro riquadro se la finestra del confronto nasce dietro» (dubbio: prima una scelta di Zyruel), «Il confronto: due nit del controllo del 162», «`appSettingsText` corregge a mano la riga `barra_laterale=`», «Un lotto di esiti rifà la vista durante un gesto», «Avvisi di Copia → e Copia ← troncati nei riquadri stretti», «Il confronto, il cursore che segue il cambio di riquadro».

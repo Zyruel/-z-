@@ -1,5 +1,5 @@
 # 166 · Le Novità in poche parole: ogni punto resta, con meno parole
-Stato: pronto · Dopo: 165 · In parallelo con: — · Esecuzione: — · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: pronto · Dopo: 170 · In parallelo con: — · Esecuzione: — · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 La sezione della versione in corso di `NOVITA.md` (è anche la nota della Release) porta gli stessi punti di prima, uno per riga e in poche parole, e l'intestazione di `NOVITA.md` dice come si scrive una voce nuova.
@@ -8,7 +8,7 @@ La sezione della versione in corso di `NOVITA.md` (è anche la nota della Releas
 Zyruel, 21/12/2026: i suoi utenti leggono come su TikTok; le Novità devono riportare sempre tutto quello che viene fatto, con meno parole possibili. I punti non spariscono, si accorciano (il motivo è suo; i limiti qui sotto sono una proposta). Misurato su `NOVITA.md` di `dev-zf` il 21/12, dopo il 162: la sezione beta.16 ha 35 voci e 2.853 parole (mediana 61, la più lunga 255), 34 voci su 35 sopra le 25 parole; la beta.15 ha 48 voci, mediana 39. Nessun file di `app/` o `core/` nomina `NOVITA.md`: le note si leggono sulla pagina della Release e nel file. Dopo il 165 perché è in corso sullo stesso file e sullo stesso ramo.
 
 ## Da leggere
-- `NOVITA.md`: l'intestazione (righe 1–14) e la sezione `## 1.0.0-beta.16 (in corso)`.
+- `NOVITA.md`: l'intestazione (righe 1–14) e la sezione `## 1.0.0-beta.16` (nel ramo `dev` ha già «(dicembre 2026)»: prima `git merge dev` nel ramo; è la nota della Release di cui il rilascio è in attesa, quindi dopo questo prompt si rifanno le note con l'`awk` di `/rilascio` e si rifà il commit «Versione» se NOVITA.md è cambiato).
 - `docs/z-f/ARCHITETTURA.md`: dove stanno le misure delle funzioni.
 - `.claude/skills/rilascio/SKILL.md`, passi 5 e 12 (righe 193 e 396–426): come si usa la sezione (note della Release con `awk`, corpo della pull request «in breve», i `#N` per chiudere le issue al passo 14).
 
