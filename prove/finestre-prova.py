@@ -231,7 +231,29 @@ class Prova:
         u.SetWindowPos(h, 0, l + w * i, t, w - 8, min(b - t, 1000), 0x14)  # SWP_NOZORDER | SWP_NOACTIVATE
         time.sleep(0.3)
 
+    def _davanti_senza_tasti(self, h):
+        """Con il PC fermo da ore Windows non lascia attivare una finestra di un altro processo, e davanti resta
+        l'app di Claude (o un'altra): la finestra va davanti senza mandare tasti a nessuno (SetForegroundWindow
+        col thread di input di chi sta davanti). Solo se nessuno usa il PC (LIBERO_S)"""
+        fg = u.GetForegroundWindow()
+        if fg == h:
+            return
+        if libero_s() < LIBERO_S:
+            raise Ferma("davanti c'è un'altra finestra e il PC non è fermo da %d s: qualcuno lo usa" % LIBERO_S)
+        t_fg = u.GetWindowThreadProcessId(fg, None)
+        t_me = ctypes.windll.kernel32.GetCurrentThreadId()
+        u.AttachThreadInput(t_me, t_fg, True)
+        u.SetForegroundWindow(h)
+        u.BringWindowToTop(h)
+        u.AttachThreadInput(t_me, t_fg, False)
+        time.sleep(0.4)
+        if u.GetForegroundWindow() != h:
+            raise Ferma("la finestra non è venuta davanti")
+
     def davanti(self, h):
+        # Davanti non c'è una finestra della prova: niente tasti (l'Alt aprirebbe la barra dei menu a un'app di Zyruel)
+        if not self._della_prova(u.GetForegroundWindow()):
+            return self._davanti_senza_tasti(h)
         # Alt premuto e rilasciato: Windows lascia passare SetForegroundWindow da un altro processo.
         # Prima il controllo: con un'app di Zyruel davanti, l'Alt le aprirebbe la barra dei menu
         self._nostra_davanti()

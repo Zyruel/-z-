@@ -89,8 +89,27 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   un clic apre un menu con le voci del gruppo (i preferiti, oppure «Questo PC» e le unità) e una
   voce si apre come dalla barra aperta, nel riquadro attivo; Esc o un clic fuori lo chiudono.
 
+### Ottimizzazioni
+
+- **Il confronto per contenuto tiene i thread di lettura per tutto il lavoro:** prima ogni gruppo di 128
+  file creava i suoi thread e i loro 2 MB di lettura; ora nascono una volta per lavoro (10.000 file da 4 KB
+  per lato, 8 thread: 179 ms, 55.811 file/s), e chi coordina non legge, così anche la lettura che resta appesa
+  (una condivisione che cade) si annulla quando il confronto è superato. Gli esiti dei file già letti non si
+  ricordano più dopo la chiusura dell'ultima finestra del confronto.
+
 ### Correzioni
 
+- **La finestra del confronto, rifinita:** il bordo tra due colonne si afferra subito anche in un riquadro non
+  attivo (il cursore ↔ compare); la colonna di mezzo si trascina per tutta la sua larghezza; l'interruttore «Per
+  contenuto» si illumina anche a mouse fermo dopo Esc da un menu; «Vai a» del confronto dice perché non va
+  avanti (Invio su una cartella che non si può confrontare, una cartella chiamata «.zip») e il tooltip dice con
+  quale cartella si confronta. Se una delle due cartelle di partenza sparisce o cambia nome, o il collegamento non
+  riesce, la finestra si chiude con un avviso che lo dice (prima si chiudeva senza dire niente o restava su
+  un'altra cartella). Destinazione dei collegamenti e totali delle cartelle si leggono anche per il riquadro
+  non attivo.
+- **Copia → e Copia ← con la finestra che si chiude:** la rilettura dei file prima della copia (un file grande o
+  di rete) smette e non copia niente; F12 mostra le fasi di una sostituzione (disco, copia, Cestino, rinomina)
+  e il disegno della colonna di mezzo. La cartella che la copia ha creato resta dopo Ctrl+Z (scritto in DESIGN).
 - **Una finestra chiusa libera la sua cartella:** ogni finestra chiusa (con più finestre nello stesso processo)
   lasciava in memoria la cartella letta e quella mostrata nell'anteprima, circa 115 KB con 200 voci; in una sessione
   lunga con tante finestre aperte e chiuse la memoria cresceva senza fermarsi (0,15 MB per ogni finestra).

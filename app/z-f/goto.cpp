@@ -920,6 +920,9 @@ static void gotoOpenCompare(const std::wstring& from) {
 static void gotoGo(const std::wstring& p, bool newTab) {
     // La cartella di partenza scritta per intero: un confronto con se stessa dice "uguale" per ogni voce. "Vai a" resta aperto
     if (!GT.cmpFrom.empty() && samePath(GT.cmpFrom, p)) { notice(L"Scegli un'altra cartella", true); return; }
+    // Una sottocartella chiamata «x.zip» arriva dall'elenco senza passare da gotoScopeOk (che guarda solo il padre):
+    // il limite è lo stesso di cmpFolderOk, scritto in DESIGN §7
+    if (!GT.cmpFrom.empty() && !cmpFolderOk(p)) { notice(L"Una cartella chiamata .zip non si confronta", true); return; }
     const std::wstring from = GT.cmpFrom; // gotoClose lo azzera
     gotoClose();
     if (!from.empty()) { cmpWinOpen(from, p); return; } // la scelta è la cartella di destra; Ctrl+Invio e clic centrale come Invio
@@ -983,7 +986,15 @@ static void gotoWaitTimer() {
 
 static void gotoExec(int i, bool newTab) {
     if (gotoRunPending()) { gotoWaitStart(i, newTab); return; } // l'esito di adesso non c'è ancora
-    if (i < 0 || i >= (int)GT.res.size()) return;
+    if (i < 0 || i >= (int)GT.res.size()) {
+        // "Confronta con…": la riga del percorso scritto compare solo a lettura finita (typedRow), e un Invio prima
+        // non trovava niente da aprire e non diceva niente
+        if (!GT.cmpFrom.empty() && !GT.field.text.empty()) {
+            const bool reading = GT.absDir >= 0 && !GT.dirs[GT.absDir].ok && GT.dirs[GT.absDir].askedAt > 0;
+            notice(reading ? L"La cartella si sta ancora leggendo" : L"Non è una cartella da confrontare", true);
+        }
+        return;
+    }
     if (GT.res[i].dir == -3) { // "Esegui": Ctrl+Invio e clic centrale fanno lo stesso
         gotoRunLaunch();
         gotoClose();
@@ -1261,6 +1272,7 @@ static bool gotoTipBuild(int index) {
     if (favIndex(p) >= 0) tipRow(L"", L"Tra i preferiti");
     // I tasti da kShortcuts; solo Invio, perché qui un clic apre (shortcutsOf aggiungerebbe "doppio clic"). Per il
     // confronto la scelta lo apre, e non c'è una scheda nuova
+    if (!GT.cmpFrom.empty()) tipRow(L"Con", GT.cmpFrom); // con Alt+C o da una scheda non attiva a sinistra non c'è altro modo di vedere quale
     tipRow(GT.cmpFrom.empty() ? L"Apri" : L"Confronta", shortcutFor(M_OPEN));
     if (GT.cmpFrom.empty()) tipRow(L"Nuova scheda", shortcutsOf(M_GOTO_NEWTAB));
     tipRow(L"Sottocartelle", shortcutsOf(M_GOTO_ENTER));

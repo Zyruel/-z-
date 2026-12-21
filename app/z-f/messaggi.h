@@ -47,6 +47,7 @@ struct WinLiveExtra {
     volatile LONG slowBusy = 0;          // giro lento della barra laterale (sidebar.cpp)
     volatile LONG profClosing = 0;       // finestra che chiude: niente più messaggi dei profili (profiles.cpp)
     volatile LONG starting = 0;          // aspetta ancora le schede da riaprire (A.startDeferred): non entra in un profilo (profOthers)
+    volatile LONG gone = 0;              // finestra chiusa (WM_DESTROY): una copia del confronto che ricontrolla il disco smette (runSync)
     // WM_APP_THUMB, WM_APP_DIRSIZE, WM_APP_LINKS già in coda: un messaggio per lotto
     volatile LONG thPosted = 0, dsPosted = 0, lkPosted = 0;
 };

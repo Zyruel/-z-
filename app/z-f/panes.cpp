@@ -52,6 +52,13 @@ PaneOn::~PaneOn() {
         A.dirty = true;
     }
     if (DWORD u = g_paneUnitsLater) { g_paneUnitsLater = 0; panesDriveArrived(u); } // ora il riquadro attivo è quello vero
+    if (int q = g_paneQueuesLater) { // la lista dell'altro riquadro del confronto è arrivata: le code leggono i due lati
+        g_paneQueuesLater = 0;
+        if (!A.loading) { // il riquadro attivo si sta caricando: la coda la rifà il suo arrivo (come paneActivate)
+            dirSizeQueueAfterOther(!(q & 2));
+            linksQueueCurrent(!(q & 2));
+        }
+    }
 }
 
 // Una lettura che aspetta un riquadro non attivo: la generazione è unica nel processo (workGen), quindi tra i riquadri
@@ -638,7 +645,6 @@ static bool paneClose(uint32_t id) {
         A.panes.erase(A.panes.begin() + k);
         if (A.pane > k) A.pane--;
     }
-    pairCheck(); // uno dei due collegati si è chiuso: l'avviso va a quello che resta
     layout();
     sessionTouch();
     A.dirty = true;
@@ -804,9 +810,10 @@ static int paneEdgeAt(int x, int y) {
         float lx, ly, lw, lh;
         paneEdgeLine(n, lx, ly, lw, lh);
         // La colonna di mezzo del confronto (DESIGN §10): si trascina da tutto il suo corpo, dalla riga del
-        // percorso al fondo, tranne l'intestazione, che ordina e filtra; la fila delle schede resta la barra del titolo
+        // percorso al fondo, tranne l'intestazione, che ordina e filtra; la fila delle schede resta la barra del titolo.
+        // Solo la colonna, senza COL_GRIP né GAP_XS: fuori ci sono le barre di scorrimento delle due liste
         if (paneIsCmpCol(n)) {
-            if (y >= A.pathY && !(y >= A.bodyY && y < A.listTop) && x >= lx - gb && x <= lx + lw + g) return n;
+            if (y >= A.pathY && !(y >= A.bodyY && y < A.listTop) && x >= lx && x < lx + lw) return n;
             continue;
         }
         if (A.paneTree[(size_t)n].down ? (x >= lx && x < lx + lw && y >= ly - gb && y <= ly + g)

@@ -4,8 +4,8 @@
 // Il collegamento lo fa solo la finestra del confronto, alla nascita (cmpWinSetup, compare.cpp): il doppio
 // clic su una cartella, Indietro, Avanti e Su dell'uno portano l'altro alla cartella corrispondente.
 // "Corrispondente" è lo stesso percorso relativo alla radice, cioè la cartella di partenza di ognuno; non si
-// esce dalla radice (cmpWinStays) e il collegamento non si scioglie da sé: pairCheck lo scioglierebbe solo se un
-// riquadro o una scheda cambiassero, e la finestra non ha né l'uno né l'altro (rete di sicurezza). Non si salva e non si riapre: una
+// esce dalla radice (cmpWinStays) e il collegamento non si scioglie da sé: la finestra non ha schede né riquadri che si
+// chiudono, quindi pairCheck (rete di sicurezza, in pairNavigated) non scatta mai. Non si salva e non si riapre: una
 // riga "collegati=" di un schede.txt o di un profilo di prima si ignora (tabs.cpp).
 //
 // Il nome del modulo non è "link": in [z]f i collegamenti sono i .lnk (links.cpp, lnk.cpp).
@@ -48,8 +48,8 @@ static void pairBreak(const wchar_t* why, uint32_t noticePane) {
     if (why) pairNoticeOn(noticePane, why);
 }
 
-// I due riquadri ci sono ancora, ognuno con la scheda di quando si è collegato? Chiamata dove un riquadro
-// o una scheda cambiano (tabActivate, tabClose, paneClose, il trascinamento di una scheda)
+// I due riquadri ci sono ancora, ognuno con la scheda di quando si è collegato? Rete di sicurezza di pairNavigated: nella
+// finestra del confronto nessun riquadro si chiude e nessuna scheda cambia (non ci sono schede)
 static void pairCheck() {
     if (!A.pair.on) return;
     for (int s = 0; s < 2; s++) {
@@ -78,8 +78,24 @@ static std::wstring pairTarget(const std::wstring& path, int me) {
     return ro.substr(0, m) + path.substr(n); // path[n] è il '\' che insidePath ha già verificato
 }
 
+// La finestra del confronto non può restare com'è (una cartella di partenza sparita o rinominata da fuori, il
+// collegamento che non riesce): si chiude, e il perché lo dice un avviso a comparsa del motore, che resta quando la
+// finestra se n'è andata (notice() sparirebbe con lei). DESIGN §7, «Confrontare». Una volta sola
+static void cmpWinClose(const wchar_t* why) {
+    if (!A.cmpWin || A.cmpClosing) return;
+    A.cmpClosing = true;
+    PopupNoticeReq r;
+    r.text = why;
+    r.info = false;
+    r.fontPx = F.px;
+    r.face = F.face;
+    r.animations = UI.animations;
+    popupNoticeShow(r); // false: il thread non parte, e la finestra si chiude senza dirlo (nel registro lo scrive il motore)
+    PostMessageW(A.hwnd, WM_CLOSE, 0, 0);
+}
+
 // Una navigazione del riquadro di App è arrivata (onListing): se è collegato, l'altro la segue; se la
-// cartella è fuori dalla radice, il collegamento si scioglie. select: la voce che la cartella
+// cartella è fuori dalla radice, la finestra del confronto si chiude con un avviso. select: la voce che la cartella
 // seleziona all'arrivo, per averla anche dall'altro lato (salendo, la cartella da cui si viene)
 static void pairNavigated(const std::wstring& select) {
     if (!A.pair.on || g_inPane || !A.cur) return;
@@ -91,10 +107,17 @@ static void pairNavigated(const std::wstring& select) {
     const std::wstring path = A.cur->path, sel = select;
     int ok = paneIndex(A.pair.pane[1 - me]);
     if (ok < 0 || pairTabId(A.pane) != A.pair.tab[me]) { pairCheck(); return; }
-    const std::wstring& root = A.pair.root[me];
-    // Il collegamento della finestra del confronto non si scioglie (DESIGN §7): una cartella sparita, che porta più su
-    // della radice, lascia il lato com'è
-    if (!samePath(path, root) && !insidePath(path, root)) return;
+    std::wstring& root = A.pair.root[me];
+    if (A.pair.rootAsked[me]) { // la prima lista del lato: la radice prende la sua forma, salvo che sia una cartella più su (la chiesta non c'è più)
+        A.pair.rootAsked[me] = false;
+        if (!samePath(path, root) && !insidePath(root, path)) root = path;
+    }
+    // Fuori dalla radice non si va da soli (cmpWinStays): se la lista è arrivata lì, è il disco che ha portato più su
+    // la cartella di partenza (eliminata, spostata, rinominata da fuori): il confronto non ha più senso (DESIGN §7)
+    if (!samePath(path, root) && !insidePath(path, root)) {
+        cmpWinClose(L"Il confronto si chiude: una delle due cartelle è stata eliminata, spostata o rinominata");
+        return;
+    }
     const std::wstring target = pairTarget(path, me);
     const PaneState& os = paneSt(ok);
     if (os.loading) {
@@ -119,24 +142,26 @@ static void pairNavStart() {
     if (s >= 0) A.pair.following[s] = false;
 }
 
-// Lega i riquadri a e b (Pane::id) nelle cartelle in cui sono: le radici. true se si collega
+// Lega i riquadri a e b (Pane::id) nelle cartelle in cui sono: le radici. true se si collega; se no la finestra del
+// confronto si chiude dicendo perché (cmpWinClose)
 static bool pairMake(uint32_t a, uint32_t b) {
     int k[2] = { paneIndex(a), paneIndex(b) };
     if (k[0] < 0 || k[1] < 0 || k[0] == k[1]) {
-        notice(L"Impossibile collegare: un riquadro non c'è più", true);
+        cmpWinClose(L"Il confronto non si apre: un riquadro non c'è più");
         return false;
     }
     std::wstring root[2];
+    bool asked[2] = {};
     for (int s = 0; s < 2; s++) {
         const PaneState& st = paneSt(k[s]);
-        if (st.loading) root[s] = st.loadPath;
+        if (st.loading) { root[s] = st.loadPath; asked[s] = true; }
         else if (st.cur) root[s] = st.cur->path;
         else {
-            notice(L"Impossibile collegare: un riquadro non ha ancora una cartella", true);
+            cmpWinClose(L"Il confronto non si apre: una delle due cartelle non si è potuta aprire");
             return false;
         }
         if (root[s].empty()) { // Questo PC non è una cartella con dei percorsi relativi
-            notice(L"Impossibile collegare: Questo PC non è una cartella", true);
+            cmpWinClose(L"Il confronto non si apre: Questo PC non è una cartella");
             return false;
         }
     }
@@ -147,6 +172,7 @@ static bool pairMake(uint32_t a, uint32_t b) {
         A.pair.pane[s] = s ? b : a;
         A.pair.tab[s] = pairTabId(k[s]);
         A.pair.root[s] = root[s];
+        A.pair.rootAsked[s] = asked[s];
     }
     return true;
 }

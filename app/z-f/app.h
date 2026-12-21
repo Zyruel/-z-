@@ -341,6 +341,9 @@ struct PairState {
     bool on = false;
     uint32_t pane[2] = {}, tab[2] = {};
     std::wstring root[2];
+    // La radice è il percorso chiesto (la lista non era ancora arrivata): alla prima lista si prende la forma di
+    // Listing::path, che può differire (maiuscole, \\?\, nome corto) e che pairNavigated confronta
+    bool rootAsked[2] = {};
     // La lettura in corso di un riquadro l'ha chiesta il collegamento (non l'utente): una navigazione
     // dell'altro lato la sostituisce, una dell'utente no (pairNavigated)
     bool following[2] = {};
@@ -363,6 +366,7 @@ struct PairState {
     int lead = 0;
     double cmpViewMs = 0; // F12: l'ultima vista allineata (ordine, filtro, gruppi e i due riquadri)
     double cmpCarryMs = 0; // F12: l'ultima volta che una rilettura ha portato lo stato e le righe di prima (cmpCarry)
+    double cmpColMs = 0, cmpColMax = 0; // F12: il disegno della colonna di mezzo (cmpColDraw), l'ultimo frame e il peggiore dall'ultimo azzeramento
     // Il lavoro lungo che segue (compare.cpp, cmpDeepRun): il contenuto dei file della stessa dimensione e le
     // cartelle con differenze. cmpLatest: l'ultima generazione, letta dal thread per smettere appena una nuova
     // la supera (navigazione, rilettura, confronto spento); cmpBusy: le righe ancora "in calcolo"; il resto, F12
@@ -519,6 +523,8 @@ struct App : UiState, PaneState, TableWin {
     bool dialogJump = true;           // dialoghi Apri e Salva nella cartella di [z]f (filedlg.cpp)
     double fdHookMs = 0;               // F12: notifica più lenta dei dialoghi (UI)
     double fileOpMs = 0;              // F12: ultima copia, spostamento o eliminazione (sul thread)
+    double syncMs[4] = {};            // F12: l'ultima Copia → o ←: il ricontrollo del disco, la copia accanto, il Cestino della vecchia, la rinomina (thread)
+    int syncReplaced = 0;             // …e quante sostituzioni
     double copyNamesMs = 0;           // F12: nomi liberi dell'ultima copia nella stessa cartella (thread)…
     int copyNamesN = 0;               // …e quanti
     double undoRecMs = 0, undoMs = 0; // F12: registrazione nella cronologia (UI), ultimo annulla o ripeti (thread)
@@ -549,6 +555,7 @@ struct App : UiState, PaneState, TableWin {
     bool cmpSideWas = false, cmpPrevWas = false; // …e com'erano nel file, perché lì restino quelle (appSettingsText): il confronto non le cambia alle altre finestre
     float cmpSwX = 0, cmpSwY = 0, cmpSwW = 0, cmpSwH = 0; // l'interruttore «Per contenuto» nella barra in fondo (drawBarCmpSwitch): dove sta, per il clic e il tooltip
     bool cmpSwHover = false;
+    bool cmpClosing = false;            // la finestra si sta chiudendo con un avviso (cmpWinClose): una volta sola
     HoverFade cmpSwHoverFade;
     float cmpSwAnim = -1;               // drawSwitch (sotto zero: niente animazione alla comparsa)
     TableWin cmpColWin;                 // l'intestazione della colonna di mezzo: l'imbuto sotto il mouse e la sua dissolvenza (cmpColDraw); sono della finestra, non del riquadro
@@ -629,6 +636,7 @@ static thread_local bool g_navFromDisk = false;
 // i < 0 o il riquadro attivo: nessuno scambio, per gli scope condizionali. Dentro un PaneScope non
 // si entra (App è un'anteprima): chi consegna lo rimanda con g_paneAfter
 static thread_local int g_paneOther = 0;
+static thread_local int g_paneQueuesLater = 0; // finestra del confronto: una lista dell'altro riquadro è arrivata dentro un PaneOn e le code di sfondo (dimensioni, destinazioni) si rifanno all'uscita: bit 1 sì, bit 2 piena (non solo le mai contate)
 static thread_local bool g_activateByMouse = false; // paneActivate chiamato da paneClickActivate: col mouse l'ancora non si sposta (cmpCursorFollow): il sinistro fa solo da attivazione; col destro l'ancora la fissa la selezione della voce, col centrale e i laterali non cambia
 static thread_local bool g_paneLayout = false; // layout chiesto dentro un PaneOn: lo fa l'uscita
 static thread_local uint32_t g_paneReal = 0; // l'id del riquadro attivo vero, mentre un PaneOn ne rende attivo un altro
@@ -691,7 +699,8 @@ static bool paneClose(uint32_t id);       // panes.cpp: chiude un riquadro (anch
 static PaneState& paneSt(int k);          // panes.cpp: lo stato del riquadro k (quello attivo è nei campi di App)
 static void pairNavigated(const std::wstring& select); // pair.cpp: il riquadro di App ha aperto una cartella (onListing): l'altro lo segue, o il collegamento si scioglie
 static void pairNavStart();               // pair.cpp: il riquadro di App naviga per conto suo (navigate): la sua lettura non è più del collegamento
-static void pairCheck();                  // pair.cpp: i due riquadri e le loro schede ci sono ancora? se no il collegamento si scioglie con un avviso
+static void pairCheck();                  // pair.cpp: rete di sicurezza di pairNavigated (nella finestra del confronto non ci sono schede né riquadri che si chiudano): se i due riquadri o le schede non ci sono più, il collegamento si scioglie con un avviso
+static void cmpWinClose(const wchar_t* why); // pair.cpp: la finestra del confronto si chiude, con un avviso a comparsa che dice perché
 static bool cmpWinStays(const std::wstring& path); // pair.cpp: nella finestra del confronto, path è dentro la cartella di partenza del riquadro di App (o è lei)? Fuori da lì non si va
 static void cmpWinSetup(const std::wstring& right); // compare.cpp: la finestra del confronto nasce divisa: la cartella di partenza a sinistra, right a destra, collegate e col confronto acceso (winRun)
 static void cmpWinQuiet();                // compare.cpp: nella finestra del confronto barra laterale e anteprima restano chiuse (layout)
@@ -821,13 +830,14 @@ static void profMenuFade(double dt);
 static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza della cronologia (F12)
 static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)
+static void dirSizeQueueAfterOther(bool onlyNew); // dirsize.cpp: all'uscita di ~PaneOn, solo se l'altro lato ha cartelle da contare
 static void dirSizeQueueCurrent(bool onlyNew = false); // dirsize.cpp: colonna Dimensione (onlyNew: solo le mai contate)
 static void dirSizeWantFull();                         // dirsize.cpp: la prossima coda conta anche le scadute
 static void dirSizeForget(const std::wstring& path); // dirsize.cpp: totale non più valido (e quelli sopra)
 static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale vale più (operazioni su migliaia di voci)
 static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
-static void linksQueueCurrent();                  // links.cpp: destinazioni dei collegamenti della cartella aperta
+static void linksQueueCurrent(bool onlyNew = false); // links.cpp: destinazioni dei collegamenti della cartella aperta (onlyNew: dopo la notifica dell'altro lato)
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L"", bool ask = false); // tabs.cpp (ask: ListRequest::ask)
 static bool openedElsewhere(const std::wstring& parent, const std::wstring& select); // tabs.cpp: la cartella di un file da fuori è già in un'altra scheda
 static void updateTitle();                        // tabs.cpp

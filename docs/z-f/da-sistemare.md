@@ -20,28 +20,17 @@ Nessuna voce aperta: le undici del 21/12/2026 le ha decise Zyruel (sotto, in «D
 
 Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte consigliate le ha confermate senza un motivo suo, le altre le ha scelte lui):
 
-- [ ] **Scelte del 21/12/2026 da fare nel codice.** (a) Confronto: Destinazione e totali delle cartelle si leggono anche per l'altro
-  riquadro (`linksQueueCurrent`, `dirsize.cpp`), così le righe non cambiano posto quando lo si attiva; DESIGN §7, «Riquadri non
-  attivi», scrive l'eccezione. (b) La presa del bordo tra due colonne vale subito anche in un riquadro non attivo (`colBorderAt`,
-  `input.cpp`), come il bordo dell'anteprima; DESIGN §7 («tranne la presa di un bordo») va riscritto. (c) Se una cartella di
-  partenza della finestra del confronto sparisce o è rinominata da fuori, la finestra si chiude con un avviso che dice perché
-  (`pair.cpp` `pairNavigated`, `watch.cpp` `folderGone`). (d) Motore: cercare perché «resto di DestroyWindow» costa circa 70 ms
-  (fino a 119) con la swapchain persa, nella chiusura dopo una GPU persa (37 episodi su 43 `gpu` della notte del 149; `core/gfx.cpp`,
-  `core/loop.cpp`; ARCHITETTURA, «Una chiusura lenta»). (e) Una prova con un trascinamento vero del bordo (mouse vero) che dica se
-  i 25–95 ms di `WM_SIZE` si sentono; poi si sceglie tra tenere (scrivere i valori in `/prova` §6) e `render()` senza vsync nel
-  ciclo dei frame (`core/loop.cpp`).
-- [ ] **Scelte del 21/12/2026 da scrivere nei documenti (nessun codice).** Si tengono così: il riordino a ogni filtro del confronto
-  (circa 10 ms a 100.000 voci per Data, Dimensione e Tipo; DESIGN §7, *Ordine, gruppi e filtri*, con i numeri); il destro su un
-  riquadro non attivo attiva e apre il menu sulla voce sotto il mouse (DESIGN §7, «Il primo clic»); la conferma «Sposta nel
-  Cestino?» di Windows, se l'utente l'ha accesa, compare anche per le sostituzioni di Copia → e ← (DESIGN §7); i due messaggi lenti
-  isolati della notte del 149 (`WM_PAINT` 66 ms, `WM_APP_PREVIEW` 40 ms: se tornano, guardare cosa girava sul PC; `/prova` §6);
-  il confronto non si salva né si riapre in un riavvio per aggiornamento (togliere il segno *Proposta di Claude* dal DESIGN §10);
-  i quattro colori `C_CMP_*` restano in `core/theme.h` e nel DESIGN comune §2 (D-012, scelta di Zyruel).
-
-I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
-lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
-
-Dal controllo e dalla revisione del rilascio 1.0.0-beta.16 (21/12/2026; il resto è stato corretto nel rilascio), nit e dubbi:
+- [ ] **Scelte del 21/12/2026 da fare nel codice: restano due, del motore e delle prove a schermo** (le altre tre le ha fatte il 162).
+  (d) Motore: cercare perché «resto di DestroyWindow» costa circa 70 ms (fino a 119) con la swapchain persa, nella chiusura dopo
+  una GPU persa (37 episodi su 43 `gpu` della notte del 149; `core/gfx.cpp`, `core/loop.cpp`; ARCHITETTURA, «Una chiusura
+  lenta»): è il prompt 164. (e) Una prova con un trascinamento vero del bordo (mouse vero) che dica se i 25–95 ms di `WM_SIZE`
+  si sentono; poi si sceglie tra tenere (scrivere i valori in `/prova` §6) e `render()` senza vsync nel ciclo dei frame
+  (`core/loop.cpp`).
+- [ ] **Scelte del 21/12/2026 da scrivere nei documenti: resta `/prova` §6** (il 162 ha scritto il resto in DESIGN §7 e §10). La
+  skill `prova` è in `.claude/`, che una sessione figlia non cambia: i due messaggi lenti isolati della notte del 149 (`WM_PAINT`
+  66 ms, `WM_APP_PREVIEW` 40 ms: se tornano, guardare cosa girava sul PC) vanno tra i valori che la skill dice normali; e
+  `.claude/rules/z-f.md` («File di [z]f») dice eccezione `z-f.nuovo-<pid>.exe` e le copie `.old` di `updStage` (fuori da
+  `saveDataAsync`, serve l'handle aperto). Le due modifiche le applica la sessione madre.
 
 - [ ] **`prove\confronto-ordine-prova.py`: l'ordine per Data non viene mai applicato** (prova, trovato il 21/12 nelle prove a
   schermo del rilascio). Nel ciclo di `prova_ordine`, `clic(100, 500)` rende attivo il riquadro sinistro e poi `clic(726, 85)`
@@ -54,58 +43,26 @@ Dal controllo e dalla revisione del rilascio 1.0.0-beta.16 (21/12/2026; il resto
   pixel per pixel se l'ordine si dà dal sinistro o dal destro, e l'ordine per Data è quello atteso (fff, ccc, eee, bbb, ddd,
   ggg, aaa). Nota per chi riprova: nel sinistro la colonna Data sta a x 208–250 e l'imbuto compare sulla sua parte destra
   al passaggio del mouse: un clic a x 230 apre il menu del filtro invece di ordinare.
-- [ ] **La finestra del confronto: hover dell'interruttore «Per contenuto» e presa del bordo** (nit/dubbio). (a)
-  `A.cmpSwHover` si aggiorna solo in `WM_MOUSEMOVE`: con il mouse fermo sull'interruttore, un menu aperto da tastiera e chiuso
-  con Esc lo lascia evidenziato fino al movimento dopo; `hoverFollowList` (`input.cpp`) segue già `CH.hover` e dovrebbe
-  ricalcolarlo con `cmpSwitchAt`. (b) `paneEdgeAt` (`panes.cpp`) allarga di `COL_GRIP` da tutti e due i lati la presa della
-  colonna di mezzo: copre le barre di scorrimento delle liste vicine (cursore di ridimensionamento e clic che prende il bordo
-  invece della barra), mentre il DESIGN dice «tutto il corpo della colonna»; per la colonna di mezzo senza il `COL_GRIP`.
-- [ ] **Codice che non può più girare dopo «Collega a…» tolto** (nit). `pairCheck`/`pairBreak` in `tabActivate`, `tabClose`,
-  `tabDragEnd` e `paneClose` (`A.pair.on` esiste solo nella finestra del confronto, che non ha schede né chiusura dei
-  riquadri: rete di sicurezza scritta in `pair.cpp`); la misura di `COL_STATE` in `listmouse.cpp` (il ramo con `kCmpMissText`:
-  la colonna non è più dei lati). Si possono togliere in un ciclo con un po' di tempo, o tenere come rete.
-- [ ] **Misure del confronto in una finestra sua** (dubbio). La colonna di mezzo (`cmpColDraw`, `cmpColEachRow`) non ha una
-  riga in F12 né un `hitchLog` (ARCHITETTURA dice «senza una misura sua»: c'è solo la preparazione del frame); la misura di
-  `runSync` con la sostituzione a tre tempi (copia accanto, Cestino, rinomina) è del 19/12, prima della scelta del 20/12:
-  da rifare, e Copia → in una cartella che «manca» (`dirsCreate`) non si annulla del tutto con Ctrl+Z (la cartella resta,
-  vedi la voce sotto): scriverlo in DESIGN §7, «Copia → e Copia ←».
+- [ ] **Il confronto: due nit del controllo del 162** (`dirsize.cpp`, `compare.cpp`/`menu.cpp`). (a) `DS.keep` (per `dsTrim`) protegge
+  solo le sottocartelle dell'attivo: i totali dell'altro lato, nella finestra del confronto, possono essere tolti dalla cache oltre
+  `kDsCacheMax` (caso raro, solo con cache piena) e si rifanno al giro dopo. (b) `cmpCopyRight(&vertical)` e le voci «Copia ↓/↑»
+  (`menu.cpp`) servivano ai riquadri uno sopra l'altro: la finestra del confronto ha sempre i due lati affiancati, quindi il ramo
+  verticale è forse irraggiungibile (si può dividere una finestra del confronto? non verificato); se non lo è, si toglie.
 - [ ] **«Chiudi» dal menu dell'icona, se l'icona non si toglie, apre una finestra completa solo per dirlo** (dubbio;
   `launcher.cpp`, `launcherAct` `LCH_QUIT`). Senza finestre di [z]f, `launcherNotice` lancia un processo con `--avviso=`:
   per questo avviso va meglio l'avviso a comparsa del motore (`popupNoticeShow`).
-- [ ] **Documenti e regole: i file del cambio dell'exe, il riferimento a `idee.md`, due *Proposta*** (nit).
-  `z-f.nuovo-<pid>.exe` e le copie `.old` di `updStage` finiscono in `%APPDATA%\z-f` fuori da `saveDataAsync` (giusto: serve
-  l'handle tenuto aperto): una riga in `.claude/rules/z-f.md` («File di [z]f») che li dice eccezione (la modifica a `.claude/`
-  la fa la sessione che ha il permesso); `idee.md` riga ~407 cita «DESIGN §10, «Il confronto in una finestra sua»» (la sezione
-  è §7 «Confrontare»); `docs/core/DESIGN.md` §2 ha ancora la *Proposta* di `C_GRAPH_2` (decisa e costruita?); DESIGN §10 dice
-  che un file letto si ricorda «per coppia (percorsi, dimensioni e date), non con un hash», ma `g_cmpV` usa un hash a 64 bit
-  della coppia (collisione trascurabile): precisare che non è un hash del contenuto.
-- [ ] **«Vai a» per il confronto: tre dubbi del controllo del 161** (`goto.cpp`, `menu.cpp`). (a) `cmpFolderOk` e `gotoScopeOk`
-  usano `zipPathLike` (solo il nome): una cartella vera chiamata `backup.zip` è rifiutata («né un archivio»), e una
-  sottocartella `x.zip` proposta da «Vai a» non passa da `gotoScopeOk` (si guarda solo il padre). Strada: `Listing::zipLen`
-  per le schede e rifiutare i nomi `.zip` alla scelta, oppure scriverlo come limite. (b) Invio su un percorso incollato prima
-  della fine della lettura non fa niente e non avvisa, perché la riga del percorso scritto compare solo con `d.ok`
-  (`gotoWaitStart` potrebbe aspettare l'esito). (c) Il suggerimento non dice la cartella di partenza (con Alt+C o la scheda
-  non attiva non si vede cosa sta a sinistra): `tipRow(L"Con", GT.cmpFrom)` nel tooltip. In più: `M_CMP_WITH_SEL` non ha
-  scorciatoia (parte da un'altra cartella di Alt+C): scriverlo tra le eccezioni di DESIGN comune §8.
-- [ ] **Le prove del collegamento dei riquadri provano una funzione tolta** (161, `prove\`): con «Collega a…» (Alt+L)
-  fuori dal programma, `riquadri-prova.py` (`collegati`, `collegati-manca`, `collegati-profilo`, `collegati-scelta`),
-  `correzioni-messaggi-prova.py` (`collega-vedi`, `collega-schede`, `collega-contenuto`) e le parti di
-  `confronto-prova.py`, `confronto-messaggi-prova.py` e `finestre-prova.py` che accendono il confronto con Alt+L e
-  Alt+C falliscono (cercano la riga `collegati=` o la voce nel menu delle schede). Correzione: togliere quelle
-  prove, e portare ciò che serve ancora (il confronto, il contenuto, le righe vuote) a entrare da «Confronta con…»
-  o da «Confronta» con due cartelle; `prove\riquadri-prova.py` e la voce di `/prova` §3 (`correzioni-messaggi-prova.py
-  <collega-…>`) si aggiornano con loro. La modifica a `.claude/skills/prova` la fa chi ha il permesso di cambiare `.claude/`.
+- [ ] **Documenti: `docs/core/DESIGN.md` (ramo `dev-core`)** (nit). §2 ha ancora la *Proposta* di `C_GRAPH_2` (decisa e costruita?);
+  §8 dice le eccezioni alle scorciatoie dei menu: `M_CMP_WITH_SEL` («Confronta con…» sulla cartella selezionata) non ha
+  scorciatoia, perché parte da un'altra cartella di Alt+C, e va scritto lì.
+- [ ] **«Vai a» per il confronto: un limite** (`cmpFolderOk`, `gotoScopeOk`, `goto.cpp`). Una cartella vera chiamata `backup.zip` si
+  rifiuta («Una cartella chiamata .zip non si confronta», scritto in DESIGN §7) perché `zipPathLike` guarda solo il nome:
+  per accettarla servirebbe `Listing::zipLen` per le schede e per le sottocartelle proposte da «Vai a».
 
 - [ ] **`appSettingsText` corregge a mano la riga `barra_laterale=`** (159, `settings.cpp`: `d.find(kSideKey)`
   e il carattere dopo; la lunghezza del nome non è più un numero fisso, il resto è rimasto). Funziona perché il motore scrive quella riga con il valore in un carattere solo; accoppia [z]f
   al formato di `sidebarSettingsText` (`core/sidebar.cpp`). Scenario: se il motore cambia la riga (due cifre, un
   nome), la finestra del confronto scrive il valore sbagliato nel file. Correzione: un richiamo del motore (un
   valore che `sidebarSettingsText` usa al posto di `UI.sidebar.visible`), nel ramo `dev-core`.
-- [ ] **La finestra del confronto che non riesce a collegare i due lati si chiude senza dire perché** (159,
-  `compare.cpp` `cmpWinSetup`). Se `pairMake` fallisce (radice vuota: non successo in prova) la finestra posta
-  `WM_CLOSE` e l'avviso «Impossibile collegare…» sparisce con lei; `winRun` continua i passi d'avvio fino alla chiusura.
-  Scenario: una cartella scelta da «Confronta» che sparisce tra il menu e l'apertura. Correzione: dare l'avviso nella
-  finestra di partenza (l'esito va a chi l'ha aperta) o aprire la finestra solo con le due cartelle già lette.
 
 - [ ] **Memoria privata della finestra principale (notte del 149: +0,30 MB per giro): causa corretta e confermata, resta un
   residuo di circa 0,03 MB per giro** (prompt 159). Prova lunga con la build normale (1000 giri con tutte le operazioni, 2 h
@@ -146,38 +103,20 @@ Dal controllo e dalla revisione del rilascio 1.0.0-beta.16 (21/12/2026; il resto
   Windows (`updAdminStart`, `j->owner = UI.hwnd`) può essere chiusa subito se non è l'ultima: il consenso resta senza
   proprietario, ma Windows lo mostra lo stesso (non provato col consenso vero); l'esito, se la finestra non c'è più,
   passa da `updOrphan` e `updSwapEnded` richiama chi aspetta (letto nel codice, non provato).
-- [ ] **Un esito ricordato può rientrare in `g_cmpV` dopo `cmpVerdictsClear`** (revisione del 155, nit; `comparefs.cpp`,
-  `cmpVerdictPut`). Il confronto si spegne (`cmpOff`: nuova generazione) mentre un thread di `cmpDeepRun` o `cmpParallel`
-  sta ancora leggendo: un file finito dopo lo svuotamento mette il suo esito, e a confronto spento restano al più quelli
-  dei file in volo (otto thread, qualche decina di byte l'uno) fino al prossimo confronto. Innocuo (limitato da
-  `CMP_VERDICT_MAX`, e corretto: la chiave porta dimensioni e date). Se serve: `cmpVerdictPut` non scrive se il conto
-  `g_cmpOnWins` è 0 (oggi in `compare.cpp`, dopo `comparefs.cpp`: andrebbe dichiarato prima).
 
-- [ ] **`cmpParallel`: un gruppo di thread nuovo ogni 128 file, e la lettura di chi chiama non si annulla**
-  (controllo del prompt 148; `comparefs.cpp`). L'attesa guarda ora `stop()` ogni `CMP_WAIT_MS` e annulla le letture
-  dei thread che ha creato (`CancelSynchronousIo`), ma restano fino a 7 thread nuovi, con 2 MB ognuno, a ogni gruppo
-  di `CMP_DEEP_GROUP_N` file, e la coppia che legge il thread chiamante finisce prima di accorgersi dello stop.
-  Correzione, se serve: un gruppo di thread che vive quanto `cmpDeepRun`. L'eccezione alla regola di `workStart` è
-  scritta in ARCHITETTURA e nella lista di `/controllo` (`.claude/skills/controllo`: vedi il resoconto).
-- [ ] **`runSync` rilegge due file della stessa dimensione, e la rilettura non si annulla** (ricontrollo del prompt
-  148; `fileops.cpp`). Se l'esito non è ricordato (esito tolto o `CMP_VERDICT_MAX` superato) la rilegge con uno
-  `stop` che non ferma mai (`FileJob` non ha un flag di annullamento): due file da alcuni GB non si annullano a
-  metà. Correzione: il flag di annullamento del lavoro, se `FileJob` ne ha uno (da vedere con la copia, `foRun`).
 - [ ] **Un lotto di esiti rifà la vista durante un gesto, se la vista dipende dallo Stato** (controllo del prompt 148,
   dubbio; `onCmpDeep`). Ora `onCmpDeep` rifà la vista solo con ordinamento, gruppo o filtro per Stato
   (`cmpViewUsesState`): negli altri casi solo `A.dirty`, e la prova `contenuto-grande ordina` lo mostra giusto.
   Resta il caso con l'ordine per Stato e un gesto in corso (rettangolo, trascinamento): ogni lotto (100 ms)
   riordina e le voci si muovono sotto il mouse. Da provare con una visita lunga; se serve, tenere il lotto finché
   il gesto dura.
-- [ ] **Copia → e Copia ←: la cartella di arrivo creata dalla copia resta, vuota, dopo Ctrl+Z** (prompt 147,
-  19/12; rivista il 19/12: non si corregge nel 147, nessun dato in gioco). Quando la cartella di fronte «manca» la
-  crea `runSync` (`dirsCreate`) e non è nell'operazione d'annullamento, perché potrebbe aver preso altro nel
-  frattempo; dopo Ctrl+Z resta una cartella vuota. Registrarla come `IF_EMPTYOK` non basta: `runInvert` toglie
-  gli `IK_CREATED` in un lotto solo, dopo il ciclo, e a quel punto la cartella non è ancora vuota (i file sono
-  ancora dentro: `RemoveDirectoryW` fallisce e la cartella finirebbe nel lotto del Cestino insieme ai suoi file);
-  serve un terzo passaggio dopo il lotto, e per Ctrl+Y l'ordine inverso (la cartella prima dei file, che
-  altrimenti non hanno dove tornare: `placeFree`). Si fa insieme a un lavoro sull'annullamento, non qui.
-  Anche le cartelle madri create da `dirsCreate` (se ne manca più d'una) sono nella stessa condizione.
+- [ ] **Copia → e Copia ←: la cartella di arrivo creata dalla copia resta, vuota, dopo Ctrl+Z** (prompt 147, 19/12; documentata
+  in DESIGN §7 dal 162, che la tiene com'è: resta l'idea di toglierla). Quando la cartella di fronte «manca» la crea `runSync`
+  (`dirsCreate`) e non è nell'operazione d'annullamento, perché potrebbe aver preso altro nel frattempo. Registrarla come
+  `IF_EMPTYOK` non basta: `runInvert` toglie gli `IK_CREATED` in un lotto solo, dopo il ciclo, e a quel punto la cartella non è
+  ancora vuota (i file sono ancora dentro: `RemoveDirectoryW` fallisce e la cartella finirebbe nel lotto del Cestino insieme ai
+  suoi file); serve un terzo passaggio dopo il lotto, e per Ctrl+Y l'ordine inverso (la cartella prima dei file: `placeFree`).
+  Si fa insieme a un lavoro sull'annullamento. Anche le cartelle madri create da `dirsCreate` sono nella stessa condizione.
 - [ ] **Avvisi di Copia → e Copia ← troncati nei riquadri stretti** (prompt 147, 19/12, nit). Il testo di
   `syncNotice` («Niente da co…») si taglia quando la barra del riquadro di partenza è corta; la durata è quella di
   sempre (2,5 s) e a riquadri larghi si legge intero (provato il 19/12 a 2536 px: «4 elementi copiati in b (2
@@ -193,23 +132,17 @@ Dal controllo e dalla revisione del rilascio 1.0.0-beta.16 (21/12/2026; il resto
   `gruppi` ora fermano la prova, prompt 155: le coordinate sono di una finestra larga 2552 px a 96 DPI, non a
   175% come scrivevano i commenti). `rotella_in` è `Prova.rotella` (`finestre-prova.py`, comune con [z]t) con un punto
   scelto: dare a `Prova.rotella` due parametri `fx, fy` nei due repository.
-- [ ] **`prove\confronto-prova.py`: le altre prove con coordinate fisse non hanno la guardia di `gesti` e `gruppi`**
-  (revisione del 155, probabile). `seguente`, `cursore`, `menu`, `allineate`, `contenuto`, `differenze`, `copia-differenze` e
-  altre scrivono nei commenti «tutto schermo a 175%, foto di 2552 px»: per `gesti` e `gruppi` il 155 ha misurato che le
-  coordinate sono di una finestra larga 2552 px a 96 DPI, e per le altre non è stato rimisurato. Da fare: misurare, correggere i
-  commenti e dare a `ferma_se_altre_coordinate` il nome della prova (oggi lo fanno solo le due).
-- [ ] **`cmpVerdictDrop` cancella sotto il lock esclusivo** (revisione del 155, dubbio; `comparefs.cpp`). `runSync` toglie
-  le chiavi di tutte le coppie copiate in un solo giro di `erase`: con decine di migliaia di file un `cmpVerdictsClear` dal
-  thread UI (confronto spento nello stesso istante) aspetterebbe il lock per quel tempo (non misurato). Se serve:
-  `extract` sotto lock e liberare fuori, come `cmpVerdictPut`.
-- [ ] **Nessuna prova osserva il conto `g_cmpOnWins`** (revisione del 155). Il conto delle finestre
-  col confronto acceso non è osservabile dal di fuori: la correzione di `pairMake` (spegne il confronto di un collegamento
-  che si sostituisce, 3 o più riquadri) è provata solo con la lettura del codice e la compilazione. Una voce in F12 o una riga di
-  `hitchLog` in `ZF_DEV` quando il conto scende sotto zero la renderebbe provabile.
-- [ ] **`prove\confronto-prova.py`: `porta_davanti` va portata in `Prova.davanti`** (prompt 146b, 19/12, sicuro).
-  Con il PC fermo da ore Windows non lascia attivare la finestra di prova col solo Alt (`Prova.davanti`, in
-  `prove\finestre-prova.py`, che deve restare uguale in [z]f e [z]t): la funzione locale (`AttachThreadInput` e
-  `SetForegroundWindow`, solo a PC fermo) va messa lì come secondo tentativo, nei due repository, e tolta da qui.
+- [ ] **`prove\confronto-prova.py`: le prove con coordinate fisse si fermano finché non sono rimisurate nella finestra del confronto**
+  (162; `COORDINATE` in `confronto-prova.py`: `menu`, `allineate`, `misura-vista`, `misura-filtro-stato`, `seguente`, `cursore`,
+  `gesti`, `gruppi`, `copia-differenze`, `contenuto-grande`). Le coordinate sono di una finestra con la barra laterale, due
+  schede e senza la colonna di mezzo (larga 2552 px a 96 DPI); la finestra del confronto nasce senza barra laterale, né
+  schede, con la colonna di mezzo (`CMP_COL_W`): le colonne e le righe cadono altrove (le righe di `confronto-messaggi-prova.py`
+  sono state rimisurate: 984×672 a 96 DPI). Da fare in una sessione di prove a schermo: misurare con una foto, aggiornare le
+  coordinate, poi `ZF_COORDINATE_RIMISURATE=1` (o togliere il nome da `COORDINATE`).
+- [ ] **`Prova.davanti`: la stessa modifica in [z]t** (prompt 146b, 162). In [z]f `Prova.davanti` (`prove\finestre-prova.py`) ora
+  va davanti senza tasti (`_davanti_senza_tasti`: `AttachThreadInput` e `SetForegroundWindow`, solo a PC fermo da `LIBERO_S`)
+  quando davanti non c'è una finestra della prova; `finestre-prova.py` deve restare uguale in [z]f e [z]t: la stessa modifica
+  nel repository di [z]t.
 - [ ] **Il confronto, un nit del secondo `/code-review` del prompt 145** (`app/z-f/compare.cpp`; gli altri due,
   `cmpMerge` quadratico e la verifica dell'ordine di `cmpSnap`, sono corretti nel prompt 155):
   - `cmpCarry` guarda 32 voci avanti nella lista di prima: dopo più di 32 voci tolte di fila (una

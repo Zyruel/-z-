@@ -79,6 +79,13 @@ struct DsPending {
     size_t pendingPos = 0;
     const Listing* pendingList = nullptr;
     uint64_t pendingGen = 0;
+    // Nella finestra del confronto anche le cartelle dell'altro riquadro (DESIGN §7, «Riquadri non attivi»): come
+    // sopra, dopo quelle del riquadro attivo. Il riquadro è per id: l'indice cambia con le chiusure
+    std::vector<uint32_t> pendingO;
+    size_t pendingPosO = 0;
+    const Listing* pendingListO = nullptr;
+    uint64_t pendingGenO = 0;
+    uint32_t paneO = 0;
 };
 static thread_local DsPending* t_dsw = nullptr;
 #define DSW ZF_WIN(t_dsw, "DSW")
@@ -397,24 +404,44 @@ static void dirSizeAsk(int slot, const std::wstring& path) {
 }
 
 
-// Passa al thread il pezzo successivo della coda (thread UI). I percorsi si compongono qui un pezzo
-// alla volta: tutti insieme erano 8 MB in WinSxS, e qualche ms sul thread UI a ogni ingresso.
-static void dsRefill() {
-    std::vector<std::wstring> chunk;
+// Dal riquadro dato (A, dentro un PaneOn se non è l'attivo) un pezzo di pending, fino a kDsChunk percorsi in chunk
+static void dsTake(std::vector<std::wstring>& chunk, std::vector<uint32_t>& pending, size_t& pos, const Listing* want, uint64_t wantGen) {
     const Listing* l = A.cur;
-    DsPending& w = DSW;
-    if (l && w.pendingList == l && w.pendingGen == l->gen) {
-        size_t end = std::min(w.pendingPos + kDsChunk, w.pending.size());
-        chunk.reserve(end - w.pendingPos);
-        for (; w.pendingPos < end; w.pendingPos++) {
-            uint32_t ei = w.pending[w.pendingPos];
+    if (l && want == l && wantGen == l->gen) {
+        size_t end = std::min(pos + (kDsChunk - chunk.size()), pending.size());
+        for (; pos < end; pos++) {
+            uint32_t ei = pending[pos];
             if (ei < l->e.size()) chunk.push_back(joinPath(l->path, l->name(l->e[ei])));
         }
     } else {
-        w.pendingPos = w.pending.size(); // la lista è cambiata: ci penserà la prossima dirSizeQueueCurrent
+        pos = pending.size(); // la lista è cambiata: ci penserà la prossima dirSizeQueueCurrent
     }
-    bool more = w.pendingPos < w.pending.size();
-    if (!more) { std::vector<uint32_t>().swap(w.pending); w.pendingPos = 0; }
+}
+
+// Passa al thread il pezzo successivo della coda (thread UI). I percorsi si compongono qui un pezzo
+// alla volta: tutti insieme erano 8 MB in WinSxS, e qualche ms sul thread UI a ogni ingresso.
+// Prima il riquadro attivo, poi (nel confronto) l'altro
+static void dsRefill() {
+    std::vector<std::wstring> chunk;
+    DsPending& w = DSW;
+    chunk.reserve(std::min(kDsChunk, w.pending.size() - w.pendingPos + w.pendingO.size() - w.pendingPosO));
+    dsTake(chunk, w.pending, w.pendingPos, w.pendingList, w.pendingGen);
+    if (w.pendingPosO < w.pendingO.size() && chunk.size() < kDsChunk) {
+        const int o = paneIndex(w.paneO);
+        if (o >= 0 && o != A.pane && !g_inPane && !g_paneOther) {
+            PaneOn on(o);
+            dsTake(chunk, w.pendingO, w.pendingPosO, w.pendingListO, w.pendingGenO);
+        } else {
+            w.pendingPosO = w.pendingO.size(); // il riquadro non c'è più (o non si può scambiare qui)
+            if (g_paneOther) g_paneQueuesLater |= 1; // dentro il PaneOn di un altro riquadro: le code si rifanno all'uscita
+        }
+    }
+    bool more = w.pendingPos < w.pending.size() || w.pendingPosO < w.pendingO.size();
+    if (!more) {
+        std::vector<uint32_t>().swap(w.pending);
+        std::vector<uint32_t>().swap(w.pendingO);
+        w.pendingPos = w.pendingPosO = 0;
+    }
     EnterCriticalSection(&DS.lock);
     // Ricontrollato qui: tra la presa di prima e questa un'altra finestra può essersi presa la coda
     if (DS.owner == WIN_LIVE) {
@@ -435,6 +462,28 @@ static void dsRefill() {
 static bool dsForeground() { return GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) == A.hwnd; }
 static bool dsMayQueue() { return !DS.owner || DS.owner == WIN_LIVE || dsForeground(); }
 
+// Le cartelle del riquadro in App (quello attivo, o un altro dentro un PaneOn) che vanno contate, nell'ordine della vista
+static void dsCollect(std::vector<uint32_t>& out) {
+    if (!A.dirSizes || !A.cur || A.cur->isDrives || A.cur->zipLen || slowPath(A.cur->path)) return; // zip: i totali li dà l'archivio
+    const Listing* l = A.cur;
+    auto add = [l, &out](uint32_t ei) {
+        const Entry& e = l->e[ei];
+        if ((e.attr & FILE_ATTRIBUTE_DIRECTORY) && !(e.attr & FILE_ATTRIBUTE_REPARSE_POINT))
+            out.push_back(ei);
+    };
+    for (uint32_t ei : A.view) add(ei);
+    // Filtro o gruppi per Dimensione: una cartella non ancora contata sta in "Cartelle", fuori
+    // dalla vista se quel valore non è scelto o il suo gruppo è chiuso. Senza contarla non
+    // entrerebbe mai: si contano anche le cartelle che passano gli altri filtri, dopo quelle visibili
+    if (viewUsesDirTotals()) {
+        std::vector<uint8_t> queued(l->e.size(), 0);
+        for (uint32_t ei : A.view) queued[ei] = 1;
+        std::vector<uint32_t> rest;
+        tableFilterInto(FileRows(l, A.colFilter.cols(COL_SIZE)), A, rest, COL_SIZE);
+        for (uint32_t ei : rest) if (!queued[ei]) add(ei);
+    }
+}
+
 // Colonna Dimensione: si contano le sottocartelle della cartella aperta, nell'ordine della vista.
 // onlyNew (la rilettura per una notifica dell'osservatore): solo quelle senza totale in cache, cioè
 // nuove o dimenticate da un'operazione. Un file che cambia nella cartella non deve far ricontare
@@ -442,7 +491,9 @@ static bool dsMayQueue() { return !DS.owner || DS.owner == WIN_LIVE || dsForegro
 // rinnovano a richiesta, con F5, entrando di nuovo nella cartella, tornando su una scheda o con il
 // tooltip
 static void dirSizeQueueCurrent(bool onlyNew) {
-    if (g_paneOther) return; // la coda segue il riquadro attivo (PaneOn, app.h)
+    // La coda segue il riquadro attivo (PaneOn, app.h); nella finestra del confronto anche l'altro riquadro, quindi
+    // la lista dell'altro che arriva rifà la coda all'uscita (~PaneOn), dal riquadro attivo vero
+    if (g_paneOther) { if (A.cmpWin) g_paneQueuesLater |= onlyNew ? 1 : 3; return; }
     if (!A.sideStarted) return; // prima del primo frame: ci pensa il ciclo principale
     dsStart();
     EnterCriticalSection(&DS.lock);
@@ -468,24 +519,19 @@ static void dirSizeQueueCurrent(bool onlyNew) {
     w.pendingPos = 0;
     w.pendingList = A.cur;
     w.pendingGen = A.cur ? A.cur->gen : 0;
-    if (A.dirSizes && A.cur && !A.cur->isDrives && !A.cur->zipLen && !slowPath(A.cur->path)) { // zip: i totali li dà l'archivio
-        const Listing* l = A.cur;
-        auto add = [l, &w](uint32_t ei) {
-            const Entry& e = l->e[ei];
-            if ((e.attr & FILE_ATTRIBUTE_DIRECTORY) && !(e.attr & FILE_ATTRIBUTE_REPARSE_POINT))
-                w.pending.push_back(ei);
-        };
-        for (uint32_t ei : A.view) add(ei);
-        // Filtro o gruppi per Dimensione: una cartella non ancora contata sta in "Cartelle", fuori
-        // dalla vista se quel valore non è scelto o il suo gruppo è chiuso. Senza contarla non
-        // entrerebbe mai: si contano anche le cartelle che passano gli altri filtri, dopo quelle visibili
-        if (viewUsesDirTotals()) {
-            std::vector<uint8_t> queued(l->e.size(), 0);
-            for (uint32_t ei : A.view) queued[ei] = 1;
-            std::vector<uint32_t> rest;
-            tableFilterInto(FileRows(l, A.colFilter.cols(COL_SIZE)), A, rest, COL_SIZE);
-            for (uint32_t ei : rest) if (!queued[ei]) add(ei);
-        }
+    dsCollect(w.pending);
+    w.pendingO.clear();
+    w.pendingPosO = 0;
+    w.pendingListO = nullptr;
+    w.pendingGenO = 0;
+    w.paneO = 0;
+    if (A.cmpWin && A.panes.size() == 2 && !g_inPane) { // l'altro lato del confronto: i suoi totali non cambiano posto quando lo si attiva
+        const int o = 1 - A.pane;
+        w.paneO = A.panes[(size_t)o].id;
+        PaneOn on(o);
+        w.pendingListO = A.cur;
+        w.pendingGenO = A.cur ? A.cur->gen : 0;
+        dsCollect(w.pendingO);
     }
     dsRefill();
     // Niente da contare: il thread non arriva a dire "finita" (lo fa solo con una coda non vuota)
@@ -493,6 +539,28 @@ static void dirSizeQueueCurrent(bool onlyNew) {
     if (DS.queue.empty() && !DS.more) DS.fullPending = false;
     LeaveCriticalSection(&DS.lock);
     SetEvent(DS.wake);
+}
+
+// All'uscita di ~PaneOn, dopo una lista dell'altro riquadro del confronto. Rifare la coda ferma il
+// conto in corso (queueGen), anche quello del riquadro attivo, e lo ricomincia da zero: per una
+// notifica (onlyNew) si rifà solo se l'altro lato ha una cartella senza totale in cache, non per un
+// file che cambia in una cartella di build mentre a sinistra si conta WinSxS
+static void dirSizeQueueAfterOther(bool onlyNew) {
+    if (onlyNew && DS.wake && A.cmpWin && A.panes.size() == 2 && !g_inPane) {
+        bool need = false;
+        {
+            PaneOn on(1 - A.pane);
+            std::vector<uint32_t> v;
+            dsCollect(v);
+            const Listing* l = A.cur;
+            EnterCriticalSection(&DS.lock);
+            for (uint32_t ei : v)
+                if (!dsFresh(dirKey(joinPath(l->path, l->name(l->e[ei]))), true)) { need = true; break; }
+            LeaveCriticalSection(&DS.lock);
+        }
+        if (!need) return;
+    }
+    dirSizeQueueCurrent(onlyNew);
 }
 
 // La prossima coda è piena anche se arriva da una ricarica: chi torna su una scheda, che si rilegge

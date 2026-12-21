@@ -449,6 +449,7 @@ static void paneDraw(double dt, double now) {
 // F12 si apre o si chiude (statsToggle): i peggiori di [z]f ripartono da zero, come quelli del motore
 static void appStatsReset() {
     A.prevPaneMax = A.dropUiMax = A.mqMax = A.crumbMax = 0;
+    A.pair.cmpColMax = 0;
     A.th.texMax = A.th.syncMax = A.th.cellsMax = 0;
 }
 
@@ -476,6 +477,7 @@ static void appStatsRows(StatsRows& s, int part) {
         else s.rowf(L"confronto", L"in attesa delle due cartelle");
         if (A.pair.cmpViewMs > 0) s.rowf(L"vista allineata", L"%.2f ms · %u righe unite", A.pair.cmpViewMs, (unsigned)A.pair.cmpRows.size());
         if (A.pair.cmpCarryMs > 0) s.rowf(L"rilettura", L"%.2f ms · stato di prima portato", A.pair.cmpCarryMs);
+        if (A.cmpWin && A.pair.cmpColMax > 0) s.rowf(L"colonna di mezzo", L"%.2f ms · peggiore %.2f ms", A.pair.cmpColMs, A.pair.cmpColMax);
         if (A.pair.cmpDeepMs > 0 || A.pair.cmpBusy) { // il lavoro lungo (thread): contenuto dei file e cartelle con differenze
             s.rowf(L"contenuto e cartelle", L"%.0f ms (thread) · %u file · %u cartelle · %u in calcolo", A.pair.cmpDeepMs,
                    (unsigned)A.pair.cmpDeepFiles, (unsigned)A.pair.cmpDeepDirs, (unsigned)A.pair.cmpBusy);
@@ -495,6 +497,9 @@ static void appStatsRows(StatsRows& s, int part) {
     if (A.dropMs > 0) s.row(L"trascinamento: rilascio e operazione (thread)", L"%.1f ms%s", A.dropMs, L"");
     if (A.dropUiMax > 0) s.row(L"trascinamento: chiamata più lenta (UI)", L"%.2f ms%s", A.dropUiMax, L"");
     if (A.fileOpMs > 0) s.row(L"copia, spostamento, Cestino (thread)", L"%.1f ms%s", A.fileOpMs, L"");
+    if (A.cmpWin && A.syncMs[1] > 0) // Copia → e ←: le fasi (la sostituzione di una «diversa» è a tre tempi)
+        s.rowf(L"Copia → ←: le fasi (thread)", L"disco %.1f · copia %.1f · Cestino %.1f · rinomina %.1f ms · %d sost.",
+               A.syncMs[0], A.syncMs[1], A.syncMs[2], A.syncMs[3], A.syncReplaced);
     if (A.copyNamesN > 0) {
         wchar_t ex[32];
         _snwprintf(ex, 31, A.copyNamesN == 1 ? L" (%d nome)" : L" (%d nomi)", A.copyNamesN); ex[31] = 0;

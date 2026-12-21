@@ -112,29 +112,31 @@ static void piccoli(const std::wstring& base, int n, int size) {
     double t0 = nowMs();
     crea(ra, rb, n, size);
     printf("creati in %.0f ms\n", nowMs() - t0);
-    CmpIo io;
+    std::unique_ptr<CmpGroup> grp(new CmpGroup());
     auto stop = [] { return false; };
     CmpTreeStats st;
     // per data: con le date diverse di un giorno, "diverso" subito (la prima differenza), senza leggere niente
     t0 = nowMs();
-    uint8_t r = cmpTree(io, ra, rb, false, stop, st);
+    uint8_t r = cmpTree(*grp, ra, rb, false, stop, st);
     printf("per data, date diverse:  %-14s %.1f ms  (%llu voci viste)\n", tn(r), nowMs() - t0, (unsigned long long)st.entries);
     check(r == CMT_DIFF, "per data, con le date diverse di un giorno: con differenze");
     // per contenuto: la data non conta, sono uguali; la prima volta si legge tutto. Con 1, 2, 4, 8 e 16 file insieme
     for (size_t th : { 1, 2, 4, 8, 16 }) {
         g_cmpThreads = th;
+        grp.reset(new CmpGroup(th)); // il gruppo nasce con il numero di thread
         g_cmpV.m.clear();
         st = CmpTreeStats();
         t0 = nowMs();
-        r = cmpTree(io, ra, rb, true, stop, st);
+        r = cmpTree(*grp, ra, rb, true, stop, st);
         double t = nowMs() - t0;
         printf("per contenuto, %2zu insieme: %-14s %.1f ms  %.0f file/s\n", th, tn(r), t, n / (t / 1000));
     }
     g_cmpThreads = ui::CMP_READ_THREADS;
+    grp.reset(new CmpGroup());
     g_cmpV.m.clear();
     st = CmpTreeStats();
     t0 = nowMs();
-    r = cmpTree(io, ra, rb, true, stop, st);
+    r = cmpTree(*grp, ra, rb, true, stop, st);
     double t1 = nowMs() - t0;
     printf("per contenuto, uguali:   %-14s %.1f ms  (%llu voci, %.1f MB letti)  %.0f file/s\n", tn(r), t1,
            (unsigned long long)st.entries, st.bytes / 1048576.0, n / (t1 / 1000));
@@ -142,7 +144,7 @@ static void piccoli(const std::wstring& base, int n, int size) {
     // di nuovo: la memoria degli esiti
     st = CmpTreeStats();
     t0 = nowMs();
-    r = cmpTree(io, ra, rb, true, stop, st);
+    r = cmpTree(*grp, ra, rb, true, stop, st);
     printf("per contenuto, di nuovo: %-14s %.1f ms  (memoria degli esiti)\n", tn(r), nowMs() - t0);
     check(r == CMT_SAME, "di nuovo: uguali");
     // un file diverso, l'ultimo letto: stessa dimensione, un byte cambiato
@@ -151,21 +153,21 @@ static void piccoli(const std::wstring& base, int n, int size) {
     g_cmpV.m.clear();
     st = CmpTreeStats();
     t0 = nowMs();
-    r = cmpTree(io, ra, rb, true, stop, st);
+    r = cmpTree(*grp, ra, rb, true, stop, st);
     printf("per contenuto, uno diverso: %-11s %.1f ms  (%.1f MB letti)\n", tn(r), nowMs() - t0, st.bytes / 1048576.0);
     check(r == CMT_DIFF, "un file diverso tra 10.000: con differenze");
     // un file in meno: il numero di voci basta
     DeleteFileW(longPath(last).c_str());
     st = CmpTreeStats();
     t0 = nowMs();
-    r = cmpTree(io, ra, rb, true, stop, st);
+    r = cmpTree(*grp, ra, rb, true, stop, st);
     printf("un file manca: %-26s %.1f ms\n", tn(r), nowMs() - t0);
     check(r == CMT_DIFF, "un file manca da una parte: con differenze");
     // il tetto delle voci
     st = CmpTreeStats();
     writeFile(last, (uint64_t)size, (uint64_t)(n - 1), 132000000000000000ull + 864000000000ull);
     t0 = nowMs();
-    r = cmpTree(io, ra, rb, true, stop, st);
+    r = cmpTree(*grp, ra, rb, true, stop, st);
     printf("rimesso uguale: %-25s %.1f ms\n", tn(r), nowMs() - t0);
     check(r == CMT_SAME, "rimesso uguale: uguali");
 }
@@ -184,12 +186,12 @@ static void visita(const std::wstring& base, int n) {
         writeFile(rb + L"\\" + sub + L"\\" + name, 0, 0, kT);
     }
     printf("creati in %.0f ms\n", nowMs() - t0);
-    CmpIo io;
+    CmpGroup grp;
     auto stop = [] { return false; };
     for (int giro = 0; giro < 3; giro++) {
         CmpTreeStats st;
         t0 = nowMs();
-        uint8_t r = cmpTree(io, ra, rb, false, stop, st);
+        uint8_t r = cmpTree(grp, ra, rb, false, stop, st);
         double t = nowMs() - t0;
         printf("giro %d: %-8s %.1f ms  %llu voci  %.0f voci/s\n", giro + 1, tn(r), t, (unsigned long long)st.entries, st.entries / (t / 1000));
         if (giro == 0) check(r == CMT_SAME, "visita di cartelle uguali: uguali");
@@ -241,6 +243,7 @@ int wmain(int argc, wchar_t** argv) {
     LARGE_INTEGER qf;
     QueryPerformanceFrequency(&qf);
     g_qpcFreq = (double)qf.QuadPart;
+    g_cmpOnWins = 1; // una finestra col confronto acceso: senza, cmpVerdictPut non ricorda gli esiti
     if (getenv("SFONDO")) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // come cmpDeepRun: anche il thread che chiama in sfondo
     std::wstring base = argc > 1 ? argv[1] : L"";
     if (base.empty()) {
