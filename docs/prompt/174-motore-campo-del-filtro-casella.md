@@ -1,5 +1,5 @@
 # 174 · Motore: il campo del filtro della tabella è una casella vera dopo un clic
-Stato: pronto · Dopo: 173 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso (ramo dev-core) · Dopo: 173 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Un clic sul campo del filtro dà il cursore a una casella (selezione, frecce, appunti); scrivere
