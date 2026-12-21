@@ -695,7 +695,7 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
 static const wchar_t* errText(DWORD e, bool file = false) {
     // 67 è anche una condivisione scritta male su un server acceso: il suo testo, ma resta in netDown
     // (la voce prende il glifo come per una condivisione sparita)
-    if (e != ERROR_BAD_NETPATH && e != ERROR_BAD_NET_NAME && netDown(e)) return L"Rete non raggiungibile";
+    if (netErrorCode(e)) return L"Rete non raggiungibile";
     switch (e) {
     case ERROR_LOGON_FAILURE:    return L"Il server non accetta le credenziali";
     case ERROR_ACCESS_DENIED:    return L"Accesso negato";

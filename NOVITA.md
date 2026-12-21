@@ -99,6 +99,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Aggiornamento: più errori di rete dicono «il server non risponde»:** cartella degli aggiornamenti su una rete che non
+  risponde (timeout, nome sparito, connessione caduta, nessuna rete) ora dà lo stesso avviso per tutti questi errori, non
+  solo per alcuni.
 - **Chiudere più finestre insieme durante un aggiornamento:** con lo scambio dell'exe in corso, due finestre chiuse
   insieme («Chiudi tutte le finestre» dalla barra delle applicazioni) non escono più tutte e due: una aspetta la fine
   dello scambio, come l'ultima, così il programma nuovo non resta a metà.
