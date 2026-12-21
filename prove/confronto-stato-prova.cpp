@@ -32,11 +32,11 @@ static void check(bool ok, const char* what) {
 static const uint64_t kSec = 10000000ull;
 static const uint64_t kT0 = 132000000000000000ull;
 
-struct Fi { std::wstring name; bool dir; uint64_t size, mtime; };
+struct Fi { std::wstring name; bool dir; uint64_t size, mtime; uint32_t attr = 0; }; // attr: attributi in più (nascosto, di sola lettura…)
 
 static void fill(Listing& l, const std::vector<Fi>& v) {
     for (const Fi& f : v)
-        addEntry(&l, f.name.c_str(), (uint32_t)f.name.size(), f.dir ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_ARCHIVE, f.size, f.mtime, f.mtime);
+        addEntry(&l, f.name.c_str(), (uint32_t)f.name.size(), (f.dir ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_ARCHIVE) | f.attr, f.size, f.mtime, f.mtime);
     buildKeys(&l);
     buildLower(&l);
     sortListing(&l, l.order, COL_NAME, false);
@@ -62,7 +62,6 @@ static uint8_t stOf(const Listing& l, const std::vector<uint8_t>& st, const wcha
 // Le righe unite di un confronto, come le consegna il thread (cmpRun)
 struct RowsOut {
     std::vector<CmpRow> rows;
-    std::vector<uint32_t> rowOf[2];
     uint32_t dirs = 0;
     CmpSide side[2];
 };
@@ -81,7 +80,7 @@ static void run(const std::vector<Fi>& va, const std::vector<Fi>& vb, bool order
     RowsOut local;
     RowsOut& o = ro ? *ro : local;
     cmpMerge(x, y, sa, sb, o.rows, false);
-    cmpRowIndex(x, y, o.rows, o.rowOf, o.dirs);
+    o.dirs = cmpRowDirs(x.e, y.e, o.rows);
     o.side[0] = std::move(x);
     o.side[1] = std::move(y);
 }
@@ -139,7 +138,9 @@ static void cases(bool ordered) {
     rowsCheck(*a, *b, sa, sb, ro, "casi a mano");
     // Le righe dei casi a mano: i nomi di due voci abbinate sono una riga, le altre una riga con un lato solo
     auto rowOfName = [&](const Listing& l, int s, const wchar_t* n) -> const CmpRow* {
-        for (uint32_t k = 0; k < l.e.size(); k++) if (wcscmp(l.name(l.e[k]), n) == 0) return &ro.rows[ro.rowOf[s][k]];
+        for (uint32_t k = 0; k < l.e.size(); k++)
+            if (wcscmp(l.name(l.e[k]), n) == 0)
+                for (const CmpRow& r : ro.rows) if ((s ? r.b : r.a) == k) return &r;
         return nullptr;
     };
     const CmpRow* w = rowOfName(*a, 0, L"uguale.txt");
@@ -180,7 +181,6 @@ static void rowsCheck(const Listing& a, const Listing& b, const std::vector<uint
             if (e[s] == CMP_NOENT) continue;
             if (e[s] >= L[s]->e.size()) { bad++; continue; }
             seen[s][e[s]]++;
-            if (o.rowOf[s][e[s]] != i) bad++;
             if ((*S[s])[e[s]] != w.stato) bad++;
         }
         if (e[0] != CMP_NOENT && e[1] != CMP_NOENT) {
@@ -309,7 +309,7 @@ static void gruppoGrande() {
         double t0 = nowMs();
         cmpMerge(x, y, sa, sb, ro.rows, false);
         double ms = nowMs() - t0;
-        cmpRowIndex(x, y, ro.rows, ro.rowOf, ro.dirs);
+        ro.dirs = cmpRowDirs(x.e, y.e, ro.rows);
         ro.side[0] = std::move(x);
         ro.side[1] = std::move(y);
         hashStates(*a, *b, ha, hb);
@@ -378,14 +378,11 @@ static bool groupSame(const Group& x, const Group& y) {
            x.slot0 == y.slot0 && x.slots == y.slots;
 }
 
-static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, const std::vector<uint32_t> rowOf[2], uint32_t dirs,
-                     int lead, const ViewCfg& c, const char* tag) {
+static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, uint32_t dirs, const ViewCfg& c, const char* tag) {
     const uint32_t R = (uint32_t)rows.size();
     auto ent = [&](uint32_t r, int s) { return s ? rows[r].b : rows[r].a; };
-    Listing* own = L[lead];
-    // lo stato del riquadro che comanda, come lo farebbero ordinamento e filtri dell'utente
+    // lo stato della coppia, come lo farebbero ordinamento e filtri dell'utente (l'ordine delle righe lo fa cmpSidesBuild)
     TableState st;
-    sortListing(own, st.order, c.sortCol, c.desc);
     st.sortCol = c.sortCol;
     st.sortDesc = c.desc;
     st.groupCol = c.groupCol;
@@ -398,56 +395,95 @@ static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, const std::
         st.groupClosed.push_back(closedV);
     }
     // il codice vero
-    CmpRows src(rows, lead, own, L[1 - lead], 1u << COL_TYPE);
+    const uint32_t cols = 1u << COL_TYPE | 1u << COL_DATE | 1u << COL_CTIME | 1u << COL_SIZE;
+    CmpRows src(rows, L[0], L[1], cols);
     CmpSideView sv[2];
     uint32_t slots[2];
-    bool ok = cmpSidesBuild(src, st, rowOf[lead], dirs, sv, slots, nullptr);
-    // la forza bruta
-    FileRows fr(own, 1u << COL_TYPE);
+    bool ok = cmpSidesBuild(src, st, dirs, sv, slots, nullptr);
+    // la forza bruta: il valore di una riga preso a mano dalle voci dei due lati (la sinistra se c'è; il più recente o
+    // il più grande per le date e la dimensione), l'ordine per confronto diretto, il filtro riga per riga, i gruppi per
+    // valore, i posti contati voce per voce
+    FileRows fr[2] = { FileRows(L[0], cols), FileRows(L[1], cols) };
+    auto left = [&](uint32_t r) { return ent(r, 0) != CMP_NOENT ? 0 : 1; };
+    auto isDirRow = [&](uint32_t r) { int s = left(r); return cmpIsDir(L[s]->e[ent(r, s)]); };
+    auto numOf = [&](int col, uint32_t r) {
+        uint64_t v = 0;
+        for (int s = 0; s < 2; s++) {
+            uint32_t e = ent(r, s);
+            if (e == CMP_NOENT) continue;
+            const Entry& x = L[s]->e[e];
+            v = std::max(v, col == COL_DATE ? x.mtime : col == COL_CTIME ? x.ctime : x.size);
+        }
+        return v;
+    };
+    auto extOf = [&](uint32_t r) -> const wchar_t* {
+        int s = left(r);
+        const Entry& x = L[s]->e[ent(r, s)];
+        return !cmpIsDir(x) && x.extOff ? L[s]->lowerName(x) + x.extOff : L"";
+    };
+    auto attrOf = [&](uint32_t r) { // l'unione degli attributi dei due lati, come la legge la colonna
+        uint32_t a = 0;
+        for (int s = 0; s < 2; s++) if (ent(r, s) != CMP_NOENT) a |= L[s]->e[ent(r, s)].attr & ~(uint32_t)FILE_ATTRIBUTE_DIRECTORY;
+        wchar_t b[8];
+        attrText(a, b);
+        return std::wstring(b);
+    };
+    auto linkOf = [&](uint32_t r) -> const wchar_t* { // la destinazione della voce di sinistra (di destra se manca)
+        int s = left(r);
+        const Listing* l = L[s];
+        for (size_t k = 0; k < l->lnk.size(); k++) if (l->lnk[k] == ent(r, s)) return l->lnkTo[k].path.empty() ? nullptr : l->lnkTo[k].path.c_str();
+        return nullptr;
+    };
     auto stRank = [](uint8_t s) { return s == CMP_DIFF || s == CMP_DIRDIFF ? 0 : s == CMP_ONLY ? 1 : s == CMP_OVER ? 2 : s == CMP_SAME ? 3 : 4; };
-    std::vector<uint32_t> present, missing, ord;
-    for (uint32_t r = 0; r < R; r++) (ent(r, lead) != CMP_NOENT ? present : missing).push_back(r);
-    if (c.sortCol == COL_STATE) {
-        ord.resize(R);
-        for (uint32_t r = 0; r < R; r++) ord[r] = r;
-        auto isDir = [&](uint32_t r) { return cmpIsDir(rows[r].a != CMP_NOENT ? L[0]->e[rows[r].a] : L[1]->e[rows[r].b]); };
-        std::sort(ord.begin(), ord.end(), [&](uint32_t x, uint32_t y) {
-            bool dx = isDir(x), dy = isDir(y);
-            if (dx != dy) return dx;
-            int rx = stRank(rows[x].stato), ry = stRank(rows[y].stato);
-            if (rx != ry) return c.desc ? rx > ry : rx < ry;
-            return c.desc ? x > y : x < y;
-        });
-    } else {
-        std::sort(present.begin(), present.end(), [&](uint32_t x, uint32_t y) { return fr.less(c.sortCol, ent(x, lead), ent(y, lead), c.desc); });
-        ord = present;
-        for (uint32_t r : missing) ord.push_back(r);
-    }
+    std::vector<uint32_t> ord(R);
+    for (uint32_t r = 0; r < R; r++) ord[r] = r;
+    std::sort(ord.begin(), ord.end(), [&](uint32_t x, uint32_t y) {
+        bool dx = isDirRow(x), dy = isDirRow(y);
+        if (dx != dy) return dx;
+        int cc = 0;
+        if (c.sortCol == COL_STATE) { int rx = stRank(rows[x].stato), ry = stRank(rows[y].stato); cc = rx < ry ? -1 : rx > ry ? 1 : 0; }
+        else if (c.sortCol == COL_TYPE) cc = wcscmp(extOf(x), extOf(y));
+        else if (c.sortCol == COL_ATTR) { std::wstring p = attrOf(x), q = attrOf(y); cc = p < q ? -1 : p > q ? 1 : 0; }
+        else if (c.sortCol == COL_LINK) { // le righe senza destinazione in fondo, in tutti e due i versi
+            const wchar_t *p = linkOf(x), *q = linkOf(y);
+            if (!p != !q) return p != nullptr;
+            cc = p && q ? _wcsicmp(p, q) : 0;
+        }
+        else if (c.sortCol != COL_NAME) { uint64_t p = numOf(c.sortCol, x), q = numOf(c.sortCol, y); cc = p < q ? -1 : p > q ? 1 : 0; }
+        if (!cc) cc = x < y ? -1 : (x > y ? 1 : 0);
+        return c.desc ? cc > 0 : cc < 0;
+    });
     std::wstring needle;
     if (c.text) { needle = c.text; CharLowerBuffW(&needle[0], (DWORD)needle.size()); }
     std::vector<uint32_t> pass;
     for (uint32_t r : ord) {
-        uint32_t e = ent(r, lead), o = ent(r, 1 - lead);
         if (c.text) {
-            bool in = (e != CMP_NOENT && wcsstr(own->lowerName(own->e[e]), needle.c_str())) ||
-                      (o != CMP_NOENT && wcsstr(L[1 - lead]->lowerName(L[1 - lead]->e[o]), needle.c_str()));
+            bool in = false;
+            for (int s = 0; s < 2; s++) if (ent(r, s) != CMP_NOENT && wcsstr(L[s]->lowerName(L[s]->e[ent(r, s)]), needle.c_str())) in = true;
             if (!in) continue;
         }
-        if (c.fltType && !(e != CMP_NOENT && cmpIsDir(own->e[e]))) continue;
+        if (c.fltType && !isDirRow(r)) continue;
         if (c.fltState && rows[r].stato != CMP_DIFF && rows[r].stato != CMP_ONLY) continue;
         pass.push_back(r);
     }
-    // gruppi: valore di ogni riga passata, in ordine di valore (rovesciato come tableGroupsBuild), "manca" in fondo
+    // gruppi: valore di ogni riga passata, in ordine di valore (rovesciato come tableGroupsBuild)
     Expect x;
     std::vector<TableValue> vals;
     std::vector<int> rowGroup(pass.size(), -1);
     if (c.groupCol >= 0) {
         for (size_t i = 0; i < pass.size(); i++) {
-            uint32_t r = pass[i], e = ent(r, lead);
+            uint32_t r = pass[i];
             TableValue v;
             if (c.groupCol == COL_STATE) v = TableValue{ rows[r].stato == CMP_BUSY ? (uint32_t)CMP_NONE : rows[r].stato, L"" };
-            else if (e == CMP_NOENT) v = TableValue{ CMP_MISS_KEY, L"" };
-            else { TableBucket b = fr.bucket(c.groupCol, e); v = TableValue{ b.key, b.text ? b.text : L"" }; }
+            else {
+                int s = left(r);
+                if (ent(r, 0) != CMP_NOENT && ent(r, 1) != CMP_NOENT) {
+                    if (c.groupCol == COL_DATE || c.groupCol == COL_CTIME) s = numOf(c.groupCol, r) > (c.groupCol == COL_DATE ? L[0]->e[ent(r, 0)].mtime : L[0]->e[ent(r, 0)].ctime) ? 1 : 0;
+                    else if (c.groupCol == COL_SIZE) s = fr[1].bucket(c.groupCol, ent(r, 1)).key > fr[0].bucket(c.groupCol, ent(r, 0)).key ? 1 : 0;
+                }
+                TableBucket b = fr[s].bucket(c.groupCol, ent(r, s));
+                v = TableValue{ b.key, b.text ? b.text : L"" };
+            }
             size_t g = 0;
             while (g < vals.size() && !tableValueSame(vals[g], v)) g++;
             if (g == vals.size()) vals.push_back(v);
@@ -457,12 +493,9 @@ static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, const std::
     std::vector<int> gorder;
     if (c.groupCol >= 0) {
         for (int g = 0; g < (int)vals.size(); g++) gorder.push_back(g);
-        bool rev = c.sortCol == c.groupCol && c.desc != fr.valueDesc(c.groupCol);
+        bool rev = c.sortCol == c.groupCol && c.desc != fr[0].valueDesc(c.groupCol);
         std::stable_sort(gorder.begin(), gorder.end(), [&](int p, int q) {
-            bool pm = cmpMissValue(vals[(size_t)p]), qm = cmpMissValue(vals[(size_t)q]);
-            if (pm != qm) return qm;                 // "manca" dopo tutti
-            if (pm) return false;
-            return rev ? fr.valueBefore(c.groupCol, vals[(size_t)q], vals[(size_t)p]) : fr.valueBefore(c.groupCol, vals[(size_t)p], vals[(size_t)q]);
+            return rev ? fr[0].valueBefore(c.groupCol, vals[(size_t)q], vals[(size_t)p]) : fr[0].valueBefore(c.groupCol, vals[(size_t)p], vals[(size_t)q]);
         });
     } else {
         gorder.push_back(-1);
@@ -519,7 +552,7 @@ static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, const std::
         }
     }
     char t[240];
-    snprintf(t, sizeof t, "vista allineata %s, comanda %c: %zu voci / %zu voci, %u posti, %zu e %zu gruppi", tag, lead ? 'B' : 'A',
+    snprintf(t, sizeof t, "vista allineata %s: %zu voci / %zu voci, %u posti, %zu e %zu gruppi", tag,
              sv[0].view.size(), sv[1].view.size(), pos, sv[0].groups.size(), sv[1].groups.size());
     check(same && engine, t);
     return same && engine;
@@ -532,13 +565,15 @@ static void viewCases() {
     auto lowerOf = [](std::wstring s) { CharLowerBuffW(&s[0], (DWORD)s.size()); return s; };
     for (int i = 0; i < 6000; i++) {
         uint64_t h = mix((uint64_t)i * 104729 + 7);
-        Fi f{ randName(h % 1500) + (((h >> 12) % 3) ? L"." + std::wstring(((h >> 14) & 1) ? L"txt" : L"cpp") : L""), (h >> 20) % 8 == 0, (h >> 24) % 5, kT0 + ((h >> 30) % 6) * kSec };
+        Fi f{ randName(h % 1500) + (((h >> 12) % 3) ? L"." + std::wstring(((h >> 14) & 1) ? L"txt" : L"cpp") : L""), (h >> 20) % 8 == 0, (h >> 24) % 5, kT0 + ((h >> 30) % 6) * kSec,((h >> 3) & 1 ? (uint32_t)FILE_ATTRIBUTE_HIDDEN : 0u) | ((h >> 5) & 1 ? (uint32_t)FILE_ATTRIBUTE_READONLY : 0u) };
         std::wstring k = lowerOf(f.name);
         if ((h >> 40) % 4 != 0 && !seenA.count(k)) { seenA[k] = true; va.push_back(f); }
         Fi g = f;
         g.name = ((h >> 44) & 1) ? lowerOf(f.name) : f.name;
         if ((h >> 46) % 7 == 0) g.dir = !g.dir;
         if ((h >> 50) % 4 == 0) g.size++;
+        g.mtime = kT0 + ((h >> 56) % 6) * kSec; // una data per lato: il valore della riga è la più recente delle due
+        g.attr = ((h >> 7) & 1 ? (uint32_t)FILE_ATTRIBUTE_SYSTEM : 0u) | ((h >> 9) & 1 ? (uint32_t)FILE_ATTRIBUTE_HIDDEN : 0u); // attributi diversi per lato: l'unione
         k = lowerOf(g.name);
         if ((h >> 52) % 3 != 0 && !seenB.count(k)) { seenB[k] = true; vb.push_back(g); }
     }
@@ -549,13 +584,33 @@ static void viewCases() {
     a->cmp = sa; // lo stato per voce: FileRows::less per Stato (l'ordine delle voci) lo legge da qui
     b->cmp = sb;
     Listing* L[2] = { a, b };
-    const std::vector<uint32_t>* rowOf = ro.rowOf;
+    // Destinazioni: un quarto delle voci di ogni lato è un collegamento, alcune con la stessa destinazione dell'altro lato
+    for (int s = 0; s < 2; s++)
+        for (uint32_t k = 0; k < L[s]->e.size(); k++) {
+            uint64_t h = mix((uint64_t)k * 31 + (uint64_t)s * 7 + 11);
+            if (h % 4) continue;
+            wchar_t to[32];
+            swprintf(to, 32, L"%c:\\d%02u", (h >> 8) & 1 ? L'C' : L'e', (unsigned)((h >> 12) % 12));
+            L[s]->lnk.push_back(k);
+            L[s]->lnkTo.push_back(LinkTarget{ to, true, true });
+        }
     // le configurazioni: ordini (Nome, Dimensione, Tipo, Stato, in tutti e due i versi), filtri, gruppi
     const std::vector<ViewCfg> cfgs = {
         { "Nome crescente", COL_NAME, false, -1, nullptr, false, false, false },
         { "Nome decrescente", COL_NAME, true, -1, nullptr, false, false, false },
         { "Dimensione crescente", COL_SIZE, false, -1, nullptr, false, false, false },
         { "Dimensione decrescente", COL_SIZE, true, -1, nullptr, false, false, false },
+        { "Data modifica crescente", COL_DATE, false, -1, nullptr, false, false, false },
+        { "Data modifica decrescente", COL_DATE, true, -1, nullptr, false, false, false },
+        { "Data creazione crescente", COL_CTIME, false, -1, nullptr, false, false, false },
+        { "Data creazione decrescente", COL_CTIME, true, -1, nullptr, false, false, false },
+        { "Attributi crescente", COL_ATTR, false, -1, nullptr, false, false, false },
+        { "Attributi decrescente", COL_ATTR, true, -1, nullptr, false, false, false },
+        { "Destinazione crescente", COL_LINK, false, -1, nullptr, false, false, false },
+        { "Destinazione decrescente", COL_LINK, true, -1, nullptr, false, false, false },
+        { "gruppi per Dimensione", COL_SIZE, false, COL_SIZE, nullptr, false, false, false },
+        { "gruppi per Data modifica, ordine per Data decrescente", COL_DATE, true, COL_DATE, nullptr, false, false, false },
+        { "gruppi per Data creazione con filtro per testo", COL_NAME, false, COL_CTIME, L"a", false, false, false },
         { "Stato crescente", COL_STATE, false, -1, nullptr, false, false, false },
         { "Stato decrescente", COL_STATE, true, -1, nullptr, false, false, false },
         { "filtro per testo \"a\"", COL_NAME, false, -1, L"a", false, false, false },
@@ -572,9 +627,8 @@ static void viewCases() {
         { "gruppi per Tipo con filtro per testo", COL_TYPE, false, COL_TYPE, L"1", false, false, false },
     };
     int fails = 0;
-    for (int lead = 0; lead < 2; lead++)
-        for (const ViewCfg& c : cfgs)
-            if (!viewCase(L, ro.rows, rowOf, ro.dirs, lead, c, c.name)) fails++;
+    for (const ViewCfg& c : cfgs)
+        if (!viewCase(L, ro.rows, ro.dirs, c, c.name)) fails++;
     // senza righe vuote da nessuna parte: la mappa non serve, la geometria è quella di sempre
     std::vector<Fi> same = { { L"a.txt", false, 1, kT0 }, { L"b.txt", false, 2, kT0 }, { L"c", true, 0, kT0 } };
     Listing *a2, *b2;
@@ -585,24 +639,23 @@ static void viewCases() {
     b2->cmp = s2b;
     Listing* L2[2] = { a2, b2 };
     ViewCfg plain = { "nessuna riga vuota", COL_NAME, false, -1, nullptr, false, false, false };
-    viewCase(L2, r2.rows, r2.rowOf, r2.dirs, 0, plain, "senza righe vuote");
+    viewCase(L2, r2.rows, r2.dirs, plain, "senza righe vuote");
     TableState st2;
-    sortListing(a2, st2.order, COL_NAME, false);
-    CmpRows src2(r2.rows, 0, a2, b2, 0);
+    CmpRows src2(r2.rows, a2, b2, 0);
     CmpSideView sv2[2];
     uint32_t sl2[2];
-    cmpSidesBuild(src2, st2, r2.rowOf[0], r2.dirs, sv2, sl2, nullptr);
+    cmpSidesBuild(src2, st2, r2.dirs, sv2, sl2, nullptr);
     check(sl2[0] == 0 && sl2[1] == 0 && sv2[0].slot.empty() && sv2[1].slot.empty() && sv2[0].view.size() == 3,
           "due cartelle uguali: nessuna mappa dei posti");
     // due cartelle vuote, e una vuota con una piena
     run({}, {}, true, a2, b2, s2a, s2b, &r2);
     Listing* L3[2] = { a2, b2 };
-    check(viewCase(L3, r2.rows, r2.rowOf, r2.dirs, 0, plain, "due liste vuote"), "due liste vuote: nessuna riga");
+    check(viewCase(L3, r2.rows, r2.dirs, plain, "due liste vuote"), "due liste vuote: nessuna riga");
     run({}, same, true, a2, b2, s2a, s2b, &r2);
     a2->cmp = s2a;
     b2->cmp = s2b;
     Listing* L4[2] = { a2, b2 };
-    check(viewCase(L4, r2.rows, r2.rowOf, r2.dirs, 0, plain, "A vuota, B piena") && viewCase(L4, r2.rows, r2.rowOf, r2.dirs, 1, plain, "B comanda"),
+    check(viewCase(L4, r2.rows, r2.dirs, plain, "A vuota, B piena"),
           "una cartella vuota e una piena: tutte righe vuote da una parte");
     printf("   %d configurazioni fallite\n", fails);
 }
@@ -693,12 +746,78 @@ static void gruppiStato() {
     check(ok, "gruppi per Stato: il gruppo di ogni stato segue cmpRank (anche «con differenze» e «in calcolo»)");
 }
 
+// (prompt 163) Il costo dell'ordine unico: cmpSidesBuild (ordine delle righe, filtro, gruppi e le due viste) con 100.000
+// voci per lato, per ogni colonna. Il migliore di 3. Le voci hanno nomi con tre estensioni, dimensioni e date a caso,
+// e un quinto da un lato solo
+static void ordineMisura() {
+    printf("\n== ordine unico delle righe, 100.000 voci per lato ==\n");
+    std::vector<Fi> va, vb;
+    for (int i = 0; i < 100000; i++) {
+        uint64_t h = mix((uint64_t)i * 7919 + 3);
+        wchar_t nm[40];
+        swprintf(nm, 40, L"f%06d.%s", i, (h & 3) == 0 ? L"txt" : (h & 3) == 1 ? L"cpp" : (h & 3) == 2 ? L"md" : L"h");
+        const bool dir = (h >> 8) % 20 == 0;
+        Fi f{ nm, dir, (h >> 12) % 1000000, kT0 + ((h >> 40) % 100000) * kSec };
+        if ((h >> 20) % 5 != 0) va.push_back(f);
+        f.size = (h >> 24) % 1000000;
+        f.mtime = kT0 + ((h >> 44) % 100000) * kSec;
+        if ((h >> 28) % 5 != 0) vb.push_back(f);
+    }
+    Listing *a, *b;
+    std::vector<uint8_t> sa, sb;
+    RowsOut ro;
+    run(va, vb, true, a, b, sa, sb, &ro);
+    a->cmp = sa;
+    b->cmp = sb;
+    const struct { int col; bool desc; const char* name; } cs[] = {
+        { COL_NAME, false, "Nome" }, { COL_NAME, true, "Nome decrescente" }, { COL_DATE, true, "Data modifica" },
+        { COL_SIZE, true, "Dimensione" }, { COL_TYPE, false, "Tipo" }, { COL_ATTR, false, "Attributi" }, { COL_STATE, false, "Stato" } };
+    for (const auto& c : cs) {
+        TableState st;
+        st.sortCol = c.col;
+        st.sortDesc = c.desc;
+        double best = 1e9;
+        bool ok = true;
+        for (int r = 0; r < 3; r++) {
+            CmpRows src(ro.rows, a, b, 1u << COL_TYPE | 1u << COL_DATE | 1u << COL_SIZE);
+            CmpSideView sv[2];
+            uint32_t slots[2];
+            double t0 = nowMs();
+            ok &= cmpSidesBuild(src, st, ro.dirs, sv, slots, nullptr);
+            best = std::min(best, nowMs() - t0);
+        }
+        printf("   %zu righe, ordine per %s: %.1f ms\n", ro.rows.size(), c.name, best);
+        check(ok, c.name);
+    }
+    // Il menu del filtro di una colonna (cmpMenuFilter): il filtro sulle righe e il conteggio dei valori
+    const struct { int col; const char* name; } mc[] = { { COL_DATE, "Data modifica" }, { COL_SIZE, "Dimensione" }, { COL_TYPE, "Tipo" }, { COL_ATTR, "Attributi" }, { COL_STATE, "Stato" } };
+    for (const auto& c : mc) {
+        double best = 1e9;
+        size_t nv = 0;
+        for (int r = 0; r < 3; r++) {
+            double t0 = nowMs();
+            CmpRows src(ro.rows, a, b, 1u << c.col);
+            TableState rs;
+            for (uint32_t i = 0; i < (uint32_t)ro.rows.size(); i++) rs.order.push_back(i);
+            std::vector<uint32_t> vis;
+            tableFilterInto(src, rs, vis, c.col);
+            std::vector<TableCount> vals;
+            tableValues(src, c.col, vis, rs.colFilter, vals);
+            nv = vals.size();
+            best = std::min(best, nowMs() - t0);
+        }
+        printf("   menu del filtro per %s: %.1f ms (%zu valori)\n", c.name, best, nv);
+    }
+}
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
     initPunctRank();
+    winStateNew(); // lo stato di una finestra senza la finestra (come prove\tabella-misura.cpp): le colonne di data e Dimensione lo leggono
+    A.dirSizes = false; // niente totali delle cartelle: la cache di dirsize.cpp non c'è, e le cartelle hanno la fascia «senza totale»
     for (bool ordered : { true, false }) { cases(ordered); casuali(ordered); }
     gruppoGrande();
     gruppiDiUna();
@@ -707,6 +826,7 @@ int main() {
     ordineVerifica();
 #endif
     viewCases();
+    ordineMisura();
     gruppiStato();
     contenuto();
     printf("\n%s\n", g_fail ? "ESITO: FALLITA" : "ESITO: tutto torna");

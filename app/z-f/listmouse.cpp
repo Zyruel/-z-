@@ -434,7 +434,7 @@ template <class Fn> void FileRows::fitTexts(int b, const std::vector<uint32_t>& 
         for (uint32_t ei : view) {
             uint32_t a = l->e[ei].attr;
             int key = 0;
-            for (int i = 0; i < 6; i++) if (a & kAttrBits[i]) key |= 1 << i;
+            for (int i = 0; i < kAttrN; i++) if (a & kAttrBits[i]) key |= 1 << i;
             if (!seen[key]) { seen[key] = true; fn(buf, attrText(a, buf), false); }
         }
     } else if (b == COL_TYPE) {

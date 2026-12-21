@@ -329,25 +329,25 @@ def uguali(f1, f2):
         return a.read() == b.read()
 
 
-def ordini_diversi(p):
-    """Il sinistro per Dimensione (dal più grande), il destro per Nome, il destro attivo e che comanda"""
+def ordina_dimensione(p):
+    """Le righe per Dimensione (dalla più grande): l'ordine è della coppia, uno per i due lati (prompt 163). Si clicca
+    sull'intestazione del sinistro, poi il destro torna il riquadro attivo"""
     fp(p.pid, "tasto", "0x75")          # F6: il riquadro sinistro
     time.sleep(0.6)
-    fp(p.pid, "clic", 495, 85)          # Dimensione: il sinistro per dimensione (non sull'imbuto, a sinistra dell'etichetta)
+    fp(p.pid, "clic", 495, 85)          # Dimensione (non sull'imbuto, a sinistra dell'etichetta): ordina tutti e due
     time.sleep(0.6)
-    fp(p.pid, "tasto", "0x75")          # F6: di nuovo il destro (per Nome), che comanda
+    fp(p.pid, "tasto", "0x75")          # F6: di nuovo il destro
     time.sleep(0.8)
 
 
 def prova_primo_clic(p, args):
-    """Ordini diversi nei due riquadri (sinistro per Dimensione, destro per Nome): il primo clic sul riquadro non attivo lo
-    attiva e basta, qualunque cosa ci sia sotto (una voce, un'intestazione). Il riferimento è l'attivazione con F6 e il
-    mouse fermo nello stesso punto (hover uguale): dopo il clic la finestra deve essere identica, byte per byte (la voce non
-    selezionata, l'ordine non cambiato). Senza la correzione il clic sulla voce seleziona un'altra riga e quello
-    sull'intestazione riordina il sinistro"""
+    """Le righe per Dimensione (un ordine solo per i due lati): il primo clic sul riquadro non attivo lo attiva e basta,
+    qualunque cosa ci sia sotto (una voce, un'intestazione). Il riferimento è l'attivazione con F6 e il mouse fermo nello
+    stesso punto (hover uguale): dopo il clic la finestra deve essere identica, byte per byte (la voce non selezionata,
+    l'ordine non cambiato). Senza la regola il clic sulla voce seleziona la riga e quello sull'intestazione riordina"""
     base = A["cartelle"]()
     w = apri(p, base)
-    ordini_diversi(p)
+    ordina_dimensione(p)
     ok = True
     for nome, (x, y) in (("voce", (330, 189)), ("intestazione", (370, 85)), ("voce-2", (330, 241))):
         fp(p.pid, "tasto", "0x75")      # F6: il sinistro, com'è dopo un'attivazione che non tocca altro
@@ -367,14 +367,13 @@ def prova_primo_clic(p, args):
 
 
 def prova_doppio_clic(p, args):
-    """Stessa preparazione di primo-clic (ordini diversi): il doppio clic su una cartella del riquadro non attivo la apre
-    in quel riquadro (la voce è quella del primo clic anche se l'attivazione ha riordinato le righe). La verifica è
-    schede.txt dopo la chiusura: la scheda del riquadro sinistro deve essere cartella-a. Con «stesso-ordine» i due riquadri
-    restano per Nome (la riga non si sposta)"""
+    """Stessa preparazione di primo-clic (righe per Dimensione): il doppio clic su una cartella del riquadro non attivo la apre
+    in quel riquadro (la voce è quella del primo clic). La verifica è schede.txt dopo la chiusura: la scheda del riquadro
+    sinistro deve essere cartella-a. Con «stesso-ordine» i due riquadri restano per Nome"""
     base = A["cartelle"]()
     w = apri(p, base)
     if "stesso-ordine" not in args:
-        ordini_diversi(p)
+        ordina_dimensione(p)
     foto(p, "doppio-clic-1-prima")
     fp(p.pid, "doppio", 330, 267)       # «cartella-a» nel riquadro sinistro non attivo (una cartella: un file si aprirebbe nella sua app)
     time.sleep(1.2)

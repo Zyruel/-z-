@@ -525,7 +525,7 @@ static void dayTimerUpdate() {
 // Applica i filtri all'ordine corrente (la tabella del motore, sulle voci di A.cur)
 static void applyFilter() {
     // Col confronto acceso la vista è fatta dalle righe unite dei due riquadri (compare.cpp), ordinate,
-    // filtrate e raggruppate come vuole il riquadro attivo; senza, o se le righe non valgono (una lista
+    // filtrate e raggruppate come vuole la coppia (lo stato del riquadro dove si agisce); senza, o se le righe non valgono (una lista
     // appena riletta), è quella di sempre, senza la mappa dei posti
     if (!cmpViewBuild()) {
         A.slot.clear();

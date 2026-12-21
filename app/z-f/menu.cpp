@@ -324,7 +324,7 @@ static void menuOpenGroup(float x, float y) {
 static void menuOpenFilter(int c, float x) {
     double t0 = nowMs();
     if (!A.cur || !colFilterable(c)) return;
-    if (cmpMenuFilter(c, x, t0)) return; // col confronto lo Stato si conta sulle righe
+    if (cmpMenuFilter(c, x, t0)) return; // col confronto i valori si contano sulle righe unite
     FileRows rows(A.cur, A.colFilter.cols(c) | 1u << c);
     tableMenuFilter(kCols, A, A, rows, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0);
 }

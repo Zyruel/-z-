@@ -2277,7 +2277,7 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   (`CmpSide`: `e`, `keys`, `lower`, ordine per nome) e `workStart` le consegna a `cmpRun`. Salta se
   un riquadro sta ancora leggendo, o è su Questo PC.
 - **Il calcolo:** `cmpMerge` percorre in un passaggio le due liste ordinate per nome (se l'ordine
-  del riquadro è un altro, `cmpOrder` ordina sul thread); i nomi con la stessa chiave si abbinano
+  del riquadro è un altro, dopo un clic su una colonna, `cmpOrder` ordina sul thread); i nomi con la stessa chiave si abbinano
   per nome minuscolo, così un ordine incoerente tra «Ê» e «é» non fa errori. Una cartella presente
   da tutte e due le parti è *in calcolo* (`cmpStateOf`, `compare.cpp`) finché il secondo thread non
   ha visitato dentro, poi *uguale* o *con differenze*; un file è *diverso* se la dimensione cambia o
@@ -2338,8 +2338,8 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   `Listing` per `id` (se il riquadro ha cambiato cartella nel frattempo l'esito non vale), sposta
   gli stati in `Listing::cmp`, le righe unite in `A.pair.cmpRows` e rifà la vista dei due riquadri
   (`cmpViewApply`). `onCmpDeep` (i lotti del secondo thread) rifà la vista solo se
-  `cmpViewUsesState()`: l'ordinamento, il gruppo o un filtro per colonna del riquadro che comanda
-  sono sullo Stato; altrimenti solo `A.dirty`.
+  `cmpViewUsesState()`: l'ordinamento, il gruppo o un filtro per colonna della coppia sono sullo
+  Stato; altrimenti solo `A.dirty`.
 - **La colonna:** `COL_STATE` (`columns.cpp`) è la colonna logica di ordine, filtro e gruppi dello
   stato: i lati non la mostrano (`colWanted` la nega ai riquadri, anche con `cmpHere()`), il glifo
   sta nella colonna di mezzo (sotto) e nel menu delle colonne di un lato non c'è la voce. Spegnere
@@ -2380,23 +2380,23 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     `tableLineStep` e `tablePageStep` contano voci vere, quindi frecce e Pag↑/↓ saltano le righe
     vuote da sole.
   - L'unione vera è una tabella `CmpRow {a, b, stato}` (12 byte per nome, in ordine di nome) che il
-    thread consegna con gli stati (`CmpRes`). Il riquadro attivo ordina, filtra e raggruppa le righe
-    unite sulla sua `FileRows` (una voce mancante: in fondo, per nome; i filtri e i gruppi per Stato
-    sullo stato della riga) e da quell'ordine ricava la vista e i posti dei due riquadri. Cambiando
-    il riquadro attivo si rifà. Lo scorrimento è uno, quello di chi comanda (sotto).
+    thread consegna con gli stati (`CmpRes`). Ordine, filtri e gruppi sono della coppia (DESIGN §7,
+    «Righe allineate»): ogni riga ha un valore per colonna preso dalle voci dei due lati
+    (`CmpRows`), e da lì si ricavano la vista e i posti dei due riquadri. Cambiare il riquadro
+    attivo non rifà niente. Lo scorrimento è uno, quello del riquadro attivo (sotto).
   - **Com'è fatta.** `cmpMerge` dà anche le righe (`CmpRes::rows`, `CmpRow {a, b, stato}`, e per
-    voce la sua riga, `rowOf[2]`, con `dirs` le righe che sono cartelle): `A.pair.cmpRows`,
-    `cmpRowOf`, `cmpId` (il `Listing::id` di ogni lato: se le righe non sono delle liste di adesso
+    la misura delle due liste, `len[2]`, e `dirs`, le righe che sono cartelle): `A.pair.cmpRows`,
+    `cmpLen`, `cmpId` (il `Listing::id` di ogni lato: se le righe non sono delle liste di adesso
     non valgono e `applyFilter` torna alla vista normale, senza mappa, finché non arriva il nuovo
     esito).
   - **La rilettura.** Una lista riletta (`listReload`) non fa cadere le righe: `cmpCarry` porta lo
     stato delle voci per nome e `cmpCarryRows` le righe (ogni voce passa alla sua posizione nuova,
     una voce sparita lascia la riga all'altro lato, una voce nuova ha una riga «solo qui» in fondo;
-    `cmpRowIndexE` rifà `rowOf` e `dirs`, `cmpGenNew` toglie valore al lavoro in volo), così i due
+    `cmpRowDirs` rifà `dirs`, `cmpGenNew` toglie valore al lavoro in volo), così i due
     riquadri restano allineati fino all'esito. Se tra le due letture sono cambiate più voci della
     finestra di ricerca (32) da entrambe le parti, l'abbinamento non regge e le righe cadono come
     prima: vista normale fino all'esito.
-  - **La rilettura del riquadro che non comanda.** La vista nuova la applica `cmpSideApply` prima
+  - **La rilettura dell'altro riquadro.** La vista nuova la applica `cmpSideApply` prima
     che `remapByName` rifaccia la sua selezione (`selFlags` ha ancora la misura della lista di
     prima): lì non tocca selezione e cursore, li sistema `listReload`.
   - **La rilettura, misurata** (19/12/2026, build di prova, 100.000 voci per lato,
@@ -2404,19 +2404,34 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     registro solo oltre `LOG_MSG`), nessun fotogramma senza righe in 4 riletture (`cmpFrameCheck`,
     nel registro della build di prova).
   - **La sorgente e le viste.** `CmpRows` è la sorgente di righe per `tableFilterInto` e
-    `tableGroupsBuild` del motore (testo sul nome di una delle due voci; colonna sul valore del
-    riquadro che comanda; `COL_STATE` sullo stato della riga; il gruppo senza voce ha la chiave
-    `CMP_MISS_KEY`, o `CMP_MISS_FLAG` per gli Attributi; "Manca nel riquadro attivo", in fondo).
-  - **`cmpSidesBuild`** (pura, la chiama anche la prova) ricava dall'ordine delle voci di chi
-    comanda (`A.order`, senza riordinare: è O(righe)) l'ordine delle righe, filtra, raggruppa e dà a
-    ogni lato `view`, `slot` e i gruppi con `slot0`/`slots`; un lato senza righe vuote non ha la
-    mappa. Per Stato l'ordine è un conteggio per stato (cartelle prima, poi differenze, solo qui,
-    uguali).
-  - **Chi comanda e quando si rifà.** Chi comanda (`A.pair.lead`) è il riquadro attivo se è uno dei
-    due, altrimenti l'ultimo dei due che lo era; l'altro riquadro riceve la vista con `cmpSideApply`
-    dentro un `PaneOn`, tenendo cursore e selezione sulle stesse voci. Si rifà a ogni esito,
-    rilettura, cambio del riquadro attivo (`paneActivate` → `cmpLeadChanged`) e cambio di ordine,
-    filtro o gruppi (`applyFilter` → `cmpViewBuild`). Senza confronto, in Elenco/Icone o in un
+    `tableGroupsBuild` del motore, con una `FileRows` per lato. Il valore di una riga in una
+    colonna è uno solo (`bucket`): `COL_STATE` lo stato della riga; la voce che c'è, se c'è da un
+    lato solo; da tutti e due le date (`pick`) la più recente, Dimensione la chiave di fascia più
+    alta, Attributi l'unione dei bit (`AK_NONE` non conta), Tipo e Destinazione la voce di sinistra.
+  - **Testo e gruppi.** Il testo passa se combacia il nome di uno dei due lati. Non c'è un gruppo
+    «manca»: un gruppo è uno per riga, con il titolo su tutti e due i lati.
+  - **`cmpRowsSort` e `cmpSidesBuild`** (pure, le chiama anche la prova). `cmpRowsSort` ordina le
+    righe unite, che sono già per nome con le cartelle prima: Nome è quell'ordine (o il suo rovescio
+    dentro cartelle e file); le altre colonne ordinano ognuna le sue due fasce con una chiave per
+    riga (numero: la data più recente, la dimensione più grande, il rango dell'insieme di attributi;
+    testo: l'estensione o la destinazione, con le righe senza destinazione in fondo) e a parità il
+    nome.
+  - **Che cosa non usa l'ordine.** `cmpRowsSort` non usa l'ordine delle voci dei riquadri
+    (`PaneState::order`), che non vale per l'altro lato. Per Stato l'ordine è un conteggio per
+    stato (cartelle prima, poi differenze, solo qui, uguali).
+  - **`cmpSidesBuild`.** Ordina, filtra, raggruppa e dà a ogni lato `view`, `slot` e i gruppi con
+    `slot0`/`slots`; un lato senza righe vuote non ha la mappa.
+  - **Dove sta lo stato della coppia.** Ordine, filtro per testo, filtri di colonna, gruppi e gruppi
+    chiusi stanno in tutti e due i `PaneState`, uguali: il riquadro dove si agisce (`applyFilter` →
+    `cmpViewBuild`) li dà all'altro con `cmpMirror`, che se cambia l'ordine rifà anche
+    `PaneState::order` dell'altra lista (un ordinamento di voci, senza vista: il thread del
+    confronto e chi esce dal confronto lo leggono).
+  - **Quando si rifà.** `cmpViewBuild` rifà le due viste, l'altro riquadro la riceve con
+    `cmpSideApply` dentro un `PaneOn`, tenendo cursore e selezione sulle stesse voci. Si rifà a
+    ogni esito, rilettura e cambio di ordine, filtro o gruppi.
+  - **Il riquadro che guida lo scorrimento.** Il cambio del riquadro attivo (`paneActivate` →
+    `cmpLeadChanged`) sposta solo lo scorrimento (`A.pair.lead`: il riquadro attivo se è uno dei
+    due, altrimenti l'ultimo dei due che lo era). Senza confronto, in Elenco/Icone o in un
     `PaneScope` non cambia niente.
   - **Vista fissa.** Le due liste stanno in Dettagli finché `cmpHere()` è vero; `viewZoom` dà solo
     un avviso, `viewApply` e `onListing` usano Dettagli con `cmpHere()`, `viewRemember` salva la
@@ -2493,27 +2508,33 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     cambia; Maiusc+clic estende dall'ultima voce.
   - **Il doppio clic dopo un'attivazione.** `g_actClick` (`input.cpp`) tiene lista e voce che
     c'erano sotto il mouse prima dell'attivazione: `WM_LBUTTONDBLCLK`, entro il tempo del doppio
-    clic, apre quella voce e non la riga che l'attivazione ha messo sotto il mouse, e la seleziona
-    come un clic.
-  - **Ciò che il riquadro che segue mostra.** `cmpHeadState()` (`compare.cpp`) dà lo stato di chi
-    comanda (`cmpScrollLead()`) o, altrimenti, di App: l'intestazione (`tableHeadDraw`), il nome dei
-    gruppi (`drawGroupHeads`, il tooltip) usano quello. Il menu del filtro di Stato è
+    clic, apre quella voce e non la riga che nel frattempo (una rilettura) sta sotto il mouse, e
+    la seleziona come un clic.
+  - **Segni e menu del filtro.** Lo stato della coppia sta uguale in tutti e due i riquadri
+    (`cmpMirror`), quindi l'intestazione (`tableHeadDraw`), il nome dei gruppi (`drawGroupHeads`) e
+    il tooltip leggono semplicemente lo stato di App. Il menu del filtro di ogni colonna è
     `cmpMenuFilter`: conta le righe unite (`CmpRows` con un `TableState` che ha `order` = tutte le
-    righe), le altre colonne le voci. *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000
-    voci, 110.000 righe unite, 175%): F12 «menu del filtro di una colonna» 0,66 ms per Stato (prova
-    `misura-filtro-stato`).
+    righe), con il valore della riga.
+  - *Misurato* (menu del filtro, 21/12/2026, `prove\confronto-stato-prova.cpp`, due cartelle di
+    100.000 voci, 95.965 righe unite): 0,4 ms per Stato, 1,4 per Attributi, 1,6 per Dimensione, 2,2
+    per Data modifica, 2,8 per Tipo (senza i totali delle cartelle, che il menu legge da `dirsize.cpp`).
   - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%,
     rotellina in tutti e due i riquadri, Pag↓ e Fine con F12 aperto): «frame: preparazione» 0,25 ms
     (peggiore 1,67), mediana del frame 0,28 ms e 99% 0,56 ms, «vista allineata» 1,81 ms; nessuna
     riga lenta nel registro. Prova: `prove\confronto-prova.py vuote|gesti|gruppi|scorri` (le foto
     sono da guardare).
-  - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%):
-    F12 «vista allineata» 1,75 ms per un cambio di ordine (Nome o Dimensione), 2,48 ms per il cambio
-    del riquadro attivo e 0,94 ms per un filtro; si somma al riordino delle voci del riquadro
-    (`ordinamento`, 10–17 ms), tutto sul thread UI e sotto `LOG_MSG`: nessuna riga nel registro
-    (`hitchLog` «vista allineata lenta» se un giorno supera la soglia). Prove:
-    `prove\confronto-stato-prova.cpp` (righe, mappa e viste contro il calcolo diretto: 18
-    configurazioni × 2 lati) e `prove\confronto-prova.py allineate|schede|misura-vista`.
+  - *Misurato* (21/12/2026, `prove\confronto-stato-prova.cpp`, MSVC, 100.000 voci per lato con un
+    quinto da un lato solo, 95.965 righe unite, il migliore di 3): `cmpSidesBuild` intero (ordine
+    delle righe, filtro, gruppi e le due viste) 1,3 ms per Nome, 9,7 per Data modifica, 12,5 per
+    Dimensione, 11,2 per Tipo, 5,2 per Attributi e 3,2 per Stato. Il cambio del riquadro attivo non
+    rifà la vista e non costa niente. Tutto sul thread UI e sotto `LOG_MSG` (`hitchLog` «vista
+    allineata lenta» se un giorno supera la soglia).
+  - *Riordino delle voci:* un cambio di ordine fa anche i due `sortListing` (uno per riquadro:
+    `cmpMirror` rifà quello dell'altro), 10–17 ms ognuno (`ordinamento`), non rimisurati nell'app.
+  - *Prove:* `prove\confronto-stato-prova.cpp` (righe, mappa e viste contro il calcolo diretto:
+    24 configurazioni, con Data, Dimensione e gruppi per fascia e per data sul valore unito) e
+    `prove\confronto-ordine-prova.py` (a messaggi: cambiare il riquadro attivo non sposta nessuna
+    riga, il filtro vale per la coppia).
   - Le strade non prese (sentinella in `view`, righe finte in `Listing::e`, sorgente di righe unite
     senza mappa) sono in `idee.md`.
 

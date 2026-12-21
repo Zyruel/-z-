@@ -38,13 +38,15 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   raggruppa e si filtra dall'imbuto («Diversi» è il filtro solo-differenze), si calcola su
   un thread e si rifà a ogni rilettura di una delle due cartelle. Con 100.000 voci per lato il calcolo
   costa circa 2 ms sul thread, più circa 2,5 ms per copiare le due liste.
-- **Il confronto ha una vista sola, allineata, e comanda il lato attivo:** nella finestra del confronto i
-  due lati stanno in Dettagli (il cambio di vista e lo zoom dicono perché non
-  fanno niente). Ordine, filtro e gruppi sono quelli del
-  lato attivo, e l'altro ne segue le righe (la voce che manca da una parte va in fondo; il filtro
-  per testo cerca il nome da entrambi i lati; si può raggruppare e filtrare per Stato e per Tipo).
-  Cambiando lato attivo le righe si riordinano. Con 100.000 voci per lato ricostruire la vista
-  costa da 1 a 2,5 ms.
+- **Il confronto ha una vista sola, allineata, con un ordine solo per le due cartelle:** nella finestra del
+  confronto i due lati stanno in Dettagli (il cambio di vista e lo zoom dicono perché non fanno niente).
+  Ordine, filtri e gruppi sono della coppia: cambiare il riquadro attivo non sposta nessuna riga, e la
+  colonna cliccata (di qualunque lato) ordina tutti e due. Ogni riga ha un valore solo per colonna: per
+  Data modifica e Data creazione conta la più recente dei due lati, per Dimensione la più grande, per
+  Attributi l'unione; per Nome l'ordine dei nomi. Un filtro (per testo, per colonna, per Stato) passa
+  o no per la riga intera, e una riga che non passa sparisce da tutti e due i lati; un gruppo è uno
+  solo, con il titolo sui due lati alla stessa altezza; freccia dell'ordine e imbuto sono su tutti e due
+  i lati. Con 100.000 voci per lato ricostruire la vista costa da 1 a 12 ms, secondo la colonna.
 - **Le righe vuote «manca» e lo scorrimento comune:** dove una voce c'è da una parte sola, dall'altra
   c'è una riga vuota (senza tinta). I due lati
   scorrono insieme, con la rotellina (anche sul riquadro non attivo), la barra di scorrimento, la
@@ -103,12 +105,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   subito («caricamento…») e, quando la rete rinuncia, lo dice con un avviso. Vale anche per un percorso
   che non esiste: l'avviso resta dopo il ripiego sulla cartella utente, che prima lo toglieva. Chi apre
   [z]f da un altro [z]f con un percorso di rete non aspetta più.
-- **Il confronto: il riquadro che segue mostra quello che segue:** con le righe allineate, l'intestazione
-  del riquadro che non comanda ha i segni di ordine e filtro di chi comanda (prima «Dimensione ↓» mentre le
-  righe erano per Nome), e un gruppo per Stato ha il nome anche lì («Solo qui · 2», non «· 2»). Il menu del
-  filtro di Stato conta le righe e non le voci (con una riga «manca» «Solo qui» era 1 e non 3), e passando a
-  un altro riquadro il cursore, a parità di distanza, resta nel gruppo del posto invece di saltare oltre
-  l'intestazione; Maiusc+freccia parte dal cursore nuovo.
+- **Il confronto: i due riquadri mostrano le stesse cose:** l'intestazione di tutti e due ha i segni di
+  ordine e filtro, e un gruppo per Stato ha il nome anche nell'altro lato («Solo qui · 2», non «· 2»). Il
+  menu del filtro di ogni colonna conta le righe e non le voci (con un lato solo «Solo qui» era 1 e non 3),
+  e passando a un altro riquadro il cursore, a parità di distanza, resta nel gruppo del posto invece di
+  saltare oltre l'intestazione; Maiusc+freccia parte dal cursore nuovo.
 - **Il confronto: una rilettura non fa più lampeggiare le due liste:** quando una delle due cartelle si
   rilegge (un file cambia), le righe allineate restano finché non arriva il confronto nuovo; prima, con
   cartelle da 100.000 voci, per un fotogramma un riquadro tornava alla vista normale e l'altro restava

@@ -227,8 +227,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   stanno alla stessa altezza nei due lati.
   - *Scorrimento comune:* la rotellina, la barra di scorrimento, il trascinamento di un rettangolo o
     di un file al bordo e la tastiera scorrono i due riquadri insieme, anche con la rotellina sul
-    riquadro che non è attivo; il riquadro che comanda decide il punto, l'altro lo segue senza un
-    movimento suo.
+    riquadro che non è attivo; il riquadro attivo (o l'ultimo dei due che lo è stato) decide il
+    punto, l'altro lo segue senza un movimento suo.
   - *Cursore:* sta solo sulle voci vere e salta le righe vuote (frecce, Home/Fine, Pag↑/↓). Un clic
     su una riga vuota non fa niente, nemmeno toglie la selezione, e il tasto destro apre il menu
     dello spazio vuoto senza cambiare la selezione; il rettangolo di selezione e il trascinamento
@@ -239,16 +239,27 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     cursore; col clic l'ancora non si sposta (il clic sinistro su un riquadro non attivo fa solo da
     attivazione; col destro la fissa la selezione della voce), e Maiusc+clic estende dall'ultima
     voce cliccata.
-  - *Ordine, gruppi e filtri:* comanda il lato attivo; le righe che lì mancano vanno in fondo, per
-    nome, o nel gruppo in fondo. Cambiando il riquadro attivo le righe si riordinano. Lo Stato,
-    uguale nei due lati, ordina, raggruppa e filtra in ogni caso. Una cartella da un lato e un file
-    con lo stesso nome dall'altro stanno su due righe, ognuna con la sua riga vuota di fronte.
+  - *Ordine, gruppi e filtri:* sono della coppia, non di un riquadro: un ordine solo, uguale per i
+    due lati, che non cambia con il riquadro attivo, e la colonna cliccata (di qualunque lato)
+    ordina tutti e due. Le cartelle stanno prima dei file; a parità di valore decide il nome.
+  - *Il valore di una riga:* uno solo per colonna, preso dai due lati. Se la voce c'è da un lato
+    solo, la sua; da tutti e due, per Data modifica e Data creazione la più recente, per Dimensione
+    la più grande, per Attributi l'unione degli attributi, per Tipo la voce di sinistra; per Nome
+    l'ordine dei nomi. Lo Stato, uguale nei due lati, ordina, raggruppa e filtra come le altre
+    colonne. Una cartella da un lato e un file con lo stesso nome dall'altro stanno su due righe,
+    ognuna con la sua riga vuota di fronte.
+  - *Valori letti dopo:* destinazioni dei collegamenti e totali delle cartelle si leggono per il
+    riquadro attivo: per l'altro valgono quelli già letti.
+  - *Filtri e gruppi per riga:* un filtro (testo, colonna, Stato) passa o no per la riga intera, e
+    una riga che non passa sparisce da tutti e due i lati (nessuna riga vuota in più); il testo
+    passa se il nome combacia da uno dei due lati. Un gruppo è uno solo per la coppia, con il suo
+    titolo ripetuto sui due lati alla stessa altezza (e il conto delle voci di ogni lato); un
+    gruppo chiuso lo è in tutti e due.
   - *Colonna nascosta e filtro:* se la colonna per cui si ordina è nascosta, la freccia dell'ordine
-    va su Nome; il campo del filtro in fondo al riquadro che non comanda non mostra il filtro di chi
-    comanda.
-  - *Segni e menu del filtro:* il riquadro che non comanda mostra nell'intestazione i segni di
-    ordine e filtro di chi comanda, e i suoi gruppi hanno il nome di chi comanda. Il menu del filtro
-    di Stato conta le righe, quelli delle altre colonne le voci (una riga vuota non ha un valore).
+    va su Nome; il campo del filtro in fondo a tutti e due i riquadri mostra lo stesso testo.
+  - *Segni e menu del filtro:* freccia dell'ordine, imbuto dei filtri e nome dei gruppi stanno sulla
+    stessa colonna nelle intestazioni di tutti e due i lati. Il menu del filtro di ogni colonna
+    conta le righe (col valore della riga, come sopra).
   - *Vista fissa:* nella finestra del confronto i due lati stanno in Dettagli, e il cambio di vista
     e lo zoom non fanno niente, con l'avviso «Nella finestra del confronto la vista è Dettagli».
 - **Copia → e Copia ←:** nella finestra del confronto, Ctrl+Alt+→ copia le voci selezionate del
@@ -309,11 +320,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
   cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
   - Il primo clic sinistro su un riquadro non attivo fa solo da attivazione, ovunque cada: né
-    selezione né ordinamento né filtro (col confronto l'attivazione rifà le righe nell'ordine del
-    riquadro nuovo prima che il clic sia letto, e la voce cliccata sarebbe un'altra). L'ancora di
-    Maiusc+freccia non si sposta.
+    selezione né ordinamento né filtro. L'ancora di Maiusc+freccia non si sposta.
   - Il secondo clic agisce come in un riquadro attivo; il doppio clic su una voce la apre e la
-    seleziona, ed è la voce del primo clic anche se le righe si sono riordinate.
+    seleziona, ed è la voce del primo clic anche se la lista si è mossa nel frattempo.
   - Il destro, il centrale e i tasti laterali attivano e il clic vale lì.
   - La rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente).
   - Barra laterale, "Vai a" (centrato sul riquadro attivo), Incolla, Nuova cartella, Alt+P e
@@ -1513,8 +1522,8 @@ sola. Ha una finestra sua (sezione 7, "Confrontare"), con lo stato di ogni voce,
 la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
 
 - **Liste allineate, ordine, gruppi, filtri e vista fissa.** Descritti in sezione 7, "Confrontare"
-  ("Righe allineate"). Una riga senza voce nel riquadro che comanda non passa un filtro per colonna
-  diverso da Stato (non ha il valore).
+  ("Righe allineate"): sono della coppia, uguali per i due lati e indipendenti dal riquadro attivo
+  (data e motivo in `locale/scelte-design.md`).
 - **Cartella mancante.** Descritta in sezione 7, "Confrontare": le voci dell'altro lato di una
   cartella mancante sono "solo qui", ognuna con di fronte una riga vuota; se la cartella compare (o
   la crea Copia →) l'elenco si riempie.
