@@ -707,6 +707,7 @@ static void pairNavigated(const std::wstring& select); // pair.cpp: il riquadro 
 static void pairNavStart();               // pair.cpp: il riquadro di App naviga per conto suo (navigate): la sua lettura non è più del collegamento
 static void pairCheck();                  // pair.cpp: rete di sicurezza di pairNavigated (nella finestra del confronto non ci sono schede né riquadri che si chiudano): se i due riquadri o le schede non ci sono più, il collegamento si scioglie con un avviso
 static void cmpWinClose(const wchar_t* why); // pair.cpp: la finestra del confronto si chiude, con un avviso a comparsa che dice perché
+static void cmpWinFolderGone();           // pair.cpp: una cartella di partenza non c'è più: cmpWinClose con il testo corto
 static bool cmpWinStays(const std::wstring& path); // pair.cpp: nella finestra del confronto, path è dentro la cartella di partenza del riquadro di App (o è lei)? Fuori da lì non si va
 static void cmpWinSetup(const std::wstring& right); // compare.cpp: la finestra del confronto nasce divisa: la cartella di partenza a sinistra, right a destra, collegate e col confronto acceso (winRun)
 static void cmpWinQuiet();                // compare.cpp: nella finestra del confronto barra laterale e anteprima restano chiuse (layout)

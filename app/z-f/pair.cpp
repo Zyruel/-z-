@@ -93,6 +93,9 @@ static void cmpWinClose(const wchar_t* why) {
     popupNoticeShow(r); // false: il thread non parte, e la finestra si chiude senza dirlo (nel registro lo scrive il motore)
     PostMessageW(A.hwnd, WM_CLOSE, 0, 0);
 }
+// Una cartella di partenza non c'è più (eliminata, spostata o rinominata da fuori). Il testo è corto di
+// proposito: l'avviso del motore è largo 420 px e un testo più lungo si taglia (a 100%, 175% e 200%)
+static void cmpWinFolderGone() { cmpWinClose(L"Il confronto si chiude: una cartella non c'è più"); }
 
 // Una navigazione del riquadro di App è arrivata (onListing): se è collegato, l'altro la segue; se la
 // cartella è fuori dalla radice, la finestra del confronto si chiude con un avviso. select: la voce che la cartella
@@ -115,7 +118,7 @@ static void pairNavigated(const std::wstring& select) {
     // Fuori dalla radice non si va da soli (cmpWinStays): se la lista è arrivata lì, è il disco che ha portato più su
     // la cartella di partenza (eliminata, spostata, rinominata da fuori): il confronto non ha più senso (DESIGN §7)
     if (!samePath(path, root) && !insidePath(path, root)) {
-        cmpWinClose(L"Il confronto si chiude: una delle due cartelle è stata eliminata, spostata o rinominata");
+        cmpWinFolderGone();
         return;
     }
     const std::wstring target = pairTarget(path, me);
