@@ -123,9 +123,15 @@ def prova_ordine(p):
         print("%s  %s" % ("ok    " if v else "FALLITA", nome))
         ok = ok and v
 
-    for nome, x in (("dimensione", 360), ("data", 726)):
+    prec = None
+    for nome, x in (("dimensione", 360), ("data", 212)):
+        clic(100, 500)                             # il riquadro sinistro diventa attivo: il primo clic su un riquadro non attivo lo attiva e basta
         clic(x, 85)                                # l'intestazione del riquadro sinistro (attivo): ordina anche il destro
         a = leggi(foto(nome + "-sinistro"))
+        if prec is not None:
+            # senza questo la prova passava anche con l'ordine rimasto quello di prima (21/12/2026)
+            esito("%s: l'ordine è cambiato rispetto al precedente" % nome, not uguali(a, prec))
+        prec = a
         clic(800, 500)                             # il riquadro destro diventa attivo
         b = leggi(foto(nome + "-destro"))
         clic(100, 500)                             # e di nuovo il sinistro

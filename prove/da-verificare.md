@@ -388,10 +388,12 @@ nella build di prima del 068: in `docs/z-f/da-sistemare.md`, "Da decidere".
 Non provate a schermo (sessione senza controllo dello schermo): compilato senza avvisi con MSVC.
 In una cartella di prova con file finti, con due riquadri:
 
-- [ ] **Portare la prova delle guide in `prove\riquadri-prova.py` come `guide`:** la prova a schermo
-      (trascinare con `WM_MOUSEMOVE` e `MK_LBUTTON`, catture a ogni passo, rilascio su una guida) è
-      stata scritta a mano nello scratchpad e si è persa. Usa `finestre-prova.py`; `zona()` di
-      cattura con `cattura.ps1` vuole la larghezza dello schermo come sesto argomento.
+- [ ] **Prove del confronto con coordinate rimisurate (prompt 168):** `python -I -X utf8 prove\confronto-prova.py <prova>` con
+      `ZF_COORDINATE_RIMISURATE=1`, a PC fermo da 20 s, per `gesti`, `gruppi`, `allineate`, `misura-vista`, `cursore` e
+      `copia-differenze` (usano clic e tasti veri: non si lanciano con Zyruel al PC). Guardare le foto
+      (`confronto-<prova>-*.png`): i clic cadono sulle righe e sulle voci dei menu giuste. Poi togliere il nome da `DA_PROVARE`
+      in `prove\confronto-prova.py`. `menu`, `misura-filtro-stato` e `seguente` aspettano di essere riscritte
+      (`docs/z-f/da-sistemare.md`).
 
 ## Riquadri, fase 3: dividere, disegnare e attivare (z-f-dev, dicembre 2026)
 

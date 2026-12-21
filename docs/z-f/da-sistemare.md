@@ -37,24 +37,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
 - [ ] **`prove\finestre-prova.py` è cambiato in [z]f e deve restare uguale in [z]t** (162: `Prova.davanti`, `porta_davanti` portata lì). Una sessione di
   [z]t (`dev-zt`) copia il file dal ramo di [z]f; da qui non si tocca la copia di [z]t.
 
-- [ ] **`prove\confronto-ordine-prova.py`: l'ordine per Data non viene mai applicato** (prova, trovato il 21/12 nelle prove a
-  schermo del rilascio). Nel ciclo di `prova_ordine`, `clic(100, 500)` rende attivo il riquadro sinistro e poi `clic(726, 85)`
-  cade sull'intestazione «Data modifica» del **destro**, non attivo: il primo clic su un riquadro non attivo lo attiva e basta
-  (prompt 157), quindi l'ordine resta Dimensione e le foto `ordine-data-*.png` mostrano ancora «Dimensione ↓»: le righe
-  «uguali» confrontano due foto con lo stesso ordine di prima e la prova passa senza provare niente su Data. Da correggere:
-  attivare il riquadro dell'intestazione prima di cliccarla (come fa il clic su `(800, 500)` per il destro), o cliccare
-  la Data del sinistro (x 212) e poi, dopo aver attivato il destro, quella del destro (x 726). Verificato a mano con
-  `ord2.py` (messaggi, stessi riquadri attivati prima): per Nome, Data e Dimensione le righe sotto la prima sono identiche
-  pixel per pixel se l'ordine si dà dal sinistro o dal destro, e l'ordine per Data è quello atteso (fff, ccc, eee, bbb, ddd,
-  ggg, aaa). Nota per chi riprova: nel sinistro la colonna Data sta a x 208–250 e l'imbuto compare sulla sua parte destra
-  al passaggio del mouse: un clic a x 230 apre il menu del filtro invece di ordinare.
-- [ ] **`prove\confronto-azioni-prova.py rete` è vecchia** (prova, 21/12/2026, falliva 2 volte su 2). Dal 157 la sostituzione
-  senza Cestino (le due cartelle viste come `\\localhost\C$`) fa chiedere alla shell «Eliminare questi 2 elementi
-  definitivamente?»; il passo finale della prova (liberata l'origine, di nuovo Ctrl+Alt+←: «la stessa copia sostituisce, senza
-  Cestino») non risponde a quella finestra (foto `confronto-azioni-9-rete-libero.png`): `dimensione.txt` di a resta com'era, restano `data.txt.z-nuovo` e
-  `dimensione.txt.z-nuovo` e a fine prova il processo non finisce (lo chiude lo script per PID). Il caso è provato da
-  `confronto-messaggi-prova.py rete-conferma no|si`, passato lo stesso giorno. Da correggere: la prova risponde con
-  `premi(h, "si")` come `rete-conferma`, o si toglie.
 - [ ] **La coda delle dimensioni e delle destinazioni non conta l'altro riquadro se la finestra del confronto nasce dietro**
   (dubbio, prove a schermo del 21/12/2026; `dirsize.cpp`, `dirSizeQueueCurrent`/`dsMayQueue`). Passi: cartelle a e b con
   sottocartelle di dimensioni diverse e collegamenti `.lnk` con destinazioni diverse (colonna Destinazione e «Dimensione
@@ -132,21 +114,21 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   - la ricerca della voce più vicina è scritta a mano sul vettore dei posti: spostarla nel motore come
     `tableSlotNearest` (`core/table-rows.cpp`, su `dev-core`, con CLAUDE.md), usando anche `tableSlotOf`/`tableSlotItem`
     (e `cellAt` in `listmouse.cpp` ha un caso simile).
-- [ ] **`prove\confronto-prova.py`: `rotella_in`** (prompt 146c, 19/12, dubbio; le coordinate fisse di `gesti` e
-  `gruppi` ora fermano la prova, prompt 155: le coordinate sono di una finestra larga 2552 px a 96 DPI, non a
-  175% come scrivevano i commenti). `rotella_in` è `Prova.rotella` (`finestre-prova.py`, comune con [z]t) con un punto
-  scelto: dare a `Prova.rotella` due parametri `fx, fy` nei due repository.
-- [ ] **`prove\confronto-prova.py`: le prove con coordinate fisse si fermano finché non sono rimisurate nella finestra del confronto**
-  (162; `COORDINATE` in `confronto-prova.py`: `menu`, `allineate`, `misura-vista`, `misura-filtro-stato`, `seguente`, `cursore`,
-  `gesti`, `gruppi`, `copia-differenze`, `contenuto-grande`). Le coordinate sono di una finestra con la barra laterale, due
-  schede e senza la colonna di mezzo (larga 2552 px a 96 DPI); la finestra del confronto nasce senza barra laterale, né
-  schede, con la colonna di mezzo (`CMP_COL_W`): le colonne e le righe cadono altrove (le righe di `confronto-messaggi-prova.py`
-  sono state rimisurate: 984×672 a 96 DPI). Da fare in una sessione di prove a schermo: misurare con una foto, aggiornare le
-  coordinate, poi `ZF_COORDINATE_RIMISURATE=1` (o togliere il nome da `COORDINATE`).
+- [ ] **`prove\confronto-prova.py`: le prove con coordinate fisse: rimisurate, non ancora lanciate con i clic veri; tre vanno
+  riscritte** (prompt 168, 21/12/2026). Le coordinate sono ora dell'area interna 984 × 672 a 96 DPI (`origine(w)`, non
+  `GetWindowRect`: la finestra ha 8 px di bordo a sinistra), misurate su foto di `finestra-prova.py` e controllate con i
+  messaggi (menu «Raggruppa per…» → «Stato», `rotella_in`). `gesti`, `gruppi`, `allineate`, `misura-vista`, `cursore` e
+  `copia-differenze` (`DA_PROVARE`) usano clic e tasti veri (`Prova`): partono con `ZF_COORDINATE_RIMISURATE=1`, a PC fermo,
+  e vanno lanciate una volta (voce in `prove\da-verificare.md`) prima di togliere il nome da `COORDINATE`. `menu`,
+  `misura-filtro-stato` e `seguente` (`STATO_ASSENTE`) cliccano il titolo e l'imbuto della colonna Stato, che il confronto non
+  ha più (lo stato è la colonna di mezzo): da riscrivere (il filtro per stato e l'ordine per stato non ci sono: prima
+  decidere se servono), non da rimisurare; `contenuto-grande` ha perso l'argomento `ordina` per lo stesso motivo.
+
 - [ ] **`Prova.davanti`: la stessa modifica in [z]t** (prompt 146b, 162). In [z]f `Prova.davanti` (`prove\finestre-prova.py`) ora
   va davanti senza tasti (`_davanti_senza_tasti`: `AttachThreadInput` e `SetForegroundWindow`, solo a PC fermo da `LIBERO_S`)
   quando davanti non c'è una finestra della prova; `finestre-prova.py` deve restare uguale in [z]f e [z]t: la stessa modifica
-  nel repository di [z]t.
+  nel repository di [z]t. Stesso file, anche `Prova.rotella(h, scatti, fx=None, fy=None)` (prompt 168): la rotellina in un punto dell'area
+  interna a frazioni fx, fy; senza, al centro della finestra come prima.
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
   `\\server\condivisione\sub` e Invio si apriva "sub" vuota; con `\\server\condivisione\` e Invio

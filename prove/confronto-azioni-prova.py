@@ -159,6 +159,28 @@ def blocca(path):
     return k, h
 
 
+def risposte(pid, gruppi, giri=6):
+    """Risponde ai dialoghi della shell del processo come farebbe una persona (BM_CLICK, senza tasti né mouse): per ogni
+    dialogo preme il primo pulsante che comincia con le parole del primo gruppo che ne ha uno. Dà i pulsanti premuti"""
+    premuti = []
+    for _ in range(giri):
+        d = dialoghi(pid)
+        if not d: break
+        for h, cl, t, fi in d:
+            for parole in gruppi:
+                r = rispondi(h, parole)
+                if r:
+                    premuti.append(r)
+                    break
+            else:
+                # «File in uso» è disegnata dalla shell (DirectUI): niente pulsanti Button; la chiusura vale Annulla
+                if any("annulla" in x for g in gruppi for x in g):
+                    ctypes.windll.user32.PostMessageW(h, 0x0010, 0, 0)   # WM_CLOSE
+                    premuti.append("chiusa: " + t)
+        time.sleep(2.0)
+    return premuti
+
+
 def prova_rete(p, args):
     """Senza Cestino (le due cartelle sono viste come condivisione di rete, \\\\localhost\\c$): una «diversa» che non
     si riesce a copiare (l'origine è aperta senza condivisione) non deve far perdere la vecchia, e una che si copia
@@ -177,9 +199,9 @@ def prova_rete(p, args):
         time.sleep(0.3)
         p.tasto(VK_LEFT, CTRL, ALT)        # Copia ←: dimensione.txt non si può leggere
         time.sleep(3.0)
-        p.png(w, PNG + "-8-rete-bloccato.png")   # la shell chiede «File in uso» (Riprova, Ignora, Annulla)
-        p.tasto(0x1B)                      # Esc: Annulla
-        time.sleep(2.0)
+        p.png(w, PNG + "-8-rete-bloccato.png")   # la shell chiede «eliminare definitivamente?» (Sì) e poi «File in uso» (Annulla)
+        ok &= esito("rete, origine bloccata: la shell ha chiesto qualcosa", len(risposte(p.pid, (("sì", "si", "yes"), ("annulla",)))) > 0,
+                    "nessuna finestra della shell")
     finally:
         k.CloseHandle(ctypes.c_void_p(h))
     ok &= esito("rete, origine bloccata: la vecchia dimensione.txt di a c'è ancora", info(os.path.join(a, "dimensione.txt")) == vecchio,
@@ -192,6 +214,8 @@ def prova_rete(p, args):
     time.sleep(0.5)
     p.tasto(VK_LEFT, CTRL, ALT)
     time.sleep(3.0)
+    risposte(p.pid, (("sì", "si", "yes"),))     # la conferma «eliminare definitivamente?»: Sì
+    time.sleep(1.0)
     p.png(w, PNG + "-9-rete-libero.png")
     ok &= esito("rete: dimensione.txt di a ora è quello di b", vicini(info(os.path.join(a, "dimensione.txt")), info(os.path.join(b, "dimensione.txt"))),
                 str(info(os.path.join(a, "dimensione.txt"))))

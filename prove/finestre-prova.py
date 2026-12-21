@@ -530,10 +530,16 @@ class Prova:
                 subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)  # senza finestre non c'è WM_CLOSE da mandare
             self.esplora_proc = set()
 
-    def rotella(self, h, scatti):
-        """WM_MOUSEWHEEL al centro della finestra, come rotella.py: niente mouse vero"""
-        r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
-        x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+    def rotella(self, h, scatti, fx=None, fy=None):
+        """WM_MOUSEWHEEL al centro della finestra, come rotella.py: niente mouse vero. Con fx, fy (frazioni dell'area
+        interna: per esempio 0.25 e 0.5 nel riquadro sinistro di una finestra a due riquadri) nel punto scelto"""
+        if fx is not None and fy is not None:
+            r = W.RECT(); u.GetClientRect(h, ctypes.byref(r))
+            o = W.POINT(0, 0); u.ClientToScreen(h, ctypes.byref(o))
+            x, y = o.x + int(r.right * fx), o.y + int(r.bottom * fy)
+        else:
+            r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+            x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
         u.PostMessageW(h, WM_MOUSEWHEEL, (ctypes.c_uint16(scatti * 120).value << 16), (y << 16) | (x & 0xFFFF))
 
     def risponde(self, h):

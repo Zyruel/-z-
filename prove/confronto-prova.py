@@ -7,9 +7,9 @@
 #             sottocartella in tutte e due): la finestra del confronto. Foto di tutta la finestra
 #             (ZF_PNG-stato.png) con la colonna Stato e la tinta; a un cambiamento sul disco (un file nuovo in b)
 #             lo stato si rifà senza che si tocchi niente
-#   Le altre: l'elenco PROVE in fondo, con in testa a ognuna che cosa prova. Quelle con coordinate fisse (COORDINATE) si
-#   fermano finché non sono rimisurate per la finestra del confronto (docs/z-f/da-sistemare.md); ZF_COORDINATE_RIMISURATE=1
-#   le fa partire (con la guardia di ferma_se_altre_coordinate: 2552 px a 96 DPI)
+#   Le altre: l'elenco PROVE in fondo, con in testa a ognuna che cosa prova. Quelle con coordinate fisse (COORDINATE) sono
+#   spiegate vicino a DA_PROVARE e STATO_ASSENTE; ZF_COORDINATE_RIMISURATE=1 fa partire quelle di DA_PROVARE (con la
+#   guardia di ferma_se_altre_coordinate: area interna 984 × 672 a 96 DPI)
 # Regole di finestre-prova.py: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND, dati salvati e rimessi.
 # A fine prova le righe nuove del registro (build\z-f-log.txt).
 import os, runpy, shutil, sys, time
@@ -25,9 +25,16 @@ VK_END, VK_HOME = 0x23, 0x24
 TEMP = Z["TEMP"]
 PNG = os.environ.get("ZF_PNG", os.path.join(TEMP, "confronto"))
 NOME = ""   # la prova in corso (main): due_riquadri lo guarda
-# Le prove con coordinate fisse (x, y dello schermo di una finestra con la barra laterale, 2552 px a 96 DPI): nella finestra
-# del confronto, senza barra laterale e con la colonna di mezzo, le x non sono più quelle; si fermano finché non sono rimisurate
-COORDINATE = {"menu", "allineate", "misura-vista", "misura-filtro-stato", "seguente", "cursore", "gesti", "gruppi", "copia-differenze", "contenuto-grande"}
+# Le prove con coordinate fisse (x, y dell'area interna della finestra del confronto: 984 × 672 a 96 DPI, senza barra
+# laterale né schede, con la colonna di mezzo; la riga i della lista sta a y = 111 + 26 i, l'intestazione a y = 85).
+# DA_PROVARE: coordinate misurate il 21/12/2026 su foto di finestra-prova.py (messaggi), ma i clic e i tasti di queste prove
+# sono veri (Prova): partono solo con ZF_COORDINATE_RIMISURATE=1, a PC fermo, finché una sessione non le ha lanciate
+# (prove\da-verificare.md). STATO_ASSENTE: usano la colonna Stato (titolo, imbuto), che il confronto non ha più (lo stato è
+# la colonna di mezzo): da riscrivere, non da rimisurare (docs/z-f/da-sistemare.md)
+DA_PROVARE = {"allineate", "misura-vista", "cursore", "gesti", "gruppi", "copia-differenze"}
+STATO_ASSENTE = {"menu", "misura-filtro-stato", "seguente"}
+COORDINATE = DA_PROVARE | STATO_ASSENTE
+AREA = (984, 672)
 
 
 def scrivi(path, byte, n, t):
@@ -64,31 +71,46 @@ def cartelle():
 
 
 def ferma_se_altre_coordinate(w, nome):
-    """Le prove `gesti` e `gruppi` hanno le coordinate di una finestra larga 2552 px (l'area di lavoro di 2560 px
-    meno 8, come `Prova.posa`) a 96 DPI, con la scala dell'interfaccia di sempre: la riga i sta a 111 + 26 i
-    (misurato il 19/12/2026 in una foto a 96 DPI). Con un'altra scala (il monitor a 175%, ZF_SCALA) o un'altra
-    misura i clic cadono su altre righe e la prova passerebbe lo stesso (le foto sono da guardare). Qui si ferma,
-    dicendo che cosa non va (prompt 155)"""
+    """Le prove di DA_PROVARE hanno le coordinate dell'area interna della finestra del confronto a 96 DPI, 984 × 672 (misurato
+    il 21/12/2026 in una foto; la riga i della lista sta a 111 + 26 i). Con un'altra scala (il monitor a 175%, ZF_SCALA) o
+    un'altra misura i clic cadono su altre righe e la prova passerebbe lo stesso (le foto sono da guardare). Qui si ferma,
+    dicendo che cosa non va (prompt 155, 168)"""
     u, ct, W = Z["u"], Z["ctypes"], Z["W"]
     u.GetDpiForWindow.argtypes = [W.HWND]
     dpi = u.GetDpiForWindow(w)
     r = W.RECT()
-    u.GetWindowRect(w, ct.byref(r))
-    if os.environ.get("ZF_SCALA") or dpi != 96 or abs((r.right - r.left) - 2552) > 8:
-        raise Ferma("%s: le coordinate sono di una finestra larga 2552 px a 96 DPI e senza ZF_SCALA; questa è a %d DPI, larga %d px%s"
-                    % (nome, dpi, r.right - r.left, ", con ZF_SCALA" if os.environ.get("ZF_SCALA") else ""))
+    u.GetClientRect(w, ct.byref(r))
+    if os.environ.get("ZF_SCALA") or dpi != 96 or (r.right, r.bottom) != AREA:
+        raise Ferma("%s: le coordinate sono di un'area interna %d × %d a 96 DPI e senza ZF_SCALA; questa è a %d DPI, %d × %d%s"
+                    % (nome, AREA[0], AREA[1], dpi, r.right, r.bottom, ", con ZF_SCALA" if os.environ.get("ZF_SCALA") else ""))
+
+
+def origine(w):
+    """L'angolo dell'area interna della finestra sullo schermo (ClientToScreen): le x y misurate su una foto (Prova.png o
+    finestra-prova.py foto) sono relative a lì. La finestra ha 8 px di bordo a sinistra: GetWindowRect non va bene"""
+    o = Z["W"].POINT(0, 0)
+    Z["u"].ClientToScreen(w, Z["ctypes"].byref(o))
+    return o.x, o.y
 
 
 def due_riquadri(p, base):
     """La finestra del confronto su base\\a (sinistra) e base\\b (destra): una finestra normale in base\\a, Alt+C
     («Confronta con…»: «Vai a» per scegliere l'altra cartella), il percorso di b e Invio. La finestra nuova nasce
     col confronto acceso (DESIGN §7, «Confrontare»), senza barra laterale, anteprima né schede. Dà la sua finestra,
-    messa a tutto schermo come la prima (Prova.posa). Le prove con coordinate fisse si fermano se non sono state
-    rimisurate per questa finestra (COORDINATE)"""
+    messa a tutto schermo come la prima (Prova.posa), tranne le prove con coordinate fisse (COORDINATE), che la tengono
+    della sua misura (AREA). Quelle di STATO_ASSENTE si fermano subito, quelle di DA_PROVARE solo con
+    ZF_COORDINATE_RIMISURATE=1"""
+    if NOME in STATO_ASSENTE:
+        raise Ferma("%s: usa la colonna Stato (titolo, imbuto), che il confronto non ha più (lo stato è la colonna di mezzo): "
+                    "da riscrivere (docs/z-f/da-sistemare.md)" % NOME)
+    if NOME in DA_PROVARE and not os.environ.get("ZF_COORDINATE_RIMISURATE"):
+        raise Ferma("%s: coordinate misurate ma mai provate con i clic veri (prove\\da-verificare.md): a PC fermo, "
+                    "ZF_COORDINATE_RIMISURATE=1" % NOME)
+    fissa = NOME in COORDINATE
     Z["imposta_dati"]("anteprima=0")
     scala = os.environ.get("ZF_SCALA")   # per esempio 1: la prova a 100% (--scala di core/avvio.cpp)
     w0 = p.avvia(os.path.join(base, "a"), principale=True, altri=(["--scala=" + scala] if scala else []))
-    p.posa(w0, 0, 1)
+    if not fissa: p.posa(w0, 0, 1)
     p.davanti(w0)
     time.sleep(0.3)
     prima = set(p.finestre())
@@ -104,15 +126,12 @@ def due_riquadri(p, base):
     else:
         raise Ferma("la finestra del confronto non compare")
     w = nuove[0]
-    p.posa(w, 0, 1)
+    if not fissa: p.posa(w, 0, 1)
     p.davanti(w)
     time.sleep(1.5)
     p.tasto(0x75)                   # F6: il riquadro destro attivo, come le prove lo contano (la finestra nasce col sinistro)
     time.sleep(0.5)
-    if NOME in COORDINATE:
-        if not os.environ.get("ZF_COORDINATE_RIMISURATE"):
-            raise Ferma("%s: le coordinate sono della finestra con la barra laterale e senza la colonna di mezzo; nella finestra "
-                        "del confronto vanno rimisurate (docs/z-f/da-sistemare.md), poi ZF_COORDINATE_RIMISURATE=1" % NOME)
+    if fissa:
         ferma_se_altre_coordinate(w, NOME)
     return w
 
@@ -142,13 +161,12 @@ def clic_destro(p, x, y):
 def prova_menu(p, args):
     """Con il confronto acceso: il clic sul titolo Stato ordina (le differenze prima), il tasto destro
     sull'intestazione mostra Stato spuntata e spenta, e passando sull'intestazione compare l'imbuto del
-    filtro. Le foto sono da guardare. Le coordinate sono quelle di una finestra a tutto schermo a 175%
-    (foto di 2552 px): se la finestra è altrove si cambiano qui"""
+    filtro. Le foto sono da guardare. Usa la colonna Stato, che il confronto non ha più (STATO_ASSENTE): da riscrivere;
+    le coordinate qui sotto sono le vecchie, di una finestra a 2552 px"""
     base = cartelle()
     w = due_riquadri(p, base)
     time.sleep(1.5)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
+    sx, sy = origine(w)
     stato = (2437, 85)              # il titolo Stato del riquadro destro (attivo)
     p.clic(sx + stato[0], sy + stato[1])
     time.sleep(0.8)
@@ -187,23 +205,22 @@ def prova_allineate(p, args):
     """Le righe unite (prompt 146b): con il confronto acceso i due riquadri vanno in Dettagli e restano lì
     (Ctrl+Maiusc+3, Elenco, dà solo un avviso); ordine per Dimensione, cambio del riquadro attivo, filtro
     sul nome e gruppi per Stato; poi Alt+C spegne e la vista di prima torna. Le foto sono da guardare. Le
-    coordinate sono quelle di una finestra a tutto schermo a 175% (foto di 2552 px)"""
+    coordinate sono quelle dell'area interna 984 × 672 (DA_PROVARE)"""
     base = cartelle()
     w = due_riquadri(p, base)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
+    sx, sy = origine(w)
     time.sleep(1.5)
     p.png(w, PNG + "-allineate-acceso.png")      # tutti e due in Dettagli
     p.tasto(ord("3"), Z["CTRL"], SHIFT)         # con il confronto: solo l'avviso
     time.sleep(0.6)
     p.png(w, PNG + "-allineate-avviso.png")
-    p.clic(sx + 2310, sy + 85)                   # il titolo Dimensione del riquadro destro (attivo)
+    p.clic(sx + 880, sy + 85)                    # il titolo Dimensione del riquadro destro (attivo)
     time.sleep(0.8)
     p.png(w, PNG + "-allineate-dimensione.png")
-    p.clic(sx + 800, sy + 600)                   # il riquadro sinistro diventa quello attivo: le righe non si spostano
+    p.clic(sx + 100, sy + 600)                   # il riquadro sinistro diventa quello attivo: le righe non si spostano
     time.sleep(0.8)
     p.png(w, PNG + "-allineate-sinistro.png")
-    p.clic(sx + 350, sy + 979)                   # il campo del filtro in fondo: i nomi con "solo"
+    p.clic(sx + 100, sy + 659)                   # il campo del filtro in fondo (del sinistro, attivo): i nomi con "solo"
     p.scrivi("solo")
     time.sleep(0.8)
     p.png(w, PNG + "-allineate-filtro.png")
@@ -238,22 +255,21 @@ def prova_misura_vista(p, args):
         raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
     w = due_riquadri(p, base)
     time.sleep(4)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
+    sx, sy = origine(w)
     time.sleep(3)
     p.tasto(0x7B)                                # F12
     time.sleep(1.0)
     p.png(w, PNG + "-vista-0-acceso.png")
-    p.clic(sx + 1456, sy + 85)                   # Nome del riquadro destro: si inverte
+    p.clic(sx + 570, sy + 85)                    # Nome del riquadro destro: si inverte
     time.sleep(1.5)
     p.png(w, PNG + "-vista-1-nome.png")
-    p.clic(sx + 2310, sy + 85)                   # Dimensione
+    p.clic(sx + 880, sy + 85)                    # Dimensione
     time.sleep(1.5)
     p.png(w, PNG + "-vista-2-dimensione.png")
-    p.clic(sx + 800, sy + 400)                   # il riquadro sinistro diventa attivo: le righe non si spostano
+    p.clic(sx + 100, sy + 400)                   # il riquadro sinistro diventa attivo: le righe non si spostano
     time.sleep(1.5)
     p.png(w, PNG + "-vista-3-cambio.png")
-    p.clic(sx + 350, sy + 979)
+    p.clic(sx + 100, sy + 659)                   # il filtro del sinistro (attivo)
     p.scrivi("9999")
     time.sleep(1.5)
     p.png(w, PNG + "-vista-4-filtro.png")
@@ -269,8 +285,7 @@ def prova_misura_filtro_stato(p, args):
         raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
     w = due_riquadri(p, base)
     time.sleep(4)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
+    sx, sy = origine(w)
     time.sleep(3)
     p.tasto(0x7B)                                # F12
     time.sleep(1.0)
@@ -336,17 +351,14 @@ def cartelle_lunghe(n=120):
 def rotella_in(p, w, fx, fy, scatti):
     """Una rotellina (WM_MOUSEWHEEL, senza mouse vero) sul punto della finestra a frazione fx, fy della sua area
     interna: nel riquadro sinistro fx 0.25, nel destro 0.75"""
-    r = Z["W"].RECT(); Z["u"].GetClientRect(w, Z["ctypes"].byref(r))
-    o = Z["W"].POINT(0, 0); Z["u"].ClientToScreen(w, Z["ctypes"].byref(o))
-    x, y = o.x + int(r.right * fx), o.y + int(r.bottom * fy)
-    Z["u"].PostMessageW(w, 0x020A, (Z["ctypes"].c_uint16(scatti * 120).value << 16), (y << 16) | (x & 0xFFFF))
+    p.rotella(w, scatti, fx, fy)
     time.sleep(0.8)
 
 
 def prova_vuote(p, args):
     """Righe vuote «manca» e scorrimento comune (prompt 146c): due cartelle con nomi alternati, Alt+C, foto; la
     rotellina nel riquadro destro (attivo) e poi nel sinistro (non attivo), Pag↓, Fine, Home. Le foto sono da
-    guardare: i due riquadri stanno sempre alla stessa riga (a 175%, come le altre prove di questo file)"""
+    guardare: i due riquadri stanno sempre alla stessa riga"""
     base = cartelle_lunghe()
     w = due_riquadri(p, base)
     time.sleep(1.5)
@@ -371,8 +383,8 @@ def raggruppa_stato(p, sx, sy, x):
     """Tasto destro sull'intestazione del riquadro che ha la sua colonna Stato verso x (schermo, relativo alla
     finestra), «Raggruppa per…», «Stato»: gli scarti dal punto del clic sono quelli di prova_menu"""
     clic_destro(p, sx + x, sy + 85)
-    p.clic(sx + x + 87, sy + 295)
-    p.clic(sx + x + 53, sy + 233)
+    p.clic(sx + x + 70, sy + 268)   # «Raggruppa per…» (misurato con il tasto destro in x 700)
+    p.clic(sx + x + 52, sy + 233)   # «Stato», nel suo menu
     time.sleep(1.0)
 
 
@@ -381,12 +393,11 @@ def prova_seguente(p, args):
     1. il menu del filtro di Stato conta le righe; 2. l'intestazione di tutti e due i riquadri ha i segni dell'ordine
     (Stato ↑ anche a sinistra); 3. un gruppo per Stato ha il nome in tutti e due («Solo a sinistra · 3», non «· 3»); 4. il clic
     su un titolo di gruppo dell'altro riquadro. Coordinate di una
-    finestra a tutto schermo a 175% (foto di 2552 px); le foto sono da guardare (PNG-seguente-*.png)"""
+    finestra a 2552 px (vecchie: usa la colonna Stato, STATO_ASSENTE); le foto sono da guardare (PNG-seguente-*.png)"""
     base = cartelle()
     w = due_riquadri(p, base)
     time.sleep(1.5)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
+    sx, sy = origine(w)
     p.clic(sx + 2443, sy + 85)      # l'imbuto di Stato del riquadro destro (attivo)
     time.sleep(0.8)
     p.png(w, PNG + "-seguente-1-imbuto.png")
@@ -414,20 +425,19 @@ def prova_cursore(p, args):
     va alla voce dello stesso gruppo («solo-in-a.txt», una riga sopra), non a «sotto» oltre l'intestazione del gruppo
     dopo (a pari distanza vinceva la successiva); poi Maiusc+freccia giù parte da lì, non dalla voce su cui si era
     cliccato prima a sinistra. In fondo, col mouse l'ancora resta dov'era: un Maiusc+clic in un riquadro non attivo
-    estende da data.txt (foto 4: 3 selezionati, non 2). Coordinate come in prova_seguente (175%, tutto schermo)"""
+    estende da data.txt (foto 4: 3 selezionati, non 2). Coordinate dell'area interna 984 × 672 (DA_PROVARE); il gruppo «Solo a destra» ha solo-in-b.txt a y 309"""
     base = cartelle()
     w = due_riquadri(p, base)
     time.sleep(1.5)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
-    raggruppa_stato(p, sx, sy, 2100)            # destro (attivo): i gruppi sono della coppia, anche il sinistro li ha
+    sx, sy = origine(w)
+    raggruppa_stato(p, sx, sy, 700)             # destro (attivo): i gruppi sono della coppia, anche il sinistro li ha
     p.tasto(0x75)                               # F6: a sinistra
     time.sleep(0.8)
-    p.clic(sx + 320, sy + 137)                  # una voce di sinistra: l'ancora è lì (data.txt)
+    p.clic(sx + 100, sy + 137)                  # una voce di sinistra: l'ancora è lì (data.txt)
     time.sleep(0.5)
     p.tasto(0x75)                               # F6: a destra
     time.sleep(0.8)
-    p.clic(sx + 1480, sy + 223)                 # «solo-in-b.txt»: a destra le voci vengono prima delle righe vuote
+    p.clic(sx + 570, sy + 309)                  # «solo-in-b.txt» (gruppo «Solo a destra»): a sinistra la riga di fronte è vuota
     time.sleep(0.6)
     p.png(w, PNG + "-cursore-1-destro.png")
     p.tasto(0x75)                               # F6: a sinistra, il cursore segue
@@ -438,11 +448,11 @@ def prova_cursore(p, args):
     p.png(w, PNG + "-cursore-3-maiusc-giu.png")
     # Col mouse l'ancora non si sposta con l'attivazione: Maiusc+clic in un riquadro non attivo estende da dove si era
     # cliccato lì prima (data.txt), non dalla voce che il cursore ha trovato passando
-    p.clic(sx + 320, sy + 137)                  # data.txt a sinistra: l'ancora è lì
+    p.clic(sx + 100, sy + 137)                  # data.txt a sinistra: l'ancora è lì
     time.sleep(0.5)
     p.tasto(0x75)                               # F6: a destra (il cursore a sinistra resta su data.txt)
     time.sleep(0.8)
-    p.clic(sx + 320, sy + 223, (SHIFT,))        # Maiusc+clic a sinistra, che non è attivo: da data.txt a «solo-cartella-a», 3 voci
+    p.clic(sx + 100, sy + 223, (SHIFT,))        # Maiusc+clic a sinistra, che non è attivo: da data.txt a «solo-cartella-a», 3 voci
     time.sleep(0.6)
     p.png(w, PNG + "-cursore-4-maiusc-clic.png")
     return True
@@ -513,31 +523,30 @@ def prova_rilettura(p, args):
 
 
 def prova_gesti(p, args):
-    """I gesti accanto alle righe vuote (prompt 146c). Coordinate di una finestra larga 2552 px a 96 DPI, senza
-    ZF_SCALA (altrimenti la prova si ferma: ferma_se_altre_coordinate): la riga i della lista sta a y = 111 + 26 i, il riquadro sinistro a x 300…1380, il destro
-    a x 1440…2520. Comanda il riquadro attivo: le sue voci per prime, le righe che gli mancano in fondo (le vuote
+    """I gesti accanto alle righe vuote (prompt 146c). Coordinate dell'area interna 984 × 672 a 96 DPI, senza
+    ZF_SCALA (altrimenti la prova si ferma: ferma_se_altre_coordinate): la riga i della lista sta a y = 111 + 26 i, il riquadro sinistro a x 4…456, il destro
+    a x 518…970 (le righe vuote del destro: x 800). Comanda il riquadro attivo: le sue voci per prime, le righe che gli mancano in fondo (le vuote
     stanno dall'altra parte, e in coda). Le foto sono da guardare (PNG-gesti-*.png)"""
     base = cartelle_lunghe()
     w = due_riquadri(p, base)
     time.sleep(1.5)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
+    sx, sy = origine(w)
     riga = lambda i: sy + 111 + 26 * i
     # 1. destro (attivo): f002 (riga 2) selezionata
-    p.clic(sx + 1480, riga(2))
+    p.clic(sx + 570, riga(2))
     p.png(w, PNG + "-gesti-1-destro.png")
     # 2. Fine: l'ultima voce (f119) e sotto le righe vuote di coda; un clic su una riga vuota non toglie la selezione
     p.tasto(VK_END)
     time.sleep(0.8)
     p.png(w, PNG + "-gesti-2-fine.png")
-    p.clic(sx + 2000, riga(4))
+    p.clic(sx + 800, riga(4))
     time.sleep(1.5)                                  # il mouse resta sulla riga vuota: niente hover né tooltip
     p.png(w, PNG + "-gesti-3-clic-vuota.png")
     # 3. il rettangolo parte da una riga vuota (4) e sale fino a f119 (0): la prende, come dal vuoto della lista
-    p.trascina((sx + 2000, riga(4)), (sx + 2000, riga(0)))
+    p.trascina((sx + 800, riga(4)), (sx + 800, riga(0)))
     p.png(w, PNG + "-gesti-4-rettangolo.png")
     # 4. il tasto destro su una riga vuota: il menu della cartella
-    clic_destro(p, sx + 2000, riga(4))
+    clic_destro(p, sx + 800, riga(4))
     p.png(w, PNG + "-gesti-5-destro-vuota.png")
     p.tasto(0x1B)
     time.sleep(0.4)
@@ -545,7 +554,7 @@ def prova_gesti(p, args):
     # più vicina); f001 diventa uguale
     p.tasto(VK_HOME)
     time.sleep(0.6)
-    p.clic(sx + 1480, riga(1))
+    p.clic(sx + 570, riga(1))
     p.tasto(ord("C"), Z["CTRL"])
     p.tasto(0x75)
     time.sleep(0.8)
@@ -557,13 +566,13 @@ def prova_gesti(p, args):
     p.png(w, PNG + "-gesti-7-incolla.png")
     # 6. trascinamento con Ctrl dal sinistro: f000 (riga 1, solo in a) sull'altro riquadro, sulla riga vuota
     # che le sta di fronte: la copia in b
-    p.clic(sx + 320, riga(1))
-    p.trascina((sx + 320, riga(1)), (sx + 2000, riga(1)), mod=(Z["CTRL"],))
+    p.clic(sx + 100, riga(1))
+    p.trascina((sx + 100, riga(1)), (sx + 800, riga(1)), mod=(Z["CTRL"],))
     time.sleep(3)
     p.png(w, PNG + "-gesti-8-trascina.png")
     # 7. Canc sulla riga 2 del sinistro (dopo l'incolla è f001: sotto, f000, f001…): nel Cestino; a destra la riga
     # vuota; poi Ctrl+Z (il Cestino è quello vero: il file è finto, e il Ctrl+Z lo rimette)
-    p.clic(sx + 320, riga(2))
+    p.clic(sx + 100, riga(2))
     p.tasto(0x2E)
     time.sleep(2.5)
     p.png(w, PNG + "-gesti-9-canc.png")
@@ -571,7 +580,7 @@ def prova_gesti(p, args):
     time.sleep(2.5)
     p.png(w, PNG + "-gesti-10-annulla.png")
     # 8. F2 sulla riga 3 del sinistro (f002): rinominata, la riga si sposta; poi Ctrl+Z
-    p.clic(sx + 320, riga(3))
+    p.clic(sx + 100, riga(3))
     p.tasto(0x71)
     time.sleep(0.5)
     p.scrivi("q")
@@ -597,15 +606,12 @@ def prova_gesti(p, args):
 
 def prova_gruppi(p, args):
     """Gruppi per Stato con le righe vuote (prompt 146c): rotellina, Pag↓, Fine e Home nei gruppi. Le coordinate sono
-    quelle di prova_menu (finestra larga 2552 px a 96 DPI: ferma_se_altre_coordinate); le foto sono da guardare"""
+    quelle di raggruppa_stato (area interna 984 × 672 a 96 DPI: ferma_se_altre_coordinate); le foto sono da guardare"""
     base = cartelle_lunghe()
     w = due_riquadri(p, base)
     time.sleep(1.5)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
-    clic_destro(p, sx + 2100, sy + 85)
-    p.clic(sx + 2187, sy + 295)     # "Raggruppa per…"
-    p.clic(sx + 2153, sy + 233)     # "Stato"
+    sx, sy = origine(w)
+    raggruppa_stato(p, sx, sy, 700)
     time.sleep(1.0)
     p.png(w, PNG + "-gruppi-0-per-stato.png")
     rotella_in(p, w, 0.75, 0.5, -5)
@@ -697,11 +703,8 @@ def prova_rete_differenze(p, args):
 def prova_contenuto_grande(p, args):
     """10.000 file da 4 KB per lato, in 20 sottocartelle, con le date diverse e due soli contenuti diversi: per contenuto
     le 20 cartelle sono «in calcolo» e poi, a lotti, «uguale» o «con differenze»; F12 dà la riga «contenuto e cartelle».
-    Con «ordina» (anche: contenuto-grande ordina) il titolo Stato si clicca subito: i lotti rifanno la vista e d07 e d17,
-    «con differenze», finiscono in cima (coordinate di una finestra a tutto schermo a 175%)"""
+    (L'argomento «ordina», che cliccava il titolo Stato, non c'è più: il confronto non ha la colonna Stato.)"""
     base = os.path.join(TEMP, "confronto-grande-dati")
-    ordina = "ordina" in args
-    args = [a for a in args if a != "ordina"]
     n = int(args[0]) if args else 10000
     if os.path.isdir(os.path.join(base, "a")) and len(os.listdir(os.path.join(base, "a"))) == 20 + 0:
         pass
@@ -719,10 +722,6 @@ def prova_contenuto_grande(p, args):
                 scrivi(os.path.join(base, lato, "d%02d" % (i % 20), "f%d.dat" % i), byte, 4096, t)
     Z["imposta_dati"]("confronto_contenuto=1")
     w = due_riquadri(p, base)
-    if ordina:
-        time.sleep(0.4)
-        r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-        p.clic(r.left + 2412, r.top + 85)   # il titolo Stato del riquadro destro (attivo)
     time.sleep(1.0)
     p.png(w, PNG + "-grande-1s.png")
     time.sleep(6)
@@ -737,20 +736,19 @@ def prova_contenuto_grande(p, args):
 def prova_copia_differenze(p, args):
     """Copia → (Ctrl+Alt+→) con il confronto per contenuto acceso: una cartella «con differenze» (sotto-manca) o una riga
     ancora «in calcolo» non parte, e l'avviso lo dice (prompt 148). Prima si preme subito (con il thread che legge), poi,
-    a risultati pronti, la sola cartella: le foto sono da guardare. Coordinate di una finestra a tutto schermo a 175%"""
+    a risultati pronti, la sola cartella: le foto sono da guardare. Coordinate dell'area interna 984 × 672 (DA_PROVARE)"""
     CTRL = Z["CTRL"]
     base = cartelle_contenuto()
     Z["imposta_dati"]("confronto_contenuto=1")
     w = due_riquadri(p, base)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
+    sx, sy = origine(w)
     time.sleep(2.5)
-    p.clic(sx + 330, sy + 163)              # sotto-manca nel riquadro sinistro (con differenze)
+    p.clic(sx + 100, sy + 163)              # sotto-manca nel riquadro sinistro (con differenze)
     time.sleep(0.4)
     p.tasto(0x27, CTRL, ALT)                # Ctrl+Alt+→
     time.sleep(0.5)
     p.png(w, PNG + "-copia-cartella.png")
-    p.clic(sx + 330, sy + 215, (CTRL,))     # più contenuto.bin (diverso per contenuto): parte, e l'avviso dice che la cartella è saltata
+    p.clic(sx + 100, sy + 215, (CTRL,))     # più contenuto.bin (diverso per contenuto): parte, e l'avviso dice che la cartella è saltata
     time.sleep(0.3)
     p.tasto(0x27, CTRL, ALT)
     time.sleep(0.9)

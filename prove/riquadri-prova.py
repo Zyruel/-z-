@@ -19,6 +19,8 @@
 #   aggiungi   un'altra cartella data all'avvio con schede salvate: si aggiunge dopo le schede
 #              del riquadro attivo, che resta attivo
 #   chiusa     chiusura normale e riapertura con riapri_schede: gli stessi riquadri
+#   guide      (solo messaggi, il PC si può usare) la scheda trascinata: le guide compaiono e si colorano, Esc annulla,
+#              il rilascio su «sposta qui» e sulla guida ↓ (prompt 168)
 # Si usa finestre-prova.py (Prova, dati di z-f-dev salvati e rimessi, cartella di prova), con le sue
 # regole: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND. Alla fine le righe nuove del registro.
 import os, runpy, sys, time
@@ -368,7 +370,106 @@ def prova_sparite_schede(p, args):
     return ok
 
 
-PROVE = {"sparite-schede": prova_sparite_schede, "sparite": prova_sparite, "chiusa": prova_chiusa, "riavvio": prova_riavvio, "nuova": prova_nuova, "aggiungi": prova_aggiungi, "crash": prova_crash, "profilo": prova_profilo, "vecchi": prova_vecchi, "stretta": prova_stretta, "cattive": prova_cattive}
+def blocchi(r):
+    """Le schede di ogni riquadro di schede.txt, nell'ordine dei blocchi riquadro=N: [1, 2] = una e due"""
+    n = []
+    for x in r:
+        if x.startswith("riquadro="): n.append(0)
+        elif x.startswith("scheda=") and n: n[-1] += 1
+    return n
+
+
+def prova_guide(p, args):
+    """La scheda trascinata e le guide (DESIGN §7, «scheda trascinata»), solo con messaggi alla finestra (WM_MOUSEMOVE con
+    MK_LBUTTON, WM_LBUTTONDOWN e UP; finestra-prova.py come per la prova del confronto): niente mouse né tastiera veri, il PC
+    si può usare. Due riquadri affiancati, il sinistro con due schede (finestre, sotto), il destro con una (altra), il
+    sinistro attivo (il primo clic su un riquadro non attivo lo attiva e basta). Foto a ogni passo (PNG-guide-*.png):
+      1. trascinata oltre la soglia sul destro: le guide compaiono (la foto cambia); sopra «sposta qui» la guida si colora
+         (la foto cambia ancora); Esc annulla: le schede restano [2, 1];
+      2. rilasciata su «sposta qui» del destro: [1, 2];
+      3. trascinata su «sotto» del riquadro destro (ora con due schede) e rilasciata sulla guida ↓: il riquadro si divide in
+         basso, tre riquadri con una scheda ciascuno (riquadri=A500 R S500 R R)
+    Le x y sono dell'area interna 984 × 672 (misurata il 21/12/2026: il corpo del riquadro destro ha le guide ↑ a y 325,
+    «sposta qui» a 371, ↓ a 417, al centro x 800; il sinistro è troppo stretto per ← →)"""
+    fp = p.fp
+    c = CARTELLA
+    scrivi_dati("schede.txt", "aperto=1,0\r\nriquadri=A500 R R\r\nriquadro_attivo=1\r\n"
+                "riquadro=1\r\nanteprima=0\r\nattiva=0\r\nscheda=%s|\r\nscheda=%s|\r\n"
+                "riquadro=2\r\nanteprima=0\r\nattiva=0\r\nscheda=%s|\r\n" % (c, c + "\\sotto", c + "\\altra"))
+    Z["imposta_dati"]("riapri_schede=1")
+    Z["imposta_dati"]("anteprima=0")
+    p.avvia(None, principale=True)
+    time.sleep(2.5)
+    lp = lambda x, y: (y << 16) | (x & 0xFFFF)
+
+    def mv(x, y, giu=True):
+        fp(p.pid, "msg", 0x0200, 1 if giu else 0, lp(x, y))
+        time.sleep(0.3)
+
+    def foto(nome):
+        f = PNG + "-guide-" + nome + ".png"
+        fp(p.pid, "foto", f)
+        with open(f, "rb") as t: return t.read()
+
+    def afferra(x, y):
+        mv(x, y, False)
+        fp(p.pid, "msg", 0x0201, 1, lp(x, y))
+        time.sleep(0.2)
+        mv(x + 10, y + 20); mv(x + 80, y + 130)        # oltre la soglia, poi dentro il corpo
+        time.sleep(0.6)
+
+    def rilascia(x, y):
+        fp(p.pid, "msg", 0x0202, 0, lp(x, y))
+        time.sleep(1.5)
+
+    def stato(cond, s=6):
+        t0 = time.time()
+        while time.time() - t0 < s:
+            r = righe("schede.txt")
+            if cond(r): return r
+            time.sleep(0.3)
+        return righe("schede.txt")
+
+    ok = esito("partenza: due riquadri, schede [2, 1]", blocchi(stato(lambda r: blocchi(r) == [2, 1])) == [2, 1])
+    ferma = foto("0-partenza")
+    # 1. le guide compaiono e si colorano; Esc annulla
+    afferra(420, 20)                                   # la scheda «sotto» del riquadro sinistro
+    mv(700, 200)                                       # nel corpo del destro, fuori dalle guide
+    fuori = foto("1-guide")
+    ok &= esito("trascinata: compaiono le guide", fuori != ferma)
+    mv(800, 371)                                       # sopra «sposta qui» del destro
+    su = foto("2-sposta-qui")
+    ok &= esito("sopra «sposta qui» la guida si colora", su != fuori)
+    fp(p.pid, "tasto", "0x1B")                         # Esc
+    time.sleep(0.5)
+    rilascia(800, 371)
+    ok &= esito("Esc annulla: le schede restano [2, 1]", blocchi(stato(lambda r: False, 2)) == [2, 1])
+    # 2. rilasciata su «sposta qui»: la scheda passa nel riquadro destro
+    fp(p.pid, "clic", 300, 20)                         # la scheda «finestre»: il riquadro sinistro resta attivo
+    time.sleep(0.5)
+    afferra(420, 20)
+    mv(800, 371)
+    rilascia(800, 371)
+    r = stato(lambda r: blocchi(r) == [1, 2])
+    foto("3-sposta-qui-fatto")
+    ok &= esito("rilasciata su «sposta qui»: schede [1, 2]", blocchi(r) == [1, 2], str(blocchi(r)))
+    # 3. la scheda attiva del destro (sotto, in fondo alla sua fila) su ↓ del suo riquadro: divide in basso
+    afferra(718, 20)
+    mv(800, 417)
+    foto("4-guida-sotto")
+    rilascia(800, 417)
+    r = stato(lambda r: blocchi(r) == [1, 1, 1])
+    foto("5-diviso")
+    ok &= esito("rilasciata su ↓: tre riquadri con una scheda", blocchi(r) == [1, 1, 1], str(blocchi(r)))
+    ok &= esito("albero A500 R S500 R R", "riquadri=A500 R S500 R R" in r, str([x for x in r if x.startswith("riquadri=")]))
+    print("foto:", PNG + "-guide-*.png (da guardare: guide, guida colorata, riquadro diviso)")
+    return ok
+
+
+MESSAGGI = {"guide": prova_guide}   # le prove con soli messaggi: non vogliono il PC fermo
+
+
+PROVE = {"guide": prova_guide, "sparite-schede": prova_sparite_schede, "sparite": prova_sparite, "chiusa": prova_chiusa, "riavvio": prova_riavvio, "nuova": prova_nuova, "aggiungi": prova_aggiungi, "crash": prova_crash, "profilo": prova_profilo, "vecchi": prova_vecchi, "stretta": prova_stretta, "cattive": prova_cattive}
 
 
 def main():
@@ -377,13 +478,20 @@ def main():
     if forza: args.remove("--forza")
     if not args or args[0] not in PROVE:
         sys.exit("uso: riquadri-prova.py %s [--forza]" % "|".join(PROVE))
-    p = Prova()
+    msg = args[0] in MESSAGGI
+    if msg:
+        # solo messaggi: la finestra di ProvaMsg parte senza attivarsi e resta dietro (come confronto-messaggi-prova.py)
+        M = runpy.run_path(os.path.join(ROOT, "prove", "confronto-messaggi-prova.py"), run_name="messaggi")
+        p = M["ProvaMsg"]()
+        p.fp = M["fp"]
+    else:
+        p = Prova()
     if not os.path.exists(p.exe):
         sys.exit("non c'è %s: prima cmd //c '.\\build.bat z-f dev'" % p.exe)
     aperti = Z["processi"]("z-f-dev.exe")
     if aperti:
         sys.exit("z-f-dev aperti (PID %s): dati e messaggi sono in comune; chiudili per PID" % " ".join(map(str, aperti)))
-    if not forza:
+    if not forza and not msg:
         s = Z["libero_s"]()
         if s < Z["LIBERO_S"]:
             sys.exit("il PC è fermo da %.0f s (servono %d): qualcuno lo usa" % (s, Z["LIBERO_S"]))
