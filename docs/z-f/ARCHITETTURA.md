@@ -611,8 +611,9 @@ la correzione (0,03) no. L'handle resta un'informazione: sale a gradino.
 
 **Memoria di una finestra chiusa.** `panesFree` libera le cartelle lette di ogni finestra (`tabListsFree`: `Listing` di
 `A.cur`, delle schede e dei riquadri, puntatori nudi senza distruttore) e ciò che l'anteprima ha preso con `new`
-(`pvFree`). Misurato: una finestra aperta e chiusa lascia 0,01 MB (con WARP e con GPU); nel giro completo le
-allocazioni vive restano piatte.
+(`pvFree`). Prima di `panesFree` ogni finestra chiusa lasciava la cartella letta e quella dell'anteprima (circa
+115 KB con 200 voci, 0,15 MB per finestra: in una sessione lunga la memoria cresceva senza fermarsi). Misurato: una
+finestra aperta e chiusa lascia 0,01 MB (con WARP e con GPU); nel giro completo le allocazioni vive restano piatte.
 
 **Strumenti per la memoria.** `stabilita.py --solo <operazione>`, `--campione-giri`, `--opzioni` e la pendenza nel
 resoconto; `prove\handle-tipi.py` conta gli handle di un processo per tipo (`--salti N file.csv`: i campioni dove il
@@ -2346,7 +2347,8 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   «diverso» falso). `cmpTree` percorre le due cartelle con `FindFirstFileExW` senza seguire i
   collegamenti, si ferma al primo nome mancante o diverso e legge poi i file della stessa dimensione
   dal più piccolo; i tetti sono `CMP_DIR_MAX_ENTRIES` (voci delle due parti) e `CMP_DIR_MAX_READ`
-  (byte letti per lato), e oltre, o con un file illeggibile, l'esito è `CMT_OVER`.
+  (byte letti per lato), e oltre, o con un file illeggibile, l'esito è `CMT_OVER`. I tetti sono 200.000 voci
+  (`CMP_DIR_MAX_ENTRIES`) e 8 GiB per lato (`CMP_DIR_MAX_READ`).
 - **Letture insieme e esiti ricordati:** `CmpGroup` è il gruppo di `CMP_READ_THREADS` thread di
   lettura di un lavoro lungo (`CreateThread`, di sfondo): lo crea `cmpDeepRun` (uno per lavoro, non
   uno per gruppo di file) e i thread nascono alla prima `cmpParallel`, ognuno con i suoi due blocchi
@@ -2390,7 +2392,9 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   contrasti in `docs/core/DESIGN.md` §2) sotto selezione e hover, solo in Dettagli; *uguale* non ha
   tinta.
 - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 175%): F12 «confronto» 2,09 ms
-  (thread) + copia 2,52 ms sul thread UI (200.000 voci); nessuna riga nel registro per il confronto.
+  (thread) + copia 2,52 ms sul thread UI (200.000 voci); nessuna riga nel registro per il confronto. Con la
+  stessa coppia ricostruire la vista allineata costa da 1 a 12 ms secondo la colonna dell'ordine, e lo scorrimento
+  resta sotto il millisecondo per frame.
 - *Misurato, il contenuto* (19/12/2026, `prove\confronto-contenuto-misura.cpp`, MSVC, cache calda;
   F12 ha le righe «contenuto e cartelle» e «visita»):
   - in memoria: hash a 64 bit 14,5 GB/s, `memcmp` 24,6 GB/s;
