@@ -361,6 +361,11 @@ struct PairState {
     uint32_t cmpLen[2] = {};
     uint64_t cmpId[2] = {};
     uint32_t cmpDirs = 0;
+    // Come stavano i riquadri quando la vista allineata è stata fatta (cmpViewBuild): il lato che sta a sinistra (o in
+    // alto) e se stanno uno sull'altro. Le chiavi «Solo a sinistra» e «Solo a destra» delle righe e le etichette sono di
+    // quel momento; se la disposizione cambia (panesLayout → cmpLayoutMoved) la vista si rifà
+    int cmpFirst = 0;
+    bool cmpVert = false;
     // Il lato (0 o 1) che comanda lo scorrimento comune (ordine, gruppi e filtri sono della coppia): il riquadro
     // attivo se è uno dei due, altrimenti l'ultimo che lo è stato
     int lead = 0;
@@ -548,6 +553,7 @@ struct App : UiState, PaneState, TableWin {
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
     bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
     bool sessionOn = false;    // partita (device creato): salva in schede.txt (sessionTouch); la finestra del confronto no
+    bool leaving = false;      // ha deciso di uscire senza aspettare lo scambio dell'exe (winsLeaveClaim, main.cpp), fino al suo WM_DESTROY
     // La finestra del confronto (DESIGN §7, "Confrontare"; compare.cpp): due riquadri collegati
     // con il confronto acceso, senza barra laterale, anteprima e schede, che non si salva né si riapre
     bool cmpWin = false;
@@ -717,6 +723,7 @@ static bool cmpColMenu(int x, int y);     // compare.cpp: tasto destro sull'inte
 static bool cmpColTip(int x, int y, int& kind, int& index); // compare.cpp: il tooltip della colonna di mezzo (true: il punto è suo)
 static std::wstring cmpColTipTitle(int index, std::wstring* note); // compare.cpp: il titolo (e la riga sotto) del tooltip di un glifo
 static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
+static bool cmpHereSecond();              // compare.cpp: cmpHere, e il riquadro di App sta a destra (o sotto) di com'erano i due quando la vista è stata fatta
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
 static bool cmpViewBuild();               // compare.cpp: da applyFilter, con il confronto: ordine, filtro e gruppi delle righe unite e la vista dei due riquadri (false: le righe non valgono, vista normale)
@@ -733,6 +740,7 @@ static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) 
 static int cmpFirstSide(bool* vertical = nullptr); // compare.cpp: il lato (0 o 1) dei due collegati che sta a sinistra, o in alto se stanno uno sull'altro
 static bool cmpCopyRight(bool* vertical); // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista); vertical: stanno uno sull'altro
 static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
+static void cmpLayoutMoved();             // compare.cpp: panesLayout: se i riquadri hanno cambiato posto, la vista allineata si rifà (messaggio)
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static void onCmpDeep(struct CmpDeepRes* r, bool viewNow = true); // compare.cpp: gli esiti del lavoro lungo (contenuto, cartelle), a lotti (WM_APP_CMPDEEP)
@@ -769,7 +777,7 @@ static volatile LONG64 g_profMergeUs = 0, g_fdJumpUs = 0;
 // input.cpp alla chiusura, e chi avvia [z]f cerca la più in alto per consegnarle la cartella
 static const wchar_t* kInstanceProp = L"z-f.istanza";
 // Mutex "Local\z-f-istanza" del processo principale: lo chiude l'ultima finestra del processo
-// (input.cpp, WM_DESTROY, winsClosing), non la fine del processo. Il processo che esce può metterci
+// (input.cpp, WM_DESTROY, winsClosingState), non la fine del processo. Il processo che esce può metterci
 // più di un secondo, e intanto chi avvia [z]f troverebbe il mutex senza la finestra e aspetterebbe
 // FWD_WAIT per niente. Prima di chiuderlo si scrivono i file in coda: il processo principale nuovo
 // li legge già aggiornati
@@ -808,7 +816,8 @@ static const wchar_t* errWhy(DWORD err);          // fileops.cpp: perché un ele
 static void deleteSelected(bool permanent);       // fileops.cpp: selezione nel Cestino (permanent: Shift+Canc, alla shell)
 static void recyclePaths(std::vector<std::wstring> src); // fileops.cpp: questi percorsi nel Cestino
 static bool closeDeferred();                      // fileops.cpp: WM_CLOSE con operazioni sui file in corso o lo scambio dell'exe in corso (l'ultima finestra)
-static bool winsLast();                           // main.cpp: questa è l'ultima finestra del processo (anche una nascosta in attesa conta)
+static bool winsLeaveClaim();                     // main.cpp: questa finestra può uscire senza lasciare il processo senza finestre (una nascosta in attesa conta); prenota l'uscita, con un conto solo
+static void winsLeft();                           // main.cpp: WM_DESTROY, dopo winsClosingState: la prenotazione di winsLeaveClaim finisce
 static void closeIfIdle();                        // fileops.cpp: chiusura rimandata, se non resta niente in corso
 static bool shellMenuBusy();                      // shell.cpp: un menu completo della shell, o un suo comando, in corso
 static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio
@@ -917,6 +926,5 @@ static void winOpenMenu(int x, int y, bool byKey);   // launcher.cpp: il menu de
 static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)
 static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> lines, HWND behind); // main.cpp: una finestra nuova al suo posto, con le schede da riaprire (un profilo), sotto behind
 static void sessionTouch();                          // tabs.cpp: schede o posto cambiati, schede.txt poco dopo
-static bool winsClosing();                           // main.cpp: WM_DESTROY, true se è l'ultima finestra del processo
+static bool winsClosingState(bool wasHidden, bool& shownLast); // main.cpp: WM_DESTROY (wasHidden: A.closePending), true se è l'ultima finestra del processo; shownLast: nessuna finestra visibile resta (le altre sono nascoste in attesa). Un conto solo
 static void winHidden(bool on);                      // main.cpp: questa finestra è chiusa in attesa di un'operazione sui file (o torna visibile)
-static bool winsShownLast();                         // main.cpp: dopo winsClosing: nessuna finestra visibile resta (le altre sono nascoste in attesa)

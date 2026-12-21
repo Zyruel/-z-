@@ -14,7 +14,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Nessuna voce aperta: le undici del 21/12/2026 le ha decise Zyruel (sotto, in «Da correggere»; chi, quando e il motivo in `locale/scelte-design.md`).
+Le undici del 21/12/2026 le ha decise Zyruel (sotto, in «Da correggere»; chi, quando e il motivo in `locale/scelte-design.md`). Resta una:
+
+- [ ] **La copia delle liste a ogni rilettura del confronto: limitare la frequenza o no** (165, `cmpStart`, `cmpSnap`,
+  `compare.cpp`). Oggi si copiano `e`, `keys` e `lower` dei due lati a ogni arrivo di una lista (circa 2,5 ms con 100.000 voci
+  per lato, misurati; scritto come limite in ARCHITETTURA, «La rilettura»). **Proposta** (di Claude, non decisa): non
+  limitare, perché aspettare il calcolo in volo ritarderebbe il risultato nuovo di quanto manca al vecchio per risparmiare quei
+  2,5 ms. L'altra strada: non far partire un calcolo mentre ne è in volo uno (la generazione nuova lo fa già smettere) e rifarlo
+  al suo arrivo. Il peso su una cartella che cambia di continuo non è misurato: se Zyruel vuole deciderlo, prima si misura.
 
 ## Da correggere
 
@@ -80,30 +87,9 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   non passa da `new` (heap di sistema, texture, driver). Da fare, solo se serve: la stessa prova con 3000 giri
   (`python -I -X utf8 prove/stabilita.py --exe <copia di build\z-f-dev.exe> --giri 3000 --campione-giri 100 --episodio 0
   --senza-finale`, circa 7 ore) per vedere se dopo il giro 1000 la curva resta piatta; con 0,03 MB per giro una notte da
-  8 ore (circa 3400 giri) cresce di 100 MB al massimo, contro oltre 1 GB di prima.
-- [ ] **`handle-tipi.py`: l'analisi del file `--csv` e il confronto di due istantanee `--nomi` si fanno ancora a mano**
-  (prompt 159, ritrovati tre volte con Python in linea: i salti del totale tra due campioni, i tipi che crescono tra due
-  finestre di tempo, i nomi in più tra due istantanee). Da fare: `--salti N` (stampa i campioni dove il totale cambia di
-  almeno N) e `--confronta a.txt b.txt` (nomi in più o in meno per tipo).
-- [ ] **`nome.z-nuovo` resta se il processo muore tra la copia accanto e il cambio di nome** (resto della voce sulla
-  sostituzione senza Cestino, prompt 147 e 157). `runSync` (`fileops.cpp`) copia la nuova accanto alla vecchia con
-  `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e
-  nessuno lo ripulisce (compare come «solo qui» nel confronto). Da fare: toglierlo all'apertura della cartella, o
-  scriverlo come limite.
-- [ ] **Due finestre chiuse insieme durante lo scambio dell'exe escono tutte e due, e il consenso può perdere la sua
-  finestra** (controllo del 158; `fileops.cpp`, `closeBusy`, `winsLast`, `main.cpp` `g_winsOpen`). (a) Con due
-  finestre visibili e lo scambio in corso, «Chiudi tutte le finestre» dalla barra delle applicazioni manda due `WM_CLOSE`
-  a due thread: `winsLast()` guarda `g_winsOpen`, che scende solo nel `WM_DESTROY` (`winsClosing`), quindi se il secondo
-  `WM_CLOSE` arriva prima del `WM_DESTROY` del primo vede ancora 2 e nessuna delle due aspetta: il processo esce a scambio
-  in corso. Lo stesso per due finestre nascoste in attesa di operazioni sui file che finiscono insieme (`closeIfIdle`). La
-  decisione «sono l'ultima» e il decremento non sono un'operazione sola. Da fare, se serve: un contatore di finestre che
-  stanno uscendo (`g_winsLeaving`, preso con `InterlockedIncrement` al momento di decidere di non aspettare e rilasciato dopo
-  `winsClosing`), e un flag per finestra; non fatto nella revisione perché tocca il conteggio da cui dipende la
-  sessione (`sessionLeave`) e non si può provare con due thread veri qui. (b) La finestra proprietaria del consenso di
-  Windows (`updAdminStart`, `j->owner = UI.hwnd`) può essere chiusa subito se non è l'ultima: il consenso resta senza
-  proprietario, ma Windows lo mostra lo stesso (non provato col consenso vero); l'esito, se la finestra non c'è più,
-  passa da `updOrphan` e `updSwapEnded` richiama chi aspetta (letto nel codice, non provato).
-
+  8 ore (circa 3400 giri) cresce di 100 MB al massimo, contro oltre 1 GB di prima. Prompt 165 (21/12/2026): la prova da
+  3000 giri non è stata lanciata (circa 7 ore, il PC resta occupato): la lancia una sessione quando Zyruel dà il sì; senza,
+  il residuo resta com'è misurato qui sopra.
 - [ ] **Un lotto di esiti rifà la vista durante un gesto, se la vista dipende dallo Stato** (controllo del prompt 148,
   dubbio; `onCmpDeep`). Ora `onCmpDeep` rifà la vista solo con ordinamento, gruppo o filtro per Stato
   (`cmpViewUsesState`): negli altri casi solo `A.dirty`, e la prova `contenuto-grande ordina` lo mostra giusto.
@@ -143,30 +129,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   va davanti senza tasti (`_davanti_senza_tasti`: `AttachThreadInput` e `SetForegroundWindow`, solo a PC fermo da `LIBERO_S`)
   quando davanti non c'è una finestra della prova; `finestre-prova.py` deve restare uguale in [z]f e [z]t: la stessa modifica
   nel repository di [z]t.
-- [ ] **Il confronto, un nit del secondo `/code-review` del prompt 145** (`app/z-f/compare.cpp`; gli altri due,
-  `cmpMerge` quadratico e la verifica dell'ordine di `cmpSnap`, sono corretti nel prompt 155):
-  - `cmpCarry` guarda 32 voci avanti nella lista di prima: dopo più di 32 voci tolte di fila (una
-    cancellazione di massa) le seguenti restano senza stato fino al risultato, e con il filtro «solo
-    differenze» la vista si svuota per qualche frame (selezione e scorrimento persi). Le righe unite
-    (`cmpCarryRows`) in quel caso cadono come prima (vista normale fino al risultato: se tra le due
-    letture ne sono cambiate più di 32 da entrambe le parti). Da fare se capita: una tabella dei nomi
-    (come `remapByName`) oltre la finestra, per lo stato e per le righe.
-
-- [ ] **Il confronto copia le due liste sul thread UI a ogni rilettura, senza limite di frequenza**
-  (`app/z-f/compare.cpp`, `cmpStart`, `/code-review` del prompt 145, nit). Con due cartelle grandi e
-  occupate (Download con 100.000 voci per lato) ogni notifica dell'osservatore costa circa 2,5 ms sul
-  thread UI (misurato) e avvia un thread. Non rompe niente, e la rilettura stessa è già raggruppata
-  dall'osservatore (`WATCH_BATCH`); da fare, se serve: non partire se un calcolo è ancora in volo e
-  rifarlo al suo arrivo. Il numero reale si guarda con F12, «confronto», in una cartella che cambia.
-
-- [ ] **Due finestre che finiscono nello stesso istante, una nascosta e una visibile** (gruppo K, 18/12,
-  dubbio, rarissimo): `g_winsOpen` e `g_winsHidden` (`main.cpp`) sono due atomici letti uno dopo l'altro
-  (`winsShownLast`): se si leggono sfasati, nel `schede.txt` può restare la finestra nascosta, più vecchia,
-  al posto di quella visibile, e al prossimo avvio si riapre quella. Una correzione vera vuole un contatore
-  unico impacchettato (un meccanismo nuovo); riordinare i decrementi sposta solo l'errore. La prova
-  `nascosta` ora copia 6000 file (Ctrl+C, Ctrl+V) invece di usare il Cestino, ma dipende ancora dal tempo:
-  la copia deve durare fino alla consegna da fuori.
-
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
   `\\server\condivisione\sub` e Invio si apriva "sub" vuota; con `\\server\condivisione\` e Invio
@@ -179,7 +141,13 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   vedono i suoi file; che cosa dicevano titolo, barra di stato e avviso della cartella vuota; le
   righe di `z-f-log.txt` di quel momento; se si ripete scrivendo di nuovo il percorso intero
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
-  comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
+  comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice. Nel 165 `enumFindFirst` ha avuto
+  una riga di registro («elenco: cartella vuota senza «.»», con il codice 2) quando la cartella non è una radice: se compare,
+  al lavoro, è proprio questo caso (anche un volume montato in una cartella, vuoto, la scrive). Non riprodotto qui:
+  `prove\rete.ps1` chiede il consenso di Windows e non è stata lanciata.
+- [ ] **Il consenso dell'aggiornamento senza la finestra che l'ha chiesto** (165; motore, `dev-core`): chiusa la finestra
+  proprietaria (`j->owner`, `updAdminStart`) mentre il consenso è aperto, il consenso resta senza proprietaria e l'esito passa da
+  `updOrphan` (non provato col consenso vero). Tenerla viva vorrebbe un'informazione del motore (`U.asker`).
 
 - [ ] **`fileGet` ripete i codici di rete di `netDown` (`app/z-f/app.cpp`) e ne lascia fuori alcuni** (revisione
   del prompt 151, 19/12, dubbio): `netDown` elenca gli stessi `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,
@@ -187,7 +155,8 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   `ERROR_NETNAME_DELETED`, `ERROR_NO_NETWORK`, `ERROR_CONNECTION_UNAVAIL`, che per un server spento danno «non si
   legge (codice N)». Inoltre la soglia `UPD_NET_SLOW_MS` (5 s) presume che un nome sbagliato dia
   `ERROR_BAD_NETPATH` subito: su questo PC sì (2–30 ms per tre nomi), in una rete con una risoluzione lenta
-  (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Strada: un solo elenco in `core/` usato da tutti e due.
+  (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Strada: un solo elenco in `core/` usato da tutti e due:
+  prompt 167 (`dev-core`).
 
 - [ ] **`saveFailLog`: una scrittura saltata non azzera la riga** (`/code-review` del prompt 150, nit; è la
   regola chiesta: una riga per nome finché l'esito non cambia). La riga si azzera solo con una scrittura
@@ -195,15 +164,5 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   (`make` mette `write` a `false`, nessuna modifica in attesa), poi fallisce di nuovo con lo stesso codice: nessuna
   seconda riga, e il registro sembra dire che il secondo fallimento non c'è stato. Strada: azzerare la riga
   anche per una scrittura saltata, o lasciare e dirlo in ARCHITETTURA (già dice «torna dopo una scrittura
-  riuscita»).
+  riuscita»). Motore: prompt 167 (`dev-core`).
 
-- [ ] **«Solo a sinistra» e «Solo a destra»: due casi di bordo** (21/12/2026, `/controllo` della modifica; `compare.cpp`
-  `CmpRows::first`, `columns.cpp` `FileRows::bucket`). (a) `first` si legge alla costruzione, le etichette di
-  `colValueLabel` a ogni disegno: se i due riquadri cambiassero posto con un filtro o un gruppo per Stato attivo, i titoli
-  seguirebbero il posto nuovo e le righe no, finché la vista non si rifà per un altro motivo. Nella finestra del confronto
-  la disposizione è fissa (da verificare che nessun gesto la cambi). (b) Col confronto acceso ma le righe non valide
-  (`cmpViewBuild` ritorna false: righe in calcolo, liste cambiate) la vista ripiega sulle voci del riquadro, che non sanno
-  il lato: dà sempre la chiave 2, e un filtro su «Solo a destra» dà una lista vuota per qualche fotogramma. Strada: invalidare
-  la vista al cambio di disposizione; nel ripiego tenere il filtro dello Stato com'era (o confrontare con `cmpFirstSide`).
-  Provate a messaggi: `prove\confronto-filtro-prova.py` (menu, filtro, gruppi), non le due cose di sopra né i riquadri uno
-  sull'altro («Solo sopra» e «Solo sotto»).

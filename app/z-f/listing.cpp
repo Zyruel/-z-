@@ -69,7 +69,8 @@ enum { COL_NAME = 0, COL_DATE = 1, COL_SIZE = 2, COL_LINK = 3, COL_TYPE = 4, COL
 enum : uint8_t { CMP_NONE = 0, CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER };
 constexpr uint8_t CMP_GROUP_OVER = 4; // la chiave del gruppo «Non verificate» (kCmpLabels, columns.cpp); 0..3 sono gli stati (la 5 è sotto)
 // Le righe unite del confronto (compare.cpp) distinguono il lato di «solo qui»: la chiave 2 (CMP_ONLY) è «Solo a
-// sinistra» (o sopra), questa è «Solo a destra» (o sotto). Una lista sola, senza l'altra di fronte, dà sempre 2
+// sinistra» (o sopra), questa è «Solo a destra» (o sotto). Una lista sola, senza l'altra di fronte, dà 2; il
+// riquadro di destra (o sotto) dà 5 (FileRows::bucket, cmpHereSecond)
 constexpr uint8_t CMP_GROUP_ONLY_2 = 5;
 // Il gruppo di uno stato nei filtri e nei gruppi: la chiave del valore (etichette: kCmpLabels, columns.cpp).
 // "Con differenze" sta con "Diversi" (il filtro che toglie le uguali le tiene), "in calcolo" con "non ancora
@@ -316,7 +317,21 @@ static void enumFindFirst(Listing* l, const std::wstring& lp) {
                                 FIND_FIRST_EX_LARGE_FETCH);
     if (h == INVALID_HANDLE_VALUE) {
         l->err = GetLastError();
-        if (l->err == ERROR_FILE_NOT_FOUND) l->err = 0; // radice vuota
+        if (l->err == ERROR_FILE_NOT_FOUND) { // radice vuota
+            l->err = 0;
+            // In una cartella che non è una radice «.» e «..» ci sono sempre: un 2 qui non è «vuota» ma una risposta
+            // strana del server (condivisione con elenco per accesso, collegamento DFS: un percorso di rete scritto in
+            // «Vai a» che si apre vuoto). Si apre com'era, ma resta nel registro, per capirlo al lavoro. Anche un volume
+            // montato in una cartella, vuoto, dà la stessa riga: una riga in più, non un errore
+            std::wstring p = l->path;
+            while (p.size() > 3 && p.back() == L'\\') p.pop_back();
+            bool root = (p.size() <= 3 && p.size() >= 2 && p[1] == L':');
+            if (!root && p.size() > 2 && p[0] == L'\\' && p[1] == L'\\') {
+                size_t a = p.find(L'\\', 2);
+                root = a != std::wstring::npos && p.find(L'\\', a + 1) == std::wstring::npos; // \\server\condivisione
+            }
+            if (!root) hitchLog("elenco: cartella vuota senza «.» (non una radice)", ERROR_FILE_NOT_FOUND, 0);
+        }
         return;
     }
     do {

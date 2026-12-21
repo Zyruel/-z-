@@ -612,8 +612,11 @@ la correzione (0,03) no. L'handle resta un'informazione: sale a gradino.
 **Memoria di una finestra chiusa.** `panesFree` libera le cartelle lette di ogni finestra (`tabListsFree`: `Listing` di
 `A.cur`, delle schede e dei riquadri, puntatori nudi senza distruttore) e ciò che l'anteprima ha preso con `new`
 (`pvFree`). Misurato: una finestra aperta e chiusa lascia 0,01 MB (con WARP e con GPU); nel giro completo le
-allocazioni vive restano piatte. Strumenti: `stabilita.py --solo <operazione>`, `--campione-giri`, `--opzioni` e la
-pendenza nel resoconto; `prove\handle-tipi.py` conta gli handle di un processo per tipo.
+allocazioni vive restano piatte.
+
+**Strumenti per la memoria.** `stabilita.py --solo <operazione>`, `--campione-giri`, `--opzioni` e la pendenza nel
+resoconto; `prove\handle-tipi.py` conta gli handle di un processo per tipo (`--salti N file.csv`: i campioni dove il
+totale cambia di N; `--confronta a.txt b.txt`: i nomi in più o in meno tra due uscite di `--nomi`).
 
 **Handle: un blocco, non una crescita.** Con le miniature la principale prende una volta circa 80–140 handle in più
 (`Mutant`, `Key`, `File`, `Event`) e poi resta ferma: ogni thread del pool (`thThread`, `thumbs.cpp`) crea al primo
@@ -650,7 +653,7 @@ pool e della shell, non un difetto.
     `\\192.0.2.1\prova`, 14–18 ms con cartella, file, `/select,` e percorso che non c'è;
     `--prova-avvio` (mediana di 15 giri): contenuto 38 ms, icone 66 ms.
 - **Il mutex** (`Local\z-f-istanza`) dice "c'è un processo principale": lo tiene il processo finché
-  ha una finestra. Lo chiude l'ultima finestra nel suo `WM_DESTROY` (`winsClosing`: un contatore
+  ha una finestra. Lo chiude l'ultima finestra nel suo `WM_DESTROY` (`winsClosingState`: un contatore
   delle finestre aperte o in partenza che scende all'inizio della chiusura, così due finestre che
   chiudono insieme non si aspettano a vicenda e una che sta partendo lo tiene aperto), non a fine
   processo: uscire può durare secondi (vedi "Barra laterale", le voci lente). Se nessuna finestra
@@ -1728,7 +1731,7 @@ pool e della shell, non un difetto.
     nell'ordine giusto. Salva solo il processo principale (`g_sessionProc`): non quelli aperti con
     un'opzione `--` o diventati un processo a sé per la risposta 2 di una versione di prima
     (`FWD_NEW`), salvo il principale riaperto dopo un aggiornamento (`--principale`).
-  - **Chiusura** (`sessionLeave`, in `WM_DESTROY` dopo `winsClosing`): una finestra che chiude esce
+  - **Chiusura** (`sessionLeave`, in `WM_DESTROY` dopo `winsClosingState`): una finestra che chiude esce
     dal file; l'ultima che si vedeva ci resta e lo riscrive senza `aperto=` (lo scrive `saveFlush`
     prima di liberare il mutex); una che chiude insieme a lei ne esce dopo, sempre senza la riga.
   - **Finestre nascoste in attesa** (`closeDeferred`, `winHidden`, `SessionWin::hidden`): non
@@ -2431,9 +2434,18 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     stato delle voci per nome e `cmpCarryRows` le righe (ogni voce passa alla sua posizione nuova,
     una voce sparita lascia la riga all'altro lato, una voce nuova ha una riga «solo qui» in fondo;
     `cmpRowDirs` rifà `dirs`, `cmpGenNew` toglie valore al lavoro in volo), così i due
-    riquadri restano allineati fino all'esito. Se tra le due letture sono cambiate più voci della
-    finestra di ricerca (32) da entrambe le parti, l'abbinamento non regge e le righe cadono come
-    prima: vista normale fino all'esito.
+    riquadri restano allineati fino all'esito.
+  - **L'abbinamento per nome** (`cmpCarryMatch`). La ricerca guarda 32 voci avanti nella lista di
+    prima (le due letture hanno le voci nello stesso ordine); le voci rimaste senza compagna (una
+    cancellazione di massa) si cercano per nome in una tabella delle sole voci di prima non abbinate
+    (`usedOld`, chiavi che sono viste sui nomi di prima), costruita solo se ne restano da tutte e due le
+    parti. Se anche così sono cambiate più di 32 voci da entrambe le parti, le righe cadono: vista normale
+    fino all'esito. Misurato (`prove\confronto-stato-prova.cpp`, 100.000 voci con 50.000 tolte di fila,
+    il caso peggiore): 17–18 ms.
+  - **La copia delle liste a ogni rilettura (limite).** `cmpStart` copia sul thread UI `e`, `keys` e
+    `lower` dei due lati a ogni arrivo di una lista (`cmpSnap`): con 100.000 voci per lato circa 2,5 ms
+    (F12 «confronto»), una volta per rilettura, già raggruppata dall'osservatore (`WATCH_BATCH`). La
+    frequenza non si limita; il peso su una cartella che cambia di continuo non è misurato.
   - **La rilettura dell'altro riquadro.** La vista nuova la applica `cmpSideApply` prima
     che `remapByName` rifaccia la sua selezione (`selFlags` ha ancora la misura della lista di
     prima): lì non tocca selezione e cursore, li sistema `listReload`.
@@ -2443,17 +2455,20 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     nel registro della build di prova).
   - **La sorgente e le viste.** `CmpRows` è la sorgente di righe per `tableFilterInto` e
     `tableGroupsBuild` del motore, con una `FileRows` per lato. Il valore di una riga in una
-    colonna è uno solo (`bucket`): `COL_STATE` lo stato della riga, e «solo qui» si divide per il
-    posto sullo schermo: `CMP_ONLY` (la chiave 2, «Solo a sinistra», o «Solo sopra») e
-    `CMP_GROUP_ONLY_2` (la chiave 5, «Solo a destra», o «Solo sotto»), secondo il lato che dà
-    `cmpFirstSide` (letto dal costruttore, `CmpRows::first`; le etichette sono in `colValueLabel`,
-    che guarda `cmpFirstSide` anche per i titoli dei gruppi; `cmpStateOfGroup` rende lo stato per il
-    rango, e a pari rango sinistra viene prima). Una lista sola (`FileRows::bucket`) non sa il lato e
-    dà sempre la chiave 2. Filtri e gruppi aperti non si salvano (`viste.txt` ha solo la colonna del
-    gruppo, `impostazioni.txt` nessun filtro), quindi niente da migrare dal vecchio «Solo qui». Per le
-    altre colonne: la voce che c'è, se c'è da un
-    lato solo; da tutti e due le date (`pick`) la più recente, Dimensione la chiave di fascia più
-    alta, Attributi l'unione dei bit (`AK_NONE` non conta), Tipo e Destinazione la voce di sinistra.
+    colonna è uno solo (`bucket`): `COL_STATE` lo stato della riga. Per le altre colonne: la voce
+    che c'è, se c'è da un lato solo; da tutti e due le date (`pick`) la più recente, Dimensione la
+    chiave di fascia più alta, Attributi l'unione dei bit (`AK_NONE` non conta), Tipo e Destinazione
+    la voce di sinistra. Filtri e gruppi aperti non si salvano: niente da migrare dal vecchio «Solo qui».
+  - **«Solo a sinistra» e «Solo a destra».** «Solo qui» si divide per il posto sullo schermo:
+    `CMP_ONLY` (la chiave 2, «Solo a sinistra», o «Solo sopra») e `CMP_GROUP_ONLY_2` (la chiave 5,
+    «Solo a destra», o «Solo sotto»), secondo il lato che dà `cmpFirstSide`, letto una volta quando la
+    vista si fa (`cmpViewBuild`, in `A.pair.cmpFirst` e `cmpVert`): `CmpRows::first` e le etichette di
+    `colValueLabel`, anche per i titoli dei gruppi, leggono quello, non la disposizione di adesso;
+    `cmpStateOfGroup` rende lo stato per il rango, e a pari rango sinistra viene prima.
+  - **I riquadri che cambiano posto.** `panesLayout` chiama `cmpLayoutMoved`, che manda
+    `WM_APP_COMPARE` con wParam 1: la vista si rifà (`cmpLayoutApply`). Il ripiego senza righe valide
+    (`FileRows::bucket`: una lista sola) dà al «solo qui» del riquadro di destra (o sotto) la chiave 5
+    (`cmpHereSecond`), così un filtro su «Solo a destra» non svuota la lista per qualche fotogramma.
   - **Testo e gruppi.** Il testo passa se combacia il nome di uno dei due lati. Non c'è un gruppo
     «manca»: un gruppo è uno per riga, con il titolo su tutti e due i lati.
   - **`cmpRowsSort` e `cmpSidesBuild`** (pure, le chiama anche la prova). `cmpRowsSort` ordina le
@@ -2500,6 +2515,10 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     (`syncTempName`), nello stesso `foRun` di copia delle altre; solo per quelle riuscite la vecchia
     va nel Cestino con `foRun(FK_RECYCLE, …)` e il nome temporaneo diventa quello vero
     (`MoveFileExW` senza sostituire), con la coppia `IK_RECYCLED`/`IK_CREATED`.
+  - *Limite di `runSync`:* se [z]f finisce (crash, spegnimento) tra la copia accanto e il cambio di
+    nome, il temporaneo `nome.z-nuovo` resta nella cartella e nessuno lo ripulisce (nel confronto
+    compare «solo qui»; si toglie a mano). Non si toglie da sé all'apertura di una cartella:
+    cancellerebbe un file dal nome che potrebbe essere dell'utente, per un caso raro.
   - *La conferma di `foRun` (FK_RECYCLE, per ogni Cestino: Canc, annulla di una copia,
     sostituzione):* `recycleFlags` ha `FOF_WANTNUKEWARNING` e mai `FOF_NOCONFIRMATION`: dove il
     Cestino non c'è (rete) o il file è troppo grande la shell chiede «eliminare definitivamente?»
@@ -4054,15 +4073,31 @@ di comando.
   `annulla_dopo_riavvio` (spenta) si salva in `%APPDATA%\z-f\annulla.txt`.
 - **Chiudendo [z]f durante un'operazione** la finestra sparisce subito, ma il processo esce solo
   quando l'operazione è finita; riaprendo [z]f nel frattempo torna la stessa finestra.
-- **Chiudendo l'ultima finestra durante lo scambio dell'exe di un aggiornamento** (`closeBusy`:
-  `UH`, il menu della shell, e `updSwapRunning()` con `winsLast()`): come per un'operazione, la
+- **Chiudendo l'ultima finestra durante lo scambio dell'exe di un aggiornamento** (`closeBlocked`:
+  `UH`, il menu della shell, e `updSwapRunning()` con `winsLeaveClaim()`): come per un'operazione, la
   finestra sparisce e `closeIfIdle` la distrugge a scambio finito, quando il motore chiama
   `appUpdateSwapEnded` (anche per una finestra in attesa con `UI.restartOnExit` già vero, un riavvio
-  chiesto da un altro processo: si richiude come le altre). Con altre finestre aperte
-  (`g_winsOpen` > 1) quella che si chiude esce subito. Lo stato dello scambio è per processo: con
-  `--new-window` un altro processo non lo sa.
-  - *Prova:* `prove\uscita-scambio-prova.cpp` (controlli sul codice vero con una finestra vera); il
-    consenso vero è in `prove\da-verificare.md`.
+  chiesto da un altro processo: si richiude come le altre). Con altre finestre che restano quella
+  che si chiude esce subito. Lo stato dello scambio è per processo: con `--new-window` un altro
+  processo non lo sa.
+  - *Chi resta:* lo decide `winsLeaveClaim` (`main.cpp`) con un'operazione sola: la finestra prenota
+    l'uscita (`g_winsLeaving`, `A.leaving`, fino al suo `WM_DESTROY`, `winsLeft`) solo se le finestre
+    aperte meno le prenotate non scendono a zero. `closeBlocked` non è una domanda pura: chi riceve
+    `false` distrugge subito la finestra. Due `WM_CLOSE` insieme (la barra delle applicazioni «Chiudi
+    tutte le finestre») o due nascoste in attesa che finiscono insieme non escono più tutte e due: una
+    aspetta, e una nascosta in attesa conta come aperta e tiene il processo.
+  - *Il conto:* `g_winsState` (nei 32 bassi le finestre aperte, negli alti le nascoste in attesa) è un
+    valore solo, così `winsClosingState` dà «ultima del processo» e «ultima visibile» da uno stesso conto.
+  - *Limite:* la finestra che ha chiesto lo scambio è la proprietaria del consenso di Windows
+    (`updAdminStart`, `j->owner`). Se si chiude e non è l'ultima, il consenso resta senza
+    proprietaria: Windows lo mostra lo stesso (non provato col consenso vero) e l'esito, senza
+    la finestra, passa da `updOrphan` e `updSwapEnded`, che richiama chi aspetta.
+  - *Limite:* una finestra in partenza conta come compagna che resta anche se poi non parte
+    (`CreateWindowEx` o `CreateThread` falliti, `winsClosing`): se l'unica finestra rimasta aveva
+    prenotato l'uscita per lei, il processo finisce con lo scambio a metà. Già così con `winsLast`.
+  - *Prova:* `prove\uscita-scambio-prova.cpp` (il codice vero con una finestra vera; le due
+    finestre che chiudono insieme sono simulate in sequenza, un solo `A`) e il conto unico; la
+    concorrenza vera e il consenso vero sono in `prove\da-verificare.md`.
 
 **Misurato:** registrare un'operazione costa meno di un microsecondo; annullare l'eliminazione di 5
 elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms). Rinomina, cartella e file nuovi: nessuna

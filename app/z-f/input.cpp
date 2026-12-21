@@ -557,7 +557,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onListing((Listing*)lp);
         return 0;
     case WM_APP_COMPARE:
-        onCompare((CmpRes*)lp); // nullptr: il confronto si è spento (cmpOff)
+        if (wp == 1) cmpLayoutApply(); // i riquadri hanno cambiato posto (cmpLayoutMoved)
+        else onCompare((CmpRes*)lp);   // nullptr: il confronto si è spento (cmpOff)
         return 0;
     case WM_APP_CMPDEEP:
         onCmpDeep((CmpDeepRes*)lp);
@@ -1400,11 +1401,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // del confronto: si chiude e non torna (DESIGN §10; una riga «finestra=» senza schede aprirebbe una finestra qualunque)
         if (!A.cmpWin) restartKeep();
         // Dopo un aggiornamento, chiusa prima di aver aperto le altre finestre: le apre adesso, o si
-        // perderebbero (il file è già cancellato). Prima di winsClosing: contano, il processo resta
+        // perderebbero (il file è già cancellato). Prima di winsClosingState: contano, il processo resta
         restartOpenRest();
-        bool last = winsClosing();
-        if (A.closePending) winHidden(false); // chiusa in attesa e ora finita: non conta più tra le nascoste (A.closePending resta, lo guarda sessionLeave)
-        sessionLeave(last, winsShownLast()); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
+        bool shownLast;
+        bool last = winsClosingState(A.closePending, shownLast); // chiusa in attesa e ora finita: non conta più tra le nascoste, nello stesso conto
+        winsLeft(); // dopo winsClosingState: la prenotazione di uscita (winsLeaveClaim) finisce con la chiusura
+        if (A.closePending) sessionHidden(false); // A.closePending resta: lo guarda sessionLeave
+        sessionLeave(last, shownLast); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
         part(0);
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
         // a Windows, altrimenti un "Incolla" successivo riceve solo l'elenco dei file e perde

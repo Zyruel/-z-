@@ -173,7 +173,7 @@ static LRESULT copyDataSend(HWND w, const std::wstring& path, const std::wstring
 // Consegna la cartella a una finestra di [z]f già aperta (Forward)
 static Forward forwardToRunning(const std::wstring& path, const std::wstring& select) {
     // Il mutex resta aperto finché il processo principale ha una finestra (lo chiude l'ultima nel
-    // suo WM_DESTROY, winsClosing): dice "[z]f principale in esecuzione".
+    // suo WM_DESTROY, winsClosingState): dice "[z]f principale in esecuzione".
     // Serve per i due avvii quasi simultanei: il secondo aspetta che la finestra del primo esista.
     HANDLE m = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
     g_instanceMutex = m; // se non si consegna, il processo principale diventa questo (FWD_NONE)
@@ -305,33 +305,72 @@ static void winStateFree() {
 // finisce con l'ultima: il thread principale, chiusa la sua, aspetta le altre e poi salva i file
 // in coda una volta sola (wWinMain).
 static volatile LONG g_winCount = 0;  // finestre vive o in partenza; si conta prima di creare il thread
-// Le stesse, finché non comincia la loro chiusura (WM_DESTROY, winsClosing): l'ultima che chiude
+// Le stesse, finché non comincia la loro chiusura (WM_DESTROY, winsClosingState): l'ultima che chiude
 // libera il mutex dell'istanza. Non g_winCount, che scende a fine thread: due finestre che
-// chiudono insieme non lo vedrebbero mai a 1, e chi avvia [z]f aspetterebbe FWD_WAIT per niente
-static volatile LONG g_winsOpen = 0;
+// chiudono insieme non lo vedrebbero mai a 1, e chi avvia [z]f aspetterebbe FWD_WAIT per niente.
+// Un valore solo a 64 bit: nei 32 bassi le finestre aperte, negli alti quelle chiuse dall'utente che aspettano la fine di
+// un'operazione sui file (closeDeferred, winHidden: ancora aperte, ma per schede.txt la sessione è finita con l'ultima che
+// si vedeva). Un conto solo perché due contatori letti uno dopo l'altro darebbero, a due finestre che finiscono insieme,
+// un «nessuna visibile» sfasato: così ogni uscita è un'operazione sola e il conto che vede è quello dopo la sua
+static volatile LONG64 g_winsState = 0;
+static const LONG64 WINS_HID = 1LL << 32;
+static LONG winsOpenOf(LONG64 v) { return (LONG)(v & 0xFFFFFFFF); }
+static LONG winsHiddenOf(LONG64 v) { return (LONG)(v >> 32); }
 static HANDLE g_winsGone = nullptr;   // evento: l'ultima finestra ha finito
 static HINSTANCE g_inst = nullptr;
 static float g_sysScale = 1;          // scala del sistema, per la misura della finestra prima di conoscerne lo schermo
 // L'elenco delle finestre vive (g_wins, winsEach), le impostazioni mandate alle altre (winsShare) e il
 // posto di una finestra (placeParse, winPlaceSet) sono del motore: core/windows.cpp
 
-// Una finestra comincia a chiudere (WM_DESTROY, una volta): true se è l'ultima del processo, e
-// nessun'altra sta partendo
-static bool winsClosing() { return InterlockedDecrement(&g_winsOpen) == 0; }
+// Una finestra comincia a chiudere (WM_DESTROY, una volta; wasHidden: era chiusa in attesa, A.closePending): true se è
+// l'ultima del processo, e nessun'altra sta partendo. shownLast: dopo di lei nessuna finestra visibile resta (le altre
+// sono nascoste in attesa). Tutti e due dal conto dopo la sua uscita, con l'uscita
+static bool winsClosingState(bool wasHidden, bool& shownLast) {
+    LONG64 v = InterlockedAdd64(&g_winsState, -1 - (wasHidden ? WINS_HID : 0));
+    shownLast = winsOpenOf(v) - winsHiddenOf(v) <= 0;
+    return winsOpenOf(v) == 0;
+}
 
-// Questa è l'ultima finestra del processo (una nascosta in attesa, closeDeferred, conta come aperta): chiuderla fa uscire
-// il processo, quindi lascia l'exe a metà se lo scambio di un aggiornamento è in corso (fileops.cpp, closeBusy)
-static bool winsLast() { return InterlockedCompareExchange(&g_winsOpen, 0, 0) <= 1; }
+// Una finestra che non è partita (senza WM_DESTROY, quindi mai nascosta in attesa)
+static bool winsClosing() {
+    bool shown;
+    return winsClosingState(false, shown);
+}
 
-// Le finestre chiuse dall'utente che aspettano la fine di un'operazione sui file (closeDeferred): sono
-// ancora in g_winsOpen, ma per schede.txt la sessione è finita con l'ultima che si vedeva
-static volatile LONG g_winsHidden = 0;
+// Le finestre che hanno deciso di uscire senza aspettare (winsLeaveClaim) e non hanno ancora cominciato a chiudere
+// (winsLeft, dopo winsClosingState). Chi resta a tenere vivo il processo è winsOpenOf(g_winsState) - g_winsLeaving
+static volatile LONG g_winsLeaving = 0;
+
+// Questa finestra può uscire adesso senza lasciare il processo senza nessuna finestra che aspetti? (una nascosta in
+// attesa, closeDeferred, conta come aperta e lo tiene vivo.) Chiudere l'ultima fa uscire il processo, quindi lascia l'exe
+// a metà se lo scambio di un aggiornamento è in corso (fileops.cpp, closeBlocked). La decisione e il conto sono
+// un'operazione sola: due finestre che chiudono insieme (due WM_CLOSE su due thread, o due nascoste che finiscono
+// insieme) non si vedono più a due ciascuna e non escono tutte e due. La prima prenota l'uscita e la tiene
+// (A.leaving) fino a winsLeft; la seconda, se resta senza compagne, non la ottiene e aspetta
+static bool winsLeaveClaim() {
+    if (A.leaving) return true;
+    LONG l = InterlockedIncrement(&g_winsLeaving);
+    if (winsOpenOf(InterlockedCompareExchange64(&g_winsState, 0, 0)) - l <= 0) { // sarebbe l'ultima a restare: non esce
+        InterlockedDecrement(&g_winsLeaving);
+        return false;
+    }
+    A.leaving = true;
+    return true;
+}
+
+// Dopo winsClosingState (prima l'uno e poi l'altro: tra i due un'altra finestra vede una compagna in meno, e aspetta senza
+// danno; il contrario la farebbe uscire con una in più): la prenotazione di questa finestra finisce con la sua chiusura
+static void winsLeft() {
+    if (!A.leaving) return;
+    A.leaving = false;
+    InterlockedDecrement(&g_winsLeaving);
+}
+
+// Questa finestra è chiusa in attesa di un'operazione sui file (closeDeferred), o torna visibile
 static void winHidden(bool on) {
-    if (on) InterlockedIncrement(&g_winsHidden); else InterlockedDecrement(&g_winsHidden);
+    InterlockedAdd64(&g_winsState, on ? WINS_HID : -WINS_HID);
     sessionHidden(on);
 }
-// Dopo winsClosing (e winHidden(false) di una finestra che era nascosta): nessuna finestra visibile resta
-static bool winsShownLast() { return InterlockedCompareExchange(&g_winsOpen, 0, 0) - InterlockedCompareExchange(&g_winsHidden, 0, 0) <= 0; }
 
 // Una finestra in più che non parte: l'avviso nella finestra che l'ha chiesta (startFailed). e 0:
 // nessun codice di Windows
@@ -388,7 +427,7 @@ static int winRun(WinStart& s) {
     LeaveCriticalSection(&g_winsLock);
     SetWindowPos(A.hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); // cornice di [z]f
     // Ogni finestra del processo principale riceve le cartelle aperte da fuori (findMainInstance). Il
-    // mutex non può chiudersi intanto: questa finestra conta già in g_winsOpen
+    // mutex non può chiudersi intanto: questa finestra conta già in g_winsState
     if (g_instanceMutex) SetPropW(A.hwnd, kInstanceProp, (HANDLE)1);
     if (s.placeState >= 0) { // si riapre dov'era (la posizione "normale"; ingrandita o ridotta si mostra dopo)
         WINDOWPLACEMENT wp = {};
@@ -558,7 +597,7 @@ static DWORD WINAPI winThread(void* p) {
 // non può finire, né liberare il mutex dell'istanza, tra la richiesta e la partenza
 static void winCount() {
     InterlockedIncrement(&g_winCount);
-    InterlockedIncrement(&g_winsOpen);
+    InterlockedIncrement64(&g_winsState);
 }
 
 // Un thread con la sua finestra, nello stesso processo, chiesto da questa finestra
