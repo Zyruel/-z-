@@ -62,6 +62,9 @@ static Shortcut kTabs[] = {
     { { K(M_TAB_CLOSE, KC, 'W'), { L"clic centrale sulla scheda", 0 } }, L"Chiude la scheda (l'ultima di un riquadro chiude il riquadro)" },
     { { K(M_SPLIT_RIGHT, KA | KS, VK_RIGHT), K(M_SPLIT_DOWN, KA | KS, VK_DOWN) }, L"Divide il riquadro a destra · in basso, sulla stessa cartella" },
     { { K(M_PANE_NEXT, 0, VK_F6), K(M_PANE_PREV, KS, VK_F6), { L"clic nel riquadro", 0 } }, L"Passa al riquadro successivo · precedente" },
+    { { K(M_PAIR, KA, 'L') }, L"Collega il riquadro attivo a un altro (con più di due, un clic su quello da collegare): doppio clic, Indietro, Avanti e Su dell'uno portano l'altro alla stessa cartella; lo stesso comando li scollega" },
+    { { K(M_COMPARE, KA, 'C') }, L"Accende o spegne il confronto dei due riquadri collegati: la colonna Stato (uguale, diverso, solo qui; con \"Confronta per contenuto\" anche i byte) e una tinta sulle righe che differiscono" },
+    { { K(M_CMP_TO_RIGHT, KC | KA, VK_RIGHT), K(M_CMP_TO_LEFT, KC | KA, VK_LEFT) }, L"Col confronto acceso copia le voci selezionate del riquadro di sinistra (o di sopra) in quello di destra · di destra in quello di sinistra: le \"solo qui\" nella riga vuota di fronte, le \"diverse\" al posto di quelle di fronte (che vanno nel Cestino); si annulla con Ctrl+Z" },
     { { { L"Trascina il bordo tra due riquadri", 0 }, { L"doppio clic", 0 } }, L"Cambia le misure dei riquadri · li fa uguali" },
     { { K(M_TAB_NEXT, KC, VK_TAB), K(M_TAB_PREV, KC | KS, VK_TAB) }, L"Passa alla scheda successiva · precedente" },
     { { { L"Ctrl+1…8", 0 }, { L"Ctrl+9", 0 } }, L"Passa alla scheda n · all'ultima" },
@@ -254,7 +257,7 @@ static void separateWindowsToggle() {
 struct SettingsBefore {
     int first;       // la prima voce in vista: col carattere nuovo resta in vista la stessa
     uint32_t colOn;
-    bool dirSizes, prevFormat;
+    bool dirSizes, prevFormat, cmpByContent;
     float colW[COL_COUNT];
 };
 static thread_local SettingsBefore t_setBefore;
@@ -265,6 +268,7 @@ static void appSettingsOtherBefore() {
     b.colOn = A.colOn;
     b.dirSizes = A.dirSizes;
     b.prevFormat = A.prevFormat;
+    b.cmpByContent = A.cmpByContent;
     memcpy(b.colW, A.colW, sizeof(b.colW));
 }
 
@@ -275,11 +279,15 @@ static void appSettingsOther(bool font) {
     // La spunta di una colonna nel menu aperto: un clic farebbe l'opposto di quello che si vede
     if (b.colOn != A.colOn) { menuClose(); tipHide(); }
     if (font) titleHoldRelease();
-    for (int c = 1; c < COL_COUNT; c++) if ((b.colOn & ~A.colOn) >> c & 1) colHidden(c);
+    for (int c = 1; c < COL_COUNT; c++) if (c != COL_STATE && (b.colOn & ~A.colOn) >> c & 1) colHidden(c); // Stato: colOn non conta
     if (font || widths || b.colOn != A.colOn) layout();
     if (font) { scrollToItem(b.first); clampScroll(); } // resta in vista la stessa voce
     if (b.dirSizes != A.dirSizes) { if (viewUsesDirTotals()) refilterQuiet(); dirSizeQueueCurrent(); }
     if (b.prevFormat != A.prevFormat) previewFormatChanged();
+    if (b.cmpByContent != A.cmpByContent) { // il confronto acceso si rifà; si chiude solo il menu che ha la voce (la sua spunta è vecchia), non un menu di file o della shell
+        if (UI.menu.open) for (const MenuItem& it : UI.menu.items) if (it.id == M_CMP_CONTENT) { menuClose(); break; }
+        cmpOptionChanged();
+    }
 }
 
 // Clic sull'icona accanto alla versione: aggiorna, apre la Release, o controlla di nuovo (core/update.cpp)
@@ -287,6 +295,7 @@ static void updAction() {
     std::wstring page;
     int st = updRead(nullptr, nullptr, &page); // lo stato è del processo, con il suo lock
     if (st == UP_READY) updRestartAll();
+    else if (st == UP_ADMIN) updAdminStart(); // exe in una cartella protetta: lo scambio con il consenso di Windows, poi il riavvio
     else if (st == UP_MANUAL && !page.empty()) shellOpenStart(page); // la Release nel browser, su un thread
     else updCheck(true);
 }

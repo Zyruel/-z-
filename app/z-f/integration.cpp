@@ -281,13 +281,13 @@ static void iconAutoRun(std::unique_ptr<IconAutoJob> p) {
     p.reset();
     double t0 = nowMs();
     regErrReset();
-    bool ok = iconAutoSet(j.on), started = true;
+    bool ok = iconAutoSet(j.on), started = true, stopped = true;
     LONG why = ok ? 0 : g_regErr; // letto qui: è del thread
-    if (ok) { if (j.on) started = iconStart(); else iconStop(); } // accesa parte subito, spenta si toglie subito (e aspettano)
+    if (ok) { if (j.on) started = iconStart(); else stopped = iconStop(); } // accesa parte subito, spenta si toglie subito (e aspettano)
     hitchLog("icona all'avvio di Windows", j.on, nowMs() - t0); // raro: il tempo si registra sempre
     InterlockedExchange(&g_iconAutoBusy, 0);
     winsEach([&](HWND h, const std::shared_ptr<WinLive>&) {
-        PostMessageW(h, WM_APP_ICONAUTO, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0) | (started ? 0 : 4) | ((LPARAM)why << 8));
+        PostMessageW(h, WM_APP_ICONAUTO, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0) | (started ? 0 : 4) | (stopped ? 0 : 8) | ((LPARAM)why << 8));
     });
 }
 
@@ -300,9 +300,11 @@ static void toggleIconAuto() {
     InterlockedExchange(&g_iconAutoBusy, 0);
 }
 
-// Esito di toggleIconAuto (WM_APP_ICONAUTO); notStarted: la voce è scritta ma l'icona non è comparsa
-static void onIconAutoDone(bool on, bool ok, bool notStarted, LONG why) {
+// Esito di toggleIconAuto (WM_APP_ICONAUTO); notStarted: la voce è scritta ma l'icona non è comparsa;
+// notStopped: la voce è tolta ma la finestra dell'icona c'è ancora
+static void onIconAutoDone(bool on, bool ok, bool notStarted, bool notStopped, LONG why) {
     if (!ok) notice(regFailText(why), false);
     else if (notStarted) notice(L"Icona di [z]f non partita (la voce di avvio è scritta: parte al prossimo accesso)", false);
+    else if (notStopped) notice(L"Voce di avvio tolta, ma l'icona c'è ancora (accesa con più diritti?)", false);
     else notice(on ? L"Icona di [z]f accesa a ogni avvio di Windows" : L"Icona di [z]f tolta dall'avvio di Windows", true);
 }

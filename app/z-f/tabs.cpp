@@ -81,6 +81,7 @@ static void tabActivate(int i) {
         old.pending = true;
         old.pendingPath = A.loadPath;
         old.pendingSelect = A.pendingSelect; // la sottocartella da cui si è saliti, /select da fuori…
+        old.pendingAsk = A.loadAsk; // …e un file di rete da fuori, che la lettura riconosce quando riprende
         old.pendingHistory = A.pendingHistory;
         old.pendingMoved.swap(A.movedTo); // la cartella in cui è, spostata intanto (onDirMoved)
     }
@@ -105,6 +106,8 @@ static void tabActivate(int i) {
         std::wstring p, sel;
         p.swap(shell.pendingPath);
         sel.swap(shell.pendingSelect);
+        if (shell.pendingAsk) A.askPath = p; // navigate lo consuma subito
+        shell.pendingAsk = false;
         // La cartella della scheda precedente non riguarda questa. Si osserva quella in cui si è,
         // come durante ogni caricamento: se la nuova non si apre ci si resta, e senza osservatore i
         // cambiamenti dopo non arriverebbero più (solo onListing riuscito lo riavvia)
@@ -119,7 +122,9 @@ static void tabActivate(int i) {
         shell.pendingHistory = 0;
     } else if (A.cur) {
         if (redo) resort(); // subito: la ricarica qui sotto arriva dopo il primo frame
-        startWatch(A.cur->path);
+        // Una cartella che manca non si osserva (onListing, se compare): ma quello della scheda lasciata va tolto
+        if (A.cur->missing) stopWatch();
+        else startWatch(A.cur->path);
         A.changeAt = nowMs();
         watchTimerStop(); // armato dalla scheda di prima: rileggerebbe questa una seconda volta
         dirSizeWantFull(); // tornare su una scheda è una richiesta: i totali vecchi si ricontano
@@ -129,14 +134,16 @@ static void tabActivate(int i) {
     clampScroll();
     updateTitle();
     A.dirty = true;
+    pairCheck(); // il collegamento riguarda la scheda attiva dei due riquadri
 }
 
 // Nuova scheda accanto a quella corrente
-static void tabNew(const std::wstring& path, bool activate, const std::wstring& select) {
+static void tabNew(const std::wstring& path, bool activate, const std::wstring& select, bool ask) {
     TabState t;
     t.pending = true;
     t.pendingPath = path;
     t.pendingSelect = select;
+    t.pendingAsk = ask; // tabActivate lo passa alla prima navigazione (A.askPath)
     int at = (A.tabOpenAfter > A.tab && A.tabOpenAfter < (int)A.tabs.size() ? A.tabOpenAfter : A.tab) + 1;
     A.tabs.insert(A.tabs.begin() + at, std::move(t));
     A.tabOpenAfter = at;
@@ -184,6 +191,7 @@ static void tabClose(int i) {
     A.tabOpenAfter = -1;
     titleLayout(); // una scheda in meno: le altre tornano larghe di più (a meno della tenuta)
     if (A.tabHoldW > 0) tabHoverAtCursor(); // il mouse è fermo sulla barra
+    pairCheck(); // la scheda del collegamento non c'è più (chiusa quella attiva: tabActivate l'ha già controllato)
     sessionTouch();
     A.dirty = true;
 }
@@ -225,42 +233,68 @@ static void selectByName(const std::wstring& name) {
         }
 }
 
+// La prima scheda che mostra path, o che lo sta aprendo (in caricamento, o in attesa di diventare attiva);
+// -1 se non c'è. skipActive: senza la scheda attiva
+static int tabAt(const std::wstring& path, bool skipActive = false) {
+    for (int i = 0; i < (int)A.tabs.size(); i++) {
+        if (skipActive && i == A.tab) continue;
+        const TabState& t = A.tabs[i];
+        if (i == A.tab ? (A.loading ? samePath(A.loadPath, path) : A.cur && samePath(A.cur->path, path))
+                       : (t.pending ? samePath(t.pendingPath, path) : t.cur && samePath(t.cur->path, path)))
+            return i;
+    }
+    return -1;
+}
+
 // Una cartella aperta da fuori (seconda istanza di [z]f): diventa una scheda di questa finestra.
 // Se la cartella è già aperta in una scheda si passa a quella invece di duplicarla.
-static void openFromOutside(const std::wstring& path, const std::wstring& select) {
-    if (IsIconic(A.hwnd)) ShowWindow(A.hwnd, SW_RESTORE);
-    SetForegroundWindow(A.hwnd);
+// raise false: solo la scheda (openedElsewhere), senza portare la finestra davanti
+static void openFromOutside(const std::wstring& path, const std::wstring& select, bool raise = true) {
+    if (raise) {
+        if (IsIconic(A.hwnd)) ShowWindow(A.hwnd, SW_RESTORE);
+        SetForegroundWindow(A.hwnd);
+    }
     if (path.empty() && select.empty()) return; // solo "portami [z]f davanti"
-    for (int i = 0; i < (int)A.tabs.size(); i++) {
-        TabState& t = A.tabs[i];
+    if (const int i = tabAt(path); i >= 0) {
         if (i == A.tab && A.loading) { // in caricamento: la selezione si applica all'arrivo
-            if (!samePath(A.loadPath, path)) continue;
             if (!select.empty()) A.pendingSelect = select;
             return;
         }
-        if (i != A.tab && t.pending) { // in attesa di diventare attiva
-            if (!samePath(t.pendingPath, path)) continue;
-            if (!select.empty()) t.pendingSelect = select;
+        if (i != A.tab && A.tabs[i].pending) { // in attesa di diventare attiva
+            if (!select.empty()) A.tabs[i].pendingSelect = select;
             tabActivate(i);
             return;
         }
-        const Listing* l = i == A.tab ? A.cur : t.cur;
-        if (l && samePath(l->path, path)) {
-            tabActivate(i);
-            // La voce da mostrare può essere nascosta dai filtri o in un gruppo chiuso: si tolgono i
-            // filtri e si riaprono i gruppi, se no selectByName non la trova
-            if ((!A.filter.empty() || A.colFilter.any() || !A.groupClosed.empty()) && !select.empty()) {
-                A.filter.clear();
-                A.colFilter.clear();
-                A.groupClosed.clear();
-                rebuildView(true);
-            }
-            selectByName(select);
-            return;
+        tabActivate(i);
+        // La voce da mostrare può essere nascosta dai filtri o in un gruppo chiuso: si tolgono i
+        // filtri e si riaprono i gruppi, se no selectByName non la trova
+        if ((!A.filter.empty() || A.colFilter.any() || !A.groupClosed.empty()) && !select.empty()) {
+            A.filter.clear();
+            A.colFilter.clear();
+            A.groupClosed.clear();
+            rebuildView(true);
         }
+        selectByName(select);
+        return;
     }
     A.tabOpenAfter = (int)A.tabs.size() - 1; // in fondo, come una scheda nuova del browser
-    tabNew(path, true, select);
+    // Un file di rete non è stato distinto da una cartella (resolveStartArg): lo dice la lettura (ListRequest::ask)
+    tabNew(path, true, select, select.empty());
+}
+
+// Il file di rete aperto da fuori (ListRequest::ask) era in una scheda nata per lui: se la cartella che lo
+// contiene è già aperta in un'altra scheda, ci si passa (con la voce selezionata) e quella del file si
+// chiude, come openFromOutside fa con una cartella già aperta. false: non c'è, la scheda resta e naviga
+static bool openedElsewhere(const std::wstring& parent, const std::wstring& select) {
+    const int found = tabAt(parent, true);
+    if (found < 0) return false;
+    // Prima si attiva quella che c'è, poi si toglie la scheda del file (non più attiva: nessun'altra
+    // scheda si attiva a vuoto)
+    const int born = A.tab;
+    tabActivate(found);
+    tabClose(born);
+    openFromOutside(parent, select, false);
+    return true;
 }
 
 // --- riapertura delle schede ----------------------------------------------------
@@ -278,6 +312,9 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
 //   riquadri=A500 R S400 R R   l'albero in pre-ordine: R un riquadro; A<n> due affiancati, S<n> uno
 //                              sopra l'altro, con n per mille dello spazio al primo dei due figli
 //   riquadro_attivo=2          il riquadro attivo (numero d'ordine, da 1)
+//   collegati=1|2|<radice>|<radice>
+//                              solo con due riquadri collegati (pair.cpp): i loro numeri d'ordine e le
+//                              cartelle di quando si sono collegati; senza la riga non lo sono
 //   riquadro=1                 comincia il blocco del riquadro 1: le quattro righe della sua anteprima
 //   anteprima=1                (stesse chiavi di impostazioni.txt, panePrevText; nel blocco del riquadro
 //                              attivo anche le cinque della finestra, winPrevText), poi "attiva=" e
@@ -358,7 +395,7 @@ static std::string tabsSerialize() {
     paneTreeText(0, t, leaves);
     int act = 1;
     for (size_t k = 0; k < leaves.size(); k++) if (leaves[k] == A.panes[(size_t)A.pane].id) act = (int)k + 1;
-    d = "riquadri=" + t + "\r\nriquadro_attivo=" + std::to_string(act) + "\r\n";
+    d = "riquadri=" + t + "\r\nriquadro_attivo=" + std::to_string(act) + "\r\n" + pairText(leaves);
     for (size_t k = 0; k < leaves.size(); k++) {
         int i = paneIndex(leaves[k]);
         if (i < 0) continue; // un albero che non torna con i riquadri non si scrive: il blocco manca e chi legge lo vede
@@ -720,6 +757,16 @@ static bool layoutParse(const std::vector<std::wstring>& lines, SavedLayout& L) 
             if (savedTreeParse(l.substr(9), t)) { L.tree.swap(t); hasTree = true; }
         }
         else if (!l.compare(0, 16, L"riquadro_attivo=")) activeNo = _wtoi(l.c_str() + 16);
+        else if (!l.compare(0, 10, L"collegati=")) { // "<n>|<n>|<radice>|<radice>": pairText
+            size_t b1 = l.find(L'|', 10), b2 = b1 == std::wstring::npos ? b1 : l.find(L'|', b1 + 1);
+            size_t b3 = b2 == std::wstring::npos ? b2 : l.find(L'|', b2 + 1);
+            if (b3 != std::wstring::npos) {
+                L.pair.a = _wtoi(l.c_str() + 10);
+                L.pair.b = _wtoi(l.c_str() + b1 + 1);
+                L.pair.rootA = l.substr(b2 + 1, b3 - b2 - 1);
+                L.pair.rootB = l.substr(b3 + 1);
+            }
+        }
         else if (!l.compare(0, 9, L"riquadro=")) {
             int n = _wtoi(l.c_str() + 9);
             cur = n >= 1 && n <= kSavedBlocksMax ? n - 1 : -1; // un numero senza senso: le sue righe si saltano

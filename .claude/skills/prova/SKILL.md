@@ -341,6 +341,42 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   fotografato all'inizio, alla fine, dopo un ingresso e dopo F5: "N cartelle" della riga
   "dimensione cartelle (thread)" deve restare 5, poi 10 e 15. Un picco di memoria che dura meno
   di un campione di `memoria.ps1` si cerca prima con `Get-Process` a 50 ms (`.Refresh()`);
+- `stabilita.py [--ore 8] [--giri N] [--episodio 25] [--campione 300] [--avvii 30] [--senza-finale] [--forza] [--solo <operazione>] [--campione-giri N] [--attesa S] [--opzioni "…"]`
+  (140): la stabilità in una sessione lunga, per una notte. Una principale di `z-f-dev` che resta
+  aperta e intorno un ciclo di giri: una finestra nuova (cartella consegnata da fuori con
+  `finestre_separate=1`, quindi niente Ctrl+N), entra e torna, F5, filtro, «Vai a» (F4), anteprima
+  (Alt+P), tasti, rotellina, ridimensiona, riduci e ripristina, poi chiusa; sulla principale una
+  scheda (+ e clic centrale), F12, la cartella con 5000 file in una finestra sua; ogni N giri a
+  rotazione un episodio in un processo suo (GPU persa `ZF_GPU_PERSA`, lettura lenta
+  `ZF_LETTURA_LENTA`, `\\192.0.2.1\prova` che non risponde: la finestra deve comparire subito).
+  Ogni 5 minuti (e ai giri 10, 100, 200…) memoria privata e working set, handle, thread (da
+  `memoria.ps1`), GDI e USER (`GetGuiResources`: F12 non li mostra), le righe nuove del registro
+  non normali (§6) e `z-f-crash.txt` (dal 158 in coda, ogni voce con data e ora, PID e versione, tetto
+  64 KB), di cui tiene una copia delle voci nuove. Alla fine cicli di avvio e chiusura, un crash forzato per PID con la ripresa
+  (`schede.txt`) e `build\stabilita\<data-ora>\resoconto.md` (con `eventi.txt` e `campioni.csv`).
+  **Niente tasti né mouse veri e niente schermo**: solo `PostMessage`, `SendMessageTimeout` e
+  `WM_CLOSE`, quindi gira anche con lo schermo spento (con la sola eccezione di una cattura
+  all'inizio per verificare le schede: se non va, le salta); tiene sveglio il sistema
+  (`SetThreadExecutionState`), non parte a batteria né con altri `z-f-dev` aperti né con il PC
+  fermo da meno di 20 s (`--forza` salta il secondo e il terzo), e se durante il ciclo qualcuno usa il
+  PC aspetta. `--breve` (12 giri, un episodio ogni 4, 3 avvii, circa 5 minuti) è la prova dello
+  script; un file `build\stabilita\STOP` lo ferma dopo il giro in corso. La soglia (Deciso, 18/12): privata,
+  handle, GDI, USER o thread oltre il 10% dal giro 10 al giro 100, a finestre chiuse. Dal 21/12 un
+  secondo criterio, sulla sola memoria privata: la retta dei campioni dal giro 50 oltre 0,10 MB per
+  giro dà un SÌ nel resoconto, e con meno di 4 campioni «non valutabile» (`SOGLIA_PENDENZA`; Deciso con
+  Zyruel il 21/12: criterio, soglia e regola; il motivo è proposto da Claude); l'handle resta un'informazione
+  perché sale a gradino. Le cartelle
+  di prova sono in `%LOCALAPPDATA%\Temp\z-f-prova\stabilita-ciclo` e le toglie lui;
+- `handle-tipi.py <pid> [--nomi] [--csv f] [--ogni N --per M]` (159): gli handle di un processo per
+  tipo. Una prova di più ore va lanciata staccata dall'app, con `Invoke-CimMethod -ClassName
+  Win32_Process -MethodName Create` da PowerShell: un lavoro in background della sessione o
+  `Start-Process` muoiono quando l'app si chiude;
+- `crash-prova.cpp` e `uscita-scambio-prova.cpp` (dal 158, `build.bat prova`): il registro dei crash col
+  codice vero del filtro (tre processi che cedono: tre voci in coda con data, PID e versione; il file di
+  prima resta; il tetto; il filtro senza allocare, con l'heap bloccato) e la chiusura dell'ultima finestra
+  durante lo scambio dell'exe, con una finestra vera e il motore vero (lo stato dello scambio lo mette la
+  prova: il consenso di Windows non si clicca). `correzioni-messaggi-prova.py <collega-vedi|collega-schede|
+  collega-contenuto|esc-ricarica> [--exe <file>]`: «Collega a…» e Esc dopo la ricarica, a soli messaggi;
 - `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png> [-colori]`: una zona dello schermo coi
   pixel veri (coordinate dello screenshot dello strumento), per i colori che lo screenshot
   schiarisce (sezione 4, tema chiaro); con `-colori` stampa anche i colori della zona, i più
@@ -802,6 +838,12 @@ segnalare:
   cambia;
 - `chiusura: file salvati` a ogni chiusura della finestra principale (0,2–0,8 ms): si segnala
   solo se supera qualche millisecondo;
+- `chiusura: WM_DESTROY` e `chiusura: resto di DestroyWindow` sono le parti di una chiusura lenta
+  (`messaggio lento 0x0010`) e compaiono solo con lei, in coppia (notte del prompt 149: 37 coppie su
+  3218 giri, tutte dopo una GPU persa; WM_DESTROY mediana 0,7 ms, il resto di DestroyWindow mediana
+  71 ms, fino a 119; il messaggio intero fino a 120 ms): si segnalano se compaiono in un giro senza
+  GPU persa. `finestra chiusa: liberata` a ogni chiusura di una finestra (mediana 1,6 ms, da 0,4 a
+  9,5 su 3770 chiusure): è una misura, si segnala solo se cresce;
 - `profilo: finestre raccolte` a ogni salvataggio di un profilo, col numero di finestre in esadecimale
   (0,4 ms con 3): si segnala solo se supera qualche millisecondo;
 - `riquadri: riaperti` a ogni riapertura di una finestra con 2 o più riquadri (avvio, riavvio, crash,

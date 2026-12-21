@@ -14,27 +14,179 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Esc su un file premuto e non trascinato: il cursore resta spostato** (controllo delle correzioni
-  prima della 1.0.0-beta.15, 18/12, dubbio). Premuto sul nome di una voce non selezionata (il rettangolo
-  armato, `mqCancel`), Esc prima del rilascio rimette selezione e cursore di prima. Premuto su icona o nome
-  di una voce già selezionata (il trascinamento armato, `dragCancelArmed`), la selezione non cambia ma il
-  cursore resta sulla voce premuta (`A.sel = r` alla pressione, `input.cpp`). Due strade:
-  `dragCancelArmed` rimette anche il cursore di prima (come il rettangolo), oppure si lascia così (la
-  selezione è già quella di prima) e il DESIGN §7, "Rettangolo", lo dice.
-- [ ] **Il tasto Windows da solo chiude i menu del motore, non «Vai a»** (controllo delle correzioni prima
-  della 1.0.0-beta.15, 18/12). `menuKey` (`core/menu.cpp`) salta da soli Maiusc, Ctrl e Alt, ma non Win:
-  Win premuto con un menu aperto lo chiude. [z]f invece tratta Win come gli altri modificatori
-  (`keyIsModifier`, `app.h`: «Vai a» in attesa resta). Due strade: una sola lista dei modificatori nel
-  motore, usata dai menu e da «Vai a» (Win da solo non chiude un menu), oppure si lascia così e un
-  commento in `menuKey` dice perché.
-- [ ] **Il tasto Menu sull'icona vicino all'orologio apre il menu senza voce evidenziata** (controllo delle
-  correzioni prima della 1.0.0-beta.15, 18/12). Il tasto Menu (o Maiusc+F10) sull'icona arriva come
-  `WM_CONTEXTMENU`, come il destro, e `appTrayClick` lo riceve con `right`: il menu si apre senza la
-  prima voce evidenziata, mentre Invio e Spazio la evidenziano. Due strade: conta come gesto della
-  tastiera (prima voce evidenziata, DESIGN comune §7, «come ogni menu aperto dalla tastiera»), oppure
-  vale come il destro e il DESIGN comune §7 lo scrive.
+Quelle del ciclo del 19/12 le ha decise Zyruel il 20/12/2026: ciò che si cambia è in «Da correggere», le scelte «tenere
+così» e il loro motivo sono in `DESIGN.md` §10, «Decisioni del 20/12/2026», le strade non scelte in `idee.md`. Nuove,
+trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
+
+- [ ] **Il primo clic come sola attivazione: e il destro, il centrale, i tasti laterali?** (157). La decisione dice «il
+  primo clic»; ho fatto solo il sinistro (`WM_LBUTTONDOWN`, `input.cpp`), perché il destro apre il menu della voce sotto
+  il mouse e un destro che attiva soltanto sarebbe un gesto perso. Resta però lo stesso difetto del sinistro: con
+  ordini diversi nei due riquadri e il confronto acceso il destro attiva, le righe si rifanno, e il menu è quello di
+  un'altra voce. Strade: (a) lasciare così; (b) il destro attiva e apre il menu sulla voce che stava sotto prima del
+  riordino; (c) il destro attiva e basta, come il sinistro (due destri per un menu).
+- [ ] **La conferma «Sposta nel Cestino?» di Windows, se l'utente l'ha accesa, compare anche per ogni sostituzione di
+  Copia → e ←** (157; non provata: è un'impostazione di sistema, «Visualizza conferma eliminazione», che le prove non
+  toccano). Per far chiedere «eliminare definitivamente?» `recycleFlags` (`fileops.cpp`) non passa mai `FOF_NOCONFIRMATION`,
+  come ogni Elimina: con l'impostazione accesa la shell chiede anche per ogni sostituzione che va nel Cestino. Con
+  l'impostazione spenta (il valore di norma, quello del PC di prova) nessuna finestra, provato. Strade: (a) tenere così: la
+  scelta è quella dell'utente in Windows, come per ogni Elimina (consiglio); (b) un controllo prima: dove l'impostazione è
+  accesa, la sostituzione locale non passa dalla shell per la sola conferma, e il rischio «troppo grande» resta senza avviso.
+- [ ] **Il bordo di una colonna in un riquadro non attivo: attivazione o presa?** (controllo del 157). Il bordo
+  dell'anteprima del riquadro appena attivato vale subito (è un gesto), il bordo tra due colonne (`colBorderAt`,
+  intestazione) no: il primo clic attiva e basta, e la presa serve un secondo clic. DESIGN §7 dice «tranne la presa di
+  un bordo». Strade: (a) tenere così, una regola sola per l'intestazione (consiglio); (b) anche la presa di colonna
+  vale subito, e §7 lo scrive.
+- [ ] **Il ridimensionamento occupa il thread dell'interfaccia 25–95 ms: è normale?** (notte del prompt 149, 20/12/2026).
+  `messaggio lento 0x0005` (`WM_SIZE`) sempre insieme a `0x0047` (`WM_WINDOWPOSCHANGED`, che lo contiene: stesso istante,
+  stessa durata): 100 coppie in 8 h, mediana 63 ms, peggiore 95 ms, sparse (1–24 all'ora, senza aumento). In 51 di
+  100 c'è un `Present lento` allo stesso istante; di `Present lento` ce ne sono 158 (17–161 ms, mediana 39), gli altri
+  107 senza `WM_SIZE`. Altre righe della stessa famiglia: `frame lento` 22 (peggiore 49 ms), `atlante miniature
+  lento` 3 (20 ms), `attesa contesto D3D` 3 (peggiore 57 ms). Nelle prove brevi del 19/12 erano 35–93 ms: stessi numeri,
+  non peggiorano con le ore. In `core/loop.cpp`, `WM_SIZE` fa `gfxResize` e poi `render()` subito (ridimensionamento
+  fluido) sul thread dell'interfaccia, e il `Present` può aspettare DWM: deduzione, non misurata dentro il messaggio.
+  Non è un cedimento (nessun crash, `WM_NULL` peggiore 22 ms, nessun messaggio senza risposta), ma va contro «il thread
+  dell'interfaccia non aspetta il vsync» (CLAUDE.md, principio 3). Strade: (a) tenere così: è il prezzo del
+  ridimensionamento fluido e si vede solo trascinando il bordo; si scrivono i valori in `/prova` §6; (b) `render()` di
+  `WM_SIZE` senza aspettare il vsync (rimandato al ciclo dei frame); (c) prima misurare con un trascinamento vero se
+  il ritardo si sente (non fatto: la notte ridimensiona con messaggi, non col mouse).
+- [ ] **Chiudere una finestra dopo una GPU persa costa 40–120 ms sul thread dell'interfaccia** (stessa notte).
+  `messaggio lento 0x0010` (`WM_CLOSE`): 37 volte su 43 episodi `gpu`, mai in un giro normale (3218), mediana 74 ms,
+  peggiore 120; con lui le sue parti, 37 volte (ARCHITETTURA, «Una chiusura lenta»): `chiusura: WM_DESTROY` (mediana
+  0,7 ms, fino a 88) e `chiusura: resto di DestroyWindow` (mediana 71 ms, fino a 119). Solo negli episodi `gpu` anche
+  `messaggio lento 0x0086` (`WM_NCACTIVATE`) 6 volte (peggiore 63 ms), `0x0002` (`WM_DESTROY`) 4 (88 ms),
+  `0x8001` (`WM_APP_LISTING`) 1 (35 ms), `chiusura: trascinamento` 2 (80 ms), `chiusura: schede` 1 (47 ms) e
+  `chiusura: salvati e coda` 1 (88 ms). Deduzione: il rilascio delle risorse D3D dopo la perdita del device è lento e
+  cade in chiusura; la GPU persa è un caso raro. Strade: (a) tenere così e scrivere in `/prova` §6 che la chiusura lenta
+  dopo una GPU persa è normale (consiglio); (b) cercare perché il «resto di DestroyWindow» costa 70 ms con la swapchain
+  persa.
+- [ ] **Due messaggi lenti isolati nei giri normali, mai più ripetuti** (stessa notte): `messaggio lento 0x000F`
+  (`WM_PAINT`) 66 ms alle 09:11:00 e `0x800D` (`WM_APP_PREVIEW`, arriva l'anteprima) 40 ms alle 11:52:28, una volta
+  ciascuno in 3218 giri. Deduzione: un singhiozzo del PC e non del codice, perché non tornano (e `WM_NULL` peggiore è
+  22 ms in tutta la notte). Strade: (a) tenere così; se tornano in una prova, guardare che cosa girava sul PC (consiglio).
 
 ## Da correggere
+
+I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
+lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
+
+- [ ] **Memoria privata della finestra principale (notte del 149: +0,30 MB per giro): causa corretta e confermata, resta un
+  residuo di circa 0,03 MB per giro** (prompt 159). Prova lunga con la build normale (1000 giri con tutte le operazioni, 2 h
+  20 min, 43 campioni): pendenza dei soli giri multipli di 50 +0,034 MB per giro dal giro 50 (+0,030 dal 200), cioè un
+  decimo di prima; la curva sale fino al giro 500 (136,6 MB) e dopo è quasi piatta: 142,7 al 700, 145,7 all'800, 145,6 al
+  1000 (circa +0,018 MB per giro dal 500). I campioni «tempo» cadono sui picchi dei giri con 5000 file e non si
+  confrontano con quelli ai giri tondi. Misurato prima della correzione (`stabilita.py --solo finestra`, 150–300 giri, un giro = una finestra aperta
+  e chiusa senza toccarla): +0,15 MB per giro, uguale con `--gpu=warp` e `--gpu=hw`, quindi non è il driver; un
+  contatore delle allocazioni di `operator new` per punto di chiamata (provvisorio, fuori dal repository) ha mostrato
+  116 cartelle lette vive su 120 finestre chiuse: `Listing` di `A.cur` e delle schede (`listRun`) e dell'anteprima
+  (`pvRun`), puntatori nudi che nessun distruttore liberava alla chiusura. Corretto in `panes.cpp` (`tabListsFree`,
+  `pvFree`, da `panesFree`): con la correzione, stessa prova +0,01 MB per giro e allocazioni vive piatte; nel giro
+  completo (tutte le operazioni) le allocazioni vive tra il giro 30 e il 69 salgono di 48 KB in tutto. Il residuo non
+  è spiegato: o è la fine dell'assestamento (heap che si frammenta, cache delle miniature e delle icone), o è memoria che
+  non passa da `new` (heap di sistema, texture, driver). Da fare, solo se serve: la stessa prova con 3000 giri
+  (`python -I -X utf8 prove/stabilita.py --exe <copia di build\z-f-dev.exe> --giri 3000 --campione-giri 100 --episodio 0
+  --senza-finale`, circa 7 ore) per vedere se dopo il giro 1000 la curva resta piatta; con 0,03 MB per giro una notte da
+  8 ore (circa 3400 giri) cresce di 100 MB al massimo, contro oltre 1 GB di prima.
+- [ ] **`handle-tipi.py`: l'analisi del file `--csv` e il confronto di due istantanee `--nomi` si fanno ancora a mano**
+  (prompt 159, ritrovati tre volte con Python in linea: i salti del totale tra due campioni, i tipi che crescono tra due
+  finestre di tempo, i nomi in più tra due istantanee). Da fare: `--salti N` (stampa i campioni dove il totale cambia di
+  almeno N) e `--confronta a.txt b.txt` (nomi in più o in meno per tipo).
+- [ ] **`nome.z-nuovo` resta se il processo muore tra la copia accanto e il cambio di nome** (resto della voce sulla
+  sostituzione senza Cestino, prompt 147 e 157). `runSync` (`fileops.cpp`) copia la nuova accanto alla vecchia con
+  `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e
+  nessuno lo ripulisce (compare come «solo qui» nel confronto). Da fare: toglierlo all'apertura della cartella, o
+  scriverlo come limite.
+- [ ] **Due finestre chiuse insieme durante lo scambio dell'exe escono tutte e due, e il consenso può perdere la sua
+  finestra** (controllo del 158; `fileops.cpp`, `closeBusy`, `winsLast`, `main.cpp` `g_winsOpen`). (a) Con due
+  finestre visibili e lo scambio in corso, «Chiudi tutte le finestre» dalla barra delle applicazioni manda due `WM_CLOSE`
+  a due thread: `winsLast()` guarda `g_winsOpen`, che scende solo nel `WM_DESTROY` (`winsClosing`), quindi se il secondo
+  `WM_CLOSE` arriva prima del `WM_DESTROY` del primo vede ancora 2 e nessuna delle due aspetta: il processo esce a scambio
+  in corso. Lo stesso per due finestre nascoste in attesa di operazioni sui file che finiscono insieme (`closeIfIdle`). La
+  decisione «sono l'ultima» e il decremento non sono un'operazione sola. Da fare, se serve: un contatore di finestre che
+  stanno uscendo (`g_winsLeaving`, preso con `InterlockedIncrement` al momento di decidere di non aspettare e rilasciato dopo
+  `winsClosing`), e un flag per finestra; non fatto nella revisione perché tocca il conteggio da cui dipende la
+  sessione (`sessionLeave`) e non si può provare con due thread veri qui. (b) La finestra proprietaria del consenso di
+  Windows (`updAdminStart`, `j->owner = UI.hwnd`) può essere chiusa subito se non è l'ultima: il consenso resta senza
+  proprietario, ma Windows lo mostra lo stesso (non provato col consenso vero); l'esito, se la finestra non c'è più,
+  passa da `updOrphan` e `updSwapEnded` richiama chi aspetta (letto nel codice, non provato).
+- [ ] **Un esito ricordato può rientrare in `g_cmpV` dopo `cmpVerdictsClear`** (revisione del 155, nit; `comparefs.cpp`,
+  `cmpVerdictPut`). Il confronto si spegne (`cmpOff`: nuova generazione) mentre un thread di `cmpDeepRun` o `cmpParallel`
+  sta ancora leggendo: un file finito dopo lo svuotamento mette il suo esito, e a confronto spento restano al più quelli
+  dei file in volo (otto thread, qualche decina di byte l'uno) fino al prossimo confronto. Innocuo (limitato da
+  `CMP_VERDICT_MAX`, e corretto: la chiave porta dimensioni e date). Se serve: `cmpVerdictPut` non scrive se il conto
+  `g_cmpOnWins` è 0 (oggi in `compare.cpp`, dopo `comparefs.cpp`: andrebbe dichiarato prima).
+
+- [ ] **`cmpParallel`: un gruppo di thread nuovo ogni 128 file, e la lettura di chi chiama non si annulla**
+  (controllo del prompt 148; `comparefs.cpp`). L'attesa guarda ora `stop()` ogni `CMP_WAIT_MS` e annulla le letture
+  dei thread che ha creato (`CancelSynchronousIo`), ma restano fino a 7 thread nuovi, con 2 MB ognuno, a ogni gruppo
+  di `CMP_DEEP_GROUP_N` file, e la coppia che legge il thread chiamante finisce prima di accorgersi dello stop.
+  Correzione, se serve: un gruppo di thread che vive quanto `cmpDeepRun`. L'eccezione alla regola di `workStart` è
+  scritta in ARCHITETTURA e nella lista di `/controllo` (`.claude/skills/controllo`: vedi il resoconto).
+- [ ] **`runSync` rilegge due file della stessa dimensione, e la rilettura non si annulla** (ricontrollo del prompt
+  148; `fileops.cpp`). Se l'esito non è ricordato (esito tolto o `CMP_VERDICT_MAX` superato) la rilegge con uno
+  `stop` che non ferma mai (`FileJob` non ha un flag di annullamento): due file da alcuni GB non si annullano a
+  metà. Correzione: il flag di annullamento del lavoro, se `FileJob` ne ha uno (da vedere con la copia, `foRun`).
+- [ ] **Un lotto di esiti rifà la vista durante un gesto, se la vista dipende dallo Stato** (controllo del prompt 148,
+  dubbio; `onCmpDeep`). Ora `onCmpDeep` rifà la vista solo con ordinamento, gruppo o filtro per Stato
+  (`cmpViewUsesState`): negli altri casi solo `A.dirty`, e la prova `contenuto-grande ordina` lo mostra giusto.
+  Resta il caso con l'ordine per Stato e un gesto in corso (rettangolo, trascinamento): ogni lotto (100 ms)
+  riordina e le voci si muovono sotto il mouse. Da provare con una visita lunga; se serve, tenere il lotto finché
+  il gesto dura.
+- [ ] **Copia → e Copia ←: la cartella di arrivo creata dalla copia resta, vuota, dopo Ctrl+Z** (prompt 147,
+  19/12; rivista il 19/12: non si corregge nel 147, nessun dato in gioco). Quando la cartella di fronte «manca» la
+  crea `runSync` (`dirsCreate`) e non è nell'operazione d'annullamento, perché potrebbe aver preso altro nel
+  frattempo; dopo Ctrl+Z resta una cartella vuota. Registrarla come `IF_EMPTYOK` non basta: `runInvert` toglie
+  gli `IK_CREATED` in un lotto solo, dopo il ciclo, e a quel punto la cartella non è ancora vuota (i file sono
+  ancora dentro: `RemoveDirectoryW` fallisce e la cartella finirebbe nel lotto del Cestino insieme ai suoi file);
+  serve un terzo passaggio dopo il lotto, e per Ctrl+Y l'ordine inverso (la cartella prima dei file, che
+  altrimenti non hanno dove tornare: `placeFree`). Si fa insieme a un lavoro sull'annullamento, non qui.
+  Anche le cartelle madri create da `dirsCreate` (se ne manca più d'una) sono nella stessa condizione.
+- [ ] **Avvisi di Copia → e Copia ← troncati nei riquadri stretti** (prompt 147, 19/12, nit). Il testo di
+  `syncNotice` («Niente da co…») si taglia quando la barra del riquadro di partenza è corta; la durata è quella di
+  sempre (2,5 s) e a riquadri larghi si legge intero (provato il 19/12 a 2536 px: «4 elementi copiati in b (2
+  sostituiti); 2 già uguali; conflitto: …»). La barra e il troncamento sono del motore (`core/notice.h`,
+  `drawNotice`): da qui non si cambia. Strade: lasciare; o far durare di più un avviso troncato (motore, `dev-core`).
+- [ ] **Il confronto, il cursore che segue il cambio di riquadro: un nit** (prompt 146c, 19/12;
+  `cmpCursorFollow`, `app/z-f/compare.cpp`; gli altri due, il gruppo a parità di distanza e `A.anchor`, sono
+  corretti nel prompt 153):
+  - la ricerca della voce più vicina è scritta a mano sul vettore dei posti: spostarla nel motore come
+    `tableSlotNearest` (`core/table-rows.cpp`, su `dev-core`, con CLAUDE.md), usando anche `tableSlotOf`/`tableSlotItem`
+    (e `cellAt` in `listmouse.cpp` ha un caso simile).
+- [ ] **`prove\confronto-prova.py`: `rotella_in`** (prompt 146c, 19/12, dubbio; le coordinate fisse di `gesti` e
+  `gruppi` ora fermano la prova, prompt 155: le coordinate sono di una finestra larga 2552 px a 96 DPI, non a
+  175% come scrivevano i commenti). `rotella_in` è `Prova.rotella` (`finestre-prova.py`, comune con [z]t) con un punto
+  scelto: dare a `Prova.rotella` due parametri `fx, fy` nei due repository.
+- [ ] **`prove\confronto-prova.py`: le altre prove con coordinate fisse non hanno la guardia di `gesti` e `gruppi`**
+  (revisione del 155, probabile). `seguente`, `cursore`, `menu`, `allineate`, `contenuto`, `differenze`, `copia-differenze` e
+  altre scrivono nei commenti «tutto schermo a 175%, foto di 2552 px»: per `gesti` e `gruppi` il 155 ha misurato che le
+  coordinate sono di una finestra larga 2552 px a 96 DPI, e per le altre non è stato rimisurato. Da fare: misurare, correggere i
+  commenti e dare a `ferma_se_altre_coordinate` il nome della prova (oggi lo fanno solo le due).
+- [ ] **`cmpVerdictDrop` cancella sotto il lock esclusivo** (revisione del 155, dubbio; `comparefs.cpp`). `runSync` toglie
+  le chiavi di tutte le coppie copiate in un solo giro di `erase`: con decine di migliaia di file un `cmpVerdictsClear` dal
+  thread UI (confronto spento nello stesso istante) aspetterebbe il lock per quel tempo (non misurato). Se serve:
+  `extract` sotto lock e liberare fuori, come `cmpVerdictPut`.
+- [ ] **Nessuna prova osserva il conto `g_cmpOnWins`** (revisione del 155). Il conto delle finestre
+  col confronto acceso non è osservabile dal di fuori: la correzione di `pairMake` (spegne il confronto di un collegamento
+  che si sostituisce, 3 o più riquadri) è provata solo con la lettura del codice e la compilazione. Una voce in F12 o una riga di
+  `hitchLog` in `ZF_DEV` quando il conto scende sotto zero la renderebbe provabile.
+- [ ] **`prove\confronto-prova.py`: `porta_davanti` va portata in `Prova.davanti`** (prompt 146b, 19/12, sicuro).
+  Con il PC fermo da ore Windows non lascia attivare la finestra di prova col solo Alt (`Prova.davanti`, in
+  `prove\finestre-prova.py`, che deve restare uguale in [z]f e [z]t): la funzione locale (`AttachThreadInput` e
+  `SetForegroundWindow`, solo a PC fermo) va messa lì come secondo tentativo, nei due repository, e tolta da qui.
+- [ ] **Il confronto, un nit del secondo `/code-review` del prompt 145** (`app/z-f/compare.cpp`; gli altri due,
+  `cmpMerge` quadratico e la verifica dell'ordine di `cmpSnap`, sono corretti nel prompt 155):
+  - `cmpCarry` guarda 32 voci avanti nella lista di prima: dopo più di 32 voci tolte di fila (una
+    cancellazione di massa) le seguenti restano senza stato fino al risultato, e con il filtro «solo
+    differenze» la vista si svuota per qualche frame (selezione e scorrimento persi). Le righe unite
+    (`cmpCarryRows`) in quel caso cadono come prima (vista normale fino al risultato: se tra le due
+    letture ne sono cambiate più di 32 da entrambe le parti). Da fare se capita: una tabella dei nomi
+    (come `remapByName`) oltre la finestra, per lo stato e per le righe.
+
+- [ ] **Il confronto copia le due liste sul thread UI a ogni rilettura, senza limite di frequenza**
+  (`app/z-f/compare.cpp`, `cmpStart`, `/code-review` del prompt 145, nit). Con due cartelle grandi e
+  occupate (Download con 100.000 voci per lato) ogni notifica dell'osservatore costa circa 2,5 ms sul
+  thread UI (misurato) e avvia un thread. Non rompe niente, e la rilettura stessa è già raggruppata
+  dall'osservatore (`WATCH_BATCH`); da fare, se serve: non partire se un calcolo è ancora in volo e
+  rifarlo al suo arrivo. Il numero reale si guarda con F12, «confronto», in una cartella che cambia.
 
 - [ ] **Due finestre che finiscono nello stesso istante, una nascosta e una visibile** (gruppo K, 18/12,
   dubbio, rarissimo): `g_winsOpen` e `g_winsHidden` (`main.cpp`) sono due atomici letti uno dopo l'altro
@@ -58,64 +210,18 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
   comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
 
-- [ ] **`prove\vai-a-misura.cpp` è una copia del codice di `goto.cpp` del 26/11**: `foldText`,
-  `fuzzyScore`, `fuzzyRest`, `gotoChildPath`, `gotoTop` e il ciclo di `gotoSearchFuzzy` sono copiati, e
-  `goto.cpp` è cambiato dopo (ultima volta il 18/12, d809e70). Misura l'algoritmo di allora, non quello
-  di oggi. Da far includere il codice vero come `tabella-misura.cpp` (unity build con `ZF_NO_MAIN`),
-  o da togliere se basta il confronto in finestra con F12 (check-up 113: "Vai a" 0,69 ms a tasto in
-  System32 contro 0,73 della build del 10/12).
+- [ ] **`fileGet` ripete i codici di rete di `netDown` (`app/z-f/app.cpp`) e ne lascia fuori alcuni** (revisione
+  del prompt 151, 19/12, dubbio): `netDown` elenca gli stessi `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,
+  `ERROR_BAD_NETPATH` e il motore non può chiamarlo; mancano in `fileGet` `ERROR_SEM_TIMEOUT`,
+  `ERROR_NETNAME_DELETED`, `ERROR_NO_NETWORK`, `ERROR_CONNECTION_UNAVAIL`, che per un server spento danno «non si
+  legge (codice N)». Inoltre la soglia `UPD_NET_SLOW_MS` (5 s) presume che un nome sbagliato dia
+  `ERROR_BAD_NETPATH` subito: su questo PC sì (2–30 ms per tre nomi), in una rete con una risoluzione lenta
+  (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Strada: un solo elenco in `core/` usato da tutti e due.
 
-- [ ] **`prove\aggiornamento-cartella.py`, il caso «server» a volte fallisce** (18/12, prompt 138): in
-  10 giri uguali, 4 volte «stato 5 (atteso 3)» con `errore di rete (codice 12030)` al download, sia con la
-  cartella di lavoro su `Z:` (`\\127.0.0.1\prova`, 2 giri su 6) sia su disco locale (2 su 4), mai gli
-  altri sei casi. Il server (`aggiornamenti-prova.py`) risponde bene a mano; sembra una corsa tra
-  l'avvio del server e la prova (il programma controlla la porta con una connessione e basta). Da
-  guardare prima di fidarsi di un esito «NO» di quel caso.
-- [ ] **Una cartella degli aggiornamenti su un server di rete che non risponde dice «manca releases.json»**
-  (18/12, prompt 138): `\\192.0.2.1\prova` → il controllo dura 21 s sul thread del lavoro (nessun blocco)
-  e poi l'avviso è «nella cartella degli aggiornamenti manca releases.json» (`fileGet`, `core/update.cpp`:
-  `ERROR_BAD_NETPATH` e `ERROR_BAD_NET_NAME` valgono «manca»). È un testo voluto per una condivisione
-  scritta male, ma per un server spento dice una cosa che non si sa; un testo che dica «non risponde» per
-  i codici di rete (`ERROR_NETWORK_UNREACHABLE`, `ERROR_BAD_NETPATH` dopo l'attesa) è da decidere.
-
-- [ ] **L'icona nell'area di notifica, i punti minori del controllo del prompt 134** (`core/tray.cpp`;
-  non corretti perché dubbi o da provare con un processo che qui non c'è):
-  - un processo elevato (amministratore) non riceve `TaskbarCreated` né il messaggio di `trayQuit` da
-    processi a integrità più bassa (UIPI): manca `ChangeWindowMessageFilterEx(hwnd, msg, MSGFLT_ALLOW,
-    nullptr)` per i due messaggi dopo `CreateWindowExW`; da provare con [z]f avviato come amministratore e
-    un Explorer riavviato (probabile, non provato);
-  - `trayStart` torna `true` con il mutex preso da un `trayRun` che sta nascendo, anche se quello poi non
-    crea la finestra e chiude il mutex: nessuna icona e l'app non riprova (finestra di millisecondi);
-  - `trayQuit` aspetta fino a `ui::TRAY_WAIT_MS` l'uscita del processo anche quando l'icona è di un'app con
-    le finestre, che non esce: la finestra sparisce subito e l'attesa è inutile; aspettare che `IsWindow(w)`
-    sia falso, e il processo solo se ha ancora il mutex (rara);
-  - `g_trayAddedAt` è un `volatile double` letto da più thread: nel resto del motore i valori condivisi sono
-    `volatile LONG`; innocuo a 64 bit, da portare a un intero (decimi di ms) se si compila a 32;
-  - `trayAdd` scrive `GetLastError()` nel registro dopo `Shell_NotifyIcon`, che non lo imposta (il codice è
-    casuale), e non controlla `NIM_SETVERSION`: se fallisce i clic arrivano come `WM_LBUTTONUP`, che
-    `trayProc` ignora, senza una riga nel registro.
-
-- [ ] **Skill `/controllo`: `trayThread` e l'attesa di `trayStop` non sono tra le eccezioni** (`.claude/skills/
-  controllo/SKILL.md`, righe dell'elenco «thread che vivono quanto qualcosa» e delle eccezioni scritte;
-  controllo del prompt 134, in `.claude/` della cartella principale): ogni controllo li segnala di nuovo,
-  come `popupNoticeThread`. Aggiungere i tre nomi con una riga di motivo ciascuno.
-
-- [ ] **`saveThread`, cartella dei dati assente con una scrittura `MergeWrite`** (`core/settings.cpp`,
-  `/code-review` dei prompt 118 e 119; il codice c'era già). Con `zfDataPath` vuoto il ramo salta senza
-  chiamare `w.merge->done(false)`: chi aspetta l'esito (in [z]f `profilesDone`, `profili.txt`) non
-  sa che non si è scritto e può credere le modifiche salvate. Da guardare con `profilesDone`: se
-  accetta un `done(false)` senza `make`, basta chiamarlo prima del `continue`.
-
-- [ ] **Tre segnalazioni del `/code-review` del prompt 119, su codice dei prompt 116 e 118**
-  (non toccano il diff del 119; da correggere su `dev-core`; la quarta, `saveThread` con la cartella
-  dei dati vuota, è la voce sopra):
-  - `sidebarOptionsHover` (`core/sidebar.cpp`) non si aggiorna quando cambia il layout o la barra
-    compare con il mouse fermo sopra ⚙: l'evidenziazione resta quella di prima fino al
-    movimento successivo (nit). Da fare: rinfrescarla in `sidebarLayout`/`sidebarShow`;
-  - `saveFailLog` (`core/settings.cpp`) scrive una riga a ogni salvataggio fallito, senza
-    deduplicare: con il disco pieno o la cartella non scrivibile il registro cresce a ogni cambio di
-    impostazione (nit). Da fare: una sola riga per nome finché l'esito non cambia;
-  - `sidebarIn` (`core/sidebar.cpp`) si ferma a `listBottom`, quindi il piede con ⚙ non è
-    "dentro la barra": un'app che prova `x < sidebar.w` come fa oggi [z]f considererebbe barra
-    anche il piede. Da guardare quando [z]f passa a `sidebarLayout(…, true)`, prima di migrare i
-    suoi test del mouse.
+- [ ] **`saveFailLog`: una scrittura saltata non azzera la riga** (`/code-review` del prompt 150, nit; è la
+  regola chiesta: una riga per nome finché l'esito non cambia). La riga si azzera solo con una scrittura
+  riuscita. Scenario: `profili.txt` fallisce per disco pieno (una riga), poi una scrittura è saltata
+  (`make` mette `write` a `false`, nessuna modifica in attesa), poi fallisce di nuovo con lo stesso codice: nessuna
+  seconda riga, e il registro sembra dire che il secondo fallimento non c'è stato. Strada: azzerare la riga
+  anche per una scrittura saltata, o lasciare e dirlo in ARCHITETTURA (già dice «torna dopo una scrittura
+  riuscita»).

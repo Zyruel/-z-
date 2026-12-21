@@ -29,6 +29,15 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## Lo schermo bloccato e le finestre nuove (prompt 149, z-f-dev, dicembre 2026)
+
+- (Zyruel) Con il PC **bloccato** (Win+L; lo sblocco chiede la tua password, che Claude non può dare) una finestra
+  nuova di z-f-dev si apre e si chiude lo stesso: lanciare `prove\stabilita.py --breve --forza` (con `--exe` su una
+  copia), bloccare subito il PC, sbloccarlo dopo 4–5 minuti e leggere `resoconto.md`: giri fatti, nessuna riga anomala
+  nuova, schede verificate o «non verificata» (la foto dello schermo non funziona da bloccato). Non provato: la notte del
+  20/12 il PC non si è bloccato (non c'è l'evento nel registro di Windows, ma il registro di sicurezza non è leggibile
+  senza amministratore).
+
 ## Passata a 175% (z-f-dev, dicembre 2026)
 
 Le prove da fare sul monitor di Zyruel, a 175%, raccolte qui il 9/12/2026 da sezioni diverse;
@@ -63,6 +72,60 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   si legge intera e va a capo bene.
 - [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra.
 
+## Un percorso di rete non fa aspettare la finestra (prompt 154, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con `prove\rete-avvio.py` (`cartella file select nonesiste muta risponde file-rete`)
+e foto: `\\192.0.2.1\prova` dà la finestra a 15 ms con «caricamento…» e, dopo il timeout, l'avviso sulla cartella
+utente; un file su `\\localhost\C$` apre la cartella sopra con la voce selezionata e non duplica la scheda.
+Rifatto nella revisione dello stesso giorno (5 giri per caso, foto): consegnato a un [z]f acceso, il file di
+rete passa alla scheda che già mostra la cartella (una sola scheda, voce selezionata); un secondo e un terzo
+percorso consegnati mentre il primo, di rete muta, sta ancora leggendo aprono ognuno la sua scheda.
+
+- (lavoro) Con una lettera di rete mappata a un server vero che poi non risponde: `z-f-dev.exe --new-window
+  Z:\cartella\file.txt` mostra la finestra subito. Provata il 19/12 (revisione del 154) con `Y:` su
+  `\\127.0.0.1\C$` che risponde: `GetDriveTypeW` dà 4 (rete) in 0,02 ms, la finestra compare a 16 ms e la
+  lettura riconosce il file (`avvio: è un file?` 1). Con il server spento non si è potuto provare (un'unità
+  collegata a un indirizzo che non risponde non si crea, e definirne una a mano è stato rifiutato): resta la
+  deduzione che `GetDriveTypeW` non va in rete. Anche un `.lnk` e uno zip su una condivisione.
+- (lavoro) Un file di rete aperto da fuori mentre la sua scheda è ancora in lettura e si passa a un'altra scheda e
+  si torna: la lista deve aprirsi sulla cartella con la voce, non dare «Non è una cartella» (`TabState::pendingAsk`;
+  la parte di codice è scritta, non provata).
+
+## Il confronto per contenuto (prompt 148, z-f-dev, dicembre 2026)
+
+- (lavoro) Il confronto per contenuto di due cartelle su una condivisione di rete vera (una LAN, un NAS): la
+  misura su questo PC è sul loopback (10.000 file da 4 KB per lato in 8,1 s con 8 thread), una rete vera ha più
+  latenza e `CMP_READ_THREADS` (8) potrebbe voler essere più alto. Anche su un disco rotativo, dove 8 letture
+  insieme possono costare più di una alla volta.
+- (Zyruel) Le sette scelte prese al posto tuo (`docs/z-f/da-sistemare.md`, «Da decidere»): contenuto a blocchi
+  e non un hash, file grandi per intero, tetti della visita (200.000 voci, 8 GiB), 8 letture insieme, rete senza
+  guardia, Copia → e ← che saltano le cartelle con differenze, esiti ricordati.
+
+## Copia → e ← e Canc senza Cestino (prompt 157, z-f-dev, dicembre 2026)
+
+Provato il 20/12 da Claude con messaggi alla finestra e la conferma della shell premuta con UI Automation
+(`prove\confronto-messaggi-prova.py rete-conferma|grande|rete-elimina|locale|locale-elimina`), con la conferma
+dell'eliminazione spenta in Windows. Resta:
+
+- [ ] (Zyruel) Con la conferma dell'eliminazione **accesa** in Windows (Cestino, Proprietà, «Visualizza conferma
+  eliminazione»; è un'impostazione di sistema, le prove non la toccano): Canc su un file locale chiede «Sposta nel
+  Cestino?», come Explorer; Copia ← di una «diversa» su un disco locale lo chiede per ogni file che sostituisce
+  (`da-sistemare.md`, «Da decidere»). Poi rimettere l'impostazione com'era.
+
+## Riquadri collegati (prompt 144, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con messaggi alla finestra e finestre vere (`prove\riquadri-prova.py
+collegati`, `collegati-manca`, `collegati-profilo`, `collegati-scelta`), a 100%. Restano:
+
+- [ ] (Zyruel) Col mouse vero, con tre riquadri: Alt+L e un clic sul contenuto di un altro riquadro lo
+  collega; un clic fuori dall'avviso (dopo 2,5 s) è solo un clic; lo stesso comando scollega.
+- [ ] (Zyruel) A 175%: l'avviso «Riquadri collegati: navigano insieme» e «Riquadri scollegati: …» si leggono
+  nella barra del riquadro (in un riquadro stretto con l'anteprima aperta il testo si tronca, come per
+  ogni avviso); la parola «manca» in un elenco vuoto è al suo posto.
+- [ ] (Zyruel) Il doppio clic su una cartella in un riquadro porta l'altro nella stessa cartella senza
+  scatti, e Alt+← / Alt+→ / Alt+↑ fanno lo stesso; la voce «Collega a…» del menu delle schede ha la
+  spunta finché i riquadri sono collegati.
+
 ## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
 
 - [ ] (Zyruel) Il pallino di una versione nuova pronta su ⚙, in fondo alla barra laterale e nella
@@ -93,6 +156,22 @@ una cartella; la vista cambia dal controllo nella barra di stato; build MSVC sen
 - [ ] (Zyruel) [da da-sistemare.md, 18/12] Alt+Tab vero con un gesto in corso (tasto del mouse giù su una barra di tabella, sulla casella di rinomina, sulla casella di «Vai a» con Ctrl+P): tornando nella finestra i tasti funzionano e Esc chiude il gesto. Con `WM_CAPTURECHANGED` mandato a mano è provato (barra di tabella e rinomina); manca solo che Windows lo mandi davvero con Alt+Tab. Se non lo manda, `g_fieldDrag`/`barDrag` restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente.
 
 ## Il motore: correzioni prima della 1.0.0-beta.15 (motore-minimo, dicembre 2026)
+
+- [ ] (Zyruel) Il tasto Menu (o Maiusc+F10) sull'icona vicino all'orologio (prompt 151, 19/12): selezionata
+  l'icona con Win+B e le frecce, il menu si apre con la prima voce evidenziata, come con Invio; il destro
+  vero del mouse no. Provato da Claude solo con i messaggi come li manda Windows 11 per Invio (il tasto
+  Menu come `WM_CONTEXTMENU` nel punto dell'icona, mouse altrove): che Windows 11 faccia lo stesso col
+  tasto vero non è verificato.
+
+- [ ] (Zyruel) L'icona vicino all'orologio con [z]f avviato come amministratore (prompt 151, 19/12): «Chiudi» del menu
+  da un [z]f non elevato la toglie, e dopo un Explorer riavviato (`Stop-Process explorer` e `explorer.exe`, o
+  `taskkill /f /im explorer.exe` da un terminale) l'icona ricompare. Il meccanismo (`ChangeWindowMessageFilterEx`)
+  è provato con un processo a integrità bassa (`python -I -X utf8 prove\icona-prova.py uipi`, prima
+  `build.bat motore`): un vero processo elevato qui non si può avviare (il consenso di Windows lo dà solo
+  Zyruel), e `TaskbarCreated` col filtro non è stato provato. Con un'icona accesa da un processo elevato di
+  una versione senza il filtro, «Chiudi» del menu dà l'avviso «Icona non tolta: c'è ancora (accesa con più diritti?)»
+  (prompt 155: `iconStop` dice se la finestra c'è ancora). Il ramo dell'avviso è provato in `z-f-dev` con
+  `ZF_PROVA_ICONA_RESTA=1` (la finestra come se rifiutasse il messaggio), non con un vero processo elevato.
 
 - [ ] (Zyruel) La casella di ricerca segue la dissolvenza del menu (`drawField` con `alpha`): in
   `build\motore-minimo.exe`, Ctrl+K (il menu con ricerca nella finestra) e Esc più volte, con un testo

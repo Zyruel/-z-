@@ -36,6 +36,12 @@ struct Listing {
     bool                  isDrives = false;
     uint32_t              zipLen = 0;   // dentro uno zip: lunghezza del percorso dell'archivio in path (zip.cpp)
     bool                  refresh = false; // ricarica automatica: conserva selezione, scroll e filtro
+    // La cartella non c'è (lettura lenient, ListRequest): l'elenco è vuoto, senza errore, e la lista dice
+    // "manca". Nessun osservatore: si rilegge con F5 e dopo ogni operazione, dove la cartella può comparire
+    bool                  missing = false;
+    // Lettura chiesta con ask (ListRequest): il percorso non è una cartella ma un file. onListing apre la
+    // cartella che lo contiene con la voce selezionata, invece di dare l'errore
+    bool                  startFile = false;
     // Data di modifica della cartella all'inizio della lettura (la voce "."): l'osservatore che parte
     // dopo la confronta con la sua (watch.cpp, WATCH_MISSED). 0: nessuna (radice di un'unità, zip)
     uint64_t              dirTime = 0;
@@ -43,6 +49,9 @@ struct Listing {
     // almeno uno, l'elenco ha la colonna Destinazione.
     std::vector<uint32_t>   lnk;
     std::vector<LinkTarget> lnkTo;
+    // Il confronto con la cartella collegata (compare.cpp): lo stato di ogni voce, per indice di e (CMP_*).
+    // Vuoto senza confronto o finché non è calcolato; lo scrive solo il thread UI, all'arrivo del risultato
+    std::vector<uint8_t>    cmp;
     const wchar_t* name(const Entry& x) const { return names.data() + x.nameOff; }
     const wchar_t* lowerName(const Entry& x) const { return lower.data() + x.nameOff; }
 };
@@ -50,7 +59,32 @@ ZF_WORK(WM_APP_LISTING, Listing)
 
 // Colonne della lista, anche come campo di ordinamento. I numeri non sono l'ordine sullo schermo
 // (kColOrder, columns.cpp): i primi quattro sono quelli di prima delle colonne nuove.
-enum { COL_NAME = 0, COL_DATE = 1, COL_SIZE = 2, COL_LINK = 3, COL_TYPE = 4, COL_CTIME = 5, COL_ATTR = 6, COL_COUNT = 7 };
+enum { COL_NAME = 0, COL_DATE = 1, COL_SIZE = 2, COL_LINK = 3, COL_TYPE = 4, COL_CTIME = 5, COL_ATTR = 6, COL_STATE = 7, COL_COUNT = 8 };
+
+// Lo stato di una voce nel confronto tra due cartelle collegate (compare.cpp, Listing::cmp). L'ordine è
+// quello dei gruppi e dell'ordinamento per Stato: prima le differenze. Gli ultimi tre arrivano dopo, da un
+// thread che legge il disco (compare.cpp, comparefs.cpp): "in calcolo" (due file con la stessa dimensione che
+// il contenuto deve distinguere, una cartella da visitare), "con differenze" (una cartella con dentro una
+// differenza) e "non verificata" (illeggibile, o oltre i tetti di una visita)
+enum : uint8_t { CMP_NONE = 0, CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER };
+constexpr uint8_t CMP_GROUP_OVER = 4; // la chiave del gruppo «Non verificate» (kCmpLabels, columns.cpp); 0..3 sono gli stati
+// Il gruppo di uno stato nei filtri e nei gruppi: la chiave del valore (etichette: kCmpLabels, columns.cpp).
+// "Con differenze" sta con "Diversi" (il filtro che toglie le uguali le tiene), "in calcolo" con "non ancora
+// calcolato"
+static inline uint8_t cmpGroupOf(uint8_t st) {
+    return st == CMP_DIRDIFF ? (uint8_t)CMP_DIFF : st == CMP_BUSY ? (uint8_t)CMP_NONE : st == CMP_OVER ? CMP_GROUP_OVER : st;
+}
+// L'ordine per Stato (ordinamento e righe unite): differenze, solo qui, non verificate, uguali, da calcolare
+static inline int cmpRank(uint8_t st) {
+    switch (st) {
+    case CMP_DIFF: case CMP_DIRDIFF: return 1;
+    case CMP_ONLY: return 2;
+    case CMP_OVER: return 3;
+    case CMP_SAME: return 4;
+    default: return 5;
+    }
+}
+constexpr int CMP_RANKS = 5;
 
 // Estensione: dopo l'ultimo punto, se non è il primo carattere (".gitignore" non ne ha) né l'ultimo
 static inline uint16_t extOffOf(const wchar_t* name, uint32_t len) {
@@ -219,7 +253,33 @@ static std::wstring longPath(const std::wstring& p) {
 static bool zipSplit(const std::wstring& path, size_t& alen); // zip.cpp
 static void zipList(Listing* l, size_t alen);                 // zip.cpp
 
-struct ListRequest { HWND hwnd; uint64_t gen; std::wstring path; int sortCol; bool sortDesc; bool refresh; };
+// La rete non ha risposto (server spento, condivisione o connessione sparita)
+static bool netDown(DWORD e) {
+    switch (e) {
+    case ERROR_BAD_NETPATH: case ERROR_UNEXP_NET_ERR: case ERROR_NETNAME_DELETED: case ERROR_BAD_NET_NAME:
+    case ERROR_SEM_TIMEOUT: case ERROR_CONNECTION_UNAVAIL: case ERROR_NO_NET_OR_BAD_PATH: case ERROR_NO_NETWORK:
+    case ERROR_NETWORK_UNREACHABLE: case ERROR_HOST_UNREACHABLE: case ERROR_CONNECTION_ABORTED: case ERROR_NOT_CONNECTED:
+        return true;
+    default: return false;
+    }
+}
+// La condivisione intera non si apre: la rete non risponde o il server rifiuta le credenziali (1326,
+// provato con un server raggiungibile). Non dice niente della cartella, che c'è ancora quando si può
+// entrare. "Accesso negato" no: può riguardare una cartella sola.
+static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE; }
+
+// La cartella non c'è, o al suo posto c'è un file (o il nome non vale)
+static bool errNoFolder(DWORD e) {
+    return e == ERROR_PATH_NOT_FOUND || e == ERROR_FILE_NOT_FOUND || e == ERROR_DIRECTORY || e == ERROR_INVALID_NAME;
+}
+
+// lenient: la cartella che non c'è non è un errore ma un elenco vuoto con Listing::missing (la chiede il
+// collegamento dei riquadri, pair.cpp: dall'altro lato la cartella può mancare)
+// ask: il percorso viene da fuori (riga di comando, un altro [z]f) e non si sa se è una cartella o un file, perché
+// chiederlo a un server che non risponde fa aspettare il timeout (A.askPath): se la lettura non si apre come
+// cartella (qualunque errore non di rete, o un elenco vuoto), è la lettura, sul suo thread, a chiedere gli
+// attributi (Listing::startFile)
+struct ListRequest { HWND hwnd; uint64_t gen; std::wstring path; int sortCol; bool sortDesc; bool refresh; bool lenient = false; bool ask = false; };
 
 static void addEntry(Listing* l, const wchar_t* name, uint32_t len, uint32_t attr, uint64_t size, uint64_t mtime,
                      uint64_t ctime = 0) {
@@ -310,6 +370,28 @@ static void listRun(std::unique_ptr<ListRequest> r) {
         l->e.reserve(1 << 10);
         enumFindFirst(l, longPath(r->path));
         linksFind(l); // con le destinazioni già lette: in una ricarica la colonna non lampeggia
+        // Con ogni errore tranne quelli della rete che non risponde (che ha già aspettato il suo timeout nella
+        // lettura: chiedere ancora gli attributi lo raddoppierebbe): un server può dire 3, 267, 123 o altro a
+        // "file\*". Anche con l'elenco vuoto e senza errore: enumFindFirst fa di ERROR_FILE_NOT_FOUND una radice
+        // vuota. La domanda costa una chiamata, sul thread
+        if (r->ask && (l->err ? !netBlocked(l->err) : l->e.empty())) {
+#ifdef ZF_DEV
+            const double ta = nowMs();
+#endif
+            DWORD at = GetFileAttributesW(longPath(r->path).c_str());
+            l->startFile = at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY);
+#ifdef ZF_DEV
+            hitchLog("avvio: è un file?", l->startFile, nowMs() - ta); // il costo della domanda, ora fuori dalla finestra
+#endif
+        }
+    }
+    if (r->lenient && errNoFolder(l->err)) { // c'è un file al posto della cartella (ERROR_DIRECTORY): manca anche lei
+        l->err = 0;
+        l->missing = true;
+        l->e.clear();
+        l->names.clear();
+        l->lnk.clear();
+        l->lnkTo.clear();
     }
     l->enumMs = nowMs() - t0;
 

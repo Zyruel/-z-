@@ -78,6 +78,7 @@ struct Sidebar {
     float itemH = 0, maxW = 0;  // altezza di una voce; larghezza massima adesso (sidebarMaxW)
     bool opts = false;          // l'app ha le opzioni (sidebarLayout): la barra ha ⚙ in fondo e, nascosta, lascia la banda
     bool optsHot = false;       // il mouse è su ⚙ (sidebarOptionsHover)
+    int optsX = -1, optsY = 0;  // l'ultimo punto dato a sidebarOptionsHover (x < 0: fuori): un nuovo layout rifà optsHot da qui
     HoverFade optsFade;         // il fondo di ⚙ sotto il mouse entra in dissolvenza (indice 0)
     float scroll = 0;           // scorrimento del contenuto (px)
     int hover = -1;             // elemento sotto il mouse, con gli indici dell'app

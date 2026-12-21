@@ -87,7 +87,7 @@ e cambia tutto subito, anche la cornice e il menu completo di Windows.
 | `C_TEXT` | testo primario |
 | `C_DIM` | testo secondario: date, dimensioni, etichette, scorciatoie; ogni testo da leggere che non è primario (spiegazioni, titoli di sezione, note dei tooltip, messaggi) |
 | `C_DIM_SEL` | `C_DIM` sopra `C_SEL` (voce selezionata, voce attiva di un menu o di "Vai a"): lì `C_DIM` scende a 3,5:1 (2,9 su `C_SEL_HOVER`), questo è 5,4 e 4,4 |
-| `C_FAINT` | voci disattivate, file nascosti, suggerimento a casella vuota ("Cerca…"): ciò che si può non leggere. Contrasto 2,5–3:1, sotto il minimo per il testo: mai per un testo che porta un'informazione |
+| `C_FAINT` | voci disattivate, file nascosti, suggerimento a casella vuota ("Cerca…"), «manca» nelle righe vuote di un confronto (l'informazione c'è già, ripetuta dall'altro lato): ciò che si può non leggere. Contrasto 2,5–3:1, sotto il minimo per il testo: mai per un testo che porta un'informazione che non sta altrove |
 | `C_ACCENT` | stato attivo, informazione, filtro, scheda attiva |
 | `C_ERR` | errori, spazio su disco oltre il 90%, voci non raggiungibili della barra laterale |
 | `C_FOLDER`, `C_FILE` | segnaposto delle icone |
@@ -97,6 +97,7 @@ e cambia tutto subito, anche la cornice e il menu completo di Windows.
 | `C_SEL_EDGE_PARENT` | pillola dell'unità che contiene la cartella aperta (`C_SEL_EDGE` al 60%) |
 | `C_ACCENT_60` | guida scelta di una scheda trascinata (`C_ACCENT` al 60%) |
 | `C_GRAPH_2` | seconda serie di un grafico (scrittura, invio), sola linea sopra l'area `C_ACCENT`: un arancio, *Proposta* #FFA94D scuro, #B35A00 chiaro (sopra 3:1 su `C_INPUT` nei due temi, il minimo per una grafica) |
+| `C_CMP_DIFF`, `C_CMP_ONLY` | tinta di una riga che dice una differenza (il confronto tra due cartelle, `docs/z-f/DESIGN.md` §10): un ambra (#E8B84A scuro, #E0A830 chiaro) per la voce diversa, un verde (#4AC27A scuro, #1E9E57 chiaro) per la voce che c'è solo da questa parte. Trasparenti (alfa 24 e 22 nello scuro, 64 e 46 nel chiaro) e disegnati sotto il testo, quindi seguono il fondo e lo stato della riga. Sul fondo `C_BG`, `C_TEXT` resta sopra 10:1 nei due temi e `C_DIM` sopra 4,4:1 (nello scuro scende da 5,3 sul fondo senza tinta); la tinta stacca dal fondo di 1,15–1,25:1. Una voce uguale non ha tinta. La tinta non è mai l'unico segnale: lo dice anche il testo della colonna Stato |
 | `C_SYN_KEY`, `C_SYN_STRING`, `C_SYN_NUMBER`, `C_SYN_LITERAL` | sintassi nell'anteprima formattata: nel JSON chiave, stringa, numero, true/false/null; l'XML usa gli stessi (`docs/z-f/DESIGN.md` §7, "Pannello di anteprima"). Tutti sopra 4,5:1 nei due temi (il più vicino al minimo: il numero nel chiaro, 4,6:1) |
 | `C_CODE` | fondo del codice nel Markdown letto (in linea e a blocchi) e delle righe alterne delle tabelle |
 
@@ -265,8 +266,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     (i profili), una scelta in uso fa l'icona `C_ACCENT`, come ☆; il resto del pulsante (il nome del
     profilo) resta com'è. *Proposta:* dove una voce è sempre scelta (la vista, la posizione
     dell'anteprima) l'icona non cambia, perché l'accento sarebbe sempre acceso e non direbbe niente;
-  - il doppio clic ripete il comando solo su ← → ↑ (due passi); su ⚙ ▯ ☆ ˅ ◨ e sul pulsante dei
-    profili conta come un clic;
+  - il doppio clic ripete il comando solo su ← → ↑ (due passi); su ⚙ ▯ ☆ ˅ ◨, sul pulsante dei
+    profili e sui glifi dei gruppi nella banda (☆ Preferiti, il monitor Questo PC, solo a barra
+    chiusa) conta come un clic: il secondo clic, con il menu del primo aperto, è scartato;
   - nel pannello delle opzioni il secondo clic conta come un clic, tranne sulla versione e
     sull'icona dell'aggiornamento (aprirebbero la pagina due volte) e su ‹ › dei selettori a due
     valori, posizione dell'anteprima e "Un profilo si apre" (riporterebbero il valore di prima);
@@ -301,6 +303,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     un altro tasto (`confirmKey`), premendo altro (`confirmPress`: solo un clic sulla domanda
     conferma). `confirmCancel` per ciò che l'app sa annullare da sé;
   - un tasto **tenuto premuto** non annulla né conferma (la ripetizione automatica non conta);
+  - un **modificatore da solo** (Maiusc, Ctrl, Alt, il tasto Windows: `keyIsModifier`) non annulla:
+    nessuno vuole annullare con Maiusc, e Win+Maiusc+S con «Elimina?» aperto lascia la domanda;
   - il secondo clic di un **doppio clic** non conferma e non annulla: il primo ha armato.
 - **Barra laterale** (`sidebar*`, `UI.sidebar`, `core/sidebar.cpp`): la colonna a sinistra della
   finestra, sotto le righe in alto e fino in fondo; le barre in fondo stanno alla sua destra. Il
@@ -317,12 +321,19 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     e a destra la freccia ˅ (aperta) o › (chiusa) in `C_FAINT` (`C_DIM` sotto il mouse); il clic
     apre e chiude, e l'app lo ricorda. La stessa colonna delle frecce serve a una voce che apre un
     ramo e a ciò che l'app mette in fondo alla voce;
+  - **glifo del titolo** (facoltativo, `sidebarSection(…, glyph)`, un codice `IC_*` del font di
+    icone): prima del nome, nella colonna delle icone delle voci (riquadro largo `I.size` a
+    `SIDE_PAD`), del colore del nome (`C_DIM`, `C_TEXT` sotto il mouse). Il nome parte dopo il
+    riquadro più `GAP_M`, dove parte quello di una voce senza rientro; senza glifo parte a
+    `SIDE_PAD`;
   - **voce** alta una riga, margine `SIDE_PAD`, rientro `SIDE_INDENT` per un livello dell'albero:
     icona della shell e nome in `C_DIM`; la corrente ha il fondo `C_SEL`, il nome in `C_TEXT` e la
     pillola `C_SEL_EDGE` (`PILL_W`, alta mezza riga); una voce che contiene la corrente ha solo la
     pillola, `C_SEL_EDGE_PARENT`. Il fondo sotto il mouse (`C_HOVER`) entra in dissolvenza, largo
     quanto la barra anche per le voci rientrate. Il nome si accorcia con "…", o tiene le sue ultime
     lettere (in [z]f " (C:)");
+  - **glifo della voce** (facoltativo, `SidebarRow::glyph`, un codice `IC_*`): al posto dell'icona
+    della shell, nello stesso riquadro e con lo stesso rientro; `C_DIM`, `C_TEXT` sulla corrente;
   - **testo a destra** in `C_DIM` (`C_DIM_SEL` sulla corrente) e **barra d'uso** sotto il nome,
     alta `EDGE`, dal nome al margine, con le estremità arrotondate: binario `C_LINE`, pieno
     `C_SCROLL`, `C_ERR` oltre il 90%. Con la barra, nome e testo salgono di `GAP_XS`;
@@ -341,7 +352,11 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     - **banda** a barra nascosta: una colonna larga quanto un pulsante della barra del titolo
       (`UI.tabH`), superficie e bordo della barra, ⚙ in fondo nello stesso punto; niente voci né
       bordo da trascinare. In alto lo spazio è dell'app, per i pulsanti che ci disegna; il
-      contenuto dell'app comincia dopo la banda.
+      contenuto dell'app comincia dopo la banda;
+    - **«dentro la barra»:** `sidebarIn` vale solo per le voci (sopra la barra in fondo, a barra
+      aperta): né il piede con ⚙ né la banda ne fanno parte. Un'app che prova `x < sidebar.w` per
+      i clic della barra chiede prima `sidebarOptionsAt` (come [z]f), o passa da `sidebarIn`; l'hover
+      di ⚙ si rifà a ogni `sidebarLayout`, dall'ultimo punto dato a `sidebarOptionsHover`.
 - **Menu di elenco** (sottocartelle, livelli nascosti): stesso pannello del menu contestuale, con
   icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
   voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),
@@ -361,8 +376,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     per non far saltare la voce secondo lo stato;
   - aperto dalla tastiera (tasto Menu) ha evidenziata la prima voce attiva, mai quella che il mouse
     aveva in un menu usato prima;
-  - lo chiude Esc o un altro tasto, ma non Shift, Ctrl e Alt da soli: Shift tenuto al clic su una
-    voce ("Sposta nel Cestino") non deve chiuderlo prima del clic;
+  - lo chiude Esc o un altro tasto, ma non Shift, Ctrl, Alt e il tasto Windows da soli (`keyIsModifier`):
+    Shift tenuto al clic su una voce ("Sposta nel Cestino") non deve chiuderlo prima del clic;
   - **voci a spunta che non chiudono** (`MenuItem::keep`, il menu del filtro di una colonna): il
     clic, Invio o Spazio cambiano la spunta della voce e il menu resta aperto, con la voce ancora
     attiva, per sceglierne altre; lo chiudono Esc, un altro tasto (non un modificatore da solo) o il clic fuori. Il doppio clic
@@ -402,8 +417,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     stanno scorrono come in ogni menu lungo;
   - **tastiera e mouse:** prende la tastiera (Su, Giù, Invio, Esc, le lettere della ricerca) e cattura
     il mouse: un clic fuori la chiude, e il rilascio degli altri pulsanti non fa niente. La chiudono
-    anche Esc, un altro tasto (anche con la ricerca ogni Alt+tasto, F10 e Alt+F4; non Alt e Alt+Maiusc
-    da soli, né i codici Alt col tastierino, che scrivono nella casella), un'altra finestra davanti, la
+    anche Esc, un altro tasto (anche con la ricerca ogni Alt+tasto, F10 e Alt+F4; non Alt, Alt+Maiusc
+    e il tasto Windows da soli, né i codici Alt col tastierino, che scrivono nella casella), un'altra finestra davanti, la
     scheda video persa (non si recupera) e il primo piano negato da Windows (senza, la tastiera
     andrebbe altrove);
   - **i gesti fermi:** il mouse fermo non toglie la voce attiva (nemmeno con la rotellina fuori dal
@@ -465,15 +480,16 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - **l'icona e il tooltip** li dà l'app: l'icona piccola dell'exe alla misura dello schermo e il
     nome dell'app. Una per app e per sessione (se un altro processo ha già l'icona, non se ne fa una seconda),
     e si toglie (`NIM_DELETE`) quando l'app la ferma o il processo finisce;
-  - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio o Spazio sull'icona)
+  - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio, Spazio o il tasto Menu sull'icona)
     arrivano all'app con il punto dello schermo dell'icona (dove l'utente ha cliccato, con la scala
     di quello schermo): di solito aprono il menu a comparsa, e un secondo clic non ne apre un
     secondo (lo garantisce l'app: il menu a comparsa del motore ne vive uno solo per processo);
-  - **dalla tastiera** (Invio o Spazio sull'icona) il menu ha evidenziata la prima voce attiva, come
+  - **dalla tastiera** (Invio, Spazio o il tasto Menu sull'icona) il menu ha evidenziata la prima voce attiva, come
     ogni menu aperto dalla tastiera (`g_trayByKey` durante `appTrayClick`, che l'app passa a
-    `PopupMenuReq::byKey`); Windows manda gli stessi messaggi del clic, e la tastiera si riconosce
+    `PopupMenuReq::byKey`); Windows manda gli stessi messaggi del clic e del destro, e la tastiera si riconosce
     dal cursore lontano dall'icona (`trayKeyGesture`): col cursore fermo sull'icona il menu si apre
-    come dal mouse;
+    come dal mouse. Il contrario, un clic del mouse (anche il destro) col cursore spostato lontano prima
+    che il messaggio arrivi, vale come tastiera: la prima voce evidenziata, nient'altro;
   - **non interrompe:** nessuna finestra sua, nessun dialogo, nessun fuoco preso (§1, "Mai interrompere"): compare
     solo l'icona, e il menu a un gesto dell'utente;
   - **sempre presente:** se Explorer si riavvia l'icona si rimette da sola; se all'accesso l'area di notifica
@@ -504,6 +520,13 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     di hover e selezione è arrotondato `R_S`, con un margine di `GAP_S` ai lati (stati in §6); i
     testi delle altre colonne in `C_DIM` (`C_DIM_SEL` sulla selezione). Virtualizzata: si
     disegnano solo le righe visibili;
+  - **righe che mancano** (la mappa dei posti, `TableState::slot`): una lista che ne allinea
+    un'altra (in [z]f il confronto tra due cartelle, DESIGN di [z]f §10) può avere un posto senza
+    voce, una riga vuota. Le righe vuote non sono voci: il cursore, le frecce (che le saltano), la
+    selezione e i conteggi non le vedono. Come si disegna una riga vuota lo dice l'app;
+  - **posti:** lo scorrimento, la barra di scorrimento e le intestazioni dei gruppi misurano in
+    posti, così le due liste restano allineate. Solo con una voce per linea (Dettagli): con più voci
+    per linea o con across la mappa non conta;
   - **cursore** (§6) che scivola tra le voci (`TAU_CURSOR`); con una lista nuova o un salto più
     lungo di una volta e mezza la lista si sposta e basta. Senza la tastiera non si vede, e quando
     torna compare dov'è, senza scivolare;

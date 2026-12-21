@@ -1131,6 +1131,17 @@ static int sideFind(const SideItem& it) {
     return -1;
 }
 
+// L'avviso di una voce che alla scelta non c'è più (la barra riletta tra l'apertura di un menu e il clic)
+static const wchar_t kSideGone[] = L"La voce non è più nella barra laterale";
+
+// Un preferito nascosto (file o cartella): icona attenuata, nella barra e nel menu di un gruppo
+static bool sideHidden(const SideItem& it) {
+    return !it.drive && !it.place && it.attr != INVALID_FILE_ATTRIBUTES && (it.attr & FILE_ATTRIBUTE_HIDDEN);
+}
+
+// La riga di Preferiti vuoti: la scorciatoia da kShortcuts, come nei menu
+static std::wstring sideFavNote() { return std::wstring(shortcutFor(M_FAV_TOGGLE)) + L" aggiunge"; }
+
 static bool sideReconnecting(const SideItem& it);
 
 static void drawSidebar(double dt) {
@@ -1158,12 +1169,13 @@ static void drawSidebar(double dt) {
         else if (it.path.empty() && !A.drvOpen)
             for (const SideItem& d : A.drives) if (sideHolds(d, curPath)) { r.parent = true; break; }
         bool off = sideOff(it) != 0; // non raggiungibile: il glifo al posto dello spazio (che sarebbe vecchio)
-        r.icon = it.drive ? iconForKey(it.path, it.path, 0, false, false, slowDriveType(it.driveType))
-               : it.path.empty() ? iconForKey(L"<questo-pc>", kThisPc, 0, false, false)
-               : it.file         ? iconForFile(it.path, it.attr, off) // come nella lista: del tipo, o sua (.exe, .lnk)
-                                 : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
+        // Questo PC: il glifo del monitor, nello stile di ☆ sul titolo di Preferiti (DESIGN §7)
+        if (it.path.empty()) r.glyph = IC_THIS_PC;
+        else r.icon = it.drive ? iconForKey(it.path, it.path, 0, false, false, slowDriveType(it.driveType))
+                    : it.file  ? iconForFile(it.path, it.attr, off) // come nella lista: del tipo, o sua (.exe, .lnk)
+                               : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
         // Un preferito nascosto (file o cartella) ha l'icona attenuata, come nella lista
-        if (!it.drive && !it.place && it.attr != INVALID_FILE_ATTRIBUTES && (it.attr & FILE_ATTRIBUTE_HIDDEN)) r.iconCol = C_ICON_HIDDEN;
+        if (sideHidden(it)) r.iconCol = C_ICON_HIDDEN;
         if (it.total && !off) { // unità e percorsi di rete: spazio libero a destra, barra d'uso sotto
             wchar_t b[32];
             r.rightText.assign(b, (size_t)fmtSize(it.free, b));
@@ -1207,12 +1219,11 @@ static void drawSidebar(double dt) {
         });
     };
 
-    sidebarSection(pen, L"Preferiti", A.sidebar.hover == -3, A.favOpen);
+    sidebarSection(pen, L"Preferiti", A.sidebar.hover == -3, A.favOpen, IC_STAR);
     if (A.favOpen) {
         // Rientrati sotto il titolo come le unità sotto Questo PC: un livello dell'albero
         for (int i = 0; i < (int)A.favs.size(); i++) item(A.favs[i], i, px(ui::SIDE_INDENT));
-        // Nessun preferito: la scorciatoia da kShortcuts, come nei menu
-        if (A.favs.empty()) sidebarNote(pen, std::wstring(shortcutFor(M_FAV_TOGGLE)) + L" aggiunge", px(ui::SIDE_INDENT));
+        if (A.favs.empty()) sidebarNote(pen, sideFavNote(), px(ui::SIDE_INDENT));
     }
     pen.y += px(ui::GAP_L);
     float pcY = pen.y;

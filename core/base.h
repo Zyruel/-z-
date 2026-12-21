@@ -115,6 +115,13 @@ static bool clickRepeats(double lastAt, POINT last, POINT pt, int tolX, int tolY
     return nowMs() - lastAt < (double)GetDoubleClickTime() && abs(pt.x - last.x) <= tolX && abs(pt.y - last.y) <= tolY;
 }
 
+// Un modificatore premuto da solo (anche il tasto Windows, che porta Win+Maiusc+S e simili): non è una
+// scelta. Un solo elenco per chi deve ignorarlo: i menu (menuKey, popupProc, che non si chiudono), la
+// conferma sul posto (confirmKey, che non si annulla) e l'attesa di "Vai a" di [z]f (che resta in attesa)
+static inline bool keyIsModifier(WPARAM vk) {
+    return vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN;
+}
+
 // Registro dei rallentamenti: il file ZF_LOG_NAME dell'app (id.h) accanto all'exe. Scrive solo quando qualcosa supera una soglia.
 // Chi registra (quasi sempre il thread UI, proprio quando è già in ritardo) formatta la riga e la
 // mette in coda; il file lo apre e lo scrive un thread breve, come per saveDataAsync. All'uscita la
@@ -245,10 +252,11 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_WARP       (WM_APP + 50) // WARP suo di una finestra creato su un thread (hybrid.cpp): lParam GDev* (con un riferimento) o nullptr
 #define WM_APP_SETTINGS   (WM_APP + 51) // impostazioni cambiate in un'altra finestra del processo (winsShare, windows.cpp): lParam std::string*
 #define WM_APP_GPU        (WM_APP + 52) // il device del processo è cambiato: driver pronto, GPU persa e ricreata (hybrid.cpp)
-#define WM_APP_UPDATE     (WM_APP + 53) // controllo o download dell'aggiornamento finito (update.cpp): lParam UpdJob*
-#define WM_APP_UPDCLEAN   (WM_APP + 54) // exe della versione precedente tolto dopo un aggiornamento (update.cpp)
+#define WM_APP_UPDATE     (WM_APP + 53) // controllo, download o scambio con i diritti dell'aggiornamento finito (update.cpp): lParam UpdJob*
+#define WM_APP_UPDCLEAN   (WM_APP + 54) // exe della versione precedente tolto dopo un aggiornamento (update.cpp); wParam 1: la copia di prima è rimasta in una cartella protetta
 #define WM_APP_ICON       (WM_APP + 55) // icone della shell pronte per la finestra (icons.cpp): un messaggio per lotto
 #define WM_APP_NOTICE     (WM_APP + 56) // un avviso nuovo per la finestra dell'avviso a comparsa (popup.cpp): nessun dato, sta in g_noticePending
+#define WM_APP_UPDSWAP    (WM_APP + 57) // lo scambio dell'exe con i diritti è finito, in qualunque modo (update.cpp, updSwapEnded): nessun dato; ogni finestra chiama appUpdateSwapEnded
 #define WM_APP_LAST       (WM_APP + 63) // l'ultimo, del motore e delle app: workDrain libera quelli fino a qui
 
 // I timer di una finestra: l'app usa i numeri da 1 a 99, il motore da 101. Li gestisce uiWndProc

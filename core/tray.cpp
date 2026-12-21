@@ -38,11 +38,12 @@ static UINT g_trayMsgQuit = 0;        // il messaggio con cui un altro processo 
 static int g_trayTries = 0;           // tentativi di aggiungere l'icona non riusciti di fila (ui::TRAY_RETRY_MS)
 static bool g_trayFailed = false;     // almeno un tentativo non è riuscito dall'ultima aggiunta: quando riesce lo dice il registro
 static bool g_trayIconOwned = false;  // n.hIcon l'ha dato l'app (appTrayIcon) e il motore la distrugge; quella generica di Windows è condivisa e non si distrugge
-static volatile double g_trayAddedAt = 0; // processAgeMs() di quando l'icona è stata aggiunta la prima volta (0: non ancora): per le misure di avvio, lette anche da altri thread
+constexpr double TRAY_ADDED_PER_MS = 10.0; // g_trayAddedAt è in decimi di ms
+static volatile LONG g_trayAddedAt = 0; // processAgeMs() di quando l'icona è stata aggiunta la prima volta, in decimi di ms (0: non ancora, e per questo mai meno di 1; al massimo MAXLONG, circa 59 ore): per le misure di avvio, lette anche da altri thread. In ms con trayAddedMs()
 static HANDLE g_trayThread = nullptr; // trayStart: il thread; di chi chiama trayStart e trayStop
 static DWORD g_trayThreadId = 0;
 static bool g_trayStopSent = false;   // trayStop ha chiesto la chiusura e il thread non è ancora finito: trayStart non lo dà per acceso
-// Il gesto che appTrayClick sta ricevendo viene dalla tastiera (Invio o Spazio sull'icona: trayKeyGesture): l'app
+// Il gesto che appTrayClick sta ricevendo viene dalla tastiera (Invio, Spazio o il tasto Menu sull'icona: trayKeyGesture): l'app
 // lo legge durante il richiamo e lo passa al menu (PopupMenuReq::byKey: la prima voce evidenziata, DESIGN §7);
 // fuori dal richiamo è falso. Come g_menuByKey (core/menu.cpp): un'app che non lo legge resta com'era
 static bool g_trayByKey = false;
@@ -87,16 +88,22 @@ static bool trayAdd(HWND hwnd) {
         return false;
     }
 #endif
-    // Un NIM_ADD andato in timeout può aver aggiunto l'icona lo stesso: NIM_MODIFY riesce solo se c'è
+    // Un NIM_ADD andato in timeout può aver aggiunto l'icona lo stesso: NIM_MODIFY riesce solo se c'è.
+    // Shell_NotifyIcon non imposta GetLastError: il codice nel registro sarebbe quello di un'altra chiamata
     if (!Shell_NotifyIconW(NIM_ADD, &n) && !Shell_NotifyIconW(NIM_MODIFY, &n)) {
-        hitchLog("icona nell'area di notifica: non si aggiunge", GetLastError(), 0);
+        hitchLog("icona nell'area di notifica: non si aggiunge", 0, 0);
         return false;
     }
+    // Senza la versione 4 i clic arrivano come WM_LBUTTONUP e WM_RBUTTONUP, che trayProc ignora: l'icona c'è e
+    // non risponde. Non si toglie (un tentativo nuovo la rimetterebbe uguale): si scrive
     n.uVersion = NOTIFYICON_VERSION_4;
-    Shell_NotifyIconW(NIM_SETVERSION, &n);
-    if (!g_trayAddedAt) g_trayAddedAt = processAgeMs();
+    if (!Shell_NotifyIconW(NIM_SETVERSION, &n)) hitchLog("icona nell'area di notifica: versione 4 non accettata, i clic non arrivano", 0, 0);
+    if (!g_trayAddedAt) g_trayAddedAt = (LONG)std::max(1.0, std::min(processAgeMs() * TRAY_ADDED_PER_MS, (double)MAXLONG));
     return true;
 }
+
+// Quando l'icona è stata aggiunta, in ms dalla creazione del processo (0: non ancora)
+[[maybe_unused]] static double trayAddedMs() { return g_trayAddedAt / TRAY_ADDED_PER_MS; }
 
 // trayAdd con il suo nuovo tentativo: se non riesce, un timer ci riprova (ui::TRAY_RETRY_MAX volte). Poi la
 // finestra resta, senza timer e senza CPU, e aspetta solo TaskbarCreated (trayProc): un Explorer lento comunque
@@ -118,13 +125,17 @@ static void trayAddRetry(HWND hwnd) {
     SetTimer(hwnd, TRAY_RETRY_TIMER, ui::TRAY_RETRY_MS, nullptr);
 }
 
-// Il gesto sull'icona (NIN_SELECT o NIN_KEYSELECT nel punto x, y) viene dalla tastiera? Invio e Spazio
-// sull'icona (Win+B, le frecce) non mandano NIN_KEYSELECT, al contrario di quel che dice la
+// Il gesto sull'icona (NIN_SELECT, NIN_KEYSELECT o WM_CONTEXTMENU nel punto x, y) viene dalla tastiera? Invio e
+// Spazio sull'icona (Win+B, le frecce) non mandano NIN_KEYSELECT, al contrario di quel che dice la
 // documentazione, ma gli stessi messaggi del clic (WM_LBUTTONDOWN, WM_LBUTTONUP, NIN_SELECT), con il punto
 // dell'icona: provato con la tastiera vera su Windows 11 (prove\motore-minimo.cpp, --icona, le righe
-// «icona: …» del registro). Col mouse il cursore è lì; dalla tastiera è dove l'utente l'ha lasciato. Il
-// cursore fermo sull'icona fa un gesto del mouse: il menu si apre lo stesso, senza la prima voce
-// evidenziata; così anche senza cursore (desktop protetto, GetCursorPos fallisce). Il punto e il cursore
+// «icona: …» del registro). Il tasto Menu (e Maiusc+F10) manda WM_CONTEXTMENU, come il destro: si distingue
+// allo stesso modo (dedotto da Invio, non provato con la tastiera vera: prove\solo-zyruel.md). Col mouse
+// il cursore è lì; dalla tastiera è dove l'utente l'ha lasciato. Il cursore fermo sull'icona fa un gesto
+// del mouse: il menu si apre lo stesso, senza la prima voce evidenziata; così anche senza cursore (desktop
+// protetto, GetCursorPos fallisce). Il contrario, un clic del mouse col cursore spostato oltre la tolleranza
+// prima che il messaggio arrivi, vale come tastiera (anche il destro): nient'altro che la prima voce
+// evidenziata, e non si distingue in altro modo. Il punto e il cursore
 // sono entrambi in pixel fisici solo con la scala per schermo (enableDpiAwareness): col ripiego per i
 // Windows prima del 10 1703 un clic su uno schermo a un'altra scala può sembrare della tastiera, e il menu
 // si apre con la prima voce evidenziata, nient'altro
@@ -140,14 +151,14 @@ static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == TRAY_CALLBACK) {
         // Versione 4: il clic sinistro è NIN_SELECT, il destro WM_CONTEXTMENU; gli altri messaggi del mouse
         // (anche i WM_*BUTTONUP) arrivano ancora e non contano. Durante la chiamata g_trayByKey dice se il
-        // gesto è della tastiera (trayKeyGesture)
-        switch (LOWORD(lp)) {
-        case NIN_SELECT: case NIN_KEYSELECT:
-            g_trayByKey = trayKeyGesture(LOWORD(lp), GET_X_LPARAM(wp), GET_Y_LPARAM(wp));
-            appTrayClick(GET_X_LPARAM(wp), GET_Y_LPARAM(wp), false);
+        // gesto è della tastiera (trayKeyGesture); right è solo il tasto destro del mouse: il tasto Menu
+        // arriva come WM_CONTEXTMENU ma è un gesto della tastiera (right falso, g_trayByKey vero)
+        UINT ev = LOWORD(lp);
+        if (ev == NIN_SELECT || ev == NIN_KEYSELECT || ev == WM_CONTEXTMENU) {
+            int x = GET_X_LPARAM(wp), y = GET_Y_LPARAM(wp);
+            g_trayByKey = trayKeyGesture(ev, x, y);
+            appTrayClick(x, y, ev == WM_CONTEXTMENU && !g_trayByKey);
             g_trayByKey = false;
-            break;
-        case WM_CONTEXTMENU: appTrayClick(GET_X_LPARAM(wp), GET_Y_LPARAM(wp), true); break;
         }
         return 0;
     }
@@ -201,6 +212,13 @@ static bool trayWindowCreate() {
     }
     g_trayHwnd = CreateWindowExW(WS_EX_TOOLWINDOW, kTrayClass, ZF_NAME, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     if (!g_trayHwnd) { hitchLog("icona nell'area di notifica: non parte (finestra)", GetLastError(), 0); return false; }
+    // Un processo elevato (amministratore) non riceve i messaggi di un processo a integrità più bassa (UIPI):
+    // senza questo, Explorer riavviato (TaskbarCreated) e un trayQuit dell'app avviata dopo lo trovano sordo.
+    // Senza diritti elevati la chiamata riesce e non serve; se fallisce l'icona funziona com'era: si scrive
+    const UINT allowed[] = { g_trayMsgTaskbar, g_trayMsgQuit };
+    for (UINT m : allowed)
+        if (m && !ChangeWindowMessageFilterEx(g_trayHwnd, m, MSGFLT_ALLOW, nullptr))
+            hitchLog("icona nell'area di notifica: messaggio non ammesso da un processo meno protetto (UIPI)", GetLastError(), 0);
     return true;
 }
 
@@ -259,7 +277,12 @@ static DWORD WINAPI trayThread(void* ready) {
     else WaitForSingleObject(ready, INFINITE); // il thread crea una finestra e non tocca la shell: un tetto lascerebbe un SetEvent su un handle chiuso
     CloseHandle(ready);
     if (!g_trayThread) return false;
-    if (g_trayThreadState == TRAYONLY_TAKEN) { // un trayRun che sta nascendo: il thread non ha più niente da fare, e finisce da sé
+    // Un trayRun che sta nascendo: il thread non ha più niente da fare, e finisce da sé. Limite noto: se quel
+    // trayRun non crea la finestra (classe o finestra che falliscono, già scritto nel registro dal suo processo) e
+    // chiude il mutex, qui l'icona non c'è e l'app non lo sa fino alla chiamata dopo (trayFind e il mutex sono
+    // liberi: ne parte una sua). Un nuovo tentativo qui vorrebbe un thread che aspetta per ogni trayStart,
+    // contro una finestra di millisecondi che non nasce quasi mai
+    if (g_trayThreadState == TRAYONLY_TAKEN) {
         CloseHandle(g_trayThread);
         g_trayThread = nullptr;
         return true;
@@ -287,18 +310,29 @@ static DWORD WINAPI trayThread(void* ready) {
     return true;
 }
 
-// Chiede a chi tiene l'icona, in questo processo o in un altro, di toglierla; aspetta al massimo waitMs
-// che il suo processo finisca, così un secondo avvio non lo trova a metà (un processo con la sola icona finisce;
-// uno con le finestre no, e si aspetta tutto il tempo: da-sistemare.md). Aspetta: mai dal thread
-// dell'interfaccia (da un thread, come fa il launcher di un'app). false se non c'è nessuna icona
+// Il mutex di sessione esiste ancora (qualcuno tiene l'icona, o sta per lasciarla)? Aperto e subito chiuso:
+// non lo tiene in vita. Non si apre (processo elevato che lo tiene: ACCESS_DENIED): non si sa, e non si aspetta
+static bool trayMutexLive() {
+    HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, kTrayMutex);
+    if (m) CloseHandle(m);
+    return m != nullptr;
+}
+
+// Chiede a chi tiene l'icona, in questo processo o in un altro, di toglierla; aspetta al massimo waitMs che la
+// sua finestra sparisca e che il mutex sia libero, così un secondo avvio non lo trova a metà. Non aspetta il
+// processo: uno con le finestre (trayStart) non esce, e l'attesa sarebbe sempre tutta; uno con la sola icona
+// (trayRun) lascia il mutex un istante prima di uscire, e a chi viene dopo basta. Aspetta: mai dal thread
+// dell'interfaccia (da un thread, come fa il launcher di un'app). false se non c'è nessuna icona, o se la sua
+// finestra rifiuta il messaggio (UIPI). true anche se allo scadere dell'attesa la finestra o il mutex ci sono
+// ancora: chi deve saperlo guarda trayFind
 [[maybe_unused]] static bool trayQuit(int waitMs = ui::TRAY_WAIT_MS) {
     HWND w = trayFind();
     if (!w) return false;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(w, &pid);
-    HANDLE p = pid && pid != GetCurrentProcessId() ? OpenProcess(SYNCHRONIZE, FALSE, pid) : nullptr; // il nostro processo non finisce: niente da aspettare
-    PostMessageW(w, trayMsgQuit(), 0, 0);
-    if (p) { WaitForSingleObject(p, (DWORD)waitMs); CloseHandle(p); }
+    // Una finestra di un processo elevato che non ammette il messaggio (un'icona accesa da una versione senza il
+    // filtro UIPI) lo rifiuta: nessuna attesa che non finirebbe, e false, perché l'icona resta
+    if (!PostMessageW(w, trayMsgQuit(), 0, 0)) return false;
+    ULONGLONG until = GetTickCount64() + (ULONGLONG)waitMs;
+    while ((IsWindow(w) || trayMutexLive()) && GetTickCount64() < until) Sleep(ui::FWD_POLL); // a tempo, non a giri: Sleep(10) a passi di 15,6 ms
     return true;
 }
 
@@ -313,7 +347,7 @@ static DWORD WINAPI trayThread(void* ready) {
     enableDpiAwareness(); // senza, l'icona piccola è quella a 96 dpi, ingrandita da Explorer
     if (!trayCreate()) { CloseHandle(mx); logFlush(); return 1; } // il processo finisce: il thread del registro non farebbe in tempo
 #ifdef ZF_DEV
-    if (g_trayAddedAt) hitchLog("icona nell'area di notifica: pronta", 0, g_trayAddedAt); // dalla creazione del processo, quando Windows ha preso l'icona; solo in prova, a ogni avvio
+    if (g_trayAddedAt) hitchLog("icona nell'area di notifica: pronta", 0, trayAddedMs()); // dalla creazione del processo, quando Windows ha preso l'icona; solo in prova, a ogni avvio
 #endif
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }

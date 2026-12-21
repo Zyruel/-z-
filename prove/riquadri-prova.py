@@ -19,6 +19,13 @@
 #   aggiungi   un'altra cartella data all'avvio con schede salvate: si aggiunge dopo le schede
 #              del riquadro attivo, che resta attivo
 #   chiusa     chiusura normale e riapertura con riapri_schede: gli stessi riquadri
+#   collegati  due riquadri collegati (Alt+L, prompt 144): la riga collegati= di schede.txt, Invio nei
+#              due porta tutti e due nella stessa cartella, il riavvio la riporta, Alt+Su li fa salire
+#              insieme e uscire dalla radice la scioglie
+#   collegati-manca  due riquadri collegati in cartelle diverse, in una delle quali una sottocartella
+#              manca: il collegamento resta, e torna dopo il riavvio senza il ripiego sulla cartella utente
+#   collegati-profilo  gli stessi, salvati come profilo: profili.txt ha la riga, chiudere un
+#              riquadro la scioglie, riaprire il profilo la riporta
 # Si usa finestre-prova.py (Prova, dati di z-f-dev salvati e rimessi, cartella di prova), con le sue
 # regole: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND. Alla fine le righe nuove del registro.
 import os, runpy, sys, time
@@ -368,7 +375,205 @@ def prova_sparite_schede(p, args):
     return ok
 
 
-PROVE = {"sparite-schede": prova_sparite_schede, "sparite": prova_sparite, "chiusa": prova_chiusa, "riavvio": prova_riavvio, "nuova": prova_nuova, "aggiungi": prova_aggiungi, "crash": prova_crash, "profilo": prova_profilo, "vecchi": prova_vecchi, "stretta": prova_stretta, "cattive": prova_cattive}
+def prova_collegati(p, args):
+    """Due riquadri collegati (prompt 144, pair.cpp): Alt+L li collega e schede.txt ha la riga collegati=;
+    entrando in due cartelle nel riquadro attivo l'altro lo segue; dopo il riavvio (messaggio
+    z-f-dev.riavvio) il collegamento è ancora lì e Alt+Su dei due riquadri sale insieme fino alla radice;
+    un Alt+Su oltre la radice lo scioglie (la riga sparisce)"""
+    base = os.path.join(TEMP, "collegati")
+    os.makedirs(os.path.join(base, "uno", "due"), exist_ok=True)
+    Z["imposta_dati"]("anteprima=0")
+    w = p.avvia(base, principale=True)
+    p.posa(w, 0, 1)
+    p.davanti(w)
+    time.sleep(0.3)
+    p.tasto(VK_RIGHT, ALT, SHIFT)   # Dividi a destra: il riquadro nuovo è attivo, sulla stessa cartella
+    time.sleep(0.8)
+    p.tasto(ord("L"), ALT)          # Collega a…: con due riquadri collega subito
+    time.sleep(0.5)
+    ha = lambda r: any(x.startswith("collegati=") for x in r)
+    r = attendi_file(ha)
+    ok = esito("collegati= in schede.txt", ha(r))
+    riga = [x for x in r if x.startswith("collegati=")]
+    ok &= esito("i due riquadri e le due radici", riga == ["collegati=2|1|%s|%s" % (base, base)], str(riga))
+    def schede(r): return [x[len("scheda="):].split("|")[0] for x in r if x.startswith("scheda=")]
+    p.tasto(VK_RETURN)              # entra in "uno" nel riquadro attivo
+    time.sleep(1)
+    p.tasto(VK_RETURN)              # e in "due"
+    time.sleep(1.5)
+    due = os.path.join(base, "uno", "due")
+    r = attendi_file(lambda r: schede(r).count(due) == 2)
+    ok &= esito("l'altro riquadro ha seguito (due volte la stessa cartella)", schede(r).count(due) == 2, str(schede(r)))
+    ok &= esito("ancora collegati", ha(r))
+    p.png(w, PNG + "-collegati-prima.png")
+    vecchio = p.pid
+    u.PostMessageW(w, u.RegisterWindowMessageW("z-f-dev.riavvio"), 0, 0)
+    ok &= esito("il processo vecchio finisce", p.fine(15))
+    nuovo = []
+    for _ in range(100):
+        nuovo = [q for q in Z["processi"](os.path.basename(p.exe)) if q != vecchio]
+        if nuovo: break
+        time.sleep(0.1)
+    if not esito("un processo nuovo", len(nuovo) == 1, "PID %s" % nuovo): return False
+    p.pid = nuovo[0]
+    ok &= esito("la finestra torna", p.attendi_n(1, 12))
+    time.sleep(3)
+    r = attendi_file(lambda r: ha(r) and not any(x.startswith("riaperto=") for x in r), 14)
+    ok &= esito("il collegamento è tornato", [x for x in r if x.startswith("collegati=")] == riga, str([x for x in r if x.startswith("collegati=")]))
+    w = p.finestre()[0]
+    p.davanti(w)
+    time.sleep(0.5)
+    p.tasto(VK_UP, ALT)             # sale di un livello nel riquadro attivo: l'altro con lui
+    time.sleep(1.5)
+    uno = os.path.join(base, "uno")
+    r = attendi_file(lambda r: schede(r).count(uno) == 2)
+    ok &= esito("dopo il riavvio i due salgono insieme", schede(r).count(uno) == 2 and ha(r), str(schede(r)))
+    p.tasto(VK_UP, ALT)
+    time.sleep(1.2)
+    p.tasto(VK_UP, ALT)             # oltre la radice: il collegamento si scioglie
+    time.sleep(1.5)
+    r = attendi_file(lambda r: not ha(r))
+    ok &= esito("oltre la radice si scioglie", not ha(r), str(schede(r)))
+    p.png(w, PNG + "-collegati-dopo.png")
+    return ok
+
+
+def prova_collegati_manca(p, args):
+    """Due riquadri collegati in cartelle diverse (base\\a con uno\\due, base\\b con solo uno): entrando in
+    uno\\due a sinistra, a destra manca (elenco vuoto, il collegamento resta); dopo il riavvio il
+    collegamento torna lo stesso, senza il ripiego sulla cartella utente che lo scioglierebbe"""
+    base = os.path.join(TEMP, "collegati-manca")
+    os.makedirs(os.path.join(base, "a", "uno", "due"), exist_ok=True)
+    os.makedirs(os.path.join(base, "b", "uno"), exist_ok=True)
+    Z["imposta_dati"]("anteprima=0")
+    w = p.avvia(os.path.join(base, "a"), principale=True)
+    p.posa(w, 0, 1)
+    p.davanti(w)
+    time.sleep(0.3)
+    p.tasto(VK_RIGHT, ALT, SHIFT)   # il riquadro nuovo (attivo) sta in base\a
+    time.sleep(0.8)
+    p.tasto(VK_UP, ALT)             # su in base: il cursore è su "a"
+    time.sleep(0.8)
+    p.tasto(VK_DOWN)                # "b"
+    p.tasto(VK_RETURN)
+    time.sleep(1)
+    p.tasto(ord("L"), ALT)          # collegati: radici base\a e base\b
+    time.sleep(0.5)
+    ha = lambda r: any(x.startswith("collegati=") for x in r)
+    r = attendi_file(ha)
+    ok = esito("collegati", ha(r))
+    p.tasto(0x75)                   # F6: il riquadro di sinistra (base\a)
+    time.sleep(0.5)
+    p.tasto(VK_RETURN)              # uno
+    time.sleep(1)
+    p.tasto(VK_RETURN)              # due: a destra b\uno\due non c'è
+    time.sleep(1.5)
+    def schede(r): return [x[len("scheda="):].split("|")[0] for x in r if x.startswith("scheda=")]
+    r = attendi_file(lambda r: os.path.join(base, "b", "uno", "due") in schede(r))
+    ok &= esito("a destra la cartella che manca", os.path.join(base, "b", "uno", "due") in schede(r), str(schede(r)))
+    ok &= esito("il collegamento resta", ha(r))
+    p.png(w, PNG + "-collegati-manca.png")
+    vecchio = p.pid
+    u.PostMessageW(w, u.RegisterWindowMessageW("z-f-dev.riavvio"), 0, 0)
+    ok &= esito("il processo vecchio finisce", p.fine(15))
+    nuovo = []
+    for _ in range(100):
+        nuovo = [q for q in Z["processi"](os.path.basename(p.exe)) if q != vecchio]
+        if nuovo: break
+        time.sleep(0.1)
+    if not esito("un processo nuovo", len(nuovo) == 1, "PID %s" % nuovo): return False
+    p.pid = nuovo[0]
+    ok &= esito("la finestra torna", p.attendi_n(1, 12))
+    time.sleep(3)
+    r = attendi_file(lambda r: not any(x.startswith("riaperto=") for x in r), 14)
+    ok &= esito("dopo il riavvio il collegamento c'è ancora", ha(r), str(schede(r)))
+    ok &= esito("la cartella che manca è rimasta quella", os.path.join(base, "b", "uno", "due") in schede(r), str(schede(r)))
+    p.png(p.finestre()[0], PNG + "-collegati-manca-dopo.png")
+    return ok
+
+
+def prova_collegati_scelta(p, args):
+    """Con tre riquadri "Collega a…" aspetta il riquadro da collegare (qui con F6, che attiva il
+    successivo come un clic): Alt+L e F6 collegano; scaduto l'avviso (NOTICE_INFO) F6 è solo F6;
+    Esc annulla; chiudere uno dei due riquadri scioglie il collegamento"""
+    w = tre_riquadri(p)
+    ha = lambda r: any(x.startswith("collegati=") for x in r)
+    attendi_file(con_tre)
+    p.davanti(w)
+    p.tasto(ord("L"), ALT)          # tre riquadri: aspetta
+    time.sleep(0.5)
+    ok = esito("con tre riquadri non collega subito", not ha(righe("schede.txt")))
+    p.tasto(0x1B)                   # Esc annulla
+    time.sleep(0.4)
+    p.tasto(0x75)                   # F6: ora è solo F6
+    time.sleep(0.6)
+    ok &= esito("dopo Esc F6 non collega", not ha(attendi_file(ha, 1.5)))
+    p.tasto(ord("L"), ALT)
+    time.sleep(3.5)                 # l'avviso è finito: la scelta è scaduta
+    p.tasto(0x75)
+    time.sleep(0.6)
+    ok &= esito("scaduto l'avviso F6 non collega", not ha(attendi_file(ha, 1.5)))
+    p.tasto(ord("L"), ALT)
+    time.sleep(0.5)
+    p.tasto(0x75)                   # il riquadro dopo: collega
+    r = attendi_file(ha)
+    riga = [x for x in r if x.startswith("collegati=")]
+    ok &= esito("Alt+L e F6 collegano", len(riga) == 1, str(riga))
+    p.png(w, PNG + "-collegati-scelta.png")
+    p.davanti(w)
+    p.tasto(ord("W"), CTRL)         # chiude il riquadro attivo (uno dei due, o il terzo)
+    time.sleep(1.2)
+    r = attendi_file(lambda r: sum(1 for x in r if x.startswith("riquadro=")) == 2)
+    attivo = ha(r)
+    print("dopo la chiusura del riquadro attivo, collegati= è %s" % ("presente (era il terzo)" if attivo else "sparito"))
+    return ok
+
+
+def prova_collegati_profilo(p, args):
+    """Due riquadri collegati salvati come profilo (Ctrl+Maiusc+P, "Crea profilo…"): profili.txt ha la riga
+    collegati=; chiudere un riquadro (Ctrl+W) scioglie il collegamento; aprire il profilo riporta i due
+    riquadri collegati (schede.txt ha di nuovo la riga)"""
+    base = os.path.join(TEMP, "collegati")
+    os.makedirs(os.path.join(base, "uno", "due"), exist_ok=True)
+    Z["imposta_dati"]("anteprima=0")
+    w = p.avvia(base, principale=True)
+    p.posa(w, 0, 1)
+    p.davanti(w)
+    time.sleep(0.3)
+    p.tasto(VK_RIGHT, ALT, SHIFT)
+    time.sleep(0.8)
+    p.tasto(ord("L"), ALT)
+    time.sleep(0.5)
+    ha = lambda r: any(x.startswith("collegati=") for x in r)
+    prima = attendi_file(ha)
+    ok = esito("collegati in schede.txt", ha(prima))
+    p.davanti(w)
+    p.tasto(ord("P"), CTRL, SHIFT)
+    time.sleep(0.5)
+    p.tasto(VK_END)
+    p.tasto(VK_RETURN)
+    p.scrivi("ProvaColl")
+    p.tasto(VK_RETURN)
+    time.sleep(2)
+    prof = righe("profili.txt")
+    ok &= esito("il profilo ha la riga collegati=", ha(prof), str([x for x in prof if x.startswith("collegati=")]))
+    p.davanti(w)
+    p.tasto(ord("W"), CTRL)         # chiude il riquadro attivo: il collegamento si scioglie
+    time.sleep(1.2)
+    meta = attendi_file(lambda r: not ha(r) and not any(x.startswith("riquadri=") for x in r))
+    ok &= esito("un riquadro solo, niente collegati=", not ha(meta) and not any(x.startswith("riquadri=") for x in meta))
+    p.davanti(w)
+    p.tasto(ord("P"), CTRL, SHIFT)
+    time.sleep(0.5)
+    p.tasto(VK_RETURN)              # il primo (e solo) profilo
+    time.sleep(3)
+    dopo = attendi_file(lambda r: ha(r) and sum(1 for x in r if x.startswith("riquadro=")) == 2)
+    ok &= esito("il profilo riporta i due riquadri collegati", ha(dopo) and sum(1 for x in dopo if x.startswith("riquadro=")) == 2, str([x for x in dopo if x.startswith("collegati=")]))
+    p.png(w, PNG + "-collegati-profilo.png")
+    return ok
+
+
+PROVE = {"collegati-scelta": prova_collegati_scelta, "collegati-manca": prova_collegati_manca, "collegati-profilo": prova_collegati_profilo, "collegati": prova_collegati, "sparite-schede": prova_sparite_schede, "sparite": prova_sparite, "chiusa": prova_chiusa, "riavvio": prova_riavvio, "nuova": prova_nuova, "aggiungi": prova_aggiungi, "crash": prova_crash, "profilo": prova_profilo, "vecchi": prova_vecchi, "stretta": prova_stretta, "cattive": prova_cattive}
 
 
 def main():

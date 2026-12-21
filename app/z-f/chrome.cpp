@@ -23,7 +23,8 @@
 enum ChromeId { CH_SIDEBAR = CH_APP,                                    // barra del titolo, a sinistra: la barra laterale (CH_MIN, CH_MAX, CH_CLOSE: del motore)
                CH_BACK, CH_FWD, CH_UP,                                  // riga del percorso, a sinistra
                CH_STAR, CH_PREVIEW_POS, CH_PREVIEW,                     // a destra
-               CH_PROFILE };                                            // dopo ▯ nella barra del titolo; con la barra chiusa nella banda: i profili
+               CH_PROFILE,                                              // dopo ▯ nella barra del titolo; con la barra chiusa nella banda: i profili
+               CH_GROUP_FAV, CH_GROUP_PC };                             // solo a barra chiusa, nella banda sotto i profili: ☆ Preferiti, il monitor Questo PC
 
 // Rettangoli dei pulsanti (coordinate client). Quelli della barra del titolo (▯, profili, – □ ×)
 // sono della finestra: in alto a sinistra e in alto a destra, in qualunque riquadro. Quelli della
@@ -35,6 +36,14 @@ static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
     case CH_PROFILE:
         if (A.sidebar.visible) { x = A.btnW; y = 0; w = A.profW; h = A.tabH; return true; } // dopo ▯
         x = 0; y = A.tabH; w = A.profW; h = A.topH; return true; // nella banda, all'altezza della riga del percorso
+    case CH_GROUP_FAV: case CH_GROUP_PC: // un glifo per gruppo, uno sotto l'altro sotto i profili: larghi come loro
+        if (A.sidebar.visible) return false; // a barra aperta i gruppi sono i titoli della barra
+        x = 0; y = A.tabH + A.topH * (float)(1 + id - CH_GROUP_FAV); w = A.profW; h = A.topH;
+        { // carattere grande e finestra bassa: il glifo non copre ⚙, che sta in fondo alla banda (e ha la precedenza)
+            float ox, oy, ow, oh;
+            if (sidebarOptionsRect(ox, oy, ow, oh) && y + h > oy) return false;
+        }
+        return true;
     case CH_BACK: case CH_FWD: case CH_UP: // a sinistra: ← → ↑
         x = A.paneX + px(ui::GAP_S) + (id - CH_BACK) * A.navW; y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);
         w = A.navW; h = A.rowH; return true;
@@ -51,7 +60,7 @@ static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
 }
 
 static int chromeHit(int px_, int py) {
-    for (int id = CH_MIN; id <= CH_PROFILE; id++) {
+    for (int id = CH_MIN; id <= CH_GROUP_PC; id++) {
         float x, y, w, h;
         if (chromeRect(id, x, y, w, h) && px_ >= x && px_ < x + w && py >= y && py < y + h) return id;
     }
@@ -83,6 +92,7 @@ static void chromeExec(int id) {
     if (!chromeEnabled(id)) return;
     switch (id) {
     case CH_PROFILE: profMenuOpen(false); break;
+    case CH_GROUP_FAV: case CH_GROUP_PC: sideGroupMenuOpen(id - CH_GROUP_FAV); break; // col clic, come ogni menu della suite
     case CH_SIDEBAR: sidebarToggle(); break;
     case CH_MIN: case CH_MAX: case CH_CLOSE: chromeSysExec(id); break;
     case CH_BACK:    goBack(); break;
@@ -135,6 +145,7 @@ static void drawChromeButton(int id, bool toolbar) {
     float a = en && live ? hoverAlpha(CH.fade, id) : 0;
     if (CH.pressed == id && en && live) a = 1;
     if (id == CH_PREVIEW_POS && live && A.menu.open && A.menu.kind == MENU_PREVIEW_POS) a = 1; // col suo menu aperto, come "›" nel percorso
+    if ((id == CH_GROUP_FAV || id == CH_GROUP_PC) && A.menu.open && A.menu.kind == MENU_SIDEGROUP && A.menu.target == id - CH_GROUP_FAV) a = 1; // acceso finché il suo menu è aperto, come ˅ di ◨ e i profili
     if (a > 0) drawChromeBg(x, y, w, h, toolbar ? C_HOVER : C_HOVER_STRONG, a);
     uint32_t col = !en ? C_FAINT : (toolbar ? C_DIM : C_TEXT);
     uint32_t cp = 0;
@@ -154,6 +165,9 @@ static void drawChromeButton(int id, bool toolbar) {
         if (A.prevOpen) col = C_TEXT;
         break;
     case CH_PREVIEW_POS: cp = IC_CHEVRON_DOWN; break;
+    // Gli stessi glifi dei titoli della barra aperta, in C_DIM come ▯ a barra chiusa
+    case CH_GROUP_FAV: cp = IC_STAR; col = C_DIM; break;
+    case CH_GROUP_PC:  cp = IC_THIS_PC; col = C_DIM; break;
     }
     drawUiIcon(x, y, w, h, cp, col);
 }
@@ -184,6 +198,8 @@ static void drawChromeTitle(double dt) {
     chromeFrame(dt); // la dissolvenza dell'hover, di tutti i pulsanti della cornice
     drawChromeButton(CH_SIDEBAR, false);
     drawChromeProfile();
+    drawChromeButton(CH_GROUP_FAV, false); // solo a barra chiusa (chromeRect)
+    drawChromeButton(CH_GROUP_PC, false);
     drawChromeSys(); // – □ ×
 }
 

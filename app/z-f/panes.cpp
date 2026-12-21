@@ -147,19 +147,46 @@ static void panesWatchStop() {
     }
 }
 
+// Le cartelle lette di un riquadro: quella della scheda attiva e quelle delle altre schede. Sono puntatori
+// nudi (si scambiano con le schede, tabSwap): nessun distruttore le libera, e senza questa ogni finestra
+// chiusa lasciava le sue, circa 115 KB con 200 voci
+static void tabListsFree(PaneState& st) {
+    delete st.cur;
+    st.cur = nullptr;
+    for (TabState& ts : st.tabs) {
+        delete ts.cur;
+        ts.cur = nullptr;
+    }
+}
+
+// Ciò che un'anteprima ha preso con new e nessun distruttore libera: la richiesta in attesa, il contenuto
+// mostrato (con la cartella che non è passata alla lista) e la cartella mostrata
+static void pvFree(Preview& v) {
+    delete v.pending;
+    v.pending = nullptr;
+    delete v.res;
+    v.res = nullptr;
+    delete v.pane.cur;
+    v.pane.cur = nullptr;
+}
+
 // La finestra chiude (winStateFree, prima del device): i riquadri non attivi lasciano texture, riga
-// del percorso e anteprima, come quello attivo fa con stateDelete
+// del percorso e anteprima, come quello attivo fa con stateDelete; di tutti, le cartelle lette
 static void panesFree() {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         if (k == A.pane) continue;
         Pane& p = A.panes[(size_t)k];
         safeRelease(p.prevSrv);
         safeRelease(p.prevTex);
+        tabListsFree(p.st);
+        if (p.pv) pvFree(*p.pv);
         delete p.cb;
         delete p.pv;
         p.cb = nullptr;
         p.pv = nullptr;
     }
+    tabListsFree(A); // il riquadro attivo vive nei campi di App e dell'anteprima (t_pv)
+    pvFree(PV);
 }
 
 // Device nuovo (WARP → GPU, GPU persa e ricreata): anche le anteprime dei riquadri non attivi rifanno
@@ -339,8 +366,10 @@ static void panesDraw(double dt, double now) {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         if (k == act) continue;
         PaneOn on(k);
-        A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f);
-        clampScroll();
+        if (!cmpScrollFollow()) { // col confronto l'altro dei due ha lo scorrimento di chi comanda (DESIGN §7, "Righe allineate")
+            A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f);
+            clampScroll();
+        }
         previewSync(); // la sua lista può essere arrivata da poco (onListing nel suo PaneOn)
         paneDrawClipped(dt, now);
     }
@@ -406,6 +435,7 @@ static void paneActivate(int i) {
     dragDisarm();
     A.thumbDrag = PV.pane.thumbDrag = false;
     if (GetCapture() == A.hwnd) ReleaseCapture();
+    const int from = A.pane; // il riquadro lasciato: col confronto il cursore del nuovo va alla voce dello stesso posto
     paneEnter(i);
     A.rowFade = HoverFade();
     // Ogni riquadro visibile ha i suoi osservatori (della lista e della sua anteprima), che continuano
@@ -423,22 +453,30 @@ static void paneActivate(int i) {
     clampScroll();
     updateTitle();
     A.dirty = true;
+    cmpLeadChanged(); // col confronto, ordine, gruppi e filtri delle righe unite sono ora di questo riquadro
+    cmpCursorFollow(from); // e il cursore sta sul posto dell'altro
+    pairPicked(); // "Collega a…" con più di due riquadri aspettava questo
 }
 
 static bool paneClickActivate(int x, int y) {
     if (A.panes.size() < 2) return false;
     int k = paneAt(x, y);
-    if (k < 0 || k == A.pane) return false;
+    if (k < 0) return false;
+    if (k == A.pane) { pairPickCancel(); return false; } // "Collega a…" aspettava un altro riquadro: il clic su quello di partenza la annulla
+    g_activateByMouse = true;
     paneActivate(k);
+    g_activateByMouse = false;
     return k == A.pane;
+}
+
+// Un comando che vuole più riquadri, con un riquadro solo: un tasto senza effetto lo dice (DESIGN §7, "Avvisi")
+static void paneOnlyOneNotice() {
+    notice(L"Un riquadro solo: " + shortcutsOf(M_SPLIT_RIGHT) + L" o " + shortcutsOf(M_SPLIT_DOWN) + L" lo dividono", true);
 }
 
 // F6, Maiusc+F6: il riquadro dopo (o prima) nell'ordine in cui si leggono, in giro
 static void paneNext(int dir) {
-    if (A.paneTree.empty()) { // un tasto senza effetto lo dice (DESIGN §7, "Avvisi")
-        notice(L"Un riquadro solo: " + shortcutsOf(M_SPLIT_RIGHT) + L" o " + shortcutsOf(M_SPLIT_DOWN) + L" lo dividono", true);
-        return;
-    }
+    if (A.paneTree.empty()) { paneOnlyOneNotice(); return; }
     std::vector<uint32_t> ids;
     paneLeaves(0, ids);
     int n = (int)ids.size(), at = 0;
@@ -514,6 +552,7 @@ static void paneSplit(bool down) {
     }
     if (!paneTreeCanSplit(id)) return;
     std::wstring path = A.loading ? A.loadPath : A.cur ? A.cur->path : std::wstring(), sel;
+    const bool ask = A.loading && A.loadAsk; // un file di rete da fuori ancora in lettura: il riquadro nuovo lo chiede a sua volta
     if (A.loading) sel = A.pendingSelect;
     else if (A.cur && A.sel >= 0 && A.sel < (int)A.view.size()) {
         const Entry& e = A.cur->e[A.view[(size_t)A.sel]];
@@ -521,6 +560,7 @@ static void paneSplit(bool down) {
     }
     paneTreeSplit(id, false, down, paneNewFrom(A.pane));
     paneActivate((int)A.panes.size() - 1);
+    if (ask) A.askPath = path;
     navigate(path, 0, sel);
     sessionTouch();
 }
@@ -583,8 +623,7 @@ static bool paneClose(uint32_t id) {
         }
         thPaneClosed(id); // i suoi client di miniature (lista e anteprima) con le richieste non partite
         Pane& p = A.panes[(size_t)k];
-        delete p.st.cur;
-        for (TabState& ts : p.st.tabs) delete ts.cur;
+        tabListsFree(p.st);
         safeRelease(p.prevSrv);
         safeRelease(p.prevTex);
         delete p.cb;
@@ -592,6 +631,7 @@ static bool paneClose(uint32_t id) {
         A.panes.erase(A.panes.begin() + k);
         if (A.pane > k) A.pane--;
     }
+    pairCheck(); // uno dei due collegati si è chiuso: l'avviso va a quello che resta
     layout();
     sessionTouch();
     A.dirty = true;
@@ -646,9 +686,19 @@ static void panesRestore(const SavedLayout& L, int how) {
     double t0 = nowMs();
     const SavedPane& me = L.panes[(size_t)L.active];
     if (how != PR_APPLY && !me.prev.empty()) panePrevApply(A, me.prev);
+    // I due riquadri collegati riaprono la cartella salvata anche se dall'altra parte non c'è più ("manca",
+    // come l'ultima volta): senza, il ripiego sulla cartella utente la porta fuori dalla radice e il
+    // collegamento si scioglie con un avviso che non dice il vero (pairRestore lo riprende dopo)
+    const int np = (int)L.panes.size();
+    auto linked = [&](size_t i) {
+        return how != PR_ADD && L.pair.a >= 1 && L.pair.b >= 1 && L.pair.a <= np && L.pair.b <= np && L.pair.a != L.pair.b &&
+               ((int)i == L.pair.a - 1 || (int)i == L.pair.b - 1);
+    };
+    if (linked((size_t)L.active)) g_pairFollow++;
     if (how == PR_REPLACE) tabsRestore(me.tabs, me.active, true);
     else if (how == PR_ADD) tabsRestore(me.tabs, me.active, false);
     else tabsReplace(me.tabs, me.active);
+    if (linked((size_t)L.active)) g_pairFollow--;
     if (L.panes.size() < 2 || L.tree.empty() || A.panes.size() != 1) return;
     std::vector<uint32_t> ids(L.panes.size(), 0);
     ids[(size_t)L.active] = A.panes[(size_t)A.pane].id;
@@ -677,9 +727,12 @@ static void panesRestore(const SavedLayout& L, int how) {
         int k = paneIndex(ids[i]);
         if (k < 0) continue;
         PaneOn on(k);
+        if (linked(i)) g_pairFollow++;
         tabsRestore(L.panes[i].tabs, L.panes[i].active, true);
+        if (linked(i)) g_pairFollow--;
     }
     layout();
+    if (how != PR_ADD) pairRestore(L, ids); // con PR_ADD la scheda attiva non è quella salvata: il collegamento non si rifà
     sessionTouch();
     A.dirty = true;
     hitchLog("riquadri: riaperti", (unsigned)L.panes.size(), nowMs() - t0); // raro (avvio, profilo): sempre nel registro, come "profilo: finestre raccolte"

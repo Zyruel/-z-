@@ -36,6 +36,7 @@ static TabState tabTake(int i) {
             sh.pending = true;
             sh.pendingPath = A.loadPath;
             sh.pendingSelect = A.pendingSelect;
+            sh.pendingAsk = A.loadAsk;
             sh.pendingHistory = A.pendingHistory;
             sh.pendingMoved.swap(A.movedTo);
         }
@@ -265,6 +266,7 @@ static bool tabDragEnd(bool commit) {
     if (d.on && commit) {
         double t0 = nowMs();
         tabDragCommit(d);
+        pairCheck(); // una scheda del collegamento ha cambiato riquadro (o l'ha lasciato)
         double ms = nowMs() - t0;
         if (ms > ui::LOG_MSG) hitchLog("scheda trascinata: rilascio lento", (unsigned)d.kind, ms);
     }
