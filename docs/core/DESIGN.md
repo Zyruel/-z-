@@ -509,7 +509,7 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - **Col mouse** come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic
     mette il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
     seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
-    resta a chi l'aveva.
+    resta a chi l'aveva; nel campo del filtro della tabella passa alla casella ("La tabella").
 - **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
   almeno `THUMB_MIN` (24). Nelle liste (la tabella) il cursore si prende e segue il mouse; un clic
   sulla traccia lo porta lì, centrato sotto il mouse, e lo prende, così si continua a trascinare.
@@ -628,7 +628,19 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     `C_FAINT`, con N le voci della vista, il punto delle migliaia, "+" se la lista è letta in
     parte e il singolare per una ("Filtra 1 elemento…"); con la lista vuota niente suggerimento;
     attivo ha la sottolineatura `C_ACCENT` e la × per toglierlo;
+  - **parola del conteggio:** "elemento" ed "elementi"; un'app può darne altre due, singolare e
+    plurale, per le sue voci ("Filtra 12 righe…");
   - **scrivere nel filtro:** in qualsiasi punto della lista (§8, "Digitare filtra subito");
+  - **campo come casella:** un clic sul campo, e solo quello, gli dà la tastiera. Diventa una
+    casella di testo (sopra) con il filtro scritto e il cursore dove si è cliccato. Il filtro cambia a
+    ogni lettera; se lo cambia l'app (un'altra scheda, un'altra cartella) la casella lo segue.
+    - alla casella vanno le lettere, ← →, Home, Fine, Canc, Backspace (anche con Ctrl e Maiusc)
+      e Ctrl+A, C, X, V; Ctrl+Z e Ctrl+Y non fanno niente;
+    - alla lista restano Su, Giù, PagSu, PagGiù, Invio e le altre scorciatoie;
+    - Esc vuota il filtro e ridà la tastiera alla lista; un clic fuori dal campo la ridà e lascia il
+      filtro; la × vuota il filtro senza dare né togliere la tastiera;
+    - con la tastiera il campo ha la sottolineatura `C_ACCENT` anche vuoto, e il suggerimento
+      resta, `GAP_S` dopo il cursore, senza i puntini; un campo che non si disegna la perde;
   - **tooltip del campo:** "Filtro" ("Filtro: …" con il filtro scritto), come si filtra, "Togli il
     filtro" con i tasti e la ×.
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto

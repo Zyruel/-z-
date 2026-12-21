@@ -183,9 +183,7 @@ static bool menuInsert(const std::wstring& s) {
     if (c.skipped || c.ok || c.target != &m.field || !m.open || !m.searching || m.field.text != c.after ||
         c.at > (int)m.field.text.size())
         return false;
-    m.field.text.insert((size_t)c.at, c.text);
-    m.field.anchor = c.at;
-    m.field.caret = c.at + (int)c.text.size();
+    m.field.restoreCut(c.at, c.text);
     menuQueryChanged();
     return true;
 }

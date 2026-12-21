@@ -760,6 +760,12 @@ struct TextField {
         caret += (int)s.size();
         anchor = caret;
     }
+    // Un Taglia che gli appunti non hanno preso: il testo torna in at, di nuovo selezionato
+    void restoreCut(int at, const std::wstring& s) {
+        text.insert((size_t)at, s);
+        anchor = at;
+        caret = at + (int)s.size();
+    }
     static bool isSep(wchar_t c) { return c == L' ' || c == L'\\' || c == L'/' || c == L'.' || c == L'_' || c == L'-'; }
     int wordLeft(int i) const {
         while (i > 0 && isSep(text[i - 1])) i--;

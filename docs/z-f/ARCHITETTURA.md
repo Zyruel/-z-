@@ -1356,6 +1356,14 @@ pool e della shell, non un difetto.
       0,09–2,5 µs. Uguali al codice di prima entro il rumore (±7%, come le righe che non
       cambiano). I frame con `--prova-avvio` nelle tre viste, con e senza gruppi per Tipo, 0,05–0,07
       ms.
+    - **La casella del campo del filtro:** il filtro applicato resta `TableState::filter`, e
+      `TableFilterBar::fltField` ne tiene una copia con cursore e selezione, rimessa in pari quando
+      l'app lo cambia (`tableFilterSync`). *Perché una copia:* l'app legge, scrive e scambia il
+      filtro tra schede e riquadri senza sapere della casella.
+    - L'app le passa mouse, tasti, caratteri e testo degli appunti (`tableFilterPress`, `Drag`,
+      `DragEnd`, `Key`, `Char`, `Paste`, `ClipRestore`, `Blur`): quelle che cambiano il testo dicono
+      se rifare la vista, e `tableFilterKey` quali tasti restano suoi. Senza chiamarle il campo non
+      prende la tastiera. La collega il programma minimo (`--prova-filtro`).
   - **`TABLE_COLS` è 24** (per le colonne di [z]t); misurato insieme a 16 con `confronto.sh` (7
     giri, dicembre 2026) su 100.000 voci: gruppi per Tipo 2,8 → 3,3 ms, ordinare per Tipo 36,8 →
     39,8, valori di Tipo 2,5 → 2,9, PagGiù da cima a fondo in Dettagli con i gruppi per Tipo 1,31 →

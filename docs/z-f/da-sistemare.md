@@ -25,6 +25,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   (misurato con le tre firme in un programma a parte). Oggi nessuna chiamata del motore e di [z]f è così (compilano senza
   avvisi). (a) **Proposta:** lasciare, l'avviso ferma la compilazione a zero avvisi; (b) accettare in quella forma solo un
   `maxX` in virgola mobile (modello con `enable_if`): la chiamata diventa un errore di ambiguità, e così un `maxX` intero.
+- [ ] **Motore: nel campo del filtro strettissimo non si vede ciò che si scrive** (prompt 174, `core/table-rows.cpp`,
+  `tableFilterBarDraw`). Vicino al minimo di `FILTER_MIN` (2 altezze del campo: lista molto stretta) tra l'imbuto e la ×
+  non resta spazio per le lettere: si filtra, ma il testo non si legge. È così anche senza la casella (il testo si taglia
+  prima della ×); la casella ha `FIELD_PAD` (6 px) in meno. Calcolato dal codice, non visto a schermo. (a) **Proposta:** la ×
+  sparisce quando lascerebbe meno di un'altezza di testo (Esc toglie il filtro lo stesso); (b) alzare `FILTER_MIN`, così il
+  campo sparisce prima; (c) lasciare.
 
 Le altre voci del 21/12/2026 le ha decise Zyruel (chi, quando e il motivo in `locale/scelte-design.md`).
 

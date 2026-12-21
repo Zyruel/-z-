@@ -14,7 +14,12 @@
 //     aspetta (firstWait); clic sul titolo ordina, il bordo della colonna Numero si trascina (Esc
 //     torna a prima; il doppio clic qui non adatta la colonna: niente tableColFit), la barra di
 //     scorrimento si prende o salta dove si clicca (Esc torna a prima),
-//     digitare filtra, la × o Esc vuotano il filtro; il mouse fermo su titolo e filtro: i tooltip
+//     digitare filtra, la × o Esc vuotano il filtro; il mouse fermo su titolo e filtro: i tooltip; Su, Giù,
+//     PagSu, PagGiù, Home, Fine muovono il cursore e la selezione, Invio dice la riga (un avviso)
+//   - un clic sul campo del filtro (prompt 174) ne fa una casella: frecce, Home, Fine, Maiusc, Ctrl+A/C/X/V,
+//     Canc, Backspace, trascinamento e doppio clic; Su, Giù, PagSu, PagGiù, Invio e le scorciatoie restano
+//     della lista; Esc vuota e torna alla lista, un clic altrove toglie il fuoco. --parola: le voci sono
+//     "riga"/"righe" nel suggerimento del campo
 //   - a destra il pannello; il mouse fermo sopra: il tooltip
 //   - clic sul pannello, tasto destro o Ctrl+M (dalla tabella delle scorciatoie): il menu
 //   - Ctrl+K (300 voci) e Ctrl+Maiusc+K (10 000): il menu con la casella di ricerca (core/menu.cpp,
@@ -78,6 +83,10 @@
 //     controllo degli aggiornamenti, DESIGN §9, con oggi, ieri e dieci giorni fa; l'errore di rete con il
 //     codice tra parentesi; l'avviso d'errore di un thread che non parte, workStartFailed); nel registro «prova testi:
 //     …», 1 se il testo è quello atteso; poi chiude
+//   - --prova-filtro (prompt 174): un passo per frame, con i messaggi alla finestra e Ctrl/Maiusc nella
+//     tastiera del thread, i casi del campo del filtro (lista, casella, appunti finti, clic altrove, ×,
+//     filtro cambiato dall'app, trascinamento, doppio clic); «prova filtro: …» nel registro, 1 se va come
+//     deve; poi chiude
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
@@ -181,7 +190,46 @@ struct WinLiveExtra {};
 #include "../core/work.h"
 #include "../core/theme.h"
 #include "../core/gfx.cpp"
+// --prova-filtro (prompt 174): gli appunti finti, per provare copia e incolla della casella senza toccare
+// quelli di chi usa il PC. Senza la prova sono quelli veri; le funzioni di Windows si ridefiniscono solo
+// mentre si compila core/text.cpp
+static bool g_fakeClip = false;
+static HGLOBAL g_fakeClipData = nullptr;
+// Come quelli veri, gli appunti finti li ha uno per volta: li leggono e scrivono thread diversi
+static SRWLOCK g_fakeClipLock = SRWLOCK_INIT;
+static BOOL miniOpenClipboard(HWND h) {
+    if (!g_fakeClip) return OpenClipboard(h);
+    AcquireSRWLockExclusive(&g_fakeClipLock);
+    return TRUE;
+}
+static BOOL miniCloseClipboard() {
+    if (!g_fakeClip) return CloseClipboard();
+    ReleaseSRWLockExclusive(&g_fakeClipLock);
+    return TRUE;
+}
+static BOOL miniEmptyClipboard() {
+    if (!g_fakeClip) return EmptyClipboard();
+    if (g_fakeClipData) GlobalFree(g_fakeClipData);
+    g_fakeClipData = nullptr;
+    return TRUE;
+}
+static HANDLE miniSetClipboardData(UINT f, HANDLE d) {
+    if (!g_fakeClip) return SetClipboardData(f, d);
+    g_fakeClipData = (HGLOBAL)d;
+    return d;
+}
+static HANDLE miniGetClipboardData(UINT f) { return g_fakeClip ? (HANDLE)g_fakeClipData : GetClipboardData(f); }
+#define OpenClipboard miniOpenClipboard
+#define CloseClipboard miniCloseClipboard
+#define EmptyClipboard miniEmptyClipboard
+#define SetClipboardData miniSetClipboardData
+#define GetClipboardData miniGetClipboardData
 #include "../core/text.cpp"
+#undef OpenClipboard
+#undef CloseClipboard
+#undef EmptyClipboard
+#undef SetClipboardData
+#undef GetClipboardData
 #include "../core/table.h"
 struct MenuExtra {};
 #include "../core/ui.h"
@@ -319,6 +367,8 @@ static Shortcut kKeys[] = {
     { { K(CMD_POPNOTICE, KC, 'N') }, L"Mostra un avviso a comparsa, fuori dalla finestra, in basso a destra" },
     { { K(CMD_POPNOTICE_ERR, KC | KS, 'N') }, L"Lo stesso, d'errore" },
     { { { L"Digitare", 0 } }, L"Filtra le righe" },
+    { { { L"Su, Giù, PagSu, PagGiù, Home, Fine", 0 } }, L"Muove la riga scelta" }, // a mano: dipendono dal contesto
+    { { { L"Invio", 0 } }, L"Dice la riga scelta con un avviso" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
 };
@@ -371,6 +421,37 @@ static void viewRebuild() {
 
 // La riga del cursore (il suo numero nella sorgente), -1 se non c'è
 static int curRow() { return M.sel >= 0 && M.sel < (int)M.view.size() ? (int)M.view[M.sel] : -1; }
+
+// La lista da tastiera: Su, Giù, PagSu, PagGiù, Home, Fine spostano il cursore e la selezione, Invio dice
+// quale riga è. false: il tasto non è della lista
+static bool listKey(WPARAM vk) {
+    if (M.view.empty()) return false;
+    int vi = std::max(0, std::min(M.sel, (int)M.view.size() - 1));
+    switch (vk) {
+    case VK_UP:
+    case VK_DOWN: {
+        int u = tableLineStep(M, M, vi, vk == VK_UP ? -1 : 1);
+        if (u >= 0) vi = u;
+        break;
+    }
+    case VK_PRIOR:
+    case VK_NEXT: vi = tablePageStep(M, M, vi, vk == VK_PRIOR ? -1 : 1, M.listH - M.cellH); break;
+    case VK_HOME: vi = 0; break;
+    case VK_END: vi = (int)M.view.size() - 1; break;
+    case VK_RETURN: {
+        wchar_t b[16];
+        int n = MiniRows::name(M.view[vi], b);
+        notice(L"Invio: " + std::wstring(b, (size_t)n), true);
+        return true;
+    }
+    default: return false;
+    }
+    M.sel = vi;
+    tableSelOnly(M, vi);
+    tableEnsureVisible(M, M);
+    UI.dirty = true;
+    return true;
+}
 
 // Ctrl+C: il nome della riga negli appunti, su un thread; l'esito torna come WM_APP_CLIPSET
 static void rowCopy() {
@@ -567,7 +648,7 @@ static void sideMouse(int x, int y) { sidebarHoverSet(sideHitAt(x, y)); }
 static void mouseHover(int x, int y) {
     int h = rowAt(x, y), b = inHead(x, y) ? tableColBorderAt(kCols, M, x, UI.padX) : -1;
     confirmHover(h >= 0 ? (int)M.view[h] : -1); // uscendo dalla riga la conferma si annulla
-    bool fc = tableFilterClearAt(M, x, y);
+    bool fc = !statsCovers(x, y) && tableFilterClearAt(M, x, y);
     sideMouse(x, y);
     sidebarOptionsHover(statsCovers(x, y) ? -1 : x, y);
     if (h != M.hover || b != M.colHover || fc != M.fltClearHover) {
@@ -1218,14 +1299,16 @@ static int trayMutexProve() {
     return 0;
 }
 
-// Fine del gesto in corso (bordo della colonna o barra di scorrimento): keep tiene il risultato,
-// altrimenti (Esc) torna com'era. Durante il gesto WM_MOUSELEAVE non spegne niente: finito fuori
+// Fine del gesto in corso (bordo della colonna, barra di scorrimento o selezione nella casella del
+// filtro): keep tiene il risultato, altrimenti (Esc) torna com'era, tranne la selezione, che resta.
+// Durante il gesto WM_MOUSELEAVE non spegne niente: finito fuori
 // dalla finestra, hover e bordo acceso si spengono qui
 static bool gestureEnd(bool keep) {
     MiniEdges e;
     bool was = tableDragEnd(M, e, keep);
     if (was) layout();
     was = tableScrollBarEnd(M, M, keep) || was;
+    was = tableFilterDragEnd(M) || was; // la selezione nella casella resta, anche con Esc
     // Solo nell'area client: sulla barra del titolo, sui pulsanti e sui bordi (anche quelli invisibili
     // fuori dalla cornice) arriva WM_NCMOUSEMOVE, nessun WM_MOUSEMOVE spegnerebbe il bordo
     POINT c;
@@ -1505,12 +1588,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_CLIPSET: { // il nome è negli appunti, o no: l'avviso è quello del motore
         std::unique_ptr<ClipSet> c((ClipSet*)lp);
         menuClipRestore(*c); // Ctrl+X nella casella del menu: se gli appunti non lo prendono, il testo torna
+        if (tableFilterClipRestore(M, M, *c)) viewRebuild(); // e lo stesso nella casella del filtro
         clipSetNotice(*c);
         return 0;
     }
-    case WM_APP_CLIPTEXT: { // Ctrl+V nella casella del menu: il testo arriva da un thread; l'unica casella qui
+    case WM_APP_CLIPTEXT: { // Ctrl+V in una casella (il menu, il filtro): il testo arriva da un thread
         std::unique_ptr<ClipText> c((ClipText*)lp);
-        if (c->gen == g_clipGen && c->target == &UI.menu.field) menuInsert(c->text);
+        if (c->gen != g_clipGen) return 0; // una richiesta più recente la sostituisce
+        if (c->target == &UI.menu.field) menuInsert(c->text);
+        else if (tableFilterPaste(M, M, c->target, c->text)) viewRebuild();
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -1522,6 +1608,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             UI.trackingMouse = TrackMouseEvent(&t) != 0;
         }
         if (M.thumbDrag) { tableScrollBarMove(M, M, x, y); return 0; }
+        if (tableFilterDrag(M, x)) return 0;
         if (M.colDrag >= 0) { MiniEdges e; tableDragMove(M, e, x, y); return 0; }
         if (UI.menu.open) {
             int h = menuInside(x, y) ? menuHit(x, y) : -1;
@@ -1553,6 +1640,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         POINT c;
         bool sideEdge = GetCursorPos(&c) && ScreenToClient(hwnd, &c) && !statsCovers(c.x, c.y) && sidebarEdgeAt(c.x, c.y);
         if (LOWORD(lp) == HTCLIENT && (M.colHover >= 0 || M.colDrag >= 0 || sideEdge)) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
+        // Sul campo del filtro (non sulla ×) il cursore per scrivere, come su ogni casella
+        POINT f;
+        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && GetCursorPos(&f) && ScreenToClient(hwnd, &f) &&
+            (M.fltDrag || (!statsCovers(f.x, f.y) && tableFilterFieldAt(M, f.x, f.y) && !tableFilterClearAt(M, f.x, f.y)))) {
+            SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
+            return TRUE;
+        }
         break;
     }
     case WM_LBUTTONDOWN:
@@ -1576,7 +1670,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // La conferma sul posto: un clic sulla domanda è il secondo gesto, un clic (sinistro) su altro la
         // annulla; il secondo clic di un doppio clic non fa né l'uno né l'altro
         int vc = rowAt(x, y), asked = UI.confirm.id;
-        if (confirmPress(vc >= 0 ? (int)M.view[vc] : -1, vc >= 0 && confirmAt((float)x, M.nameEnd, kAskText), dbl)) { rowDeleted(asked); return 0; }
+        if (confirmPress(vc >= 0 ? (int)M.view[vc] : -1, vc >= 0 && confirmAt((float)x, M.nameEnd, kAskText), dbl)) {
+            tableFilterBlur(M); // anche questo è un clic altrove
+            rowDeleted(asked);
+            return 0;
+        }
+        // Il campo del filtro: il clic lì gli dà la tastiera (casella), altrove gliela toglie
+        if (!statsCovers(x, y) && tableFilterPress(M, M, x, y, (wp & MK_SHIFT) != 0, dbl)) return 0;
         // Il bordo della barra laterale: si trascina; il doppio clic rimette la larghezza predefinita
         if (!statsCovers(x, y) && sidebarEdgeAt(x, y)) {
             if (dbl) { sidebarEdgeReset(); layout(); }
@@ -1601,7 +1701,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!statsCovers(x, y) && tableScrollBarDown(M, M, x, y)) return 0;
         int vi = rowAt(x, y);
         if (vi >= 0) { tableSelOnly(M, vi); M.sel = vi; UI.dirty = true; }
-        else if (tableFilterClearAt(M, x, y)) { M.filter.clear(); viewRebuild(); }
+        else if (!statsCovers(x, y) && tableFilterClearAt(M, x, y)) { M.filter.clear(); viewRebuild(); }
         else if (inPanel(x, y)) menuOpenAt((float)x, (float)y, false);
         return 0;
     }
@@ -1612,7 +1712,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if ((HWND)lp != hwnd) gestureEnd(true);
         return 0;
     case WM_RBUTTONDOWN:
+    case WM_MBUTTONDOWN:
         tipHide();
+        // Clic altrove; un gesto in corso (la selezione nella casella compresa) non si interrompe
+        if (!appBusy() && !UI.menu.open && !tableFilterFieldAt(M, GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) tableFilterBlur(M);
         return 0;
     case WM_MOUSEWHEEL: {
         tipHide();
@@ -1660,12 +1763,21 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (appBusy()) { if (wp == VK_ESCAPE) gestureEnd(false); return 0; } // un gesto in corso: solo Esc, che lo annulla
         int mods = (GetKeyState(VK_CONTROL) < 0 ? KC : 0) | (GetKeyState(VK_SHIFT) < 0 ? KS : 0) | (GetKeyState(VK_MENU) < 0 ? KA : 0);
         int cmd = shortcutCmd((UINT)wp, mods);
+        // La casella del filtro ha la tastiera: prima la conferma (un tasto la annulla), poi la casella, e ciò
+        // che non è suo (Su, Giù, PagSu, PagGiù, Invio, le scorciatoie) va alla lista come senza
+        if (M.fltFocus) {
+            if (confirmKey((UINT)wp, lp)) return 0;
+            FilterKey fk = tableFilterKey(M, M, hwnd, wp, (mods & KC) != 0, (mods & KS) != 0, (mods & KA) != 0);
+            if (fk == FILTER_KEY_CHANGED) viewRebuild();
+            if (fk != FILTER_KEY_PASS) return 0;
+        }
         // Canc è il primo gesto e il secondo; tenuto premuto non fa niente (il tasto che ha chiesto non conferma)
         if (cmd == CMD_DELETE) { if (!(lp & (1 << 30))) rowDelete(); return 0; }
         if (confirmKey((UINT)wp, lp)) return 0; // Esc annulla la conferma; ogni altro tasto la annulla e prosegue, un modificatore da solo la lascia
         if (wp == VK_F12) { statsToggle(); return 0; }
         if (wp == VK_ESCAPE) { if (!M.filter.empty()) { M.filter.clear(); viewRebuild(); } return 0; }
         if (wp == VK_BACK && !M.filter.empty()) { M.filter.pop_back(); viewRebuild(); return 0; }
+        if (!mods && listKey(wp)) return 0;
         if (cmd == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
         else if (cmd == CMD_SEARCH || cmd == CMD_SEARCH_BIG)
             menuOpenSearch(M.px0 + UI.padX, M.py0 + M.ph, cmd == CMD_SEARCH ? SEARCH_ITEMS : SEARCH_ITEMS_BIG, true);
@@ -1689,6 +1801,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (UI.menu.open) { menuChar(c); return 0; } // col menu aperto le lettere sono della sua casella, se ce l'ha
         if (appBusy() || c < 32 || c == 127) return 0;
         if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no
+        if (M.fltFocus) { // la casella del filtro: il carattere va al cursore
+            if (tableFilterChar(M, M, c)) viewRebuild();
+            return 0;
+        }
         M.filter += (wchar_t)towlower(c);
         viewRebuild();
         return 0;
@@ -1729,7 +1845,7 @@ static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (M.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
 static void appTitleNcMouse() { if (M.mx < 0) tipHide(); }
-static bool appBusy() { return M.colDrag >= 0 || M.thumbDrag; }
+static bool appBusy() { return M.colDrag >= 0 || M.thumbDrag || M.fltDrag; }
 static void appDeviceChanged(Gfx&, bool) {}
 // Le larghezze delle colonne (il motore le scrive; qui impostazioni.txt non si legge, quindi non si scrive)
 static void appSettingsText(std::string& d, std::string* shared) { tableColsSettingsText(kCols, M, d, shared); }
@@ -1783,7 +1899,7 @@ static bool appTipBuild() {
     switch (T.kind) {
     case TIP_TABLE_SORT: return tableTipSort(kCols, M, T.index, TIP_MENU_NONE); // qui nessun menu delle colonne
     case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, M, MiniRows(), T.index, std::wstring()); // qui nessuna colonna filtra
-    case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe", shortcutsOf(CMD_FILTER_CLEAR)); return true;
+    case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe, clic per modificare il testo", shortcutsOf(CMD_FILTER_CLEAR)); return true;
     case TIP_SIDE_OPTIONS: sidebarTipOptions(shortcutsOf(CMD_OPTIONS), updBadge() ? updMenuLabel() : std::wstring()); return true;
     case TIP_PANEL:
         T.rows.clear(); // tipShow non le svuota: ogni volta si rifanno
@@ -1909,11 +2025,208 @@ static void writeEmptyProbe() {
     SetEnvironmentVariableW(L"APPDATA", oldN && oldN < MAX_PATH ? old : nullptr);    // com'era
 }
 
+// --- --prova-filtro: il campo del filtro come casella (prompt 174) ---------------------------------
+// Un passo per frame, con i messaggi alla propria finestra: Ctrl e Maiusc si mettono nella tastiera del
+// thread (SetKeyboardState), che GetKeyState legge; i messaggi mandati da fuori non li portano. Ogni caso
+// scrive «prova filtro: …», 1 se va come deve. Gli appunti sono finti (in testa al file): quelli di chi
+// usa il PC non si toccano
+static bool g_fltProbe = false;
+
+static void probeKey(WPARAM vk, int mods) {
+    BYTE ks[256] = {}, was[256] = {};
+    GetKeyboardState(was);
+    memcpy(ks, was, sizeof(ks));
+    ks[VK_CONTROL] = mods & KC ? 0x80 : 0;
+    ks[VK_SHIFT] = mods & KS ? 0x80 : 0;
+    ks[VK_MENU] = 0;
+    SetKeyboardState(ks);
+    SendMessageW(UI.hwnd, WM_KEYDOWN, vk, 1);
+    SetKeyboardState(was);
+}
+static void probeChars(const wchar_t* s) {
+    for (; *s; s++) SendMessageW(UI.hwnd, WM_CHAR, (WPARAM)*s, 1);
+}
+static void probeClick(float x, float y, bool dbl) {
+    LPARAM p = MAKELPARAM((int)x, (int)y);
+    SendMessageW(UI.hwnd, dbl ? WM_LBUTTONDBLCLK : WM_LBUTTONDOWN, MK_LBUTTON, p);
+    SendMessageW(UI.hwnd, WM_LBUTTONUP, 0, p);
+}
+// Il campo del filtro dell'ultimo frame: in fondo al testo (prima della ×), la ×
+static float probeFieldY() { return M.fltY + M.fltH * 0.5f; }
+static void probeClickFieldEnd() { probeClick(M.fltX + M.fltW - M.fltClearW - 6, probeFieldY(), false); }
+
+// Il testo degli appunti della prova (finti: g_fakeClipData, in testa al file)
+static std::wstring probeClip() {
+    miniOpenClipboard(UI.hwnd);
+    const wchar_t* p = g_fakeClipData ? (const wchar_t*)GlobalLock(g_fakeClipData) : nullptr;
+    std::wstring t = p ? p : L"";
+    if (p) GlobalUnlock(g_fakeClipData);
+    miniCloseClipboard();
+    return t;
+}
+
+// Un passo per volta; false: finita. Un passo che aspetta gli appunti (che passano da un thread) resta
+// fermo finché ci sono o scade
+static bool filterProbeStep() {
+    static int step = 0, sel0 = 0;
+    static float xCross = 0; // dove stava la × del filtro
+    static double waitFrom = 0;
+    auto ok = [](const char* what, bool v) { hitchLog(what, v ? 1u : 0u, 0); };
+    // true: la condizione c'è o è scaduta (3 s); false: si riprova al frame dopo
+    auto ready = [](bool v) {
+        if (!waitFrom) waitFrom = nowMs();
+        if (!v && nowMs() - waitFrom < 3000) return false;
+        waitFrom = 0;
+        return true;
+    };
+    switch (step) {
+    case 0: // dalla lista: scrivere filtra, le frecce muovono le righe
+        probeChars(L"1");
+        ok("prova filtro: scritto dalla lista", M.filter == L"1");
+        sel0 = M.sel;
+        probeKey(VK_DOWN, 0); probeKey(VK_DOWN, 0); probeKey(VK_UP, 0);
+        ok("prova filtro: dalla lista le frecce muovono le righe", M.sel == sel0 + 1);
+        probeKey(VK_END, 0);
+        ok("prova filtro: dalla lista Fine va all'ultima", M.sel == (int)M.view.size() - 1);
+        probeKey(VK_HOME, 0);
+        probeChars(L"2");
+        break;
+    case 1: // il clic dà il cursore alla casella
+        probeClickFieldEnd();
+        probeKey(VK_LEFT, 0);
+        probeChars(L"0");
+        ok("prova filtro: dopo il clic il cursore si sposta", M.filter == L"102");
+        probeKey(VK_HOME, 0); probeKey(VK_DELETE, 0);
+        ok("prova filtro: Home e Canc", M.filter == L"02");
+        ok("prova filtro: Canc nella casella non chiede di eliminare", !confirmOn());
+        probeKey(VK_END, 0); probeKey(VK_LEFT, KS); probeChars(L"5");
+        ok("prova filtro: Maiusc+Sinistra seleziona e si scrive sopra", M.filter == L"05");
+        break;
+    case 2:
+        probeKey('A', KC); probeKey('C', KC);
+        break;
+    case 3:
+        if (!ready(probeClip() == L"05")) return true;
+        ok("prova filtro: Ctrl+C copia", probeClip() == L"05");
+        probeKey(VK_END, 0); probeKey(VK_LEFT, 0);
+        probeKey('V', KC);
+        break;
+    case 4:
+        if (!ready(M.filter == L"0055")) return true;
+        ok("prova filtro: Ctrl+V incolla nel mezzo", M.filter == L"0055");
+        probeKey('A', KC); probeKey('X', KC);
+        ok("prova filtro: Ctrl+X taglia", M.filter.empty());
+        break;
+    case 5: {
+        if (!ready(probeClip() == L"0055")) return true;
+        ok("prova filtro: il taglio è negli appunti", probeClip() == L"0055");
+        probeKey('A', KC); probeChars(L"1");
+        sel0 = M.sel;
+        probeKey(VK_DOWN, 0);
+        ok("prova filtro: con il fuoco Giù muove la lista", M.sel == sel0 + 1 && M.filter == L"1");
+        probeKey(VK_NEXT, 0);
+        ok("prova filtro: con il fuoco PagGiù muove la lista", M.sel > sel0 + 1);
+        probeKey(VK_PRIOR, 0); probeKey(VK_UP, 0);
+        ok("prova filtro: con il fuoco PagSu e Su muovono la lista", M.sel == 0);
+        M.note.text.clear();
+        probeKey(VK_RETURN, 0);
+        ok("prova filtro: con il fuoco Invio va alla lista", !M.note.text.compare(0, 5, L"Invio"));
+        probeChars(L"2");
+        ok("prova filtro: dopo Invio la casella scrive ancora", M.filter == L"12");
+        probeKey('M', KC);
+        ok("prova filtro: Ctrl+M passa all'app", UI.menu.open);
+        menuClose();
+        probeKey(VK_ESCAPE, 0);
+        ok("prova filtro: Esc vuota", M.filter.empty());
+        probeChars(L"1"); probeKey(VK_LEFT, 0); probeChars(L"2");
+        ok("prova filtro: dopo Esc la tastiera è della lista", M.filter == L"12");
+        probeKey(VK_BACK, 0);
+        ok("prova filtro: dalla lista Backspace toglie", M.filter == L"1");
+        break;
+    }
+    case 6: // il clic altrove toglie il fuoco
+        probeClickFieldEnd();
+        probeClick(M.nameX, M.listTop + UI.rowH * 1.5f, false);
+        probeKey(VK_LEFT, 0); probeChars(L"4");
+        ok("prova filtro: il clic su una riga toglie il fuoco", M.filter == L"14");
+        probeClickFieldEnd();
+        break;
+    case 7: // la × con il fuoco: vuota e il fuoco resta
+        probeClick(M.fltX + M.fltW - M.fltClearW * 0.5f, probeFieldY(), false);
+        ok("prova filtro: la × vuota", M.filter.empty());
+        probeChars(L"7"); probeKey(VK_LEFT, 0); probeChars(L"8");
+        ok("prova filtro: dopo la × il fuoco resta", M.filter == L"87");
+        probeKey(VK_END, 0);
+        M.filter = L"abc"; viewRebuild(); // il filtro cambiato dall'app: la casella lo segue
+        probeChars(L"d");
+        ok("prova filtro: il filtro cambiato da fuori", M.filter == L"abcd");
+        M.filter = L"ab cd"; viewRebuild();
+        break;
+    case 8: // trascinare seleziona, il doppio clic la parola
+        probeClickFieldEnd();
+        SendMessageW(UI.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM((int)M.nameX, (int)probeFieldY()));
+        SendMessageW(UI.hwnd, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM((int)(M.fltX + M.fltW - M.fltClearW - 6), (int)probeFieldY()));
+        SendMessageW(UI.hwnd, WM_LBUTTONUP, 0, MAKELPARAM((int)(M.fltX + M.fltW - M.fltClearW - 6), (int)probeFieldY()));
+        probeChars(L"9");
+        ok("prova filtro: trascinando si seleziona", M.filter == L"9");
+        M.filter = L"ab cd"; viewRebuild();
+        break;
+    case 9: {
+        float x = M.nameX + (float)textWidth(L"ab c", 4);
+        probeClick(x, probeFieldY(), false);
+        probeClick(x, probeFieldY(), true);
+        probeChars(L"x");
+        ok("prova filtro: il doppio clic seleziona la parola", M.filter == L"ab x");
+        probeKey(VK_ESCAPE, 0);
+        break;
+    }
+    case 10: // un doppio clic sulla ×, senza il fuoco: prima il filtro e un frame che disegni la ×
+        M.filter = L"abc"; viewRebuild();
+        break;
+    case 11:
+        xCross = M.fltX + M.fltW - M.fltClearW * 0.5f;
+        probeClick(xCross, probeFieldY(), false);
+        break;
+    case 12: // il secondo clic dopo il frame che ha tolto la ×
+        probeClick(xCross, probeFieldY(), true);
+        ok("prova filtro: il doppio clic sulla × non dà il fuoco", M.filter.empty() && !M.fltFocus);
+        break;
+    case 13: // il tasto destro a metà di una selezione non la interrompe
+        probeClickFieldEnd();
+        SendMessageW(UI.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM((int)M.nameX, (int)probeFieldY()));
+        SendMessageW(UI.hwnd, WM_RBUTTONDOWN, MK_LBUTTON | MK_RBUTTON, MAKELPARAM((int)M.nameX, (int)M.listTop));
+        ok("prova filtro: il destro non interrompe la selezione", M.fltDrag && M.fltFocus);
+        SendMessageW(UI.hwnd, WM_LBUTTONUP, 0, MAKELPARAM((int)M.nameX, (int)probeFieldY()));
+        break;
+    case 14: // domanda e clic nello stesso passo: tra un frame e l'altro il mouse finto, uscito, la annulla
+        tableFilterFocus(M, M);
+        M.scrollY = M.scrollTarget = 0; // la prima riga in cima, ferma
+        M.note.text.clear();
+        confirmSet((int)M.view[0]);
+        probeClick(M.nameEnd - 4, M.listTop + UI.rowH * 0.5f, false);
+        ok("prova filtro: il clic sulla domanda elimina", M.note.text.find(L"eliminata") != std::wstring::npos);
+        ok("prova filtro: il clic sulla conferma toglie il fuoco", !M.fltFocus);
+        break;
+    case 15: { // il pannello F12 sopra il campo (finto, fino al frame dopo): il clic non gli arriva
+        UI.statsX = 0; UI.statsY = 0; UI.statsW = 100000; UI.statsH = 100000;
+        probeClickFieldEnd();
+        ok("prova filtro: sotto il pannello F12 il campo non si clicca", !M.fltFocus);
+        UI.statsW = 0;
+        break;
+    }
+    default:
+        ok("prova filtro: finita", true);
+        return false;
+    }
+    step++;
+    return true;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
-    bool writeEmpty = false; // --prova-scrittura-vuota
+    bool writeEmpty = false, wordRows = false; // --prova-scrittura-vuota, --parola
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     bool updProbe = false, updAsked = false; // --prova-aggiorna
@@ -1941,6 +2254,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-tooltip")) tipProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-testi")) textProbe = true;
+        if (!wcscmp(__wargv[i], L"--prova-filtro")) g_fltProbe = g_fakeClip = true;
+        if (!wcscmp(__wargv[i], L"--parola")) wordRows = true; // la parola del conteggio dell'app: "riga", "righe"
         if (!wcsncmp(__wargv[i], L"--solo-popup", 12) && (!__wargv[i][12] || __wargv[i][12] == L'=')) {
             soloPopup = true;
             if (__wargv[i][12] == L'=') { // --solo-popup=x,y: il punto del clic sull'icona (--solo-icona)
@@ -2024,6 +2339,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
 
     // Lo stato della finestra: quello dell'app (con dentro UiState), poi quello del motore
     t_mini = new Mini();
+    if (wordRows) { t_mini->fltOne = L"riga"; t_mini->fltMany = L"righe"; }
     tableWinInit(kCols, *t_mini);
     t_ui = t_mini;
     coreStateNew();
@@ -2244,6 +2560,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 hitchLog("prova testi: barra laterale, settingsApply le legge", viaApply ? 1u : 0u, 0);
             }
             PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            continue;
+        }
+        // Ridotta a icona la barra in fondo non c'è: la prova aspetta che la finestra torni (finestra-prova.py «dietro»)
+        if (g_fltProbe && !first && !IsIconic(UI.hwnd) && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-filtro: un passo per frame, poi chiude
+            if (drew && !filterProbeStep()) {
+                g_fltProbe = false;
+                PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            }
+            UI.dirty = true;
             continue;
         }
         if (popupProbe && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-popup: sul renderer definitivo, i menu a comparsa e i loro tasti; finiti i casi, la finestra si chiude
