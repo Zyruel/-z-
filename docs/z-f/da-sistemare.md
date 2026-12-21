@@ -15,7 +15,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 ## Da decidere
 
 Quelle del ciclo del 19/12 le ha decise Zyruel il 20/12/2026: ciò che si cambia è in «Da correggere», le scelte «tenere
-così» e il loro motivo sono in `DESIGN.md` §10, «Decisioni del 20/12/2026», le strade non scelte in `idee.md`. Nuove,
+così» sono nelle voci di `DESIGN.md` §7 e §10 (chi, quando e il motivo in `locale/scelte-design.md`), le strade non scelte in `idee.md`. Nuove,
 trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
 
 - [ ] **Il primo clic come sola attivazione: e il destro, il centrale, i tasti laterali?** (157). La decisione dice «il
@@ -82,6 +82,37 @@ trovate nel prompt 157 e nella notte di prova del 149 (le ultime tre):
 I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
 lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
 
+Dal controllo e dalla revisione del rilascio 1.0.0-beta.16 (21/12/2026; il resto è stato corretto nel rilascio), nit e dubbi:
+
+- [ ] **La finestra del confronto: hover dell'interruttore «Per contenuto» e presa del bordo** (nit/dubbio). (a)
+  `A.cmpSwHover` si aggiorna solo in `WM_MOUSEMOVE`: con il mouse fermo sull'interruttore, un menu aperto da tastiera e chiuso
+  con Esc lo lascia evidenziato fino al movimento dopo; `hoverFollowList` (`input.cpp`) segue già `CH.hover` e dovrebbe
+  ricalcolarlo con `cmpSwitchAt`. (b) `paneEdgeAt` (`panes.cpp`) allarga di `COL_GRIP` da tutti e due i lati la presa della
+  colonna di mezzo: copre le barre di scorrimento delle liste vicine (cursore di ridimensionamento e clic che prende il bordo
+  invece della barra), mentre il DESIGN dice «tutto il corpo della colonna»; per la colonna di mezzo senza il `COL_GRIP`.
+- [ ] **Codice che non può più girare dopo «Collega a…» tolto** (nit). `pairCheck`/`pairBreak` in `tabActivate`, `tabClose`,
+  `tabDragEnd` e `paneClose` (`A.pair.on` esiste solo nella finestra del confronto, che non ha schede né chiusura dei
+  riquadri: rete di sicurezza scritta in `pair.cpp`); la misura di `COL_STATE` in `listmouse.cpp` (il ramo con `kCmpMissText`:
+  la colonna non è più dei lati). Si possono togliere in un ciclo con un po' di tempo, o tenere come rete.
+- [ ] **Misure del confronto in una finestra sua** (dubbio). La colonna di mezzo (`cmpColDraw`, `cmpColEachRow`) non ha una
+  riga in F12 né un `hitchLog` (ARCHITETTURA dice «senza una misura sua»: c'è solo la preparazione del frame); la misura di
+  `runSync` con la sostituzione a tre tempi (copia accanto, Cestino, rinomina) è del 19/12, prima della scelta del 20/12:
+  da rifare, e Copia → in una cartella che «manca» (`dirsCreate`) non si annulla del tutto con Ctrl+Z (la cartella resta,
+  vedi la voce sotto): scriverlo in DESIGN §7, «Copia → e Copia ←».
+- [ ] **«Chiudi» dal menu dell'icona, se l'icona non si toglie, apre una finestra completa solo per dirlo** (dubbio;
+  `launcher.cpp`, `launcherAct` `LCH_QUIT`). Senza finestre di [z]f, `launcherNotice` lancia un processo con `--avviso=`:
+  per questo avviso va meglio l'avviso a comparsa del motore (`popupNoticeShow`).
+- [ ] **Documenti e regole: i file del cambio dell'exe, il riferimento a `idee.md`, due *Proposta*** (nit).
+  `z-f.nuovo-<pid>.exe` e le copie `.old` di `updStage` finiscono in `%APPDATA%\z-f` fuori da `saveDataAsync` (giusto: serve
+  l'handle tenuto aperto): una riga in `.claude/rules/z-f.md` («File di [z]f») che li dice eccezione (la modifica a `.claude/`
+  la fa la sessione che ha il permesso); `idee.md` riga ~407 cita «DESIGN §10, «Il confronto in una finestra sua»» (la sezione
+  è §7 «Confrontare»); `docs/core/DESIGN.md` §2 ha ancora la *Proposta* di `C_GRAPH_2` (decisa e costruita?); DESIGN §10 dice
+  che un file letto si ricorda «per coppia (percorsi, dimensioni e date), non con un hash», ma `g_cmpV` usa un hash a 64 bit
+  della coppia (collisione trascurabile): precisare che non è un hash del contenuto.
+- [ ] **I quattro colori del confronto (`C_CMP_DIFF`, `C_CMP_ONLY` e i `_G` dei glifi) stanno in `core/theme.h` ma sono solo di
+  [z]f** (D-012, dubbio; il DESIGN comune §2 li elenca, quindi non è una violazione scritta). Strada: tenerli (come ora, comuni
+  nella tabella) oppure spostarli in `ZF_COLORS_APP` dell'`id.h` dell'app. **Da decidere con Zyruel.**
+
 - [ ] **«Vai a» per il confronto: tre dubbi del controllo del 161** (`goto.cpp`, `menu.cpp`). (a) `cmpFolderOk` e `gotoScopeOk`
   usano `zipPathLike` (solo il nome): una cartella vera chiamata `backup.zip` è rifiutata («né un archivio»), e una
   sottocartella `x.zip` proposta da «Vai a» non passa da `gotoScopeOk` (si guarda solo il padre). Strada: `Listing::zipLen`
@@ -99,8 +130,8 @@ lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 1
   o da «Confronta» con due cartelle; `prove\riquadri-prova.py` e la voce di `/prova` §3 (`correzioni-messaggi-prova.py
   <collega-…>`) si aggiornano con loro. La modifica a `.claude/skills/prova` la fa chi ha il permesso di cambiare `.claude/`.
 
-- [ ] **`appSettingsText` corregge a mano la riga `barra_laterale=`** (159, `settings.cpp`: `d.find("barra_laterale=")`
-  e il carattere dopo). Funziona perché il motore scrive quella riga con il valore in un carattere solo; accoppia [z]f
+- [ ] **`appSettingsText` corregge a mano la riga `barra_laterale=`** (159, `settings.cpp`: `d.find(kSideKey)`
+  e il carattere dopo; la lunghezza del nome non è più un numero fisso, il resto è rimasto). Funziona perché il motore scrive quella riga con il valore in un carattere solo; accoppia [z]f
   al formato di `sidebarSettingsText` (`core/sidebar.cpp`). Scenario: se il motore cambia la riga (due cifre, un
   nome), la finestra del confronto scrive il valore sbagliato nel file. Correzione: un richiamo del motore (un
   valore che `sidebarSettingsText` usa al posto di `UI.sidebar.visible`), nel ramo `dev-core`.
