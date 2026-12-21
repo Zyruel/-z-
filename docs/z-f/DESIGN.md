@@ -261,7 +261,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     stessa colonna nelle intestazioni di tutti e due i lati. Il menu del filtro di ogni colonna
     conta le righe (col valore della riga, come sopra).
   - *Vista fissa:* nella finestra del confronto i due lati stanno in Dettagli, e il cambio di vista
-    e lo zoom non fanno niente, con l'avviso «Nella finestra del confronto la vista è Dettagli».
+    e lo zoom non fanno niente, con l'avviso «Nella finestra del confronto la vista è Dettagli». Il
+    selettore della vista nella barra in fondo (Dettagli ˅) non c'è: non ha niente da scegliere.
 - **Copia → e Copia ←:** nella finestra del confronto, Ctrl+Alt+→ copia le voci selezionate del
   riquadro di sinistra (di sopra, se i due stanno uno sull'altro) nella cartella dell'altro;
   Ctrl+Alt+← fa il contrario. Valgono per la selezione del riquadro di partenza, qualunque dei due

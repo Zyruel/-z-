@@ -401,7 +401,10 @@ static void paneDraw(double dt, double now) {
         // "caricamento…", che si fermano prima della parte destra. Si calcola prima la parte destra:
         // con la lista stretta il filtro si accorcia per lasciarle posto.
         float rightX = bx1 - A.padX + px(ui::GAP_S); // il fondo del controllo della vista sporge di GAP_S
-        {
+        if (cmpHere()) {
+            A.viewX = rightX; A.viewW = 0; // col confronto la vista è fissa (Dettagli): niente selettore, e viewCtlAt non lo trova
+            A.viewHover = false;
+        } else {
             // Vista: si clicca (menu delle viste) e ci si gira la rotellina (zoom). Sotto il mouse, e col
             // suo menu aperto, ha il fondo dei pulsanti della barra del percorso. Largo come nella
             // banda dell'anteprima (barViewW)
