@@ -610,6 +610,14 @@ Verificati il 12/12/2026 con finestre vere di z-f-dev e z-t-dev, salvo dove dett
 Solo per ciò che 4.2 lascia fuori. Tutto qui sotto vale per `z-f-dev.exe` e, con il suo nome, per
 `z-t-dev.exe`.
 
+- **Un clic su un'icona dell'area di notifica solo se è la nostra, identificata prima** (21/12/2026:
+  nella prova 170 un tasto destro su un'icona presa a caso era di un altro programma avviato come
+  amministratore; il suo menu è rimasto aperto più di 12 minuti e finché c'è `SetCursorPos` e Esc
+  non fanno niente). Prima del clic si legge il tooltip dell'icona (mouse fermo sopra) o si cerca la
+  finestra dell'icona per PID di `--icona`; se non si riconosce, non si clicca e la voce resta a Zyruel.
+  Un menu di un altro programma lasciato aperto non si chiude con tasti (Alt+F4 può chiudere il suo
+  programma): lo si dice a Zyruel.
+
 - **Il permesso (`request_access`) si dà solo sul PC, una volta per sessione**
   (https://code.claude.com/docs/en/desktop.md, "Computer use"): se Zyruel non è lì la richiesta
   viene rifiutata da sola, anche se in chat ha detto di sì o "pc libero". Nella 1.0.0-beta.10, 6
