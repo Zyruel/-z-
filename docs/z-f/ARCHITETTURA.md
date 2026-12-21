@@ -588,6 +588,10 @@ al giro ~430 poi fermi, GDI 65, USER 44–47, thread 39. La soglia del 10% (giri
 sotto il picco del giro 10. Voci in `da-sistemare.md`. PC in stand-by: no (nessun evento, campioni senza buchi). Schermo
 spento o bloccato: non provato, a corrente non si spegne mai.
 
+**Criterio sulla pendenza.** Oltre alla soglia del 10%, il resoconto dà un verdetto sulla retta dei campioni dal giro 50
+per la memoria privata: oltre 0,10 MB per giro è un SÌ (`SOGLIA_PENDENZA`). La notte dà SÌ, la prova dei 1000 giri dopo
+la correzione (0,03) no. L'handle resta un'informazione: sale a gradino.
+
 **Memoria di una finestra chiusa.** `panesFree` libera le cartelle lette di ogni finestra (`tabListsFree`: `Listing` di
 `A.cur`, delle schede e dei riquadri, puntatori nudi senza distruttore) e ciò che l'anteprima ha preso con `new`
 (`pvFree`). Misurato: una finestra aperta e chiusa lasciava 0,15 MB (con WARP e con GPU), ora 0,01; nel giro completo le

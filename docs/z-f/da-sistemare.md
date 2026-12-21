@@ -85,9 +85,11 @@ lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 1
   non passa da `new` (heap di sistema, texture, driver). Da fare, solo se serve: la stessa prova con 3000 giri
   (`python -I -X utf8 prove/stabilita.py --exe <copia di build\z-f-dev.exe> --giri 3000 --campione-giri 100 --episodio 0
   --senza-finale`, circa 7 ore) per vedere se dopo il giro 1000 la curva resta piatta; con 0,03 MB per giro una notte da
-  8 ore (circa 3400 giri) cresce di 100 MB al massimo, contro oltre 1 GB di prima. La soglia del 18/12 (+10% dal giro
-  10 al 100) non vede una crescita lenta (il giro 10 cadeva su un picco): proposta, da decidere con Zyruel, un secondo
-  criterio sulla pendenza, per ora solo informazione nel resoconto.
+  8 ore (circa 3400 giri) cresce di 100 MB al massimo, contro oltre 1 GB di prima.
+- [ ] **Confermare con Zyruel la soglia 0,10 MB per giro del criterio sulla pendenza** (`SOGLIA_PENDENZA`,
+  `stabilita.py`; prompt 159). Il criterio è deciso (21/12/2026); soglia e motivo sono proposti da Claude: tre volte il
+  residuo dopo la correzione (0,03) e un terzo del difetto (0,30). Quando li conferma, togliere «da confermare» dal commento
+  accanto alla costante e questa voce.
 - [ ] **`handle-tipi.py`: l'analisi del file `--csv` e il confronto di due istantanee `--nomi` si fanno ancora a mano**
   (prompt 159, ritrovati tre volte con Python in linea: i salti del totale tra due campioni, i tipi che crescono tra due
   finestre di tempo, i nomi in più tra due istantanee). Da fare: `--salti N` (stampa i campioni dove il totale cambia di

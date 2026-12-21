@@ -21,7 +21,9 @@
 #       --principale le dà il ruolo di principale, che riceve le cartelle)
 #   Un file build\stabilita\STOP (anche vuoto) ferma il ciclo dopo il giro in corso: segue il finale.
 # Scrive in build\stabilita\<data-ora>\: eventi.txt (tutto ciò che succede), campioni.csv (le misure) e
-# resoconto.md (riscritto a ogni campione e alla fine). Il resoconto da tenere si riassume poi in
+# resoconto.md (riscritto a ogni campione e alla fine), con due criteri: la crescita oltre SOGLIA tra GIRO_BASE e
+# GIRI_VALUTA (per le misure con verdetto) e, per la sola memoria privata, la pendenza dal GIRO_PENDENZA oltre
+# SOGLIA_PENDENZA. Il resoconto da tenere si riassume poi in
 # docs/z-f/ARCHITETTURA.md ("Misure e diagnostica") e i cedimenti vanno in docs/z-f/da-sistemare.md.
 #
 # Niente tasti né mouse veri e niente cattura: solo PostMessage / SendMessageTimeout (come finestra-prova.py)
@@ -54,7 +56,12 @@ CRASH = os.path.join(ROOT, "build", "z-f-crash.txt")   # main() lo rimette accan
 MEMORIA = os.path.join(QUI, "memoria.ps1")
 N_FILE, N_MOLTI = 200, 5000
 SOGLIA, GIRO_BASE, GIRI_VALUTA = 0.10, 10, 100   # Deciso con Zyruel (18/12/2026): oltre il 10% dal giro 10 al 100
-GIRO_PENDENZA = 50   # dal quale si calcola la pendenza (solo informazione, nessun verdetto: resoconto)
+GIRO_PENDENZA = 50   # dal quale si calcola la pendenza della retta sui campioni (resoconto)
+# Secondo criterio, sulla memoria privata: pendenza oltre SOGLIA_PENDENZA MB per giro. Deciso con Zyruel (21/12/2026);
+# il motivo e la soglia sono proposti da Claude, da confermare: la notte del 20/12 il criterio sopra non scattò al giro
+# 100 (memoria -17,5% in quella finestra) con 0,30 MB per giro e oltre 1 GB a fine notte; 0,10 sta a tre volte il
+# residuo misurato dopo la correzione (0,03) e a un terzo del difetto. L'handle non ha il criterio: sale a gradino.
+SOGLIA_PENDENZA = 0.10
 VK = dict(INVIO=0x0D, ESC=0x1B, FINE=0x23, CASA=0x24, SINISTRA=0x25, SU=0x26, GIU=0x28, PAGGIU=0x22, F4=0x73, F5=0x74, F12=0x7B, P=0x50)
 MK_MBUTTON = 0x10
 K.OpenProcess.restype = ctypes.c_void_p
@@ -829,6 +836,11 @@ def pendenza(campioni, chiave):
     return a, (a * giri / dt * 3600 if dt > 0 else 0.0), n
 
 
+def pendenza_oltre(per_giro):
+    """Il secondo criterio: la pendenza della memoria privata (MB per giro) supera la soglia"""
+    return per_giro > SOGLIA_PENDENZA
+
+
 def scrivi_resoconto(finito=False):
     righe = []
     durata = time.time() - S.inizio
@@ -877,13 +889,19 @@ def scrivi_resoconto(finito=False):
     righe.append("")
     righe.append("Campioni: %d (ogni %d s o a un giro scelto), CSV in `campioni.csv`." % (len(S.campioni), S.intervallo))
     righe.append("")
-    # La soglia +10% tra giro 10 e giro 100 non vede una crescita lenta e continua (la notte del 20/12/2026: 0,30 MB per
-    # giro, il giro 10 cadeva su un picco): la pendenza della retta sui campioni dal giro 50 è solo un'informazione
+    # La pendenza della retta sui campioni dal giro GIRO_PENDENZA ha il verdetto (SOGLIA_PENDENZA, motivo accanto alla
+    # costante) per la memoria privata; l'handle resta un'informazione
     for chiave, nome, unita in (("privata", "memoria privata", "MB"), ("handle", "handle", "handle")):
         p = pendenza([x for x in S.campioni if x["giro"] >= GIRO_PENDENZA], chiave)
         if p is not None:
-            righe.append("- Pendenza della %s dal giro %d: **%+.3f %s per giro**, %+.1f %s all'ora (retta sui campioni a finestre chiuse, con i picchi degli episodi se ce ne sono; %d campioni; senza verdetto)" % (
-                nome, GIRO_PENDENZA, p[0], unita, p[1], unita, p[2]))
+            if chiave == "privata":
+                verdetto = ("**SÌ**, oltre" if pendenza_oltre(p[0]) else "no, non oltre") + " la soglia di %.2f MB per giro (proposta)" % SOGLIA_PENDENZA
+            else:
+                verdetto = "senza verdetto: sale a gradino"
+            righe.append("- Pendenza della %s dal giro %d: **%+.3f %s per giro**, %+.1f %s all'ora (retta sui campioni a finestre chiuse, con i picchi degli episodi se ce ne sono; %d campioni; %s)" % (
+                nome, GIRO_PENDENZA, p[0], unita, p[1], unita, p[2], verdetto))
+        elif chiave == "privata":
+            righe.append("- Pendenza della memoria privata dal giro %d: non valutabile (servono almeno 4 campioni dal giro %d, a giri diversi)" % (GIRO_PENDENZA, GIRO_PENDENZA))
     righe.append("")
     righe.append("## Tempi")
     righe.append("")
