@@ -4602,8 +4602,10 @@ aggiornamento").
     pagine: `winhttp.dll` non si carica. Exe e firma si cercano accanto a `releases.json` con il nome
     ricavato dal tag (solo cifre, lettere e `.-+`, se no niente scambio): l'indirizzo dichiarato non
     conta. Un clic sulla versione, e "Scarica" quando non si può scambiare, aprono la cartella.
-  - *Server di rete che non risponde:* `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE` o
-    `ERROR_BAD_NETPATH` dopo `ui::UPD_NET_SLOW_MS` (un indirizzo che non c'è dà il codice dopo 21 s)
+  - *Server di rete che non risponde:* i codici di `netErrorCode` (`core/base.h`: `ERROR_NETWORK_UNREACHABLE`,
+    `ERROR_HOST_UNREACHABLE`, `ERROR_SEM_TIMEOUT`, `ERROR_NETNAME_DELETED`, `ERROR_NO_NETWORK`,
+    `ERROR_CONNECTION_UNAVAIL` e altri) e i due di `netErrorAmbiguous` (`ERROR_BAD_NETPATH`,
+    `ERROR_BAD_NET_NAME`) dopo `ui::UPD_NET_SLOW_MS` (un indirizzo che non c'è dà il codice dopo 21 s)
     hanno il loro avviso, «non risponde»; un nome sbagliato, che lo dà subito, resta «manca
     releases.json». Windows ripete subito la risposta di un indirizzo già provato, e allora torna
     «manca»: l'attesa è l'unico indizio. `prove\aggiornamento-cartella.py`, casi
@@ -4675,8 +4677,9 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
     dopo `SAVE_TRIES` per i rifiuti d'accesso, cartella dei dati assente) lascia una riga nel
     registro, `saveFailLog`: "<file> non scritto" e il codice di `GetLastError()` preso subito,
     prima di `CloseHandle` (0 per la scrittura corta senza errore o per la cartella assente). Una
-    riga per file finché il codice non cambia (`g_saveFails`; torna dopo una scrittura riuscita):
-    con il disco pieno il registro non cresce a ogni tentativo;
+    riga per file finché il codice non cambia (`g_saveFails`; torna dopo una scrittura riuscita o
+    saltata: con il disco pieno il registro non cresce a ogni tentativo. Se la scrittura è saltata
+    perché il file da fondere non si legge, e poi fallisce di nuovo con lo stesso codice, la riga torna);
   - un `MergeWrite` che decide di non scrivere non è un errore; con la cartella dei dati assente
     `make` non si chiama e `done(false)` sì, perché chi aspetta l'esito tenga le sue modifiche (in
     [z]f `profilesDone`); niente `notice()`, il thread di scrittura non tocca la finestra;
@@ -4685,7 +4688,8 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
     dimensioni, icone, collegamenti e miniature, non si fermano, e i distruttori degli statici
     li farebbero correre con le loro cache distrutte). Nel programma minimo `--prova-scrittura` salva `impostazioni.txt` e
     chiude, per vedere la riga con il file in sola lettura; `--prova-scrittura-vuota` toglie `APPDATA` e
-    conta `done(false)`, `make` e le righe «non scritto» (3: una per codice, di nuovo dopo il successo).
+    conta `done(false)`, `make` e le righe «non scritto» (3: una per codice, di nuovo dopo il successo;
+    e fallita · saltata · fallita con lo stesso codice: 2) e prova i codici di rete di `core/base.h`.
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`, `unita_aperte`, `colonne` (quelle mostrate),

@@ -398,13 +398,14 @@ static bool fileGet(const std::wstring& path, size_t maxBytes, std::string& out,
     if (h == INVALID_HANDLE_VALUE) {
         DWORD e = GetLastError();
         // Un server spento o fuori portata non è una cartella scritta male: «manca releases.json» manderebbe a
-        // guardare la cartella. ERROR_NETWORK_UNREACHABLE lo dice da sé; ERROR_BAD_NETPATH vale per un nome che
-        // non si risolve (subito: nome sbagliato, «manca») come per un server che non risponde (dopo decine di
-        // secondi: provato con un indirizzo che non c'è, 21 s). Il secondo caso si riconosce solo dall'attesa; una
-        // risposta ripetuta entro pochi minuti Windows la dà subito dalla sua memoria, e torna a sembrare un nome sbagliato
-        bool down = e == ERROR_NETWORK_UNREACHABLE || e == ERROR_HOST_UNREACHABLE || (e == ERROR_BAD_NETPATH && nowMs() - t0 >= ui::UPD_NET_SLOW_MS);
+        // guardare la cartella. I codici di netErrorCode (core/base.h) lo dicono da sé; ERROR_BAD_NETPATH e
+        // ERROR_BAD_NET_NAME (netErrorAmbiguous) valgono per un nome che non si risolve (subito: nome sbagliato,
+        // «manca») come per un server che non risponde (dopo decine di secondi: provato con un indirizzo che non
+        // c'è, 21 s). Il secondo caso si riconosce solo dall'attesa; una risposta ripetuta entro pochi minuti
+        // Windows la dà subito dalla sua memoria, e torna a sembrare un nome sbagliato
+        bool down = netErrorCode(e) || (netErrorAmbiguous(e) && nowMs() - t0 >= ui::UPD_NET_SLOW_MS);
         err = down ? L"il server della cartella degli aggiornamenti non risponde (codice " + std::to_wstring(e) + L")"
-              : e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || e == ERROR_BAD_NETPATH || e == ERROR_BAD_NET_NAME
+              : e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || netErrorAmbiguous(e)
                   ? L"nella cartella degli aggiornamenti manca " + name
                   : L"la cartella degli aggiornamenti non si legge (" + name + L", codice " + std::to_wstring(e) + L")";
         return false;
