@@ -67,12 +67,19 @@ enum { COL_NAME = 0, COL_DATE = 1, COL_SIZE = 2, COL_LINK = 3, COL_TYPE = 4, COL
 // il contenuto deve distinguere, una cartella da visitare), "con differenze" (una cartella con dentro una
 // differenza) e "non verificata" (illeggibile, o oltre i tetti di una visita)
 enum : uint8_t { CMP_NONE = 0, CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER };
-constexpr uint8_t CMP_GROUP_OVER = 4; // la chiave del gruppo «Non verificate» (kCmpLabels, columns.cpp); 0..3 sono gli stati
+constexpr uint8_t CMP_GROUP_OVER = 4; // la chiave del gruppo «Non verificate» (kCmpLabels, columns.cpp); 0..3 sono gli stati (la 5 è sotto)
+// Le righe unite del confronto (compare.cpp) distinguono il lato di «solo qui»: la chiave 2 (CMP_ONLY) è «Solo a
+// sinistra» (o sopra), questa è «Solo a destra» (o sotto). Una lista sola, senza l'altra di fronte, dà sempre 2
+constexpr uint8_t CMP_GROUP_ONLY_2 = 5;
 // Il gruppo di uno stato nei filtri e nei gruppi: la chiave del valore (etichette: kCmpLabels, columns.cpp).
 // "Con differenze" sta con "Diversi" (il filtro che toglie le uguali le tiene), "in calcolo" con "non ancora
 // calcolato"
 static inline uint8_t cmpGroupOf(uint8_t st) {
     return st == CMP_DIRDIFF ? (uint8_t)CMP_DIFF : st == CMP_BUSY ? (uint8_t)CMP_NONE : st == CMP_OVER ? CMP_GROUP_OVER : st;
+}
+// Lo stato che una chiave di gruppo rappresenta (per il rango): l'inverso di cmpGroupOf dove serve
+static inline uint8_t cmpStateOfGroup(uint32_t key) {
+    return key == CMP_GROUP_OVER ? (uint8_t)CMP_OVER : key == CMP_GROUP_ONLY_2 ? (uint8_t)CMP_ONLY : (uint8_t)key;
 }
 // L'ordine per Stato (ordinamento e righe unite): differenze, solo qui, non verificate, uguali, da calcolare
 static inline int cmpRank(uint8_t st) {

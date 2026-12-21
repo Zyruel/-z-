@@ -2405,7 +2405,15 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     nel registro della build di prova).
   - **La sorgente e le viste.** `CmpRows` è la sorgente di righe per `tableFilterInto` e
     `tableGroupsBuild` del motore, con una `FileRows` per lato. Il valore di una riga in una
-    colonna è uno solo (`bucket`): `COL_STATE` lo stato della riga; la voce che c'è, se c'è da un
+    colonna è uno solo (`bucket`): `COL_STATE` lo stato della riga, e «solo qui» si divide per il
+    posto sullo schermo: `CMP_ONLY` (la chiave 2, «Solo a sinistra», o «Solo sopra») e
+    `CMP_GROUP_ONLY_2` (la chiave 5, «Solo a destra», o «Solo sotto»), secondo il lato che dà
+    `cmpFirstSide` (letto dal costruttore, `CmpRows::first`; le etichette sono in `colValueLabel`,
+    che guarda `cmpFirstSide` anche per i titoli dei gruppi; `cmpStateOfGroup` rende lo stato per il
+    rango, e a pari rango sinistra viene prima). Una lista sola (`FileRows::bucket`) non sa il lato e
+    dà sempre la chiave 2. Filtri e gruppi aperti non si salvano (`viste.txt` ha solo la colonna del
+    gruppo, `impostazioni.txt` nessun filtro), quindi niente da migrare dal vecchio «Solo qui». Per le
+    altre colonne: la voce che c'è, se c'è da un
     lato solo; da tutti e due le date (`pick`) la più recente, Dimensione la chiave di fascia più
     alta, Attributi l'unione dei bit (`AK_NONE` non conta), Tipo e Destinazione la voce di sinistra.
   - **Testo e gruppi.** Il testo passa se combacia il nome di uno dei due lati. Non c'è un gruppo
@@ -2439,7 +2447,8 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     `viste.txt`: niente stato in più, niente scritture.
 - **Copia → e Copia ←** (`cmpCopyCommand`, `compare.cpp`; `syncCopyStart`, `runSync`,
   `fileops.cpp`).
-  - *Il comando:* `M_CMP_TO_RIGHT`/`M_CMP_TO_LEFT` (Ctrl+Alt+→/←, la voce del menu della lista). Il
+  - *Il comando:* `M_CMP_TO_RIGHT`/`M_CMP_TO_LEFT` (Ctrl+Alt+→/←, la voce del menu della lista, che in
+    `menuOpen` sta in una sezione sua tra «Copia percorso» e «Rinomina», `menuSep` prima e dopo). Il
     verso segue la posizione dei riquadri (`cmpFirstSide`, `cmpCopyRight`), non quale è attivo. Le
     righe valgono solo con `cmpRowsValid` nell'ordine dei lati (`pane[0]`, `pane[1]`), mai in quello
     da→a. Una copia per volta (`g_syncRunning`): il tasto tenuto premuto non ne avvia una seconda

@@ -15,7 +15,7 @@
 #   primo-clic            ordini diversi nei due riquadri: il primo clic sul riquadro non attivo (voce, intestazione)
 #                         lo attiva e basta (la finestra dopo il clic è identica a quella dopo F6)
 #   doppio-clic [stesso-ordine]   il doppio clic su una cartella del riquadro non attivo la apre (verifica: schede.txt)
-#   gruppi-stato          i gruppi per Stato in ordine: Diversi, Solo qui, Non verificate, Uguali (foto; l'ordine
+#   gruppi-stato          i gruppi per Stato in ordine: Diversi, Solo a sinistra, Solo a destra, Non verificate, Uguali (foto; l'ordine
 #                         dei valori è provato da confronto-stato-prova.cpp)
 #   vedi                  solo la foto della finestra con le due cartelle collegate e il confronto acceso
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
@@ -130,7 +130,7 @@ def prova_menu(p, args):
 
 
 ELENCO = ["uguale.txt", "dimensione.txt", "data.txt", "solo-in-a.txt", "solo-in-b.txt", "cartella-a", "conflitto", "sotto"]
-MENU_COPIA_SX = (500, 346)    # «Copia ← nell'altro riquadro» del menu aperto su una voce del riquadro destro in (700, 189)
+MENU_COPIA_SX = (500, 355)    # «Copia ← nell'altro riquadro» (sezione sua, tra Copia percorso e Rinomina) del menu aperto su una cartella (senza «Apri con…») in (700, 189); su un file è 26 px più in basso. Le prove che accendono il confronto con Alt+C sono da portare a «Confronta con…» (da-sistemare.md)
 
 
 def copia_sinistra(p, riga_y=189):
@@ -308,7 +308,7 @@ def prova_debug(p, args):
 
 
 def prova_gruppi_stato(p, args):
-    """I gruppi per Stato seguono l'ordine dell'ordinamento per Stato: Diversi, Solo qui, Non verificate, Uguali (la rete dà
+    """I gruppi per Stato seguono l'ordine dell'ordinamento per Stato: Diversi, Solo a sinistra, Solo a destra, Non verificate, Uguali (la rete dà
     una cartella «non verificata»: base come condivisione di rete). Esplora il menu dell'intestazione"""
     base = A["cartelle"]()
     unc = "\\\\localhost\\" + base[0] + "$" + base[2:]

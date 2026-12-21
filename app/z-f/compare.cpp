@@ -318,8 +318,9 @@ struct CmpRows {
     const CmpRow* r;
     uint32_t n;
     FileRows fr[2];         // le voci dei due lati (0 primo riquadro, 1 secondo), con il ColCtx delle colonne filtrate e raggruppate
+    int first;              // il lato che sta a sinistra (o in alto): «Solo a sinistra» e «Solo a destra» sono posti dello schermo, non lati della coppia
     CmpRows(const std::vector<CmpRow>& rows, const Listing* l0, const Listing* l1, uint32_t cols)
-        : r(rows.data()), n((uint32_t)rows.size()), fr{ FileRows(l0, cols), FileRows(l1, cols) } {}
+        : r(rows.data()), n((uint32_t)rows.size()), fr{ FileRows(l0, cols), FileRows(l1, cols) }, first(cmpFirstSide()) {}
     uint32_t ent(uint32_t row, int side) const { return side ? r[row].b : r[row].a; }
     uint32_t count() const { return n; }
     // Il nome di qualunque dei due lati
@@ -337,10 +338,15 @@ struct CmpRows {
         if (col == COL_CTIME) return fr[1].E[b].ctime > fr[0].E[a].ctime ? 1 : 0;
         return 0;
     }
-    // Lo Stato è della riga (uguale nei due lati). Dimensione: la chiave più alta (le fasce crescono, «cartella senza
+    // Lo Stato è della riga (uguale nei due lati); «solo qui» si divide per il lato dove sta la voce (a sinistra:
+    // chiave CMP_ONLY, a destra: CMP_GROUP_ONLY_2). Dimensione: la chiave più alta (le fasce crescono, «cartella senza
     // totale» è la più bassa). Attributi: gli attributi dei due lati insieme
     TableBucket bucket(int col, uint32_t row) const {
-        if (col == COL_STATE) return { cmpGroupOf(r[row].stato), nullptr };
+        if (col == COL_STATE) {
+            if (r[row].stato != CMP_ONLY) return { cmpGroupOf(r[row].stato), nullptr };
+            const int side = r[row].a != CMP_NOENT ? 0 : 1;
+            return { side == first ? (uint8_t)CMP_ONLY : CMP_GROUP_ONLY_2, nullptr };
+        }
         const uint32_t a = r[row].a, b = r[row].b;
         if (col == COL_SIZE && a != CMP_NOENT && b != CMP_NOENT) {
             TableBucket x = fr[0].bucket(col, a), y = fr[1].bucket(col, b);
@@ -1238,7 +1244,7 @@ static void cmpContentCommand() {
 
 // Il lato (0 o 1) del riquadro che sta a sinistra, o in alto se i due stanno uno sull'altro: il verso delle frecce
 // (vertical, se c'è: i due riquadri stanno uno sull'altro)
-static int cmpFirstSide(bool* vertical = nullptr) {
+static int cmpFirstSide(bool* vertical) {
     if (vertical) *vertical = false;
     int ka = paneIndex(A.pair.pane[0]), kb = paneIndex(A.pair.pane[1]);
     if (ka < 0 || kb < 0) return 0;

@@ -326,3 +326,14 @@ Dal controllo e dalla revisione del rilascio 1.0.0-beta.16 (21/12/2026; il resto
   seconda riga, e il registro sembra dire che il secondo fallimento non c'è stato. Strada: azzerare la riga
   anche per una scrittura saltata, o lasciare e dirlo in ARCHITETTURA (già dice «torna dopo una scrittura
   riuscita»).
+
+- [ ] **«Solo a sinistra» e «Solo a destra»: due casi di bordo** (21/12/2026, `/controllo` della modifica; `compare.cpp`
+  `CmpRows::first`, `columns.cpp` `FileRows::bucket`). (a) `first` si legge alla costruzione, le etichette di
+  `colValueLabel` a ogni disegno: se i due riquadri cambiassero posto con un filtro o un gruppo per Stato attivo, i titoli
+  seguirebbero il posto nuovo e le righe no, finché la vista non si rifà per un altro motivo. Nella finestra del confronto
+  la disposizione è fissa (da verificare che nessun gesto la cambi). (b) Col confronto acceso ma le righe non valide
+  (`cmpViewBuild` ritorna false: righe in calcolo, liste cambiate) la vista ripiega sulle voci del riquadro, che non sanno
+  il lato: dà sempre la chiave 2, e un filtro su «Solo a destra» dà una lista vuota per qualche fotogramma. Strada: invalidare
+  la vista al cambio di disposizione; nel ripiego tenere il filtro dello Stato com'era (o confrontare con `cmpFirstSide`).
+  Provate a messaggi: `prove\confronto-filtro-prova.py` (menu, filtro, gruppi), non le due cose di sopra né i riquadri uno
+  sull'altro («Solo sopra» e «Solo sotto»).
