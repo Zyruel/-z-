@@ -1320,6 +1320,12 @@ static void invertNotice(const FileJob* j) {
 }
 
 // --- chiusura con operazioni in corso --------------------------------------------------------
+// closeBusy: qualcosa che impedisce di uscire adesso (operazioni sui file, menu della shell, scambio dell'exe)
+static bool closeBusy() {
+    return UH.running || UH.busy || shellMenuBusy() || // anche un comando della shell dal suo menu
+           (winsLast() && updSwapRunning());
+}
+
 // Uscire ucciderebbe i thread a metà di PerformOperations: copie parziali, e l'operazione non
 // arriverebbe nella cronologia. La finestra sparisce subito (l'utente ha chiesto di chiudere) e
 // il processo esce quando l'ultima operazione è finita. La finestra di avanzamento di Windows
@@ -1331,13 +1337,6 @@ static void invertNotice(const FileJob* j) {
 // della shell (DESIGN §7, «Versione e aggiornamento»). Solo l'ultima: con altre finestre il processo resta, e questa
 // si chiude. Lo stato dello scambio è del processo: con --new-window un altro processo non lo sa (uscire non rompe
 // l'exe, che quello scambia da sé, ma il suo scambio non lo aspetta chi chiude la finestra di qui).
-// closeBusy: qualcosa che impedisce di uscire adesso (operazioni sui file, menu della shell, scambio dell'exe)
-
-static bool closeBusy() {
-    return UH.running || UH.busy || shellMenuBusy() || // anche un comando della shell dal suo menu
-           (winsLast() && updSwapRunning());
-}
-
 static bool closeDeferred() {
     if (!closeBusy()) return false;
     if (!A.closePending) winHidden(true); // per schede.txt la sessione finisce con l'ultima finestra che si vedeva

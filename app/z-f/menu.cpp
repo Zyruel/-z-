@@ -45,8 +45,15 @@ static std::wstring selectedFolder() {
     return joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
 }
 
+// Una cartella che si può confrontare: non Questo PC ("") e non un archivio (il confronto legge il disco). Sul thread
+// UI: zipPathLike guarda solo il nome (zipSplit toccherebbe il disco), e una cartella chiamata "x.zip" resta fuori
+static bool cmpFolderOk(const std::wstring& path) {
+    return !path.empty() && !zipPathLike(path);
+}
+
 // Le due cartelle selezionate, nell'ordine della lista (la prima va a sinistra nel confronto, DESIGN §10), come
-// percorsi completi; false se la selezione non è di esattamente due cartelle, o la lista è Questo PC o uno zip
+// percorsi completi; false se la selezione non è di esattamente due cartelle da confrontare (cmpFolderOk), o la lista
+// è Questo PC o uno zip
 static bool selectedTwoFolders(std::wstring& first, std::wstring& second) {
     if (!A.cur || A.cur->isDrives || A.cur->zipLen) return false;
     std::vector<uint32_t> sel = selectedEntries();
@@ -54,13 +61,7 @@ static bool selectedTwoFolders(std::wstring& first, std::wstring& second) {
     for (uint32_t ei : sel) if (!(A.cur->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY)) return false;
     first = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
     second = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[1]]));
-    return true;
-}
-
-// Una cartella che si può confrontare: non Questo PC ("") e non un archivio (il confronto legge il disco). Sul thread
-// UI: zipPathLike guarda solo il nome (zipSplit toccherebbe il disco), e una cartella chiamata "x.zip" resta fuori
-static bool cmpFolderOk(const std::wstring& path) {
-    return !path.empty() && !zipPathLike(path);
+    return cmpFolderOk(first) && cmpFolderOk(second);
 }
 
 // Ciò che va tra i preferiti dalla selezione (singola): una cartella o un file, "" altrimenti. Non un
@@ -356,7 +357,7 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         if (file && linkOf(A.cur, sel[0])) menuAdd(L"Apri percorso file", M_LINK_OPEN); // come Explorer
         if (!A.cmpWin && !selectedFolder().empty()) menuAdd(L"Apri in nuova scheda", M_NEWTAB); // la finestra del confronto non ha schede
         if (std::wstring l, r; selectedTwoFolders(l, r)) menuAdd(L"Confronta", M_CMP_NEW); // due cartelle: la finestra del confronto (compare.cpp)
-        else if (!A.cmpWin && !drives && !zip && !selectedFolder().empty()) menuAdd(L"Confronta con…", M_CMP_WITH_SEL); // una cartella: "Vai a" per scegliere l'altra (compare.cpp)
+        else if (!A.cmpWin && !drives && !zip && cmpFolderOk(selectedFolder())) menuAdd(L"Confronta con…", M_CMP_WITH_SEL); // una cartella: "Vai a" per scegliere l'altra (compare.cpp)
         bool favFile;
         std::wstring fav = selectedFav(favFile);
         if (!fav.empty()) menuAdd(favIndex(fav) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti", M_FAV_SEL);

@@ -24,6 +24,10 @@ bit (provato su Windows 11).
   percorsi di rete.
 - **Riquadri affiancati** (Alt+Shift+→, Alt+Shift+↓): la finestra si divide quante volte serve,
   ogni riquadro con le sue schede, il suo percorso, la sua lista e la sua anteprima.
+- **Confronto di due cartelle** in una finestra sua (Alt+C, o "Confronta" con due cartelle selezionate): le
+  due liste affiancate con in mezzo una colonna di glifi (diverso, solo qui) e una tinta sulle righe che
+  differiscono; "Per contenuto" nella barra in fondo confronta anche i byte, e Ctrl+Alt+→ e ← copiano da un
+  lato all'altro.
 - **Percorso a segmenti** cliccabili, con le sottocartelle in un menu su ogni "›".
 - **"Vai a"** (Ctrl+P): cerca mentre scrivi tra cartelle recenti, preferiti e le loro
   sottocartelle. Dal percorso (clic, Ctrl+L) parte dalla cartella aperta: si scrive il percorso
@@ -136,7 +140,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Canc due volte | Elimina il profilo evidenziato nella tendina dei profili (col mouse: due clic sul cestino) |
 | Ctrl+W · clic centrale sulla scheda | Chiude la scheda (l'ultima di un riquadro chiude il riquadro) |
 | Alt+Shift+→ · Alt+Shift+↓ | Divide il riquadro a destra · in basso, sulla stessa cartella |
-| Alt+C | "Confronta con…": apre "Vai a" (solo cartelle) e confronta la cartella scelta con quella del riquadro attivo in una finestra del confronto: una colonna di glifi in mezzo (diverso, solo qui) e una tinta sulle righe che differiscono; "Per contenuto" nella barra in fondo confronta anche i byte |
+| Alt+C | "Confronta con…": apre "Vai a" per scegliere una cartella e la confronta, in una finestra del confronto, con quella del riquadro attivo (la scelta a destra) |
 | Ctrl+Alt+→ · Ctrl+Alt+← | Nella finestra del confronto copia le voci selezionate del riquadro di sinistra (o di sopra) in quello di destra · di destra in quello di sinistra: le "solo qui" nella riga vuota di fronte, le "diverse" al posto di quelle di fronte (che vanno nel Cestino); si annulla con Ctrl+Z |
 | F6 · Shift+F6 · clic nel riquadro | Passa al riquadro successivo · precedente |
 | Trascina il bordo tra due riquadri · doppio clic | Cambia le misure dei riquadri · li fa uguali |

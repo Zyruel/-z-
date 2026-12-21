@@ -23,8 +23,8 @@ constexpr float CMP_COL_W = 44;
 // Due date di modifica che differiscono di meno non sono una differenza: FAT le arrotonda a 2 s (confronto
 // tra cartelle, intervalli da 100 ns come i FILETIME)
 constexpr uint64_t CMP_MTIME_TOL = 2ull * 10000000ull;
-// Il confronto per contenuto e le cartelle con differenze (comparefs.cpp, DESIGN §10: tutti *Proposta*, da
-// cambiare qui). Un blocco di lettura per file, per lato: i file di un confronto si leggono a blocchi e si
+// Il confronto per contenuto e le cartelle con differenze (comparefs.cpp, DESIGN §10: le scelte sono lì, qui si
+// cambiano). Un blocco di lettura per file, per lato: i file di un confronto si leggono a blocchi e si
 // fermano al primo diverso. I tetti di una visita ricorsiva (una cartella con differenze): oltre uno dei due la
 // riga dice "non verificata", senza dire uguale
 constexpr size_t   CMP_READ_BLOCK = 1u << 20;              // byte letti per volta da ognuno dei due file
@@ -107,6 +107,7 @@ constexpr int SIDE_RELOAD = 5000;  // tornando a [z]f, unità e preferiti si ril
 constexpr int SESSION_SAVE_DELAY = 1000; // schede.txt dopo un cambio di schede o di posto: una scrittura per una serie di cambi (sessionTouch)
 constexpr int SESSION_END_GRACE = 5000;    // dopo un WM_ENDSESSION: un salvataggio più tardi vuol dire che il processo è rimasto vivo (sessionOnTimer)
 constexpr int SESSION_REOPEN_GRACE = 10000; // finestre riaperte dopo un crash: per questo tempo un altro crash non le riapre (sessionStartLines)
+constexpr int CRASH_WAIT_MS = 2000;     // un secondo crash mentre il primo scrive il registro (crashFilter): attesa massima, poi il sistema fa il suo
 constexpr int PROFILE_LOCK_WAIT = 1000; // profili.txt: attesa massima del mutex delle altre finestre (rilettura e rinomina), poi si scrive lo stesso
 constexpr int PROFILE_RETRY = 5000;     // profili.txt non scritto (non si apre, antivirus): il tentativo dopo…
 constexpr int PROFILE_RETRY_MAX = 12;   // …e quanti di fila (un minuto), poi un avviso e il tentativo all'uscita

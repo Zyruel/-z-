@@ -1,5 +1,5 @@
 // [z]f — il disco del confronto: il contenuto di due file e le differenze dentro due cartelle (DESIGN §10,
-// "Che cosa vuol dire diverso" e "Cartelle con differenze").
+// "Che cosa vuol dire diverso" e §7, "Gli stati che arrivano dopo").
 //
 // Solo sui thread di lavoro (CLAUDE.md, principio 3): niente qui si chiama dal thread dell'interfaccia, salvo
 // cmpVerdictsClear (un lock e uno swap, sotto). Lo usano il lavoro del confronto (compare.cpp, cmpDeepRun) e la

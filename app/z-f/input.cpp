@@ -415,7 +415,7 @@ static thread_local ActClick g_actClick;
 // (DESIGN §7, "Riquadro attivo")
 static bool windowButtonAt(int x, int y) {
     int ch = chromeHit(x, y);
-    return ch == CH_SIDEBAR || ch == CH_PROFILE || ch == CH_GROUP_FAV || ch == CH_GROUP_PC;
+    return ch == CH_SIDEBAR || ch == CH_PROFILE || ch == CH_GROUP_FAV || ch == CH_GROUP_PC || cmpSwitchAt(x, y); // anche l'interruttore «Per contenuto»: è della finestra
 }
 
 // Un clic o un tasto (non un modificatore tenuto premuto) mentre il menu della shell si costruisce

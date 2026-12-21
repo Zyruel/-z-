@@ -1203,7 +1203,9 @@ static void goUp() {
     if (!A.cur || A.cur->path.empty() || uncShareRoot(A.cur->path)) return;
     std::wstring parent, child;
     if (!parentOf(A.cur->path, parent, child)) return;
-    if (A.cmpWin && !cmpWinStays(parent)) return; // alle cartelle di partenza del confronto, Su non fa niente (il pulsante ↑ è spento, chromeEnabled; i tasti restano muti)
+    // Alle cartelle di partenza del confronto il pulsante ↑ è spento (chromeEnabled); i tasti (Alt+↑, Backspace) lo dicono con
+    // lo stesso avviso di navigate, senza cambiare cartella
+    if (A.cmpWin && !cmpWinStays(parent)) { notice(L"Il confronto resta nelle due cartelle di partenza", true); return; }
     navigate(parent, 1, child);
 }
 
