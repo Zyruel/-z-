@@ -122,7 +122,9 @@
 //     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga.
 //     --prova-scrittura-vuota (prompt 150): senza APPDATA, con una scrittura MergeWrite: done(false) 3 volte e
 //     nessun make; una riga "non scritto" sola per tre fallimenti uguali, un'altra dopo una scrittura riuscita
-//     (nella cartella temporanea). --prova-menu=N controlla anche i modificatori che lasciano aperto un menu
+//     (nella cartella temporanea); e (prompt 167) fallita · saltata (make con write a false) · fallita con lo
+//     stesso codice: due righe, e i codici di rete di netErrorCode/netErrorAmbiguous (core/base.h, senza la rete:
+//     "prova rete: codici sbagliati" 0). --prova-menu=N controlla anche i modificatori che lasciano aperto un menu
 //     semplice (5 su 5, il tasto Windows compreso) e l'hover di ⚙ rifatto dal layout (0 dopo); e (prompt 156) i
 //     modificatori che lasciano la conferma sul posto (5 su 5) e i tasti che la annullano (2 su 2: un tasto e Esc), la ripetizione di un tasto tenuto premuto che la lascia (1), e quella di un modificatore (1)
 //   - --prova-scambio (prompt 156): lo scambio dell'exe con i diritti, senza il consenso di Windows: un controllo
@@ -1818,6 +1820,24 @@ static int g_wvMake = 0, g_wvDone = 0, g_wvDoneOk = 0;
 static std::string wvMake(bool& write) { g_wvMake++; write = true; return "prova=1\r\n"; }
 static void wvDone(bool ok) { g_wvDone++; if (ok) g_wvDoneOk++; }
 static const MergeWrite kWvWrite = { wvMake, wvDone };
+// Una scrittura che decide di non scrivere (prompt 167): write a false, niente testo
+static int g_wvSkip = 0;
+static std::string wvSkipMake(bool& write) { g_wvSkip++; write = false; return std::string(); }
+static const MergeWrite kWvSkip = { wvSkipMake, wvDone };
+
+// I codici di rete del motore (prompt 167, core/base.h), senza la rete: quelli che dicono «non risponde» da soli,
+// i due ambigui, e qualche codice che con la rete non c'entra. Gli sbagliati: 0
+static unsigned netCodesWrong() {
+    const DWORD yes[] = { ERROR_UNEXP_NET_ERR, ERROR_NETNAME_DELETED, ERROR_SEM_TIMEOUT, ERROR_CONNECTION_UNAVAIL, ERROR_NO_NET_OR_BAD_PATH,
+                          ERROR_NO_NETWORK, ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE, ERROR_CONNECTION_ABORTED, ERROR_NOT_CONNECTED };
+    const DWORD amb[] = { ERROR_BAD_NETPATH, ERROR_BAD_NET_NAME };
+    const DWORD no[] = { 0, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_ACCESS_DENIED, ERROR_LOGON_FAILURE, ERROR_DIRECTORY };
+    unsigned wrong = 0;
+    for (DWORD e : yes) wrong += !netErrorCode(e) || netErrorAmbiguous(e);
+    for (DWORD e : amb) wrong += netErrorCode(e) || !netErrorAmbiguous(e); // da soli non dicono «non risponde»
+    for (DWORD e : no) wrong += netErrorCode(e) || netErrorAmbiguous(e);
+    return wrong;
+}
 
 // Quante volte compare il testo nel registro (dopo logFlush): la prova conta la differenza tra prima e dopo
 static unsigned logCountOf(const char* needle) {
@@ -1849,6 +1869,7 @@ static void writeEmptyProbe() {
     std::wstring dir(tmp, n);
     while (!dir.empty() && dir.back() == L'\\') dir.pop_back();
     std::wstring blocker = dir + L"\\z-prova-vuota.tmp"; // un file dove APPDATA vorrebbe una cartella: la scrittura fallisce con un codice di Windows
+    hitchLogCount("prova rete: codici sbagliati", netCodesWrong(), 0);               // 0
     unsigned before = logCountOf("vuoto.txt non scritto");
     SetEnvironmentVariableW(L"APPDATA", nullptr); // zfDataPath vuoto (codice 0)
     for (int i = 0; i < 3; i++) { saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush(); }
@@ -1867,6 +1888,22 @@ static void writeEmptyProbe() {
     saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush();                        // dopo una scrittura riuscita il fallimento torna a dirsi
     unsigned lines = logCountOf("vuoto.txt non scritto") - before;
     hitchLogCount("prova vuota: righe non scritto", lines, 0);                       // 3: codice 0 (quattro fallimenti), altro codice (due), codice 0 dopo il successo
+    // Prompt 167: fallita · saltata · fallita con lo stesso codice. La scrittura saltata (make mette write a false)
+    // azzera la riga: il secondo fallimento ha la sua, non sembra che non ci sia stato
+    unsigned before2 = logCountOf("vuoto.txt non scritto");
+    bl = CreateFileW(blocker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (bl != INVALID_HANDLE_VALUE) CloseHandle(bl);
+    SetEnvironmentVariableW(L"APPDATA", blocker.c_str());
+    saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush();                        // fallita: una riga (il codice di prima era 0)
+    saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush();                        // fallita di nuovo con lo stesso codice: nessuna riga
+    hitchLogCount("prova vuota: righe due fallite", logCountOf("vuoto.txt non scritto") - before2, 0); // 1
+    SetEnvironmentVariableW(L"APPDATA", dir.c_str());
+    saveDataAsync(L"vuoto.txt", "x", &kWvSkip); saveFlush();                         // saltata: azzera la riga
+    SetEnvironmentVariableW(L"APPDATA", blocker.c_str());
+    saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush();                        // fallita con lo stesso codice di prima: la sua riga
+    DeleteFileW(blocker.c_str());
+    hitchLogCount("prova vuota: righe fallita saltata fallita", logCountOf("vuoto.txt non scritto") - before2, 0); // 2
+    hitchLogCount("prova vuota: make saltati", (unsigned)g_wvSkip, 0);               // 1: il make della scrittura saltata c'è stato, e nessuna scrittura è partita
     DeleteFileW((dir + L"\\" ZF_ID L"\\vuoto.txt").c_str());
     RemoveDirectoryW((dir + L"\\" ZF_ID).c_str());
     SetEnvironmentVariableW(L"APPDATA", oldN && oldN < MAX_PATH ? old : nullptr);    // com'era

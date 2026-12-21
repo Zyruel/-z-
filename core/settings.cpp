@@ -151,6 +151,9 @@ static std::vector<SaveFail> g_saveFails;
 // Una riga sola per nome finché l'esito non cambia: con il disco pieno o la cartella non scrivibile
 // il salvataggio fallisce a ogni cambio di impostazione (e [z]f ritenta ogni PROFILE_RETRY), e il
 // registro crescerebbe a ogni tentativo. La riga torna quando il codice cambia o dopo una scrittura riuscita
+// o saltata (un MergeWrite che mette write a false): un esito nuovo, buono o no, chiude il precedente.
+// Se la scrittura è saltata perché il file da fondere non si legge (in [z]f i profili) e poi fallisce di
+// nuovo con lo stesso codice, la riga torna: sono due episodi, e i tentativi sono limitati dall'app
 static void saveFailLog(const std::wstring& name, DWORD err, bool noDir = false) {
     SaveFail* known = nullptr;
     for (SaveFail& f : g_saveFails) if (f.name == name) known = &f;
@@ -182,7 +185,7 @@ static DWORD WINAPI saveThread(void* flush) {
         }
         bool write = true;
         std::string merged = w.merge ? w.merge->make(write) : std::string();
-        if (!write) continue;
+        if (!write) { saveFailClear(w.name); continue; } // l'esito di prima è chiuso: il prossimo fallimento, anche con lo stesso codice, ha la sua riga
         const std::string& data = w.merge ? merged : w.data;
         CreateDirectoryW(fp.substr(0, fp.find_last_of(L'\\')).c_str(), nullptr);
         // Il temporaneo è di questo processo: due finestre che salvano insieme lo stesso file

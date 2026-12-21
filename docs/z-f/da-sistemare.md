@@ -146,20 +146,17 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   proprietaria (`j->owner`, `updAdminStart`) mentre il consenso è aperto, il consenso resta senza proprietaria e l'esito passa da
   `updOrphan` (non provato col consenso vero). Tenerla viva vorrebbe un'informazione del motore (`U.asker`).
 
-- [ ] **`fileGet` ripete i codici di rete di `netDown` (`app/z-f/app.cpp`) e ne lascia fuori alcuni** (revisione
-  del prompt 151, 19/12, dubbio): `netDown` elenca gli stessi `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,
-  `ERROR_BAD_NETPATH` e il motore non può chiamarlo; mancano in `fileGet` `ERROR_SEM_TIMEOUT`,
-  `ERROR_NETNAME_DELETED`, `ERROR_NO_NETWORK`, `ERROR_CONNECTION_UNAVAIL`, che per un server spento danno «non si
-  legge (codice N)». Inoltre la soglia `UPD_NET_SLOW_MS` (5 s) presume che un nome sbagliato dia
-  `ERROR_BAD_NETPATH` subito: su questo PC sì (2–30 ms per tre nomi), in una rete con una risoluzione lenta
-  (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Strada: un solo elenco in `core/` usato da tutti e due:
-  prompt 167 (`dev-core`).
-
-- [ ] **`saveFailLog`: una scrittura saltata non azzera la riga** (`/code-review` del prompt 150, nit; è la
-  regola chiesta: una riga per nome finché l'esito non cambia). La riga si azzera solo con una scrittura
-  riuscita. Scenario: `profili.txt` fallisce per disco pieno (una riga), poi una scrittura è saltata
-  (`make` mette `write` a `false`, nessuna modifica in attesa), poi fallisce di nuovo con lo stesso codice: nessuna
-  seconda riga, e il registro sembra dire che il secondo fallimento non c'è stato. Strada: azzerare la riga
-  anche per una scrittura saltata, o lasciare e dirlo in ARCHITETTURA (già dice «torna dopo una scrittura
-  riuscita»). Motore: prompt 167 (`dev-core`).
+- [ ] **`netDown` (`app/z-f/listing.cpp`) deve usare l'elenco dei codici di rete del motore** (revisione del
+  prompt 151, 19/12; il motore l'ha fatto con il prompt 167 su `dev-core`, ramo da unire in `dev-zf`):
+  `core/base.h` ha ora `netErrorCode(DWORD)` (i dieci codici che dicono «non risponde» da soli:
+  `ERROR_UNEXP_NET_ERR`, `ERROR_NETNAME_DELETED`, `ERROR_SEM_TIMEOUT`, `ERROR_CONNECTION_UNAVAIL`,
+  `ERROR_NO_NET_OR_BAD_PATH`, `ERROR_NO_NETWORK`, `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,
+  `ERROR_CONNECTION_ABORTED`, `ERROR_NOT_CONNECTED`) e `netErrorAmbiguous(DWORD)` (`ERROR_BAD_NETPATH`,
+  `ERROR_BAD_NET_NAME`), usati da `fileGet`. Quando [z]f unisce `dev-core`: `netDown(e)` diventa
+  `return netErrorCode(e) || netErrorAmbiguous(e);` (stesso risultato di oggi, la `switch` si toglie) e in
+  `errText` (`app.cpp`, «Rete non raggiungibile») la condizione `e != ERROR_BAD_NETPATH && e != ERROR_BAD_NET_NAME
+  && netDown(e)` diventa `netErrorCode(e)`. Resta aperto, e va deciso da Zyruel, il dubbio sulla soglia: `UPD_NET_SLOW_MS`
+  (5 s) presume che un nome sbagliato dia `ERROR_BAD_NETPATH` subito (su questo PC sì: 2–30 ms per tre nomi);
+  in una rete con una risoluzione lenta (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Da togliere
+  la voce dopo l'unione, tenendo il dubbio sulla soglia (proposta, non da fare).
 

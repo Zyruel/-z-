@@ -108,6 +108,23 @@ static double nowMs() {
     return (double)c.QuadPart * 1000.0 / g_qpcFreq;
 }
 
+// I codici con cui Windows dice che la rete non ha risposto (server spento o fuori portata, condivisione o
+// connessione sparita). Un elenco solo, per le app e per il motore (fileGet, controllo degli
+// aggiornamenti): questi codici non si confondono con un nome scritto male.
+static bool netErrorCode(DWORD e) {
+    switch (e) {
+    case ERROR_UNEXP_NET_ERR: case ERROR_NETNAME_DELETED: case ERROR_SEM_TIMEOUT: case ERROR_CONNECTION_UNAVAIL:
+    case ERROR_NO_NET_OR_BAD_PATH: case ERROR_NO_NETWORK: case ERROR_NETWORK_UNREACHABLE: case ERROR_HOST_UNREACHABLE:
+    case ERROR_CONNECTION_ABORTED: case ERROR_NOT_CONNECTED:
+        return true;
+    default: return false;
+    }
+}
+// I due codici ambigui: un server che non risponde li dà dopo decine di secondi, un nome sbagliato subito (o un
+// server acceso senza quella condivisione). Da soli non dicono «non risponde»: chi li vuole così guarda anche
+// quanto ha aspettato (fileGet, UPD_NET_SLOW_MS) o dove li ha ricevuti (l'app)
+static bool netErrorAmbiguous(DWORD e) { return e == ERROR_BAD_NETPATH || e == ERROR_BAD_NET_NAME; }
+
 // Il clic in pt ripete quello di last, avvenuto a lastAt (nowMs): dentro il tempo del doppio clic di
 // Windows e a non più di tolX, tolY dal punto di prima (di solito la metà del rettangolo del doppio clic,
 // SM_CXDOUBLECLK / 2 e SM_CYDOUBLECLK / 2). Un solo posto per la regola; chi sceglie la tolleranza è chi chiama
