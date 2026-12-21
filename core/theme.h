@@ -65,7 +65,7 @@
     X(C_CMP_DIFF,       rgba(0xe8, 0xb8, 0x4a, 24),        rgba(0xe0, 0xa8, 0x30, 64))     /* la voce c'è da tutte e due le parti ed è diversa */ \
     X(C_CMP_ONLY,       rgba(0x4a, 0xc2, 0x7a, 22),        rgba(0x1e, 0x9e, 0x57, 46))     /* la voce c'è solo da questa parte */ \
     /* Gli stessi colori pieni, per i glifi della colonna di mezzo del confronto: la tinta trasparente non si legge */ \
-    /* come simbolo. Sopra 3:1 su C_BG nei due temi (scuro 9,3 e 7,5; chiaro 4,5 e 5,0) */ \
+    /* come simbolo. Sopra 3:1 su C_BG nei due temi (scuro 9,3 e 7,5; chiaro 4,2 e 5,0) */ \
     X(C_CMP_DIFF_G,     rgba(0xe8, 0xb8, 0x4a),            rgba(0xa9, 0x70, 0x0c))         /* glifo di una voce diversa (≠) */ \
     X(C_CMP_ONLY_G,     rgba(0x4a, 0xc2, 0x7a),            rgba(0x16, 0x80, 0x48))         /* glifo di una voce che c'è da una parte sola (◂ ▸) */ \
     /* Sintassi nell'anteprima formattata (JSON, e XML con gli stessi: SYN_TAG, SYN_ATTR, SYN_ENTITY in */ \
