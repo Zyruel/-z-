@@ -460,6 +460,21 @@ riquadri collegati".
 - **Una sorgente di righe fatta dall'unione senza mappa dei posti** (la vista con indici di righe unite).
   Frena: la stessa rottura della sentinella, perché `A.view[i]` non sarebbe più una voce.
 
+### Confronto: un ordine solo per le due cartelle, le strade non prese (Zyruel, 21/12/2026, prompt 163)
+
+Le scelte sono in `DESIGN.md` §7, «Righe allineate». Sostituiscono «comanda il riquadro attivo» del 19/12.
+
+- **Il lato sinistro che comanda sempre.** Un ordine che non cambia con il riquadro attivo, ma per Data e
+  Dimensione conta solo la sinistra: una riga più recente a destra sta dove la mette l'altro lato.
+- **Solo Nome.** Nessuna ambiguità, ma col confronto non si ordina per Data o Dimensione.
+- **Nessun cambio** (il riquadro attivo comanda). Scartata: spostare cose diventa difficile se l'ordine cambia
+  con il riquadro attivo.
+- **Filtro per lato, con righe vuote al posto di quelle tolte.** Una riga può restare da un lato e mancare
+  dall'altro: più righe vuote, e il filtro per Stato sarebbe l'unico che toglie la riga da tutti e due.
+- **Un titolo di gruppo solo, in una fascia nella colonna di mezzo.** Disegno nuovo (la fascia sopra le tre
+  colonne) da scrivere nel DESIGN.
+- **Freccia dell'ordine e imbuto solo sul lato cliccato.** L'altro lato sembra non ordinato.
+
 ### Voci di da-sistemare decise il 19/12/2026: le strade non prese (Zyruel)
 
 - **Esc sul trascinamento armato lascia il cursore sulla voce premuta.** La selezione è già quella di prima; si
@@ -520,7 +535,8 @@ Zyruel tra le ragioni offerte (nessuno scritto con parole sue). Qui le strade la
   rete, 16 file aperti per volta) o un numero che dipende dal tipo di unità; ID o data di creazione nella chiave degli esiti
   ricordati (una chiamata in più per file); una scorciatoia per «Confronta per contenuto» in `kShortcuts`; ricordare lo stato
   di una cartella solo finché nessun evento di `watch.cpp` la tocca (serve l'elenco delle cartelle sorvegliate).
-- **Vista allineata (A13–A17).** Nessun menu sul tasto destro di una riga «manca»; togliere il messaggio «manca» nel Nome di una
+- **Vista allineata (A13–A17)** (in parte superata: con l'ordine unico del prompt 163 una riga ha un valore solo per
+  colonna e il valore «Manca nel riquadro attivo» non esiste più). Nessun menu sul tasto destro di una riga «manca»; togliere il messaggio «manca» nel Nome di una
   cartella mancante col confronto acceso; contare le righe nel «Tutti» del filtro delle altre colonne (le righe vuote
   comparirebbero come un valore «Manca nel riquadro attivo» scelto dal menu: un filtro che a confronto spento svuota la
   lista; `dev-core`); nessuna freccia dell'ordine se la colonna non si vede (nel motore, cambia anche la lista sola); il
