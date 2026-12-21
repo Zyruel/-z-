@@ -95,7 +95,7 @@ static int cellAt(float cx, float cy) {
     if (n == 0) return 0;
     bool lst = listView();
     float along = lst ? cx - A.cellX : cy, cross = lst ? cy : cx - A.cellX;
-    int first = 0, cnt = n;
+    int first = 0, cnt = n, slot0 = 0;
     if (!A.groups.empty()) {
         int gs = (int)A.groups.size(), g = groupAtLen(along), o = g;
         while (o < gs && A.groups[o].n == 0) o++;
@@ -105,8 +105,13 @@ static int cellAt(float cx, float cy) {
         if (lst) cross -= A.rowH;
         first = gr.first;
         cnt = gr.n;
+        slot0 = (int)gr.slot0;
     }
     int line = std::max(0, (int)floorf(along / lineLen()));
+    if (tableSlotted(A, lines())) { // il confronto: la linea è un posto; se è una riga vuota, la voce che segue (o l'ultima del gruppo)
+        int vi = tableSlotLower(A, slot0 + line);
+        return std::max(first, std::min(first + cnt - 1, vi));
+    }
     int k = gridView() || lst ? std::max(0, std::min(pl - 1, (int)floorf(cross / (lst ? A.cellH : A.cellW)))) : 0;
     return first + std::max(0, std::min(cnt - 1, line * pl + k));
 }
@@ -142,8 +147,9 @@ static void mqEnd() {
 }
 
 // Tasto sinistro premuto nella lista fuori da icona e nome (r: riga, -1 = spazio vuoto: sotto le
-// righe, tra i gruppi o sull'intestazione di un gruppo)
-static void mqPress(int x, int y, int r, bool shift, bool ctrl) {
+// righe, tra i gruppi o sull'intestazione di un gruppo). blank: -1 perché è una riga vuota del confronto: un
+// clic lì non fa niente (né toglie la selezione), ma il rettangolo parte come dallo spazio vuoto (DESIGN §7, "Righe allineate")
+static void mqPress(int x, int y, int r, bool shift, bool ctrl, bool blank) {
     MQ.base = A.selFlags;
     MQ.sel = A.sel;
     MQ.anchor = A.anchor;
@@ -163,7 +169,7 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl) {
         } else {
             moveCursorTo(r, shift, ctrl);
         }
-    } else if (!shift && !ctrl && groupHeadAt(x, y) < 0) {
+    } else if (!shift && !ctrl && !blank && groupHeadAt(x, y) < 0) {
         selClear(); // clic sullo spazio vuoto: toglie la selezione, il cursore resta (come Explorer). Sull'intestazione di un gruppo il clic chiude o apre e basta
     }
     SetCapture(A.hwnd);
@@ -259,9 +265,7 @@ static void mqTick() {
     float edgeLo = (lst ? A.listX : A.listTop) + A.rowH, edgeHi = (lst ? itemsRight() : A.listTop + A.listH) - A.rowH;
     float d = m < edgeLo ? m - edgeLo : m > edgeHi ? m - edgeHi : 0;
     if (d != 0 && maxScroll() > 0) {
-        A.scrollTarget += A.rowH * dragScrollRows(d, A.rowH);
-        clampScroll();
-        A.scrollY = A.scrollTarget;
+        scrollBy(A.rowH * dragScrollRows(d, A.rowH), true);
     }
     mqUpdate(); // anche senza scorrere: la rotellina può aver spostato la lista sotto il rettangolo
 }
@@ -419,6 +423,12 @@ template <class Fn> void FileRows::fitTexts(int b, const std::vector<uint32_t>& 
     } else if (b == COL_DATE || b == COL_CTIME) {
         for (uint32_t ei : view) // la prima data che c'è (dentro uno zip la creazione non c'è)
             if (int n = colText(l, b, l->e[ei], buf)) { fn(buf, n, true); break; }
+    } else if (b == COL_STATE) {
+        for (uint8_t st : { CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER }) { // i testi possibili, qualunque sia la cartella
+            const wchar_t* t = cmpText(st);
+            fn(t, (int)wcslen(t), false);
+        }
+        fn(kCmpMissText, (int)wcslen(kCmpMissText), false); // anche quello della riga vuota
     } else if (b == COL_ATTR) {
         bool seen[64] = {};
         for (uint32_t ei : view) {

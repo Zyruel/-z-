@@ -3,28 +3,82 @@
 typedef UINT(WINAPI* PFN_GetDpiForWindow)(HWND);
 static PFN_GetDpiForWindow pGetDpiForWindow;
 
-// In caso di crash: codice e indirizzo (relativo al modulo) in z-f-crash.txt accanto all'exe
+// In caso di crash: data e ora, PID, versione, codice e indirizzo (relativo al modulo) in z-f-crash.txt accanto
+// all'exe, in coda (un crash dopo l'altro: la notte di prova ne cerca, DESIGN §10). Il file non supera
+// kCrashMax: oltre, riparte da capo (il più vecchio non serve a chi cerca l'ultimo). Il filtro gira con il
+// processo nello stato che si è rotto: niente di nostro che alloca (né new né malloc né std::string), solo la pila
+// e chiamate di Windows. La voce si compone in crashText, provata con l'heap del processo bloccato
+// (prove\crash-prova.cpp); l'apertura del file (CreateFileW) prende dall'heap il percorso in forma NT, come
+// ogni programma che scrive un file: non si evita con le chiamate documentate
+static const DWORD kCrashMax = 64 * 1024;
+static int crashText(const EXCEPTION_POINTERS* ep, char* buf, int size, wchar_t* modW /* MAX_PATH, di lavoro */) {
+    HMODULE mod = nullptr;
+    void* addr = ep->ExceptionRecord->ExceptionAddress;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)addr, &mod);
+    // Il nome del modulo (senza cartella, al più 60 caratteri) in UTF-8 con WideCharToMultiByte: GetModuleFileNameA
+    // converte con un buffer preso dall'heap. La pila è poca (con una pila esaurita il filtro gira sull'ultima pagina)
+    char modName[3 * 60 + 1] = "?";
+    if (mod && GetModuleFileNameW(mod, modW, MAX_PATH)) {
+        const wchar_t* base = modW;
+        for (const wchar_t* c = modW; *c; c++) if (*c == L'\\') base = c + 1;
+        int n = WideCharToMultiByte(CP_UTF8, 0, base, (int)wcsnlen(base, 60), modName, (int)sizeof(modName) - 1, nullptr, nullptr);
+        modName[n > 0 ? n : 0] = 0;
+        if (n <= 0) { modName[0] = '?'; modName[1] = 0; }
+    }
+    // La versione col prefisso del tag (ZF_TAG + ZF_VERSION), in ASCII: sono letterali stretti
+    static const wchar_t kTagVer[] = ZF_TAG ZF_VERSION
+#ifdef ZF_DEV
+        L" (prova)"
+#endif
+        ;
+    char ver[sizeof(kTagVer) / sizeof(wchar_t)];
+    for (size_t i = 0; i < sizeof(ver); i++) ver[i] = (char)kTagVer[i];
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    int len = _snprintf(buf, (size_t)size - 1,
+                        "[%04d-%02d-%02d %02d:%02d:%02d] PID %lu %s\r\neccezione 0x%08lX a %p\r\nmodulo %s + 0x%llX\r\n\r\n",
+                        t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
+                        (unsigned long)GetCurrentProcessId(), ver,
+                        (unsigned long)ep->ExceptionRecord->ExceptionCode, addr, modName,
+                        (unsigned long long)((uint8_t*)addr - (uint8_t*)mod));
+    return len < 0 ? size - 1 : len; // il nome del modulo non c'è tutto: la riga si taglia, il resto c'è
+}
+
+// Il thread che sta scrivendo la voce (0: nessuno). Un secondo crash dentro il filtro, sullo stesso thread, rientrerebbe
+// qui senza fine finché la pila non finisce: torna subito. Un altro thread che cede nel frattempo aspetta (poco) che la
+// voce sia scritta, perché tornare lascerebbe il processo finire a metà della scrittura
+static volatile LONG g_crashBusy = 0;
+
 static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
+    const LONG me = (LONG)GetCurrentThreadId();
+    const LONG owner = InterlockedCompareExchange(&g_crashBusy, me, 0);
+    if (owner == me) return EXCEPTION_CONTINUE_SEARCH;
+    if (owner != 0) {
+        for (int i = 0; i < 200 && g_crashBusy; i++) Sleep(10);
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
     while (n && path[n - 1] != L'\\') n--;
     wcscpy(path + n, L"z-f-crash.txt");
-    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    // Condiviso in lettura e scrittura: due processi che cedono insieme, o la prova che lo legge, non si bloccano
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, 0, nullptr);
     if (f != INVALID_HANDLE_VALUE) {
+        DWORD size = GetFileSize(f, nullptr);
+        if (size == INVALID_FILE_SIZE || size >= kCrashMax) { // oltre il tetto (o illeggibile): da capo
+            SetFilePointer(f, 0, nullptr, FILE_BEGIN);
+            SetEndOfFile(f);
+        } else {
+            SetFilePointer(f, 0, nullptr, FILE_END);
+        }
         char buf[512];
-        HMODULE mod = nullptr;
-        void* addr = ep->ExceptionRecord->ExceptionAddress;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           (LPCWSTR)addr, &mod);
-        char modName[MAX_PATH] = "?";
-        if (mod) GetModuleFileNameA(mod, modName, MAX_PATH);
-        int len = _snprintf(buf, 511, "eccezione 0x%08lX a %p\r\nmodulo %s + 0x%llX\r\n",
-                            (unsigned long)ep->ExceptionRecord->ExceptionCode, addr, modName,
-                            (unsigned long long)((uint8_t*)addr - (uint8_t*)mod));
+        int len = crashText(ep, buf, (int)sizeof(buf), path); // il percorso non serve più: il suo spazio fa da lavoro
         DWORD w;
         WriteFile(f, buf, (DWORD)len, &w, nullptr);
         CloseHandle(f);
     }
+    InterlockedExchange(&g_crashBusy, 0);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -56,6 +110,19 @@ static HWND findMainInstance() {
     return hidden;
 }
 
+// Il percorso sta su una rete o un disco ottico: chiederne gli attributi può aspettare un timeout lungo.
+// GetDriveTypeW non va in rete (il tipo di una lettera è nella tabella locale delle unità); \\server\… e
+// \\?\UNC\… sono di rete anche senza lettera. Non slowPath (app.cpp): quella decide dall'elenco delle unità
+// della barra laterale, che prima della finestra non c'è. Una giunzione o un collegamento simbolico locale
+// che porta in rete passa per locale (da-sistemare.md)
+static bool startArgSlow(const std::wstring& p) {
+    if (pathIsUnc(p)) return true;
+    const wchar_t c = pathLetter(p); // anche \\?\C:\…
+    if (!c) return false;
+    wchar_t root[4] = { c, L':', L'\\', 0 };
+    return slowDriveType(GetDriveTypeW(root));
+}
+
 // Percorso dalla riga di comando: assoluto, senza virgolette; un file diventa cartella + voce
 static void resolveStartArg(std::wstring arg, std::wstring& path, std::wstring& select) {
     bool sel = false;
@@ -65,9 +132,15 @@ static void resolveStartArg(std::wstring arg, std::wstring& path, std::wstring& 
     wchar_t full[1024];
     DWORD n = GetFullPathNameW(arg.c_str(), 1024, full, nullptr);
     if (n && n < 1024) arg = full;
-    // Prima della finestra: qui il thread non serve ancora l'interfaccia
-    DWORD at = GetFileAttributesW(longPath(arg).c_str());
-    bool file = at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY);
+    // Prima della finestra, e solo per un percorso locale: su una rete che non risponde GetFileAttributesW
+    // aspetta il timeout di SMB (21 s con \\192.0.2.1\prova, misurato il 19/12/2026) e la finestra non
+    // comparirebbe (principi 3 e 6). Là la domanda "è un file?" la fa la lettura della cartella sul suo
+    // thread (ListRequest::ask, onListing) e la finestra parte col percorso com'è
+    bool file = false;
+    if (!sel && !startArgSlow(arg)) {
+        DWORD at = GetFileAttributesW(longPath(arg).c_str());
+        file = at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY);
+    }
     // Uno zip (doppio clic fuori da [z]f, con l'integrazione: integration.cpp) si apre come una cartella
     if (sel || (file && !zipNameEnd(arg, arg.size()))) {
         while (arg.size() > 3 && arg.back() == L'\\') arg.pop_back();
@@ -243,6 +316,10 @@ static float g_sysScale = 1;          // scala del sistema, per la misura della 
 // nessun'altra sta partendo
 static bool winsClosing() { return InterlockedDecrement(&g_winsOpen) == 0; }
 
+// Questa è l'ultima finestra del processo (una nascosta in attesa, closeDeferred, conta come aperta): chiuderla fa uscire
+// il processo, quindi lascia l'exe a metà se lo scambio di un aggiornamento è in corso (fileops.cpp, closeBusy)
+static bool winsLast() { return InterlockedCompareExchange(&g_winsOpen, 0, 0) <= 1; }
+
 // Le finestre chiuse dall'utente che aspettano la fine di un'operazione sui file (closeDeferred): sono
 // ancora in g_winsOpen, ma per schede.txt la sessione è finita con l'ultima che si vedeva
 static volatile LONG g_winsHidden = 0;
@@ -329,7 +406,13 @@ static int winRun(WinStart& s) {
 
     // Prima lettura (cartella e barra laterale) in parallelo con l'inizializzazione della GPU
     if (deferStart) { A.startDeferred = true; A.startDefault = start; InterlockedExchange(&WIN_LIVE->starting, 1); }
-    else navigate(start, 0, s.select);
+    else {
+        // Senza voce da selezionare il percorso può essere un file di rete (resolveStartArg non l'ha chiesto).
+        // Vale per ogni finestra con un percorso (anche Ctrl+N, una scheda portata fuori): se la lettura
+        // riesce, la domanda non parte
+        if (s.select.empty()) A.askPath = start;
+        navigate(start, 0, s.select);
+    }
     sideStartFast();
 
     // La finestra compare subito (sfondo del tema); il contenuto arriva quando D3D è pronto.

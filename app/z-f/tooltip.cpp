@@ -348,7 +348,7 @@ static bool tipBuild() {
     case TIP_GROUP: { // intestazione di un gruppo: chiude o apre
         if (T.index < 0 || T.index >= (int)A.groups.size() || T.owner != (const void*)A.cur) return false;
         const Group& g = A.groups[T.index];
-        T.title = colValueLabel(A.groupCol, g.v);
+        T.title = colValueLabel(A.groupCol, g.v); // il tooltip è del riquadro attivo, che comanda: i gruppi sono i suoi
         tipRow(L"Voci", withThousands((uint64_t)g.total));
         tipRow(L"", g.closed ? L"Clic: apri il gruppo" : L"Clic: chiudi il gruppo");
         T.group = g; // ciò che mostra, per tipGroupFollow
@@ -422,6 +422,14 @@ static bool tipBuild() {
             tipRow(L"Aprire un profilo", A.profileNewWindow ? L"in una finestra nuova" : L"al posto delle schede");
             tipRow(L"Sulla voce", L"salva (aggiorna) \x00B7 elimina (due clic, o Canc due volte)"); // i glifi non hanno un tooltip loro: sono in un menu
             tipRow(L"Scorciatoia", shortcutsOf(M_PROFILE_MENU));
+            break;
+        case CH_GROUP_FAV: // a barra chiusa: il nome del gruppo, come il titolo della barra aperta
+            T.title = L"Preferiti";
+            tipRow(L"", L"Clic per aprire l'elenco");
+            break;
+        case CH_GROUP_PC:
+            T.title = L"Questo PC";
+            tipRow(L"", L"Clic per aprire l'elenco: Questo PC e le unità");
             break;
         default: return false;
         }

@@ -1015,7 +1015,7 @@ def server_aggiornamenti(lenti, attesa):
             if n in lenti:
                 time.sleep(attesa)
             c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]")
-            c.shutdown(socket.SHUT_WR)  # chiusura pulita contro il reset (WinHTTP 12030), come aggiornamenti-prova.py
+            c.shutdown(socket.SHUT_WR)  # chiusura pulita contro il reset; il corpo è di 2 byte, dove il 12030 quasi non viene (con un corpo grande sì: prove\aggiornamenti-prova.py chiude con SO_LINGER)
             c.settimeout(5)
             while c.recv(4096):
                 pass

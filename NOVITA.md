@@ -15,13 +15,129 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ## 1.0.0-beta.16 (in corso)
 
+### Novità
+
+- **Due riquadri collegati navigano insieme (Alt+L, o «Collega a…» nel menu delle schede):**
+  doppio clic su una cartella, Indietro, Avanti e Su in un riquadro portano l'altro alla stessa
+  cartella; se dall'altra parte non c'è, il riquadro mostra «manca». Uscire dalla cartella di partenza,
+  chiudere uno dei due riquadri o cambiare scheda scioglie il collegamento con un avviso; lo stesso
+  comando lo toglie. Il collegamento torna con i profili, il riavvio e le schede riaperte. È la prima
+  fase del confronto tra cartelle.
+- **Il confronto di due riquadri collegati (Alt+C, o «Confronta» nel menu delle schede):** ogni voce
+  dice se è *uguale*, *diversa* (dimensione diversa, o data che differisce di più di 2 secondi) o *solo
+  qui*, in una colonna **Stato** di Dettagli, e le righe diverse o solo qui prendono una tinta leggera
+  (ambra e verde, nel tema chiaro e nello scuro). La colonna si ordina (le differenze prima), si
+  raggruppa e si filtra dall'imbuto («Diversi» è il filtro solo-differenze). Lo stato si calcola su
+  un thread e si rifà a ogni rilettura di una delle due cartelle; scollegare i riquadri spegne il
+  confronto. Con 100.000 voci per lato il calcolo costa circa 2 ms sul thread, più circa 2,5 ms per
+  copiare le due liste.
+- **Il confronto ha una vista sola, allineata, e comanda il riquadro attivo:** a confronto acceso i
+  due riquadri passano in Dettagli e ci restano (il cambio di vista e lo zoom dicono perché non
+  fanno niente), spegnendolo ognuno torna alla sua vista. Ordine, filtro e gruppi sono quelli del
+  riquadro attivo, e l'altro ne segue le righe (la voce che manca da una parte va in fondo; il filtro
+  per testo cerca il nome da entrambi i lati; si può raggruppare e filtrare per Stato e per Tipo).
+  Cambiando riquadro attivo le righe si riordinano. Con 100.000 voci per lato ricostruire la vista
+  costa da 1 a 2,5 ms.
+- **Le righe vuote «manca» e lo scorrimento comune:** dove una voce c'è da una parte sola, dall'altra
+  c'è una riga vuota con «manca» in grigio nella colonna Stato (senza tinta). I due riquadri
+  scorrono insieme, con la rotellina (anche sul riquadro non attivo), la barra di scorrimento, la
+  tastiera e il trascinamento al bordo, e i titoli dei gruppi stanno alla stessa altezza. Il cursore
+  salta le righe vuote; un clic su una riga vuota non fa niente (nemmeno toglie la selezione); il
+  rettangolo di selezione e il trascinamento che passano da lì si comportano come sullo spazio
+  vuoto. Passando all'altro riquadro il cursore va sulla voce della stessa riga o sulla più vicina.
+  Con 100.000 voci per lato lo scorrimento resta sotto il millisecondo per frame.
+- **Copia → e Copia ← sulle differenze (Ctrl+Alt+→ e Ctrl+Alt+←, o «Copia → nell'altro riquadro» nel
+  menu della lista):** col confronto acceso le voci selezionate del riquadro di sinistra (o di sopra)
+  vanno nella cartella dell'altro, e viceversa, qualunque dei due sia attivo. Una voce «solo qui» va
+  nella riga vuota di fronte (una cartella con tutto il suo contenuto, creando la cartella di fronte se
+  «manca»); una «diversa» prende il posto di quella di fronte: la nuova si copia prima accanto, e solo se
+  la copia riesce la vecchia va nel Cestino e torna con Ctrl+Z (dove il Cestino non c'è, come in rete,
+  la shell chiede prima «eliminare definitivamente?» e l'avviso dice che non si annulla); le «uguali» non si toccano. La copia conserva la data di modifica, quindi le
+  righe diventano «uguali» da sole alla rilettura. Un file di fronte a una cartella con lo stesso
+  nome (o viceversa) si salta e l'avviso lo dice. Si annulla e si ripete come ogni copia, anche con
+  le sostituzioni.
+- **Il confronto per contenuto e le cartelle «con differenze» («Confronta per contenuto» nel menu delle
+  schede):** un'opzione a spunta, salvata e uguale in tutte le finestre. Acceso, due file della stessa
+  dimensione si dicono *uguali* se i byte sono gli stessi (la data non conta) e *diversi* al primo blocco di
+  1 MB che differisce; la riga dice «in calcolo» finché un thread, in sottofondo e annullabile come una
+  navigazione, non ha letto. Una cartella presente da tutte e due le parti dice «in calcolo» e poi
+  *uguale* o *con differenze* (un nome mancante, una dimensione o, per contenuto, un byte diversi, anche
+  in una sottocartella); il filtro «Diversi» la tiene. I file solo online, gli zip e le visite oltre i tetti
+  (200.000 voci, 8 GiB letti per lato) dicono «non verificata». Su rete e unità ottiche, senza «per
+  contenuto», le cartelle comuni dicono «non verificata» subito: non si legge niente in sottofondo che
+  l'utente non abbia chiesto. Misurato: 10.000 file da 4 KB per lato, uguali, 8,1 s su una condivisione di rete
+  e 0,2 s in locale, 14 ms la seconda volta; una differenza in un file da 512 MB si trova in 6–10 ms.
+  Copia → e Copia ← usano lo stesso criterio; una cartella «con differenze» o «non verificata» si salta e
+  l'avviso conta le saltate.
+- **Un glifo per gruppo nella barra laterale, anche a barra chiusa:** «Preferiti» ha la ☆ a
+  sinistra del titolo e «Questo PC» il glifo del monitor al posto dell'icona del PC, con i nomi
+  allineati. A barra chiusa, nella banda a sinistra, sotto i profili, ci sono gli stessi due glifi:
+  un clic apre un menu con le voci del gruppo (i preferiti, oppure «Questo PC» e le unità) e una
+  voce si apre come dalla barra aperta, nel riquadro attivo; Esc o un clic fuori lo chiudono.
+
 ### Correzioni
 
+- **Una finestra chiusa libera la sua cartella:** ogni finestra chiusa (con più finestre nello stesso processo)
+  lasciava in memoria la cartella letta e quella mostrata nell'anteprima, circa 115 KB con 200 voci; in una sessione
+  lunga con tante finestre aperte e chiuse la memoria cresceva senza fermarsi (0,15 MB per ogni finestra).
+- **Un clic su una voce selezionata resta sulla voce se la cartella cambia a tasto premuto:** premendo su
+  una voce già selezionata e rilasciando dopo che un file è arrivato da fuori (un download, un programma che
+  scrive), il cursore andava sulla voce che aveva preso il suo posto nella lista; ora va su quella premuta,
+  e se è sparita il rilascio non fa niente.
+- **«Chiudi» dell'icona dice quando non riesce:** con un'icona accesa da un processo con più diritti
+  (una versione senza il filtro dei messaggi), «Chiudi» o l'opzione «Icona all'avvio di Windows» spenta non
+  toglievano l'icona e non dicevano niente; ora un avviso («Icona non tolta: c'è ancora…»).
+- **Il confronto non rallenta con migliaia di nomi che differiscono solo per accenti o maiuscole:** i
+  nomi con la stessa chiave di ordinamento si abbinano ordinando il gruppo, non con un doppio ciclo
+  (30.000 nomi per lato: da 353 a 6,5 ms sul thread). A confronto spento gli esiti dei file ricordati si
+  liberano.
+- **La finestra compare subito anche con un percorso di rete che non risponde:** aprire [z]f con
+  `\\server\condivisione` su un server spento faceva comparire la finestra dopo 21 secondi; ora compare
+  subito («caricamento…») e, quando la rete rinuncia, lo dice con un avviso. Vale anche per un percorso
+  che non esiste: l'avviso resta dopo il ripiego sulla cartella utente, che prima lo toglieva. Chi apre
+  [z]f da un altro [z]f con un percorso di rete non aspetta più.
+- **Il confronto: il riquadro che segue mostra quello che segue:** con le righe allineate, l'intestazione
+  del riquadro che non comanda ha i segni di ordine e filtro di chi comanda (prima «Dimensione ↓» mentre le
+  righe erano per Nome), e un gruppo per Stato ha il nome anche lì («Solo qui · 2», non «· 2»). Il menu del
+  filtro di Stato conta le righe e non le voci (con una riga «manca» «Solo qui» era 1 e non 3), e passando a
+  un altro riquadro il cursore, a parità di distanza, resta nel gruppo del posto invece di saltare oltre
+  l'intestazione; Maiusc+freccia parte dal cursore nuovo.
+- **Il confronto: una rilettura non fa più lampeggiare le due liste:** quando una delle due cartelle si
+  rilegge (un file cambia), le righe allineate restano finché non arriva il confronto nuovo; prima, con
+  cartelle da 100.000 voci, per un fotogramma un riquadro tornava alla vista normale e l'altro restava
+  allineato, sfasati di una riga.
 - **Un tasto modificatore da solo non annulla più «Elimina?» o «Togli?»:** Maiusc, Ctrl, Alt e il tasto
   Windows (Win+Maiusc+S, per esempio) lasciano la domanda dov'è; ogni altro tasto la annulla, come prima.
 - **Uscire durante lo scambio dell'aggiornamento non lascia un programma che non parte più:** il
   motore sa se lo scambio dell'exe con il consenso di Windows è in corso e avvisa tutte le finestre a
   scambio finito (rifiutato, fallito o riuscito), così un'app che aspettava per uscire può chiudersi.
+- **Copia → e Copia ← non eliminano più per sempre senza chiedere:** una «diversa» che sostituisce un file dove
+  il Cestino non c'è (una condivisione di rete) o troppo grande per lui fa chiedere alla shell «eliminare
+  definitivamente?», solo per quelle. «No» lascia la vecchia dov'è, «Sì» la elimina e l'avviso dice «senza
+  Cestino: non si annulla». Con il Cestino non cambia niente; con un «No» l'avviso dice «N non sostituiti».
+- **Elimina (Canc) su un file dove il Cestino non c'è chiede prima di eliminare per sempre:** su una condivisione di
+  rete, o per un file troppo grande per il Cestino, con la conferma dell'eliminazione spenta in Windows (il valore di
+  norma) il file spariva senza una finestra; ora la shell chiede «eliminare definitivamente?», come Explorer, e con
+  «No» il file resta. Con il Cestino, e con la conferma spenta, nessuna finestra come prima.
+- **Il primo clic su un riquadro non attivo fa solo da attivazione:** con il confronto e gli ordini diversi nei
+  due riquadri il clic cadeva su un'altra voce (le righe si rifanno nell'ordine del riquadro nuovo prima che il
+  clic sia letto); ora attiva il riquadro e basta, ovunque cada (voce, segno di ordine o filtro, titolo di
+  gruppo, intestazione, barra di scorrimento). Il secondo clic agisce; un doppio clic apre la voce del primo clic.
+  Il destro, il centrale e i tasti laterali non cambiano.
+- **«Collega a…» con più di due riquadri collega anche con il clic sul titolo di una scheda:** il clic su una
+  scheda del riquadro da collegare cambiava la scheda, e la scheda nuova scioglieva il collegamento appena fatto
+  (due avvisi e niente collegamento); ora quel primo clic attiva il riquadro e collega, senza cambiare scheda.
+- **Chiudere l'ultima finestra durante l'aggiornamento non lascia un [z]f che non parte più:** se il consenso
+  di amministratore di Windows per lo scambio dell'exe è aperto o lo scambio sta lavorando, la finestra sparisce e
+  il processo esce a scambio finito (riuscito, rifiutato o fallito), come per un'operazione sui file; con altre
+  finestre aperte quella che si chiude esce subito.
+- **Esc su un file premuto rimette il cursore anche dopo una ricarica della cartella:** se mentre il tasto è
+  premuto arriva un file da fuori (o la cartella si rilegge), Esc ritrova la voce di prima per nome e vi rimette
+  il cursore; prima restava sulla voce premuta.
+- **`z-f-crash.txt` tiene tutti i crash, non solo l'ultimo:** ogni voce in coda con data e ora, PID e versione
+  (come il tag della Release, per esempio `z-f-v1.0.0-beta.15`); il file non supera 64 KB (oltre riparte da capo) e la voce si compone senza allocare.
+- **I gruppi per Stato seguono l'ordine dell'ordinamento per Stato:** Diversi, Solo qui, Non verificate, Uguali,
+  In calcolo (prima «In calcolo» stava in testa e «Uguali» prima di «Non verificate»), anche nel menu del filtro.
 - **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** prima il
   pulsante della versione, dopo aver scaricato e verificato la versione nuova, apriva la pagina
   della Release perché la cartella non si poteva scrivere. Ora l'icona è uno scudo e un clic
@@ -30,6 +146,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   cartella dei dati di [z]f e la toglie il prossimo avvio.
 - **Il tasto Windows da solo non chiude più un menu aperto:** Win+Maiusc+S e simili non chiudevano
   «Vai a» ma chiudevano i menu; ora i menu e «Vai a» ignorano gli stessi modificatori.
+- **Esc su un file già selezionato e premuto rimette anche il cursore:** premendo il tasto sul nome o
+  sull'icona di una voce selezionata, Esc prima di trascinare lascia selezione e cursore com'erano, come
+  il rettangolo di selezione (il cursore restava sulla voce premuta).
 - **Il registro non si riempie quando un file non si può salvare:** con il disco pieno o la cartella dei
   dati non scrivibile c'era una riga a ogni tentativo, ora una per file finché l'errore non cambia.
   I profili non salvati per la cartella dei dati assente restano in attesa invece di sembrare salvati.
@@ -40,7 +159,7 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Una cartella degli aggiornamenti su un server spento lo dice:** invece di «manca releases.json» dopo
   21 secondi, l'avviso è «il server della cartella degli aggiornamenti non risponde (codice N)»; un nome
   di server che Windows non risolve subito resta «manca releases.json».
-- **L'icona vicino all'orologio ubbidisce a «Toglila» e al riavvio di Explorer anche quando [z]f gira come
+- **L'icona vicino all'orologio ubbidisce a «Chiudi» e al riavvio di Explorer anche quando [z]f gira come
   amministratore**, e toglierla non aspetta più 3 secondi quando l'icona è di un [z]f con le finestre aperte.
   La parte per l'amministratore è provata solo con un processo a integrità bassa, non con un vero
   amministratore (`prove\solo-zyruel.md`).

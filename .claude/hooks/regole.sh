@@ -64,6 +64,13 @@ if [ "$1" = "--prova" ]; then
 0|git commit -q -F - <<'EOF'\nMai --no-verify ne' push su main\nEOF
 0|grep -n \"taskkill /IM\" CLAUDE.md
 0|cmd //c '.\\build.bat z-f dev'
+2|cmd //c 'start \"\" /wait build\\z-f-dev.exe'
+2|cmd /c start \"\" build\\z-f-dev.exe
+2|cd build && cmd.exe //c \"start \\\"\\\" x.exe\"
+0|cmd //c 'prove\\avvio.bat 1'
+0|cmd //c start /wait build\\x.exe
+0|powershell -Command Start-Process -Wait build\\z-f-dev.exe
+0|grep -n 'start \"\"' CLAUDE.md
 2|cd app/z-f && python - <<'EOF'\np='tooltip.cpp'\ns=open(p,encoding='utf-8').read()\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF
 2|python3 -c \"open('core/nuovo','w').write('x')\"
 2|python3 -c \"open('app\\\\z-f\\\\nuovo', mode='a').write('x')\"
@@ -147,6 +154,15 @@ chk "${A}stop-process${N}-(process)?name${S}+z-f" "$m"
 chk "${A}get-process${N}z-f[^;]*[|][^;]*(stop-process|[.]kill|closemainwindow)" "$m"
 chk "${A}(pkill|killall)${N}z-f" "$m"
 chk "${A}wmic${N}z-f${N}(terminate|delete)" "$m"
+
+# "cmd … start "" programma": le virgolette vuote del titolo si perdono (Git Bash e PowerShell 5.1 le
+# rovinano), cmd prende \\ o il primo argomento per il programma e la shell mostra a Zyruel, sul suo
+# schermo, «Impossibile trovare '\\'». Successo più volte (/prova: «successo più volte, l'ultima nel
+# 099», e il 18/12/2026) nonostante la nota scritta nella skill: ora lo ferma l'hook. Si lancia con
+# prove\avvio.bat o prove\dev.bat, o con Start-Process da PowerShell.
+E='[\\]*"[\\]*"'                      # due virgolette di fila, con gli escape del JSON (anche annidati)
+chk "${A}cmd([.]exe)?${N}${S}start[[:space:]]+(${E}|'')" \
+    "usa cmd … start \"\": le virgolette vuote del titolo si perdono, cmd legge \\\\ come programma e la shell mostra «Impossibile trovare '\\\\'» sullo schermo di Zyruel. Per avviare la finestra di prova: prove\\dev.bat, prove\\avvio.bat, oppure Start-Process da PowerShell (/prova, sezioni 2 e 3)."
 
 # Registro: l'interruttore "[z]f al posto di Explorer" lo usa Zyruel, non Claude. Eccezione (D-025):
 # le chiavi finte delle prove di [z]t (--avvio-prova=<chiave>) sotto HKCU\Software\z-t-prova. Passa

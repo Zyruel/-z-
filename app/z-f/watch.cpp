@@ -429,6 +429,11 @@ static void requestRefresh() {
     if (A.refreshInFlight) { A.refreshAgain = true; return; }
     A.refreshStart = A.changeAt > 0 ? A.changeAt : nowMs();
     A.changeAt = 0;
+    if (A.cur->missing) { // la cartella non c'era: se compare si apre come una navigazione (una rilettura sparita risalirebbe: folderGone), se no resta "manca"
+        PairFollow keep;
+        navigate(A.cur->path, 0, L"");
+        return;
+    }
     navigate(A.cur->path, 0, L"", true);
 }
 
@@ -443,7 +448,8 @@ static void refreshNow() {
     if (g_inPane) { previewWatch(A.cur, true); previewRefresh(); return; } // F5 o "Aggiorna" nell'anteprima
     previewWatchRetry(0);
     if (!A.cur) return;
-    if (!A.watching) startWatch(A.cur->path);
+    if (A.cur->missing) stopWatch(); // se la cartella compare, onListing la osserva
+    else if (!A.watching) startWatch(A.cur->path);
     A.changeAt = nowMs();
     requestRefresh();
 }
@@ -462,7 +468,7 @@ static void watchTimerStop() {
 static void watchRetry(DWORD units) {
     if (!A.cur || A.loading || A.watching) return;
     // "Questo PC" e uno zip non si osservano apposta (startWatch): rileggerli a ogni attivazione è inutile
-    if (A.cur->path.empty() || A.cur->zipLen) return;
+    if (A.cur->path.empty() || A.cur->zipLen || A.cur->missing) return; // (manca: nessun osservatore da far ripartire)
     if (units && !(units & driveBit(A.cur->path))) return;
     startWatch(A.cur->path);
     A.changeAt = nowMs();

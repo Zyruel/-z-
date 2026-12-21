@@ -16,6 +16,11 @@ sono bloccati come lo sarebbero quelli di un processo normale verso una finestra
 processo normale; la copia bassa fa --chiudi-icona (trayQuit). Senza il filtro la finestra resta e trayQuit aspetta
 3 s (provato con la build di prima del 151); col filtro la finestra sparisce e il mutex si libera. Non copre un
 processo davvero elevato né TaskbarCreated: restano a mano (prove\\solo-zyruel.md).
+«Chiudi» che non toglie l'icona (prompt 155, iconStop): con la variabile ZF_PROVA_ICONA_RESTA=1 nell'ambiente di
+`--icona` (solo build di prova) la finestra dell'icona resta come se rifiutasse il messaggio (UIPI), e «Chiudi» del
+menu dà l'avviso «Icona non tolta: c'è ancora (accesa con più diritti?)» in una finestra nuova (`--avviso=`):
+`destro X Y`, poi `finestra-prova.py <pid del menu> --classe popup clic` sull'ultima voce, e la foto della finestra
+che compare (l'avviso dura 4 s). Il processo dell'icona e quella finestra si chiudono per PID.
 X e Y sono le coordinate dello schermo dove si apre il menu. Un clic lontano dal cursore vero il motore
 lo prende per Invio sull'icona (trayKeyGesture: il menu con la prima voce evidenziata); per un clic del
 mouse X Y sono la posizione del cursore. Il risultato si legge dall'elenco dei

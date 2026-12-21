@@ -115,6 +115,57 @@ static void menuOpenSideOff(int i, float gx) {
     if (m.y < rowY + A.sidebar.itemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
 }
 
+// Le voci di un gruppo della barra laterale (id = M_SIDEGRP_ITEM + indice in items, e in A.menu.groupItems)
+enum { M_SIDEGRP_ITEM = 6000 };
+
+// Il menu di un gruppo, dal suo glifo nella banda (barra chiusa): Preferiti, o Questo PC con le unità e
+// i percorsi di rete. Si apre a destra della banda, con il bordo alto all'altezza del glifo (DESIGN §7).
+// Le voci sono copie: alla scelta si ritrovano per percorso e tipo (sideFind), la barra può essere stata
+// riletta nel frattempo
+static void sideGroupMenuOpen(int group) {
+    double t0 = nowMs();
+    float x, y, w, h;
+    if (!chromeRect(CH_GROUP_FAV + group, x, y, w, h)) return; // barra aperta o glifo nascosto: niente menu
+    PopupMenu& m = A.menu;
+    m.items.clear();
+    m.labels.clear();
+    m.paths.clear();
+    m.groupItems.clear();
+    m.kind = MENU_SIDEGROUP;
+    m.target = group;
+    m.hot = -1;
+    // paths e groupItems restano allineati a items: un separatore o una nota hanno la loro voce vuota
+    auto sync = [&] { m.paths.resize(m.items.size()); m.groupItems.resize(m.items.size()); };
+    // Una voce: etichetta e icona della barra (cartella, file, unità; Questo PC quella della shell, perché
+    // MenuItem non ha glifi); il percorso dà l'icona della shell (appItemIcon)
+    auto add = [&](const SideItem& it) {
+        m.labels.push_back(it.label);
+        MenuItem mi{ m.labels.back().c_str(), L"", M_SIDEGRP_ITEM + (int)m.items.size(), true };
+        mi.icon = it.path.empty() || it.drive ? MI_DRIVE : it.file ? MI_FILE : MI_FOLDER;
+        mi.dim = sideHidden(it);
+        m.items.push_back(mi);
+        sync();
+        m.paths.back() = it.path.empty() ? std::wstring(kThisPc) : it.path;
+        m.groupItems.back() = it;
+    };
+    if (group == SIDEGRP_FAV) {
+        for (const SideItem& f : A.favs) add(f);
+        if (A.favs.empty()) { // come la nota della barra
+            m.labels.push_back(sideFavNote());
+            m.items.push_back(MenuItem{ m.labels.back().c_str(), L"", M_SIDEGRP_ITEM, false });
+            sync();
+        }
+    } else {
+        add(sidePc());
+        if (!A.drives.empty()) {
+            menuSep();
+            sync();
+            for (const SideItem& d : A.drives) add(d);
+        }
+    }
+    menuPlace(x + w + px(ui::GAP_XS), y, false, t0);
+}
+
 static void menuOpenTab(float cx, float cy, int i) {
     double t0 = nowMs();
     PopupMenu& m = A.menu;
@@ -126,6 +177,12 @@ static void menuOpenTab(float cx, float cy, int i) {
     menuSep();
     menuAdd(L"Dividi a destra", M_SPLIT_RIGHT); // il riquadro attivo, sulla stessa cartella (DESIGN §7)
     menuAdd(L"Dividi in basso", M_SPLIT_DOWN);
+    menuAdd(L"Collega a…", M_PAIR); // il riquadro attivo e un altro navigano insieme; la spunta dice che lo sono, un altro clic li scollega (pair.cpp)
+    if (pairOn(A.pane)) m.items.back().icon = MI_CHECK;
+    menuAdd(L"Confronta", M_COMPARE, pairOn(A.pane)); // sopra il collegamento: stato di ogni voce, colonna Stato e tinta (compare.cpp)
+    if (A.pair.compare && pairOn(A.pane)) m.items.back().icon = MI_CHECK;
+    menuAdd(L"Confronta per contenuto", M_CMP_CONTENT, pairOn(A.pane)); // «diverso» dai byte e non da dimensione e data; la spunta dice che è acceso (compare.cpp)
+    if (A.cmpByContent) m.items.back().icon = MI_CHECK;
     menuSep();
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);
     menuAdd(L"Chiudi le altre schede", M_TAB_OTHERS, A.tabs.size() > 1);
@@ -231,7 +288,10 @@ static uint32_t colShownNow() {
 static void menuOpenHeader(float cx, float cy) {
     double t0 = nowMs();
     uint32_t fixed = A.cur && A.cur->isDrives ? 1u << COL_TYPE : 0;
+    if (cmpHere()) fixed |= 1u << COL_STATE; // col confronto acceso c'è sempre: spuntata e spenta, come Tipo in Questo PC
     tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0);
+    if (!cmpHere()) // senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
+        for (MenuItem& it : UI.menu.items) if (it.id == M_COLUMN + COL_STATE) it.enabled = false;
 }
 
 // "Raggruppa per…": "Nessun gruppo" (M_GROUP + COL_NAME) e le colonne per cui si raggruppa
@@ -247,6 +307,7 @@ static void menuOpenGroup(float x, float y) {
 static void menuOpenFilter(int c, float x) {
     double t0 = nowMs();
     if (!A.cur || !colFilterable(c)) return;
+    if (cmpMenuFilter(c, x, t0)) return; // col confronto lo Stato si conta sulle righe
     FileRows rows(A.cur, A.colFilter.cols(c) | 1u << c);
     tableMenuFilter(kCols, A, A, rows, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0);
 }
@@ -285,6 +346,12 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         if (!drives) {
             menuAdd(L"Taglia", M_CUT, !zip);
             menuAdd(L"Copia", M_COPY);
+            if (cmpHere()) { // col confronto: la selezione nell'altro riquadro collegato (compare.cpp, DESIGN §10); dentro uno zip resta, spenta come Taglia
+                bool vertical = false;
+                bool right = cmpCopyRight(&vertical);
+                menuAdd(vertical ? (right ? L"Copia \x2193 nell'altro riquadro" : L"Copia \x2191 nell'altro riquadro")
+                                 : (right ? L"Copia \x2192 nell'altro riquadro" : L"Copia \x2190 nell'altro riquadro"), right ? M_CMP_TO_RIGHT : M_CMP_TO_LEFT, !zip);
+            }
         }
         menuAdd(L"Copia percorso", M_COPYPATH);
         menuSep();
@@ -418,6 +485,7 @@ static void menuRun(int id, const CmdCtx& c) {
     std::wstring sidePath = si ? si->path : L"";
     if (id >= M_COLUMN && id < M_COLUMN_END) { // menu delle colonne: mostra o nasconde, per tutte le cartelle
         int col = id - M_COLUMN;
+        if (col == COL_STATE) return; // non si sceglie: c'è col confronto acceso (colWanted); la voce è spenta (menuOpenHeader)
         uint32_t shown = colShownNow();
         A.colOn ^= 1u << col;
         if (!(A.colOn >> col & 1)) colHidden(col);
@@ -496,6 +564,11 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_PREVIEW:     previewToggle(); break;
     case M_SPLIT_RIGHT: paneSplit(false); break; // riquadri (panes.cpp)
     case M_SPLIT_DOWN:  paneSplit(true); break;
+    case M_PAIR:        pairCommand(); break; // riquadri collegati (pair.cpp)
+    case M_COMPARE:     cmpCommand(); break;  // il confronto dei due (compare.cpp)
+    case M_CMP_CONTENT: cmpContentCommand(); break; // «per contenuto» acceso o spento (compare.cpp)
+    case M_CMP_TO_RIGHT: cmpCopyCommand(true); break;  // Copia →, Copia ← sulle differenze (compare.cpp)
+    case M_CMP_TO_LEFT:  cmpCopyCommand(false); break;
     case M_PANE_NEXT:   paneNext(1); break;
     case M_PANE_PREV:   paneNext(-1); break;
     case M_PREVIEW_RIGHT:  previewPlace(false); break;
@@ -560,6 +633,16 @@ static void appMenuExec(int i) {
         return;
     }
     int id = m.items[i].id;
+    if (m.kind == MENU_SIDEGROUP) { // una voce del gruppo: si apre come dalla barra aperta (clic semplice)
+        size_t k = (size_t)(id - M_SIDEGRP_ITEM);
+        bool known = k < m.groupItems.size();
+        SideItem it = known ? m.groupItems[k] : SideItem();
+        menuClose();
+        if (!known) return;
+        if (sideFind(it) < 0) { notice(kSideGone, false); return; }
+        sideOpen(it, false);
+        return;
+    }
     CmdCtx c;
     c.bg = m.background;
     c.pt = m.screenPt;
@@ -570,7 +653,7 @@ static void appMenuExec(int i) {
     if (c.kind == MENU_SIDE) c.target = sideFind(m.side);
     std::wstring itemPath = (c.kind == MENU_CRUMB && i < (int)m.paths.size()) ? m.paths[i] : L"";
     menuClose();
-    if (c.kind == MENU_SIDE && c.target < 0) { notice(L"La voce non è più nella barra laterale", false); return; }
+    if (c.kind == MENU_SIDE && c.target < 0) { notice(kSideGone, false); return; }
     if (c.kind == MENU_CRUMB) { if (!itemPath.empty()) navigate(itemPath, 1, L""); return; }
     if (c.kind == MENU_DROP) { g_dropChoice = id; return; } // lo esegue chi ha aperto il menu (drag.cpp)
     if (m.preview) { // dell'anteprima: nel suo PaneScope, se mostra ancora quella cartella
