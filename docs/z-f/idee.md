@@ -404,7 +404,7 @@ Le scelte sono in `DESIGN.md` §10. Qui le altre strade, con il loro costo.
 
 ### Il confronto in una finestra sua: le strade non prese (Zyruel, 21/12/2026)
 
-Le scelte sono in `DESIGN.md` §10, «Il confronto in una finestra sua».
+Le scelte sono in `DESIGN.md` §7, «Confrontare».
 
 - **Dove si apre.** (a) *Una modalità del corpo centrale:* il corpo della finestra corrente diventa il
   confronto e nasconde gli altri riquadri finché non si esce (Esc o ×). Tutto in una finestra, ma lo stato

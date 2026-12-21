@@ -1,11 +1,8 @@
 # [z]f — prove del prompt 158 fatte SOLO con messaggi alla finestra (nessun tasto e nessun mouse veri, la finestra resta
-# dietro alle altre): «Collega a…» con tre riquadri e il clic sulla fila delle schede, Esc su un file premuto dopo una
-# ricarica della cartella. Si appoggia a confronto-messaggi-prova.py (ProvaMsg, fp, alt, foto) e a confronto-azioni-prova.py.
+# dietro alle altre): Esc su un file premuto dopo una ricarica della cartella, in una finestra con tre riquadri. Si appoggia
+# a confronto-messaggi-prova.py (ProvaMsg, fp, alt, foto) e a confronto-azioni-prova.py. Le prove di «Collega a…» (collega-vedi,
+# collega-schede, collega-contenuto) sono tolte con la funzione (162).
 # Uso:  python -I -X utf8 prove\correzioni-messaggi-prova.py <prova> [--exe <file.exe>]
-#   collega-vedi      tre riquadri (sinistro con due schede, destro alto con due, destro basso), Alt+L: la foto con l'avviso
-#   collega-schede    «Collega a…» aspetta il riquadro da collegare; un clic sul titolo di una scheda di un riquadro non attivo:
-#                     cosa succede (schede.txt alla chiusura: collegati=, la scheda attiva del riquadro)
-#   collega-contenuto lo stesso con un clic sul contenuto del riquadro (voce): collega
 #   esc-ricarica      un file premuto, la cartella si ricarica (un file nuovo), Esc: il cursore torna sulla voce
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
 import os, runpy, sys, time
@@ -33,78 +30,11 @@ def tre_riquadri(base):
         f.write(t)
 
 
-def schede_txt():
-    try:
-        with open(os.path.join(DATI, "schede.txt"), encoding="utf-8") as f:
-            return [r.rstrip("\r\n") for r in f if r.strip()]
-    except OSError:
-        return []
-
-
 def apri3(p, base):
     tre_riquadri(base)
     w = p.avvia(None, principale=True)
     time.sleep(1.5)
     return w
-
-
-def prova_collega_vedi(p, args):
-    base = A["cartelle"]()
-    apri3(p, base)
-    foto(p, "collega-0")
-    alt(p, "L")
-    time.sleep(0.4)
-    print(foto(p, "collega-1"))
-    print(fp(p.pid, "misura"))
-    return True
-
-
-def chiudi_e_leggi(p):
-    p.chiudi_tutte()                    # la sessione si scrive alla chiusura (riapri_schede=1)
-    return schede_txt()
-
-
-def esiti_collega(r, cosa):
-    """schede.txt alla chiusura: il riquadro 2 è stato collegato al riquadro 1 e la sua scheda attiva è rimasta la prima (il
-    clic è stato solo attivazione: non ha cambiato scheda, e quindi non ha sciolto il collegamento appena fatto)"""
-    coll = [x for x in r if x.startswith("collegati=")]
-    blocco, att = None, {}
-    for x in r:
-        if x.startswith("riquadro="): blocco = x
-        elif x.startswith("attiva=") and blocco: att[blocco] = x
-    ok = esito("%s: i due riquadri sono collegati" % cosa, len(coll) == 1 and coll[0].startswith("collegati=1|2|"), str(coll))
-    ok &= esito("%s: la scheda attiva del riquadro 2 è la prima" % cosa, att.get("riquadro=2") == "attiva=0", str(att))
-    return ok
-
-
-def prova_collega_schede(p, args):
-    """Con tre riquadri: Alt+L nel sinistro, poi un clic sul titolo della seconda scheda del riquadro destro in alto (non
-    attivo). Dal 157 il primo clic su un riquadro non attivo è sola attivazione, anche sulla fila delle schede"""
-    base = A["cartelle"]()
-    apri3(p, base)
-    alt(p, "L")
-    time.sleep(0.4)
-    x, y = (int(args[0]), int(args[1])) if len(args) >= 2 else (900, 14)
-    fp(p.pid, "clic", x, y)
-    time.sleep(0.2)
-    foto(p, "collega-schede-dopo")
-    time.sleep(0.8)
-    r = chiudi_e_leggi(p)
-    return esiti_collega(r, "clic sul titolo di una scheda del riquadro non attivo")
-
-
-def prova_collega_contenuto(p, args):
-    base = A["cartelle"]()
-    apri3(p, base)
-    alt(p, "L")
-    time.sleep(0.4)
-    x, y = (int(args[0]), int(args[1])) if len(args) >= 2 else (900, 200)
-    fp(p.pid, "clic", x, y)
-    time.sleep(0.2)
-    foto(p, "collega-contenuto-dopo")
-    time.sleep(0.8)
-    r = chiudi_e_leggi(p)
-    return esiti_collega(r, "clic sul contenuto del riquadro non attivo")
 
 
 def fotor(p, nome, rit):
@@ -154,7 +84,7 @@ def prova_esc_ricarica(p, args):
     return ok
 
 
-PROVE = {"collega-vedi": prova_collega_vedi, "collega-schede": prova_collega_schede, "collega-contenuto": prova_collega_contenuto, "esc-ricarica": prova_esc_ricarica}
+PROVE = {"esc-ricarica": prova_esc_ricarica}
 
 
 def main():

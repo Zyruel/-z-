@@ -171,8 +171,13 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - **"Vai a" per il confronto** ha un suo scopo: il campo vuoto dice «Confronta con quale
     cartella?…» (non «Vai a una cartella…») e l'elenco ha solo cartelle, anche tra le schede, i
     preferiti e i recenti: niente file, archivi zip, Questo PC né la riga «Esegui». Il percorso
-    scritto compare solo se è una cartella. Invio, Ctrl+Invio e il clic centrale scelgono allo
-    stesso modo (niente nuova scheda); il tooltip della voce dice «Confronta».
+    scritto compare solo se è una cartella (un Invio prima della fine della lettura dice «La cartella si
+    sta ancora leggendo»). Invio, Ctrl+Invio e il clic centrale scelgono allo
+    stesso modo (niente nuova scheda); il tooltip della voce dice «Confronta» e, sopra, «Con» la cartella
+    di partenza.
+  - **Limite di «Vai a» per il confronto:** una cartella il cui nome finisce in «.zip» non si
+    confronta (la riga non c'è, e se arriva da una sottocartella un avviso lo dice): [z]f riconosce
+    gli archivi dal nome, senza toccare il disco.
   - **La finestra** ha solo le due liste, ognuna con la sua riga del percorso (← → ↑), e la colonna
     centrale: niente barra laterale, anteprima né schede, perché si veda subito che non è una
     finestra normale. Un altro confronto apre un'altra finestra. Non si riapre dopo un riavvio né
@@ -181,6 +186,14 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     l'altro lato ha solo voci «solo qui»); Indietro, Avanti e Su muovono i due lati insieme, e Su si
     ferma alle due cartelle di partenza. Il primo clic su un lato non attivo è solo attivazione (§7,
     «Riquadro attivo»).
+  - **Una cartella di partenza che sparisce** (eliminata, spostata o rinominata da fuori, anche tra
+    il menu e l'apertura della finestra) chiude la finestra, con un avviso a comparsa del motore
+    (`popupNoticeShow`: resta quando la finestra se n'è andata) che dice perché; lo stesso se i due
+    lati non si riescono a collegare («Il confronto non si apre: …»). Un lato senza più la sua
+    cartella di partenza non ha un confronto da mostrare.
+  - *Come lo si vede:* una cartella rinominata o spostata la vede l'osservatore (`onDirMoved`), una
+    eliminata la rilettura (`folderGone`, poi `pairNavigated`). Limite: se il motore non riesce a
+    far partire l'avviso, la finestra si chiude senza dirlo.
   - **«Per contenuto»** è un interruttore (`drawSwitch`) nella barra in fondo, accanto ai conteggi:
     resta un'opzione di [z]f in `impostazioni.txt` (`confronto_contenuto`), uguale in tutte le
     finestre, e cambiarla rifà il confronto da capo.
@@ -199,8 +212,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       comune §2: le tinte `C_CMP_DIFF` e `C_CMP_ONLY` sono trasparenti e su un fondo vuoto non si
       leggono come simbolo. ⋯ e ? restano `C_FAINT`.
     - **La larghezza** è `CMP_COL_W` (`theme.h`, con `px()`): 44 px a 96 DPI, 77 a 175%, 88 a 200%.
-    - **Il bordo tra i due lati resta trascinabile** da tutto il corpo della colonna, tranne
-      l'intestazione; doppio clic = lati uguali (sezione 7, "Riquadri").
+    - **Il bordo tra i due lati resta trascinabile** da tutto il corpo della colonna (solo la
+      colonna: le barre di scorrimento delle due liste accanto restano loro), tranne l'intestazione;
+      doppio clic = lati uguali (sezione 7, "Riquadri").
     - La colonna ha le stesse fasce dei due lati (percorso, intestazione, lista, barre in fondo) e
       due linee ai lati; con i gruppi, le righe delle intestazioni di gruppo restano vuote. Se la
       vista non è Dettagli, si vede solo il fondo.
@@ -248,8 +262,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     l'ordine dei nomi. Lo Stato, uguale nei due lati, ordina, raggruppa e filtra come le altre
     colonne. Una cartella da un lato e un file con lo stesso nome dall'altro stanno su due righe,
     ognuna con la sua riga vuota di fronte.
-  - *Valori letti dopo:* destinazioni dei collegamenti e totali delle cartelle si leggono per il
-    riquadro attivo: per l'altro valgono quelli già letti.
+  - *Valori letti dopo:* destinazioni dei collegamenti e totali delle cartelle si leggono per tutti
+    e due i riquadri, prima per l'attivo: l'ordine e i gruppi sono della coppia, e se i valori
+    dell'altro lato arrivassero solo all'attivazione le righe cambierebbero posto proprio a quel
+    clic.
+  - *Il riordino a ogni filtro:* un filtro o un gruppo nuovo rifà l'ordine di tutte le righe (circa
+    10 ms a 100.000 voci per Data, Dimensione e Tipo): si tiene così.
   - *Filtri e gruppi per riga:* un filtro (testo, colonna, Stato) passa o no per la riga intera, e
     una riga che non passa sparisce da tutti e due i lati (nessuna riga vuota in più); il testo
     passa se il nome combacia da uno dei due lati. Un gruppo è uno solo per la coppia, con il suo
@@ -287,6 +305,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     tornano «uguali», senza che si tocchi niente. È una copia come le altre: finestre della shell
     per i file in uso, avanzamento, Ctrl+Z e Ctrl+Y (anche per le sostituzioni: la versione di prima
     torna dal Cestino).
+  - *La cartella creata dalla copia:* se la di fronte «manca» la crea la copia, e dopo Ctrl+Z resta,
+    vuota: potrebbe aver preso altro nel frattempo, e toglierla da sola sarebbe una perdita.
+  - *Se la finestra si chiude prima:* la rilettura del disco che precede la copia (un file grande o
+    di rete) smette e non si copia niente; dopo che la shell è partita il lavoro è suo e dura quanto
+    la sua finestra di avanzamento.
 - **Cartella mancante:** se la cartella corrispondente dall'altra parte non c'è, il lato mostra
   l'elenco vuoto con la dicitura "manca" e il confronto resta; Questo PC non si confronta.
 - **Composizione:** ogni riquadro ha fila di schede, riga del percorso, lista, anteprima e barra in
@@ -319,14 +342,17 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   succede niente: nessun menu e nessun riquadro attivato, come col sinistro.
 - **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale, e
   sullo spazio vuoto della sua fila di schede), tranne i pulsanti ▯, profili e gruppi (nella banda) e la presa di un
-  bordo. I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
-  F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
-  cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
+  bordo (tra due riquadri, della barra laterale, dell'anteprima, e tra due colonne nell'intestazione: il gesto
+  vale subito anche in un riquadro non attivo, che si attiva per prenderlo).
+  - I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
+  - F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
+    cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
   - Il primo clic sinistro su un riquadro non attivo fa solo da attivazione, ovunque cada: né
     selezione né ordinamento né filtro. L'ancora di Maiusc+freccia non si sposta.
   - Il secondo clic agisce come in un riquadro attivo; il doppio clic su una voce la apre e la
     seleziona, ed è la voce del primo clic anche se la lista si è mossa nel frattempo.
-  - Il destro, il centrale e i tasti laterali attivano e il clic vale lì.
+  - Il destro, il centrale e i tasti laterali attivano e il clic vale lì: il destro apre il menu
+    sulla voce sotto il mouse.
   - La rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente).
   - Barra laterale, "Vai a" (centrato sul riquadro attivo), Incolla, Nuova cartella, Alt+P e
     Alt+Shift+P agiscono sul riquadro attivo.
@@ -336,8 +362,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   dall'anteprima) e in Icone hanno le loro miniature, come quello attivo; le code di sfondo di
   miniature e icone servono prima il riquadro attivo. Le dimensioni delle cartelle e le destinazioni
   dei collegamenti si contano per il riquadro attivo (la coda è una per finestra: negli altri
-  compaiono quando lo si attiva). Con più finestre la coda delle dimensioni segue la finestra
-  attiva: una in secondo piano finisce il conto quando si torna da lei.
+  compaiono quando lo si attiva); **nella finestra del confronto** la coda li conta anche per l'altro
+  riquadro, dopo quelli dell'attivo (le righe non cambiano posto
+  all'attivazione).
+  - Con più finestre la coda delle dimensioni segue la finestra attiva: una in secondo piano finisce
+    il conto quando si torna da lei.
 - **Osservatore perso nei riquadri:** un osservatore perso (unità tolta) riparte quando l'unità
   torna, in tutti i riquadri, con una rilettura: una lista che si vede non resta vecchia senza
   dirlo. Dove Windows non lo segnala, riparte quando si attiva il riquadro. Un'unità che arriva o va
@@ -1548,9 +1577,10 @@ la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
     (misurato): l'hash legge ogni file per intero, il confronto no (6–10 ms contro 168 ms su due
     file da 512 MB con il primo blocco diverso) e non ha collisioni; a file uguali va comunque più
     in fretta (116 ms contro 168 ms).
-  - **Un file già letto si ricorda** per coppia (percorsi, dimensioni e date, senza l'ID del file),
-    non con un hash: è quello che l'hash darebbe. Dopo una copia si tolgono le coppie copiate; gli
-    esiti si liberano con l'ultima finestra che ha il confronto.
+  - **Un file già letto si ricorda** per coppia (percorsi, dimensioni e date, senza l'ID del file):
+    la chiave è un hash a 64 bit del *testo* della coppia (collisione trascurabile), non un hash del
+    contenuto dei file, che resta quello che si confronta a blocchi (sopra). Dopo una copia si
+    tolgono le coppie copiate; gli esiti si liberano con l'ultima finestra che ha il confronto.
   - **Più file si leggono insieme** (`CMP_READ_THREADS`, 8): in locale 4 bastano (10.000 file: 560
     ms uno alla volta, 132 ms con 4, 223 ms con 8); 8 è scelto per la rete, dove 10.000 file da 4 KB
     passano da 45,6 s (uno alla volta) a 8,1 s (8) e 5,1 s (16). Non misurato su disco rotativo
@@ -1571,7 +1601,8 @@ la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
     di leggere.
   - **Mai visitati:** i file solo online, gli zip e i collegamenti (junction).
 - **Il percorso.** Il confronto non si salva (sezione 7, "Confrontare"): dopo un riavvio, o
-  riaprendo un profilo, si riapre con "Confronta con…" (Alt+C).
+  riaprendo un profilo, si riapre con "Confronta con…" (Alt+C). Neanche il riavvio per un
+  aggiornamento lo riapre.
 - **Gesti.** Un gesto in corso inibisce il resto come negli altri casi (§8); la rotellina, la barra
   di scorrimento e la tastiera di un riquadro scorrono anche l'altro (sezione 7, "Righe allineate").
 - **Azioni.** Copia → e Copia ← sulle voci selezionate: fatte (sezione 7, "Confrontare"), con
@@ -1588,7 +1619,8 @@ la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
     definitivamente?», e solo per queste sostituzioni. Con «No» la vecchia resta e la nuova no
     (niente da annullare; l'avviso dice «N non sostituiti»); con «Sì» va via per sempre e l'avviso
     lo dice («senza Cestino: non si annulla»). Se in Windows è attiva la conferma dell'eliminazione
-    nel Cestino, la chiede anche qui, per ogni file;
+    nel Cestino («Sposta nel Cestino?»), la chiede anche per le sostituzioni di Copia → e ←, per ogni
+    file (è una scelta di Windows, non nostra);
   - la data di modifica **si conserva** (la copia della shell, come ogni copia): serve perché la
     riga torni «uguale»;
   - il doppio clic su un file diverso **resta com'è** (apre il file del lato cliccato): aprire i due

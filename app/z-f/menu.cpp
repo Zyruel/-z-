@@ -302,11 +302,10 @@ static uint32_t colShownNow() {
 static void menuOpenHeader(float cx, float cy) {
     double t0 = nowMs();
     uint32_t fixed = A.cur && A.cur->isDrives ? 1u << COL_TYPE : 0;
-    if (cmpHere()) fixed |= 1u << COL_STATE; // col confronto acceso c'è sempre: spuntata e spenta, come Tipo in Questo PC
     // Nella finestra del confronto lo Stato non è una colonna dei riquadri (sta in mezzo, con i suoi menu): niente voce
     tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0,
                   A.cmpWin ? 1u << COL_STATE : 0);
-    if (!A.cmpWin && !cmpHere()) { // senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
+    if (!A.cmpWin) { // senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
         for (MenuItem& it : UI.menu.items) if (it.id == M_COLUMN + COL_STATE) it.enabled = false;
     }
 }

@@ -1,8 +1,8 @@
 # [z]f — prove del confronto (Copia → e ←, primo clic su un riquadro non attivo, gruppi per Stato) fatte SOLO con messaggi
 # alla finestra: nessun tasto e nessun mouse veri, la finestra resta dietro alle altre. Per quando Zyruel usa il PC
 # (le prove di confronto-azioni-prova.py e confronto-prova.py mandano tasti veri e vogliono la finestra davanti).
-# Come: due riquadri collegati a base\a e base\b scritti in schede.txt (riapri_schede=1), Alt+C col messaggio
-# WM_SYSKEYDOWN (finestra-prova.py tasto <vk> alt), i clic con finestra-prova.py, la copia dal menu della lista
+# Come: una finestra in base\a, Alt+C («Confronta con…») col messaggio WM_SYSKEYDOWN (finestra-prova.py tasto <vk> alt), il
+# percorso di base\b in «Vai a» e Invio: si apre la finestra del confronto (apri), a cui vanno i comandi (--hwnd), i clic con finestra-prova.py, la copia dal menu della lista
 # (clic destro sulla voce, poi la voce «Copia ←/→»), la conferma della shell trovata tra le finestre del processo e
 # premuta con BM_CLICK. Il disco lo guarda il programma.
 # Uso:  python -I -X utf8 prove\confronto-messaggi-prova.py <prova> [no|si] [--exe <file.exe>]
@@ -14,10 +14,13 @@
 #   locale-elimina        Canc su un disco locale: nessuna finestra, il file va nel Cestino
 #   primo-clic            ordini diversi nei due riquadri: il primo clic sul riquadro non attivo (voce, intestazione)
 #                         lo attiva e basta (la finestra dopo il clic è identica a quella dopo F6)
-#   doppio-clic [stesso-ordine]   il doppio clic su una cartella del riquadro non attivo la apre (verifica: schede.txt)
+#   doppio-clic [stesso-ordine]   il doppio clic su una cartella del riquadro non attivo la apre (verifica: il titolo della finestra)
 #   gruppi-stato          i gruppi per Stato in ordine: Diversi, Solo a sinistra, Solo a destra, Non verificate, Uguali (foto; l'ordine
 #                         dei valori è provato da confronto-stato-prova.cpp)
-#   vedi                  solo la foto della finestra con le due cartelle collegate e il confronto acceso
+#   chiude-rinomina       una delle due cartelle di partenza rinominata da fuori: la finestra del confronto si chiude (con un avviso a
+#                         comparsa del motore, che nessuna foto della finestra vede: la verifica è che la finestra non c'è più)
+#   zip-rifiutato         «Vai a» del confronto con una cartella chiamata x.zip: non si apre nessuna finestra, e un avviso lo dice (foto)
+#   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
 import ctypes, os, runpy, shutil, subprocess, sys, time
 sys.stdout.reconfigure(encoding="utf-8")
@@ -69,9 +72,15 @@ class ProvaMsg(Prova):
         return self.finestre()[0]
 
 
+HWND = None   # la finestra del confronto aperta da apri(): i comandi di fp vanno a lei (le altre prove di questo file e quelle che lo usano passano il loro --hwnd)
+
+
 def fp(pid, *a):
-    """Un comando di finestra-prova.py; dà l'uscita"""
-    r = subprocess.run([sys.executable, "-I", "-X", "utf8", FP, str(pid)] + [str(x) for x in a], capture_output=True, text=True, encoding="utf-8")
+    """Un comando di finestra-prova.py; dà l'uscita. Dopo apri() con --hwnd della finestra del confronto, se non ne ha già uno"""
+    a = [str(x) for x in a]
+    if HWND and "--hwnd" not in a and a and a[0] != "elenco":
+        a += ["--hwnd", hex(HWND)]
+    r = subprocess.run([sys.executable, "-I", "-X", "utf8", FP, str(pid)] + a, capture_output=True, text=True, encoding="utf-8")
     return (r.stdout or "") + (r.stderr or "")
 
 
@@ -87,25 +96,35 @@ def foto(p, nome):
     return f
 
 
-def layout(base, a_dir="a", b_dir="b"):
-    """schede.txt con due riquadri affiancati collegati a base\\a e base\\b, il destro attivo, e riapri_schede=1"""
-    ra, rb = os.path.join(base, a_dir), os.path.join(base, b_dir)
-    Z["imposta_dati"]("riapri_schede=1")
-    Z["imposta_dati"]("anteprima=0")
-    t = ("riquadri=A500 R R\r\nriquadro_attivo=2\r\nriquadro=1\r\nattiva=0\r\nscheda=%s|\r\nriquadro=2\r\nattiva=0\r\nscheda=%s|\r\n"
-         "collegati=1|2|%s|%s\r\n" % (ra, rb, ra, rb))
-    with open(os.path.join(DATI, "schede.txt"), "w", encoding="utf-8", newline="") as f:
-        f.write(t)
-
-
 def apri(p, base, unc=None):
-    """La finestra con i due riquadri collegati (base o la sua forma di rete) e il confronto acceso. Dà la finestra"""
-    layout(unc or base)
-    w = p.avvia(None, principale=True)
-    time.sleep(1.5)
+    """La finestra del confronto su base\\a e base\\b (o la sua forma di rete): una finestra normale in a, Alt+C («Confronta con…»),
+    il percorso di b in «Vai a», Invio; i comandi di fp vanno alla finestra nuova (HWND), che nasce col confronto acceso.
+    Dà la finestra. Dal 162 (non c'è più «Collega a…»)"""
+    global HWND
+    HWND = None
+    Z["imposta_dati"]("anteprima=0")
+    b = unc or base
+    p.avvia(os.path.join(b, "a"), principale=True)
+    time.sleep(0.5)
+    prima = set(p.finestre())
     alt(p, "C")
+    time.sleep(0.6)
+    fp(p.pid, "testo", os.path.join(b, "b"))
+    time.sleep(0.8)
+    fp(p.pid, "tasto", "0x0D")
+    for _ in range(40):
+        time.sleep(0.25)
+        nuove = [h for h in p.finestre() if h not in prima]
+        if nuove: break
+    else:
+        raise Ferma("la finestra del confronto non compare")
+    HWND = nuove[0]
+    time.sleep(1.5)
+    fp(p.pid, "dietro")                 # sotto le altre, senza attivarsi
     time.sleep(2.0)
-    return w
+    fp(p.pid, "tasto", "0x75")          # F6: il riquadro destro attivo, com'erano le prove con i riquadri collegati (la finestra nasce col sinistro)
+    time.sleep(0.8)
+    return HWND
 
 
 def prova_vedi(p, args):
@@ -121,25 +140,26 @@ def prova_menu(p, args):
     """Esplora: il menu della lista sulla voce dimensione.txt del riquadro destro"""
     base = A["cartelle"]()
     w = apri(p, base)
-    fp(p.pid, "clic", 700, 189)
+    fp(p.pid, "clic", 600, 241)
     time.sleep(0.4)
-    fp(p.pid, "destro", 700, 189)
+    fp(p.pid, "destro", 600, 241)
     time.sleep(0.8)
     print(foto(p, "menu"))
     return True
 
 
 ELENCO = ["uguale.txt", "dimensione.txt", "data.txt", "solo-in-a.txt", "solo-in-b.txt", "cartella-a", "conflitto", "sotto"]
-MENU_COPIA_SX = (500, 355)    # «Copia ← nell'altro riquadro» (sezione sua, tra Copia percorso e Rinomina) del menu aperto su una cartella (senza «Apri con…») in (700, 189); su un file è 26 px più in basso. Le prove che accendono il confronto con Alt+C sono da portare a «Confronta con…» (da-sistemare.md)
+MENU_COPIA_SX = (90, 192)    # «Copia ← nell'altro riquadro» (sezione sua, tra Copia percorso e Rinomina) rispetto al punto del clic destro su un file del riquadro destro (misurato il 21/12/2026: clic in (600, 241), voce in (690, 433)). Coordinate della finestra del confronto (162): da rimisurare se la finestra cambia
 
 
-def copia_sinistra(p, riga_y=189):
-    """Copia ← per la voce del riquadro destro alla riga riga_y: clic, clic destro, la voce di menu (messaggi)"""
-    fp(p.pid, "clic", 700, riga_y)
+def copia_sinistra(p, riga_y=241):
+    """Copia ← per la voce del riquadro destro alla riga riga_y (241: dimensione.txt): clic, clic destro, la voce di menu (messaggi)"""
+    x = 600
+    fp(p.pid, "clic", x, riga_y)
     time.sleep(0.4)
-    fp(p.pid, "destro", 700, riga_y)
+    fp(p.pid, "destro", x, riga_y)
     time.sleep(0.8)
-    fp(p.pid, "clic", MENU_COPIA_SX[0], MENU_COPIA_SX[1] + riga_y - 189)
+    fp(p.pid, "clic", x + MENU_COPIA_SX[0], riga_y + MENU_COPIA_SX[1])
 
 
 def prova_rete_conferma(p, args):
@@ -221,7 +241,7 @@ def prova_grande(p, args):
     sparso(f, 2 * 1024 ** 4)
     vecchio = info(f)
     w = apri(p, base)
-    copia_sinistra(p, 163)   # data.txt, la seconda riga del riquadro destro
+    copia_sinistra(p, 215)   # data.txt nel riquadro destro
     time.sleep(3.0)
     d = dialoghi(p.pid)
     for h, cl, t, fi in d:
@@ -255,7 +275,7 @@ def prova_rete_elimina(p, args):
     unc = "\\\\localhost\\" + base[0] + "$" + base[2:]
     a = os.path.join(base, "a")
     w = apri(p, base, unc)
-    fp(p.pid, "clic", 700, 189)       # dimensione.txt nel riquadro destro (b)
+    fp(p.pid, "clic", 600, 241)       # dimensione.txt nel riquadro destro (b)
     time.sleep(0.4)
     fp(p.pid, "tasto", "0x2E")        # Canc
     time.sleep(3.0)
@@ -283,7 +303,7 @@ def prova_locale_elimina(p, args):
     base = A["cartelle"]()
     b = os.path.join(base, "b")
     w = apri(p, base)
-    fp(p.pid, "clic", 700, 189)       # dimensione.txt nel riquadro destro (b)
+    fp(p.pid, "clic", 600, 241)       # dimensione.txt nel riquadro destro (b)
     time.sleep(0.4)
     fp(p.pid, "tasto", "0x2E")        # Canc
     time.sleep(3.0)
@@ -301,7 +321,7 @@ def prova_debug(p, args):
     print(fp(p.pid, "tasto", "0x75"))
     time.sleep(0.8)
     foto(p, "dbg-1-f6")
-    print(fp(p.pid, "clic", 470, 85))
+    print(fp(p.pid, "clic", 345, 85))
     time.sleep(0.8)
     foto(p, "dbg-2-clic")
     return True
@@ -313,11 +333,11 @@ def prova_gruppi_stato(p, args):
     base = A["cartelle"]()
     unc = "\\\\localhost\\" + base[0] + "$" + base[2:]
     w = apri(p, base, unc)
-    fp(p.pid, "destro", 900, 85)       # l'intestazione del riquadro destro
+    fp(p.pid, "destro", 880, 85)       # l'intestazione del riquadro destro
     time.sleep(0.8)
-    fp(p.pid, "clic", 836, 294)         # «Raggruppa per…»
+    fp(p.pid, "clic", 815, 269)         # «Raggruppa per…»
     time.sleep(0.8)
-    fp(p.pid, "clic", 802, 233)         # Stato
+    fp(p.pid, "clic", 782, 233)         # Stato
     time.sleep(1.0)
     foto(p, "gruppi-3-stato")
     return True
@@ -334,7 +354,7 @@ def ordina_dimensione(p):
     sull'intestazione del sinistro, poi il destro torna il riquadro attivo"""
     fp(p.pid, "tasto", "0x75")          # F6: il riquadro sinistro
     time.sleep(0.6)
-    fp(p.pid, "clic", 495, 85)          # Dimensione (non sull'imbuto, a sinistra dell'etichetta): ordina tutti e due
+    fp(p.pid, "clic", 345, 85)          # Dimensione (non sull'imbuto, a sinistra dell'etichetta): ordina tutti e due
     time.sleep(0.6)
     fp(p.pid, "tasto", "0x75")          # F6: di nuovo il destro
     time.sleep(0.8)
@@ -349,7 +369,7 @@ def prova_primo_clic(p, args):
     w = apri(p, base)
     ordina_dimensione(p)
     ok = True
-    for nome, (x, y) in (("voce", (330, 189)), ("intestazione", (370, 85)), ("voce-2", (330, 241))):
+    for nome, (x, y) in (("voce", (80, 215)), ("intestazione", (345, 85)), ("voce-2", (80, 267))):
         fp(p.pid, "tasto", "0x75")      # F6: il sinistro, com'è dopo un'attivazione che non tocca altro
         time.sleep(0.6)
         fp(p.pid, "muovi", x, y)
@@ -375,21 +395,63 @@ def prova_doppio_clic(p, args):
     if "stesso-ordine" not in args:
         ordina_dimensione(p)
     foto(p, "doppio-clic-1-prima")
-    fp(p.pid, "doppio", 330, 267)       # «cartella-a» nel riquadro sinistro non attivo (una cartella: un file si aprirebbe nella sua app)
+    fp(p.pid, "doppio", 80, 111)        # «cartella-a» nel riquadro sinistro non attivo (una cartella: un file si aprirebbe nella sua app)
     time.sleep(1.2)
     foto(p, "doppio-clic-2-dopo")
-    p.chiudi_tutte()                    # la sessione si scrive alla chiusura (riapri_schede=1)
-    try:
-        with open(os.path.join(DATI, "schede.txt"), encoding="utf-8") as f:
-            righe = [r.strip() for r in f if r.startswith("scheda=")]
-    except OSError as e:
-        righe = []
-        print("schede.txt non si legge:", e)
-    print("  schede:", righe)
-    return esito("doppio clic: il riquadro sinistro ha aperto cartella-a", len(righe) >= 1 and righe[0].startswith("scheda=") and "cartella-a" in righe[0], str(righe))
+    # La finestra del confronto non scrive schede.txt (non ha schede da riaprire): il riquadro aperto lo dice il titolo della
+    # finestra (la cartella del riquadro attivo, che il doppio clic ha attivato) e la foto
+    titolo = ctypes.create_unicode_buffer(260)
+    ctypes.windll.user32.GetWindowTextW(w, titolo, 260)
+    print("  titolo:", titolo.value)
+    return esito("doppio clic: il riquadro sinistro ha aperto cartella-a", "cartella-a" in titolo.value, titolo.value)
 
 
-PROVE = {"doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+def prova_chiude_rinomina(p, args):
+    """Una cartella di partenza rinominata da fuori mentre la finestra del confronto è aperta (DESIGN §7, «Una cartella di
+    partenza che sparisce»): l'osservatore porta la lista fuori dalla radice e la finestra si chiude, con un avviso a
+    comparsa (popupNoticeShow) che sopravvive a lei. Qui si guarda che la finestra non ci sia più e che il processo viva
+    ancora (le altre finestre non si toccano)"""
+    base = A["cartelle"]()
+    w = apri(p, base)
+    prima = p.finestre()
+    ok = esito("la finestra del confronto è aperta", w in prima, str(prima))
+    b = os.path.join(base, "b")
+    nuovo = os.path.join(base, "b-rinominata")
+    os.rename(b, nuovo)
+    for _ in range(40):
+        time.sleep(0.25)
+        if w not in p.finestre(): break
+    dopo = p.finestre()
+    ok &= esito("rinominata b da fuori: la finestra del confronto si chiude", w not in dopo, str(dopo))
+    ok &= esito("e la finestra di partenza resta", len(dopo) == len(prima) - 1, str(dopo))
+    return ok
+
+
+def prova_zip_rifiutato(p, args):
+    """«Vai a» per il confronto con il percorso di una cartella chiamata x.zip: si rifiuta con un avviso (zipPathLike guarda il nome),
+    non si apre nessuna finestra"""
+    base = A["cartelle"]()
+    zipdir = os.path.join(base, "x.zip")
+    os.makedirs(zipdir, exist_ok=True)
+    global HWND
+    HWND = None
+    Z["imposta_dati"]("anteprima=0")
+    p.avvia(os.path.join(base, "a"), principale=True)
+    time.sleep(0.5)
+    prima = set(p.finestre())
+    alt(p, "C")
+    time.sleep(0.6)
+    fp(p.pid, "testo", zipdir)
+    time.sleep(0.8)
+    fp(p.pid, "tasto", "0x0D")
+    time.sleep(1.2)
+    f = foto(p, "zip-rifiutato")
+    print("foto:", f)
+    nuove = [h for h in p.finestre() if h not in prima]
+    return esito("una cartella .zip non apre la finestra del confronto", not nuove, str(nuove))
+
+
+PROVE = {"chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

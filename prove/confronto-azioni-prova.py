@@ -66,7 +66,6 @@ def prova_copia(p, args):
     base = cartelle()
     a, b = os.path.join(base, "a"), os.path.join(base, "b")
     w = C["due_riquadri"](p, base)
-    p.tasto(ord("C"), ALT)                 # Confronta
     time.sleep(1.5)
     p.png(w, PNG + "-0-prima.png")
     ok = True
@@ -130,7 +129,6 @@ def prova_mancante(p, args):
     base = cartelle()
     a, b = os.path.join(base, "a"), os.path.join(base, "b")
     w = C["due_riquadri"](p, base)
-    p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     p.tasto(VK_F6)                         # il riquadro sinistro
     time.sleep(0.6)
@@ -170,7 +168,6 @@ def prova_rete(p, args):
     unc = "\\\\localhost\\" + base[0] + "$" + base[2:]
     a, b = os.path.join(base, "a"), os.path.join(base, "b")
     w = C["due_riquadri"](p, unc)
-    p.tasto(ord("C"), ALT)
     time.sleep(2.0)
     ok = True
     vecchio = info(os.path.join(a, "dimensione.txt"))
@@ -273,7 +270,6 @@ def prova_rete_conferma(p, args):
     unc = "\\\\localhost\\" + base[0] + "$" + base[2:]
     a, b = os.path.join(base, "a"), os.path.join(base, "b")
     w = C["due_riquadri"](p, unc)
-    p.tasto(ord("C"), ALT)
     time.sleep(2.0)
     vecchio = info(os.path.join(a, "dimensione.txt"))
     p.tasto(ord("A"), CTRL)
@@ -307,59 +303,7 @@ def prova_rete_conferma(p, args):
     return ok
 
 
-def prova_sotto(p, args):
-    """I due riquadri uno sopra l'altro (a sopra, b sotto): il verso delle frecce segue la posizione (→ da sopra a
-    sotto, ← da sotto a sopra), e la voce del menu della lista dice ↓ e ↑"""
-    base = cartelle()
-    a, b = os.path.join(base, "a"), os.path.join(base, "b")
-    Z["imposta_dati"]("anteprima=0")
-    w = p.avvia(a, principale=True, altri=[])
-    p.posa(w, 0, 1)
-    C["porta_davanti"](p, w)
-    p.davanti(w)
-    time.sleep(0.3)
-    p.tasto(VK_DOWN, ALT, SHIFT)           # Dividi in basso: il riquadro nuovo, attivo, è in base\a
-    time.sleep(0.8)
-    p.tasto(0x26, ALT)                     # su in base
-    time.sleep(0.8)
-    p.tasto(VK_DOWN)                       # "b"
-    p.tasto(VK_RETURN)
-    time.sleep(1.2)
-    p.tasto(ord("L"), ALT)
-    time.sleep(0.6)
-    p.tasto(ord("C"), ALT)
-    time.sleep(1.5)
-    p.png(w, PNG + "-10-sotto-prima.png")
-    ok = True
-    p.tasto(ord("A"), CTRL)                # il riquadro di sotto (b, attivo)
-    time.sleep(0.3)
-    p.tasto(VK_LEFT, CTRL, ALT)            # ←: da sotto a sopra, in a
-    time.sleep(2.5)
-    p.png(w, PNG + "-11-sotto-copia.png")
-    ok &= esito("sotto: Copia ← porta solo-in-b.txt dal riquadro di sotto (b) a quello di sopra (a)", os.path.isfile(os.path.join(a, "solo-in-b.txt")))
-    ok &= esito("sotto: b non è cambiata", not os.path.exists(os.path.join(b, "solo-in-a.txt")))
-    p.tasto(ord("Z"), CTRL)
-    time.sleep(2.5)
-    ok &= esito("sotto: Annulla", not os.path.exists(os.path.join(a, "solo-in-b.txt")))
-    p.tasto(VK_F6)                         # il riquadro di sopra
-    time.sleep(0.6)
-    p.tasto(ord("A"), CTRL)
-    time.sleep(0.3)
-    p.tasto(VK_RIGHT, CTRL, ALT)           # →: da sopra a sotto
-    time.sleep(2.5)
-    p.png(w, PNG + "-12-sotto-giu.png")
-    ok &= esito("sotto: Copia → porta solo-in-a.txt dal riquadro di sopra (a) a quello di sotto (b)", os.path.isfile(os.path.join(b, "solo-in-a.txt")))
-    # la voce del menu della lista, con un clic destro (messaggi alla finestra) su una riga del riquadro di sopra: dice ↓
-    import subprocess
-    fp = lambda *a: subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(ROOT, "prove", "finestra-prova.py"), str(p.pid)] + [str(x) for x in a], check=False)
-    fp("destro", 600, 190)
-    time.sleep(0.8)
-    fp("foto", PNG + "-13-sotto-menu.png")
-    fp("tasto", "0x1B")
-    return ok
-
-
-PROVE = {"copia": prova_copia, "mancante": prova_mancante, "rete": prova_rete, "rete-conferma": prova_rete_conferma, "sotto": prova_sotto}
+PROVE = {"copia": prova_copia, "mancante": prova_mancante, "rete": prova_rete, "rete-conferma": prova_rete_conferma}
 
 
 def main():

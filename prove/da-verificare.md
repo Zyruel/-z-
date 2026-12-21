@@ -11,6 +11,29 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il confronto in una finestra sua: le correzioni del 162 (z-f-dev, dicembre 2026)
+
+Provato con i messaggi alla finestra (`prove\confronto-messaggi-prova.py`: `locale`, `primo-clic`, `vedi`, `chiude-rinomina`,
+`zip-rifiutato`; `confronto-ordine-prova.py`, `confronto-filtro-prova.py`, `correzioni-messaggi-prova.py esc-ricarica`): la
+copia ←, il primo clic, la chiusura della finestra con una cartella di partenza rinominata da fuori (a o b), il rifiuto di `x.zip`.
+Restano le prove che i messaggi non fanno (tasti e mouse veri, la finestra davanti):
+- le prove a tasti veri riscritte per entrare da «Confronta con…» (Alt+C) non sono state eseguite, solo la sintassi controllata:
+  `confronto-prova.py` (la partenza `due_riquadri`, con F6 e la guardia di coordinate), `confronto-azioni-prova.py`,
+  `riquadri-prova.py` e le parti di `finestre-prova.py` che usano `Prova.davanti` (ora senza tasti se davanti non c'è una finestra
+  della prova). Poi rimisurare le coordinate fisse (voce di `da-sistemare.md`);
+- il cursore ↔ sul bordo di una colonna di un riquadro non attivo, e il clic che attiva e prende il bordo subito;
+- l'interruttore «Per contenuto» dopo Esc da un menu aperto da tastiera, con il mouse fermo sopra: non resta acceso;
+- l'avviso a comparsa del motore dopo la chiusura per una cartella di partenza rinominata (le foto della finestra non lo vedono:
+  `chiude-rinomina` prova solo che la finestra se ne va);
+- Invio senza una voce in «Confronta con…»: l'avviso; e «Vai a» con una cartella chiamata `.zip` (la foto è
+  `messaggi-zip-rifiutato.png`);
+- le dimensioni delle cartelle e le destinazioni dei collegamenti dell'altro riquadro, e il loro conto che riparte quando una
+  cartella cambia nell'altro lato (costo non misurato a parte);
+- Copia → con due file grandi della stessa dimensione (o di rete) e la finestra chiusa durante la rilettura: la rilettura smette,
+  non si copia niente (`WinLive::gone` messo da `closeDeferred`: non provato, solo letto nel codice);
+- un confronto per contenuto con una cartella che cambia di continuo (un download in corso), per vedere che il conto delle
+  dimensioni non si ferma a ogni notifica.
+
 ## Lo schermo spento e le finestre nuove (prompt 149, z-f-dev, dicembre 2026)
 
 La notte di stabilità del 20/12 non l'ha provato: a corrente Windows ha schermo e stand-by su «mai» e lo script chiede

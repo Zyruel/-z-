@@ -463,6 +463,8 @@ struct FileJob {
     uint32_t destPane = 0;          // J_SYNC: il riquadro della cartella di destinazione
     int replaced = 0, binless = 0;  // J_SYNC: quelle sostituite, e tra queste le eliminate per sempre (senza Cestino)
     bool made = false;              // J_SYNC: la cartella di destinazione mancava e l'ha creata la copia
+    double syncMs[4] = {};          // J_SYNC, F12: il ricontrollo del disco, la copia accanto, il Cestino della vecchia, la rinomina
+    std::shared_ptr<WinLive> live;  // J_SYNC: la finestra che l'ha chiesto, per smettere quando si chiude (WinLive::gone)
     double ms = 0;
 };
 ZF_WORK(WM_APP_FILEOP, FileJob)
@@ -636,12 +638,17 @@ static void runSync(FileJob* j) {
     std::vector<uint64_t> verdictKeys;
     struct VerdictsDrop { std::vector<uint64_t>& k; ~VerdictsDrop() { cmpVerdictDrop(k); } } verdictsDrop{ verdictKeys };
     std::unique_ptr<CmpIo> io; // i 2 MB di lettura, presi alla prima coppia che li vuole e non a ogni voce
+    // La finestra si è chiusa: la rilettura del disco, che per file grandi o di rete dura, smette e non si copia più
+    // niente (nessuno aspetta l'esito). Prima della copia non c'è altro modo di annullare: la shell non è ancora partita
+    auto stop = [j] { return j->live && InterlockedCompareExchange(&j->live->gone, 0, 0) != 0; };
+    const double tStart = nowMs();
     std::vector<FoItem> copies;
     std::vector<char> over;      // per ogni copia: sostituisce una voce che c'è, senza averla messa nel Cestino
     struct Swap { size_t ci; std::wstring to, tmp; }; // una sostituzione: la sua copia, il percorso vero e quello temporaneo
     std::vector<Swap> swaps;
     auto fail = [&](const wchar_t* leaf, const wchar_t* why) { j->fails.push_back(std::wstring(leaf) + why); };
     for (const SyncItem& s : j->sync) {
+        if (stop()) return;
         const wchar_t* leaf = leafOf(s.src);
         std::wstring to = joinPath(j->dest, leaf);
         DWORD sa = GetFileAttributesW(longPath(s.src).c_str()), ta = GetFileAttributesW(longPath(to).c_str());
@@ -678,7 +685,9 @@ static void runSync(FileJob* j) {
                 if (v == CMF_READ) {
                     verdictKeys.push_back(cmpVerdictKey(s.src, ss, sm, to, ts, tm));
                     if (!io) io.reset(new CmpIo());
-                    if (cmpFilesEqual(*io, s.src, ss, sm, to, ts, tm, [] { return false; }) == CMR_SAME) v = CMF_SAME;
+                    const uint8_t r = cmpFilesEqual(*io, s.src, ss, sm, to, ts, tm, stop);
+                    if (r == CMR_STOP) return;
+                    if (r == CMR_SAME) v = CMF_SAME;
                 }
                 if (v == CMF_SAME) {
                     j->syncSame++;
@@ -697,6 +706,7 @@ static void runSync(FileJob* j) {
             over.push_back(1);
         }
     }
+    j->syncMs[0] = nowMs() - tStart; // le voci guardate (stat, e il contenuto riletto se serve)
     j->asked = (int)copies.size();
     if (copies.empty()) return;
     // La cartella di destinazione "manca": la crea la prima copia utile, non prima (niente cartella vuota se le
@@ -710,7 +720,9 @@ static void runSync(FileJob* j) {
     // Il nome temporaneo che la copia ha lasciato (a metà, o una copia riuscita da non tenere): è nostro, si toglie
     auto dropTemp = [&](const Swap& w) { if (pathExists(w.tmp)) DeleteFileW(longPath(w.tmp).c_str()); };
     bool aborted = false;
+    const double tCopy = nowMs();
     std::vector<FoOut> out = foRun(j->hwnd, FK_COPY, copies, j->hr, aborted);
+    j->syncMs[1] = nowMs() - tCopy;
     j->aborted = aborted;
     std::vector<size_t> ready; // le sostituzioni la cui nuova è copiata accanto: restano la vecchia nel Cestino e il nome
     int dropped = 0;           // quelle copiate ma lasciate perdere perché la shell è stata annullata
@@ -750,7 +762,10 @@ static void runSync(FileJob* j) {
     for (size_t k : ready) recycles.push_back(FoItem{ swaps[swapAt[k]].to, L"", L"" });
     HRESULT hr2 = E_FAIL;
     bool abort2 = false;
+    const double tBin = nowMs();
     std::vector<FoOut> rout = foRun(j->hwnd, FK_RECYCLE, recycles, hr2, abort2);
+    j->syncMs[2] = nowMs() - tBin;
+    double renameMs = 0;
     for (size_t r = 0; r < ready.size(); r++) {
         const Swap& w = swaps[swapAt[ready[r]]];
         const wchar_t* leaf = leafOf(w.to);
@@ -768,7 +783,10 @@ static void runSync(FileJob* j) {
             old.b = rout[r].path;
             j->op.items.push_back(std::move(old));
         }
-        if (!MoveFileExW(longPath(w.tmp).c_str(), longPath(w.to).c_str(), 0)) { // un nome comparso nel frattempo: niente sostituzione cieca
+        const double tMove = nowMs();
+        const BOOL moved = MoveFileExW(longPath(w.tmp).c_str(), longPath(w.to).c_str(), 0);
+        renameMs += nowMs() - tMove;
+        if (!moved) { // un nome comparso nel frattempo: niente sostituzione cieca
             fail(leaf, noBin ? L": la vecchia è stata eliminata, la nuova resta come " : L": la vecchia è nel Cestino, la nuova resta come ");
             j->fails.back() += leafOf(w.tmp);
             continue;
@@ -784,6 +802,7 @@ static void runSync(FileJob* j) {
         if (noBin) j->binless++;
         j->op.items.push_back(std::move(it));
     }
+    j->syncMs[3] = renameMs;
 }
 
 // Incolla: gli appunti si leggono qui, perché il proprietario (Explorer, un'altra app) può tardare
@@ -1034,6 +1053,7 @@ static std::wstring fileJobFailText(const FileJob* j) {
 // un altro (fileTransfer: quello del rilascio)
 static bool fileJobStart(std::unique_ptr<FileJob>& j) {
     j->hwnd = A.hwnd;
+    j->live = WIN_LIVE;
     if (!j->pane) j->pane = paneActiveId();
     int kind = j->kind;
     const std::wstring failText = fileJobFailText(j.get()); // prima di workStart: dopo, GetLastError deve restare quello
@@ -1341,6 +1361,9 @@ static bool closeDeferred() {
     if (!closeBusy()) return false;
     if (!A.closePending) winHidden(true); // per schede.txt la sessione finisce con l'ultima finestra che si vedeva
     A.closePending = true;
+    // Chiusa dall'utente: la rilettura dei file di una Copia → o ← in corso (runSync) smette, nessuno aspetta l'esito. Il
+    // DestroyWindow arriva solo a lavoro finito (closeIfIdle), troppo tardi per fermare la rilettura
+    if (WIN_LIVE) InterlockedExchange(&WIN_LIVE->gone, 1);
     ShowWindow(A.hwnd, SW_HIDE);
     fdRelease(); // nascosta: i dialoghi tornano alle altre finestre di [z]f
     return true;
@@ -1512,6 +1535,10 @@ static void onFileJob(FileJob* j) {
         A.fileOpMs = j->ms;
         if (j->kind == J_SYNC) {
             g_syncRunning--;
+            if (j->syncMs[1] > 0) { // F12 tiene l'ultima copia vera: una Copia → senza niente da copiare (tutto uguale) non la cancella
+                for (int k = 0; k < 4; k++) A.syncMs[k] = j->syncMs[k];
+                A.syncReplaced = j->replaced;
+            }
             syncNotice(j);
             // Il riquadro di fronte si riempie da sé con l'osservatore (in locale); dove non c'è (rete) o la
             // cartella mancava e l'ha creata la copia, si rilegge qui, e il confronto si rifà all'arrivo

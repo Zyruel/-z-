@@ -962,7 +962,7 @@ ZF_WORK(WM_APP_CMPDEEP, CmpDeepRes)
 static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // I/O e CPU di sfondo: il thread muore con questo modo
     const double t0 = nowMs();
-    CmpIo io;
+    CmpGroup grp; // i thread di lettura: quanto il lavoro, non un gruppo di file
     auto stop = [&r] { return workGone(r->latest.get(), r->gen); };
     CmpDeepRes tot; // i totali, copiati in ogni lotto
     std::unique_ptr<CmpDeepRes> out(new CmpDeepRes());
@@ -988,7 +988,7 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
         if (r->jobs[i].dir) {
             const CmpJob& j = r->jobs[i++];
             CmpTreeStats ts;
-            uint8_t t = cmpTree(io, r->pathOf(0, j.na), r->pathOf(1, j.nb), r->byContent, stop, ts);
+            uint8_t t = cmpTree(grp, r->pathOf(0, j.na), r->pathOf(1, j.nb), r->byContent, stop, ts);
             if (t == CMT_STOP) return;
             out->upd.emplace_back(j.row, t == CMT_SAME ? CMP_SAME : t == CMT_DIFF ? CMP_DIRDIFF : CMP_OVER);
             tot.entries += ts.entries;
@@ -1001,7 +1001,7 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
             while (i + n < r->jobs.size() && !r->jobs[i + n].dir && n < ui::CMP_DEEP_GROUP_N) n++;
             std::vector<uint8_t> res(n, CMR_STOP);
             std::vector<uint64_t> got(n, 0);
-            cmpParallel(n, io, stop, [&](size_t k, CmpIo& w) {
+            cmpParallel(grp, n, stop, [&](size_t k, CmpIo& w) {
                 if (stop()) return;
                 const CmpJob& j = r->jobs[i + k];
                 res[k] = cmpFilesEqual(w, r->pathOf(0, j.na), j.size, j.ma, r->pathOf(1, j.nb), j.size, j.mb, stop, &got[k]);
@@ -1164,10 +1164,8 @@ static void onCompare(CmpRes* raw) {
     cmpViewApply(); // la vista dei due, dal riquadro di App (con le righe che cmpDeepStart ha deciso subito)
 }
 
-// Le finestre del processo col confronto acceso: gli esiti ricordati (g_cmpV) sono di tutte, e si liberano quando
-// l'ultima lo spegne (cmpOff) o viene chiusa (cmpWinGone)
-static volatile LONG g_cmpOnWins = 0;
-
+// Il conto delle finestre col confronto acceso (g_cmpOnWins, comparefs.cpp): gli esiti ricordati (g_cmpV) si liberano
+// quando l'ultima lo spegne (cmpOff) o viene chiusa (cmpWinGone)
 static void cmpWinGone() {
     if (InterlockedDecrement(&g_cmpOnWins) <= 0) cmpVerdictsClear(); // gli esiti dei file ricordati non servono più a nessuna finestra
 }
@@ -1342,10 +1340,7 @@ static void cmpWinSetup(const std::wstring& right) {
         PaneOn on(k);
         navigate(right, 0, std::wstring());
     }
-    if (!pairMake(left, A.panes[(size_t)k].id)) { // una finestra del confronto senza confronto non ha senso: si chiude
-        PostMessageW(A.hwnd, WM_CLOSE, 0, 0);
-        return;
-    }
+    if (!pairMake(left, A.panes[(size_t)k].id)) return; // una finestra del confronto senza confronto non ha senso: pairMake l'ha chiusa dicendo perché (cmpWinClose)
     cmpOn();
 }
 
@@ -1498,9 +1493,21 @@ template <class Fn> static void cmpColEachRow(Fn&& fn) {
 // La colonna c'è e il confronto è acceso: l'intestazione e i glifi hanno senso (prima, solo il fondo)
 static bool cmpColLive() { return A.zoom == ZOOM_DETAILS && cmpHere(); }
 
+// Il disegno della colonna di mezzo: quanto costa a ogni frame (F12), perché i glifi sono uno per riga visibile e la
+// colonna non ha altra misura sua. Scrive nel registro se un solo frame supera la soglia dei messaggi
+struct CmpColTime {
+    double t0 = nowMs();
+    ~CmpColTime() {
+        A.pair.cmpColMs = nowMs() - t0;
+        if (A.pair.cmpColMs > A.pair.cmpColMax) A.pair.cmpColMax = A.pair.cmpColMs;
+        if (A.pair.cmpColMs > ui::LOG_MSG) hitchLog("confronto: colonna di mezzo lenta", (uint32_t)A.view.size(), A.pair.cmpColMs);
+    }
+};
+
 static void cmpColDraw(double dt) {
     const CmpColGeom g = cmpColGeom();
     if (!g.ok) return;
+    CmpColTime colTime;
     const float x = g.x, w = g.w;
     // Il fondo, a fasce come quelle dei due riquadri: la fila delle schede (la barra del titolo), la riga del percorso,
     // l'intestazione, la lista e le barre in fondo

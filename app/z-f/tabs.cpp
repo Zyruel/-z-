@@ -142,7 +142,6 @@ static void tabActivate(int i) {
     clampScroll();
     updateTitle();
     A.dirty = true;
-    pairCheck(); // il collegamento riguarda la scheda attiva dei due riquadri
 }
 
 // Nuova scheda accanto a quella corrente
@@ -201,7 +200,6 @@ static void tabClose(int i) {
     A.tabOpenAfter = -1;
     titleLayout(); // una scheda in meno: le altre tornano larghe di più (a meno della tenuta)
     if (A.tabHoldW > 0) tabHoverAtCursor(); // il mouse è fermo sulla barra
-    pairCheck(); // la scheda del collegamento non c'è più (chiusa quella attiva: tabActivate l'ha già controllato)
     sessionTouch();
     A.dirty = true;
 }

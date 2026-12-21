@@ -1,16 +1,15 @@
-# [z]f — prova a schermo del confronto tra due cartelle collegate (prompt 145): stato di ogni voce,
+# [z]f — prova a schermo del confronto tra due cartelle (prompt 145): stato di ogni voce,
 # colonna Stato, tinta di riga. Senza lo strumento dello schermo: messaggi alla finestra (finestre-prova.py).
+# La finestra del confronto si apre come dall'utente: «Confronta con…» (Alt+C, «Vai a», il percorso di b, Invio); dal 162
+# non c'è più «Collega a…» (Alt+L) né un confronto che si accende e si spegne in una finestra normale.
 # Uso:  python -I prove\confronto-prova.py <prova> [--forza]
 #   stato     due cartelle finte (a e b, con uguale, dimensione e data diverse, solo da una parte, una
-#             sottocartella in tutte e due): finestra divisa, Alt+L, Alt+C. Foto di tutta la finestra
-#             (ZF_PNG-stato.png) con la colonna Stato e la tinta. Poi Alt+C spegne: la colonna e la tinta
-#             spariscono; riaccesa e a un cambiamento sul disco (un file nuovo in b) lo stato si rifà senza
-#             che si tocchi niente
-#   scioglie  il confronto se ne va col collegamento (Alt+L spegne tutti e due)
-#   Le altre (menu, allineate, schede, misura, misura-vista, vuote, gesti, gruppi, scorri): l'elenco PROVE in fondo,
-#   con in testa a ognuna che cosa prova e le coordinate che usa (`gesti` e `gruppi` fermano la prova se la
-#   finestra non è larga 2552 px a 96 DPI; le altre no, e alcune scrivono «a 175%»: non rimisurato:
-#   docs/z-f/da-sistemare.md)
+#             sottocartella in tutte e due): la finestra del confronto. Foto di tutta la finestra
+#             (ZF_PNG-stato.png) con la colonna Stato e la tinta; a un cambiamento sul disco (un file nuovo in b)
+#             lo stato si rifà senza che si tocchi niente
+#   Le altre: l'elenco PROVE in fondo, con in testa a ognuna che cosa prova. Quelle con coordinate fisse (COORDINATE) si
+#   fermano finché non sono rimisurate per la finestra del confronto (docs/z-f/da-sistemare.md); ZF_COORDINATE_RIMISURATE=1
+#   le fa partire (con la guardia di ferma_se_altre_coordinate: 2552 px a 96 DPI)
 # Regole di finestre-prova.py: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND, dati salvati e rimessi.
 # A fine prova le righe nuove del registro (build\z-f-log.txt).
 import os, runpy, shutil, sys, time
@@ -25,6 +24,10 @@ VK_RIGHT, VK_DOWN = 0x27, 0x28
 VK_END, VK_HOME = 0x23, 0x24
 TEMP = Z["TEMP"]
 PNG = os.environ.get("ZF_PNG", os.path.join(TEMP, "confronto"))
+NOME = ""   # la prova in corso (main): due_riquadri lo guarda
+# Le prove con coordinate fisse (x, y dello schermo di una finestra con la barra laterale, 2552 px a 96 DPI): nella finestra
+# del confronto, senza barra laterale e con la colonna di mezzo, le x non sono più quelle; si fermano finché non sono rimisurate
+COORDINATE = {"menu", "allineate", "misura-vista", "misura-filtro-stato", "seguente", "cursore", "gesti", "gruppi", "copia-differenze", "contenuto-grande"}
 
 
 def scrivi(path, byte, n, t):
@@ -60,25 +63,6 @@ def cartelle():
     return base
 
 
-def porta_davanti(p, w):
-    """Con il PC fermo da ore (main l'ha controllato) Windows non lascia attivare una finestra di un altro
-    processo, e davanti resta l'app di Claude: p.davanti si fermerebbe. Qui la finestra va davanti senza
-    mandare tasti a nessuno (SetForegroundWindow col thread di input dell'app che sta davanti)"""
-    u, ct = Z["u"], Z["ctypes"]
-    fg = u.GetForegroundWindow()
-    if fg == w: return
-    # Come _nostra_davanti, in un altro modo: prima si guarda che nessuno usi il PC (la finestra davanti non è nostra)
-    if Z["libero_s"]() < Z["LIBERO_S"]:
-        raise Ferma("davanti c'è un'altra finestra e il PC non è fermo da %d s: qualcuno lo usa" % Z["LIBERO_S"])
-    t_fg = u.GetWindowThreadProcessId(fg, None)
-    t_me = ct.windll.kernel32.GetCurrentThreadId()
-    u.AttachThreadInput(t_me, t_fg, True)
-    u.SetForegroundWindow(w)
-    u.BringWindowToTop(w)
-    u.AttachThreadInput(t_me, t_fg, False)
-    time.sleep(0.4)
-
-
 def ferma_se_altre_coordinate(w, nome):
     """Le prove `gesti` e `gruppi` hanno le coordinate di una finestra larga 2552 px (l'area di lavoro di 2560 px
     meno 8, come `Prova.posa`) a 96 DPI, con la scala dell'interfaccia di sempre: la riga i sta a 111 + 26 i
@@ -96,56 +80,51 @@ def ferma_se_altre_coordinate(w, nome):
 
 
 def due_riquadri(p, base):
-    """Una finestra con due riquadri affiancati, il sinistro in base\\a e il destro in base\\b, collegati.
-    Dà la finestra"""
+    """La finestra del confronto su base\\a (sinistra) e base\\b (destra): una finestra normale in base\\a, Alt+C
+    («Confronta con…»: «Vai a» per scegliere l'altra cartella), il percorso di b e Invio. La finestra nuova nasce
+    col confronto acceso (DESIGN §7, «Confrontare»), senza barra laterale, anteprima né schede. Dà la sua finestra,
+    messa a tutto schermo come la prima (Prova.posa). Le prove con coordinate fisse si fermano se non sono state
+    rimisurate per questa finestra (COORDINATE)"""
     Z["imposta_dati"]("anteprima=0")
     scala = os.environ.get("ZF_SCALA")   # per esempio 1: la prova a 100% (--scala di core/avvio.cpp)
-    w = p.avvia(os.path.join(base, "a"), principale=True, altri=(["--scala=" + scala] if scala else []))
-    p.posa(w, 0, 1)
-    porta_davanti(p, w)
-    p.davanti(w)
+    w0 = p.avvia(os.path.join(base, "a"), principale=True, altri=(["--scala=" + scala] if scala else []))
+    p.posa(w0, 0, 1)
+    p.davanti(w0)
     time.sleep(0.3)
-    p.tasto(VK_RIGHT, ALT, SHIFT)   # Dividi a destra: il riquadro nuovo, attivo, è in base\a
+    prima = set(p.finestre())
+    p.tasto(ord("C"), ALT)          # «Confronta con…»: «Vai a» con lo scopo del confronto
+    time.sleep(1.0)
+    p.scrivi(os.path.join(base, "b"))
     time.sleep(0.8)
-    p.tasto(VK_UP, ALT)             # su in base: il cursore è su "a"
-    time.sleep(0.8)
-    p.tasto(VK_DOWN)                # "b"
     p.tasto(VK_RETURN)
-    time.sleep(1.2)
-    p.tasto(ord("L"), ALT)          # collega: radici base\a e base\b
-    time.sleep(0.6)
+    for _ in range(40):
+        time.sleep(0.25)
+        nuove = [h for h in p.finestre() if h not in prima]
+        if nuove: break
+    else:
+        raise Ferma("la finestra del confronto non compare")
+    w = nuove[0]
+    p.posa(w, 0, 1)
+    p.davanti(w)
+    time.sleep(1.5)
+    p.tasto(0x75)                   # F6: il riquadro destro attivo, come le prove lo contano (la finestra nasce col sinistro)
+    time.sleep(0.5)
+    if NOME in COORDINATE:
+        if not os.environ.get("ZF_COORDINATE_RIMISURATE"):
+            raise Ferma("%s: le coordinate sono della finestra con la barra laterale e senza la colonna di mezzo; nella finestra "
+                        "del confronto vanno rimisurate (docs/z-f/da-sistemare.md), poi ZF_COORDINATE_RIMISURATE=1" % NOME)
+        ferma_se_altre_coordinate(w, NOME)
     return w
-
 
 def prova_stato(p, args):
     base = cartelle()
     w = due_riquadri(p, base)
-    p.png(w, PNG + "-stato-prima.png")
-    p.tasto(ord("C"), ALT)          # Confronta
-    time.sleep(1.5)
-    f1 = p.png(w, PNG + "-stato.png")
-    ok = esito("foto con il confronto acceso (da guardare: " + PNG + "-stato.png)", bool(f1))
-    p.tasto(ord("C"), ALT)          # spento
-    time.sleep(0.8)
-    p.png(w, PNG + "-stato-spento.png")
-    p.tasto(ord("C"), ALT)          # di nuovo acceso
-    time.sleep(1.2)
+    p.png(w, PNG + "-stato.png")
+    ok = esito("foto con il confronto acceso (da guardare: " + PNG + "-stato.png)", True)
     scrivi(os.path.join(base, "b", "arrivato-ora.txt"), b"x", 5, time.time())
     time.sleep(3)                   # l'osservatore rilegge b: lo stato si rifà
     p.png(w, PNG + "-stato-dopo.png")
     return ok
-
-
-def prova_scioglie(p, args):
-    base = cartelle()
-    w = due_riquadri(p, base)
-    p.tasto(ord("C"), ALT)
-    time.sleep(1.2)
-    p.tasto(ord("L"), ALT)          # scollega: il confronto se ne va con il collegamento
-    time.sleep(1)
-    p.png(w, PNG + "-scioglie.png")
-    return esito("foto dopo lo scollegamento (da guardare: " + PNG + "-scioglie.png)", True)
-
 
 def clic_destro(p, x, y):
     """Un clic destro vero in (x, y) dello schermo (p.clic è solo sinistro)"""
@@ -167,7 +146,6 @@ def prova_menu(p, args):
     (foto di 2552 px): se la finestra è altrove si cambiano qui"""
     base = cartelle()
     w = due_riquadri(p, base)
-    p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
@@ -214,10 +192,6 @@ def prova_allineate(p, args):
     w = due_riquadri(p, base)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
-    p.tasto(ord("3"), Z["CTRL"], SHIFT)         # Elenco: prima del confronto vale
-    time.sleep(0.6)
-    p.png(w, PNG + "-allineate-elenco.png")
-    p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     p.png(w, PNG + "-allineate-acceso.png")      # tutti e due in Dettagli
     p.tasto(ord("3"), Z["CTRL"], SHIFT)         # con il confronto: solo l'avviso
@@ -235,29 +209,6 @@ def prova_allineate(p, args):
     p.png(w, PNG + "-allineate-filtro.png")
     p.tasto(0x1B)                                # Esc svuota il filtro
     time.sleep(0.6)
-    p.tasto(ord("C"), ALT)                       # spento: la vista di prima (Elenco) torna
-    time.sleep(1.0)
-    p.png(w, PNG + "-allineate-spento.png")
-    return True
-
-
-def prova_schede(p, args):
-    """Il confronto acceso e un cambio di scheda nel riquadro attivo: il collegamento si rompe e la scheda lasciata
-    non deve restare in Dettagli con la mappa dei posti. Il riquadro destro sta in Elenco prima; Alt+C, Ctrl+T
-    (scheda nuova, attiva), Ctrl+1 (la prima): torna in Elenco, senza righe vuote. Foto da guardare"""
-    base = cartelle()
-    w = due_riquadri(p, base)
-    p.tasto(ord("3"), Z["CTRL"], SHIFT)         # Elenco, nel riquadro destro (attivo)
-    time.sleep(0.6)
-    p.tasto(ord("C"), ALT)
-    time.sleep(1.5)
-    p.png(w, PNG + "-schede-acceso.png")
-    p.tasto(ord("T"), Z["CTRL"])                # scheda nuova: il collegamento si rompe, il confronto si spegne
-    time.sleep(1.2)
-    p.png(w, PNG + "-schede-nuova.png")
-    p.tasto(ord("1"), Z["CTRL"])                # la prima scheda del riquadro
-    time.sleep(1.2)
-    p.png(w, PNG + "-schede-prima.png")
     return True
 
 
@@ -270,16 +221,10 @@ def prova_misura(p, args):
         raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
     w = due_riquadri(p, base)
     time.sleep(4)                   # le due letture di 100.000 voci
-    p.tasto(ord("C"), ALT)
     time.sleep(2.5)
     p.tasto(0x7B)                   # F12
     time.sleep(1.0)
     p.png(w, PNG + "-misura.png")
-    p.tasto(ord("C"), ALT)          # spento e riacceso: una seconda misura
-    time.sleep(1.0)
-    p.tasto(ord("C"), ALT)
-    time.sleep(2.5)
-    p.png(w, PNG + "-misura2.png")
     return True
 
 
@@ -295,7 +240,6 @@ def prova_misura_vista(p, args):
     time.sleep(4)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
-    p.tasto(ord("C"), ALT)
     time.sleep(3)
     p.tasto(0x7B)                                # F12
     time.sleep(1.0)
@@ -327,7 +271,6 @@ def prova_misura_filtro_stato(p, args):
     time.sleep(4)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
-    p.tasto(ord("C"), ALT)
     time.sleep(3)
     p.tasto(0x7B)                                # F12
     time.sleep(1.0)
@@ -349,7 +292,6 @@ def prova_misura_scorri(p, args):
         raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
     w = due_riquadri(p, base)
     time.sleep(4)
-    p.tasto(ord("C"), ALT)
     time.sleep(3)
     p.tasto(0x7B)                                # F12
     time.sleep(1.0)
@@ -407,7 +349,6 @@ def prova_vuote(p, args):
     guardare: i due riquadri stanno sempre alla stessa riga (a 175%, come le altre prove di questo file)"""
     base = cartelle_lunghe()
     w = due_riquadri(p, base)
-    p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     p.png(w, PNG + "-vuote-0.png")
     rotella_in(p, w, 0.75, 0.5, -5)              # destro, attivo: giù di 5 scatti
@@ -443,7 +384,6 @@ def prova_seguente(p, args):
     finestra a tutto schermo a 175% (foto di 2552 px); le foto sono da guardare (PNG-seguente-*.png)"""
     base = cartelle()
     w = due_riquadri(p, base)
-    p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
@@ -477,7 +417,6 @@ def prova_cursore(p, args):
     estende da data.txt (foto 4: 3 selezionati, non 2). Coordinate come in prova_seguente (175%, tutto schermo)"""
     base = cartelle()
     w = due_riquadri(p, base)
-    p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
@@ -541,7 +480,6 @@ def prova_rilettura(p, args):
     if grande and not os.path.isdir(os.path.join(base, "b")):
         raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
     w = due_riquadri(p, base)
-    p.tasto(ord("C"), ALT)
     time.sleep(6.0 if grande else 2.0)
     r = Z["W"].RECT(); Z["u"].GetClientRect(w, Z["ctypes"].byref(r))
     W, H = r.right, r.bottom
@@ -581,8 +519,6 @@ def prova_gesti(p, args):
     stanno dall'altra parte, e in coda). Le foto sono da guardare (PNG-gesti-*.png)"""
     base = cartelle_lunghe()
     w = due_riquadri(p, base)
-    ferma_se_altre_coordinate(w, "gesti")
-    p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
@@ -664,8 +600,6 @@ def prova_gruppi(p, args):
     quelle di prova_menu (finestra larga 2552 px a 96 DPI: ferma_se_altre_coordinate); le foto sono da guardare"""
     base = cartelle_lunghe()
     w = due_riquadri(p, base)
-    ferma_se_altre_coordinate(w, "gruppi")
-    p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
@@ -730,7 +664,6 @@ def prova_contenuto(p, args, per_contenuto=True, rete=False):
     # rete: le stesse cartelle da \\localhost\C$ (SMB sul PC): per [z]f sono di rete (slowPath), come una condivisione vera
     w = due_riquadri(p, ("\\\\localhost\\" + base[0] + "$" + base[2:]) if rete else base)
     tag = ("-rete" if rete else "") + ("-contenuto" if per_contenuto else "-differenze")
-    p.tasto(ord("C"), ALT)
     time.sleep(0.15)
     p.png(w, PNG + tag + "-subito.png")
     time.sleep(3)
@@ -786,7 +719,6 @@ def prova_contenuto_grande(p, args):
                 scrivi(os.path.join(base, lato, "d%02d" % (i % 20), "f%d.dat" % i), byte, 4096, t)
     Z["imposta_dati"]("confronto_contenuto=1")
     w = due_riquadri(p, base)
-    p.tasto(ord("C"), ALT)
     if ordina:
         time.sleep(0.4)
         r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
@@ -802,34 +734,6 @@ def prova_contenuto_grande(p, args):
     return esito("foto con 10.000 file (da guardare: " + PNG + "-grande.png)", True)
 
 
-def prova_menu_contenuto(p, args):
-    """Il clic sulla voce «Confronta per contenuto» del menu delle schede (tasto destro sulla scheda del riquadro destro,
-    coordinate di una finestra a tutto schermo a 175%): prima senza confronto (la spunta compare e l'avviso dice che
-    deciderà dal contenuto), poi col confronto acceso (la voce si rifà da capo: copia-data.bin diventa «uguale»).
-    Le foto sono da guardare"""
-    base = cartelle_contenuto()
-    Z["imposta_dati"]("confronto_contenuto=0")
-    w = due_riquadri(p, base)
-    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
-    sx, sy = r.left, r.top
-    scheda = (1510, 20)             # la scheda «b» del riquadro destro
-    voce = args[0:2] if len(args) >= 2 else None
-    clic_destro(p, sx + scheda[0], sy + scheda[1])
-    p.png(w, PNG + "-menucont-aperto.png")
-    if voce:
-        p.clic(sx + int(voce[0]), sy + int(voce[1]))
-        time.sleep(0.8)
-        p.png(w, PNG + "-menucont-spento.png")
-        p.tasto(ord("C"), ALT)
-        time.sleep(2.5)
-        p.png(w, PNG + "-menucont-acceso-differenze.png")
-        clic_destro(p, sx + scheda[0], sy + scheda[1])
-        p.clic(sx + int(voce[0]), sy + int(voce[1]))   # spunta tolta: «per contenuto» spento, il confronto si rifà
-        time.sleep(2.5)
-        p.png(w, PNG + "-menucont-tolto.png")
-    return esito("foto del menu (da guardare: " + PNG + "-menucont-*.png)", True)
-
-
 def prova_copia_differenze(p, args):
     """Copia → (Ctrl+Alt+→) con il confronto per contenuto acceso: una cartella «con differenze» (sotto-manca) o una riga
     ancora «in calcolo» non parte, e l'avviso lo dice (prompt 148). Prima si preme subito (con il thread che legge), poi,
@@ -840,7 +744,6 @@ def prova_copia_differenze(p, args):
     w = due_riquadri(p, base)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
     sx, sy = r.left, r.top
-    p.tasto(ord("C"), ALT)
     time.sleep(2.5)
     p.clic(sx + 330, sy + 163)              # sotto-manca nel riquadro sinistro (con differenze)
     time.sleep(0.4)
@@ -855,37 +758,6 @@ def prova_copia_differenze(p, args):
     return esito("foto (da guardare: " + PNG + "-copia-cartella.png: avviso sulle cartelle che non si uniscono; -copia-mista.png: «1 elemento copiato…; 1 saltata»)", True)
 
 
-def prova_interrompi(p, args):
-    """Il lavoro lungo smette quando la generazione cambia (prompt 148): con 100.000 file della stessa dimensione per lato
-    (c100k, per contenuto) il thread di lettura e i suoi 7 compagni vivono per ~20 s; dopo 2 s si cambia generazione
-    (args[0]: «spegni» = Alt+C, «su» = Alt+Su, i due riquadri collegati vanno nella cartella sopra) e si contano i thread
-    del processo: devono tornare al numero di prima. Esito dai numeri"""
-    base = os.path.join(TEMP, "c100k")
-    if not os.path.isdir(os.path.join(base, "a")): return esito("mancano le cartelle " + base, False)
-    modo = args[0] if args else "spegni"
-    Z["imposta_dati"]("confronto_contenuto=1")
-    w = due_riquadri(p, base)
-    pid = Z["processi"]("z-f-dev.exe")[0]
-    import subprocess
-    def thread():
-        o = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-Process -Id %d).Threads.Count" % pid], capture_output=True, text=True)
-        return int(o.stdout.strip())
-    prima = thread()
-    p.tasto(ord("C"), ALT)
-    time.sleep(2.0)
-    durante = thread()
-    if modo == "su": p.tasto(VK_UP, ALT)
-    else: p.tasto(ord("C"), ALT)
-    time.sleep(1.5)
-    dopo = thread()
-    print("thread: prima %d · durante la lettura %d · dopo %s %d" % (prima, durante, modo, dopo))
-    p.tasto(0x7B)
-    time.sleep(0.8)
-    p.png(w, PNG + "-interrompi-f12.png")
-    p.tasto(0x7B)
-    return esito("thread dopo l'interruzione tornati a %d (prima %d, durante %d)" % (dopo, prima, durante), dopo <= prima + 1 and durante > prima + 4)
-
-
 def prova_contenuto_100k(p, args):
     """100.000 file della stessa dimensione per lato (c100k\\a e \\b, date diverse: per contenuto sono tutti «in
     calcolo»), senza sottocartelle: quanto costa sul thread UI preparare i lavori (F12, riga «visita»: preparazione) e
@@ -895,7 +767,6 @@ def prova_contenuto_100k(p, args):
     if not os.path.isdir(os.path.join(base, "a")): return esito("mancano le cartelle " + base, False)
     Z["imposta_dati"]("confronto_contenuto=1")
     w = due_riquadri(p, base)
-    p.tasto(ord("C"), ALT)
     time.sleep(0.5)
     p.png(w, PNG + "-100k-subito.png")
     for i in range(6):               # l'interfaccia risponde mentre il thread legge: la rotellina scorre la lista
@@ -908,7 +779,7 @@ def prova_contenuto_100k(p, args):
     return esito("foto 100.000 file (da guardare: " + PNG + "-100k-f12.png)", True)
 
 
-PROVE = {"misura-filtro-stato": prova_misura_filtro_stato, "rilettura": prova_rilettura, "cursore": prova_cursore, "seguente": prova_seguente, "copia-differenze": prova_copia_differenze, "interrompi": prova_interrompi, "menu-contenuto": prova_menu_contenuto, "contenuto-100k": prova_contenuto_100k, "rete-contenuto": prova_rete_contenuto, "rete-differenze": prova_rete_differenze, "contenuto-grande": prova_contenuto_grande, "contenuto": prova_contenuto, "differenze": prova_differenze, "scorri": prova_misura_scorri, "vuote": prova_vuote, "gesti": prova_gesti, "gruppi": prova_gruppi, "stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
+PROVE = {"misura-filtro-stato": prova_misura_filtro_stato, "rilettura": prova_rilettura, "cursore": prova_cursore, "seguente": prova_seguente, "copia-differenze": prova_copia_differenze, "contenuto-100k": prova_contenuto_100k, "rete-contenuto": prova_rete_contenuto, "rete-differenze": prova_rete_differenze, "contenuto-grande": prova_contenuto_grande, "contenuto": prova_contenuto, "differenze": prova_differenze, "scorri": prova_misura_scorri, "vuote": prova_vuote, "gesti": prova_gesti, "gruppi": prova_gruppi, "stato": prova_stato, "menu": prova_menu, "allineate": prova_allineate, "misura": prova_misura,
          "misura-vista": prova_misura_vista}
 
 
@@ -936,6 +807,8 @@ def main():
         with open(os.path.join(Z["DATI"], n), "w", encoding="utf-8", newline="") as t:
             t.write("")
     os.makedirs(os.path.dirname(PNG + "-x"), exist_ok=True)
+    global NOME
+    NOME = args[0]
     ok = False
     try:
         ok = PROVE[args[0]](p, args[1:])

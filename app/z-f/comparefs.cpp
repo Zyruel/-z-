@@ -15,6 +15,11 @@
 
 // --- la memoria degli esiti -------------------------------------------------------------------------------
 
+// Le finestre del processo col confronto acceso (cmpOn, cmpOff, cmpWinGone: compare.cpp). Gli esiti ricordati sono di
+// tutte, e si liberano quando l'ultima lo spegne o viene chiusa; con nessuna finestra non si scrive più niente
+// (cmpVerdictPut): un thread di lavoro che finisce dopo la chiusura non rimette gli esiti che cmpVerdictsClear ha tolto
+static volatile LONG g_cmpOnWins = 0;
+
 // Una per processo, di tutte le finestre e di tutti i thread: il lock è uno SRWLOCK (nessun init, nessuna chiusura)
 using CmpVerdictMap = std::unordered_map<uint64_t, uint8_t>; // chiave: hash a 64 bit dei due percorsi, delle dimensioni e delle date
 static struct CmpVerdicts {
@@ -55,8 +60,10 @@ static bool cmpVerdictGet(uint64_t key, uint8_t& v) {
 // resto del confronto non si rilegge
 static void cmpVerdictDrop(const std::vector<uint64_t>& keys) {
     if (keys.empty()) return;
+    std::vector<CmpVerdictMap::node_type> nodes; // i nodi si liberano dopo il lock: chi lo aspetta (il lavoro lungo, cmpVerdictsClear dal thread UI) non aspetta anche le liberazioni
+    nodes.reserve(keys.size());
     AcquireSRWLockExclusive(&g_cmpV.lock);
-    for (uint64_t k : keys) g_cmpV.m.erase(k);
+    for (uint64_t k : keys) nodes.push_back(g_cmpV.m.extract(k)); // un nodo vuoto se la chiave non c'è
     ReleaseSRWLockExclusive(&g_cmpV.lock);
 }
 // Il confronto si è spento in tutte le finestre (cmpOff): gli esiti ricordati sono memoria tenuta per niente (un
@@ -75,6 +82,7 @@ static void cmpVerdictsClear() {
 static void cmpVerdictPut(uint64_t key, uint8_t v) {
     std::unique_ptr<CmpVerdictMap> full; // i nodi si liberano dopo il lock: chi aspetta il lock (cmpVerdictsClear dal thread UI) non aspetta anche loro
     AcquireSRWLockExclusive(&g_cmpV.lock);
+    if (g_cmpOnWins <= 0) { ReleaseSRWLockExclusive(&g_cmpV.lock); return; } // l'ultima finestra si è chiusa mentre si leggeva: nessuno li userebbe
     if (g_cmpV.m.size() >= ui::CMP_VERDICT_MAX) { // tanto vale ricominciare: una coppia riletta costa meno di una pulizia a pezzi
         full.reset(new CmpVerdictMap());
         g_cmpV.m.swap(*full);
@@ -98,45 +106,91 @@ static size_t g_cmpThreads = ui::CMP_READ_THREADS;
 static constexpr size_t g_cmpThreads = ui::CMP_READ_THREADS;
 #endif
 
-// Il lavoro su n elementi diviso tra più thread: fn(i, io) per ogni i, ognuno col suo CmpIo; quello che chiama
-// lavora anche lui e aspetta gli altri. Per i file di una condivisione di rete un file alla volta costa un giro
-// di andata e ritorno per ogni apertura e lettura (10.000 file da 4 KB: 48 s di seguito, prove\
-// confronto-contenuto-misura.cpp); più richieste insieme le coprono. Solo per il lavoro di sfondo: i thread
-// nuovi passano in modo di sfondo, come quello che li ha chiesti (cmpDeepRun)
-template <class Fn> struct CmpPool { Fn* fn; size_t n; volatile LONG64 next; };
-template <class Fn> static DWORD WINAPI cmpPoolProc(void* p) {
-    CmpPool<Fn>* c = (CmpPool<Fn>*)p;
+// Il gruppo di thread di lettura di un lavoro lungo (cmpDeepRun: una volta per lavoro, non per gruppo di file): nasce alla
+// prima cmpParallel e vive fino alla fine del lavoro, con i suoi CmpIo (i 2 MB di lettura di ogni thread, presi una volta).
+// Chi chiama non legge: dà il lavoro, aspetta e, se stop() lo dice, annulla le letture appese (CancelSynchronousIo: una
+// condivisione che cade). Se la lettura fosse anche sua, quella non si annullerebbe e il lavoro durerebbe quanto il
+// timeout della rete. Per i file di una condivisione di rete un file alla volta costa un giro di andata e ritorno per
+// ogni apertura e lettura (10.000 file da 4 KB: 48 s di seguito, prove\confronto-contenuto-misura.cpp); più richieste
+// insieme le coprono. Solo per il lavoro di sfondo: i thread passano in modo di sfondo, come quello che li ha chiesti
+struct CmpGroup {
+    SRWLOCK lock = SRWLOCK_INIT;
+    CONDITION_VARIABLE wake = CONDITION_VARIABLE_INIT, idle = CONDITION_VARIABLE_INIT; // ai thread: c'è un giro; a chi chiama: finito
+    HANDLE th[ui::CMP_READ_THREADS_MAX] = {};
+    size_t nth = 0, want = 0, busy = 0, n = 0; // thread partiti, quanti se ne vogliono, quelli che lavorano ancora, elementi del giro
+    void (*run)(void*, size_t, CmpIo&) = nullptr;
+    void* ctx = nullptr;
+    volatile LONG64 next = 0;
+    uint64_t round = 0;
+    bool quit = false, started = false;
+    explicit CmpGroup(size_t threads = g_cmpThreads) : want(std::min<size_t>(threads, ui::CMP_READ_THREADS_MAX)) {}
+    CmpGroup(const CmpGroup&) = delete;
+    CmpGroup& operator=(const CmpGroup&) = delete;
+    ~CmpGroup() {
+        if (!nth) return;
+        AcquireSRWLockExclusive(&lock);
+        quit = true;
+        ReleaseSRWLockExclusive(&lock);
+        WakeAllConditionVariable(&wake);
+        WaitForMultipleObjects((DWORD)nth, th, TRUE, INFINITE); // sono ferme: ogni giro si aspetta fino all'ultimo thread
+        for (size_t k = 0; k < nth; k++) CloseHandle(th[k]);
+    }
+};
+static DWORD WINAPI cmpGroupProc(void* p) {
+    CmpGroup* g = (CmpGroup*)p;
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
     CmpIo io;
+    uint64_t seen = 0;
     for (;;) {
-        size_t i = (size_t)InterlockedIncrement64(&c->next) - 1;
-        if (i >= c->n) break;
-        (*c->fn)(i, io);
+        AcquireSRWLockExclusive(&g->lock);
+        while (!g->quit && g->round == seen) SleepConditionVariableSRW(&g->wake, &g->lock, INFINITE, 0);
+        if (g->quit) { ReleaseSRWLockExclusive(&g->lock); return 0; }
+        seen = g->round;
+        void (*run)(void*, size_t, CmpIo&) = g->run;
+        void* ctx = g->ctx;
+        const size_t n = g->n;
+        ReleaseSRWLockExclusive(&g->lock);
+        for (;;) {
+            size_t i = (size_t)InterlockedIncrement64(&g->next) - 1;
+            if (i >= n) break;
+            run(ctx, i, io);
+        }
+        AcquireSRWLockExclusive(&g->lock);
+        if (--g->busy == 0) WakeConditionVariable(&g->idle);
+        ReleaseSRWLockExclusive(&g->lock);
     }
-    return 0;
 }
-template <class Stop, class Fn> static void cmpParallel(size_t n, CmpIo& mine, Stop&& stop, Fn&& fn) {
+// Il lavoro su n elementi diviso tra i thread del gruppo: fn(i, io) per ogni i, ognuno col suo CmpIo
+template <class Stop, class Fn> static void cmpParallel(CmpGroup& g, size_t n, Stop&& stop, Fn&& fn) {
     if (n == 0) return;
-    CmpPool<std::remove_reference_t<Fn>> c{ &fn, n, 0 };
-    HANDLE h[ui::CMP_READ_THREADS_MAX];
-    size_t started = 0, want = std::min<size_t>(std::min<size_t>(g_cmpThreads, n), ui::CMP_READ_THREADS_MAX);
-    for (size_t k = 1; k < want; k++) {
-        HANDLE t = CreateThread(nullptr, 0, cmpPoolProc<std::remove_reference_t<Fn>>, &c, 0, nullptr);
-        if (t) h[started++] = t; // non parte: lavorano gli altri e chi chiama
+    if (!g.started) {
+        g.started = true;
+        for (size_t k = 0; k < g.want; k++) {
+            HANDLE t = CreateThread(nullptr, 0, cmpGroupProc, &g, 0, nullptr);
+            if (t) g.th[g.nth++] = t;
+        }
     }
-    for (;;) {
-        size_t i = (size_t)InterlockedIncrement64(&c.next) - 1;
-        if (i >= n) break;
-        fn(i, mine);
+    if (!g.nth) { // nessun thread parte: legge chi chiama, senza poter annullare la lettura
+        CmpIo io;
+        for (size_t i = 0; i < n && !stop(); i++) fn(i, io);
+        return;
     }
-    if (started) {
-        // L'attesa guarda stop(): superata la generazione, una lettura rimasta appesa (una condivisione che cade) dei
-        // thread nostri si annulla (CancelSynchronousIo). La lettura di chi chiama, se è lei ad appendersi, no: dura
-        // quanto il timeout della rete, come prima
-        while (WaitForMultipleObjects((DWORD)started, h, TRUE, ui::CMP_WAIT_MS) == WAIT_TIMEOUT)
-            if (stop()) for (size_t k = 0; k < started; k++) CancelSynchronousIo(h[k]);
-        for (size_t k = 0; k < started; k++) CloseHandle(h[k]);
+    AcquireSRWLockExclusive(&g.lock);
+    g.run = [](void* c, size_t i, CmpIo& io) { (*(std::remove_reference_t<Fn>*)c)(i, io); };
+    g.ctx = (void*)&fn;
+    g.n = n;
+    g.next = 0;
+    g.busy = g.nth;
+    g.round++;
+    ReleaseSRWLockExclusive(&g.lock);
+    WakeAllConditionVariable(&g.wake);
+    AcquireSRWLockExclusive(&g.lock);
+    while (g.busy) {
+        // L'attesa guarda stop(): superata la generazione, una lettura rimasta appesa si annulla
+        if (!SleepConditionVariableSRW(&g.idle, &g.lock, ui::CMP_WAIT_MS, 0) && stop())
+            for (size_t k = 0; k < g.nth; k++) CancelSynchronousIo(g.th[k]);
     }
+    ReleaseSRWLockExclusive(&g.lock);
 }
 enum : uint8_t { CMR_DIFF = 0, CMR_SAME, CMR_FAIL, CMR_STOP }; // esito della lettura di due file: diversi, uguali, illeggibili, interrotta
 
@@ -236,7 +290,7 @@ struct CmpTreeStats { uint64_t entries = 0, bytes = 0; };
 // tutte e due le parti, e basta. Oltre uno dei tetti (ui::CMP_DIR_MAX_ENTRIES, ui::CMP_DIR_MAX_READ) o con una
 // cartella illeggibile: CMT_OVER, che non vuol dire uguale
 template <class Stop>
-static uint8_t cmpTree(CmpIo& io, const std::wstring& a, const std::wstring& b, bool byContent, Stop&& stop, CmpTreeStats& st) {
+static uint8_t cmpTree(CmpGroup& grp, const std::wstring& a, const std::wstring& b, bool byContent, Stop&& stop, CmpTreeStats& st) {
     struct Pair { std::wstring a, b; uint64_t size, ma, mb; };
     std::vector<Pair> reads;
     std::vector<std::wstring> todo{ std::wstring() }; // i percorsi relativi delle cartelle ancora da visitare
@@ -287,7 +341,7 @@ static uint8_t cmpTree(CmpIo& io, const std::wstring& a, const std::wstring& b, 
     std::vector<uint64_t> got(take, 0);
     volatile LONG found = 0; // una differenza trovata da un thread ferma gli altri
     auto halt = [&] { return found != 0 || stop(); };
-    cmpParallel(take, io, halt, [&](size_t i, CmpIo& w) {
+    cmpParallel(grp, take, halt, [&](size_t i, CmpIo& w) {
         if (halt()) return;
         const Pair& p = reads[i];
         res[i] = cmpFilesEqual(w, p.a, p.size, p.ma, p.b, p.size, p.mb, halt, &got[i]);

@@ -236,6 +236,9 @@ static void hoverFollowList() {
     int chBefore = CH.hover;
     chromeSetHover(chromeHit(c.x, c.y));
     moved |= CH.hover != chBefore; // il glifo del tooltip aperto è sparito dal posto
+    // L'interruttore «Per contenuto» del confronto: un menu aperto da tastiera e chiuso con Esc lascia il mouse
+    // fermo sull'interruttore, e WM_MOUSEMOVE non lo aggiorna (come per i glifi di sopra)
+    if (const bool sw = cmpSwitchAt(c.x, c.y); sw != A.cmpSwHover) { A.cmpSwHover = sw; A.dirty = true; }
     moved |= tabHoverAt(c.x, c.y);
     moved |= previewNodeHover(c.x, c.y);
     previewTableHover(c.x, c.y); // la barra non ha un tooltip
@@ -501,7 +504,14 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             // Un riquadro non attivo: la freccia (il clic lo rende attivo); non sul bordo della barra
             // laterale, che è della finestra e sporge nel riquadro
-            if (A.colDrag < 0 && paneOutside(c.x, c.y) && panelEdgeAt(c.x, c.y) != EDGE_SIDE) break;
+            if (A.colDrag < 0 && paneOutside(c.x, c.y) && panelEdgeAt(c.x, c.y) != EDGE_SIDE) {
+                // Il bordo tra due colonne nell'intestazione del riquadro non attivo si prende al primo clic: ↔
+                if (int k = paneAt(c.x, c.y); k >= 0) {
+                    PaneOn on(k);
+                    if (colBorderAt(c.x, c.y) >= 0) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
+                }
+                break;
+            }
             int pe = A.colDrag >= 0 ? A.colDrag : panelEdgeAt(c.x, c.y);
             if (pe >= 0 || colBorderAt(c.x, c.y) >= 0) {
                 SetCursor(LoadCursorW(nullptr, edgeVertical(pe) ? IDC_SIZENS : IDC_SIZEWE)); // ↕ per l'anteprima in basso
@@ -1016,9 +1026,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (!windowButtonAt(x, y) && panelEdgeAt(x, y) != EDGE_SIDE && paneClickActivate(x, y)) {
             tabBarRestart(y);
-            // La presa del bordo dell'anteprima del riquadro appena attivato vale subito, come prima (il gesto è
-            // dell'utente, non un clic su un contenuto): più sotto parte il trascinamento
-            if (panelEdgeAt(x, y) < 0) {
+            // La presa del bordo dell'anteprima, o di una colonna nell'intestazione, del riquadro appena attivato
+            // vale subito, come prima (il gesto è dell'utente, non un clic su un contenuto): più sotto parte il
+            // trascinamento (deciso il 21/12/2026)
+            if (panelEdgeAt(x, y) < 0 && colBorderAt(x, y) < 0) {
                 g_actClick = ac;
                 g_actClick.at = nowMs();
                 // La tastiera va a ciò che si è toccato, come un clic (lista o anteprima): è per riquadro. Per la
@@ -1384,6 +1395,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera workDrain
         cmpWindowClosed(); // il conto delle finestre col confronto acceso (gli esiti ricordati)
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
+        InterlockedExchange(&WIN_LIVE->gone, 1);        // runSync: la rilettura del disco smette, nessuno aspetta l'esito
         // Le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine. Non quelle della finestra
         // del confronto: si chiude e non torna (DESIGN §10; una riga «finestra=» senza schede aprirebbe una finestra qualunque)
         if (!A.cmpWin) restartKeep();

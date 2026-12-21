@@ -437,8 +437,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
 | `compare.cpp` | il confronto delle due cartelle: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), il secondo thread del contenuto e delle cartelle (`cmpDeepRun`, `onCmpDeep`), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpWithCommand` («Confronta con…»: `M_CMP_WITH`, `M_CMP_WITH_SEL`), `cmpContentCommand`, `onCompare`, `cmpOff`, e la finestra del confronto (`cmpWinSetup`, `cmpWinQuiet`, `cmpNewCommand`, `drawBarCmpSwitch`, `cmpSwitchAt`), la colonna di mezzo (`cmpColDraw`, `cmpColDown`, `cmpColTip`…); dopo `menu.cpp` |
-| `comparefs.cpp` | il disco del confronto, solo su thread (salvo `cmpVerdictsClear`, che scambia l'elenco sotto lock e libera su un thread): il contenuto di due file a blocchi (`cmpFilesEqual`), la visita di due cartelle (`cmpTree`), gli esiti ricordati (`g_cmpV`) e la lettura di più file insieme (`cmpParallel`); prima di `fileops.cpp` (lo usa `runSync`) |
-| `pair.cpp` | i due lati della finestra del confronto che navigano insieme (`PairState` in `A.pair`): il legame fatto alla nascita (`pairMake`), il seguito dell'altro lato (`pairNavigated`, da `onListing`), `pairCheck`, `pairBreak`, `cmpWinStays`; dopo `panes.cpp` |
+| `comparefs.cpp` | il disco del confronto, solo su thread (salvo `cmpVerdictsClear`, che scambia l'elenco sotto lock e libera su un thread): il contenuto di due file a blocchi (`cmpFilesEqual`), la visita di due cartelle (`cmpTree`), gli esiti ricordati (`g_cmpV`, col conto delle finestre `g_cmpOnWins`) e il gruppo di thread che legge più file insieme (`CmpGroup`, `cmpParallel`); prima di `fileops.cpp` (lo usa `runSync`) |
+| `pair.cpp` | i due lati della finestra del confronto che navigano insieme (`PairState` in `A.pair`): il legame fatto alla nascita (`pairMake`), il seguito dell'altro lato (`pairNavigated`, da `onListing`), `cmpWinClose` (la finestra che non può restare com'è si chiude con un avviso a comparsa del motore), `pairCheck` e `pairBreak` (rete di sicurezza), `cmpWinStays`; dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
 | `runcmd.cpp` | file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (`runAnalyze`, solo su un thread; provato da `prove\vai-a-esegue-prova.cpp`) |
@@ -1998,7 +1998,17 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
     `updateTitle` scrive solo `schede.txt` (il titolo è del riquadro attivo);
   - le code delle dimensioni (`dirSizeQueueCurrent`) e dei collegamenti (`linksQueueCurrent`) non
     girano: la coda è una per finestra e segue il riquadro attivo, come la finestra attiva se la
-    prende; `paneActivate` la rifà per il riquadro nuovo. Gli osservatori invece girano (sotto);
+    prende; `paneActivate` la rifà per il riquadro nuovo. Gli osservatori invece girano (sotto).
+    Nella finestra del confronto le due code leggono anche l'altro riquadro (le destinazioni
+    portano l'id del riquadro, `LinkJob::pane`; i percorsi dei totali stanno nella cache per
+    percorso, senza instradamento), e una lista che arriva dentro un `PaneOn` lo
+    ricorda in `g_paneQueuesLater`: all'uscita `~PaneOn` rifà le code, non se il riquadro
+    attivo si sta caricando (come `paneActivate`);
+  - le code dopo una notifica: solo se l'altro lato ha una cartella senza totale in cache
+    (`dirSizeQueueAfterOther`): rifare la coda ferma il conto in corso (`queueGen`) e lo ricomincia,
+    e un file che cambia in una cartella di build a destra non deve fermare ogni volta il conto di
+    una cartella grande a sinistra (costo di `dsCollect` non misurato a parte). I collegamenti
+    (`linksQueueCurrent(onlyNew)`) non si rifanno se non c'è niente da leggere e la coda è finita;
   - la navigazione invece gira: la lettura parte con la generazione del riquadro e torna a lui;
   - dentro un `PaneScope` non si entra (`App` è la lista dell'anteprima): chi consegna lo rimanda
     con `g_paneAfter`;
@@ -2334,18 +2344,32 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   collegamenti, si ferma al primo nome mancante o diverso e legge poi i file della stessa dimensione
   dal più piccolo; i tetti sono `CMP_DIR_MAX_ENTRIES` (voci delle due parti) e `CMP_DIR_MAX_READ`
   (byte letti per lato), e oltre, o con un file illeggibile, l'esito è `CMT_OVER`.
-- **Letture insieme e esiti ricordati:** `cmpParallel` legge `CMP_READ_THREADS` coppie insieme con
-  thread suoi (`CreateThread`, di sfondo, attesi prima di tornare): è un'eccezione alla regola di
-  `workStart` perché sono thread fork-join di un lavoro già su un thread, e non consegnano niente
-  alla finestra. Mentre aspetta, ogni `CMP_WAIT_MS` guarda `stop()` e, se la generazione è cambiata,
-  `CancelSynchronousIo` sui suoi thread (la lettura di chi chiama non si annulla).
+- **Letture insieme e esiti ricordati:** `CmpGroup` è il gruppo di `CMP_READ_THREADS` thread di
+  lettura di un lavoro lungo (`CreateThread`, di sfondo): lo crea `cmpDeepRun` (uno per lavoro, non
+  uno per gruppo di file) e i thread nascono alla prima `cmpParallel`, ognuno con i suoi due blocchi
+  `CmpIo` presi una volta, e finiscono con lui. È un'eccezione alla regola di `workStart` perché
+  sono thread fork-join di un lavoro già su un thread, e non consegnano niente alla finestra.
+- **`cmpParallel`:** `cmpParallel(grp, n, stop, fn)` dà un giro ai thread (`round`, una condition
+  variable) e aspetta la fine (`busy`); chi chiama non legge, quindi ogni lettura è dei thread: ogni
+  `CMP_WAIT_MS` guarda `stop()` e, se la generazione è cambiata, `CancelSynchronousIo` su tutti
+  (prima la lettura di chi chiama non si annullava). Se nessun thread parte legge chi chiama, come
+  ultima risorsa. I thread nascono tutti alla prima chiamata (`CMP_READ_THREADS`, 8), anche per un solo
+  elemento: 8 pile da 2 MB messe in pagina solo quando leggono, una volta per lavoro.
+- **Letture insieme, misura:** (21/12/2026, z-f-dev MSVC, `prove\confronto-contenuto-misura.cpp`,
+  10.000 file da 4 KB per lato in 20 cartelle): per contenuto 1 thread 609 ms, 2 thread 253 ms, 4
+  thread 158 ms, 8 thread 179 ms (55.811 file/s), 16 thread 251 ms; la stessa cartella dalla memoria
+  degli esiti 12 ms.
 - **Gli esiti ricordati:** `g_cmpV` (chiave: i due percorsi in minuscolo, in ordine, dimensioni e
   date; `CMP_VERDICT_MAX` voci, poi si svuota); `runSync` toglie a fine copia le coppie che ha
-  guardato per copiarle, perché la copia conserva la data.
+  guardato per copiarle, perché la copia conserva la data (`cmpVerdictDrop` estrae i nodi sotto il
+  lock e li libera dopo, come `cmpVerdictPut` e `cmpVerdictsClear`: chi aspetta il lock non aspetta
+  anche le liberazioni). Senza finestre col confronto (`g_cmpOnWins` è 0) `cmpVerdictPut` non
+  scrive: un thread di lavoro che finisce dopo la chiusura dell'ultima finestra non rimette gli
+  esiti che lo svuotamento ha tolto (`prove\confronto-esiti-prova.cpp`).
 - **Lo svuotamento degli esiti:** `cmpVerdictsClear` quando l'ultima finestra col confronto lo
-  spegne (`cmpOff`) o si chiude (`cmpWindowClosed`, conto `g_cmpOnWins`): il vuoto sotto il lock, la
-  liberazione dei nodi su un thread di sola liberazione se sono più di `CMP_VERDICT_TRASH_N` (non
-  consegna niente, come `cmpParallel`). `pairMake` spegne il confronto di un collegamento che
+  spegne (`cmpOff`) o si chiude (`cmpWindowClosed`, conto `g_cmpOnWins` in `comparefs.cpp`): il
+  vuoto sotto il lock, la liberazione dei nodi su un thread di sola liberazione se sono più di
+  `CMP_VERDICT_TRASH_N` (non consegna niente, come `CmpGroup`). `pairMake` spegne il confronto di un collegamento che
   sostituisce, o il conto resterebbe acceso. Misurato sul thread dell'interfaccia: svuotare 50.000
   esiti, 0,04 ms.
 - **La consegna:** `WM_APP_COMPARE` → `onCompare`: scarta se la generazione è vecchia, ritrova i
@@ -2498,6 +2522,14 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   - *Misurato:* il thread UI fa solo calcoli in memoria (`cmpCopyCommand`); durante le prove del
     19/12 (copia, annulla, ripeti, rete, riquadri sopra e sotto) il frame al 99% è stato 0,3–0,5 ms
     e il registro non ha nessun «messaggio lento» oltre a quello d'avvio.
+  - *Le fasi di `runSync`:* in F12 («Copia → ←: le fasi», `FileJob::syncMs`): il ricontrollo del
+    disco, la copia accanto, il Cestino della vecchia, la rinomina. La sostituzione di un file
+    (21/12/2026, z-f-dev, disco locale, `dimensione.txt` da 250 B sopra una vecchia): disco 0,3 ms ·
+    copia 96,0 ms · Cestino 41,3 ms · rinomina 0,4 ms, in tutto 138,8 ms sul thread di lavoro: la
+    copia e il Cestino sono della shell (la sua finestra di avanzamento), il resto è nostro.
+  - *Se la finestra si chiude prima della copia:* `WinLive::gone` (messo da `closeDeferred`, appena l'utente chiude, e da `WM_DESTROY`) ferma la
+    rilettura del disco (`cmpFilesEqual` con `CMR_STOP`) e `runSync` non copia niente; dopo `foRun`
+    il lavoro è della shell.
   - *Fine:* `onFileJob` dà `syncNotice` e, se l'arrivo non si aggiorna da sé (`missing`, niente
     osservatore, percorso lento), `requestRefresh()` del riquadro di arrivo.
   - **Le righe vuote.** I posti senza voce (`tableSlotItem` < 0) non hanno niente da disegnare:
@@ -2642,8 +2674,9 @@ nei punti che la finestra tiene fuori; niente in `core/`.
     titolo di Nome con `nameEnd` non oltre `nameX`, e in `tableMenuCols` il parametro `hidden`.
 - *Misurato* (21/12/2026, z-f-dev MSVC, 96 DPI): «finestra nuova: contenuto» 8,8 e 9,7 ms in due
   aperture della finestra del confronto, nessuna riga lenta nel registro. Con la colonna di mezzo
-  (13 voci, 175%, F12) la preparazione del frame è 0,11 ms, peggiore 1,27 ms: il disegno della
-  colonna sta dentro il frame e fa una passata sui posti visibili, senza una misura sua.
+  (13 voci, 175%, F12) la preparazione del frame è 0,11 ms, peggiore 1,27 ms. Il disegno della
+  colonna ha ora la sua misura (`CmpColTime` in `cmpColDraw`, F12 «colonna di mezzo», nel
+  registro oltre `LOG_MSG`): 13 voci, 96 DPI, 0,00 ms (peggiore 0,00 ms).
 
 ## Icone
 
