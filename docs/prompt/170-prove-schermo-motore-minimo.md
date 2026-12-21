@@ -1,5 +1,5 @@
 # 170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria
-Stato: pronto · Dopo: 169 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: dev, nella cartella principale
+Stato: pronto · Dopo: — (il 169 è chiuso, 21/12/2026: lo schermo è uno, un blocco per volta) · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: dev, nella cartella principale
 
 ## Obiettivo
 Le voci di `prove\da-verificare.md` che si fanno con `build\motore-minimo.exe` (avviso a comparsa, menu con la ricerca, icona, barra laterale con ⚙) e le due misure di memoria sono provate o restano con scritto cosa manca.

@@ -216,10 +216,12 @@ Provato il 18/12 da Claude con messaggi alla finestra e `--scala=2`: il contorno
 (motore, `tableCursorDraw`) è di 1 pixel, quello dell'interruttore spento di 2 (l'eccezione scritta in
 DESIGN comune §7). Il trascinamento di file passa da `SHDoDragDrop`, che i messaggi non raggiungono.
 
-- [ ] Con il mouse vero e `prove\dev.bat --scala=2` (o un monitor a 200%): trascinando dei file sopra una
-  riga, sopra lo spazio vuoto della lista, sopra una voce della barra laterale e sopra l'anteprima di una
-  cartella, il bordo della destinazione (`drawDrop`, `drag.cpp`) è di 1 pixel, come le altre linee; a 100% e
-  175% è come prima.
+- [ ] Con il mouse vero e `--scala=2`: trascinando dei file sopra l'anteprima di una cartella il bordo della
+  destinazione (`drawDrop`, `drag.cpp`) è di 1 pixel; a 100% e 175% è come prima. (Claude, 21/12, `SendInput`, due
+  finestre di z-f-dev a 1272 px, file trascinato dalla seconda e annullato con Esc sul bersaglio: sopra una riga
+  (cartella «sotto»), sopra lo spazio vuoto di una cartella vuota e sopra una voce della barra laterale il bordo è di
+  1 pixel (colonna di pixel `58,142,208` isolata tra fondo e riga); l'anteprima non è stata provata: a quella larghezza
+  non compare.)
 
 ## «Vai a»: Invio aspetta l'esito della verifica (prompt 111, z-f-dev, dicembre 2026)
 
@@ -229,20 +231,17 @@ apriva la cartella utente), Esc annulla l'attesa, un testo riscritto dopo Esc no
 risponde (`\\192.0.2.1\…`) mostra l'anello e dopo 1,5 s apre la voce (registro: 1513 ms).
 `prove\vai-a-esegue-prova.exe` 0 casi sbagliati. I messaggi non provano il mouse vero né Ctrl.
 
-- [ ] Con il mouse vero: Ctrl+Invio e il clic (anche centrale) su una riga mentre la verifica è in corso
-  aspettano e poi aprono la scheda nuova o lanciano; un clic su un'altra riga cambia la scelta e sposta
-  l'anello; il mouse che passa su altre righe durante l'attesa non sposta l'anello.
+- [ ] Con il mouse vero, la verifica in corso con due righe (serve un server lento vero, o un
+  suggerimento che arriva mentre aspetta: con `\\192.0.2.1\prova` la lista ha una riga sola): un clic su un'altra riga
+  cambia la scelta e sposta l'anello; il mouse che passa su altre righe durante l'attesa non sposta l'anello.
+  (Claude, 21/12, `SendInput`, `\\192.0.2.1\prova`: Ctrl+Invio, il clic sinistro e il clic centrale sulla riga
+  durante l'attesa aspettano con l'anello e poi aprono la scheda «prova» (Ctrl+Invio, centrale) o avvisano
+  «Percorso…» (sinistro, il server non c'è).)
 - [ ] Con una condivisione lenta vera (la rete di prova del prompt 138, se c'è): l'anello compare dopo
   150 ms, e Invio apre la voce a 1,5 s se il server non risponde; con la verifica finita in tempo lancia.
-- [ ] A occhio: la riga «Esegui:» non sfarfalla scrivendo `cmd /k dir` a tasti veloci (l'esito arriva in pochi
-  millisecondi, la cattura a messaggi non coglie il frame in mezzo). La riga tenuta dal testo di prima
-  (`gotoExecKeeps`) è controllata solo sul codice, per quattro casi (`cmd /k di` → `cmd /k dir`, `cmd`, `cm`,
-  `notepad` → `notepad2`).
-- [ ] Incollando `notepad C:\Windows\win.ini` e premendo subito Invio parte Blocco note: il caso del prompt,
-  non provato come scritto (la prova ha usato `cmd /c mkdir`, che lascia una cartella come segno, per non aprire
-  una finestra sul PC di Zyruel né toccare le sue schede di Blocco note).
 - [ ] Invio premuto su una voce che non è la prima mentre la verifica è in corso: resta quella voce anche se
-  poi arriva «Esegui» (provato solo con la prima voce e con la lista vuota).
+  poi arriva «Esegui» (provato solo con la prima voce e con la lista vuota; serve la lista con due righe, come
+  sopra).
 
 ## Il motore: correzioni prima della 1.0.0-beta.15 (motore-minimo, dicembre 2026)
 
@@ -311,17 +310,13 @@ stati (si apre il pannello delle opzioni), sui profili nella banda (si apre la t
 (mostra e nasconde, nello stesso punto), su uno spazio vuoto della banda (niente); build MSVC e zig
 senza avvisi. Il pallino su ⚙ è in `prove/solo-zyruel.md`.
 
-- [ ] Con il mouse vero: l'evidenziazione di ⚙ (in fondo alla barra e nella banda) e il tooltip
-  "Opzioni · Ctrl+," (i messaggi non lasciano l'hover); il tooltip dei profili nella banda dice il
-  nome; Ctrl+B con il mouse fermo su ⚙ lascia l'evidenziazione.
-- [ ] Un profilo in uso con la barra aperta: il nome sul pulsante dopo ▯, e chiusa la barra i profili
-  nella banda (solo l'icona con la sua ˅) con il nome nel tooltip.
-- [ ] Con il mouse vero, sul pulsante dei profili (la ˅ sull'angolo, `drawUiIconMenu`): durante la
-  dissolvenza del fondo sotto il mouse, entrando e uscendo, intorno alla ˅ non compare un rettangolo
-  di un altro colore (il ritaglio rifà fondo e hover; con la tendina aperta provato con i messaggi a
-  100% e 175%, 18/12); senza profilo il fondo sotto il mouse è largo come quello di ▯ (a tendina
-  aperta provato con i messaggi a 100%, 18/12), e allargando la barra laterale con un profilo in uso
-  il nome compare e sparisce senza che icona e ˅ saltino.
+- [ ] Con il mouse vero, sul pulsante dei profili (la ˅ sull'angolo, `drawUiIconMenu`): senza profilo il fondo
+  sotto il mouse è largo come quello di ▯ (a tendina aperta provato con i messaggi a 100%, 18/12), e allargando
+  la barra laterale con un profilo in uso il nome compare e sparisce senza che icona e ˅ saltino.
+  (Claude, 21/12, `SendInput` a 100%, `ProvaUno`: ⚙ evidenziato con il tooltip «Opzioni · Scorciatoia Ctrl+,», anche
+  con Ctrl+B a mouse fermo; il nome sul pulsante dopo ▯ e, a barra chiusa, solo l'icona con la ˅ e il tooltip
+  «Profili · In uso ProvaUno»; la dissolvenza del fondo entrando e uscendo, 6 fotogrammi a 25 ms per verso, a barra
+  aperta e chiusa: nessun rettangolo di un altro colore intorno alla ˅.)
 
 ## La memoria e la CPU a riposo (prompt 112, z-f-dev, dicembre 2026)
 
@@ -389,8 +384,10 @@ Non provate a schermo (sessione senza controllo dello schermo): compilato senza 
 In una cartella di prova con file finti, con due riquadri:
 
 - [ ] **Prove del confronto con coordinate rimisurate (prompt 168):** `python -I -X utf8 prove\confronto-prova.py <prova>` con
-      `ZF_COORDINATE_RIMISURATE=1`, a PC fermo da 20 s, per `gesti`, `gruppi`, `allineate`, `misura-vista`, `cursore` e
-      `copia-differenze` (usano clic e tasti veri: non si lanciano con Zyruel al PC). Guardare le foto
+      `ZF_COORDINATE_RIMISURATE=1`, a PC fermo da 20 s, per `gesti`, `cursore` e `copia-differenze` (`gruppi`, `allineate` e
+      `misura-vista` passate il 21/12, prompt 169; gli esiti delle altre tre sono in `docs/z-f/da-sistemare.md`: coordinate di
+      `gesti` da riscrivere, Maiusc+clic di `cursore` forse un difetto, avviso di `copia-differenze` da fotografare a 0 ms)
+      (usano clic e tasti veri: non si lanciano con Zyruel al PC). Guardare le foto
       (`confronto-<prova>-*.png`): i clic cadono sulle righe e sulle voci dei menu giuste. Poi togliere il nome da `DA_PROVARE`
       in `prove\confronto-prova.py`. `menu`, `misura-filtro-stato` e `seguente` aspettano di essere riscritte
       (`docs/z-f/da-sistemare.md`).

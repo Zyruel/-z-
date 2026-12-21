@@ -31,7 +31,7 @@ NOME = ""   # la prova in corso (main): due_riquadri lo guarda
 # sono veri (Prova): partono solo con ZF_COORDINATE_RIMISURATE=1, a PC fermo, finché una sessione non le ha lanciate
 # (prove\da-verificare.md). STATO_ASSENTE: usano la colonna Stato (titolo, imbuto), che il confronto non ha più (lo stato è
 # la colonna di mezzo): da riscrivere, non da rimisurare (docs/z-f/da-sistemare.md)
-DA_PROVARE = {"allineate", "misura-vista", "cursore", "gesti", "gruppi", "copia-differenze"}
+DA_PROVARE = {"cursore", "gesti", "copia-differenze"}   # gruppi, allineate, misura-vista: lanciate il 21/12/2026, foto giuste
 STATO_ASSENTE = {"menu", "misura-filtro-stato", "seguente"}
 COORDINATE = DA_PROVARE | STATO_ASSENTE
 AREA = (984, 672)

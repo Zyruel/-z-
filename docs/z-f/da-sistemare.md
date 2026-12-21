@@ -119,7 +119,16 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   `GetWindowRect`: la finestra ha 8 px di bordo a sinistra), misurate su foto di `finestra-prova.py` e controllate con i
   messaggi (menu «Raggruppa per…» → «Stato», `rotella_in`). `gesti`, `gruppi`, `allineate`, `misura-vista`, `cursore` e
   `copia-differenze` (`DA_PROVARE`) usano clic e tasti veri (`Prova`): partono con `ZF_COORDINATE_RIMISURATE=1`, a PC fermo,
-  e vanno lanciate una volta (voce in `prove\da-verificare.md`) prima di togliere il nome da `COORDINATE`. `menu`,
+  e vanno lanciate una volta prima di togliere il nome da `COORDINATE`. Lanciate il 21/12/2026 (prompt 169, foto guardate):
+  `gruppi`, `allineate` e `misura-vista` passano (tolte da `DA_PROVARE`); `gesti`, `cursore` e `copia-differenze` restano.
+  `gesti`: dopo Fine il clic su `riga(4)` cade su f103, una riga vera (le righe vuote del riquadro destro stanno a `riga(3)`,
+  y 189; la vista dopo Fine è allineata in basso, non con le vuote «in coda»): è la coordinata (e il commento dello script, che
+  si aspetta f119 in `riga(0)`), non il programma; da riscrivere con le righe prese dalla foto. `cursore`: nella foto 4 il
+  Maiusc+clic su «solo-cartella-a» (y 223, la riga è lì) in un riquadro non attivo attiva il riquadro ma lascia selezionato
+  solo `data.txt` (atteso 3 voci: data.txt, dimensione.txt, solo-cartella-a): **possibile difetto del programma**, da
+  riprovare con `Prova.clic(..., (SHIFT,))` isolato prima di correggere (`listmouse.cpp`, il clic su un riquadro non attivo).
+  `copia-differenze`: la foto `-copia-mista.png` non ha più l'avviso «1 elemento copiato…; 1 saltata» (dura 2,5 s e la foto
+  arriva dopo): la prova va rifatta con la foto a 0 ms, non è un esito. `menu`,
   `misura-filtro-stato` e `seguente` (`STATO_ASSENTE`) cliccano il titolo e l'imbuto della colonna Stato, che il confronto non
   ha più (lo stato è la colonna di mezzo): da riscrivere (il filtro per stato e l'ordine per stato non ci sono: prima
   decidere se servono), non da rimisurare; `contenuto-grande` ha perso l'argomento `ordina` per lo stesso motivo.

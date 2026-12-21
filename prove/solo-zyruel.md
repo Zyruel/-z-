@@ -108,6 +108,13 @@ cartella e quello di una scheda, solo cartelle in «Vai a», Alt+L che non fa ni
   banda, e il tooltip che lo dice: serve un aggiornamento vero (il motore lo disegna, già provato
   in `motore-minimo`; qui resta il collegamento con `updBadge`).
 
+## «Vai a»: Invio aspetta l'esito della verifica (prompt 111, z-f-dev, dicembre 2026)
+
+- [ ] (Zyruel) A occhio: la riga «Esegui:» non sfarfalla scrivendo `cmd /k dir` a tasti veloci. Claude, 21/12: 11
+  fotogrammi di `BitBlt` subito dopo ogni carattere (`c`, `cm`, `cmd`, `cmd `, … `cmd /k dir`): «Esegui:» c'è già
+  da `cmd` in poi, mai una lista vuota in mezzo; `c` e `cm` mostrano ancora la voce di una cartella
+  (`conta.bat`, `documenti`), che sparisce a `cmd`. Il giudizio sullo sfarfallio a occhio è tuo.
+
 ## La memoria e la CPU a riposo (prompt 112, z-f-dev, dicembre 2026)
 
 - [ ] (Zyruel) Il tuo [z]f di tutti i giorni con la build nuova, aperto qualche ora con [z]t: la
