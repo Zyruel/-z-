@@ -14,14 +14,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Le undici del 21/12/2026 le ha decise Zyruel (sotto, in «Da correggere»; chi, quando e il motivo in `locale/scelte-design.md`). Resta una:
-
-- [ ] **La copia delle liste a ogni rilettura del confronto: limitare la frequenza o no** (165, `cmpStart`, `cmpSnap`,
-  `compare.cpp`). Oggi si copiano `e`, `keys` e `lower` dei due lati a ogni arrivo di una lista (circa 2,5 ms con 100.000 voci
-  per lato, misurati; scritto come limite in ARCHITETTURA, «La rilettura»). **Proposta** (di Claude, non decisa): non
-  limitare, perché aspettare il calcolo in volo ritarderebbe il risultato nuovo di quanto manca al vecchio per risparmiare quei
-  2,5 ms. L'altra strada: non far partire un calcolo mentre ne è in volo uno (la generazione nuova lo fa già smettere) e rifarlo
-  al suo arrivo. Il peso su una cartella che cambia di continuo non è misurato: se Zyruel vuole deciderlo, prima si misura.
+Nessuna voce aperta (le undici del 21/12/2026 e quella della copia delle liste del confronto le ha decise Zyruel; chi, quando e il motivo in `locale/scelte-design.md`).
 
 ## Da correggere
 
