@@ -13,7 +13,7 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
-## 1.0.0-beta.16 (in corso)
+## 1.0.0-beta.16 (dicembre 2026)
 
 ### Novità
 
@@ -39,7 +39,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   un thread e si rifà a ogni rilettura di una delle due cartelle. Con 100.000 voci per lato il calcolo
   costa circa 2 ms sul thread, più circa 2,5 ms per copiare le due liste.
 - **Il confronto ha una vista sola, allineata, con un ordine solo per le due cartelle:** nella finestra del
-  confronto i due lati stanno in Dettagli (il selettore della vista in fondo non c'è; il cambio di vista e lo zoom dicono perché non fanno niente).
+  confronto i due lati stanno in Dettagli (il selettore della vista in fondo non c'è, e nemmeno la stella dei
+  preferiti nella riga del percorso; il cambio di vista e lo zoom dicono perché non fanno niente).
   Ordine, filtri e gruppi sono della coppia: cambiare il riquadro attivo non sposta nessuna riga, e la
   colonna cliccata (di qualunque lato) ordina tutti e due. Ogni riga ha un valore solo per colonna: per
   Data modifica e Data creazione conta la più recente dei due lati, per Dimensione la più grande, per
@@ -49,10 +50,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   i lati. Con 100.000 voci per lato ricostruire la vista costa da 1 a 12 ms, secondo la colonna.
 - **Il confronto: «Solo a sinistra» e «Solo a destra» al posto di «Solo qui»:** il filtro e i gruppi dello
   Stato sono della coppia, e «Solo qui» non diceva da che parte. Ora sono due valori, ognuno col suo
-  conteggio (con i due riquadri uno sull'altro: «Solo sopra» e «Solo sotto»); il filtro su uno mostra le
+  conteggio; il filtro su uno mostra le
   sole righe che ci sono da quella parte, su tutti e due i lati. Nel menu della lista «Copia → nell'altro
   riquadro» sta in una sezione sua, tra «Copia percorso» e «Rinomina», e non più in mezzo a Taglia e Copia.
-- **Le righe vuote «manca» e lo scorrimento comune:** dove una voce c'è da una parte sola, dall'altra
+- **Le righe vuote e lo scorrimento comune:** dove una voce c'è da una parte sola, dall'altra
   c'è una riga vuota (senza tinta). I due lati
   scorrono insieme, con la rotellina (anche sul riquadro non attivo), la barra di scorrimento, la
   tastiera e il trascinamento al bordo, e i titoli dei gruppi stanno alla stessa altezza. Il cursore
@@ -106,8 +107,7 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   insieme («Chiudi tutte le finestre» dalla barra delle applicazioni) non escono più tutte e due: una aspetta la fine
   dello scambio, come l'ultima, così il programma nuovo non resta a metà.
 - **Il confronto dopo una cancellazione di massa:** se in una cartella si tolgono molte voci di fila, quelle che restano
-  tengono il loro stato (e le righe restano allineate) invece di perderlo fino al nuovo risultato; «Solo a sinistra» e
-  «Solo a destra» seguono il posto dei riquadri anche quando cambiano posto, senza un fotogramma vuoto con un filtro acceso.
+  tengono il loro stato (e le righe restano allineate) invece di perderlo fino al nuovo risultato.
 - **Prove della memoria:** `prove\handle-tipi.py` trova i salti di handle tra due campioni e confronta due elenchi di nomi.
 - **La finestra del confronto, rifinita:** il bordo tra due colonne si afferra subito anche in un riquadro non
   attivo (il cursore ↔ compare); la colonna di mezzo si trascina per tutta la sua larghezza; l'interruttore «Per
