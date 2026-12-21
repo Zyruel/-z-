@@ -78,8 +78,8 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   (`python -I -X utf8 prove/stabilita.py --exe <copia di build\z-f-dev.exe> --giri 3000 --campione-giri 100 --episodio 0
   --senza-finale`, circa 7 ore) per vedere se dopo il giro 1000 la curva resta piatta; con 0,03 MB per giro una notte da
   8 ore (circa 3400 giri) cresce di 100 MB al massimo, contro oltre 1 GB di prima. Prompt 165 (21/12/2026): la prova da
-  3000 giri non è stata lanciata (circa 7 ore, il PC resta occupato): la lancia una sessione quando Zyruel dà il sì; senza,
-  il residuo resta com'è misurato qui sopra.
+  3000 giri non è stata lanciata (circa 7 ore, il PC resta occupato): Zyruel ha detto no (21/12/2026), non si lancia; la
+  voce resta aperta solo se la memoria torna a salire.
 - [ ] **Un lotto di esiti rifà la vista durante un gesto, se la vista dipende dallo Stato** (controllo del prompt 148,
   dubbio; `onCmpDeep`). Ora `onCmpDeep` rifà la vista solo con ordinamento, gruppo o filtro per Stato
   (`cmpViewUsesState`): negli altri casi solo `A.dirty`, e la prova `contenuto-grande ordina` lo mostra giusto.
@@ -139,17 +139,10 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   proprietaria (`j->owner`, `updAdminStart`) mentre il consenso è aperto, il consenso resta senza proprietaria e l'esito passa da
   `updOrphan` (non provato col consenso vero). Tenerla viva vorrebbe un'informazione del motore (`U.asker`).
 
-- [ ] **`netDown` (`app/z-f/listing.cpp`) deve usare l'elenco dei codici di rete del motore** (revisione del
-  prompt 151, 19/12; il motore l'ha fatto con il prompt 167 su `dev-core`, ramo da unire in `dev-zf`):
-  `core/base.h` ha ora `netErrorCode(DWORD)` (i dieci codici che dicono «non risponde» da soli:
-  `ERROR_UNEXP_NET_ERR`, `ERROR_NETNAME_DELETED`, `ERROR_SEM_TIMEOUT`, `ERROR_CONNECTION_UNAVAIL`,
-  `ERROR_NO_NET_OR_BAD_PATH`, `ERROR_NO_NETWORK`, `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,
-  `ERROR_CONNECTION_ABORTED`, `ERROR_NOT_CONNECTED`) e `netErrorAmbiguous(DWORD)` (`ERROR_BAD_NETPATH`,
-  `ERROR_BAD_NET_NAME`), usati da `fileGet`. Quando [z]f unisce `dev-core`: `netDown(e)` diventa
-  `return netErrorCode(e) || netErrorAmbiguous(e);` (stesso risultato di oggi, la `switch` si toglie) e in
-  `errText` (`app.cpp`, «Rete non raggiungibile») la condizione `e != ERROR_BAD_NETPATH && e != ERROR_BAD_NET_NAME
-  && netDown(e)` diventa `netErrorCode(e)`. Resta aperto, e va deciso da Zyruel, il dubbio sulla soglia: `UPD_NET_SLOW_MS`
-  (5 s) presume che un nome sbagliato dia `ERROR_BAD_NETPATH` subito (su questo PC sì: 2–30 ms per tre nomi);
-  in una rete con una risoluzione lenta (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Da togliere
-  la voce dopo l'unione, tenendo il dubbio sulla soglia (proposta, non da fare).
+- [ ] **`UPD_NET_SLOW_MS` e i nomi di rete sbagliati: un dubbio** (revisione del prompt 151, 19/12; `netDown` e `fileGet` usano
+  ora lo stesso elenco di `core/base.h`, 167 e unione in `dev-zf`). La soglia `UPD_NET_SLOW_MS` (5 s) presume che un nome
+  sbagliato dia `ERROR_BAD_NETPATH` subito (su questo PC sì: 2–30 ms per tre nomi); in una rete con una risoluzione lenta
+  (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Proposta di Claude, non da fare, da decidere con Zyruel
+  se mai si vede. Visto il 167: `ERROR_NO_NET_OR_BAD_PATH` (1203) conta come «non risponde» da solo, come in `netDown`,
+  anche se Windows lo dà pure per un percorso di rete malformato.
 

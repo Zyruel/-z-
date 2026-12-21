@@ -261,16 +261,9 @@ static std::wstring longPath(const std::wstring& p) {
 static bool zipSplit(const std::wstring& path, size_t& alen); // zip.cpp
 static void zipList(Listing* l, size_t alen);                 // zip.cpp
 
-// La rete non ha risposto (server spento, condivisione o connessione sparita)
-static bool netDown(DWORD e) {
-    switch (e) {
-    case ERROR_BAD_NETPATH: case ERROR_UNEXP_NET_ERR: case ERROR_NETNAME_DELETED: case ERROR_BAD_NET_NAME:
-    case ERROR_SEM_TIMEOUT: case ERROR_CONNECTION_UNAVAIL: case ERROR_NO_NET_OR_BAD_PATH: case ERROR_NO_NETWORK:
-    case ERROR_NETWORK_UNREACHABLE: case ERROR_HOST_UNREACHABLE: case ERROR_CONNECTION_ABORTED: case ERROR_NOT_CONNECTED:
-        return true;
-    default: return false;
-    }
-}
+// La rete non ha risposto (server spento, condivisione o connessione sparita). L'elenco dei codici è del
+// motore (`core/base.h`: lo usa anche fileGet); 53 e 67 sono ambigui (anche una condivisione scritta male).
+static bool netDown(DWORD e) { return netErrorCode(e) || netErrorAmbiguous(e); }
 // La condivisione intera non si apre: la rete non risponde o il server rifiuta le credenziali (1326,
 // provato con un server raggiungibile). Non dice niente della cartella, che c'è ancora quando si può
 // entrare. "Accesso negato" no: può riguardare una cartella sola.
