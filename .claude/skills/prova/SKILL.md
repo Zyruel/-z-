@@ -341,7 +341,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   fotografato all'inizio, alla fine, dopo un ingresso e dopo F5: "N cartelle" della riga
   "dimensione cartelle (thread)" deve restare 5, poi 10 e 15. Un picco di memoria che dura meno
   di un campione di `memoria.ps1` si cerca prima con `Get-Process` a 50 ms (`.Refresh()`);
-- `stabilita.py [--ore 8] [--giri N] [--episodio 25] [--campione 300] [--avvii 30] [--senza-finale] [--forza]`
+- `stabilita.py [--ore 8] [--giri N] [--episodio 25] [--campione 300] [--avvii 30] [--senza-finale] [--forza] [--solo <operazione>] [--campione-giri N] [--attesa S] [--opzioni "…"]`
   (140): la stabilità in una sessione lunga, per una notte. Una principale di `z-f-dev` che resta
   aperta e intorno un ciclo di giri: una finestra nuova (cartella consegnata da fuori con
   `finestre_separate=1`, quindi niente Ctrl+N), entra e torna, F5, filtro, «Vai a» (F4), anteprima
@@ -361,8 +361,15 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   fermo da meno di 20 s (`--forza` salta il secondo e il terzo), e se durante il ciclo qualcuno usa il
   PC aspetta. `--breve` (12 giri, un episodio ogni 4, 3 avvii, circa 5 minuti) è la prova dello
   script; un file `build\stabilita\STOP` lo ferma dopo il giro in corso. La soglia (Deciso, 18/12): privata,
-  handle, GDI, USER o thread oltre il 10% dal giro 10 al giro 100, a finestre chiuse. Le cartelle
+  handle, GDI, USER o thread oltre il 10% dal giro 10 al giro 100, a finestre chiuse. Dal 21/12 un
+  secondo criterio, sulla sola memoria privata: la retta dei campioni dal giro 50 oltre 0,10 MB per
+  giro dà un SÌ nel resoconto (`SOGLIA_PENDENZA`; deciso con Zyruel, soglia e motivo proposti da
+  Claude, da confermare); l'handle resta un'informazione perché sale a gradino. Le cartelle
   di prova sono in `%LOCALAPPDATA%\Temp\z-f-prova\stabilita-ciclo` e le toglie lui;
+- `handle-tipi.py <pid> [--nomi] [--csv f] [--ogni N --per M]` (159): gli handle di un processo per
+  tipo. Una prova di più ore va lanciata staccata dall'app, con `Invoke-CimMethod -ClassName
+  Win32_Process -MethodName Create` da PowerShell: un lavoro in background della sessione o
+  `Start-Process` muoiono quando l'app si chiude;
 - `crash-prova.cpp` e `uscita-scambio-prova.cpp` (dal 158, `build.bat prova`): il registro dei crash col
   codice vero del filtro (tre processi che cedono: tre voci in coda con data, PID e versione; il file di
   prima resta; il tetto; il filtro senza allocare, con l'heap bloccato) e la chiusura dell'ultima finestra
