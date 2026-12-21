@@ -12,7 +12,7 @@
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
 | [172 · Prove a schermo col mouse vero: zip, copia lunga e il Maiusc+clic nel riquadro non attivo](172-prove-schermo-zip-copia-cursore.md) | pronto | — | — |
 | [171 · [z]f: i nit del confronto rimasti](171-correzioni-confronto-nit.md) | pronto | — | — |
-| [175 · Motore: le colonne senza spazio si nascondono, se l'app lo chiede](175-motore-colonne-nascoste-per-spazio.md) | pronto | 174 | — |
+| [175 · Motore: le colonne senza spazio si nascondono, se l'app lo chiede](175-motore-colonne-nascoste-per-spazio.md) | in corso · ramo dev-core | 174 | — |
 | [176 · build.bat: strumenti per percorso e ambiente pulito](176-build-bat-strumenti-per-percorso.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
