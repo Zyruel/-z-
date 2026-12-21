@@ -375,8 +375,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   codice vero del filtro (tre processi che cedono: tre voci in coda con data, PID e versione; il file di
   prima resta; il tetto; il filtro senza allocare, con l'heap bloccato) e la chiusura dell'ultima finestra
   durante lo scambio dell'exe, con una finestra vera e il motore vero (lo stato dello scambio lo mette la
-  prova: il consenso di Windows non si clicca). `correzioni-messaggi-prova.py <collega-vedi|collega-schede|
-  collega-contenuto|esc-ricarica> [--exe <file>]`: Esc dopo la ricarica, a soli messaggi (i casi `collega-*` provavano «Collega a…», tolto dal ciclo del confronto in una finestra sua: sono da togliere, voce in `docs/z-f/da-sistemare.md`);
+  prova: il consenso di Windows non si clicca). `correzioni-messaggi-prova.py esc-ricarica [--exe <file>]`: Esc dopo la
+  ricarica, a soli messaggi;
 - `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png> [-colori]`: una zona dello schermo coi
   pixel veri (coordinate dello screenshot dello strumento), per i colori che lo screenshot
   schiarisce (sezione 4, tema chiaro); con `-colori` stampa anche i colori della zona, i più
@@ -841,8 +841,11 @@ segnalare:
 - `chiusura: WM_DESTROY` e `chiusura: resto di DestroyWindow` sono le parti di una chiusura lenta
   (`messaggio lento 0x0010`) e compaiono solo con lei, in coppia (notte del prompt 149: 37 coppie su
   3218 giri, tutte dopo una GPU persa; WM_DESTROY mediana 0,7 ms, il resto di DestroyWindow mediana
-  71 ms, fino a 119; il messaggio intero fino a 120 ms): si segnalano se compaiono in un giro senza
-  GPU persa. `finestra chiusa: liberata` a ogni chiusura di una finestra (mediana 1,6 ms, da 0,4 a
+  71 ms, fino a 119; il messaggio intero fino a 120 ms): di giorno il «resto» lento compare anche senza GPU persa
+  (55 chiusure su 747, 7%, misurate nel prompt 164: ARCHITETTURA, «Una chiusura lenta»), quindi si segnalano solo
+  se tornano in serie o sopra i 120 ms. Due messaggi lenti isolati della stessa notte, una volta ciascuno in 3218
+  giri e mai ripetuti, sono normali: `messaggio lento 0x000F` (`WM_PAINT`, 66 ms) e `0x800D`
+  (`WM_APP_PREVIEW`, 40 ms). `finestra chiusa: liberata` a ogni chiusura di una finestra (mediana 1,6 ms, da 0,4 a
   9,5 su 3770 chiusure): è una misura, si segnala solo se cresce;
 - `profilo: finestre raccolte` a ogni salvataggio di un profilo, col numero di finestre in esadecimale
   (0,4 ms con 3): si segnala solo se supera qualche millisecondo;

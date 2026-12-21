@@ -20,12 +20,14 @@ Nessuna voce aperta: le undici del 21/12/2026 le ha decise Zyruel (sotto, in «D
 
 Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte consigliate le ha confermate senza un motivo suo, le altre le ha scelte lui):
 
-- [ ] **Scelte del 21/12/2026 da fare nel codice: restano due, del motore e delle prove a schermo** (le altre tre le ha fatte il 162).
-  (d) Motore: cercare perché «resto di DestroyWindow» costa circa 70 ms (fino a 119) con la swapchain persa, nella chiusura dopo
-  una GPU persa (37 episodi su 43 `gpu` della notte del 149; `core/gfx.cpp`, `core/loop.cpp`; ARCHITETTURA, «Una chiusura
-  lenta»): è il prompt 164. (e) Una prova con un trascinamento vero del bordo (mouse vero) che dica se i 25–95 ms di `WM_SIZE`
+- [ ] **Scelte del 21/12/2026 da fare nel codice: resta una, delle prove a schermo** (tre le ha fatte il 162, la quarta il 164:
+  la chiusura lenta dopo una GPU persa di giorno non si riproduce, limite scritto in ARCHITETTURA, «Una chiusura lenta»; resta da
+  provare di notte con lo schermo spento).
+  (e) Una prova con un trascinamento vero del bordo (mouse vero) che dica se i 25–95 ms di `WM_SIZE`
   si sentono; poi si sceglie tra tenere (scrivere i valori in `/prova` §6) e `render()` senza vsync nel ciclo dei frame
   (`core/loop.cpp`).
+- [ ] **`prove\finestre-prova.py` è cambiato in [z]f e deve restare uguale in [z]t** (162: `Prova.davanti`, `porta_davanti` portata lì). Una sessione di
+  [z]t (`dev-zt`) copia il file dal ramo di [z]f; da qui non si tocca la copia di [z]t.
 - [ ] **Scelte del 21/12/2026 da scrivere nei documenti: resta `/prova` §6** (il 162 ha scritto il resto in DESIGN §7 e §10). La
   skill `prova` è in `.claude/`, che una sessione figlia non cambia: i due messaggi lenti isolati della notte del 149 (`WM_PAINT`
   66 ms, `WM_APP_PREVIEW` 40 ms: se tornano, guardare cosa girava sul PC) vanno tra i valori che la skill dice normali; e
