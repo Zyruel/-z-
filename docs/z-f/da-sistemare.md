@@ -28,11 +28,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   (`core/loop.cpp`).
 - [ ] **`prove\finestre-prova.py` è cambiato in [z]f e deve restare uguale in [z]t** (162: `Prova.davanti`, `porta_davanti` portata lì). Una sessione di
   [z]t (`dev-zt`) copia il file dal ramo di [z]f; da qui non si tocca la copia di [z]t.
-- [ ] **Scelte del 21/12/2026 da scrivere nei documenti: resta `/prova` §6** (il 162 ha scritto il resto in DESIGN §7 e §10). La
-  skill `prova` è in `.claude/`, che una sessione figlia non cambia: i due messaggi lenti isolati della notte del 149 (`WM_PAINT`
-  66 ms, `WM_APP_PREVIEW` 40 ms: se tornano, guardare cosa girava sul PC) vanno tra i valori che la skill dice normali; e
-  `.claude/rules/z-f.md` («File di [z]f») dice eccezione `z-f.nuovo-<pid>.exe` e le copie `.old` di `updStage` (fuori da
-  `saveDataAsync`, serve l'handle aperto). Le due modifiche le applica la sessione madre.
 
 - [ ] **`prove\confronto-ordine-prova.py`: l'ordine per Data non viene mai applicato** (prova, trovato il 21/12 nelle prove a
   schermo del rilascio). Nel ciclo di `prova_ordine`, `clic(100, 500)` rende attivo il riquadro sinistro e poi `clic(726, 85)`
