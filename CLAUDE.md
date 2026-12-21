@@ -229,7 +229,9 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     (`tableColsSettingsText`, `tableColsSettingsApply`, fino a `COL_MAX`);
   - la tabella, le righe (`core/table-rows.cpp`): la geometria a linee di una lista `TableLines`
     (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
-    `TableFilterBar`, che la lista dell'app eredita; la selezione (`tableSel*`, `tableSelEach`), i
+    `TableFilterBar`, che la lista dell'app eredita (casella dopo un clic, se l'app chiama
+    `tableFilterPress`/`Drag`/`DragEnd`/`Key`/`Char`/`Paste`/`ClipRestore`/`Blur`: DESIGN comune §7);
+    la selezione (`tableSel*`, `tableSelEach`), i
     gruppi nella geometria, lo scorrimento e il cursore in vista (`tableEnsureVisible`, con il
     richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), la mappa dei
     posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`:

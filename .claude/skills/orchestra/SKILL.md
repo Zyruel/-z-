@@ -36,7 +36,8 @@ autonomia», le decisioni già prese sono nel prompt. Brief:
 > `<percorso>`, coda su `dev`, commit «Coda: …»). **Poi `ToolSearch` con `select:EnterWorktree` ed
 > `EnterWorktree` sulla copia `<percorso copia>` (ramo `<ramo>`): senza, Edit e Write su quella copia sono
 > rifiutati dalla guardia dell'app** (11 errori in 6 sessioni nella beta.16); la «Coda:» su `dev` si
-> scrive con `git -C <cartella principale>`. Comincia con `git merge dev` (e `git merge <altro ramo>`
+> scrive dopo `ExitWorktree` (`action: keep`): nella copia l'app rifiuta `git -C` sulla cartella
+> principale. Comincia con `git merge dev` (e `git merge <altro ramo>`
 > se serve: `<perché>`). Per ogni punto `/zw:fix` (prima il caso che fallisce), zero avvisi MSVC e zig,
 > `/controllo` sul codice toccato, ogni rilievo corretto o scritto in `da-sistemare.md` (mai solo in
 > chat), ARCHITETTURA e NOVITA, `/zw:close`. Alla chiusura commit senza chiedere sul ramo dell'area e
