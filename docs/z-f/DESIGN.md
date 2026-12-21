@@ -147,6 +147,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   divisioni. Il nuovo apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e
   diventa attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un
   avviso (informazione) lo dice.
+- *Collegare, Confrontare e Confronta per contenuto, qui sotto, descrivono il codice di oggi: da
+  sostituire con la finestra di confronto (§10, «Il confronto in una finestra sua», deciso il
+  21/12/2026).*
 - **Collegare:** "Collega a…" (Alt+L), nel menu delle schede dopo le due divisioni, lega il riquadro
   attivo a un altro: doppio clic su una cartella, Indietro, Avanti e Su di uno portano l'altro alla
   cartella corrispondente (lo stesso percorso relativo alla radice, cioè la cartella di ognuno
@@ -1465,6 +1468,79 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 (sezione 7, "Collegare") e con lui lo stato di ogni voce, la colonna Stato e la tinta (sezione 7,
 "Confrontare"); qui resta ciò che manca. Ciò che non è ancora deciso è segnato *Proposta*.
 
+#### Il confronto in una finestra sua (21/12/2026)
+
+Sostituisce il modo di entrare nel confronto (due riquadri collegati, poi "Confronta") e la colonna
+Stato ripetuta nei due lati. Il calcolo resta quello di oggi (stati, per contenuto, righe allineate,
+scorrimento comune, Copia → e ←); cambiano l'ingresso, il contenitore e dove si dice lo stato.
+
+```
+ Progetti\src                 │   │ Backup\src
+ Nome        Dim     Data     │   │ Nome        Dim     Data
+ a.txt       12 KB   10/12    │   │ a.txt       12 KB   10/12
+▒b.txt       12 KB   10/12    │ ≠ │▒b.txt       14 KB   18/12
+▒c.txt       3 KB    09/12    │ ◂ │
+                              │ ▸ │▒d.txt       1 KB    20/12
+ lib\                         │ ⋯ │ lib\
+```
+
+- **Si entra da "Confronta con…"**, nel menu del tasto destro di una cartella e in quello di una
+  scheda: la voce apre "Vai a", e la cartella scelta lì va a destra, quella di partenza a sinistra.
+  *Deciso da Zyruel il 21/12/2026* (è la sua proposta). Motivo (Zyruel): oggi «è poco chiaro il come
+  usarlo».
+- **Il confronto si apre in una finestra nuova** di [z]f, con i due lati e la colonna centrale; chiuderla
+  chiude il confronto. *Deciso da Zyruel il 21/12/2026*. Motivo (proposto da Claude, scelto da Zyruel):
+  una finestra a sé dice subito che si è in un confronto, non in una cartella normale.
+- **"Collega a…" (Alt+L) e "Confronta" (Alt+C) escono dal menu delle schede**, con la navigazione
+  collegata di due riquadri. *Deciso da Zyruel il 21/12/2026*; sostituisce i «Due interruttori» (sotto).
+  Motivo (proposto da Claude, scelto da Zyruel): navigare due cartelle in parallelo serve quasi solo per
+  confrontarle, e lo fa la finestra del confronto.
+- **Lo stato sta in una colonna sola, in mezzo, fatta di glifi**, nei colori di oggi (`C_CMP_DIFF` ambra,
+  `C_CMP_ONLY` verde, sul glifo e come tinta della riga): nessun glifo per *uguale*; ≠ per *diverso* e *con
+  differenze*; ◂ e ▸ per la voce che c'è solo a sinistra o solo a destra (la punta indica il lato dove sta);
+  ⋯ per *in calcolo* e ? per *non verificata*, in `C_FAINT`. I due lati non hanno più la colonna Stato, e
+  dove una voce manca la riga è solo vuota. *Deciso da Zyruel il 21/12/2026* (forma e colori; non ancora
+  verificato che i caratteri ci siano nei font della suite). Motivo (proposto da Claude, scelto da Zyruel):
+  un simbolo colorato si legge a colpo d'occhio scorrendo, più in fretta di una parola, e *uguale* senza
+  glifo lascia in vista solo le differenze.
+- **Ordine, gruppi e filtro per stato dall'intestazione della colonna centrale**: senza titolo, con la
+  freccia dell'ordine e l'imbuto del filtro come le altre colonne (il disegno di `tableHeadDraw`); il clic
+  ordina, l'imbuto filtra, il destro apre il menu dei gruppi. *Deciso da Zyruel il 21/12/2026*. Motivo
+  (proposto da Claude, scelto da Zyruel): in una cartella grande «solo differenze» e i gruppi per stato
+  sono il modo per arrivare subito a ciò che conta.
+- **Alt+C apre "Confronta con…"** dalla cartella del riquadro attivo: "Vai a", e la cartella scelta va a
+  destra. *Deciso da Zyruel il 21/12/2026*. Motivo (proposto da Claude, scelto da Zyruel): si confronta
+  senza mouse.
+- **Con due cartelle selezionate, il tasto destro ha "Confronta"**, che apre subito la finestra del
+  confronto con le due (la prima a sinistra), senza "Vai a"; con una sola resta "Confronta con…". *Deciso
+  da Zyruel il 21/12/2026*. Motivo (proposto da Claude, scelto da Zyruel): è il caso più comune, due
+  versioni della stessa cartella una accanto all'altra.
+- **Il doppio clic su una cartella entra da tutte e due le parti** (dove manca, l'altro lato ha solo voci
+  «solo qui»); Indietro, Avanti e Su muovono i due lati insieme, e Su si ferma alle due cartelle di
+  partenza. È la navigazione collegata di oggi, solo nella finestra del confronto. *Deciso da Zyruel il
+  21/12/2026*. Motivo (proposto da Claude, scelto da Zyruel): una cartella «con differenze» si apre e si
+  vede subito dove sono, senza rifare il confronto.
+- **La finestra ha solo le due liste**, ognuna con la sua riga del percorso (← → ↑), e la colonna centrale:
+  niente barra laterale né anteprima. *Deciso da Zyruel il 21/12/2026*. Motivo (proposto da Claude, scelto
+  da Zyruel): senza barra e anteprima si vede subito che non è una finestra normale.
+- **Niente schede: una finestra è un confronto**; un altro confronto apre un'altra finestra. *Deciso da
+  Zyruel il 21/12/2026*. Motivo (proposto da Claude, scelto da Zyruel): più semplice da capire, chiudere la
+  finestra chiude il confronto.
+- **Non si riapre** dopo un riavvio né con un profilo. *Deciso da Zyruel il 21/12/2026*. Motivo (proposto da
+  Claude, scelto da Zyruel): come la scelta del 19/12/2026, il confronto acceso non si salva. *Proposta di
+  Claude:* nel riavvio di un aggiornamento la finestra del confronto si chiude come le altre e non torna.
+- **"Per contenuto" è un interruttore (`drawSwitch`) nella barra in fondo della finestra del confronto**,
+  accanto ai conteggi; resta un'opzione di [z]f in `impostazioni.txt` (`confronto_contenuto`), e
+  cambiarla rifà il confronto da capo. *Deciso da Zyruel il 21/12/2026*. Motivo (proposto da Claude,
+  scelto da Zyruel): dalla finestra si legge sempre come viene deciso «diverso», e si cambia con un clic
+  dove si guarda.
+- **Copia → e ←** restano come oggi nella finestra del confronto (Ctrl+Alt+→ e ←, la voce nel menu della
+  lista): scelta ovvia di Claude, il calcolo e la copia non cambiano.
+- *Proposta di Claude, da scegliere nella sessione del codice:* la larghezza della colonna centrale, in
+  `theme.h`, sulle foto a 100%, 175% e 200%.
+
+#### Prima del 21/12/2026
+
 ```
  A: Progetti\src                    │ B: Backup\src
  Nome        Dim     Stato          │ Nome        Dim     Stato
@@ -1479,7 +1555,7 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 - **Liste allineate, ordine, gruppi, filtri e vista fissa.** Fatti, descritti in sezione 7,
   "Confrontare" ("Righe allineate"). Restano *Proposta di dettaglio*: una riga senza voce nel
   riquadro che comanda non passa un filtro per colonna diverso da Stato (non ha il valore).
-- **Due interruttori.** *Navigazione collegata*, da sola: doppio clic, Indietro, Avanti e Su di un
+- **Due interruttori.** *Sostituito da «Il confronto in una finestra sua» (21/12/2026).* *Navigazione collegata*, da sola: doppio clic, Indietro, Avanti e Su di un
   riquadro portano l'altro alla cartella corrispondente; le liste restano normali (senza righe vuote,
   senza scorrimento agganciato). *Confronto*, sopra il primo: righe allineate, stati, scorrimento e
   cursore insieme. Le voci "Collega a…" e "Confronta" sono nel menu delle schede (sezione 7). Le righe
