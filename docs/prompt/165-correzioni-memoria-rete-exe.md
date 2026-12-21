@@ -1,5 +1,5 @@
 # 165 · Correzioni di [z]f: memoria, rete, scambio dell'exe e il disco del confronto
-Stato: pronto · Dopo: 162 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in corso · ramo dev-zf · Dopo: 162 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Le voci di `docs/z-f/da-sistemare.md` che il 162 lascia (memoria e stabilità, rete, scambio dell'exe, esiti del confronto, scritture sul disco) sono corrette, o scritte come limite, o rimandate con un motivo.

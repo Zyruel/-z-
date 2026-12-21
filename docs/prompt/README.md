@@ -9,7 +9,7 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [165 · Correzioni di [z]f: memoria, rete, scambio dell'exe e il disco del confronto](165-correzioni-memoria-rete-exe.md) | pronto | 162 | — |
+| [165 · Correzioni di [z]f: memoria, rete, scambio dell'exe e il disco del confronto](165-correzioni-memoria-rete-exe.md) | in corso · ramo dev-zf | 162 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
