@@ -3,6 +3,14 @@
 
 Uso (da Bash; da PowerShell lo stesso con `python -I -X utf8`):
   python -I -X utf8 prove/handle-tipi.py <pid> [<pid> ...] [--nomi] [--csv file.csv] [--ogni 5 --per 600]
+  python -I -X utf8 prove/handle-tipi.py --salti N file.csv
+  python -I -X utf8 prove/handle-tipi.py --confronta a.txt b.txt
+  --salti N file.csv    (senza PID: legge un file scritto da --csv) i campioni dove il totale degli handle cambia di almeno N
+            rispetto al campione prima dello stesso processo, con i tipi che sono cambiati. Il tempo del campione è in
+            secondi interi: con --ogni sotto 1 s due campioni dello stesso processo si mescolano
+  --confronta a.txt b.txt   (senza PID: legge due uscite salvate di una prova con --nomi, una per file) i nomi in più o in meno
+            tra la prima e la seconda, per tipo. Di ogni file conta l'ultima istantanea; con più PID nella stessa
+            uscita vale l'ultimo
   --nomi    per i tipi Key, Section, File, Directory, Mutant, Semaphore anche il nome (può mancare: i file sincroni
             bloccano la richiesta del nome, quindi per ogni handle ci si prova su un thread con 0,3 s di tempo, e un
             handle che blocca lascia il suo thread fino alla fine: per prove lunghe con --ogni meglio senza --nomi)
@@ -10,7 +18,7 @@ Uso (da Bash; da PowerShell lo stesso con `python -I -X utf8`):
 Sola lettura: duplica gli handle nel processo dello script, non tocca il processo letto. Solo per processi dello
 stesso utente (PROCESS_DUP_HANDLE). Python e Windows a 64 bit (gli scostamenti delle strutture sono quelli di x64).
 """
-import csv, ctypes, sys, threading, time
+import csv, ctypes, re, sys, threading, time
 from collections import Counter
 from ctypes import wintypes as W
 
@@ -123,8 +131,82 @@ def conta(pid, nomi=False):
     return per_tipo, dettagli
 
 
+def salti(soglia, percorso):
+    """Dal file di --csv (t_s, pid, tipo, n): per ogni processo i campioni in cui il totale cambia di almeno `soglia` (in più o
+    in meno) rispetto al campione prima, con i tipi che sono cambiati. Un campione è un valore di t_s per processo"""
+    campioni = {}   # pid → {t: {tipo: n}}, nell'ordine del file
+    with open(percorso, encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            campioni.setdefault(r["pid"], {}).setdefault(int(r["t_s"]), {})[r["tipo"]] = int(r["n"])
+    if not campioni:
+        sys.exit("%s: nessun campione" % percorso)
+    for pid, per_t in campioni.items():
+        prima, trovati = None, 0
+        for t in sorted(per_t):
+            ora = per_t[t]
+            if prima is not None:
+                delta = sum(ora.values()) - sum(prima.values())
+                if abs(delta) >= soglia:
+                    trovati += 1
+                    cambi = sorted(((ora.get(k, 0) - prima.get(k, 0), k) for k in set(ora) | set(prima)), key=lambda x: -abs(x[0]))
+                    print("pid %s, t %d s: totale %+d (%d → %d): %s" % (pid, t, delta, sum(prima.values()), sum(ora.values()),
+                          ", ".join("%s %+d" % (k, d) for d, k in cambi if d)))
+            prima = ora
+        print("pid %s: %d campioni, %d salti di almeno %d" % (pid, len(per_t), trovati, soglia))
+
+
+def leggi_nomi(percorso):
+    """Le righe «    Tipo  N  nome» di un'uscita salvata con --nomi → {(tipo, nome): n}. Con più campioni nel file vale l'ultimo
+    (le righe dopo l'ultima riga «pid …»): il confronto è tra due istantanee"""
+    righe = []
+    with open(percorso, encoding="utf-8-sig") as f:   # -sig: PowerShell 5.1 salva con la BOM
+        for riga in f:
+            if riga.startswith("pid "):
+                righe = []
+            else:
+                righe.append(riga)
+    out = Counter()
+    for riga in righe:
+        m = re.match(r"^\s{4}(\S+)\s+(\d+)\s{2}(.*?)\s*$", riga)
+        if m:
+            out[(m.group(1), m.group(3))] += int(m.group(2))
+    return out
+
+
+def confronta(a, b):
+    """I nomi in più o in meno tra due istantanee di --nomi (b rispetto ad a), per tipo"""
+    prima, dopo = leggi_nomi(a), leggi_nomi(b)
+    if not prima and not dopo:
+        sys.exit("nessuna riga di nomi in %s e %s: erano uscite di --nomi?" % (a, b))
+    diff = {k: dopo.get(k, 0) - prima.get(k, 0) for k in set(prima) | set(dopo)}
+    diff = {k: d for k, d in diff.items() if d}
+    for tipo in sorted({t for t, _ in diff}):
+        voci = sorted(((d, n) for (t, n), d in diff.items() if t == tipo), key=lambda x: (-abs(x[0]), x[1]))
+        print("%s: %+d" % (tipo, sum(d for d, _ in voci)))
+        for d, n in voci:
+            print("    %+4d  %s" % (d, n))
+    if not diff:
+        print("nessuna differenza tra %s e %s" % (a, b))
+
+
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--salti"]:
+        try:
+            soglia, percorso = int(args[1]), args[2]
+        except (IndexError, ValueError):
+            sys.exit(__doc__)
+        try:
+            return salti(soglia, percorso)
+        except (OSError, KeyError, ValueError) as e:   # il file non c'è, o non è un file di --csv
+            sys.exit("%s: non si legge come file di --csv (%s)" % (percorso, e))
+    if args[:1] == ["--confronta"]:
+        if len(args) != 3:
+            sys.exit(__doc__)
+        try:
+            return confronta(args[1], args[2])
+        except OSError as e:
+            sys.exit("%s" % e)
     nomi = "--nomi" in args
     if nomi:
         args.remove("--nomi")

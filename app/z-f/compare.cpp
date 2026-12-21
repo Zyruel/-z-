@@ -23,6 +23,7 @@
 // Il confronto è acceso per il riquadro di App? Non per l'anteprima di una cartella (PaneScope: App è la
 // sua lista, e il riquadro che la ospita non è collegato a lei)
 static bool cmpHere() { return A.pair.on && A.pair.compare && !g_inPane && pairSideOf(pairHereId()) >= 0; }
+static bool cmpHereSecond() { return cmpHere() && pairSideOf(pairHereId()) != A.pair.cmpFirst; }
 
 // --- il calcolo, sul thread ----------------------------------------------------------------------------
 
@@ -318,9 +319,9 @@ struct CmpRows {
     const CmpRow* r;
     uint32_t n;
     FileRows fr[2];         // le voci dei due lati (0 primo riquadro, 1 secondo), con il ColCtx delle colonne filtrate e raggruppate
-    int first;              // il lato che sta a sinistra (o in alto): «Solo a sinistra» e «Solo a destra» sono posti dello schermo, non lati della coppia
+    int first;              // il lato che sta a sinistra (o in alto): «Solo a sinistra» e «Solo a destra» sono posti dello schermo, non lati della coppia. Quello di quando la vista è stata fatta (A.pair.cmpFirst), lo stesso delle etichette
     CmpRows(const std::vector<CmpRow>& rows, const Listing* l0, const Listing* l1, uint32_t cols)
-        : r(rows.data()), n((uint32_t)rows.size()), fr{ FileRows(l0, cols), FileRows(l1, cols) }, first(cmpFirstSide()) {}
+        : r(rows.data()), n((uint32_t)rows.size()), fr{ FileRows(l0, cols), FileRows(l1, cols) }, first(A.pair.cmpFirst) {}
     uint32_t ent(uint32_t row, int side) const { return side ? r[row].b : r[row].a; }
     uint32_t count() const { return n; }
     // Il nome di qualunque dei due lati
@@ -614,6 +615,9 @@ static bool cmpViewBuild() {
     if (!cmpHere()) return false;
     const int me = pairSideOf(pairHereId()), other = 1 - me;
     const int ko = paneIndex(A.pair.pane[other]);
+    // Prima della verifica delle righe: anche il ripiego senza righe (columns.cpp, COL_STATE) e le etichette usano la
+    // disposizione di adesso, e cmpLayoutMoved non la ripropone di continuo
+    A.pair.cmpFirst = cmpFirstSide(&A.pair.cmpVert);
     if (!cmpRowsValidHere()) return false;
     // Da qui App è il riquadro dove si agisce (o che ha ricevuto le righe): ordine, filtri e gruppi sono i suoi, e l'altro li prende
     double t0 = nowMs();
@@ -821,9 +825,51 @@ static void cmpCarryRows(const Listing* l, int s, const Listing* other, const st
     cmpGenNew(); // un risultato (o un lotto del lavoro lungo) delle righe di prima non vale più: gli indici sono cambiati
 }
 
+static constexpr size_t kCarryAhead = 32; // voci tolte di fila tra le due letture che la ricerca in avanti salta: oltre, si cerca per nome (cmpCarryMatch)
+
+// L'abbinamento di cmpCarry, senza lo stato della finestra (la prova lo guarda da sola, prove\confronto-stato-prova.cpp):
+// l->cmp (della misura di l->e, già a CMP_NONE) prende lo stato della voce di old con lo stesso nome; nm, se c'è
+// (misura di old->e, a CMP_NOENT), l'indice nuovo di ogni voce di prima. Dà quante voci ha abbinato
+static size_t cmpCarryMatch(const Listing* old, Listing* l, std::vector<uint32_t>* nm) {
+    const size_t on = std::min(old->e.size(), old->cmp.size());
+    size_t j = 0, matched = 0;
+    std::vector<uint8_t> usedOld(on, 0);
+    for (size_t i = 0; i < l->e.size() && j < on; i++) {
+        const wchar_t* n = l->lowerName(l->e[i]);
+        for (size_t k = j; k < on && k <= j + kCarryAhead; k++) {
+            if (wcscmp(n, old->lowerName(old->e[k]))) continue;
+            l->cmp[i] = old->cmp[k];
+            usedOld[k] = 1;
+            if (nm) (*nm)[k] = (uint32_t)i;
+            matched++;
+            j = k + 1;
+            break;
+        }
+    }
+    // Voci tolte di fila oltre la finestra (una cancellazione di massa): j non avanza più e le seguenti restano senza
+    // stato. Quelle che non hanno trovato la loro si cercano per nome tra le voci di prima rimaste senza compagna: una
+    // tabella solo se ne restano da una parte e dall'altra (una voce in più, o in meno, non la costruisce). Le chiavi
+    // sono viste sui nomi minuscoli di old (vivono quanto la lista), niente copie di stringhe
+    if (matched < l->e.size() && matched < on) {
+        std::unordered_map<std::wstring_view, uint32_t> left;
+        for (size_t k = 0; k < on; k++) if (!usedOld[k]) left.emplace(old->lowerName(old->e[k]), (uint32_t)k);
+        for (size_t i = 0; i < l->e.size() && !left.empty(); i++) {
+            if (l->cmp[i] != CMP_NONE) continue;
+            auto it = left.find(std::wstring_view(l->lowerName(l->e[i])));
+            if (it == left.end()) continue;
+            l->cmp[i] = old->cmp[it->second];
+            if (nm) (*nm)[it->second] = (uint32_t)i;
+            matched++;
+            left.erase(it);
+        }
+    }
+    return matched;
+}
+
 // Una lista riletta (listReload) nasce senza stato: fino al nuovo risultato porta quello della lista che
 // sostituisce, voce per voce per nome (le due letture hanno le voci nello stesso ordine: si cerca solo poco
-// più avanti, come remapByName). Una voce cambiata tiene lo stato di prima per qualche frame, finché non
+// più avanti, come remapByName; quelle che restano senza compagna, per una cancellazione di massa, per nome in una
+// tabella delle voci di prima rimaste). Una voce cambiata tiene lo stato di prima per qualche frame, finché non
 // arriva il risultato nuovo. Senza, il filtro per Stato la svuota per qualche frame, e con lei la
 // selezione e lo scorrimento; la tinta e la colonna lampeggerebbero a ogni rilettura. Lo stesso per le righe
 // unite (cmpCarryRows), se valevano per le due liste di prima
@@ -838,24 +884,11 @@ static void cmpCarry(const Listing* old, Listing* l) {
                       A.pair.cmpLen[s] == old->e.size() && A.pair.cmpLen[1 - s] == other->e.size();
     std::vector<uint32_t> nm;
     if (rows) nm.assign(old->e.size(), CMP_NOENT);
-    const size_t on = std::min(old->e.size(), old->cmp.size());
-    const size_t kAhead = 32; // voci tolte di fila tra le due letture: oltre, le seguenti restano senza stato fino al risultato
-    size_t j = 0, matched = 0;
-    for (size_t i = 0; i < l->e.size() && j < on; i++) {
-        const wchar_t* n = l->lowerName(l->e[i]);
-        for (size_t k = j; k < on && k <= j + kAhead; k++) {
-            if (wcscmp(n, old->lowerName(old->e[k]))) continue;
-            l->cmp[i] = old->cmp[k];
-            if (rows) nm[k] = (uint32_t)i;
-            matched++;
-            j = k + 1;
-            break;
-        }
-    }
+    const size_t matched = cmpCarryMatch(old, l, rows ? &nm : nullptr);
     // Se tra le due letture ne sono cambiate tante (oltre la finestra di ricerca da entrambe le parti: una cartella
     // svuotata e riempita d'altro) l'abbinamento si è perso e le righe di prima sarebbero quasi tutte sbagliate: meglio
     // lasciarle cadere (vista normale fino al risultato) che mostrarne di false
-    if (rows && l->e.size() - matched > kAhead && old->e.size() - matched > kAhead) rows = false;
+    if (rows && l->e.size() - matched > kCarryAhead && old->e.size() - matched > kCarryAhead) rows = false;
     if (rows) cmpCarryRows(l, s, other, nm);
     A.pair.cmpCarryMs = nowMs() - t0;
     if (A.pair.cmpCarryMs > ui::LOG_MSG) hitchLogCount("confronto: portare stato e righe lento", (unsigned)l->e.size(), A.pair.cmpCarryMs);
@@ -1251,6 +1284,25 @@ static int cmpFirstSide(bool* vertical) {
     if (std::fabs(a.paneX - b.paneX) > 1.f) return a.paneX < b.paneX ? 0 : 1;
     if (vertical) *vertical = true;
     return a.paneY <= b.paneY ? 0 : 1;
+}
+
+// I riquadri hanno cambiato posto (panesLayout, a ogni disposizione): le chiavi «Solo a sinistra» e «Solo a destra» delle
+// righe e le etichette sono di come stavano quando la vista è stata fatta (A.pair.cmpFirst, cmpVert). Se non coincidono
+// più si chiede la vista nuova con un messaggio (non qui: panesLayout è in mezzo al frame). I due valori li aggiorna
+// solo cmpViewBuild (anche quando le righe non valgono): finché non ha girato, un altro layout manda un altro messaggio,
+// e il secondo non trova più niente da fare (cmpLayoutApply)
+static bool cmpLayoutStale() {
+    if (!A.pair.on || !A.pair.compare) return false;
+    bool vertical = false;
+    const int first = cmpFirstSide(&vertical);
+    return first != A.pair.cmpFirst || vertical != A.pair.cmpVert;
+}
+static void cmpLayoutMoved() {
+    if (!g_inPane && cmpLayoutStale()) PostMessageW(A.hwnd, WM_APP_COMPARE, 1, 0);
+}
+// Il messaggio di cmpLayoutMoved (WM_APP_COMPARE, wParam 1): la vista si rifà dal riquadro che comanda
+static void cmpLayoutApply() {
+    if (!g_inPane && !g_paneOther && cmpLayoutStale()) cmpViewApply();
 }
 
 // Il riquadro di App è il primo dei due (sinistra o alto): la sua copia va "a destra" (la voce del menu della lista).

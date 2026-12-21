@@ -11,6 +11,19 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Scambio dell'exe, riquadri del confronto e «Vai a»: le correzioni del 165 (z-f-dev, dicembre 2026)
+
+Provato col codice vero fuori dalla finestra (`uscita-scambio-prova.cpp`, `confronto-stato-prova.cpp` con `cmpCarryMatch`,
+`confronto-esiti-prova.cpp`, `handle-tipi.py` su un processo vero). Restano le prove con finestre vere:
+- «Chiudi tutte le finestre» dalla barra delle applicazioni con due finestre di [z]f aperte e uno scambio dell'exe in corso
+  (consenso di Windows aperto): una sparisce e aspetta, l'altra esce, e a scambio finito il processo finisce (la prova in
+  `uscita-scambio-prova.cpp` simula le due finestre in sequenza, un solo `A`);
+- il confronto con i riquadri che cambiano posto con un filtro o un gruppo per Stato attivo: dividere o chiudere un riquadro
+  (anche «Solo sopra» e «Solo sotto» con la disposizione verticale) e vedere che «Solo a sinistra» e «Solo a destra» seguono
+  il posto sullo schermo, senza un fotogramma vuoto (`cmpFrameCheck` nel registro della build di prova);
+- un percorso di rete scritto in «Vai a» che si apre vuoto: nel registro compare «elenco: cartella vuota senza «.»»?
+  (la riga è diagnostica; il caso non si riproduce qui, `prove\rete.ps1` chiede il consenso di Windows).
+
 ## Il confronto in una finestra sua: le correzioni del 162 (z-f-dev, dicembre 2026)
 
 Provato con i messaggi alla finestra (`prove\confronto-messaggi-prova.py`: `locale`, `primo-clic`, `vedi`, `chiude-rinomina`,

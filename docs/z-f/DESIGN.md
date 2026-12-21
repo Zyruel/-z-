@@ -761,7 +761,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     ancora aperto, che l'utente può lasciare a lungo) la fa sparire e basta: il processo esce a
     scambio finito, in ogni esito (riuscito, rifiutato, fallito), come per un'operazione sui file;
     uscire a metà lascerebbe l'exe rinominato e il nuovo non arrivato, un programma che non parte
-    più. Con altre finestre aperte quella che si chiude esce subito.
+    più. Con altre finestre aperte quella che si chiude esce subito; se due si chiudono insieme («Chiudi
+    tutte le finestre» dalla barra delle applicazioni) una sparisce e aspetta come l'ultima.
   - lo stato dello scambio è del processo: con `--new-window` un altro processo non lo sa, e
     chiudere le sue finestre non aspetta lo scambio di questo (non rompe l'exe, che questo scambia
     da sé).

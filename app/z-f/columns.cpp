@@ -279,7 +279,14 @@ static TableBucket colBucket(int col, uint32_t i, const ColCtx& c) {
         for (int i = 0; i < kAttrN; i++) if (e.attr & kAttrBits[i]) m |= 1u << i;
         return { m ? m : AK_NONE, nullptr };
     }
-    case COL_STATE: return { cmpGroupOf(cmpOf(l, i)), nullptr };
+    case COL_STATE: {
+        // Il ripiego senza righe valide (cmpViewBuild: righe in calcolo, liste cambiate) guarda le voci del riquadro, che
+        // non sanno il lato: «solo qui» di quello che sta a destra (o sotto) è la chiave 5, come nelle righe unite
+        // (CmpRows::bucket), o un filtro su «Solo a destra» lo svuoterebbe per qualche fotogramma
+        const uint8_t g = cmpGroupOf(cmpOf(l, i));
+        if (g == CMP_ONLY && l == A.cur && cmpHereSecond()) return { CMP_GROUP_ONLY_2, nullptr };
+        return { g, nullptr };
+    }
     }
     return { 0, nullptr };
 }
@@ -304,8 +311,8 @@ static std::wstring colValueLabel(int col, const TableValue& v) {
         return L"";
     case COL_STATE: {
         if (v.key >= sizeof(kCmpLabels) / sizeof(kCmpLabels[0])) return L"";
-        bool vertical = false;
-        if ((v.key == CMP_ONLY || v.key == CMP_GROUP_ONLY_2) && cmpHere()) cmpFirstSide(&vertical);
+        // Come stavano i riquadri quando la vista è stata fatta (A.pair.cmpVert), non adesso: le etichette e le chiavi sono dello stesso momento
+        const bool vertical = (v.key == CMP_ONLY || v.key == CMP_GROUP_ONLY_2) && cmpHere() && A.pair.cmpVert;
         return vertical ? kCmpLabelsVert[v.key == CMP_GROUP_ONLY_2] : kCmpLabels[v.key];
     }
     }

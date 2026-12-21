@@ -691,6 +691,7 @@ static void contenuto() {
 // Gli esiti ricordati si svuotano a confronto spento (prompt 155): pochi qui, tanti su un thread
 static void esitiSvuota() {
     printf("\n== gli esiti dei file ricordati si svuotano (cmpVerdictsClear) ==\n");
+    g_cmpOnWins = 1; // una finestra col confronto acceso: senza, cmpVerdictPut non ricorda gli esiti (dal 162)
     for (uint64_t k = 1; k <= 10; k++) cmpVerdictPut(k, CMR_SAME);
     uint8_t v = 0;
     check(cmpVerdictGet(5, v) && v == CMR_SAME, "un esito ricordato si ritrova");
@@ -823,6 +824,77 @@ static void ordineMisura() {
     }
 }
 
+// cmpCarryMatch: lo stato di una lista riletta, per nome. La ricerca in avanti guarda 32 voci nella lista di prima, e
+// dopo più di 32 voci tolte di fila quelle senza compagna si cercano per nome.
+// Lo stato di una voce «fileNNNN.txt» è 1 + NNNN % 4 (un valore qualunque, riconoscibile).
+static Listing* carryList(const std::vector<int>& numeri, bool conStato) {
+    Listing* l = new Listing(); // mai distrutta apposta (come sopra)
+    std::vector<Fi> v;
+    for (int n : numeri) {
+        wchar_t b[24];
+        swprintf(b, 24, L"file%04d.txt", n);
+        v.push_back({ b, false, 1, kT0 });
+    }
+    fill(*l, v);
+    l->cmp.assign(l->e.size(), (uint8_t)CMP_NONE);
+    if (conStato) for (size_t i = 0; i < l->e.size(); i++) l->cmp[i] = (uint8_t)(1 + _wtoi(l->name(l->e[i]) + 4) % 4);
+    return l;
+}
+static std::vector<int> carryRange(int from, int to, int skipFrom = 0, int skipTo = 0) {
+    std::vector<int> v;
+    for (int i = from; i < to; i++) if (i < skipFrom || i >= skipTo) v.push_back(i);
+    return v;
+}
+static void carry() {
+    struct Caso { const char* what; std::vector<int> nuova; };
+    const std::vector<Caso> casi = {
+        { "una voce tolta in mezzo", carryRange(0, 300, 150, 151) },
+        { "32 voci tolte di fila (dentro la finestra)", carryRange(0, 300, 100, 132) },
+        { "100 voci tolte di fila (oltre la finestra)", carryRange(0, 300, 100, 200) },
+        { "200 voci tolte dall'inizio", carryRange(0, 300, 0, 200) },
+        { "100 tolte di fila e sei nuove in fondo", [] { auto v = carryRange(0, 300, 100, 200); for (int i = 300; i < 306; i++) v.push_back(i); return v; }() },
+        { "100 tolte di fila e una nuova in mezzo", [] { auto v = carryRange(0, 300, 100, 200); v.push_back(1000); std::sort(v.begin(), v.end()); return v; }() },
+        { "nessuna voce in comune", carryRange(1000, 1100) },
+    };
+    for (const Caso& c : casi) {
+        Listing* old = carryList(carryRange(0, 300), true);
+        Listing* nu = carryList(c.nuova, false);
+        std::vector<uint32_t> nm(old->e.size(), CMP_NOENT);
+        const size_t matched = cmpCarryMatch(old, nu, &nm);
+        size_t atteso = 0;
+        bool statiOk = true, mappaOk = true;
+        for (uint32_t i = 0; i < nu->e.size(); i++) {
+            const int n = _wtoi(nu->name(nu->e[i]) + 4);
+            const bool inComune = n < 300;
+            if (inComune) atteso++;
+            if (nu->cmp[i] != (inComune ? (uint8_t)(1 + n % 4) : (uint8_t)CMP_NONE)) statiOk = false;
+        }
+        for (uint32_t k = 0; k < old->e.size(); k++) {
+            const int n = _wtoi(old->name(old->e[k]) + 4);
+            const bool resta = std::find(c.nuova.begin(), c.nuova.end(), n) != c.nuova.end();
+            if (resta ? (nm[k] >= nu->e.size() || wcscmp(nu->name(nu->e[nm[k]]), old->name(old->e[k])) != 0) : nm[k] != CMP_NOENT) mappaOk = false;
+        }
+        char t[160];
+        snprintf(t, sizeof t, "cmpCarryMatch, %s: abbinate %zu di %zu", c.what, matched, atteso);
+        check(matched == atteso && statiOk && mappaOk, t);
+    }
+    // La misura del ripiego per nome (ARCHITETTURA, «La rilettura»): 100000 voci, 50000 tolte di fila dopo le prime 100,
+    // quindi quasi tutte le seguenti passano dalla tabella. Il numero è quello di una rilettura in cui la cartella si è svuotata a metà
+    Listing* grande = carryList(carryRange(0, 100000), true);
+    Listing* meta = carryList(carryRange(0, 100000, 100, 50100), false);
+    std::vector<uint32_t> nm(grande->e.size(), CMP_NOENT);
+    double best = 1e9;
+    size_t matched = 0;
+    for (int giro = 0; giro < 5; giro++) {
+        meta->cmp.assign(meta->e.size(), (uint8_t)CMP_NONE);
+        double t0 = nowMs();
+        matched = cmpCarryMatch(grande, meta, &nm);
+        best = std::min(best, nowMs() - t0);
+    }
+    printf("   cmpCarryMatch, 100000 voci con 50000 tolte di fila: %.1f ms (abbinate %zu)\n", best, matched);
+    check(matched == meta->e.size(), "cmpCarryMatch, 100000 voci: le 50000 rimaste hanno tutte la compagna");
+}
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     LARGE_INTEGER f;
@@ -842,6 +914,7 @@ int main() {
     ordineMisura();
     gruppiStato();
     contenuto();
+    carry();
     printf("\n%s\n", g_fail ? "ESITO: FALLITA" : "ESITO: tutto torna");
     ExitProcess(g_fail ? 1 : 0); // senza distruttori: i Listing e lo stato statico di [z]f non si distruggono in ordine
 }

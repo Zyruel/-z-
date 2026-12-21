@@ -99,6 +99,13 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Chiudere più finestre insieme durante un aggiornamento:** con lo scambio dell'exe in corso, due finestre chiuse
+  insieme («Chiudi tutte le finestre» dalla barra delle applicazioni) non escono più tutte e due: una aspetta la fine
+  dello scambio, come l'ultima, così il programma nuovo non resta a metà.
+- **Il confronto dopo una cancellazione di massa:** se in una cartella si tolgono molte voci di fila, quelle che restano
+  tengono il loro stato (e le righe restano allineate) invece di perderlo fino al nuovo risultato; «Solo a sinistra» e
+  «Solo a destra» seguono il posto dei riquadri anche quando cambiano posto, senza un fotogramma vuoto con un filtro acceso.
+- **Prove della memoria:** `prove\handle-tipi.py` trova i salti di handle tra due campioni e confronta due elenchi di nomi.
 - **La finestra del confronto, rifinita:** il bordo tra due colonne si afferra subito anche in un riquadro non
   attivo (il cursore ↔ compare); la colonna di mezzo si trascina per tutta la sua larghezza; l'interruttore «Per
   contenuto» si illumina anche a mouse fermo dopo Esc da un menu; «Vai a» del confronto dice perché non va

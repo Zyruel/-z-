@@ -1340,10 +1340,12 @@ static void invertNotice(const FileJob* j) {
 }
 
 // --- chiusura con operazioni in corso --------------------------------------------------------
-// closeBusy: qualcosa che impedisce di uscire adesso (operazioni sui file, menu della shell, scambio dell'exe)
-static bool closeBusy() {
+// closeBlocked: qualcosa che impedisce di uscire adesso (operazioni sui file, menu della shell, scambio dell'exe).
+// Non è una domanda pura: se l'unico ostacolo è lo scambio e una compagna resta, PRENOTA l'uscita (winsLeaveClaim) e
+// risponde false. Chi riceve false deve distruggere la finestra subito (A.leaving finisce in WM_DESTROY, winsLeft)
+static bool closeBlocked() {
     return UH.running || UH.busy || shellMenuBusy() || // anche un comando della shell dal suo menu
-           (winsLast() && updSwapRunning());
+           (updSwapRunning() && !winsLeaveClaim()); // per ultima: la prenotazione si fa solo se non c'è altro che trattiene, e la chiusura segue
 }
 
 // Uscire ucciderebbe i thread a metà di PerformOperations: copie parziali, e l'operazione non
@@ -1358,7 +1360,7 @@ static bool closeBusy() {
 // si chiude. Lo stato dello scambio è del processo: con --new-window un altro processo non lo sa (uscire non rompe
 // l'exe, che quello scambia da sé, ma il suo scambio non lo aspetta chi chiude la finestra di qui).
 static bool closeDeferred() {
-    if (!closeBusy()) return false;
+    if (!closeBlocked()) return false;
     if (!A.closePending) winHidden(true); // per schede.txt la sessione finisce con l'ultima finestra che si vedeva
     A.closePending = true;
     // Chiusa dall'utente: la rilettura dei file di una Copia → o ← in corso (runSync) smette, nessuno aspetta l'esito. Il
@@ -1373,7 +1375,7 @@ static bool closeDeferred() {
 // ogni PaneOn (lo chiamano i gestori degli esiti, in input.cpp, e onShellMenu): la chiusura salva schede.txt, che deve
 // vedere attivo il riquadro attivo vero
 static void closeIfIdle() {
-    if (A.closePending && !closeBusy()) DestroyWindow(A.hwnd);
+    if (A.closePending && !closeBlocked()) DestroyWindow(A.hwnd);
 }
 
 // Lo scambio dell'exe di un aggiornamento è finito, riuscito o no (core/update.cpp, updSwapEnded: un messaggio per
