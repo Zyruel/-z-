@@ -297,7 +297,7 @@ static void tableColFit(const TableCols& cols, const TableLayout& lay, TableWin&
 // --- intestazione ---------------------------------------------------------------------------------
 // Dove sta l'intestazione: da left a right (fino alla barra di scorrimento), dall'alto y, alta h con
 // la linea in fondo; textY la riga dei titoli; il titolo della colonna 0 da nameX a nameEnd (in [z]f
-// dopo lo spazio dell'icona, fino al primo bordo). Il fondo e la linea li disegna l'app (in [z]f
+// dopo lo spazio dell'icona, fino al primo bordo; con nameEnd non oltre nameX il titolo non c'è). Il fondo e la linea li disegna l'app (in [z]f
 // anche in Elenco e Icone, dove le colonne non ci sono)
 struct TableHead { float left, right, y, h, textY, nameX, nameEnd; };
 
@@ -346,7 +346,9 @@ static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWi
     int arrow = tableColArrow(cols, lay, st.sortCol);
     // La freccia di Nome solo se si ordina per Nome: per una colonna che l'app ordina ma non mostra (in [z]f lo
     // Stato del confronto, dalla sua colonna in mezzo ai due lati) arrow torna 0 e la freccia sarebbe sbagliata
-    drawText(hd.nameX, hd.textY, tableColTitle(cols, 0, arrow == 0 && st.sortCol <= 0, st.sortDesc), C_DIM, hd.nameEnd);
+    // nameEnd non oltre nameX: niente titolo di Nome (la colonna di mezzo del confronto di [z]f ha solo l'imbuto e la freccia)
+    if (hd.nameEnd > hd.nameX)
+        drawText(hd.nameX, hd.textY, tableColTitle(cols, 0, arrow == 0 && st.sortCol <= 0, st.sortDesc), C_DIM, hd.nameEnd);
     if (act) hoverFadeUpdate(win.colFltFade, win.colFltGlyph, dt);
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.order[i];
@@ -376,15 +378,17 @@ static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWi
 // Tasto destro sull'intestazione: le colonne dopo la 0 (che si vede sempre) nell'ordine dello
 // schermo, voce idCol + c, con la spunta su quelle scelte (colOn). fixed: le colonne che ci sono
 // sempre lì (in [z]f Tipo in Questo PC), spuntate e spente, perché toglierle non cambierebbe niente.
-// idGroups: la voce "Raggruppa per…" dopo un separatore (0: niente, in [z]f l'anteprima di una cartella)
+// idGroups: la voce "Raggruppa per…" dopo un separatore (0: niente, in [z]f l'anteprima di una cartella).
+// hidden: le colonne che non hanno la voce (prima di menuPlace, che misura il menu con le voci che restano)
 static void tableMenuCols(const TableCols& cols, const TableWin& win, int kind, int idCol, uint32_t fixed, int idGroups,
-                          float x, float y, double t0) {
+                          float x, float y, double t0, uint32_t hidden = 0) {
     PopupMenu& m = UI.menu;
     m.items.clear();
     m.kind = kind;
     m.target = -1;
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.order[i];
+        if (hidden >> c & 1) continue;
         bool fx = (fixed >> c & 1) != 0;
         menuAdd(cols[c].title, idCol + c, !fx);
         if (fx || (win.colOn >> c & 1)) m.items.back().icon = MI_CHECK;
