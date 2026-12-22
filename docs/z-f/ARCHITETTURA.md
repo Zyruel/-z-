@@ -1374,10 +1374,12 @@ pool e della shell, non un difetto.
     disposizione: `colOn` e le larghezze scelte non cambiano, e non serve ricordare che cosa era
     nascosto. *Perché un membro di `TableCols`:* lo accende l'app (D-036), e chi inizializza la
     tabella con quattro valori resta com'era.
-    - L'app disegna solo le colonne con `colWd` > 0. La regola la accende il programma minimo
-      (`--colonne-nascoste`, `--prova-colonne`); [z]f fa ancora la stessa cosa per conto suo
-      (`layoutItems`, `app.cpp`).
-    - Misurato (`--prova-colonne`, tre colonne oltre la prima, 100.000 disposizioni): circa 10 ns a
+    - L'app disegna solo le colonne con `colWd` > 0, e `tableDragMove` non tocca il bordo di una
+      colonna che non si vede (senza posto, il massimo sarebbe il minimo e la scelta si perderebbe).
+    - Nel programma minimo la regola la accende `--colonne-nascoste`; `--prova-colonne` la controlla,
+      anche sulla finestra vera. [z]f fa ancora la stessa cosa per conto suo (`layoutItems`,
+      `app.cpp`).
+    - Misurato (`--prova-colonne`, tre colonne oltre la prima, 100.000 disposizioni): 8–16 ns a
       disposizione, con e senza la regola.
   - **`TABLE_COLS` è 24** (per le colonne di [z]t); misurato insieme a 16 con `confronto.sh` (7
     giri, dicembre 2026) su 100.000 voci: gruppi per Tipo 2,8 → 3,3 ms, ordinare per Tipo 36,8 →

@@ -269,6 +269,10 @@ template <class E> static void tableDragMove(TableWin& win, E& e, int x, int y) 
         UI.dirty = true;
         return;
     }
+    // Una colonna che si è nascosta a trascinamento in corso (la finestra ridimensionata da tastiera
+    // col tasto del mouse premuto) non si tocca: senza posto il massimo è il minimo, e la scelta si
+    // perderebbe
+    if (e.shown(b) <= 0) return;
     float d = (float)(win.colDragX0 - at);
     e.set(b, win.colDragW0 + (e.before(b) ? -d : d));
 }

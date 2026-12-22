@@ -1498,17 +1498,20 @@ static void columnsProbe() {
     // Lo spazio che lei lascia va alle altre: di nuovo più larghe del minimo
     ok("prova colonne: lo spazio liberato torna alle altre", count == n - 1 && shown == mn * n - 1 && shown > mn * (n - 1));
 
-    // Ciò che legge la disposizione la tratta come larga 0
+    // Ciò che legge la disposizione la tratta come larga 0. In two è nascosta anche la seconda di yield,
+    // la più a destra: il suo bordo non coincide con quello di una colonna che si vede
+    TableLayout two = place(on, mn * 2 - 1);
+    const int h2 = kColYield[1];
     const float x0 = right - big - 100, x1 = right + 20, pad = UI.padX;
-    bool noBorder = true, noAt = true;
+    bool noBorder = two.colWd[h2] == 0, noAt = noBorder;
     for (float x = x0; x <= x1; x += 1) {
-        noBorder = noBorder && tableColBorderAt(on, less, (int)x, pad) != h;
-        noAt = noAt && tableColAt(on, less, (int)x, pad) != h;
+        noBorder = noBorder && tableColBorderAt(on, less, (int)x, pad) != h && tableColBorderAt(on, two, (int)x, pad) != h2;
+        noAt = noAt && tableColAt(on, less, (int)x, pad) != h && tableColAt(on, two, (int)x, pad) != h2;
     }
     ok("prova colonne: nessun bordo da trascinare sulla nascosta", noBorder);
     ok("prova colonne: l'intestazione non la trova sotto il mouse", noAt);
     ok("prova colonne: la freccia dell'ordine passa a Nome", tableColArrow(on, less, h) == 0 && tableColArrow(on, less, COL_NUM) == COL_NUM);
-    ok("prova colonne: non è l'ultima a destra", tableColLast(on, less) != h);
+    ok("prova colonne: l'ultima a destra è una che si vede", tableColLast(on, two) == COL_NUM);
     ok("prova colonne: non toglie spazio al bordo trascinato", tableColMax(on, less, COL_NUM, big) == big - less.colWd[COL_SIZE]);
     TableLayout none = place(on, 0);
     bool empty = tableColLast(on, none) == -1;
@@ -1551,17 +1554,6 @@ static void columnsProbe() {
     ok("prova colonne: il mouse su un bordo ne disegna la linea", quads(COL_NUM, -1) == plain + 1);
     ok("prova colonne: nessuna linea sulla colonna nascosta", quads(h, -1) == plain && quads(-1, h) == plain);
 
-    // Il menu delle colonne la tiene spuntata, e la scelta (colOn) non cambia
-    TableWin chosen;
-    tableWinInit(on, chosen);
-    uint32_t was = chosen.colOn;
-    place(on, 0);
-    tableMenuCols(on, chosen, 0, CMD_COL, 0, 0, 10, 10, nowMs());
-    bool ticked = (int)UI.menu.items.size() == n;
-    for (const MenuItem& it : UI.menu.items) ticked = ticked && it.icon == MI_CHECK;
-    menuClose();
-    ok("prova colonne: il menu la tiene spuntata", ticked && chosen.colOn == was);
-
     // Quanto costa la disposizione (l'app la rifà a ogni layout), dove si nascondono tutte tranne l'ultima
     // di yield, con la regola e senza
     constexpr int TIMES = 100000;
@@ -1569,8 +1561,8 @@ static void columnsProbe() {
     for (const TableCols* t : { &off, &on }) {
         double t0 = nowMs();
         for (int i = 0; i < TIMES; i++) sink = sink + place(*t, mn).colWd[kColYield[n - 1]];
-        hitchLog(t == &on ? "tempo colonne: 100 000 disposizioni, con hideUnfit" : "tempo colonne: 100 000 disposizioni, senza",
-                 TIMES, nowMs() - t0);
+        hitchLogCount(t == &on ? "tempo colonne: disposizioni, con hideUnfit" : "tempo colonne: disposizioni, senza",
+                      TIMES, nowMs() - t0);
     }
     ok("prova colonne: finita", true);
 }
@@ -1834,7 +1826,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (UI.menu.open) {
             if (menuInside(x, y)) {
                 if (!menuFieldPress(x, y, GetKeyState(VK_SHIFT) < 0, dbl)) menuExec(menuHit(x, y)); // la casella prende il cursore e il menu resta
-            } else menuClose();
+            } else {
+                menuClose();
+                mouseHover(x, y); // ciò che stava sotto il menu torna sotto il mouse (DESIGN §6)
+            }
             M.menuClosedByClick = !UI.menu.open; // chiuso da una voce o da un clic fuori
             return 0;
         }
@@ -1937,7 +1932,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_KEYDOWN: {
         tipHide();
-        if (UI.menu.open) { menuKey(wp); return 0; }
+        if (UI.menu.open) {
+            menuKey(wp);
+            if (!UI.menu.open && M.mx >= 0) mouseHover(M.mx, M.my); // chiuso da Esc: l'hover sotto il mouse fermo
+            return 0;
+        }
         if (appBusy()) { if (wp == VK_ESCAPE) gestureEnd(false); return 0; } // un gesto in corso: solo Esc, che lo annulla
         int mods = (GetKeyState(VK_CONTROL) < 0 ? KC : 0) | (GetKeyState(VK_SHIFT) < 0 ? KS : 0) | (GetKeyState(VK_MENU) < 0 ? KA : 0);
         int cmd = shortcutCmd((UINT)wp, mods);
@@ -2821,6 +2820,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 hitchLog("prova colonne: il mouse sul bordo lo accende", M.colHover == COL_NUM ? 1u : 0u, 0);
                 SendMessageW(UI.hwnd, WM_RBUTTONUP, 0, MAKELPARAM(x, y));
                 hitchLog("prova colonne: col menu aperto il bordo è spento", UI.menu.open && M.colHover == -1 ? 1u : 0u, 0);
+                SendMessageW(UI.hwnd, WM_KEYDOWN, VK_ESCAPE, 0);
+                hitchLog("prova colonne: chiuso il menu con Esc, il bordo si riaccende", !UI.menu.open && M.colHover == COL_NUM ? 1u : 0u, 0);
+                SendMessageW(UI.hwnd, WM_RBUTTONUP, 0, MAKELPARAM(x, y));
                 // La voce che toglie Numero, col mouse dove senza di lei starà il bordo di Tipo
                 M.colOn ^= 1u << COL_NUM;
                 layout();
@@ -2834,6 +2836,37 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 M.colOn ^= 1u << COL_KIND;
                 layout();
                 hitchLog("prova colonne: la colonna che sparisce non resta sotto il mouse", M.colHover == -1 ? 1u : 0u, 0);
+                // La regola sulla finestra vera, stretta finché nessuna colonna ci sta (senza attivarla)
+                tableWinInit(kCols, M);
+                layout();
+                bool hid = kCols.hideUnfit;
+                kCols.hideUnfit = true;
+                RECT wr;
+                GetWindowRect(UI.hwnd, &wr);
+                auto resizeTo = [&](int w) {
+                    SetWindowPos(UI.hwnd, nullptr, 0, 0, w, wr.bottom - wr.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+                };
+                auto gone = [] { return M.colWd[COL_NUM] <= 0 && M.colWd[COL_KIND] <= 0 && M.colWd[COL_SIZE] <= 0; };
+                // Il bordo di Numero preso, poi la finestra si stringe (da tastiera): il movimento non la tocca
+                x = borderX(COL_NUM);
+                SendMessageW(UI.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
+                bool taken = M.colDrag == COL_NUM;
+                resizeTo((int)px(500));
+                SendMessageW(UI.hwnd, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(x - (int)px(30), y));
+                bool kept = gone() && M.colW[COL_NUM] == NUM_W;
+                SendMessageW(UI.hwnd, WM_LBUTTONUP, 0, MAKELPARAM(x - (int)px(30), y));
+                hitchLog("prova colonne: trascinata e sparita, la larghezza scelta resta", taken && kept && M.colDrag == -1 ? 1u : 0u, 0);
+                // Il menu le tiene spuntate, e allargando tornano
+                uint32_t was = M.colOn;
+                SendMessageW(UI.hwnd, WM_RBUTTONUP, 0, MAKELPARAM((int)(M.listX + px(ui::GAP_M)), y));
+                bool ticked = gone() && (int)UI.menu.items.size() == COL_COUNT - 1;
+                for (const MenuItem& it : UI.menu.items) ticked = ticked && it.icon == MI_CHECK;
+                menuClose();
+                resizeTo(wr.right - wr.left);
+                bool back = M.colWd[COL_NUM] > 0 && M.colWd[COL_KIND] > 0 && M.colWd[COL_SIZE] > 0;
+                hitchLog("prova colonne: il menu le tiene spuntate e allargando tornano", ticked && back && M.colOn == was ? 1u : 0u, 0);
+                kCols.hideUnfit = hid;
+                layout();
                 colProbe = false;
                 PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             }

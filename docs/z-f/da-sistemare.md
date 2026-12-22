@@ -63,9 +63,7 @@ Le altre voci del 21/12/2026 le ha decise Zyruel (chi, quando e il motivo in `lo
   Programma minimo a 700 px (colonne già cedute a `COL_MIN`): il bordo di Dimensione trascinato di 30 px a sinistra
   non si muove, ma la larghezza scelta passa da 90 a 48, e allargando la finestra Dimensione resta a 48. Il massimo è
   `room` meno le altre come si vedono, quindi la richiesta viene tagliata sotto la scelta di prima. Da fare: un
-  trascinamento che allarga non salva meno della scelta di prima. Con `hideUnfit` c'è anche il caso di una colonna
-  che si nasconde a trascinamento in corso (la finestra ridimensionata da tastiera col tasto del mouse premuto): la
-  sua scelta diventa il minimo (dal codice, non provato).
+  trascinamento che allarga non salva meno della scelta di prima.
 
 - [ ] **[z]f: il nascondersi delle colonne è scritto due volte** (175; `app/z-f/app.cpp`, `layoutItems`, il ciclo
   su `need` prima di `tableColsPlace`). Il motore ora fa lo stesso con `TableCols::hideUnfit`: sul ramo di [z]f,

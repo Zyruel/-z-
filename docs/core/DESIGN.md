@@ -545,6 +545,7 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       nell'ordine inverso, quando lo spazio c'è. Finché non si vedono non hanno bordo né imbuto, la
       freccia dell'ordine, se era la loro, sta sulla prima, e l'ordine resta; resta anche il loro
       filtro (*Proposta*). Senza, ogni colonna resta, troncata;
+    - una colonna che sparisce mentre se ne trascina il bordo non cambia larghezza;
   - **intestazione:** testo `C_DIM`, freccia ↑/↓ sulla colonna di ordinamento (sulla prima se
     quella non si vede). Clic per ordinare, di nuovo per invertire; il primo clic parte dal più
     grande o recente nelle colonne che l'app dice (date, dimensioni), dalla A nelle altre. Tooltip:
