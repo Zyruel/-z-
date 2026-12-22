@@ -11,6 +11,13 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Appunti in ritardo sotto un menu (z-f-dev, dicembre 2026)
+
+Provato a messaggi su una copia con gli appunti finti (`filtro-casella-prova.py --finti`): incolla nella casella e
+nella lista (anche dell'anteprima) a menu aperto, taglio non riuscito, tendina dei profili; il `WM_CONTEXTMENU` del
+rilascio del tasto Menu lo manda la prova. Resta, con lo schermo:
+- il tasto Menu vero su una voce: il menu si apre una volta, al rilascio resta, Esc lo chiude e il tasto lo riapre.
+
 ## Zip in «Vai a» e ordine per Destinazione (prompt 180, z-f-dev, dicembre 2026)
 
 Provato a messaggi: la riga dello zip (nome, percorso, tra virgolette), «Esegui» coi parametri, Invio anche prima

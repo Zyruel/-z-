@@ -1,16 +1,21 @@
 # [z]f — la casella del campo del filtro (DESIGN comune §7, "campo del filtro"; prompt 177), a soli messaggi:
-# niente mouse né tastiera veri, niente appunti (Ctrl+C, X e V no). La finestra z-f-dev parte ridotta, va sotto
-# tutte le altre senza attivarsi e si chiude per PID. Ogni caso confronta i pixel del campo con quelli dello
-# stesso testo scritto dalla lista (o della lista, per la selezione), quindi non ha immagini salvate.
+# niente mouse né tastiera veri, niente appunti veri (Ctrl+C, X e V no, salvo --finti, sotto). La finestra
+# z-f-dev parte ridotta, va sotto tutte le altre senza attivarsi e si chiude per PID. Ogni caso confronta i
+# pixel del campo con quelli dello stesso testo scritto dalla lista (o della lista, per la selezione), quindi
+# non ha immagini salvate.
 # I tasti con Ctrl, Maiusc o Alt: lo stato della tastiera del solo thread della finestra di prova
 # (AttachThreadInput + SetKeyboardState), non quello della tastiera vera.
 #
 # Uso (da Bash, nella cartella del progetto, con build\z-f-dev.exe compilato):
 #   bash prove/dati-dev.sh salva casella
-#   python -I -X utf8 prove/filtro-casella-prova.py [--exe <file>] [--foto]
+#   python -I -X utf8 prove/filtro-casella-prova.py [--exe <file> | --finti] [--foto]
 #   bash prove/dati-dev.sh rimetti casella
 # Esce con 1 se un caso non torna; con --foto salva le foto dei casi falliti in build\casella-<caso>.png.
-import ctypes, os, runpy, shutil, subprocess, sys, time
+# Con --finti compila (MSVC) una copia temporanea di app\ e core\ con gli appunti finti e aggiunge i casi
+# di Ctrl+V e Ctrl+X che arrivano a menu aperto. Gli appunti veri non si leggono né si scrivono: il testo da
+# incollare è "cab" e arriva tardi, il taglio non riesce; nella copia non si apre nessun file e "Sposta nel
+# Cestino" scrive solo i nomi in un registro. Ctrl+V e Ctrl+X si mandano solo a quella copia.
+import contextlib, ctypes, os, runpy, shutil, subprocess, sys, time
 from ctypes import wintypes as W
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -127,9 +132,9 @@ class Finestra:
         self.post(0x101, vk, base | 0xC0000000)
         time.sleep(0.15)
 
-    def con(self, mods, vk):
-        """Un tasto con i modificatori: mandato (SendMessage) mentre lo stato di tastiera del thread li ha premuti."""
-        time.sleep(0.3)  # i messaggi in coda prima: quello mandato li scavalcherebbe
+    @contextlib.contextmanager
+    def premuti(self, mods):
+        """Nel blocco lo stato di tastiera del thread della finestra ha premuti questi tasti."""
         tid, me = U.GetWindowThreadProcessId(self.h, None), K.GetCurrentThreadId()
         if not U.AttachThreadInput(me, tid, True):
             sys.exit("AttachThreadInput non riuscita")
@@ -144,12 +149,18 @@ class Finestra:
                 stato[CTRL] = stato[ALT] = 0x80
         U.SetKeyboardState(stato)
         try:
-            alt = ALT in mods
-            U.SendMessageTimeoutW(self.h, 0x104 if alt else 0x100, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
-                                  ctypes.byref(ctypes.c_size_t()))
+            yield
         finally:
             U.SetKeyboardState(prima)
             U.AttachThreadInput(me, tid, False)
+
+    def con(self, mods, vk):
+        """Un tasto con i modificatori: mandato (SendMessage) mentre lo stato di tastiera del thread li ha premuti."""
+        time.sleep(0.3)  # i messaggi in coda prima: quello mandato li scavalcherebbe
+        with self.premuti(mods):
+            alt = ALT in mods
+            U.SendMessageTimeoutW(self.h, 0x104 if alt else 0x100, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
+                                  ctypes.byref(ctypes.c_size_t()))
         self.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna
         time.sleep(0.25)
 
@@ -177,11 +188,146 @@ def cartelle():
     return radice
 
 
+# --- appunti finti (--finti) ----------------------------------------------------------------------
+# Che cosa cambia nella copia temporanea: (file, testo di oggi, testo della copia). Ognuno deve esserci una
+# volta sola: se il codice cambia, la prova si ferma invece di toccare gli appunti veri
+FINTI = (
+    ("core/text.cpp", "c->text = clipGetText(nullptr);", 'Sleep(2500); c->text = L"cab";'),
+    ("core/text.cpp", "static void clipSetRun(std::unique_ptr<ClipSet> c) {\n    double t0 = nowMs();\n",
+     'static void fintiScrivi(const wchar_t* che, const std::wstring& t) {\n'
+     '    wchar_t p[MAX_PATH]; FILE* f = nullptr;\n'
+     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_LOG", p, MAX_PATH) || _wfopen_s(&f, p, L"a, ccs=UTF-8") || !f) return;\n'
+     '    fwprintf(f, L"%s %s\\n", che, t.c_str()); fclose(f);\n'
+     '}\n'
+     'static void clipSetRun(std::unique_ptr<ClipSet> c) {\n'
+     '    if (c->target) { Sleep(2500); c->err = 5; } else c->ok = true;\n'
+     '    fintiScrivi(L"testo", c->text);\n'
+     '    HWND to = c->hwnd;\n'
+     '    workPost<WM_APP_CLIPSET>(to, c.release());\n'
+     '    return;\n'
+     '    double t0 = nowMs();\n'),
+    ("app/z-f/shell.cpp", "static bool clipHasFiles() {\n", "static bool clipHasFiles() {\n    return false;\n"),
+    ("app/z-f/shell.cpp", "static bool clipSetPaths(const std::vector<std::wstring>& paths, bool cut) {\n",
+     "static bool clipSetPaths(const std::vector<std::wstring>& paths, bool cut) {\n    return true;\n"),
+    ("app/z-f/shell.cpp", "static void shellOpenStart(const std::wstring& path) {\n",
+     "static void shellOpenStart(const std::wstring& path) {\n    return;\n"),
+    ("app/z-f/fileops.cpp", "static void recyclePaths(std::vector<std::wstring> src) {\n",
+     'static void recyclePaths(std::vector<std::wstring> src) {\n'
+     '    for (const std::wstring& s : src) fintiScrivi(L"cestino", s.substr(s.find_last_of(L\'\\\\\') + 1));\n'
+     '    return;\n'),
+)
+
+
+def compila_finti():
+    radice = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "finti")
+    shutil.rmtree(radice, ignore_errors=True)
+    for d in ("app", "core"):
+        shutil.copytree(os.path.join(QUI, "..", d), os.path.join(radice, d))
+    shutil.copy(os.path.join(QUI, "..", "build.bat"), radice)
+    for nome, vecchio, nuovo in FINTI:
+        f = os.path.join(radice, nome)
+        t = open(f, encoding="utf-8", newline="").read()
+        crlf = "\r\n" in t
+        t = t.replace("\r\n", "\n")
+        if t.count(vecchio) != 1:
+            sys.exit("--finti: in %s non c'è (una volta) %r" % (nome, vecchio))
+        t = t.replace(vecchio, nuovo)
+        open(f, "w", encoding="utf-8", newline="\r\n" if crlf else "\n").write(t)
+    r = subprocess.run(["cmd", "/c", ".\\build.bat", "z-f", "dev"], cwd=radice, capture_output=True)
+    exe = os.path.join(radice, "build", "z-f-dev.exe")
+    if r.returncode or not os.path.exists(exe):
+        sys.exit("--finti: compilazione fallita\n" + r.stdout.decode("cp850", "replace")[-3000:])
+    return exe
+
+
+def appunti(w, ok, vuota, campo, fuori, rif, registro):
+    """Ctrl+V e Ctrl+X il cui esito arriva a menu aperto. Solo sulla copia di --finti."""
+    V, X, UP = ord("V"), ord("X"), 38
+    TUTTO = (0, 0, 1384, 892)
+
+    def attendi():
+        time.sleep(3.2)  # il testo (o il "non riuscito") finto arriva dopo 2,5 s
+
+    def righe():
+        return open(registro, encoding="utf-8-sig").read().split("\n")[:-1] if os.path.exists(registro) else []
+
+    def azzera():
+        if os.path.exists(registro):
+            os.remove(registro)
+
+    vuota(); w.con([CTRL], V); attendi()
+    ok("finti: Ctrl+V dalla lista filtra (cab)", w.vedi(CAMPO) == rif["cab"])
+    vuota(); w.testo("ab"); campo(); w.con([CTRL], ord("A")); w.con([CTRL], V); attendi(); fuori()
+    ok("finti: Ctrl+V nella casella sostituisce la selezione (cab)", w.vedi(CAMPO) == rif["cab"])
+    vuota(); w.testo("ab"); campo(); w.con([CTRL], V); w.tasto(APPS); attendi(); w.tasto(ESC); fuori()
+    ok("menu aperto: l'incolla nella casella si scarta", w.vedi(CAMPO) == rif["ab"])
+    # il guaio: il menu è su zz.txt, il testo arriva, e "Sposta nel Cestino" (7 volte Giù) va su un altro file
+    vuota(); w.tasto(END); w.con([CTRL], V); w.tasto(APPS); attendi(); azzera()
+    for _ in range(7):
+        w.tasto(DOWN)
+    w.tasto(ENTER); time.sleep(0.5)
+    fatto = righe()
+    ok("menu aperto su zz.txt, incolla dalla lista: nel Cestino zz.txt (%s), il filtro non cambia" % ", ".join(fatto),
+       fatto == ["cestino zz.txt"] and w.vedi(CAMPO) == rif[""])
+    vuota(); w.con([CTRL], V); w.destro(300, 200); attendi(); w.tasto(ESC)
+    ok("menu dal tasto destro: l'incolla dalla lista si scarta", w.vedi(CAMPO) == rif[""])
+    vuota(); w.con([CTRL], V); w.tasto(APPS); w.tasto(ESC); attendi()
+    ok("menu chiuso prima che il testo arrivi: entra (cab)", w.vedi(CAMPO) == rif["cab"])
+
+    # il taglio non riuscito: il testo torna e il menu si chiude (lo dice Esc, che allora vuota il filtro)
+    vuota(); w.testo("ab"); campo(); w.con([CTRL], ord("A")); sel = w.vedi(CAMPO)
+    w.con([CTRL], X); w.tasto(APPS); attendi()
+    tornato = w.vedi(CAMPO) == sel
+    w.tasto(ESC)
+    ok("taglio non riuscito a menu aperto: il testo torna", tornato)
+    ok("...e il menu si chiude (Esc vuota il filtro)", w.vedi(CAMPO) == rif[""])
+    # col tasto Menu ancora giù: al rilascio non si riapre
+    vuota(); w.testo("ab"); campo(); w.con([CTRL], ord("A")); w.con([CTRL], X)
+    base = 1 | (U.MapVirtualKeyW(APPS, 4) & 0xFF) << 16 | 1 << 24
+    with w.premuti([APPS]):
+        w.post(0x100, APPS, base)
+        attendi()
+        w.post(0x100, APPS, base | 1 << 30)  # la ripetizione di un tasto tenuto
+        w.post(0x101, APPS, base | 0xC0000000)
+        w.post(0x7B, w.h, -1)  # il WM_CONTEXTMENU del rilascio: Windows lo manda al tasto vero, non a uno mandato
+        time.sleep(0.5)
+    tornato = w.vedi(CAMPO) == sel
+    w.tasto(ESC)
+    ok("tasto Menu tenuto: al rilascio il menu non si riapre", tornato and w.vedi(CAMPO) == rif[""])
+    vuota(); w.testo("ab"); w.tasto(APPS); w.tasto(ESC)
+    ok("il tasto Menu dopo apre di nuovo il menu (Esc chiude lui, il filtro resta)", w.vedi(CAMPO) == rif["ab"])
+
+    # la casella dell'anteprima (cursore della lista su "sotto")
+    vuota(); time.sleep(1.0); w.lontano(); w.clic(1145, Y_CAMPO); w.testo("yx"); w.con([CTRL], ord("A"))
+    sel = w.vedi(CAMPO_PV)
+    w.con([CTRL], V); w.tasto(APPS); attendi(); w.tasto(ESC)
+    ok("anteprima, menu aperto: l'incolla si scarta", w.vedi(CAMPO_PV) == sel)
+    w.con([CTRL], ord("A")); w.con([CTRL], X); w.tasto(APPS); attendi()
+    tornato = w.vedi(CAMPO_PV) == sel
+    w.tasto(ESC)
+    ok("anteprima, taglio non riuscito: il testo torna e il menu si chiude", tornato and w.vedi(CAMPO_PV) != sel)
+    fuori()
+
+    # la tendina dei profili: la sua casella del nome riceve, il filtro no
+    vuota(); w.con([CTRL, SHIFT], ord("P")); time.sleep(0.5); w.tasto(UP); w.tasto(ENTER)
+    p0 = w.vedi(TUTTO); w.con([CTRL], V); attendi()
+    ok("tendina dei profili: Ctrl+V nella casella del nome arriva", w.vedi(TUTTO) != p0)
+    w.tasto(ESC); w.tasto(ESC)
+    vuota(); w.testo("ab"); campo(); w.con([CTRL], V); w.con([CTRL, SHIFT], ord("P")); attendi(); w.tasto(ESC); fuori()
+    ok("tendina dei profili aperta: l'incolla nel filtro si scarta", w.vedi(CAMPO) == rif["ab"])
+
+
 def main():
     a = sys.argv[1:]
     exe = os.path.join(QUI, "..", "build", "z-f-dev.exe")
     if "--exe" in a:
         exe = a[a.index("--exe") + 1]
+    finti = "--finti" in a
+    registro = ""
+    if finti:
+        exe = compila_finti()
+        registro = os.path.join(os.path.dirname(exe), "appunti-finti.txt")
+        os.environ["ZF_FINTI_LOG"] = registro  # lo eredita la finestra di prova
     foto = "--foto" in a
     imp = os.path.join(os.environ["APPDATA"], "z-f-dev", "impostazioni.txt")
     os.makedirs(os.path.dirname(imp), exist_ok=True)
@@ -313,6 +459,17 @@ def main():
         w.testo("q"); fuori()
         ok("casella: AltGr+A non seleziona tutto, la lettera va in fondo (abq)", ferma and w.vedi(CAMPO) == rif["abq"])
 
+        # le ripetizioni del tasto Menu tenuto: il menu aperto resta
+        vuota(); chiuso = w.vedi(LISTA)
+        w.post(0x100, APPS, 1 | 1 << 24); time.sleep(0.4)
+        aperto = w.vedi(LISTA)
+        w.post(0x100, APPS, 1 | 1 << 24 | 1 << 30); time.sleep(0.4)
+        ok("tasto Menu tenuto: la ripetizione non chiude il menu", aperto != chiuso and w.vedi(LISTA) == aperto)
+        w.tasto(ESC)
+
+        if finti:
+            appunti(w, ok, vuota, campo, fuori, rif, registro)
+
         # 10. il pannello F12 sopra il campo non c'è qui; cambio di scheda con Ctrl+Tab
         vuota()
         w.con([CTRL], ord("T")); time.sleep(0.8)
@@ -401,4 +558,5 @@ def dalla_pv(w, t):
     return w.vedi(CAMPO_PV)
 
 
-main()
+if __name__ == "__main__":
+    main()

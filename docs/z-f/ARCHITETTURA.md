@@ -1374,6 +1374,16 @@ pool e della shell, non un difetto.
       e il suo campo non disegnato (`drawPreview`).
     - Il testo di Ctrl+V arriva da un thread, e con gli appunti lenti anche tardi: vale solo se
       intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
+    - **In [z]f un testo degli appunti non cambia il filtro sotto un menu di [z]f:** le voci leggono al
+      clic la selezione e il cursore. `onClipText` scarta il testo per la casella del filtro e per la
+      lista (`smartPasteText`, anche un percorso); la casella del nome di un profilo lo riceve.
+      *Perché:* un testo arrivato dopo il tasto Menu sposterebbe la selezione, e «Sposta nel Cestino»
+      andrebbe su un altro file.
+    - Il testo di un Taglia non riuscito torna solo se la casella ha ancora la tastiera, cioè col menu
+      aperto da tastiera (il mouse la toglie): allora `onClipSet` chiude il menu, e col tasto Menu
+      ancora giù il suo rilascio non lo riapre (`g_menuKeyClosed`).
+    - Le ripetizioni del tasto Menu non fanno niente. Gli appunti in ritardo li prova
+      `filtro-casella-prova.py --finti`, su una copia con gli appunti finti.
     - Misurato (programma minimo, 2000 disegni della barra per stato, due giri): 0,3–0,9 µs a
       disegno, uguali con e senza la tastiera; un tasto rifà la vista, come scritto dalla lista.
     - Misurato in [z]f (5000 file, F12, due giri): filtro 0,02–0,05 ms sia scrivendo dalla lista sia

@@ -42,6 +42,21 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   nella barra laterale lo zip ha quella del file (DESIGN §7). (a) Resta così: in «Vai a» ciò che si apre come cartella
   ha quell'icona (proposta di Claude); (b) anche in «Vai a» lo zip ha la sua icona.
 
+- [ ] **[z]f: altri esiti in ritardo spostano la selezione sotto un menu aperto** (trovato correggendo l'incolla in
+  ritardo, 23/12/2026). Le voci della lista leggono selezione e cursore al clic (`selectedEntries`, `A.sel`). (1)
+  Rilettura della cartella (`listReload`, `app/z-f/app.cpp`; anche l'anteprima), che non chiude il menu: se la voce
+  selezionata sparisce o cambia nome da fuori (un download che finisce), la selezione passa alla vicina. Provato, con
+  il Cestino finto: menu su `zz.txt`, `zz.txt` rinominato da fuori, «Sposta nel Cestino» va su `yx.txt`. Dal codice,
+  non provati: (2) i totali delle cartelle con un filtro per Dimensione (timer 18, `input.cpp`); (3) gli esiti del
+  confronto con un filtro per Stato (`cmpViewWhenIdle`, `compare.cpp`: `rowsHeld` non guarda il menu); (4) la
+  mezzanotte con un filtro per data (timer 19). Strade: (a) se il cursore o la selezione cambiano sotto un menu, il
+  menu si chiude, come col taglio non riuscito (proposta di Claude: un posto solo per tutti e quattro); (b) il menu
+  tiene le voci di quando si è aperto, per nome, e salta quelle sparite; (c) riletture e riordini aspettano che il
+  menu si chiuda, e la lista resta ferma finché è aperto.
+  Il menu completo di Windows non conta tra i menu di [z]f (`A.menu.open`): con lui aperto un incolla in ritardo
+  cambia ancora il filtro. Le sue voci usano i nomi presi all'apertura, ma «Rinomina» su una voce ora nascosta non fa
+  niente, senza avviso (`onShellMenu`; dal codice, non provato).
+
 ## Da correggere
 
 Dalla catena 171-176:
@@ -50,12 +65,6 @@ Dalla catena 171-176:
   `VK_BACK`). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo resta un carattere spaiato e serve
   un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che [z]f usa dal 177: [z]t la usa sul suo ramo,
   quando collega la casella.
-
-- [ ] **[z]f: un incolla o un Ctrl+X fallito arrivati col menu aperto cambiano il filtro sotto il menu** (revisione
-  del 178, non provato in [z]f; `onClipText` e `onClipSet` in `app/z-f/input.cpp`). Ctrl+V nella casella con gli appunti
-  lenti, poi il tasto Menu: il testo arriva e la lista si rifà con il menu aperto. Da controllare se le voci (Cestino,
-  Sposta…) agiscono sulla selezione di quel momento. In [z]t era così: ora l'incolla si scarta, e il taglio non riuscito
-  torna chiudendo il menu (`db0c0f2` su `dev-zt`).
 
 - [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
   ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).

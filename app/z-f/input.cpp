@@ -133,9 +133,17 @@ static bool filterKey(WPARAM vk, bool ctrl, bool shift, bool alt) {
     return k != FILTER_KEY_PASS;
 }
 
+// Il tasto Menu era ancora giù quando il menu si è chiuso da sé (onClipSet): il suo rilascio non lo riapre
+static thread_local bool g_menuKeyClosed = false;
+
 // Testo degli appunti arrivato dal thread (clipAskText): alla casella che l'ha chiesto, se è ancora
-// aperta; nullptr: Ctrl+V nella lista
+// aperta; nullptr: Ctrl+V nella lista.
+// Gli appunti non cambiano il filtro sotto un menu aperto: le sue voci leggono al clic la selezione e il
+// cursore, e con un altro filtro "Sposta nel Cestino" andrebbe su un altro file. Un testo arrivato tardi si
+// scarta (è ancora negli appunti); quello di un taglio non riuscito è solo qui: torna, se la casella ha
+// ancora la tastiera, e allora il menu si chiude (onClipSet)
 static void onClipText(void* target, const std::wstring& t) {
+    if (A.menu.open && (!target || target == &A.fltField)) return; // la casella di un menu (il nome di un profilo) riceve
     if (!target) { smartPasteText(t); return; }
     if (t.empty()) return;
     if (target == &A.fltField) { // la casella del filtro
@@ -155,7 +163,13 @@ static void onClipText(void* target, const std::wstring& t) {
 static void onClipSet(ClipSet* c) {
     if (c->target == &A.fltField) { // la casella del filtro
         PaneScope ps(filterPane());
-        if (tableFilterClipRestore(A, A, *c)) rebuildView(true);
+        if (tableFilterClipRestore(A, A, *c)) {
+            if (A.menu.open) {
+                menuClose();
+                g_menuKeyClosed = GetKeyState(VK_APPS) < 0;
+            }
+            rebuildView(true);
+        }
     } else if (!c->skipped && !c->ok) { // skipped: una copia più recente l'ha sostituita prima di provarci
         TextField* f = clipField(c->target);
         if (f && f->text == c->after && c->at <= (int)f->text.size()) {
@@ -628,15 +642,19 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (DD.armed) { DD.armed = false; DD.deferEntry = -1; } // il clic premuto su una voce: senza il mouse non è più un gesto
         }
         break;
-    case WM_CONTEXTMENU:
+    case WM_CONTEXTMENU: {
+        POINT at = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        const bool keys = at.x == -1 && at.y == -1; // da tastiera: le due parole, MAKELPARAM su x64 non dà -1 esteso
+        if (keys && g_menuKeyClosed) { g_menuKeyClosed = false; return 0; }
         if (OP.open || gotoIsOpen() || gestureBusy()) return 0;
-        if (lp != -1) { // dal mouse (da tastiera lp è -1): nel pannello F12 niente menu di ciò che copre
-            POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        if (!keys) { // dal mouse: nel pannello F12 niente menu di ciò che copre
+            POINT c = at;
             ScreenToClient(hwnd, &c);
             if (statsAt(c.x, c.y)) return 0;
         }
-        onContextMenu(POINT{ GET_X_LPARAM(lp), GET_Y_LPARAM(lp) });
+        onContextMenu(at);
         return 0;
+    }
     case WM_APP_FSDONE:
         onFsDone((DWORD)wp, (FsJob*)lp);
         closeIfIdle(); // dopo il PaneOn dell'esito: la chiusura vede il riquadro attivo vero
@@ -858,6 +876,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Tasti del browser e multimediali (li mandano anche i gesti del touchpad "Spostamento
         // indietro/avanti"): DefWindowProc li trasforma in WM_APPCOMMAND, qui sotto
         if (wp >= VK_BROWSER_BACK && wp <= VK_LAUNCH_APP2) break;
+        // Le ripetizioni del tasto Menu tenuto non fanno niente: aprirebbero e chiuderebbero il menu a turno
+        if (wp == VK_APPS && (lp & (1 << 30))) return 0;
+        g_menuKeyClosed = false;
         g_keyRepeat = (lp & (1 << 30)) != 0; // la conferma sul posto (onKey, profiles.cpp): Canc tenuto premuto nella tendina
         if (!g_keyRepeat) g_delHeld = false;
         else if (wp == VK_DELETE && g_delHeld) return 0; // ha confermato o tolto una conferma: non manda la lista nel Cestino
@@ -876,6 +897,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // altrimenti chiuderebbero la finestra o aprirebbero il suo menu a metà del gesto
         if (gestureBusy()) return 0;
         tipHide();
+        g_menuKeyClosed = false; // Maiusc+F10 (WM_CONTEXTMENU qui sotto) è una richiesta nuova
         gotoWaitKey(wp, true); // un Invio di "Vai a" che aspetta l'esito: Alt+tasto lo annulla come ogni altro tasto
         // Alt+frecce, Alt+Invio, Alt+P (il riquadro di anteprima di Explorer)…: quelli della tabella.
         // Gli altri (Alt+F4, Alt+Spazio) restano a Windows.

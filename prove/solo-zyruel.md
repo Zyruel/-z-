@@ -29,6 +29,12 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## Appunti in ritardo sotto un menu (z-f-dev, dicembre 2026)
+
+- (Zyruel) con gli appunti tenuti aperti da un altro programma: clic nel campo del filtro con del testo, Ctrl+A,
+  Ctrl+X, subito il tasto Menu tenuto giù. Dopo un secondo il testo torna e il menu si chiude; lasciando il tasto
+  non si riapre.
+
 ## Zip in «Vai a» e ordine per Destinazione (prompt 180, z-f-dev, dicembre 2026)
 
 - (Zyruel) lista ordinata per Destinazione con dei collegamenti ancora da leggere, un file trascinato
