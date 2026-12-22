@@ -62,6 +62,15 @@ da far decidere con `/zw:decide` quando c'è: un figlio non lo interrompe. Una d
 deve per forza fare passa da te con `SendMessage`, non da uno screenshot di Zyruel (4 messaggi così
 nella beta.16). Niente polling: il figlio ti richiama da solo.
 
+Un figlio che aspetta il suo subagente di controllo manda una nota a ogni turno, ancora senza commit:
+si risponde in una riga e si aspetta (nella catena 171–176 è successo per quasi ogni sessione).
+
+**Da un turno automatico l'app avvia al massimo circa 4 sessioni dopo un messaggio di Zyruel**
+(deduzione: nella catena 171–176 ha rifiutato due volte il quinto avvio). Rifiutato l'avvio, la
+sessione si propone (`own_initiative`) e si chiede a Zyruel di scrivere «avanti» in chat. `wrap_up`
+si chiama dopo il risultato di `start_session`, mai insieme: il riepilogo direbbe «avviata» una
+sessione rifiutata.
+
 ## 4. La revisione esterna (un figlio per prompt chiuso)
 
 Contesto pulito: **senza il resoconto del figlio**, apposta; il prompt si legge dalla storia di git
