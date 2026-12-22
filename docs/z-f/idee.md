@@ -436,6 +436,20 @@ Le scelte sono in `DESIGN.md` §7, «Confrontare».
 - **"Per contenuto"** come voce a spunta nel menu dell'intestazione centrale (si trova solo se lo si cerca)
   o solo nel pannello delle opzioni (lontano dal confronto).
 
+### Il confronto più veloce e a che punto è: le strade non prese (Zyruel, 22/12/2026)
+
+Le scelte sono nei prompt 181 e 182 (data e motivi in `locale/scelte-design.md`).
+
+- **Priorità delle letture «Per contenuto».** (a) I/O normale solo in rete: il disco del PC resta libero, ma in locale
+  10.000 coppie di file nuovi restano a circa 40 s. (b) Di sfondo com'era: non si fa sentire, ma resta lento.
+- **Quanti file insieme.** (a) 16 ovunque: un numero solo e metà del carico sul server, ma in rete finta 1,7 s invece di 1,4
+  ogni 2.000 coppie. (b) 8 com'era: il minimo carico su server e dischi rotativi (da riprendere se una rete vera o un disco
+  rotativo ne soffrono).
+- **La riga in lettura.** (a) ⋯ più chiaro (`C_TEXT`) e ⋯ tenue per la coda: niente animazione, ma si nota meno e non dice che
+  il lavoro va avanti. (b) Tutto ⋯ com'era.
+- **L'avanzamento.** (a) Nella barra in fondo del riquadro sinistro: più posto, ma lontano da «Per contenuto» e sembra
+  riguardare solo quel lato. (b) Solo nel tooltip di ⋯: la barra resta com'è, ma bisogna andarci sopra col mouse.
+
 ### Confronto tra cartelle: righe allineate, le strade non prese (Zyruel, 19/12/2026, prompt 146)
 
 Le scelte sono in `DESIGN.md` §10; la rappresentazione in `ARCHITETTURA.md`, "Confronto di due
@@ -532,7 +546,8 @@ Zyruel tra le ragioni offerte (nessuno scritto con parole sue). Qui le strade la
   fine e qualche blocco sopra una soglia, con «controllo parziale» (può dire «uguale» di due file diversi); un tetto di tempo
   (non ripetibile), un tetto più alto (memoria: circa 100 byte a voce) o nessun tetto (un milione di file blocca il lavoro); 4
   letture insieme (in locale 126–132 ms contro 223–228 per 10.000 file, ma su rete 13,7 s invece di 8,1 s), 16 (5,1 s su
-  rete, 16 file aperti per volta) o un numero che dipende dal tipo di unità; ID o data di creazione nella chiave degli esiti
+  rete, 16 file aperti per volta) o un numero che dipende dal tipo di unità (scelto poi il 22/12/2026: 16 in locale, 32 in rete,
+  prompt 181); ID o data di creazione nella chiave degli esiti
   ricordati (una chiamata in più per file); una scorciatoia per «Confronta per contenuto» in `kShortcuts`; ricordare lo stato
   di una cartella solo finché nessun evento di `watch.cpp` la tocca (serve l'elenco delle cartelle sorvegliate).
 - **Vista allineata (A13–A17)** (in parte superata: con l'ordine unico del prompt 163 una riga ha un valore solo per

@@ -13,6 +13,8 @@
 | [177 · [z]f: il campo del filtro è una casella dopo un clic](177-zf-casella-del-filtro.md) | in corso | 179 | — |
 | [178 · [z]t: il campo del filtro è una casella dopo un clic](178-zt-casella-del-filtro.md) | bozza | 177 | — |
 | [180 · [z]f: uno zip in «Vai a» si apre, e le destinazioni aspettano il gesto](180-zf-zip-in-vai-a-e-destinazioni.md) | pronto | 177 | — |
+| [181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete](181-zf-confronto-contenuto-veloce.md) | pronto | 180 | — |
+| [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
