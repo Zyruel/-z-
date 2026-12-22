@@ -4,8 +4,8 @@
 // file di core/ usa qualcosa di [z]f, qui non compila.
 //
 // Compilare (da Bash, nella cartella del progetto; l'exe va in build\):
-//   cmd //c '.\build.bat prova prove\motore-minimo.cpp /Ibuild /link /SUBSYSTEM:WINDOWS'
-// (/Ibuild: gli shader precompilati da build.bat z-f; senza, si compilano all'avvio)
+//   cmd //c '.\build.bat prova prove\motore-minimo.cpp /link /SUBSYSTEM:WINDOWS'
+// (gli shader precompilati li fa build.bat a ogni compilazione, in build\gen\prova o \motore)
 // Con zig, le opzioni di build_zig.bat più -Wno-unused-function: il programma non usa tutte le
 // funzioni static del motore (workDrain, fontLineH…), e zig avvisa per ognuna; MSVC no.
 // Uso: build\motore-minimo.exe [--prova-avvio] [--prova-menu=N] [--chiaro] [--barra-nascosta] [--scala=1,75]
@@ -66,14 +66,14 @@
 //   - F12: il pannello delle statistiche del motore (i peggiori ripartono da zero)
 //   - in fondo a destra il campione dei colori d'identità: "Accento" in C_ACCENT, "Errore" in C_ERR e un
 //     rettangolo di selezione (C_MARQUEE con il contorno C_SEL_EDGE). Con /DPROVA_COLORI_APP (build.bat
-//     prova prove\motore-minimo.cpp /Ibuild /DPROVA_COLORI_APP /link /SUBSYSTEM:WINDOWS) l'app sceglie
+//     prova prove\motore-minimo.cpp /DPROVA_COLORI_APP /link /SUBSYSTEM:WINDOWS) l'app sceglie
 //     altri colori, un'altra finestra e un altro avviso d'errore con ZF_COLORS_APP, ZF_WINDOW_* e
 //     ZF_NOTICE_ERROR (prompt 121). La finestra minima (ZF_WINDOW_MIN_*) il programma non la applica
 //     (niente WM_GETMINMAXINFO): la prova prove\colori-prova.cpp ne stampa i valori
 //   - --prova-immagine[=N] (prompt 123): una texture di 2048x2048 con righe sottili nello slot
 //     dell'anteprima (G.prevTex), disegnata in alto a sinistra ridotta a 0,6, a 1:1 e dall'angolo, e con
 //     N > 0 N volte su tutta la finestra; con --prova-avvio il lavoro GPU del frame (F12 acceso) nel
-//     registro. Con /DPROVA_IMG_LINEAR (build.bat prova prove\motore-minimo.cpp /Ibuild /DPROVA_IMG_LINEAR
+//     registro. Con /DPROVA_IMG_LINEAR (build.bat prova prove\motore-minimo.cpp /DPROVA_IMG_LINEAR
 //     /link /SUBSYSTEM:WINDOWS) l'app chiede ZF_IMG_LINEAR e le immagini sono campionate in modo lineare;
 //     --gpu=warp e --gpu=hw scelgono il renderer (come in [z]f)
 //   - --barra-nascosta: parte con la barra laterale nascosta (la banda), per le foto con i messaggi

@@ -886,7 +886,7 @@ pool e della shell, non un difetto.
     che azzera i campi senza inizializzatore come per uno statico.
   - *`G` senza stringhe:* `Gfx` (`G`, `thread_local` diretto) ha solo puntatori e numeri: una
     stringa nei suoi inizializzatori darebbe a `G` un inizializzatore per thread con MSVC (`??__EG`
-    nel `.map`, `LINK=/MAP`).
+    nel `.map`, `build.bat z-f dev map`).
 - **Rendering ibrido** (predefinito, `core/hybrid.cpp`): il primo frame lo disegna WARP, il renderer
   software di Direct3D. Quando WARP è pronto, un thread inizializza la GPU; poi il programma passa
   alla GPU senza sfarfallio: disegna su una seconda finestra figlia posta sotto la prima, aspetta
@@ -4775,23 +4775,39 @@ Come si compila (comandi da Bash, build di prova, `debug`, programmi di `prove\`
 incrociata) è in `/prova` (`.claude/skills/prova`, "Compilare"); le regole (zero avvisi, quale exe
 usa Zyruel) in `CLAUDE.md` e in `.claude/rules/z-f.md`, "Compilare e provare [z]f". Qui come è fatta la build e perché.
 
-- **`build.bat`** trova `cl.exe` con `vswhere` e ne mette la cartella nel PATH, perché
-  `vcvars64.bat` lo chiama per nome: senza, scrive "vswhere.exe non è riconosciuto" (innocuo, ma
-  in mezzo all'uscita dove si cercano gli avvisi). L'icona (`app\z-f\z-f.rc`) la compila `rc.exe` del
-  Windows SDK in `build\z-f.res`, che va al link con il resto. `build.bat z-f dev` aggiunge `ZF_DEV`
-  (sezione "Nome tecnico") e scrive `build\z-f-dev.exe`, che si compila anche mentre `z-f.exe` è
-  aperto.
-- **Shader:** con `fxc.exe` nel PATH (Windows SDK) si precompilano e l'avvio è più rapido;
-  altrimenti si compilano all'avvio, e la barra di stato lo segnala. Per questo `kShaderSrc` in
-  `gfx.cpp` è una copia di `shader.hlsl`, doppia di proposito: senza, zig e MSVC senza fxc non
-  avrebbero shader. Chi cambia `shader.hlsl` cambia anche lei.
-- **zig** (`build_zig.bat`, build di prova): usa gli shader precompilati se `build.bat` li ha già
-  prodotti in `build\`. Le intestazioni mingw di zig (anche la 0.17) non dichiarano
-  `IWICBitmapSourceTransform`, la decodifica JPEG ridotta dell'anteprima: la dichiara `base.h`
-  quando manca, con la dichiarazione del Windows SDK. *Misurato* (29/11, zig 0.17.1): nessun
-  avviso con i flag di `build_zig.bat` né con quelli della compilazione incrociata di `/prova`; un
-  JPEG da 3840×2400 si decodifica in 23,1 ms, contro 21,4 della build MSVC, quindi anche con zig
-  passa dalla decodifica ridotta.
+- **`build.bat`** non prende dall'ambiente di chi lancia ciò che cambierebbe l'exe, perché ciò che
+  entra nell'exe che si firma deve vedersi in git (Issue 29). È una protezione parziale: chi gira
+  come l'utente può ancora cambiare l'exe dopo. *Misurato:* `build.bat firma` 1,8 s.
+  - **Ambiente:** la cartella di Windows viene da `__APPDIR__` e Program Files dal registro
+    (`reg.exe` di System32); se `ComSpec` non è il `cmd` di Windows (lo usano i `for /f`) si ferma.
+    Nel PATH restano il sistema e la cartella dell'Installer (`vcvars64.bat` chiama `vswhere` per
+    nome), e la cartella corrente esce dalla ricerca dei comandi. Si svuota ciò che `cl`, `link` e
+    `rc` leggono (`INCLUDE`, `LIB`, `CL`, `LINK`…) e, per inizio del nome, ciò che leggono gli
+    script di `vcvars64` (`VC`, `VS`, `Windows`, `Framework`, `__`…). Il resto (`TEMP`,
+    `USERPROFILE`…) è quello di chi lancia. Il suo PATH torna solo per zig.
+  - **Strumenti:** Visual Studio lo trova `vswhere`; `cl`, `rc` e `fxc` partono per percorso, da
+    `VCToolsInstallDir` e `WindowsSdkVerBinPath`, e `link` lo avvia `cl` dalla sua cartella.
+  - **Si ferma** se uno strumento o una cartella di `INCLUDE`, `EXTERNAL_INCLUDE` o `LIB` non sta
+    sotto Program Files, e se nella radice del progetto c'è una `*.lib`: `link` cerca le librerie
+    prima lì. Il link di `debug` non è incrementale, così non riparte da un exe lasciato in
+    `build\`.
+  - **Icona e varianti:** l'icona (`app\z-f\z-f.rc`) la compila `rc.exe` in `build\z-f.res`, che va
+    al link con il resto. `build.bat z-f dev` aggiunge `ZF_DEV` (sezione "Nome tecnico") e scrive
+    `build\z-f-dev.exe`, che si compila anche mentre `z-f.exe` è aperto; `build.bat z-f dev map`
+    scrive anche il `.map` (l'exe non cambia).
+- **Shader:** con `fxc.exe` nel Windows SDK si precompilano e l'avvio è più rapido; altrimenti si
+  compilano all'avvio, e la barra di stato lo segnala. Le intestazioni generate stanno in
+  `build\gen\<app>` (o `prova`, `motore`), rifatta a ogni compilazione (`firma` non ne usa): è
+  l'unica cartella di `build\` tra le `/I`.
+  `kShaderSrc` in `gfx.cpp` è una copia di `shader.hlsl`, doppia di proposito: senza, zig e MSVC
+  senza fxc non avrebbero shader. Chi cambia `shader.hlsl` cambia anche lei.
+- **zig** (`build_zig.bat`, build di prova): usa gli shader precompilati che l'ultimo `build.bat`
+  della stessa app (o di `motore`) ha lasciato in `build\gen\`. Le intestazioni mingw di zig
+  (anche la 0.17) non dichiarano `IWICBitmapSourceTransform`, la decodifica JPEG ridotta
+  dell'anteprima: la dichiara `base.h` quando manca, con la dichiarazione del Windows SDK.
+  *Misurato* (29/11, zig 0.17.1): nessun avviso con i flag di `build_zig.bat` né con quelli della
+  compilazione incrociata di `/prova`; un JPEG da 3840×2400 si decodifica in 23,1 ms, contro 21,4
+  della build MSVC, quindi anche con zig passa dalla decodifica ridotta.
 - **Avvisi con zig:** `build_zig.bat` ha quelli della skill `/prova` (`-Wall -Wextra`), un'uscita a
   scelta con o senza `ZF_DEV`, e `build_zig.bat z-f verifica`, che compila le due varianti senza link
   (`-c`, `-O0`) e dice solo gli avvisi, con l'uscita 1 se ce ne sono. `-fsyntax-only` con `zig c++`

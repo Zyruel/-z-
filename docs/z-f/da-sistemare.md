@@ -48,6 +48,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   nascosta e spuntata: il clic la toglie, un altro la rimette, e si vede solo riaprendo il menu. (a) **Proposta:**
   lasciare, la spunta dice la scelta e la colonna torna allargando; (b) l'app avvisa ("La colonna non ci sta: allarga
   la finestra"); (c) la voce del menu lo dice a destra.
+- [ ] **`build.bat`: l'ambiente si pulisce per elenco o si rifà da un elenco di ciò che resta?** (prompt 176). Oggi si
+  svuotano le variabili che `cl`, `link`, `rc` leggono e, per inizio del nome, quelle degli script di `vcvars64` (`VC`,
+  `VS`, `Windows`, `Framework`…). Una variabile che un Visual Studio nuovo cominci a leggere con un altro nome passerebbe,
+  e una di quelle rimaste (`TEMP`, `USERPROFILE`) con virgolette e `&` diventa un comando dentro gli script di
+  Microsoft e in `build_zig.bat` (`TEMP`). (a) **Proposta:** lasciare, la protezione è parziale per scelta (D-036); (b) svuotare tutto tranne un elenco
+  di variabili di Windows: chiude le variabili nuove (non quelle tenute), ma va riprovato a ogni aggiornamento di Visual
+  Studio e a zig va ridato tutto l'ambiente.
 
 Le altre voci del 21/12/2026 le ha decise Zyruel (chi, quando e il motivo in `locale/scelte-design.md`).
 
@@ -222,4 +229,21 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Proposta di Claude, non da fare, da decidere con Zyruel
   se mai si vede. Visto il 167: `ERROR_NO_NET_OR_BAD_PATH` (1203) conta come «non risponde» da solo, come in `netDown`,
   anche se Windows lo dà pure per un percorso di rete malformato.
+
+- [ ] **`tabella-misura.exe verifica` va in errore di memoria** (visto al prompt 176; `prove\tabella-misura.cpp` o il
+  motore della tabella, `dev-core`). `build.bat prova prove\tabella-misura.cpp`, poi `build\tabella-misura.exe
+  verifica`: "Segmentation fault" (uscita 139), anche compilato col `build.bat` di prima e anche sul codice di
+  `200728d` (`bash prove\confronto.sh` si ferma lì, sull'exe "prima"). La causa non è cercata: finché c'è, la
+  verifica "prima e dopo" della tabella non si può fare.
+- [ ] **`prove\grafico-misura.cpp` non compila più** (visto al prompt 176, `dev-core`): `core/text.cpp(627)`, errore
+  C2129, `workStartFailed` dichiarata e mai definita nel programma; anche col `build.bat` di prima. Gli manca la
+  parte del motore che la definisce (o il suo stub).
+- [ ] **`build.bat`: due compilazioni della stessa app nella stessa cartella insieme si pestano** (prompt 176). `z-f` e
+  `z-f dev` condividono `build\z-f.obj`, `build\z-f.res` (così anche prima) e `build\gen\z-f`: se la seconda svuota le
+  intestazioni mentre la prima compila, la prima può scrivere un exe che compila gli shader all'avvio, senza errori
+  (letto nel codice, non riprodotto). Una cartella di oggetti e intestazioni per modo li separa; `build_zig.bat` deve
+  allora sapere quale prendere.
+- [ ] **La skill `/prova` chiede ancora il `.map` con `LINK=`** (prompt 176; `.claude/skills/prova/SKILL.md`, circa riga
+  486, nella cartella principale: una sessione figlia non la può cambiare). `build.bat` ora svuota `LINK`: il comando
+  compila e il `.map` non nasce. Va scritto `cmd //c '.\build.bat z-f dev map'`.
 

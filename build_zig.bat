@@ -2,8 +2,8 @@
 rem Alternativa senza Visual Studio: zig come compilatore C++ (winget install zig.zig)
 rem Scrive la build di prova (<app>-dev.exe), non <app>.exe: quella è la build MSVC, con shell32 e
 rem ole32 a caricamento ritardato, che zig non fa. Gli shader precompilati da build.bat
-rem (build\shader_*.h) si usano se ci sono; altrimenti si compilano all'avvio. app\<app>\<app>.rc
-rem (l'icona) lo compila zig stesso (dalla 0.12).
+rem (build\gen\<app>\shader_*.h, dell'ultima compilazione) si usano se ci sono; altrimenti si
+rem compilano all'avvio. app\<app>\<app>.rc (l'icona) lo compila zig stesso (dalla 0.12).
 rem <app> è il nome della cartella in app\ (z-f), obbligatorio come in build.bat.
 rem Uso:  build_zig.bat <app>                        build\<app>-dev.exe, con ZF_DEV
 rem       build_zig.bat <app> <file.exe> [senza-dev]  un'uscita a scelta (lo scratchpad, per non
@@ -25,9 +25,11 @@ if not %errorlevel%==0 (
     exit /b 1
 )
 if not exist build mkdir build
-set "OPZ=-target x86_64-windows-gnu -std=c++17 -municode -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-date-time -DUNICODE -D_UNICODE -Ibuild"
+set "OPZ=-target x86_64-windows-gnu -std=c++17 -municode -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-date-time -DUNICODE -D_UNICODE"
 set "LIBS=-Wl,--subsystem,windows -luser32 -lgdi32 -ld3d11 -lshell32 -lole32 -luuid -ladvapi32 -lwinhttp -lbcrypt"
 set "APP=%~1"
+rem gli shader precompilati dall'ultimo build.bat della stessa app (o del motore)
+set "OPZ=%OPZ% -Ibuild\gen\%APP%"
 if /i "%APP%"=="motore" goto :motore
 if "%APP%"=="" goto :uso
 if not exist "app\%APP%\%APP%.cpp" goto :uso
