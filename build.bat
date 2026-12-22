@@ -14,8 +14,8 @@ rem file di core\. Il nome e' obbligatorio: senza, l'uso ed esce.
 rem Con un terzo argomento "map" (build.bat <app> dev map) il link scrive anche <exe>.map.
 rem PATH, CL, LINK, INCLUDE, LIB e le variabili di Visual Studio di chi lancia non valgono, gli
 rem strumenti e le cartelle di INCLUDE e LIB devono stare sotto Program Files e le intestazioni
-rem generate stanno in build\gen\<app> (o \prova, \motore), rifatta a ogni compilazione (firma non
-rem ne usa).
+rem generate stanno in build\gen\<app> (con -dev o -debug nei due modi, o \prova, \motore), rifatta
+rem a ogni compilazione (firma non ne usa).
 rem Da Bash, nella cartella del progetto:  cmd //c '.\build.bat z-f dev'
 rem (con ".\": dove la cartella corrente non e' nella ricerca dei comandi, "build.bat" da solo non
 rem si trova)
@@ -123,10 +123,13 @@ call :cartelle EXTERNAL_INCLUDE || goto :fail
 call :cartelle LIB || goto :fail
 
 if not exist build mkdir build
-rem Le opzioni dei programmi di prova, uguali per tutti (anche per il programma minimo del motore)
-rem Le intestazioni generate: una cartella per app (o prova, motore), cosi' una compilazione non
-rem svuota quella di un'altra che gira
+rem La cartella di cio' che la compilazione genera (shader e, per un'app, oggetto e risorse): una per
+rem app e per modo (o prova, motore), cosi' "z-f dev" non toglie ne' riscrive i file della release
+rem che gira nella stessa cartella
 set "GEN=build\gen\%APP%"
+if /i "%MODE%"=="dev" set "GEN=build\gen\%APP%-dev"
+if /i "%MODE%"=="debug" set "GEN=build\gen\%APP%-debug"
+rem Le opzioni dei programmi di prova, uguali per tutti (anche per il programma minimo del motore)
 set "PROVA=/nologo /std:c++17 /utf-8 /EHsc /W3 /O2 /MT /DUNICODE /D_UNICODE /I%GEN% /Fo:build\ /Fe:build\"
 if /i "%MODE%"=="firma" (
     "%T_CL%" /nologo /std:c++17 /utf-8 /EHsc /W3 /O2 /DUNICODE /D_UNICODE /Fo:build\ /Fe:build\firma.exe strumenti\firma.cpp || goto :fail
@@ -134,27 +137,32 @@ if /i "%MODE%"=="firma" (
     exit /b 0
 )
 
-rem La cartella delle intestazioni generate (gli shader precompilati) si rifa' a ogni compilazione:
-rem cio' che c'era prima non entra. E' l'unica cartella di build\ tra le /I
+rem La cartella generata si rifa' a ogni compilazione: cio' che c'era prima non entra. E' l'unica
+rem cartella di build\ tra le /I
 if exist "%GEN%" rd /s /q "%GEN%"
 if exist "%GEN%" goto :nogen
 mkdir "%GEN%" || goto :fail
-rem Shader precompilati: avvio piu' rapido. Senza fxc si compilano a runtime.
+rem build_zig.bat prende da qui la cartella dell'ultima compilazione
+> "build\gen\%APP%.ultima" echo %GEN%
+rem Shader precompilati: avvio piu' rapido. Senza fxc si compilano a runtime. Con fxc, SHADERS dice a
+rem core\base.h che ci devono essere: se un'altra compilazione li toglie nel frattempo, e' un errore e
+rem non un exe senza
+set "SHADERS="
 if not exist "%T_FXC%" goto :nofxc
 "%T_FXC%" /nologo /T vs_4_0 /E vs /O3 /Fh %GEN%\shader_vs.h /Vn g_vs core\shader.hlsl >nul || goto :fail
 "%T_FXC%" /nologo /T ps_4_0 /E ps /O3 /Fh %GEN%\shader_ps.h /Vn g_ps core\shader.hlsl >nul || goto :fail
+set "SHADERS=/DZF_SHADERS_FXC"
 goto :compile
 :nofxc
 echo [avviso] fxc non trovato: gli shader saranno compilati all'avvio.
 
 :compile
 if /i "%MODE%"=="prova" goto :prova
-rem Il programma minimo usa gli shader appena compilati di questa cartella (in una copia di lavoro
-rem build\ e' sua)
+rem Il programma minimo non ha risorse: va a :motore con gli shader di build\gen\motore
 if /i "%MODE%"=="motore" goto :motore
 rem Risorse dell'exe (l'icona): rc e' nel Windows SDK, come fxc, ma non e' facoltativo: senza, la
 rem compilazione si ferma (l'exe resterebbe senza icona)
-"%T_RC%" /nologo /fo build\%APP%.res app\%APP%\%APP%.rc || goto :fail
+"%T_RC%" /nologo /fo %GEN%\%APP%.res app\%APP%\%APP%.rc || goto :fail
 rem shell32 e ole32 si caricano solo al primo uso (icone, menu, appunti), winhttp e bcrypt al primo
 rem controllo degli aggiornamenti: avvio piu' leggero. d3d11.dll (e con lei dxgi.dll) si carica alla
 rem prima finestra: il processo con la sola icona (--icona) non le carica mai
@@ -165,13 +173,13 @@ set "OUT=build\%APP%.exe"
 set "DEV="
 if /i "%MODE%"=="dev" set "OUT=build\%APP%-dev.exe"
 if /i "%MODE%"=="dev" set "DEV=/DZF_DEV"
-set "COMMON=/nologo /std:c++17 /utf-8 /EHsc /W3 /DUNICODE /D_UNICODE /I%GEN% /Fo:build\ /Fe:%OUT%"
+set "COMMON=/nologo /std:c++17 /utf-8 /EHsc /W3 /DUNICODE /D_UNICODE %SHADERS% /I%GEN% /Fo:%GEN%\ /Fe:%OUT%"
 set "MAPF="
 if /i "%~3"=="map" set "MAPF=/MAP:%OUT:~0,-4%.map"
 if /i "%MODE%"=="debug" (
-    "%T_CL%" %COMMON% /Od /Zi /MTd /Fd:build\ app\%APP%\%APP%.cpp build\%APP%.res /link /SUBSYSTEM:WINDOWS /DEBUG /INCREMENTAL:NO %DELAY% %MAPF% || goto :fail
+    "%T_CL%" %COMMON% /Od /Zi /MTd /Fd:build\ app\%APP%\%APP%.cpp %GEN%\%APP%.res /link /SUBSYSTEM:WINDOWS /DEBUG /INCREMENTAL:NO %DELAY% %MAPF% || goto :fail
 ) else (
-    "%T_CL%" %COMMON% %DEV% /O2 /Oi /GS- /Gy /MT /DNDEBUG app\%APP%\%APP%.cpp build\%APP%.res /link /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF %DELAY% %MAPF% || goto :fail
+    "%T_CL%" %COMMON% %DEV% /O2 /Oi /GS- /Gy /MT /DNDEBUG app\%APP%\%APP%.cpp %GEN%\%APP%.res /link /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF %DELAY% %MAPF% || goto :fail
 )
 echo.
 echo Fatto: %OUT%  [%MODE%]
@@ -182,11 +190,12 @@ rem Gli argomenti dopo "prova": il sorgente e cio' che gli serve (librerie, /Ico
 rem exe vanno in build\ (escluso da git), con le stesse opzioni per tutti i programmi di prova
 set "ARGS=%*"
 call set "ARGS=%%ARGS:*prova=%%"
-if "%ARGS%"=="" (
+rem "if not defined": un confronto fra virgolette si rompe con un argomento fra virgolette e spazi
+if not defined ARGS (
     echo Uso: build.bat prova prove\x.cpp [librerie e opzioni di cl]
     exit /b 1
 )
-"%T_CL%" %PROVA% %ARGS% || goto :fail
+"%T_CL%" %PROVA% %SHADERS% %ARGS% || goto :fail
 echo.
 echo Fatto: programma di prova in build\
 exit /b 0
@@ -198,7 +207,7 @@ rem cercarli (cl non cambia l'esito per un avviso)
 set "ERR=0"
 set "OUTM=build\motore-msvc.txt"
 echo MSVC
-"%T_CL%" %PROVA% prove\motore-minimo.cpp /link /SUBSYSTEM:WINDOWS > "%OUTM%" 2>&1 || set "ERR=1"
+"%T_CL%" %PROVA% %SHADERS% prove\motore-minimo.cpp /link /SUBSYSTEM:WINDOWS > "%OUTM%" 2>&1 || set "ERR=1"
 type "%OUTM%"
 findstr /c:": warning " "%OUTM%" >nul && set "ERR=1"
 del /q "%OUTM%" 2>nul
@@ -207,9 +216,11 @@ rem zig sta fuori dal PATH del sistema: gli si ridanno il PATH di prima, solo qu
 setlocal EnableDelayedExpansion
 set "PATH=!PATH0!"
 setlocal DisableDelayedExpansion
-where zig >nul 2>nul
+rem where per percorso: con il PATH di chi lancia un where.exe qualsiasi farebbe saltare zig
+"%SystemRoot%\System32\where.exe" zig >nul 2>nul
 if %errorlevel%==0 (
-    call "%~dp0build_zig.bat" motore || set "ERR=1"
+    rem "call" raddoppia i "^" di un percorso intero: la cartella e' gia' quella corrente
+    call .\build_zig.bat motore || set "ERR=1"
 ) else (
     echo [avviso] zig non trovato: controllati solo gli avvisi di MSVC. winget install zig.zig
 )
@@ -250,7 +261,7 @@ exit /b 1
 :librerie
 echo Nella cartella del progetto ci sono librerie ^(*.lib^): il link le prenderebbe al posto di quelle
 echo del Windows SDK. Spostale o cancellale:
-dir /b "*.lib"
+dir /b /a "*.lib"
 goto :fail
 
 :nopf

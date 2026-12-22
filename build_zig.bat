@@ -2,8 +2,9 @@
 rem Alternativa senza Visual Studio: zig come compilatore C++ (winget install zig.zig)
 rem Scrive la build di prova (<app>-dev.exe), non <app>.exe: quella è la build MSVC, con shell32 e
 rem ole32 a caricamento ritardato, che zig non fa. Gli shader precompilati da build.bat
-rem (build\gen\<app>\shader_*.h, dell'ultima compilazione) si usano se ci sono; altrimenti si
-rem compilano all'avvio. app\<app>\<app>.rc (l'icona) lo compila zig stesso (dalla 0.12).
+rem (build\gen\...\shader_*.h dell'ultima compilazione della stessa app: build\gen\<app>.ultima dice
+rem quale cartella) si usano se ci sono; altrimenti si compilano all'avvio. app\<app>\<app>.rc
+rem (l'icona) lo compila zig stesso (dalla 0.12).
 rem <app> è il nome della cartella in app\ (z-f), obbligatorio come in build.bat.
 rem Uso:  build_zig.bat <app>                        build\<app>-dev.exe, con ZF_DEV
 rem       build_zig.bat <app> <file.exe> [senza-dev]  un'uscita a scelta (lo scratchpad, per non
@@ -19,7 +20,8 @@ rem ({ L"Shift+F10", M_MORE } in kShortcuts). La verifica compila con -O0: gli a
 rem vengono dall'analisi del codice, non dall'ottimizzazione, e così costa meno della metà.
 setlocal
 cd /d "%~dp0"
-where zig >nul 2>nul
+rem where e findstr per percorso: build.bat motore lancia questo file col PATH di chi lancia
+"%SystemRoot%\System32\where.exe" zig >nul 2>nul
 if not %errorlevel%==0 (
     echo zig non trovato. Installalo con:  winget install zig.zig
     exit /b 1
@@ -29,7 +31,9 @@ set "OPZ=-target x86_64-windows-gnu -std=c++17 -municode -Wall -Wextra -Wno-unus
 set "LIBS=-Wl,--subsystem,windows -luser32 -lgdi32 -ld3d11 -lshell32 -lole32 -luuid -ladvapi32 -lwinhttp -lbcrypt"
 set "APP=%~1"
 rem gli shader precompilati dall'ultimo build.bat della stessa app (o del motore)
-set "OPZ=%OPZ% -Ibuild\gen\%APP%"
+set "GEN=build\gen\%APP%"
+if exist "build\gen\%APP%.ultima" set /p GEN=< "build\gen\%APP%.ultima"
+set "OPZ=%OPZ% -I%GEN%"
 if /i "%APP%"=="motore" goto :motore
 if "%APP%"=="" goto :uso
 if not exist "app\%APP%\%APP%.cpp" goto :uso
@@ -63,7 +67,7 @@ type "%TMPV%-dev.txt"
 echo senza ZF_DEV
 zig c++ %OPZ% -O0 -DZF_VERIFICA=%RANDOM% -c %SRC% -o "%TMPV%.obj" 2> "%TMPV%.txt" || set "ERR=1"
 type "%TMPV%.txt"
-findstr /c:"warning:" "%TMPV%-dev.txt" "%TMPV%.txt" >nul && set "ERR=1"
+"%SystemRoot%\System32\findstr.exe" /c:"warning:" "%TMPV%-dev.txt" "%TMPV%.txt" >nul && set "ERR=1"
 del /q "%TMPV%-dev.obj" "%TMPV%.obj" "%TMPV%-dev.txt" "%TMPV%.txt" 2>nul
 if "%ERR%"=="1" (
     echo Verifica: avvisi o errori, sopra.
@@ -79,7 +83,7 @@ set "TMPV=%TEMP%\motore-verifica-%RANDOM%"
 set "ERR=0"
 zig c++ %OPZ% -O0 -Wno-unused-function -c prove\motore-minimo.cpp -o "%TMPV%.obj" 2> "%TMPV%.txt" || set "ERR=1"
 type "%TMPV%.txt"
-findstr /c:"warning:" "%TMPV%.txt" >nul && set "ERR=1"
+"%SystemRoot%\System32\findstr.exe" /c:"warning:" "%TMPV%.txt" >nul && set "ERR=1"
 del /q "%TMPV%.obj" "%TMPV%.txt" 2>nul
 exit /b %ERR%
 

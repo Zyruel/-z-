@@ -4791,20 +4791,24 @@ usa Zyruel) in `CLAUDE.md` e in `.claude/rules/z-f.md`, "Compilare e provare [z]
     sotto Program Files, e se nella radice del progetto c'è una `*.lib`: `link` cerca le librerie
     prima lì. Il link di `debug` non è incrementale, così non riparte da un exe lasciato in
     `build\`.
-  - **Icona e varianti:** l'icona (`app\z-f\z-f.rc`) la compila `rc.exe` in `build\z-f.res`, che va
-    al link con il resto. `build.bat z-f dev` aggiunge `ZF_DEV` (sezione "Nome tecnico") e scrive
-    `build\z-f-dev.exe`, che si compila anche mentre `z-f.exe` è aperto; `build.bat z-f dev map`
-    scrive anche il `.map` (l'exe non cambia).
+  - **Icona e varianti:** l'icona (`app\z-f\z-f.rc`) la compila `rc.exe` in un `.res`, che va al
+    link con il resto. `build.bat z-f dev` aggiunge `ZF_DEV` (sezione "Nome tecnico") e scrive
+    `build\z-f-dev.exe`, che si compila anche mentre `z-f.exe` è aperto o si sta compilando: ogni
+    modo ha la sua cartella. `build.bat z-f dev map` scrive anche il `.map` (l'exe non cambia).
 - **Shader:** con `fxc.exe` nel Windows SDK si precompilano e l'avvio è più rapido; altrimenti si
-  compilano all'avvio, e la barra di stato lo segnala. Le intestazioni generate stanno in
-  `build\gen\<app>` (o `prova`, `motore`), rifatta a ogni compilazione (`firma` non ne usa): è
-  l'unica cartella di `build\` tra le `/I`.
-  `kShaderSrc` in `gfx.cpp` è una copia di `shader.hlsl`, doppia di proposito: senza, zig e MSVC
-  senza fxc non avrebbero shader. Chi cambia `shader.hlsl` cambia anche lei.
-- **zig** (`build_zig.bat`, build di prova): usa gli shader precompilati che l'ultimo `build.bat`
-  della stessa app (o di `motore`) ha lasciato in `build\gen\`. Le intestazioni mingw di zig
-  (anche la 0.17) non dichiarano `IWICBitmapSourceTransform`, la decodifica JPEG ridotta
-  dell'anteprima: la dichiara `base.h` quando manca, con la dichiarazione del Windows SDK.
+  compilano all'avvio, e la barra di stato lo segnala. Ciò che si genera (intestazioni, oggetto,
+  `.res`) sta in `build\gen\<app>`, con `-dev` e `-debug` nei due modi (o `prova`, `motore`),
+  cartella rifatta a ogni compilazione (`firma` non ne usa): è l'unica di `build\` tra le `/I`.
+  Se `fxc` le ha scritte e al momento di compilare non ci sono più (due compilazioni uguali
+  insieme), `base.h` ferma la compilazione invece di dare un exe senza.
+- **La copia dello shader:** `kShaderSrc` in `gfx.cpp` è una copia di `shader.hlsl`, doppia di
+  proposito: senza, zig e MSVC senza fxc non avrebbero shader. Chi cambia `shader.hlsl` cambia
+  anche lei.
+- **zig** (`build_zig.bat`, build di prova): usa gli shader precompilati dell'ultimo `build.bat`
+  della stessa app (o di `motore`), nella cartella scritta in `build\gen\<app>.ultima`. Le
+  intestazioni mingw di zig (anche la 0.17) non dichiarano `IWICBitmapSourceTransform`, la
+  decodifica JPEG ridotta dell'anteprima: la dichiara `base.h` quando manca, con la dichiarazione
+  del Windows SDK.
   *Misurato* (29/11, zig 0.17.1): nessun avviso con i flag di `build_zig.bat` né con quelli della
   compilazione incrociata di `/prova`; un JPEG da 3840×2400 si decodifica in 23,1 ms, contro 21,4
   della build MSVC, quindi anche con zig passa dalla decodifica ridotta.
