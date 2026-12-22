@@ -246,4 +246,8 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
 - [ ] **La skill `/prova` chiede ancora il `.map` con `LINK=`** (prompt 176; `.claude/skills/prova/SKILL.md`, circa riga
   486, nella cartella principale: una sessione figlia non la può cambiare). `build.bat` ora svuota `LINK`: il comando
   compila e il `.map` non nasce. Va scritto `cmd //c '.\build.bat z-f dev map'`.
+- [ ] **Le prove delle protezioni di `build.bat` non sono in `prove\`** (prompt 176). Ambiente finto (`PATH`, `CL`,
+  `ComSpec`, `CD`, variabili di Visual Studio), strumenti finti e script piantati nella radice sono stati provati con
+  script usa e getta: un aggiornamento di Visual Studio o un cambio di `build.bat` li vorrebbe di nuovo. Un
+  `prove\build-ambiente.py` che li rifà, con l'ambiente impostato solo nel processo della prova.
 
