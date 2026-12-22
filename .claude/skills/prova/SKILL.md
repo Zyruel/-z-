@@ -193,6 +193,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   attributo cambiato e compressa, confrontate con la lettura della cartella; con
   `<cartella> --osserva <s>` mostra per s secondi ogni notifica e che cosa diceva la lettura di
   quella voce (per vedere che cosa arriva mentre [z]f apre la cartella);
+- `ZF_LNK_LENTO=<ms>` (variabile d'ambiente, solo z-f-dev): la lettura di ogni collegamento dura `<ms>`
+  in più, per le destinazioni che arrivano durante un gesto (ordine per Destinazione);
 - `ZF_GPU_PERSA=<ms>` (variabile d'ambiente, solo z-f-dev): la finestra che disegna dopo `<ms>`
   dalla sua nascita fa come se il Present avesse perso il device, una volta per processo: il
   ripristino si prova senza reimpostare il driver vero (che tocca tutti i programmi). Nel registro
