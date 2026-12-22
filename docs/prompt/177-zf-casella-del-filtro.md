@@ -1,5 +1,5 @@
 # 177 · [z]f: il campo del filtro è una casella dopo un clic
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: pronto · Dopo: 179 (così [z]f unisce il motore già corretto) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 In [z]f un clic sul campo del filtro dà la casella del motore (selezione, frecce, appunti); scrivere
