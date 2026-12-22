@@ -14,18 +14,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **«Vai a» col percorso di uno zip: Invio lo esegue invece di aprirlo** (revisione del 172, 22/12; `gotoRunAsk` in
-  `goto.cpp`, `runAnalyze` in `runcmd.cpp`). Il percorso di un `.zip` scritto in «Vai a» è il percorso di un file: compare la sola
-  riga `Esegui:` e Invio lo apre col programma associato agli zip (nella prova del 172 il [z]f installato, da `z-f-dev`), anche se
-  altrove uno zip si apre come una cartella. Con `\` in fondo (`…\archivio.zip\`) si entra nell'archivio. Provato a messaggi senza
-  premere Invio; DESIGN §7 dice «un file: riga Esegui» e non parla degli zip scritti. **Quale delle strade:**
-  (a) consigliata: il percorso di uno zip da solo, senza parametri, si apre come cartella, come nelle altre vie;
-  (b) due righe, prima la cartella e poi `Esegui:`;
-  (c) resta com'è (è un file).
-
-Le altre (le undici del 21/12/2026 e quella della copia delle liste del confronto) le ha decise Zyruel; chi, quando e il motivo in `locale/scelte-design.md`.
+Nessuna voce aperta: le ha decise Zyruel; chi, quando e il motivo in `locale/scelte-design.md`.
 
 ## Da correggere
+
+- [ ] **«Vai a» col percorso di uno zip: deve aprirlo come cartella** (revisione del 172; `gotoRunAsk` in `goto.cpp`,
+  `runAnalyze` in `runcmd.cpp`). Oggi il percorso di un `.zip` scritto in «Vai a» mostra la sola riga `Esegui:` e Invio lo apre
+  col programma associato (nella prova del 172 il [z]f installato, da `z-f-dev`). **Deciso da Zyruel il 22/12/2026:** il
+  percorso di uno zip da solo, senza parametri, si apre come cartella; motivo: uno zip si comporta allo stesso modo da ogni
+  via. Con parametri dopo il percorso resta «Esegui». Aggiornare DESIGN §7.
 
 - [ ] **Voci lente nel registro durante le prove del 170 (21/12/2026, 21:25–21:48)**, `build\z-f-log.txt` è condiviso da tutti i
   processi e la riga non dice quale: `messaggio lento 0x0020` (`WM_SETCURSOR`) 45,30 ms alle 21:25:01 e 46,10 / 46,29 ms alle 21:27:22–24,
