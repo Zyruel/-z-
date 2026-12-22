@@ -236,7 +236,13 @@ if /i not "%AVVIO%"=="avvio" exit /b 0
 rem La prova apre una finestra per qualche secondo e si chiude da sola (PROBE_FRAME_WAIT al piu'):
 rem le misure sono le ultime righe "prova avvio" del registro
 start "" /wait build\motore-minimo.exe --prova-avvio
+set "ESITO=%errorlevel%"
 powershell -NoProfile -Command "Select-String -Path build\z-motore-minimo-log.txt -Pattern 'prova avvio' | Select-Object -Last 2 | ForEach-Object { $_.Line }"
+rem Un programma che cade lascia nel registro le righe di una prova vecchia: non e' riuscita
+if not "%ESITO%"=="0" (
+    echo La prova d'avvio e' fallita ^(uscita %ESITO%^).
+    exit /b 1
+)
 exit /b 0
 
 :uso
