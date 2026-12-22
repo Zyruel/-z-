@@ -1363,14 +1363,23 @@ pool e della shell, non un difetto.
     - L'app le passa mouse, tasti, caratteri e testo degli appunti (`tableFilterPress`, `Drag`,
       `DragEnd`, `Key`, `Char`, `Paste`, `ClipRestore`, `Blur`): quelle che cambiano il testo dicono
       se rifare la vista, e `tableFilterKey` quali tasti restano suoi. Senza chiamarle il campo non
-      prende la tastiera. La collega il programma minimo (`--prova-filtro`).
+      prende la tastiera. Le collegano il programma minimo (`--prova-filtro`) e [z]f
+      (`prove/filtro-casella-prova.py`).
+    - **In [z]f** i campi sono due, lista e anteprima di una cartella, e nel `PaneScope` hanno lo
+      stesso indirizzo (`&A.fltField`): un risultato degli appunti va a quello con la tastiera
+      (`filterPane`, `input.cpp`).
+    - **In [z]f la tastiera si toglie in tre punti:** il clic fuori dal campo (`appInput`), il
+      cambio di scheda o di riquadro (`filterBlur`) e i tasti passati altrove
+      (`filterFocusKeep`, anche a ogni frame).
     - Il testo di Ctrl+V arriva da un thread, e con gli appunti lenti anche tardi: vale solo se
       intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
     - Misurato (programma minimo, 2000 disegni della barra per stato, due giri): 0,3–0,9 µs a
       disegno, uguali con e senza la tastiera; un tasto rifà la vista, come scritto dalla lista.
+    - Misurato in [z]f (5000 file, F12, due giri): filtro 0,02–0,05 ms sia scrivendo dalla lista sia
+      nella casella; preparazione del frame 0,07–0,35 ms.
     - La × c'è solo se al testo (dalla colonna dei nomi al margine della casella) resta un'altezza di
       testo: `fltClearW`, che legge il clic. `fltClearFits` dice lo stesso anche a filtro vuoto, per il
-      tooltip (`tableTipFilter` con `cross`, che [z]f non passa ancora).
+      tooltip (`tableTipFilter` con `cross`).
     - Il cursore, nella casella (`drawField` con `caret`) o dopo il testo scritto dalla lista, non
       si disegna con un menu aperto.
   - **Colonne che non ci stanno (`TableCols::hideUnfit`, DESIGN comune §7):** `tableColsPlace`

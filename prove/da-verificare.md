@@ -11,6 +11,17 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## La casella del filtro in [z]f (prompt 177, z-f-dev, dicembre 2026)
+
+Provato a messaggi (`filtro-casella-prova.py`): lista, anteprima, schede, riquadri, selezione col mouse simulato,
+Ctrl e Maiusc con lo stato dei tasti della sola finestra di prova. Restano le prove con mouse, tastiera e appunti veri:
+- sopra il campo (lista e anteprima) il cursore per scrivere, non sulla ×, e resta mentre si trascina fuori dal campo;
+  con l'anteprima in basso, sul bordo che copre il fondo del campo c'è ↕ e il trascinamento cambia l'altezza;
+- un clic nel campo, poi AltGr (€, @), un accento con il tasto morto, Ctrl+C, Ctrl+X e Ctrl+V con gli appunti veri,
+  nella lista e nell'anteprima; Ctrl+Shift+V lì non fa niente, anche con dei file copiati;
+- il tooltip del campo: «Clic per modificare il testo» su una riga sua, intera; con il campo strettissimo niente ×;
+- con la casella attiva, spostare la finestra dalla barra del titolo la lascia attiva.
+
 ## Confronto: righe ferme durante un gesto (prompt 171, z-f-dev, dicembre 2026)
 
 Provato a messaggi: rettangolo, voce premuta, clic ripetuti col sinistro e col destro (`confronto-messaggi-prova.py

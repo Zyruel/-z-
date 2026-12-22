@@ -627,6 +627,7 @@ static void appStatsRows(StatsRows& s, int part) {
 // dal fondo già pulito e dai quad già mappati (render)
 static void appDrawWindow(double dt, double now) {
     thumbsBeginFrame(); // risultati arrivati e potature delle miniature: della finestra, una volta per frame
+    filterFocusKeep();  // la casella del filtro non resta accesa se i tasti sono passati altrove
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
     sidebarFootDraw(dt, updBadge()); // dopo le voci: ⚙ in fondo alla barra le copre; chiusa, la banda (pallino: versione nuova pronta)

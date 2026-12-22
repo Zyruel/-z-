@@ -684,8 +684,9 @@ static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> l
 }
 
 // --- i richiami della GPU del motore (core/hybrid.cpp) -------------------------------------------
-// Durante il nostro trascinamento, o sopra di noi quello di un altro, il passaggio alla GPU aspetta
-static bool appBusy() { return DD.own || DD.over; }
+// Durante il nostro trascinamento, o sopra di noi quello di un altro, o la selezione col mouse nella casella del
+// filtro, il passaggio alla GPU aspetta
+static bool appBusy() { return DD.own || DD.over || A.fltDrag || PV.pane.fltDrag; }
 
 // La finestra è su un device nuovo (glifi e icone li ha già sistemati il motore): la texture
 // dell'anteprima, quelle dei riquadri non attivi e le miniature tornano dalle copie in RAM

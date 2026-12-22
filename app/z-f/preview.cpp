@@ -2176,6 +2176,7 @@ static void pvThumbDragStop() {
 static void pvPaneClear() {
     previewWatch(nullptr);
     pvThumbDragStop();
+    tableFilterBlur(PV.pane); // un trascinamento nella sua casella lascia il mouse
     delete PV.pane.cur;
     PV.pane = ListPane();
     PV.keys = false;
@@ -2210,6 +2211,7 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     p.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order); // come la lista (listReload): non resta l'ordine della cartella di prima
     p.filter.clear(); // i filtri sono della cartella mostrata
+    p.fltPaste = false; // un Ctrl+V chiesto per la cartella di prima non entra in questa
     p.colFilter.clear();
     p.view = p.order;
     p.counts.dirty = true; // l può stare all'indirizzo del Listing di prima
@@ -3053,6 +3055,21 @@ static void pvSelTick() {
 // La tastiera è del testo dell'anteprima, e il testo si vede
 static bool previewTextHasKeys() { return PV.keys && PV.textShown && !g_inPane; }
 static bool pvTextHasSel() { return PV.selAnchor != PV.selCaret; }
+
+// La casella del campo del filtro (lista o anteprima, DESIGN comune §7) perde la tastiera
+static void filterBlur() {
+    tableFilterBlur(A);
+    tableFilterBlur(PV.pane);
+}
+// La casella è della lista che ha i tasti: passati all'altra, al testo dell'anteprima o a una rinomina, la
+// perde. Prima di tasti, caratteri e appunti e a ogni frame, così non resta un secondo cursore. Fuori da
+// un PaneScope
+static void filterFocusKeep() {
+    if (g_inPane) return;
+    const bool pv = previewHasKeys();
+    if (pv || previewTextHasKeys() || A.renaming || !A.cur) tableFilterBlur(A); // senza una lista, niente da filtrare
+    if (!pv || PV.pane.renaming) tableFilterBlur(PV.pane);
+}
 
 // Copia (Ctrl+C e il menu del testo): la parte selezionata, com'è nel file (del Markdown letto il testo
 // che si vede, mdCopy), sul thread degli appunti
@@ -4077,6 +4094,7 @@ static void drawPreview(double dt) {
     // "caricamento…", tooltip e clic (tableFilterFieldAt) non lo trovano dov'era all'ultimo disegno
     PV.pane.fltW = 0;
     drawPreviewBody(dt);
+    if (PV.pane.fltW <= 0) tableFilterBlur(PV.pane); // un campo che non si disegna perde la tastiera
     if (!PV.paneShown) thumbsPreviewIdle(); // in Icone la sua lista chiede miniature solo quando si vede
 }
 

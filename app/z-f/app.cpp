@@ -1088,6 +1088,7 @@ static void onListing(Listing* l) {
     if (A.noticeKeep) A.noticeKeep = false; // l'avviso spiega proprio questo cambio di cartella
     else if (A.noticeGen != l->gen) A.note.text.clear(); // non se è arrivato durante questo caricamento
     A.filter.clear();
+    A.fltPaste = false;  // un Ctrl+V chiesto per la cartella di prima non entra in questa (la casella resta)
     A.colFilter.clear(); // i filtri sono della cartella: cambiandola si tolgono tutti
     int zoomOf = viewZoomOf(readPath, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
     A.zoom = cmpHere() ? ZOOM_DETAILS : zoomOf; // col confronto la vista è fissa in Dettagli: quella della cartella torna spegnendolo

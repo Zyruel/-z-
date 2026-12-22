@@ -1,0 +1,369 @@
+# [z]f — la casella del campo del filtro (DESIGN comune §7, "campo del filtro"; prompt 177), a soli messaggi:
+# niente mouse né tastiera veri, niente appunti (Ctrl+C, X e V no). La finestra z-f-dev parte ridotta, va sotto
+# tutte le altre senza attivarsi e si chiude per PID. Ogni caso confronta i pixel del campo con quelli dello
+# stesso testo scritto dalla lista (o della lista, per la selezione), quindi non ha immagini salvate.
+# I tasti con Ctrl, Maiusc o Alt: lo stato della tastiera del solo thread della finestra di prova
+# (AttachThreadInput + SetKeyboardState), non quello della tastiera vera.
+#
+# Uso (da Bash, nella cartella del progetto, con build\z-f-dev.exe compilato):
+#   bash prove/dati-dev.sh salva casella
+#   python -I -X utf8 prove/filtro-casella-prova.py [--exe <file>] [--foto]
+#   bash prove/dati-dev.sh rimetti casella
+# Esce con 1 se un caso non torna; con --foto salva le foto dei casi falliti in build\casella-<caso>.png.
+import ctypes, os, runpy, shutil, subprocess, sys, time
+from ctypes import wintypes as W
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+F = runpy.run_path(os.path.join(QUI, "finestra-prova.py"))  # cattura, png, lp, finestre
+sys.stdout.reconfigure(encoding="utf-8")
+U = ctypes.windll.user32
+K = ctypes.windll.kernel32
+U.AttachThreadInput.argtypes = [W.DWORD, W.DWORD, W.BOOL]
+U.SetKeyboardState.argtypes = [ctypes.c_void_p]
+U.GetKeyboardState.argtypes = [ctypes.c_void_p]
+lp = F["lp"]
+
+CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
+BACK, TAB, ESC, END, HOME, LEFT, RIGHT, DOWN, DEL, F2, F6 = 8, 9, 27, 35, 36, 37, 39, 40, 46, 113, 117
+APPS = 93  # il tasto del menu
+# Coordinate dell'area interna 1384 x 892 a 96 DPI, con le impostazioni scritte qui sotto
+MISURA = (1400, 900)
+CAMPO = (256, 866, 556, 892)      # il campo del filtro della lista
+CAMPO_PV = (1088, 866, 1204, 892) # quello dell'anteprima di una cartella
+LISTA = (256, 98, 1080, 860)      # le righe della lista
+Y_CAMPO = 879
+VUOTO = (700, 879)                # barra di stato tra filtro e contatori: niente da cliccare, la casella perde la tastiera
+IMPOSTAZIONI = """dimensione=13
+carattere=Segoe UI
+tema=scuro
+animazioni=0
+barra_laterale=1
+barra_laterale_larghezza=252
+barra_tempi=0
+colonne=tipo,data,dimensione
+estensioni=1
+anteprima=1
+anteprima_larghezza=300
+anteprima_posizione=destra
+anteprima_vista=dettagli
+dimensione_cartelle=0
+riapri_schede=0
+finestre_separate=0
+aggiornamenti=0
+"""
+
+
+class Finestra:
+    def __init__(self, exe, cartella):
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
+        self.p = subprocess.Popen([exe, "--new-window", cartella], startupinfo=si,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.h = None
+        for _ in range(100):
+            time.sleep(0.1)
+            mie = [t for t in F["finestre"](("z-f-dev",)) if t[1] == self.p.pid]
+            if mie:
+                self.h = mie[0][0]
+                break
+        if not self.h:
+            self.chiudi()
+            sys.exit("la finestra di prova non è partita")
+        time.sleep(0.5)
+        U.ShowWindow(self.h, 4)  # SW_SHOWNOACTIVATE
+        U.SetWindowPos(self.h, W.HWND(1), 60, 60, MISURA[0], MISURA[1], 0x0010)  # HWND_BOTTOM, SWP_NOACTIVATE
+        time.sleep(1.5)
+        r = W.RECT()
+        U.GetClientRect(self.h, ctypes.byref(r))
+        if (r.right, r.bottom) != (MISURA[0] - 16, MISURA[1] - 8) or U.GetDpiForWindow(self.h) != 96:
+            self.chiudi()
+            sys.exit("area interna %d x %d a %d DPI: le coordinate sono per 1384 x 892 a 96" % (r.right, r.bottom, U.GetDpiForWindow(self.h)))
+
+    def chiudi(self):
+        if self.h and self.p.poll() is None:
+            U.PostMessageW(self.h, 0x10, 0, 0)
+        try:
+            self.p.wait(5)
+        except subprocess.TimeoutExpired:
+            self.p.kill()  # per PID: è il processo avviato qui
+
+    def post(self, m, wp, lpar):
+        U.PostMessageW(self.h, m, wp, lpar)
+
+    def clic(self, x, y, mk=0):
+        self.post(0x200, 0, lp(x, y))
+        self.post(0x201, 1 | mk, lp(x, y))
+        self.post(0x202, 0, lp(x, y))
+        time.sleep(0.15)
+
+    def lontano(self):
+        time.sleep(U.GetDoubleClickTime() / 1000 + 0.1)  # il clic dopo non è il secondo di un doppio clic
+
+    def doppio(self, x, y):
+        self.clic(x, y)
+        self.post(0x203, 1, lp(x, y))
+        self.post(0x202, 0, lp(x, y))
+        time.sleep(0.15)
+
+    def destro(self, x, y):
+        self.post(0x200, 0, lp(x, y))
+        self.post(0x204, 2, lp(x, y))
+        self.post(0x205, 0, lp(x, y))
+        time.sleep(0.4)
+
+    def testo(self, t):
+        b = t.encode("utf-16-le")  # un WM_CHAR per unità UTF-16, come Windows per un'emoji
+        for i in range(0, len(b), 2):
+            self.post(0x102, b[i] | b[i + 1] << 8, 0)
+        time.sleep(0.15)
+
+    def tasto(self, vk):
+        sc = U.MapVirtualKeyW(vk, 4)
+        base = 1 | (sc & 0xFF) << 16 | (1 << 24 if (sc & 0xFF00) in (0xE000, 0xE100) else 0)
+        self.post(0x100, vk, base)
+        self.post(0x101, vk, base | 0xC0000000)
+        time.sleep(0.15)
+
+    def con(self, mods, vk):
+        """Un tasto con i modificatori: mandato (SendMessage) mentre lo stato di tastiera del thread li ha premuti."""
+        time.sleep(0.3)  # i messaggi in coda prima: quello mandato li scavalcherebbe
+        tid, me = U.GetWindowThreadProcessId(self.h, None), K.GetCurrentThreadId()
+        if not U.AttachThreadInput(me, tid, True):
+            sys.exit("AttachThreadInput non riuscita")
+        prima, stato = (ctypes.c_ubyte * 256)(), (ctypes.c_ubyte * 256)()
+        U.GetKeyboardState(prima)
+        ctypes.memmove(stato, prima, 256)
+        for m in mods:
+            stato[m] = 0x80
+            if m == ALT:
+                stato[0xA4] = 0x80  # VK_LMENU
+        U.SetKeyboardState(stato)
+        try:
+            alt = ALT in mods
+            U.SendMessageTimeoutW(self.h, 0x104 if alt else 0x100, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
+                                  ctypes.byref(ctypes.c_size_t()))
+        finally:
+            U.SetKeyboardState(prima)
+            U.AttachThreadInput(me, tid, False)
+        self.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna
+        time.sleep(0.25)
+
+    def vedi(self, zona):
+        """I pixel di una zona dell'area interna."""
+        raw, w, hh = F["cattura"](self.h, False, 450)
+        x0, y0, x1, y1 = zona
+        return b"".join(raw[(y * w + x0) * 4:(y * w + x1) * 4] for y in range(y0, y1))
+
+    def foto(self, out):
+        raw, w, hh = F["cattura"](self.h, False, 100)
+        F["png"](out, w, hh, raw)
+
+
+def cartelle():
+    radice = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "casella")
+    shutil.rmtree(radice, ignore_errors=True)
+    os.makedirs(os.path.join(radice, "sotto"))
+    for n in ("ab.txt", "abc.txt", "ab cd.txt", "cab.txt", "cxab.txt", "xab.txt", "yx.txt", "zz.txt"):
+        open(os.path.join(radice, n), "w").close()
+    for i in range(1, 13):
+        open(os.path.join(radice, "file-%02d.txt" % i), "w").close()
+    for n in ("uno.txt", "due.txt", "yx.txt", "abx.txt"):
+        open(os.path.join(radice, "sotto", n), "w").close()
+    return radice
+
+
+def main():
+    a = sys.argv[1:]
+    exe = os.path.join(QUI, "..", "build", "z-f-dev.exe")
+    if "--exe" in a:
+        exe = a[a.index("--exe") + 1]
+    foto = "--foto" in a
+    imp = os.path.join(os.environ["APPDATA"], "z-f-dev", "impostazioni.txt")
+    os.makedirs(os.path.dirname(imp), exist_ok=True)
+    prima = open(imp, "rb").read() if os.path.exists(imp) else None
+    open(imp, "w", encoding="utf-8", newline="\r\n").write(IMPOSTAZIONI)
+    w = None
+    esiti = []
+    try:
+        w = Finestra(os.path.abspath(exe), cartelle())
+
+        def ok(nome, vero):
+            esiti.append(bool(vero))
+            print("%s  %s" % ("ok  " if vero else "NO  ", nome))
+            if not vero and foto:
+                w.foto(os.path.join(QUI, "..", "build", "casella-%d.png" % len(esiti)))
+
+        def vuota():
+            """Filtro vuoto, tastiera alla lista, cursore sulla prima voce."""
+            w.tasto(ESC)
+            w.lontano()
+            w.clic(*VUOTO)
+            w.tasto(ESC)
+            w.tasto(HOME)
+
+        def dalla_lista(t, zona=CAMPO):
+            vuota()
+            w.testo(t)
+            return w.vedi(zona)
+
+        def fuori():
+            w.lontano()
+            w.clic(*VUOTO)
+
+        def campo(x=500):
+            w.lontano()
+            w.clic(x, Y_CAMPO)
+
+        # i riferimenti: il campo com'è col testo scritto dalla lista, senza casella
+        rif = {t: dalla_lista(t) for t in ("ab", "abc", "cab", "cxab", "xab", "ac", "z", "q", "ab x", "ab xcd", "abz", "ab cd")}
+        vuota()
+        rif[""] = w.vedi(CAMPO)
+
+        # 1. scritto dalla lista le frecce muovono le voci
+        vuota(); w.testo("ab")
+        l0 = w.vedi(LISTA); w.tasto(DOWN)
+        ok("dalla lista: Giù muove la voce, il filtro resta", w.vedi(LISTA) != l0 and w.vedi(CAMPO) == rif["ab"])
+
+        # 2. dopo un clic sul campo il cursore si sposta nel testo, non nella lista
+        vuota(); w.testo("ab"); l0 = w.vedi(LISTA); campo()
+        w.tasto(HOME)
+        ok("clic sul campo: Home sposta il cursore nel testo", w.vedi(CAMPO) != rif["ab"])
+        ok("casella: Home non muove la lista", w.vedi(LISTA) == l0)
+        w.testo("c"); fuori()
+        ok("casella: Home poi c scrive all'inizio (cab)", w.vedi(CAMPO) == rif["cab"])
+        vuota(); w.testo("cab"); campo(); w.tasto(LEFT); w.tasto(LEFT); w.testo("x"); fuori()
+        ok("casella: le frecce muovono il cursore (cxab)", w.vedi(CAMPO) == rif["cxab"])
+        vuota(); w.testo("abc"); campo(); w.tasto(HOME); w.tasto(DEL); w.tasto(END); w.tasto(BACK)
+        w.testo("c"); fuori()
+        ok("casella: Canc e Backspace (abc, via a e c, poi c = bc)", w.vedi(CAMPO) == dalla_lista("bc"))
+
+        # 3. Su e Giù restano alla lista, i caratteri alla casella
+        vuota(); w.testo("ab"); campo(); w.tasto(HOME); l0 = w.vedi(LISTA); w.tasto(DOWN)
+        l1 = w.vedi(LISTA); w.testo("c"); fuori()
+        ok("casella: Giù muove la lista, poi c va al cursore (cab)", l1 != l0 and w.vedi(CAMPO) == rif["cab"])
+
+        # 4. Esc vuota il filtro e torna alla lista
+        vuota(); w.testo("ab"); campo(); w.tasto(ESC)
+        ok("casella: Esc vuota il filtro e la toglie", w.vedi(CAMPO) == rif[""])
+        w.tasto(END); l0 = w.vedi(LISTA); w.tasto(HOME)
+        ok("dopo Esc i tasti sono della lista", w.vedi(LISTA) != l0)
+
+        # 5. un clic altrove lascia il filtro e ridà la tastiera; destro e centrale come il sinistro
+        vuota(); w.testo("ab"); campo(); fuori()
+        ok("clic fuori: il filtro resta, la casella no", w.vedi(CAMPO) == rif["ab"])
+        campo(); w.tasto(HOME); w.lontano(); w.destro(*VUOTO); w.testo("c")  # nella barra di stato non c'è menu
+        ok("clic destro fuori: poi c va in fondo (abc)", w.vedi(CAMPO) == rif["abc"])
+        vuota(); w.testo("ab"); campo(); w.tasto(HOME); w.lontano()
+        w.post(0x207, 16, lp(*VUOTO)); w.post(0x208, 0, lp(*VUOTO)); w.testo("c")
+        ok("clic centrale fuori: poi c va in fondo (abc)", w.vedi(CAMPO) == rif["abc"])
+
+        # 6. la × vuota il filtro senza togliere la tastiera
+        vuota(); w.testo("ab"); campo(); campo(540)  # la × è alla fine del campo
+        c0 = w.vedi(CAMPO)
+        w.testo("c"); w.tasto(LEFT); w.testo("a"); fuori()
+        ok("la × vuota e la casella resta (ac)", c0 != rif[""] and w.vedi(CAMPO) == rif["ac"])
+
+        # 7. selezione: doppio clic, Maiusc+clic, trascinamento, Ctrl+A
+        vuota(); w.testo("abc"); w.lontano(); campo(); w.lontano(); w.doppio(293, Y_CAMPO); w.testo("z"); fuori()
+        ok("doppio clic: la parola (z)", w.vedi(CAMPO) == rif["z"])
+        vuota(); w.testo("abc"); campo(289); w.lontano(); w.clic(500, Y_CAMPO, 4); w.testo("q"); fuori()
+        ok("Maiusc+clic: fino in fondo (q)", w.vedi(CAMPO) == rif["q"])
+        vuota(); w.testo("abc"); w.lontano()
+        w.post(0x201, 1, lp(289, Y_CAMPO)); w.post(0x200, 1, lp(520, Y_CAMPO - 200)); w.post(0x202, 0, lp(520, Y_CAMPO - 200))
+        time.sleep(0.2); w.testo("q"); fuori()
+        ok("trascinamento anche fuori dal campo: seleziona (q)", w.vedi(CAMPO) == rif["q"])
+        vuota(); w.testo("ab"); w.lontano()
+        w.post(0x201, 1, lp(289, Y_CAMPO)); w.post(0x200, 1, lp(520, Y_CAMPO)); w.tasto(ESC); w.post(0x202, 0, lp(520, Y_CAMPO))
+        time.sleep(0.2); fuori()
+        ok("Esc durante il trascinamento: finisce il gesto, il filtro resta", w.vedi(CAMPO) == rif["ab"])
+        vuota(); w.testo("abc"); campo(); l0 = w.vedi(LISTA); w.con([CTRL], ord("A"))
+        sel = w.vedi(LISTA) == l0
+        w.testo("q"); fuori()
+        ok("Ctrl+A: il testo, non la lista (q)", sel and w.vedi(CAMPO) == rif["q"])
+        vuota(); w.testo("ab cd"); campo(); w.con([CTRL], LEFT); w.testo("x"); fuori()
+        ok("Ctrl+←: la parola (ab xcd)", w.vedi(CAMPO) == rif["ab xcd"])
+        vuota(); w.testo("abc"); campo(); w.con([SHIFT], LEFT); w.testo("z"); fuori()
+        ok("Maiusc+←: seleziona (abz)", w.vedi(CAMPO) == rif["abz"])
+
+        # il destro fuori da un menu aperto ne apre un altro: è un clic altrove
+        vuota(); w.testo("ab"); campo(); w.tasto(HOME); w.tasto(APPS); time.sleep(0.6)
+        w.lontano(); w.destro(700, 600); w.tasto(ESC); w.testo("c")
+        ok("menu aperto, destro altrove: poi c va in fondo (abc)", w.vedi(CAMPO) == rif["abc"])
+
+        # 8. una rinomina prende la tastiera: la casella la perde
+        vuota(); w.testo("ab"); campo(); w.tasto(HOME); w.tasto(F2); w.tasto(ESC); w.testo("c")
+        ok("F2 poi Esc: c va in fondo (abc)", w.vedi(CAMPO) == rif["abc"])
+
+        # 9. Backspace dalla lista toglie un'emoji intera
+        vuota(); w.testo("\U0001F600"); w.tasto(BACK)
+        ok("dalla lista: Backspace toglie l'emoji intera", w.vedi(CAMPO) == rif[""])
+        vuota(); w.testo("ab\U0001F600"); campo(); w.tasto(BACK); fuori()
+        ok("casella: Backspace toglie l'emoji intera", w.vedi(CAMPO) == rif["ab"])
+
+        # 10. il pannello F12 sopra il campo non c'è qui; cambio di scheda con Ctrl+Tab
+        vuota()
+        w.con([CTRL], ord("T")); time.sleep(0.8)
+        w.con([CTRL], TAB); time.sleep(0.8)
+        w.testo("ab"); campo(); w.tasto(HOME)
+        w.con([CTRL], TAB); time.sleep(0.8)
+        ok("cambio di scheda: il campo dell'altra non è una casella", w.vedi(CAMPO) == rif[""])
+        w.con([CTRL], TAB); time.sleep(0.8)
+        w.testo("c")
+        ok("tornando la casella non c'è più: c va in fondo (abc)", w.vedi(CAMPO) == rif["abc"])
+        vuota(); w.con([CTRL], ord("W")); time.sleep(0.8)
+
+        # 11. l'anteprima di una cartella ha la sua casella (il cursore della lista sta su "sotto")
+        vuota(); time.sleep(1.0)
+        pv0 = w.vedi(CAMPO_PV)
+        w.con([], TAB); w.testo("yx"); rpv = w.vedi(CAMPO_PV); w.tasto(ESC); w.con([], TAB)
+        w.lontano(); w.clic(1145, Y_CAMPO)
+        l0 = w.vedi(LISTA)  # dopo il clic: coi tasti all'anteprima il cursore della lista si disegna diverso
+        w.testo("x"); w.tasto(LEFT); w.testo("y")
+        ok("anteprima: la casella, la lista principale ferma", w.vedi(LISTA) == l0 and w.vedi(CAMPO) == rif[""])
+        fuori()
+        ok("anteprima: la sinistra scrive prima della x (yx)", w.vedi(CAMPO_PV) == rpv and rpv != pv0)
+        w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); campo()
+        w.testo("ab"); fuori()
+        ok("dall'anteprima al campo della lista: ab va nella lista", w.vedi(CAMPO) == rif["ab"])
+        w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.con([], TAB); w.con([], TAB); w.testo("q")
+        ok("Tab toglie la casella dell'anteprima: q va in fondo", w.vedi(CAMPO_PV) == dalla_pv(w, "yxq", vuota))
+
+        # 12. cambio di riquadro con F6
+        vuota(); w.con([ALT, SHIFT], RIGHT); time.sleep(1.5)
+        meta = (256, 866, 420, 892)  # il campo del riquadro di sinistra, anche stretto
+        w.tasto(F6); time.sleep(0.5)
+        vuota(); w.testo("abc"); r_abc = w.vedi(meta)
+        vuota(); w.testo("xabc"); r_xabc = w.vedi(meta)
+        vuota(); w.testo("ab")
+        w.tasto(F6); time.sleep(0.5); r_fermo = w.vedi(meta)  # il campo "ab" del riquadro non attivo
+        w.tasto(F6); time.sleep(0.5)
+        w.lontano(); w.clic(340, Y_CAMPO); w.tasto(HOME)
+        w.tasto(F6); time.sleep(0.5)
+        ok("cambio di riquadro: il campo lasciato non ha la casella", w.vedi(meta) == r_fermo)
+        w.lontano(); w.clic(340, Y_CAMPO); w.tasto(HOME); w.testo("c")
+        ok("primo clic sul campo di un riquadro non attivo: lo attiva e basta (abc)", w.vedi(meta) == r_abc)
+        w.lontano(); w.clic(340, Y_CAMPO); w.tasto(HOME); w.testo("x")
+        fuori()
+        ok("il secondo clic dà la casella: Home poi x va all'inizio (xabc)", w.vedi(meta) == r_xabc)
+    finally:
+        if w:
+            w.chiudi()
+        if prima is None:
+            os.remove(imp)
+        else:
+            open(imp, "wb").write(prima)
+    print("%d casi, %d falliti" % (len(esiti), esiti.count(False)))
+    sys.exit(0 if esiti and all(esiti) else 1)
+
+
+def dalla_pv(w, t, vuota):
+    """Il campo dell'anteprima con t scritto dalla sua lista (tastiera con Tab)."""
+    w.tasto(ESC)
+    w.con([], TAB)
+    w.tasto(ESC)
+    w.testo(t)
+    return w.vedi(CAMPO_PV)
+
+
+main()

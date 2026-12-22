@@ -466,13 +466,14 @@ static bool tipBuild() {
                                     : L"«diverso» vuol dire che dimensione o data non sono le stesse");
         tipRow(L"", L"Clic per cambiare: il confronto si rifà da capo; vale anche per le altre finestre");
         break;
-    case TIP_TABLE_FILTER:
-        if (g_inPane) { // nel suo PaneScope (tipBuild)
-            InfoRows keys;
-            infoRow(keys, L"Tastiera qui", shortcutsOf(M_PANE_KEYS));
-            tableTipFilter(A, L"Con la tastiera nell'anteprima scrivi per filtrare i nomi", shortcutsOf(M_FILTER_CLEAR), &keys);
-        } else tableTipFilter(A, L"Scrivi in qualsiasi punto della lista per filtrare i nomi", shortcutsOf(M_FILTER_CLEAR));
+    case TIP_TABLE_FILTER: {
+        InfoRows rows; // su una riga sua: con il resto della frase passerebbe la larghezza del tooltip
+        infoRow(rows, L"", L"Clic per modificare il testo");
+        if (g_inPane) infoRow(rows, L"Tastiera qui", shortcutsOf(M_PANE_KEYS)); // nel suo PaneScope (tipBuild)
+        tableTipFilter(A, g_inPane ? L"Con la tastiera nell'anteprima scrivi per filtrare i nomi" : L"Scrivi in qualsiasi punto della lista per filtrare i nomi",
+                       shortcutsOf(M_FILTER_CLEAR), &rows, A.fltClearFits);
         break;
+    }
     case TIP_STATS:
         T.title = L"Tempi misurati";
         tipRow(L"lettura", L"elenco dei file dal disco");

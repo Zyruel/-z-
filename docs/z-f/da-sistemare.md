@@ -25,6 +25,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   dietro il pannello resta il cursore dopo il testo. La scelta di Zyruel parla del menu. (a) Vale anche per pannelli,
   rinomina e menu a comparsa: l'app dice al campo che i tasti non sono suoi (il motivo "un solo cursore" lo vuole:
   proposta di Claude); (b) solo il menu, com'è.
+  Dal 177 lo stesso in [z]f per la casella: clic nel campo, poi Ctrl+, o «Vai a» dalla tastiera, e il suo cursore resta
+  dietro il pannello; chiuso il pannello la tastiera è ancora sua. Con (a) va deciso anche se il pannello gliela
+  toglie (`filterFocusKeep`, `app/z-f/preview.cpp`) o ne nasconde solo il cursore (proposta di Claude: solo il cursore).
 
 ## Da correggere
 
@@ -37,10 +40,16 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 Dalla catena 171-176:
 
-- [ ] **[z]f e [z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-f/input.cpp`,
-  `VK_BACK`, e `app/z-t/input.cpp`, lo stesso). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo
-  resta un carattere spaiato e serve un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che la casella e
-  il programma minimo usano già: ogni app la usa sul suo ramo, quando collega la casella.
+- [ ] **[z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-t/input.cpp`,
+  `VK_BACK`). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo resta un carattere spaiato e serve
+  un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che [z]f usa dal 177: [z]t la usa sul suo ramo,
+  quando collega la casella.
+
+- [ ] **Motore: un Ctrl+X fallito può rimettere il testo nel filtro di un'altra scheda** (controllo del 177;
+  `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, uguali
+  tra schede e riquadri. In [z]f: Ctrl+A, Ctrl+X con gli appunti occupati, prima dell'esito Ctrl+Tab e clic sul campo
+  vuoto dell'altra scheda: il testo tagliato compare lì. L'incolla tardivo è già scartato (`fltPaste`): al taglio serve lo
+  stesso, per esempio un segno che `tableFilterBlur` toglie.
 
 - [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
   ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).
@@ -58,10 +67,9 @@ Dalla catena 171-176:
   (`colWanted`: Questo PC, Destinazione senza collegamenti): dopo `tableMenuCols` si svuota `keys` di quelle voci (lì
   `menuOpenHeader` già ritocca la voce dello Stato, che va compresa). Poi la voce in `NOVITA.md`.
 
-- [ ] **[z]f e [z]t: nel campo del filtro strettissimo il tooltip nomina ancora la ×** (prompt 179). Il motore non la
+- [ ] **[z]t: nel campo del filtro strettissimo il tooltip nomina ancora la ×** (prompt 179). Il motore non la
   disegna più quando lascerebbe meno di un'altezza di testo, ma `tableTipFilter` la elenca finché l'app non gli dice di
-  no: passare `cross` = `fltClearFits` (in [z]f `tooltip.cpp`; in [z]t dove chiama
-  `tableTipFilter`), dopo l'unione di `dev-core`.
+  no: passare `cross` = `fltClearFits` dove chiama `tableTipFilter` ([z]f lo fa dal 177), dopo l'unione di `dev-core`.
 
 - [ ] **Motore: le prove del programma minimo si lanciano una per una a mano** (179). `--prova-filtro`, `--prova-colonne`,
   `--prova-testi`, `--prova-tooltip` e `--prova-menu=N` vogliono ciascuna l'avvio ridotto a icona, `finestra-prova.py

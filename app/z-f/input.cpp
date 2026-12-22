@@ -86,11 +86,63 @@ static void clipFieldChanged(TextField* f) {
     else if (f == &OP.search) OP.scroll = 0;
 }
 
+// La casella del campo del filtro (core/table-rows.cpp): la lista principale o quella dell'anteprima.
+// Ognuna ha la sua, ma dentro un PaneScope le due hanno lo stesso indirizzo (&A.fltField): quella con la
+// tastiera dice di chi è. La lista per il PaneScope (nullptr: la principale)
+static ListPane* filterPane() {
+    filterFocusKeep();
+    ListPane* p = pvPane();
+    return p && p->fltFocus ? p : nullptr;
+}
+
+// Un clic sul campo del filtro: la casella prende la tastiera, mette il cursore e (trascinando) seleziona.
+// false: il punto non è su un campo, o è sulla sua ×, o sulla fascia di un bordo, che vince (con l'anteprima
+// in basso copre gli ultimi pixel del campo)
+static bool filterFieldPress(int x, int y, bool shift, bool dbl) {
+    if (anyEdgeAt(x, y)) return false;
+    ListPane* p = pvPane();
+    const bool pv = p && tableFilterFieldAt(*p, x, y);
+    if (!pv && !(A.cur && tableFilterFieldAt(A, x, y))) return false;
+    PaneScope ps(pv ? p : nullptr);
+    if (!tableFilterPress(A, A, x, y, shift, dbl)) return false;
+    if (A.fltFocus) previewKeysFor(pv); // un doppio clic il cui primo clic non era sul campo non sposta i tasti
+    return true;
+}
+
+// Fine della selezione col mouse nella casella (rilascio, Esc, un'altra finestra che prende il mouse)
+static bool filterDragEnd() {
+    const bool a = tableFilterDragEnd(A), b = tableFilterDragEnd(PV.pane);
+    return a || b;
+}
+
+// Il punto è sul testo di un campo del filtro (non sulla ×): lì il cursore di Windows per scrivere
+static bool filterTextAt(int x, int y) {
+    const ListPane* p = pvPane();
+    return (A.cur && tableFilterFieldAt(A, x, y) && !tableFilterClearAt(A, x, y)) ||
+           (p && tableFilterFieldAt(*p, x, y) && !tableFilterClearAt(*p, x, y));
+}
+
+// Un tasto con la casella del filtro attiva: quelli del testo sono suoi, gli altri (Su, Giù, PagSu, PagGiù,
+// Invio, le scorciatoie) proseguono come dalla lista
+static bool filterKey(WPARAM vk, bool ctrl, bool shift, bool alt) {
+    PaneScope ps(filterPane());
+    if (A.fltFocus && ctrl && shift && !alt && vk == 'V') return true; // dalla casella non si incollano file
+    const FilterKey k = tableFilterKey(A, A, A.hwnd, vk, ctrl, shift, alt);
+    if (k == FILTER_KEY_CHANGED) rebuildView(true); // cancellato: il cursore resta sulla sua voce
+    if (k != FILTER_KEY_PASS) A.dirty = true;
+    return k != FILTER_KEY_PASS;
+}
+
 // Testo degli appunti arrivato dal thread (clipAskText): alla casella che l'ha chiesto, se è ancora
 // aperta; nullptr: Ctrl+V nella lista
 static void onClipText(void* target, const std::wstring& t) {
     if (!target) { smartPasteText(t); return; }
     if (t.empty()) return;
+    if (target == &A.fltField) { // la casella del filtro
+        PaneScope ps(filterPane());
+        if (tableFilterPaste(A, A, target, t)) rebuildView(false);
+        return;
+    }
     if (TextField* f = clipField(target)) {
         f->insert(t);
         clipFieldChanged(f);
@@ -101,12 +153,13 @@ static void onClipText(void* target, const std::wstring& t) {
 // nella casella, selezionato, purché la casella sia ancora aperta e com'era dopo il taglio, anche se
 // non è più l'ultima copia chiesta (l'avviso, del motore con clipSetNotice, in quel caso no)
 static void onClipSet(ClipSet* c) {
-    if (!c->skipped && !c->ok) { // skipped: una copia più recente l'ha sostituita prima di provarci
+    if (c->target == &A.fltField) { // la casella del filtro
+        PaneScope ps(filterPane());
+        if (tableFilterClipRestore(A, A, *c)) rebuildView(true);
+    } else if (!c->skipped && !c->ok) { // skipped: una copia più recente l'ha sostituita prima di provarci
         TextField* f = clipField(c->target);
         if (f && f->text == c->after && c->at <= (int)f->text.size()) {
-            f->text.insert((size_t)c->at, c->text);
-            f->anchor = c->at;
-            f->caret = c->at + (int)c->text.size();
+            f->restoreCut(c->at, c->text);
             clipFieldChanged(f);
         }
     }
@@ -257,7 +310,8 @@ static void hoverFollowList() {
 // visibile, quindi per loro (wheel) il rettangolo non conta
 static bool gestureBusy(bool wheel = false) {
     return A.tdrag.busy() || (!wheel && (MQ.armed || MQ.active)) || A.paneDrag >= 0 || A.colDrag >= 0 ||
-           A.favPress >= 0 || DD.armed || DD.zipWait || A.thumbDrag || PV.pane.thumbDrag || PV.selDrag || PV.barDrag >= 0 || g_fieldDrag;
+           A.favPress >= 0 || DD.armed || DD.zipWait || A.thumbDrag || PV.pane.thumbDrag || PV.selDrag || PV.barDrag >= 0 || g_fieldDrag ||
+           A.fltDrag || PV.pane.fltDrag;
 }
 
 // Le righe di una lista non si devono muovere sotto il mouse (la vista del confronto rifatta dai lotti di esiti aspetta:
@@ -271,7 +325,7 @@ static bool rowsHeld() { return gestureBusy() || DD.over || DD.own || mouseHeld(
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
     profConfirmDrop(); // la tendina dei profili si è chiusa con la conferma accesa
-    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || pressCancel() || dragHoldHover(pvDragCancel()) || dragHoldHover(fieldDragCancel()) || confirmCancel())) return; // scheda in mano, rettangolo (anche solo premuto), colonna, bordo, preferito trascinato, barra di scorrimento, file premuto (anche durante l'estrazione dallo zip): si torna a prima; selezione del testo, barra di una tabella Markdown e casella: finiscono lì; cestino o profilo: niente conferma. Esc tocca prima ciò che il mouse ha in mano
+    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || pressCancel() || dragHoldHover(pvDragCancel()) || dragHoldHover(fieldDragCancel()) || dragHoldHover(filterDragEnd()) || confirmCancel())) return; // scheda in mano, rettangolo (anche solo premuto), colonna, bordo, preferito trascinato, barra di scorrimento, file premuto (anche durante l'estrazione dallo zip): si torna a prima; selezione del testo, barra di una tabella Markdown e casella: finiscono lì; cestino o profilo: niente conferma. Esc tocca prima ciò che il mouse ha in mano
     if (gestureBusy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
     // Il cestino di un preferito non ha un tasto che conferma: ogni altro tasto annulla e prosegue,
     // uno tenuto premuto non conta (confirmKey). Nella tendina dei profili, dove Canc conferma, i
@@ -293,6 +347,7 @@ static void onKey(WPARAM vk, bool alt) {
     if (gotoKey(vk, ctrl, shift)) return;
     if (optionsKey(vk, ctrl, shift)) return;
     if (previewTextKey(vk, ctrl, shift, alt)) return; // Ctrl+C, Ctrl+A, Esc nel testo dell'anteprima
+    if (filterKey(vk, ctrl, shift, alt || GetKeyState(VK_MENU) < 0)) return; // la casella del filtro (AltGr compreso)
     // Con la tastiera nell'anteprima di una cartella i tasti della lista (frecce, Invio, Canc,
     // Ctrl+C/X/V, F2, la vista…) agiscono lì, nel suo PaneScope; quelli della finestra (schede,
     // cronologia, pannelli, Vai a, annulla, F12) restano della lista principale
@@ -356,7 +411,11 @@ static void onKey(WPARAM vk, bool alt) {
     case VK_HOME:   moveSel(-(int)A.view.size()); break;
     case VK_END:    moveSel((int)A.view.size()); break;
     case VK_BACK: // solo il filtro di chi ha la tastiera (anteprima: nel suo PaneScope); la cartella superiore è solo Alt+↑
-        if (!A.filter.empty()) { A.filter.pop_back(); rebuildView(true); A.dirty = true; }
+        if (!A.filter.empty()) { // un'emoji (una coppia) va via intera
+            A.filter.resize((size_t)textPrevPos(A.filter, (int)A.filter.size()));
+            rebuildView(true);
+            A.dirty = true;
+        }
         break;
     case VK_ESCAPE: // prima toglie il filtro per nome, poi quelli delle colonne, poi la selezione (resta solo il cursore)
         if (!A.filter.empty()) { A.filter.clear(); rebuildView(true); }
@@ -395,8 +454,10 @@ static void onChar(wchar_t c) {
     if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return; // scorciatoie Ctrl
     if (gotoChar(c)) return;
     if (optionsChar(c)) return;
+    filterFocusKeep();
     PaneScope ps(previewHasKeys() ? pvPane() : nullptr); // con la tastiera nell'anteprima: la rinomina o il filtro lì
     if (A.renaming) A.renameField.insert(std::wstring(1, c));
+    else if (A.fltFocus) { if (tableFilterChar(A, A, c)) rebuildView(false); } // al cursore della casella
     else if (A.cur) { A.filter += c; rebuildView(false); }
     A.dirty = true;
 }
@@ -435,6 +496,17 @@ static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_NCLBUTTONDOWN ||
         (msg == WM_KEYDOWN && !(lp & (1 << 30)) && !keyIsModifier(wp)))
         shellMenuCancel();
+    // La casella del filtro: un clic fuori dal suo campo, con qualsiasi tasto, ridà la tastiera alla lista (anche
+    // sul pannello F12, che copre il campo). Non durante un gesto né col menu aperto, che il clic chiude e basta;
+    // il destro fuori dal menu invece ne apre un altro su ciò che tocca, quindi è un clic lì
+    const bool right = msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK;
+    if ((right || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_MBUTTONDOWN || msg == WM_MBUTTONDBLCLK) &&
+        (!A.menu.open || (right && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)))) && !gestureBusy()) {
+        const int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        const bool open = !statsAt(x, y) && !OP.open && !gotoIsOpen() && !anyEdgeAt(x, y); // il campo è scoperto
+        if (!(open && tableFilterFieldAt(A, x, y))) tableFilterBlur(A);
+        if (!(open && tableFilterFieldAt(PV.pane, x, y))) tableFilterBlur(PV.pane);
+    }
     // Un clic sullo spazio vuoto della fila di schede di un riquadro non attivo lo attiva, e la
     // finestra si trascina lo stesso (HTCAPTION): DESIGN §7 dice "si attiva con un clic in qualunque
     // punto". Fuori dai gesti e dai pannelli aperti, come il clic nella lista
@@ -526,6 +598,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 SetCursor(LoadCursorW(nullptr, edgeVertical(pe) ? IDC_SIZENS : IDC_SIZEWE)); // ↕ per l'anteprima in basso
                 return TRUE;
             }
+            if (!gestureBusy() && filterTextAt(c.x, c.y)) { SetCursor(LoadCursorW(nullptr, IDC_IBEAM)); return TRUE; } // il campo del filtro
             // Destinazione di un collegamento: la manina dice che è un collegamento da seguire
             // (non durante il rettangolo o un trascinamento, quando conta il gesto in corso)
             // Lo stesso sui glifi della barra laterale che al clic fanno qualcosa: il cestino di un
@@ -542,6 +615,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CAPTURECHANGED: // un'altra finestra ha preso il mouse (Alt+Tab): rettangolo, colonna, bordo, scheda in mano e barra di scorrimento si fermano dove sono (la scheda torna dov'era)
         if ((HWND)lp != hwnd) {
             g_fieldDrag = nullptr; // la selezione nella casella resta com'è
+            filterDragEnd();       // e quella nella casella del filtro
             mqEnd(); colDragEnd(true); paneDragEnd(true); favMouseUp(false, false); zipDragCancel();
             tabDragEnd(false); // la scheda trascinata torna dov'era
             listThumbEnd(true); // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
@@ -928,6 +1002,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             g_fieldDrag = nullptr;
             ReleaseCapture();
         }
+        if (A.fltDrag || PV.pane.fltDrag) { // lo stesso nella casella del filtro, della lista o dell'anteprima
+            if (wp & MK_LBUTTON) { tableFilterDrag(A, x); tableFilterDrag(PV.pane, x); return 0; }
+            filterDragEnd();
+        }
         // Anche con un menu aperto: uscendo una seconda volta dalla finestra la conferma sul posto
         // nella tendina dei profili deve togliersi (hoverClear, WM_MOUSELEAVE)
         if (!A.trackingMouse) {
@@ -1065,15 +1143,17 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             A.dirty = true;
             return 0;
         }
-        if (ListPane* p = pvPane(); p && inPreview(x, y)) { // filtro dell'anteprima: × o clic nel campo
+        if (ListPane* p = pvPane(); p && inPreview(x, y)) { // × del filtro dell'anteprima
             PaneScope ps(p);
-            if (tableFilterClearAt(A, x, y)) { A.filter.clear(); rebuildView(true); }
-            if (tableFilterFieldAt(A, x, y)) {
+            if (tableFilterClearAt(A, x, y)) {
+                A.filter.clear();
+                rebuildView(true);
                 PV.keys = true; // si scrive lì
                 A.dirty = true;
                 return 0;
             }
         }
+        if (filterFieldPress(x, y, (wp & MK_SHIFT) != 0, false)) return 0; // il campo del filtro: la casella
         if (viewCtlAt(x, y)) { menuOpenView(A.viewX + A.viewW, barTop()); return 0; } // vista: menu sopra il controllo
         if (pvViewAt(x, y)) { PaneScope ps(pvPane()); menuOpenView(PV.viewX + PV.viewW, barTop()); return 0; } // vista dell'anteprima
         if (y >= A.tabY && y < A.pathY && x >= A.rowX0 && x < A.rowX1) { // fila delle schede
@@ -1239,6 +1319,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (rightGesture()) return 0; // il gesto del destro in corso: il sinistro non lo annulla
         MQ.lost = false; // rilasciato: hover e tooltip tornano
         if (g_fieldDrag) { g_fieldDrag = nullptr; ReleaseCapture(); return 0; } // la pressione era nella casella
+        if (filterDragEnd()) return 0; // …o in quella del filtro
         if (tabDragUp()) return 0; // una scheda trascinata: rilasciata (un clic sulla scheda prosegue sotto)
         // Il cursore della barra rilasciato, anche se intanto si è aperto un menu (tasto destro):
         // senza, dopo il menu la lista seguirebbe il mouse senza tasto, ed Esc tornerebbe indietro
@@ -1302,6 +1383,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Prima delle opzioni: su ⚙, appena aperte, sarebbe un clic fuori dal pannello e le richiuderebbe
         if ((chId != CH_NONE && !nav) || sidebarOptionsAt(x, y)) return 0;
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
+        if (filterFieldPress(x, y, (wp & MK_SHIFT) != 0, true)) return 0; // casella del filtro: la parola
         if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
         if (cmpColAt(x, y) == CMC_HEAD) return 0; // intestazione di mezzo: il secondo clic non ordina di nuovo né riapre il filtro (come nelle altre colonne)
         if (paneEdgeDown(x, y, true)) return 0; // bordo tra due riquadri: i due lati uguali

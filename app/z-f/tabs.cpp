@@ -82,6 +82,7 @@ static void tabActivate(int i) {
     if (i < 0 || i >= (int)A.tabs.size() || i == A.tab) return;
     renameCommitAll(); // la rinomina in corso si conferma come con un clic altrove (paneActivate), non si perde
     A.renaming = false; // un nome non valido ha lasciato la casella aperta (con l'avviso): la scheda cambia lo stesso
+    filterBlur();       // la casella del filtro è della scheda che si lascia: un Ctrl+V in ritardo non va all'altra
     menuClose();
     A.hover = A.groupHover = -1;
     TabState& old = A.tabs[A.tab];

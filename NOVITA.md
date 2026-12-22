@@ -20,7 +20,13 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ## 1.0.0-beta.17 (dicembre 2026)
 
+### Novità
+
+- **Filtro come casella:** un clic sul campo del filtro dà frecce, selezione e appunti nel testo scritto.
+
 ### Correzioni
+
+- **Emoji:** in rinomina, ricerca e filtro un'emoji si cancella e si attraversa intera, senza spezzarsi.
 
 - **Confronto, righe ferme:** con ordine, gruppi o filtri per stato o dimensione, le righe non si muovono durante un clic o un trascinamento.
 - **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.

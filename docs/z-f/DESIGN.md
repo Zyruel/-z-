@@ -1053,7 +1053,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       sottolineatura `C_ACCENT` e la × quando è attivo. È dell'anteprima: si scrive con la tastiera
       nell'anteprima (un clic nel campo gliela dà), filtra solo le sue voci e i suoi contatori,
       resta quando la stessa cartella si rilegge e si toglie quando l'anteprima passa a un'altra
-      voce. Esc e Backspace come nella lista;
+      voce. Esc, Backspace e la casella dopo un clic come nella lista ("Barra di stato");
     - si rilegge da sola quando la cartella cambia (operazioni fatte lì o da fuori, sulle unità
       locali; in rete solo dopo le operazioni di [z]f e della shell fatte da [z]f, e con F5),
       tenendo selezione, cursore e scorrimento; dopo Annulla o Ripeti il cursore va sull'elemento
@@ -1231,6 +1231,13 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Barra di stato** (sotto la lista, tra barra laterale e anteprima, o sopra l'anteprima in basso):
   - a sinistra il **campo del filtro** (`docs/core/DESIGN.md` §7, "La tabella"): "+" nel numero
     quando la cartella dell'anteprima è letta in parte; in una cartella vuota niente suggerimento;
+    - un clic sul campo ne fa la casella (comune: `docs/core/DESIGN.md` §7, "campo come casella"),
+      della lista o dell'anteprima, e la tastiera va con lei. La perde anche quando i tasti passano
+      all'altra lista o al testo dell'anteprima, con una rinomina e cambiando scheda o riquadro;
+      cambiando cartella resta, col filtro vuoto. Il primo clic in un riquadro non attivo lo attiva
+      soltanto;
+    - dalla casella Ctrl+Shift+V non incolla file; dove il campo finisce sotto la fascia di un
+      bordo, vince il bordo;
   - all'estremo destro, prima del bordo dell'anteprima, il **controllo della vista**: icona della vista (BulletedList, List,
     ViewAll) in `C_FAINT` e nome ("Dettagli", "Elenco", "Icone") in `C_DIM`, largo sempre
     quanto il nome di vista più largo (`barViewW`, come nella banda dell'anteprima): cambiando
@@ -1536,7 +1543,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, il
   cursore è sulla prima.
 - **Digitare filtra** la lista che ha la tastiera:
-  la lista principale o l'anteprima di una cartella, ognuna col suo campo.
+  la lista principale o l'anteprima di una cartella, ognuna col suo campo. Dopo un clic sul campo le
+  lettere vanno al cursore della casella (§7, "Barra di stato").
 - **Tab** passa la tastiera tra la lista e l'anteprima di una cartella; la lista che ce l'ha
   mostra il cursore (Ctrl+Tab resta il cambio di scheda).
 - **Il testo dell'anteprima** prende la tastiera col clic: Ctrl+C copia la selezione (com'è nel

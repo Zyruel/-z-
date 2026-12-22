@@ -108,6 +108,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+A | Seleziona tutto ciò che è visibile |
 | Lettere | Filtra i nomi mentre si scrive |
 | Backspace | Toglie l'ultima lettera del filtro |
+| Clic sul campo del filtro | Modifica il testo del filtro: frecce, selezione e appunti; Su e Giù restano alla lista |
 | Esc | Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima anche quella del testo, poi torna alla lista) |
 
 ### File
