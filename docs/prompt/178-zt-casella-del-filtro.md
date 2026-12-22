@@ -1,5 +1,5 @@
 # 178 · [z]t: il campo del filtro è una casella dopo un clic
-Stato: pronto · Dopo: 177 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `.claude/worktrees/z-t`
+Stato: in corso · Dopo: 177 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `.claude/worktrees/z-t`
 
 ## Obiettivo
 In [z]t un clic sul campo del filtro dà la casella del motore, come in [z]f.
