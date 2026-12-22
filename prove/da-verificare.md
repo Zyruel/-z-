@@ -13,7 +13,7 @@ le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sis
 
 ## [z]t: il campo del filtro come casella (prompt 178, z-t-dev, dicembre 2026)
 
-Provati con i messaggi alla finestra, a 96 DPI (`prove\zt-filtro-casella-prova.py`, 36 casi): tasti, clic,
+Provati con i messaggi alla finestra, a 96 DPI (`prove\zt-filtro-casella-prova.py`, 37 casi): tasti, clic,
 selezione, clic fuori, cambio di parte, Canc e Spazio che non arrivano a processi e app di avvio. Restano le prove
 con mouse e tastiera veri, in `build\z-t-dev.exe`:
 - sopra il testo del campo il cursore per scrivere, non sulla ×, e resta mentre si trascina fuori dal campo;

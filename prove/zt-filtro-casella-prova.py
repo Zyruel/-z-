@@ -399,6 +399,11 @@ def main():
         l1 = w.vedi(LISTA); w.lontano(); w.destro(700, 48); l2 = w.vedi(LISTA); w.tasto(ESC); w.testo("c")
         ok("menu aperto, destro altrove: poi c va in fondo",
            l1 != l0 and l2 not in (l0, l1) and w.vedi(CAMPO) == rif["processo-provac"])
+        # un doppio clic fuori dal menu lo chiude e basta: il secondo clic non toglie la casella
+        vuota(); w.testo("processo-prova"); campo(); w.tasto(HOME); l0 = w.vedi(LISTA); w.tasto(APPS); time.sleep(0.6)
+        l1 = w.vedi(LISTA); w.lontano(); w.doppio(*VUOTO); w.testo("c"); fuori()
+        ok("menu aperto, doppio clic altrove: la casella resta, c va al cursore",
+           l1 != l0 and w.vedi(CAMPO) == rif["cprocesso-prova"])
         # …e le scorciatoie dell'app passano anche dalla casella
         vuota(); w.testo("qab"); campo(); l0 = w.vedi(LISTA); w.con([CTRL], ord("B")); time.sleep(0.5)
         spostata = w.vedi(LISTA) != l0
@@ -470,4 +475,5 @@ def main():
     sys.exit(0 if esiti and all(esiti) else 1)
 
 
-main()
+if __name__ == "__main__":
+    main()

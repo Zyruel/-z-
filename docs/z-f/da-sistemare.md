@@ -47,14 +47,26 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z]t: `prove\processo-prova.cpp` compila con un avviso** (prompt 178, c'era già). `build.bat prova` dà C4996
-  su `_snwprintf` alla riga 33: passare a `_snwprintf_s`.
-
 - [ ] **Motore: in [z]t un Ctrl+X fallito può rimettere il testo nel filtro di un'altra parte** (controllo del 178;
   `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, e
   `partSwap` cambia il filtro a parità di indirizzo: Ctrl+A e Ctrl+X in Processi con gli appunti occupati, entro il
   secondo dell'esito Ctrl+2 e clic sul campo vuoto dei Servizi, e il testo tagliato compare lì. La correzione è nel
   motore (un segno che `tableFilterBlur` toglie, come `fltPaste` per l'incolla) e vale anche per le schede di [z]f.
+  Il controllo del 177 ha scritto la stessa cosa sul ramo `dev-zf`: all'unione ne resta una voce sola.
+
+- [ ] **Motore: un Ctrl+V che non apre gli appunti non dà avviso** (revisione del 178; `core/text.cpp`,
+  `clipGetText`). Un altro programma tiene gli appunti oltre `CLIP_WAIT_MAX`: nella casella non entra niente e nessuno
+  lo dice, mentre Ctrl+C e Ctrl+X avvisano (DESIGN comune §9). `ClipText` porti l'esito di `clipOpen`.
+
+- [ ] **Motore: «Clic per modificare il testo» è scritto in ogni app** (revisione del 178; `tooltip.cpp` di [z]f,
+  `input.cpp` di [z]t; il programma minimo lo dice in un altro modo). La riga è di ogni campo che si clicca: passi in
+  `tableTipFilter` e nel tooltip del campo in DESIGN comune §7.
+
+- [ ] **[z]f: un incolla o un Ctrl+X fallito arrivati col menu aperto cambiano il filtro sotto il menu** (revisione
+  del 178; `onClipText` e `onClipSet` in `app/z-f/input.cpp` di `dev-zf`). Ctrl+V nella casella con gli appunti lenti,
+  poi il tasto Menu: il testo arriva e la lista si rifà con il menu aperto. Da controllare se le voci agiscono sulla
+  selezione di quel momento. In [z]t era così: ora l'incolla si scarta, e il taglio non riuscito torna chiudendo il
+  menu.
 
 - [ ] **[z]t: un totale fermo sull'ultimo valore se la sua lettura smette per sempre** (ricontrollo
   del prompt 095, il 12/12, dubbio, mai visto). `onProcs` (`app/z-t/procs.cpp`) copia I/O e Rete

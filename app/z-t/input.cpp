@@ -338,15 +338,24 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (count > 1 && A.holdState != HOLD_FAILED) notice(L"Più file trascinati: cercato solo il primo", true); // l'errore resta
         return 0;
     }
+    // Il filtro non cambia sotto un menu aperto: le sue voci agiscono sulle righe scelte, o su quella del cursore,
+    // e con un altro filtro sarebbero altri processi. Un testo da incollare arrivato tardi si scarta (è ancora negli
+    // appunti); quello di un taglio non riuscito è solo qui: torna, e il menu si chiude
     case WM_APP_CLIPSET: { // il testo è negli appunti, o no: l'avviso del motore, solo per l'ultima copia chiesta
         std::unique_ptr<ClipSet> c((ClipSet*)lp);
-        if (tableFilterClipRestore(A, A, *c)) filterChanged(); // Ctrl+X nella casella: se gli appunti non lo prendono, il testo torna
+        if (tableFilterClipRestore(A, A, *c)) { // Ctrl+X nella casella: se gli appunti non lo prendono, il testo torna
+            const bool menu = UI.menu.open;
+            if (menu) menuClose();
+            if (menu && GetKeyState(VK_APPS) < 0) g_menuKeyClosed = true; // il tasto Menu è ancora giù: al rilascio non lo riapre
+            filterChanged();
+            if (menu) menuAfter();
+        }
         clipSetNotice(*c);
         return 0;
     }
     case WM_APP_CLIPTEXT: { // Ctrl+V nella casella del filtro: il testo degli appunti, letto su un thread
         std::unique_ptr<ClipText> c((ClipText*)lp);
-        if (c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) filterChanged(); // una richiesta più recente la sostituisce
+        if (!UI.menu.open && c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) filterChanged(); // una richiesta più recente la sostituisce
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -743,14 +752,15 @@ static bool appAnimating() { return false; }
 static void appAnimEnd() {}
 static bool appFrameHold() { return false; }
 // La casella del filtro: un clic fuori dal suo campo, sinistro, destro o centrale, ridà la tastiera alla
-// lista (anche sul pannello F12; i tasti laterali sono comandi). Non durante un gesto né col menu aperto,
-// che il clic chiude e basta; il destro fuori dal menu invece ne apre un altro su ciò che tocca, quindi è
-// un clic lì
+// lista (anche sul pannello F12; i tasti laterali no: in [z]t non fanno niente). Non durante un gesto né col
+// menu aperto, che il clic chiude e basta, e nemmeno al secondo clic di un doppio clic su di lui, che
+// appWndProc non conta; il destro fuori dal menu invece ne apre un altro su ciò che tocca, quindi è un clic lì
 static void appInput(UINT msg, WPARAM, LPARAM lp) {
     const bool right = msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK;
     if (!right && msg != WM_LBUTTONDOWN && msg != WM_LBUTTONDBLCLK && msg != WM_MBUTTONDOWN && msg != WM_MBUTTONDBLCLK) return;
     const int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
     if (UI.menu.open && !(right && !menuInside(x, y))) return;
+    if (msg == WM_LBUTTONDBLCLK && nowMs() - g_menuClickAt < GetDoubleClickTime()) return;
     if (!appBusy() && !filterFieldAt(x, y)) tableFilterBlur(A);
 }
 // Ridotta a icona non si disegna (la finestra è di 0 pixel: render esce subito), ma i processi si leggono

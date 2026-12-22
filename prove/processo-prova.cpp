@@ -30,7 +30,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 static void spawn(const wchar_t* mode) {
     wchar_t exe[MAX_PATH * 2], cmd[MAX_PATH * 2 + 32];
     GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
-    _snwprintf(cmd, MAX_PATH * 2 + 31, L"\"%s\" %s", exe, mode);
+    _snwprintf_s(cmd, _TRUNCATE, L"\"%s\" %s", exe, mode);
     STARTUPINFOW si = { sizeof(si) };
     PROCESS_INFORMATION pi = {};
     if (CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }

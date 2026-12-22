@@ -103,6 +103,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     trascinamento chiuso da `gestureEnd`; `appInput` la toglie al clic fuori dal campo (`filterFieldAt`:
     F12 e il bordo della barra laterale vincono) e `partShow` prima di `partSwap`. La prova a messaggi è
     `prove/zt-filtro-casella-prova.py`;
+  - **il filtro non cambia sotto un menu aperto**, le cui voci agiscono sulle righe scelte: un incolla che
+    arriva tardi si scarta, il testo di un taglio non riuscito torna e il menu si chiude;
   - le colonne sono `kColDefs` (17 con Nome, nell'ordine di `kColOrder`); i valori di cella sono in
     `procText`, i testi interi in `procString`;
   - **Tipo** è una colonna (`COL_TYPE`, chiave `tipo`, larghezza `TYPE_W`) e anche un gruppo: il
