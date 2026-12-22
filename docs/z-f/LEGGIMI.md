@@ -194,6 +194,9 @@ build_zig.bat z-f           :: senza Visual Studio (winget install zig.zig)  -> 
 build_zig.bat z-f verifica  :: solo gli avvisi di zig, con e senza ZF_DEV, senza exe
 ```
 
+`build.bat` non usa il PATH né variabili come `CL` e `LINK`, e vuole Visual Studio e il Windows SDK
+sotto Program Files.
+
 Si avvia con `build\z-f.exe [cartella]`; senza argomento si apre la cartella utente. Come è fatto
 il programma (moduli, rendering, misure, differenze tra MSVC e zig) è in
 [`ARCHITETTURA.md`](ARCHITETTURA.md); le regole dell'interfaccia sono in [`DESIGN.md`](DESIGN.md).

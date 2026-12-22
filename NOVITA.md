@@ -24,6 +24,8 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 - **Confronto, righe ferme:** con ordine, gruppi o filtri per stato o dimensione, le righe non si muovono durante un clic o un trascinamento.
 - **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.
+- **Nel campo del filtro strettissimo la × non c'è** e resta spazio per il testo scritto; Esc toglie il filtro.
+- **Con un menu aperto il campo del filtro non mostra il cursore:** i tasti vanno al menu.
 
 ## 1.0.0-beta.16 (dicembre 2026)
 

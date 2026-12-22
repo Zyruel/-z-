@@ -14,7 +14,7 @@
 //
 // Compilare e eseguire (da Bash, nella cartella del progetto; da una cartella sua, perché il registro
 // dei rallentamenti va accanto all'exe; /DZF_DEV in più per la prova di cmpOrderOk):
-//   cmd //c '.\build.bat prova prove\confronto-stato-prova.cpp /Ibuild'
+//   cmd //c '.\build.bat prova prove\confronto-stato-prova.cpp'
 //   mkdir -p build/misura && cp build/confronto-stato-prova.exe build/misura/ && build/misura/confronto-stato-prova.exe
 
 #define ZF_NO_MAIN

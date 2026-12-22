@@ -46,7 +46,7 @@ static void drawMarqueeRect(float x, float y, float w, float h) {
 // dentro la finestra, sopra il mouse se sotto non c'è posto
 static void drawCursorLabel(POINT pt, const std::wstring& s, float maxW) {
     float pad = px(ui::TIP_PAD), m = px(ui::GAP_S);
-    float w = std::min(textWidth(s.c_str(), (int)s.size()) + pad * 2, maxW), h = (float)F.lineH + pad * 2;
+    float w = std::min(textWidth(s) + pad * 2, maxW), h = (float)F.lineH + pad * 2;
     float x = pt.x + px(ui::TIP_OFFSET_X), y = pt.y + px(ui::TIP_OFFSET_Y);
     if (x + w > G.w - m) x = std::max(m, G.w - m - w);
     if (y + h > G.h - m) y = std::max(m, (float)pt.y - h - px(ui::GAP_M));
@@ -101,9 +101,10 @@ static void drawPanelScrollH(float trackX, float trackW, float above, float firs
 // visibile il cursore. Qui e non in text.cpp perché le misure vanno per px(), di core/ui.h.
 // hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore che lampeggia
 // all'inizio; alpha: dissolvenza del pannello che contiene il campo, su tutta la casella (fondo, testo,
-// selezione, cursore), che compare e sparisce con il pannello
+// selezione, cursore), che compare e sparisce con il pannello; caret false: niente cursore (i tasti
+// sono di un menu)
 static void drawField(TextField& f, float x, float y, float w, float h, const wchar_t* hint = nullptr,
-                      float alpha = 1.0f) {
+                      float alpha = 1.0f, bool caret = true) {
     float pad = px(ui::FIELD_PAD), line = std::max(1.0f, floorf(UI.scale));
     float rad = px(ui::R_S); // casella di testo di Windows 11: angoli da 4 px, sottolineatura d'accento
     rrect(x, y, w, h, rad, fadeA(C_INPUT, alpha));
@@ -113,7 +114,7 @@ static void drawField(TextField& f, float x, float y, float w, float h, const wc
     float ty = y + floorf((h - F.lineH) * 0.5f);
     float inner = w - pad * 2;
     float cx = (float)textWidth(f.text.c_str(), f.caret);
-    float total = (float)textWidth(f.text.c_str(), (int)f.text.size());
+    float total = (float)textWidth(f.text);
     if (cx - f.scroll > inner - 2) f.scroll = cx - inner + 2;
     if (cx - f.scroll < 0) f.scroll = cx;
     f.scroll = std::max(0.0f, std::min(f.scroll, std::max(0.0f, total - inner + 2)));
@@ -129,7 +130,7 @@ static void drawField(TextField& f, float x, float y, float w, float h, const wc
     drawTextClipped(ox, ty, f.text.c_str(), (int)f.text.size(), fadeA(C_TEXT, alpha), l, r);
     if (hint && f.text.empty())
         drawTextClipped(l + px(ui::GAP_S), ty, hint, (int)wcslen(hint), fadeA(C_FAINT, alpha), l, r);
-    rect(floorf(ox + cx), ty, line, (float)F.lineH, accent); // cursore
+    if (caret) rect(floorf(ox + cx), ty, line, (float)F.lineH, accent); // cursore
 }
 
 // Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi
@@ -303,7 +304,7 @@ static void drawTextRight(float left, float right, float y, const wchar_t* s, in
 
 // Il punto x è sulla domanda disegnata da confirmDraw con lo stesso text e xRight
 [[maybe_unused]] static bool confirmAt(float x, float xRight, const wchar_t* text) {
-    return x >= xRight - (float)textWidth(text, (int)wcslen(text)) && x < xRight;
+    return x >= xRight - (float)textWidth(text) && x < xRight;
 }
 
 // --- barre in fondo (in [z]f: della lista, la barra di stato, e dell'anteprima) ----------------
@@ -320,8 +321,8 @@ static void drawBarBand(float x0, float x1, float y, float h) {
 // n). Così cambiando vista le parti prima non si spostano, e due barre una sopra l'altra hanno le parti
 // allineate. Un nome più largo (in [z]f "Informazioni", nell'anteprima) allarga solo il suo blocco
 static float barViewW(const wchar_t* name, const wchar_t* const* names, int n) {
-    float tw = (float)textWidth(name, (int)wcslen(name));
-    for (int i = 0; i < n; i++) tw = std::max(tw, (float)textWidth(names[i], (int)wcslen(names[i])));
+    float tw = (float)textWidth(name);
+    for (int i = 0; i < n; i++) tw = std::max(tw, (float)textWidth(names[i]));
     float pad = px(ui::GAP_S);
     return pad + (float)F.lineH + px(ui::GAP_S) + tw + pad;
 }
@@ -333,7 +334,7 @@ static float drawBarView(float right, float y0, float w, uint32_t icon, const wc
     float iw = (float)F.lineH, pad = px(ui::GAP_S), x = right - w;
     if (hover > 0) rrect(x, fy, w, fh, px(ui::R_S), fadeA(C_HOVER, hover));
     drawUiIcon(x + pad, y0, iw, UI.statusH, icon, C_FAINT);
-    drawText(x + pad + iw + px(ui::GAP_S), y0 + floorf((UI.statusH - F.lineH) * 0.5f), name, (int)wcslen(name), C_DIM);
+    drawText(x + pad + iw + px(ui::GAP_S), y0 + floorf((UI.statusH - F.lineH) * 0.5f), name, C_DIM);
     float bar = x - px(ui::GAP_M);
     if (sep) rect(bar, fy + px(ui::GAP_XS), 1, fh - px(ui::GAP_XS) * 2, C_LINE);
     return bar - px(ui::GAP_L);

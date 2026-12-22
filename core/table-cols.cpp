@@ -4,10 +4,12 @@
 //
 // Una tabella ha la colonna 0, che prende lo spazio che avanza (in [z]f Nome), e le altre a destra,
 // nell'ordine di TableCols::order, ognuna larga quanto scelto (TableWin::colW). Con la finestra
-// stretta cedono nell'ordine di TableCols::yield, ognuna fino a COL_MIN. Lo spazio PAD_X tra due
-// testi sta nella colonna di sinistra; dopo una colonna allineata a destra in quella di destra.
-// Quali colonne si vedono lo decide l'app (in [z]f colWanted: Questo PC, l'anteprima…), che mette
-// le larghezze volute in TableLayout::colWd prima di tableColsPlace.
+// stretta cedono nell'ordine di TableCols::yield, ognuna fino a COL_MIN; se l'app lo chiede
+// (TableCols::hideUnfit) quelle che non ci stanno nemmeno al minimo si nascondono, quelle con un
+// filtro per ultime. Lo spazio PAD_X tra due testi sta nella colonna di sinistra; dopo una colonna
+// allineata a destra in quella di destra. Quali colonne si vedono lo decide l'app (in [z]f
+// colWanted: Questo PC, l'anteprima…), che mette le larghezze volute in TableLayout::colWd prima di
+// tableColsPlace.
 
 // Una colonna: titolo nell'intestazione, tooltip dell'ordinamento e dell'imbuto del filtro (nullptr:
 // la colonna non ha filtro), chiave in impostazioni.txt (nella riga delle colonne e nella larghezza),
@@ -24,19 +26,25 @@ struct TableColDef {
     bool on;
 };
 // Le colonne di una tabella: le definizioni, l'ordine da sinistra dopo la colonna 0 e quello in cui
-// cedono lo spazio (n - 1 voci ciascuno)
+// cedono lo spazio (n - 1 voci ciascuno). hideUnfit, che l'app accende: una colonna che non ci sta
+// nemmeno a COL_MIN si nasconde, nell'ordine di yield, invece di restare troncata (tableColsPlace)
 struct TableCols {
     const TableColDef* defs;
     int n;
     const int* order;
     const int* yield;
+    bool hideUnfit = false;
     const TableColDef& operator[](int c) const { return defs[c]; }
 };
 
 // La disposizione di una lista (in [z]f anche quella dell'anteprima di una cartella, che ha la sua):
-// inizio e larghezza mostrata di ogni colonna dopo la 0; colWd 0: non si vede
+// inizio e larghezza mostrata di ogni colonna dopo la 0; colWd 0: non si vede. want, keep e room sono
+// ciò con cui l'ultima tableColsPlace ha deciso chi sta (colonne volute, colonne con un filtro, spazio):
+// il menu delle colonne ci ripete il conto
 struct TableLayout {
     float colX[TABLE_COLS] = {}, colWd[TABLE_COLS] = {};
+    uint32_t want = 0, keep = 0;
+    float room = 0;
 };
 
 // Le colonne di una finestra: larghezze scelte (px a scala 100%, in impostazioni.txt), quelle da
@@ -95,12 +103,40 @@ static bool tableColsSettingsApply(const TableCols& cols, TableWin& win, const s
     return c > 0;
 }
 
+// Le colonne (un bit ciascuna) che tra quelle volute (want) non stanno in room, contando ognuna a
+// COL_MIN: nell'ordine di yield, prima quelle senza filtro, poi, se ancora non basta, quelle in keep (le
+// colonne con un filtro: cedono per ultime, così il loro filtro resta in vista finché si può)
+static uint32_t tableColsUnfit(const TableCols& cols, uint32_t want, uint32_t keep, float room) {
+    float mn = px(ui::COL_MIN);
+    uint32_t out = 0;
+    int shown = 0;
+    for (int c = 1; c < cols.n; c++) shown += (want >> c) & 1;
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < cols.n - 1 && shown * mn > room; i++) {
+            int c = cols.yield[i];
+            if ((want & ~out) >> c & 1 && (pass || !(keep >> c & 1))) { out |= 1u << c; shown--; }
+        }
+    return out;
+}
 // Le colonne dopo la 0 al loro posto. In lay.colWd l'app ha messo le larghezze volute (0: non si
-// vede); se non stanno in room cedono nell'ordine di yield, ognuna fino a COL_MIN. Poi da right
-// verso sinistra: ogni colonna comincia dove finisce quella prima (una nascosta, larga 0, comincia
-// dove comincia la successiva)
-static void tableColsPlace(const TableCols& cols, TableLayout& lay, float right, float room) {
+// vede), a ogni disposizione. Con hideUnfit, prima si decide quali stanno (tableColsUnfit; flt: i filtri
+// delle colonne, di TableState::colFilter): quelle in più si nascondono (colWd 0); colOn e le larghezze
+// scelte non cambiano, quindi tornano da sole quando lo spazio c'è. Dopo un cambio dei filtri serve
+// quindi una disposizione nuova. Poi quelle rimaste, se non stanno in room, cedono nell'ordine di
+// yield, ognuna fino a COL_MIN. Infine da right verso sinistra: ogni colonna comincia dove finisce
+// quella prima (una nascosta, larga 0, comincia dove comincia la successiva)
+static void tableColsPlace(const TableCols& cols, TableLayout& lay, float right, float room, const TableFilter* flt = nullptr) {
     float mn = px(ui::COL_MIN), total = 0;
+    lay.want = lay.keep = 0;
+    lay.room = room;
+    for (int c = 1; c < cols.n; c++) {
+        if (lay.colWd[c] > 0) lay.want |= 1u << c;
+        if (flt && flt->on(c)) lay.keep |= 1u << c;
+    }
+    if (cols.hideUnfit) {
+        uint32_t out = tableColsUnfit(cols, lay.want, lay.keep, room);
+        for (int c = 1; c < cols.n; c++) if (out >> c & 1) lay.colWd[c] = 0;
+    }
     for (int c = 1; c < cols.n; c++) total += lay.colWd[c];
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.yield[i];
@@ -181,7 +217,7 @@ static std::wstring tableColTitle(const TableCols& cols, int c, bool arrow, bool
 // glyph: l'imbuto si vede
 struct TableHeadParts { float textX, textEnd, glyphX; };
 static TableHeadParts tableHeadParts(const TableCols& cols, const TableLayout& lay, int c, const std::wstring& t, bool glyph, float pad) {
-    float x0 = tableColStart(cols, lay, c, pad), x1 = tableColEnd(cols, lay, c, pad), tw = (float)textWidth(t.c_str(), (int)t.size());
+    float x0 = tableColStart(cols, lay, c, pad), x1 = tableColEnd(cols, lay, c, pad), tw = (float)textWidth(t);
     float gw = glyph ? (float)F.lineH + px(ui::GAP_XS) : 0;
     TableHeadParts h;
     if (cols[c].right) {
@@ -255,6 +291,10 @@ template <class E> static void tableDragMove(TableWin& win, E& e, int x, int y) 
         UI.dirty = true;
         return;
     }
+    // Una colonna che si è nascosta a trascinamento in corso (la finestra ridimensionata da tastiera
+    // col tasto del mouse premuto) non si tocca: senza posto il massimo è il minimo, e la scelta si
+    // perderebbe
+    if (e.shown(b) <= 0) return;
     float d = (float)(win.colDragX0 - at);
     e.set(b, win.colDragW0 + (e.before(b) ? -d : d));
 }
@@ -283,7 +323,7 @@ template <class R, class E>
 static void tableColFit(const TableCols& cols, const TableLayout& lay, TableWin& win, const TableState& st, const R& rows, E& e, int c, float pad) {
     double t0 = nowMs();
     std::wstring head = tableColTitle(cols, c, true, st.sortDesc);
-    float w = (float)textWidth(head.c_str(), (int)head.size());
+    float w = (float)textWidth(head);
     rows.fitTexts(c, st.view, [&w](const wchar_t* s, int n, bool digits) {
         w = std::max(w, digits ? digitsWidth(s, n) : (float)textWidth(s, n));
     });
@@ -366,9 +406,12 @@ static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWi
         uint32_t gc = f ? C_ACCENT : ha > 0 ? C_TEXT : C_DIM;
         drawUiIcon(h.glyphX, hd.y, (float)F.lineH, hd.h - 1, IC_FILTER, gc);
     }
+    // Una colonna che ora non si vede non ha bordo: il mouse (o il trascinamento) può esserci rimasto
+    // sopra quando la finestra si è stretta
     int b = !act ? -1 : win.colDrag >= 0 ? win.colDrag : win.colHover;
-    if (b > 0 && b < cols.n) rect(tableColBorderX(cols, lay, b, pad), hd.y + px(ui::GAP_S), 1, hd.h - 1 - px(ui::GAP_S) * 2,
-                                  win.colDrag >= 0 ? C_SEL_EDGE : C_LINE);
+    if (b > 0 && b < cols.n && lay.colWd[b] > 0)
+        rect(tableColBorderX(cols, lay, b, pad), hd.y + px(ui::GAP_S), 1, hd.h - 1 - px(ui::GAP_S) * 2,
+             win.colDrag >= 0 ? C_SEL_EDGE : C_LINE);
 }
 
 // --- menu -----------------------------------------------------------------------------------------
@@ -379,9 +422,11 @@ static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWi
 // schermo, voce idCol + c, con la spunta su quelle scelte (colOn). fixed: le colonne che ci sono
 // sempre lì (in [z]f Tipo in Questo PC), spuntate e spente, perché toglierle non cambierebbe niente.
 // idGroups: la voce "Raggruppa per…" dopo un separatore (0: niente, in [z]f l'anteprima di una cartella).
-// hidden: le colonne che non hanno la voce (prima di menuPlace, che misura il menu con le voci che restano)
+// hidden: le colonne che non hanno la voce (prima di menuPlace, che misura il menu con le voci che restano).
+// lay: la disposizione della lista; con hideUnfit la voce di una colonna che non si vedrebbe per lo spazio
+// (spuntata, o non spuntata e aggiunta a quelle volute) dice «non ci sta» a destra. nullptr: niente nota
 static void tableMenuCols(const TableCols& cols, const TableWin& win, int kind, int idCol, uint32_t fixed, int idGroups,
-                          float x, float y, double t0, uint32_t hidden = 0) {
+                          float x, float y, double t0, uint32_t hidden = 0, const TableLayout* lay = nullptr) {
     PopupMenu& m = UI.menu;
     m.items.clear();
     m.kind = kind;
@@ -390,7 +435,8 @@ static void tableMenuCols(const TableCols& cols, const TableWin& win, int kind, 
         int c = cols.order[i];
         if (hidden >> c & 1) continue;
         bool fx = (fixed >> c & 1) != 0;
-        menuAdd(cols[c].title, idCol + c, !fx);
+        bool unfit = lay && cols.hideUnfit && (tableColsUnfit(cols, lay->want | 1u << c, lay->keep, lay->room) >> c & 1);
+        menuAdd(cols[c].title, idCol + c, !fx, unfit ? L"non ci sta" : nullptr);
         if (fx || (win.colOn >> c & 1)) m.items.back().icon = MI_CHECK;
     }
     if (idGroups) {

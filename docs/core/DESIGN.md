@@ -509,7 +509,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - **Col mouse** come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic
     mette il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
     seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
-    resta a chi l'aveva.
+    resta a chi l'aveva; nel campo del filtro della tabella passa alla casella ("La tabella").
+  - **Un carattere fuori dal piano base** (gran parte delle emoji: due unità di testo) non si
+    spezza: clic, frecce, Backspace e Canc non si fermano in mezzo. Le emoji composte di più
+    caratteri (bandiere, famiglie) si tolgono un pezzo per volta.
 - **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
   almeno `THUMB_MIN` (24). Nelle liste (la tabella) il cursore si prende e segue il mouse; un clic
   sulla traccia lo porta lì, centrato sotto il mouse, e lo prende, così si continua a trascinare.
@@ -535,16 +538,31 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     dell'app, larghe quanto scelto (minimo `COL_MIN`); con la finestra stretta cedono una dopo
     l'altra fino al minimo, nell'ordine dell'app. Lo spazio tra due testi sta nella colonna di
     sinistra, tranne dopo una allineata a destra, dove sta in quella di destra;
+    - **colonne che non stanno nemmeno al minimo**, in un'app che lo accende
+      (`TableCols::hideUnfit`): si nascondono una alla volta, nello stesso ordine in cui cedono,
+      invece di restare troncate; lo spazio che lasciano torna alle altre; la prima non si nasconde
+      mai. Senza, ogni colonna resta, troncata.
+      - Una colonna con un filtro cede per ultima, perché il suo filtro resti in vista: si nasconde
+        solo quando non ce ne sono altre da nascondere.
+      - Le colonne nascoste restano spuntate nel menu delle colonne: la scelta non cambia e tornano
+        da sole, nell'ordine inverso, quando lo spazio c'è.
+      - Finché non si vedono non hanno bordo né imbuto e la freccia dell'ordine, se era la loro, sta
+        sulla prima; l'ordine resta, e resta anche il loro filtro (*Proposta*);
+    - una colonna che sparisce mentre se ne trascina il bordo non cambia larghezza;
   - **intestazione:** testo `C_DIM`, freccia ↑/↓ sulla colonna di ordinamento (sulla prima se
     quella non si vede). Clic per ordinare, di nuovo per invertire; il primo clic parte dal più
     grande o recente nelle colonne che l'app dice (date, dimensioni), dalla A nelle altre. Tooltip:
     "Ordina per …", l'ordine attuale se è quella colonna, "Tasto destro: colonne da mostrare e
     raggruppamento";
   - **menu delle colonne** (tasto destro sull'intestazione): le colonne dopo la prima, con la
-    spunta su quelle che si vedono; il clic ne mostra o nasconde una. La prima non c'è: si vede
-    sempre. Nascondere la colonna per cui la lista è ordinata la riordina per la prima dalla A (la
-    freccia non resta sulla prima con le voci in un altro ordine); nascondere una colonna ne toglie
-    il filtro (un filtro che non si vede non resta);
+    spunta su quelle scelte; il clic ne mostra o nasconde una. La prima non c'è: si vede
+    sempre.
+    - In un'app che nasconde le colonne per spazio, la voce di una colonna che non ci sta, spuntata
+      o no, dice «non ci sta» a destra, al posto della scorciatoia: si capisce prima di cliccare,
+      senza avvisi.
+    - Nascondere dal menu la colonna per cui la lista è ordinata la riordina per la prima dalla A
+      (la freccia non resta sulla prima con le voci in un altro ordine).
+    - Nascondere dal menu una colonna ne toglie il filtro (un filtro che non si vede non resta);
   - **bordi tra le colonne** (a sinistra di ogni colonna dopo la prima), a metà dello spazio tra i
     testi; si afferrano solo qui, in una fascia di `COL_GRIP` (4) per lato. Sopra la fascia:
     cursore ↔ di Windows e una linea verticale 1 px `C_LINE`, `C_SEL_EDGE` mentre la si trascina.
@@ -626,11 +644,28 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - **aspetto del campo del filtro:** fondo `C_INPUT`; l'imbuto sta nella colonna delle
     icone della lista e il testo in quella dei nomi; vuoto mostra "Filtra N elementi…" in
     `C_FAINT`, con N le voci della vista, il punto delle migliaia, "+" se la lista è letta in
-    parte e il singolare per una ("Filtra 1 elemento…"); con la lista vuota niente suggerimento;
-    attivo ha la sottolineatura `C_ACCENT` e la × per toglierlo;
+    parte e il singolare per una ("Filtra 1 elemento…"); con la lista vuota niente suggerimento.
+    - Attivo ha la sottolineatura `C_ACCENT` e la × per toglierlo.
+    - In un campo tanto stretto che la × lascerebbe al testo meno di un'altezza di testo, la × non
+      c'è (Esc toglie il filtro lo stesso: il testo conta più di lei);
+  - **parola del conteggio:** "elemento" ed "elementi"; un'app può darne altre due, singolare e
+    plurale, per le sue voci ("Filtra 12 righe…");
   - **scrivere nel filtro:** in qualsiasi punto della lista (§8, "Digitare filtra subito");
+  - **campo come casella:** un clic sul campo, e solo quello, gli dà la tastiera. Diventa una
+    casella di testo (sopra) con il filtro scritto e il cursore dove si è cliccato. Il filtro cambia a
+    ogni lettera; se lo cambia l'app (un'altra scheda, un'altra cartella) la casella lo segue.
+    - alla casella vanno le lettere, ← →, Home, Fine, Canc, Backspace (anche con Ctrl e Maiusc)
+      e Ctrl+A, C, X, V; Ctrl+Z e Ctrl+Y non fanno niente;
+    - alla lista restano Su, Giù, PagSu, PagGiù, Invio e le altre scorciatoie;
+    - Esc vuota il filtro e ridà la tastiera alla lista; un clic fuori dal campo la ridà e lascia il
+      filtro (spostare la finestra dalla cornice no, come in Windows); la × vuota il filtro senza
+      dare né togliere la tastiera;
+    - con la tastiera il campo ha la sottolineatura `C_ACCENT` anche vuoto, e il suggerimento
+      resta, `GAP_S` dopo il cursore, senza i puntini; un campo che non si disegna la perde;
+    - con un menu aperto il cursore del campo non si disegna, né nella casella né quello dopo il
+      testo scritto dalla lista: un solo cursore dice dove finiscono i tasti, e sono del menu;
   - **tooltip del campo:** "Filtro" ("Filtro: …" con il filtro scritto), come si filtra, "Togli il
-    filtro" con i tasti e la ×.
+    filtro" con i tasti e la ×, salvo quando il campo è troppo stretto per averla.
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto
   centrato, con il resto della finestra attenuato da `C_SHADOW`.
   - barra del titolo con ×; sezioni col titolo in `C_DIM`, sul bordo sinistro del fondo delle righe (`GAP_M` prima delle etichette);

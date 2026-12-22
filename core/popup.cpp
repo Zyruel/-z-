@@ -393,7 +393,7 @@ static bool popupNoticePlace() {
     s.relayout = false;
     float tw = 0;
     for (const Notice& n : s.notices) {
-        float w = textWidth(n.text.c_str(), (int)n.text.size()) + (n.icon ? (float)F.lineH + px(ui::GAP_S) : 0);
+        float w = textWidth(n.text) + (n.icon ? (float)F.lineH + px(ui::GAP_S) : 0);
         tw = std::max(tw, w);
     }
     int w = (int)ceilf(std::max(px(ui::POPNOTICE_W_MIN), std::min(px(ui::POPNOTICE_W_MAX), tw + px(ui::PAD_X) * 2)));

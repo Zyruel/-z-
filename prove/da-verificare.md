@@ -22,6 +22,14 @@ con l'ordine per Stato e il contenuto in calcolo:
   righe non si muovono, al rilascio il menu è quello di ciò che era sotto il mouse, poi si riordinano. Anche rilasciato
   fuori dalla finestra: si riordinano (i messaggi non cambiano lo stato dei tasti, quindi le prove non lo vedono).
 
+## Il motore: il campo del filtro come casella (prompt 174, motore-minimo, dicembre 2026)
+
+Provato con i messaggi alla finestra (`motore-minimo.exe --prova-filtro`, con appunti finti). Restano le prove con
+mouse e tastiera veri, in `build\motore-minimo.exe`:
+- sopra il campo del filtro il cursore per scrivere, non sulla ×, e resta mentre si trascina fuori dal campo;
+- un clic nel campo, poi Maiusc e Ctrl con le frecce, AltGr (€, @), un accento con il tasto morto, e Ctrl+C e
+  Ctrl+V con gli appunti veri.
+
 ## Scambio dell'exe, riquadri del confronto e «Vai a»: le correzioni del 165 (z-f-dev, dicembre 2026)
 
 Provato col codice vero fuori dalla finestra (`uscita-scambio-prova.cpp`, `confronto-stato-prova.cpp` con `cmpCarryMatch`,

@@ -111,7 +111,7 @@ for k in ("a", "b"):
 SORGENTE = os.path.join(W, "sorgente")
 open(os.path.join(BUILD, "aggiornamento-prova.h"), "w", encoding="utf-8").write(
     '#define ZF_UPD_SOURCE L"%s"\n%s' % (SORGENTE.replace("\\", "\\\\"), pub["a"]))
-code, out = sh(["cmd", "/c", ".\\build.bat", "prova", "prove\\motore-minimo.cpp", "/Ibuild", "/DPROVA_AGGIORNA",
+code, out = sh(["cmd", "/c", ".\\build.bat", "prova", "prove\\motore-minimo.cpp", "/DPROVA_AGGIORNA",
                 "/Fe:" + EXE, "/link", "/SUBSYSTEM:WINDOWS", "delayimp.lib", "/DELAYLOAD:winhttp.dll"])  # winhttp a caricamento ritardato, come nelle app (build.bat)
 # D9025: /Fe: della riga di comando scavalca quello di build.bat prova (build\\), voluto
 avvisi = [r for r in out.splitlines() if ": warning " in r and "D9025" not in r]
