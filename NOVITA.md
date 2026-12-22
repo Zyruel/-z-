@@ -137,6 +137,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Una cartella degli aggiornamenti su un server spento lo dice:** «il server … non risponde (codice N)», non più «manca releases.json».
 - **L'icona vicino all'orologio** ubbidisce a «Chiudi» e al riavvio di Explorer anche con [z]f amministratore.
 - **Togliere l'icona** non aspetta più 3 secondi se è di un [z]f con le finestre aperte.
+
 ## 1.0.0-beta.15 (dicembre 2026)
 
 ### Ottimizzazioni

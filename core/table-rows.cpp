@@ -53,7 +53,7 @@ struct TableLines {
 // fltMany: la parola del conteggio, che l'app cambia se le sue voci non sono "elementi"
 struct TableFilterBar {
     float fltX = 0, fltY = 0, fltH = 0, fltW = 0, fltWant = 0, fltClearW = 0, fltTextX = 0;
-    bool fltClearHover = false;
+    bool fltClearHover = false, fltClearFits = false; // fits: il campo ha posto per la ×, anche col filtro vuoto
     HoverFade fltFade;
     TextField fltField;
     bool fltFocus = false, fltDrag = false, fltPaste = false;
@@ -547,7 +547,8 @@ static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const Ta
     float tx = ln.nameX;
     // Il posto del testo si conta nella casella, che lo ferma FIELD_PAD prima della ×: la stessa soglia con
     // e senza tastiera, così la × non va e viene al clic
-    b.fltClearW = filtering && b.fltW > 0 && fx + b.fltW - fh - px(ui::FIELD_PAD) - tx >= (float)F.lineH ? fh : 0;
+    b.fltClearFits = b.fltW > 0 && fx + b.fltW - fh - px(ui::FIELD_PAD) - tx >= (float)F.lineH;
+    b.fltClearW = filtering && b.fltClearFits ? fh : 0;
     hoverFadeUpdate(b.fltFade, b.fltClearW > 0 && b.fltClearHover ? 0 : -1, dt); // × in dissolvenza come ogni hover
     if (b.fltW <= 0) return;
     bool caret = !UI.menu.open; // un solo cursore dice dove finiscono i tasti

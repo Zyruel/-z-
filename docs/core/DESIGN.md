@@ -547,7 +547,7 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       - Le colonne nascoste restano spuntate nel menu delle colonne: la scelta non cambia e tornano
         da sole, nell'ordine inverso, quando lo spazio c'è.
       - Finché non si vedono non hanno bordo né imbuto e la freccia dell'ordine, se era la loro, sta
-        sulla prima; l'ordine e il loro filtro restano;
+        sulla prima; l'ordine resta, e resta anche il loro filtro (*Proposta*);
     - una colonna che sparisce mentre se ne trascina il bordo non cambia larghezza;
   - **intestazione:** testo `C_DIM`, freccia ↑/↓ sulla colonna di ordinamento (sulla prima se
     quella non si vede). Clic per ordinare, di nuovo per invertire; il primo clic parte dal più

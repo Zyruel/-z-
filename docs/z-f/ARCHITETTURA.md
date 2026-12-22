@@ -1369,8 +1369,8 @@ pool e della shell, non un difetto.
     - Misurato (programma minimo, 2000 disegni della barra per stato, due giri): 0,3–0,9 µs a
       disegno, uguali con e senza la tastiera; un tasto rifà la vista, come scritto dalla lista.
     - La × c'è solo se al testo (dalla colonna dei nomi al margine della casella) resta un'altezza di
-      testo: `fltClearW`, che leggono il clic e il tooltip (`tableTipFilter` con `cross`, che [z]f
-      non passa ancora).
+      testo: `fltClearW`, che legge il clic. `fltClearFits` dice lo stesso anche a filtro vuoto, per il
+      tooltip (`tableTipFilter` con `cross`, che [z]f non passa ancora).
     - Il cursore, nella casella (`drawField` con `caret`) o dopo il testo scritto dalla lista, non
       si disegna con un menu aperto.
   - **Colonne che non ci stanno (`TableCols::hideUnfit`, DESIGN comune §7):** `tableColsPlace`

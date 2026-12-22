@@ -48,12 +48,12 @@ Dalla catena 171-176:
   DESIGN comune §7 (prompt 179) servono anche: `&A.colFilter` a `tableColsPlace` (una colonna con un filtro cede per
   ultima) e una disposizione nuova dopo ogni cambio dei filtri delle colonne; la lista a `tableMenuCols` (parametro
   `lay`, per «non ci sta»). Il conto del menu non sa quali colonne l'app non mostrerebbe a nessuna larghezza
-  (`colWanted`: Questo PC, Destinazione senza collegamenti): dopo `tableMenuCols` si svuota `keys` di quelle voci, come
-  `menuOpenHeader` già fa con lo Stato. Poi la voce in `NOVITA.md`.
+  (`colWanted`: Questo PC, Destinazione senza collegamenti): dopo `tableMenuCols` si svuota `keys` di quelle voci (lì
+  `menuOpenHeader` già ritocca la voce dello Stato, che va compresa). Poi la voce in `NOVITA.md`.
 
 - [ ] **[z]f e [z]t: nel campo del filtro strettissimo il tooltip nomina ancora la ×** (prompt 179). Il motore non la
   disegna più quando lascerebbe meno di un'altezza di testo, ma `tableTipFilter` la elenca finché l'app non gli dice di
-  no: passare `cross` = filtro vuoto o `fltClearW > 0` (in [z]f `tooltip.cpp`; in [z]t dove chiama
+  no: passare `cross` = `fltClearFits` (in [z]f `tooltip.cpp`; in [z]t dove chiama
   `tableTipFilter`), dopo l'unione di `dev-core`.
 
 - [ ] **Motore: le prove del programma minimo si lanciano una per una a mano** (179). `--prova-filtro`, `--prova-colonne`,

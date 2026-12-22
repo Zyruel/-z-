@@ -6,10 +6,10 @@
 // nell'ordine di TableCols::order, ognuna larga quanto scelto (TableWin::colW). Con la finestra
 // stretta cedono nell'ordine di TableCols::yield, ognuna fino a COL_MIN; se l'app lo chiede
 // (TableCols::hideUnfit) quelle che non ci stanno nemmeno al minimo si nascondono, quelle con un
-// filtro per ultime. Lo spazio PAD_X
-// tra due testi sta nella colonna di sinistra; dopo una colonna allineata a destra in quella di
-// destra. Quali colonne si vedono lo decide l'app (in [z]f colWanted: Questo PC, l'anteprima…), che
-// mette le larghezze volute in TableLayout::colWd prima di tableColsPlace.
+// filtro per ultime. Lo spazio PAD_X tra due testi sta nella colonna di sinistra; dopo una colonna
+// allineata a destra in quella di destra. Quali colonne si vedono lo decide l'app (in [z]f
+// colWanted: Questo PC, l'anteprima…), che mette le larghezze volute in TableLayout::colWd prima di
+// tableColsPlace.
 
 // Una colonna: titolo nell'intestazione, tooltip dell'ordinamento e dell'imbuto del filtro (nullptr:
 // la colonna non ha filtro), chiave in impostazioni.txt (nella riga delle colonne e nella larghezza),

@@ -1610,6 +1610,10 @@ static void columnsProbe() {
     ok("prova colonne: menu, una che cederebbe il posto a quella nuova", notes(onlyOn(1u << COL_KIND, mn), 1u << COL_KIND) == L"---");
     // Spuntata Numero (l'ultima di yield): Tipo e Dimensione non ci starebbero
     ok("prova colonne: menu, una non spuntata che non ci starebbe", notes(onlyOn(1u << COL_NUM, mn), 1u << COL_NUM) == L"x-x");
+    // Il conto del menu tiene i filtri della disposizione: la filtrata (Tipo) resta senza nota, le altre no
+    mw.colOn = all;
+    TableLayout lf = place(on, mn, &f1);
+    ok("prova colonne: menu, la filtrata non ha la nota", notes(lf, all) == L"-xx");
     TableCols offc = off;
     mw.colOn = all;
     TableLayout l0 = onlyOn(all, mn);
@@ -1993,7 +1997,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         if (UI.menu.open) {
             menuKey(wp);
-            if (!UI.menu.open && M.mx >= 0) mouseHover(M.mx, M.my); // chiuso da Esc: l'hover sotto il mouse fermo
+            // Chiuso da Esc: l'hover sotto il mouse fermo. Solo Esc: dopo Invio su «Elimina la riga» l'hover
+            // annullerebbe la conferma appena chiesta
+            if (wp == VK_ESCAPE && !UI.menu.open && M.mx >= 0) mouseHover(M.mx, M.my);
             return 0;
         }
         if (appBusy()) { if (wp == VK_ESCAPE) gestureEnd(false); return 0; } // un gesto in corso: solo Esc, che lo annulla
@@ -2143,7 +2149,7 @@ static bool appTipBuild() {
     switch (T.kind) {
     case TIP_TABLE_SORT: return tableTipSort(kCols, M, T.index, TIP_MENU_COLS); // qui il menu delle colonne non ha "Raggruppa per…"
     case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, M, MiniRows(), T.index, std::wstring()); // qui nessuna colonna filtra
-    case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe, clic per modificare il testo", shortcutsOf(CMD_FILTER_CLEAR), nullptr, M.filter.empty() || M.fltClearW > 0); return true;
+    case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe, clic per modificare il testo", shortcutsOf(CMD_FILTER_CLEAR), nullptr, M.fltClearFits); return true;
     case TIP_SIDE_OPTIONS: sidebarTipOptions(shortcutsOf(CMD_OPTIONS), updBadge() ? updMenuLabel() : std::wstring()); return true;
     case TIP_PANEL:
         T.rows.clear(); // tipShow non le svuota: ogni volta si rifanno
@@ -2297,6 +2303,9 @@ static void filterDrawProbe() {
     ok("prova filtro: stretto con posto per il testo, la × c'è", w.fltClearW == fh);
     ok("prova filtro: un pixel meno, la × sparisce", n.fltW == need - 1 && n.fltClearW == 0);
     ok("prova filtro: al minimo del campo la × non c'è", tiny.fltW > 0 && tiny.fltClearW == 0);
+    st.filter.clear(); // il tooltip c'è anche a campo vuoto: nomina la × solo se ci starebbe
+    ok("prova filtro: vuoto, posto per la × solo se ci starebbe", draw(need, false).fltClearFits && !draw(need - 1, false).fltClearFits);
+    st.filter = L"abc";
     ok("prova filtro: senza × il posto della × non cancella",
        !tableFilterClearAt(tiny, (int)(tiny.fltX + tiny.fltW - 4), (int)(tiny.fltY + tiny.fltH * 0.5f)));
     TableFilterBar c = draw(need, true);
@@ -2573,6 +2582,17 @@ static bool filterProbeStep() {
         M.filter.clear(); viewRebuild();
         g_fltDrawProbe = true;
         break;
+    case 20: { // «Elimina la riga» dal menu con l'Invio, il mouse fermo sul pannello: la domanda resta
+        M.sel = 0;
+        int x = (int)(M.listR + px(ui::FILTER_W) * 0.25f), y = (int)(M.listTop + px(ui::GAP_L));
+        SendMessageW(UI.hwnd, WM_MOUSEMOVE, 0, MAKELPARAM(x, y));
+        menuOpenAt((float)x, (float)y, false);
+        for (int i = 0; i < (int)UI.menu.items.size(); i++) if (UI.menu.items[i].id == CMD_DELETE) UI.menu.hot = i;
+        SendMessageW(UI.hwnd, WM_KEYDOWN, VK_RETURN, 1);
+        ok("prova filtro: dall'Invio sul menu la conferma resta", !UI.menu.open && confirmOn());
+        confirmCancel();
+        break;
+    }
     default:
         ok("prova filtro: finita", true);
         return false;
