@@ -1,5 +1,5 @@
 # 172 · Prove a schermo col mouse vero: zip, copia lunga e il Maiusc+clic nel riquadro non attivo
-Stato: pronto · Dopo: — (deciso da Zyruel il 21/12/2026: si fa senza il 170, la dipendenza era solo perché lo schermo è uno; per ultimo nella catena) · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: dev, nella cartella principale
+Stato: in corso · Dopo: — (deciso da Zyruel il 21/12/2026: si fa senza il 170, la dipendenza era solo perché lo schermo è uno; per ultimo nella catena) · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: dev, nella cartella principale
 
 ## Obiettivo
 Le voci della sezione «Correzioni prima della 1.0.0-beta.15» di `prove\da-verificare.md` che il 169 non ha provato (i due zip con un file grande, il trascinamento col destro da uno zip, la copia lunga con F6 e × sulla finestra, il carattere grande con `--icona`, il trascinamento sul riquadro non attivo da una seconda finestra di [z]f) sono provate, e il Maiusc+clic in un riquadro non attivo del confronto è riprovato isolato.
