@@ -29,6 +29,13 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## Zip in «Vai a» e ordine per Destinazione (prompt 180, z-f-dev, dicembre 2026)
+
+- (Zyruel) lista ordinata per Destinazione con dei collegamenti ancora da leggere, un file trascinato
+  sopra la finestra da un'altra app: le righe non si muovono finché non lo si porta via o lo si rilascia.
+- (lavoro) Questo PC ordinato per Destinazione con un'unità di rete mappata: entrandoci con un clic le
+  unità compaiono già in ordine, senza saltare mezzo secondo dopo.
+
 ## Lo schermo bloccato e le finestre nuove (prompt 149, z-f-dev, dicembre 2026)
 
 - (Zyruel) Con il PC **bloccato** (Win+L; lo sblocco chiede la tua password, che Claude non può dare) una finestra

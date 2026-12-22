@@ -33,13 +33,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **Ordine per Destinazione: le destinazioni che arrivano aspettano la fine del gesto in tutte le liste** (revisione del
-  171, dal codice, non provato; `links.cpp`, `linksApplyHere` e `linksDrivesFill` → `resort`). Scenario: lista ordinata per
-  Destinazione con dei `.lnk` non ancora letti, tasto premuto su una riga o rettangolo: a ogni lotto di destinazioni le voci
-  cambiano posto sotto il mouse. **Deciso da Zyruel il 22/12/2026:** aspettare `rowsHeld()` in tutte le liste, non solo nel
-  confronto; motivo (proposto nell'opzione che ha scelto): le righe non si muovono sotto il mouse in nessuna lista.
-  Aggiornare DESIGN §7.
-
 Dalla catena 171-176:
 
 - [ ] **[z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-t/input.cpp`,
@@ -78,12 +71,6 @@ Dalla catena 171-176:
   `--prova-testi`, `--prova-tooltip` e `--prova-menu=N` vogliono ciascuna l'avvio ridotto a icona, `finestra-prova.py
   <pid> dietro`, l'attesa, la chiusura per PID e la conta delle righe a 0 nel registro. Serve uno script in `prove\` che
   le lanci tutte ed esca con 1 se una riga è a 0 (per `--prova-menu` con i numeri attesi di `/prova`).
-
-- [ ] **«Vai a» col percorso di uno zip: deve aprirlo come cartella** (revisione del 172; `gotoRunAsk` in `goto.cpp`,
-  `runAnalyze` in `runcmd.cpp`). Oggi il percorso di un `.zip` scritto in «Vai a» mostra la sola riga `Esegui:` e Invio lo apre
-  col programma associato (nella prova del 172 il [z]f installato, da `z-f-dev`). **Deciso da Zyruel il 22/12/2026:** il
-  percorso di uno zip da solo, senza parametri, si apre come cartella; motivo: uno zip si comporta allo stesso modo da ogni
-  via. Con parametri dopo il percorso resta «Esegui». Aggiornare DESIGN §7.
 
 - [ ] **Voci lente nel registro durante le prove del 170 (21/12/2026, 21:25–21:48)**, `build\z-f-log.txt` è condiviso da tutti i
   processi e la riga non dice quale: `messaggio lento 0x0020` (`WM_SETCURSOR`) 45,30 ms alle 21:25:01 e 46,10 / 46,29 ms alle 21:27:22–24,

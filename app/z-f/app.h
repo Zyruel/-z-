@@ -382,6 +382,7 @@ struct PairState {
 // (core/table-cols.cpp). Tutte si scrivono anche con A.
 struct App : UiState, PaneState, TableWin {
     TabDragState tdrag;       // scheda trascinata (tabdrag.cpp)
+    bool lnkTimer = false;    // timer 27 armato (links.cpp): riarmarlo a ogni lotto lo rimanderebbe di continuo
     PairState pair;           // i due riquadri collegati (pair.cpp)
 
     double groupMs = 0;               // F12: ultimo raggruppamento (in applyFilter)
@@ -842,6 +843,8 @@ static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale 
 static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
 static void linksQueueCurrent(bool onlyNew = false); // links.cpp: destinazioni dei collegamenti della cartella aperta (onlyNew: dopo la notifica dell'altro lato)
+static void linksResortDue();             // links.cpp: l'ordine per Destinazione rimandato da un gesto, appena rowsHeld è falso (timer 27)
+static void linksDrivesFill(bool arrived = false, bool reread = false); // links.cpp: Questo PC, \\server\condivisione delle unità di rete (arrived: lista appena arrivata o, con reread, riletta)
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L"", bool ask = false); // tabs.cpp (ask: ListRequest::ask)
 static bool openedElsewhere(const std::wstring& parent, const std::wstring& select); // tabs.cpp: la cartella di un file da fuori è già in un'altra scheda
 static void updateTitle();                        // tabs.cpp

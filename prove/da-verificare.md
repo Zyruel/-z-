@@ -11,6 +11,16 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Zip in «Vai a» e ordine per Destinazione (prompt 180, z-f-dev, dicembre 2026)
+
+Provato a messaggi: la riga dello zip (nome, percorso, tra virgolette), «Esegui» coi parametri, Invio anche prima
+dell'esito, clic centrale, Tab; le righe ferme con il tasto premuto (lista, finestra del confronto) e lo scorrimento
+che resta. Restano, con lo schermo:
+- in «Vai a», Ctrl+Invio sulla riga di uno zip: si apre in una nuova scheda;
+- ordine per Destinazione con dei collegamenti ancora da leggere (`ZF_LNK_LENTO=3000`): la barra di scorrimento
+  trascinata, poi rilasciata, lascia la lista dove la si è messa;
+- cambio di scheda mentre il riordino aspetta: tornando, la lista è ordinata.
+
 ## La casella del filtro in [z]f (prompt 177, z-f-dev, dicembre 2026)
 
 Provato a messaggi (`filtro-casella-prova.py`): lista, anteprima, schede, riquadri, selezione col mouse simulato,

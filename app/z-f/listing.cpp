@@ -49,6 +49,8 @@ struct Listing {
     // almeno uno, l'elenco ha la colonna Destinazione.
     std::vector<uint32_t>   lnk;
     std::vector<LinkTarget> lnkTo;
+    // Destinazioni arrivate con un gesto in corso: l'ordine per Destinazione è da rifare (links.cpp, timer 27)
+    bool                    lnkResort = false;
     // Il confronto con la cartella collegata (compare.cpp): lo stato di ogni voce, per indice di e (CMP_*).
     // Vuoto senza confronto o finché non è calcolato; lo scrive solo il thread UI, all'arrivo del risultato
     std::vector<uint8_t>    cmp;

@@ -3822,7 +3822,12 @@ F12):
   - la riga di prima resta mentre si scrivono i parametri (`gotoExecKeeps`): finché l'esito del testo di
     adesso non arriva, se il testo comincia con il programma di prima (confine: spazio, o virgolette;
     "notepad" non tiene "notepad2") la riga resta in cima, coi parametri scritti ora (`shownParams`);
-    all'esito `onGotoRun` rifà la ricerca solo se la riga compare o sparisce (`GT.execRow != X.have`);
+    all'esito `onGotoRun` rifà la ricerca solo se la riga compare o sparisce (`GT.execRow != X.have`) o
+    è quella di uno zip;
+  - uno zip senza parametri (`GoExec::zip`: l'esito è un file il cui nome finisce in ".zip",
+    `zipNameEnd`) non si esegue: `gotoSearch` mette in cima il percorso intero come voce "percorso
+    scritto" (`dir == -2`), una volta sola, e Invio in attesa (`gotoWaitDone`) fa `gotoGo`. In attesa
+    dell'esito la riga di prima non resta, né scrivendo i parametri dopo uno zip né togliendoli;
   - con la riga `gotoSearch` toglie la voce "percorso scritto" (`dir == -2`), che ripeterebbe il comando
     con l'icona di una cartella, e `gotoNote` non dà nessuna nota ("Impossibile leggere la cartella"
     verrebbe dalla cartella dei parametri): la lista ha una voce.
@@ -4429,13 +4434,20 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   e restano in memoria per percorso e data, quindi una ricarica le ritrova subito. `linkOf` dà la
   destinazione già letta di una voce, `linkReveal` fa "Apri percorso file". Tooltip e anteprima di
   un .lnk hanno la riga "Destinazione". F12 mostra il tempo del thread.
+- **Ordine per Destinazione** (`linksResort`): le destinazioni arrivate entrano subito in
+  `Listing::lnkTo`; con `rowsHeld()`, e sempre dentro un `PaneOn` (lì `rowsHeld` legge barre e
+  campo del filtro dell'altro riquadro), il riordino aspetta (`Listing::lnkResort`, timer 27 ogni
+  `DRAG_TICK`, `linksResortDue` in ogni riquadro). `resort(true)` non muove lo scorrimento e toglie
+  il segno; una scheda che torna attiva col segno si riordina subito. Solo z-f-dev:
+  `ZF_LNK_LENTO=<ms>` allunga la lettura di ogni collegamento, per le prove.
 - **Questo PC** usa la stessa colonna: il thread di lettura (`listRun`) dà il posto della
   destinazione alle unità di rete e ai percorsi di rete (`known`: niente da leggere per
   `linksQueueCurrent`), così la lista non cambia forma; il percorso di rete lo ha già.
   - `\\server\condivisione` di un'unità lo mette il thread UI (`linksDrivesFill`) da
     `SideItem::unc`, che la barra laterale ha già letto dopo il primo frame: nessuna seconda
     chiamata a `WNetGetConnectionW` e niente mpr.dll durante la lettura, anche all'avvio in Questo
-    PC. Si rimette all'arrivo della lista e di ogni voce della barra;
+    PC. Si rimette all'arrivo della lista, ordinando subito anche con un gesto in corso, e di ogni
+    voce della barra, con il rinvio di `linksResort`;
   - il clic (`linkOpen`) lì apre la destinazione invece di `linkReveal`. Il nome mostrato viene
     dalla barra laterale (`shownName`, `driveInfo`), al disegno: la voce resta "C:\", che serve ad
     aprirla: una ricerca lineare in `A.drives` per riga visibile.

@@ -617,13 +617,18 @@ static void groupToggle(int g) {
     refilterQuiet(g);
 }
 
-static void resort() {
+// quiet: per valori arrivati da soli (le destinazioni), lo scorrimento resta dov'è; un ordine chiesto
+// dall'utente invece tiene in vista il cursore
+static void resort(bool quiet = false) {
     if (!A.cur) return;
     double t0 = nowMs();
     if (A.sortCol == COL_SIZE) dirSizeFill(A.cur); // le cartelle col totale già contato
     sortListing(A.cur, A.order, A.sortCol, A.sortDesc);
+    A.cur->lnkResort = false; // con le destinazioni arrivate fin qui
     A.sortMs = nowMs() - t0;
-    rebuildView(true);
+    if (!quiet) { rebuildView(true); return; }
+    refilterQuiet();
+    if (A.renaming) ensureVisible(); // si sta scrivendo un nome: la sua riga non esce di vista
 }
 
 // Il clic sul titolo di una colonna: ordina per lei, o inverte il verso se è già quella (date e dimensioni
@@ -939,6 +944,7 @@ static void onListing(Listing* l) {
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
         // Le sottocartelle già contate restano com'erano, anche scadute (F5 le fa scadere comunque)
         dirSizeQueueCurrent(true);
+        linksDrivesFill(true, true); // riletta: scorrimento e selezione restano
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)
         // L'osservatore partito senza una lettura (cambio di scheda, F5 dopo un osservatore perso,
         // cartella seguita dopo uno spostamento: onDirMoved) confronta la data con questa, senza
@@ -1119,6 +1125,7 @@ static void onListing(Listing* l) {
     else if (!A.watchChecked) watchCheck(l);
     updateTitle();
     dirSizeQueueCurrent();
+    linksDrivesFill(true); // prima del primo disegno della lista nuova, senza aspettare il gesto che l'ha chiesta
     linksQueueCurrent();
     // Se manca, questa lettura è partita prima che la voce ci fosse (Nuova cartella e subito il clic sul
     // preferito): l'osservatore appena ripartito non ha visto il cambiamento, si rilegge. Lo stesso

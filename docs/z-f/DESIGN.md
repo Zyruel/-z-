@@ -269,11 +269,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - *Stati e totali che arrivano:* con l'ordine, i gruppi o un filtro per Stato le righe cambiano
     posto man mano che il lavoro decide; coi gruppi o un filtro per Dimensione, man mano che arrivano
     i totali delle cartelle.
-  - *Durante un gesto* stati e totali non spostano le righe: con un tasto premuto su una riga, un
-    rettangolo, una barra o un bordo trascinati, il tasto destro tenuto, un file trascinato sopra la
-    finestra, o per il tempo di un doppio clic dopo un clic (col sinistro o col destro). Lo stato e
-    il totale compaiono sul posto, e le righe si riordinano dopo. Una cartella riletta perché è
-    cambiata le sposta anche allora.
+  - *Durante un gesto* stati, totali e destinazioni non spostano le righe: con un tasto premuto su
+    una riga, un rettangolo, una barra o un bordo trascinati, il tasto destro tenuto, un file
+    trascinato sopra la finestra, o per il tempo di un doppio clic dopo un clic (col sinistro o col
+    destro). Lo stato, il totale e la destinazione compaiono sul posto, e le righe si riordinano
+    dopo. Per le destinazioni vale in ogni lista. Una cartella riletta perché è cambiata le sposta
+    anche allora.
   - *Il riordino a ogni filtro:* un filtro o un gruppo nuovo rifà l'ordine di tutte le righe (circa
     10 ms a 100.000 voci per Data, Dimensione e Tipo): si tiene così.
   - *Filtri e gruppi per riga:* un filtro (testo, colonna, Stato) passa o no per la riga intera, e
@@ -425,7 +426,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       doppio clic non apre altro. Il clic vale al rilascio, quindi trascinando da lì parte il
       rettangolo; Ctrl e Shift selezionano come altrove;
     - tooltip: il percorso intero e "Clic: apri percorso file · clic centrale: nuova scheda";
-    - si ordina dalla A, senza destinazione in fondo in tutti e due i versi;
+    - si ordina dalla A, senza destinazione in fondo in tutti e due i versi; le destinazioni
+      compaiono mentre si leggono, e durante un gesto le righe non cambiano posto, in nessuna lista
+      (*Durante un gesto*, in questa sezione); il riordino non sposta lo scorrimento, anche se il
+      cursore resta fuori vista;
     - in Questo PC porta dove vanno le unità e i percorsi di rete (`\\server\condivisione`), con lo
       stesso controllo; lì il clic apre la destinazione stessa e il tooltip dice "Clic: apri · clic
       centrale: nuova scheda";
@@ -1449,6 +1453,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     intero in `C_DIM` (`C_DIM_SEL` se attiva) e l'icona del file. È la voce attiva, quindi Invio la
     lancia (Ctrl+Invio, clic e clic centrale uguale: non aprono una nuova scheda); ↓ passa alle
     cartelle, Tab sulla riga non fa niente. Una cartella resta una navigazione;
+  - **uno zip** da solo, senza parametri (percorso, anche tra virgolette o con `%variabili%`, o nome
+    nella cartella aperta), non ha la riga `Esegui:`: in cima c'è il suo percorso intero e si apre
+    come una cartella (Ctrl+Invio e clic centrale in una nuova scheda). Con i parametri si esegue;
   - con la riga `Esegui:` non c'è la voce che ripete il testo scritto come percorso (icona di una
     cartella su un file) e nemmeno le note "Impossibile leggere la cartella" o "caricamento…": la
     lista ha una voce. Senza, per un testo che non esiste, resta quella voce e Invio dà l'avviso
@@ -1457,11 +1464,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     cambia e non è più un comando. Se nel frattempo si è già scelta un'altra voce, resta quella. Mentre
     si scrivono i parametri la riga non sparisce: resta, coi parametri scritti, finché non arriva l'esito;
   - **Invio con la verifica in corso** (stesso testo, stesso Invio, stesso risultato): non fa niente
-    subito, aspetta l'esito e poi lancia (se la scelta era la prima voce e c'è "Esegui") o apre la voce
-    scelta; Ctrl+Invio e clic uguale. Dopo `LOADING_AFTER` un anello a destra della voce attiva dice che si
+    subito, aspetta l'esito e poi lancia (se la scelta era la prima voce e c'è "Esegui"), apre lo zip
+    (se era la prima voce e il testo è uno zip) o apre la voce scelta; Ctrl+Invio e clic uguale;
+  - **l'attesa dell'esito:** dopo `LOADING_AFTER` un anello a destra della voce attiva dice che si
     aspetta; Esc annulla l'attesa (e basta), come un altro tasto (anche Alt+tasto; non F12 né i
-    modificatori da soli, anche il tasto Windows) o il testo che cambia. Oltre
-    `GOTO_RUN_WAIT_MAX` (1,5 s, un server che non risponde) apre la voce senza "Esegui";
+    modificatori da soli, anche il tasto Windows) o il testo che cambia. Oltre `GOTO_RUN_WAIT_MAX`
+    (1,5 s, un server che non risponde) apre la voce senza "Esegui";
   - i nomi senza percorso si cercano nella cartella aperta, poi nel PATH e tra i programmi registrati;
     con un percorso il file deve esistere com'è scritto. Il programma parte con la cartella aperta come
     cartella di lavoro (in Questo PC e negli zip, con il profilo dell'utente);

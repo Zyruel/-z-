@@ -59,6 +59,10 @@ static DWORD WINAPI linksThread(void*) {
         if (it != LK.cache.end() && it->second.mtime == j.mtime) t = it->second.t; // letto per un'altra scheda o ricarica
         LeaveCriticalSection(&LK.lock);
         if (!t.known) {
+#ifdef ZF_DEV
+            // Prove a messaggi: ZF_LNK_LENTO=<ms> allunga la lettura di ogni collegamento
+            if (wchar_t ms[16]; GetEnvironmentVariableW(L"ZF_LNK_LENTO", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+#endif
             double t0 = nowMs();
             linkRead(j.path, t.path, t.dir);
             t.known = true; // anche se illeggibile: non si riprova a ogni ricarica
@@ -126,10 +130,35 @@ static const LinkTarget* linkOf(const Listing* l, uint32_t ei) {
     return s >= 0 && !l->lnkTo[s].path.empty() ? &l->lnkTo[s] : nullptr;
 }
 
+// Ordinata per destinazione, quelle che arrivano spostano le righe: non sotto il mouse (rowsHeld, come la
+// vista del confronto; DESIGN §7). Sono già nella Listing e la colonna le mostra; l'ordine si rifà col
+// timer 27, in ogni riquadro che lo aspetta (il segno lo toglie resort). Dentro un PaneOn si aspetta
+// sempre il timer: lì barre e campo del filtro sono dell'altro riquadro, e rowsHeld non vedrebbe il gesto
+static void linksResort() {
+    if (A.sortCol != COL_LINK) return;
+    if (!g_paneOther && !rowsHeld()) { resort(true); return; }
+    A.cur->lnkResort = true;
+    if (!A.lnkTimer) { A.lnkTimer = true; SetTimer(A.hwnd, 27, ui::DRAG_TICK, nullptr); }
+}
+
+static void linksResortDue() {
+    if (g_inPane || rowsHeld()) return; // il timer riprova
+    KillTimer(A.hwnd, 27);
+    A.lnkTimer = false;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        PaneOn on(k); // il riquadro attivo non si scambia
+        if (A.cur && A.cur->lnkResort && A.sortCol == COL_LINK) resort(true);
+    }
+    A.dirty = true;
+}
+
 // Questo PC: la destinazione delle unità di rete è \\server\condivisione che la barra laterale ha già
 // letto (SideItem::unc, sideSlowRun: mpr.dll dopo il primo frame), non una seconda lettura sul
 // thread della lista. Si rimette all'arrivo della lista e di ogni voce della barra.
-static void linksDrivesFill() {
+// arrived: la lista è appena arrivata o riletta e non è ancora stata disegnata, quindi si ordina subito, anche
+// col gesto che l'ha chiesta ancora in corso (se no comparirebbe in un ordine e salterebbe in un altro). reread: è
+// la stessa lista riletta, e l'ordine non sposta lo scorrimento né seleziona
+static void linksDrivesFill(bool arrived, bool reread) {
     if (!A.cur || !A.cur->isDrives) return;
     bool any = false;
     for (size_t k = 0; k < A.cur->lnk.size(); k++) {
@@ -140,7 +169,8 @@ static void linksDrivesFill() {
         if (to != A.cur->lnkTo[k].path) { A.cur->lnkTo[k].path.swap(to); any = true; }
     }
     if (!any) return;
-    if (A.sortCol == COL_LINK) resort();
+    if (!arrived) linksResort();
+    else if (A.sortCol == COL_LINK) resort(reread);
     A.dirty = true;
 }
 
@@ -257,7 +287,7 @@ static void linksApplyHere(std::vector<LinkDone>& d, uint32_t pane) {
         any = true;
     }
     if (!any) return;
-    if (A.sortCol == COL_LINK) resort(); // ordinata per destinazione: ora si sa dove va
+    linksResort(); // ordinata per destinazione: ora si sa dove va
     A.dirty = true;
 }
 

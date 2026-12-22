@@ -140,6 +140,9 @@ static void tabActivate(int i) {
         requestRefresh(); // mentre non era attiva la cartella può essere cambiata
     }
     layout();
+    // Destinazioni arrivate con un gesto in corso, anche se la scheda ne sta caricando un'altra e la lista di prima
+    // resta a schermo. Dopo layout: prima la geometria è ancora della scheda lasciata e lo scorrimento si perderebbe
+    if (A.cur && A.cur->lnkResort) resort(true);
     clampScroll();
     updateTitle();
     A.dirty = true;

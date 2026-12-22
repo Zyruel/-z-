@@ -30,6 +30,8 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **AltGr:** scrivendo €, ], ż e gli altri caratteri con AltGr non partono più le scorciatoie con Ctrl (schede, testo, annulla).
 - **Confronto, righe ferme:** con ordine, gruppi o filtri per stato o dimensione, le righe non si muovono durante un clic o un trascinamento.
 - **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.
+- **«Vai a» e gli zip:** il percorso di uno zip si apre come cartella; con i parametri si esegue.
+- **Ordine per Destinazione:** le destinazioni che arrivano non spostano le righe durante un clic o un trascinamento.
 - **Nel campo del filtro strettissimo la × non c'è** e resta spazio per il testo scritto; Esc toglie il filtro.
 - **Con un menu aperto il campo del filtro non mostra il cursore:** i tasti vanno al menu.
 
