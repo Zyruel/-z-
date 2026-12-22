@@ -27,7 +27,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 ### Correzioni
 
 - **Emoji:** in rinomina, ricerca e filtro un'emoji si cancella e si attraversa intera, senza spezzarsi.
-
+- **AltGr:** scrivendo €, ], ż e gli altri caratteri con AltGr non partono più le scorciatoie con Ctrl (schede, testo, annulla).
 - **Confronto, righe ferme:** con ordine, gruppi o filtri per stato o dimensione, le righe non si muovono durante un clic o un trascinamento.
 - **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.
 - **Nel campo del filtro strettissimo la × non c'è** e resta spazio per il testo scritto; Esc toglie il filtro.

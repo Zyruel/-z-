@@ -3061,14 +3061,14 @@ static void filterBlur() {
     tableFilterBlur(A);
     tableFilterBlur(PV.pane);
 }
-// La casella è della lista che ha i tasti: passati all'altra, al testo dell'anteprima o a una rinomina, la
-// perde. Prima di tasti, caratteri e appunti e a ogni frame, così non resta un secondo cursore. Fuori da
-// un PaneScope
+// La casella è della lista che ha i tasti: passati all'altra o al testo dell'anteprima, o con una rinomina
+// (anche dell'altra lista: un nome non valido lascia aperta la sua casella), la perde. Prima di tasti,
+// caratteri e appunti e a ogni frame, così non resta un secondo cursore. Fuori da un PaneScope
 static void filterFocusKeep() {
     if (g_inPane) return;
-    const bool pv = previewHasKeys();
-    if (pv || previewTextHasKeys() || A.renaming || !A.cur) tableFilterBlur(A); // senza una lista, niente da filtrare
-    if (!pv || PV.pane.renaming) tableFilterBlur(PV.pane);
+    const bool pv = previewHasKeys(), ren = A.renaming || PV.pane.renaming;
+    if (ren || pv || previewTextHasKeys() || !A.cur) tableFilterBlur(A); // senza una lista, niente da filtrare
+    if (ren || !pv) tableFilterBlur(PV.pane);
 }
 
 // Copia (Ctrl+C e il menu del testo): la parte selezionata, com'è nel file (del Markdown letto il testo

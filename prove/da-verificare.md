@@ -19,6 +19,8 @@ Ctrl e Maiusc con lo stato dei tasti della sola finestra di prova. Restano le pr
   con l'anteprima in basso, sul bordo che copre il fondo del campo c'è ↕ e il trascinamento cambia l'altezza;
 - un clic nel campo, poi AltGr (€, @), un accento con il tasto morto, Ctrl+C, Ctrl+X e Ctrl+V con gli appunti veri,
   nella lista e nell'anteprima; Ctrl+Shift+V lì non fa niente, anche con dei file copiati;
+- con la tastiera italiana, dalla lista, dalla casella e in una rinomina: AltGr+5 ed E (€), AltGr++ (]), con due
+  schede aperte, scrivono e basta (né cambio di scheda né testo più grande);
 - il tooltip del campo: «Clic per modificare il testo» su una riga sua, intera; con il campo strettissimo niente ×;
 - con la casella attiva, spostare la finestra dalla barra del titolo la lascia attiva.
 

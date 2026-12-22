@@ -1368,9 +1368,10 @@ pool e della shell, non un difetto.
     - **In [z]f** i campi sono due, lista e anteprima di una cartella, e nel `PaneScope` hanno lo
       stesso indirizzo (`&A.fltField`): un risultato degli appunti va a quello con la tastiera
       (`filterPane`, `input.cpp`).
-    - **In [z]f la tastiera si toglie in tre punti:** il clic fuori dal campo (`appInput`), il
-      cambio di scheda o di riquadro (`filterBlur`) e i tasti passati altrove
-      (`filterFocusKeep`, anche a ogni frame).
+    - **In [z]f la tastiera si toglie** con il clic fuori dal campo (`appInput`), il cambio di
+      scheda o di riquadro (`filterBlur`), i tasti passati altrove o una rinomina
+      (`filterFocusKeep`, anche a ogni frame), la lista dell'anteprima che sparisce (`pvPaneClear`)
+      e il suo campo non disegnato (`drawPreview`).
     - Il testo di Ctrl+V arriva da un thread, e con gli appunti lenti anche tardi: vale solo se
       intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
     - Misurato (programma minimo, 2000 disegni della barra per stato, due giri): 0,3–0,9 µs a
@@ -2590,7 +2591,9 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     vecchia non si recupera e l'avviso lo dice.
   - *Il tasto:* con Ctrl e Alt insieme Windows manda `WM_KEYDOWN`, non `WM_SYSKEYDOWN`: `WM_KEYDOWN`
     dà a `onKey` `alt` se Ctrl e l'Alt sinistro sono premuti (l'Alt destro è AltGr, che nelle
-    tastiere italiane è Ctrl+Alt e non deve far partire la scorciatoia).
+    tastiere italiane è Ctrl+Alt e non deve far partire la scorciatoia). Con AltGr e un tasto che
+    scrive `onKey` si ferma prima di scorciatoie, menu e caselle: il carattere arriva col
+    `WM_CHAR`.
   - *Misurato:* il thread UI fa solo calcoli in memoria (`cmpCopyCommand`); durante le prove del
     19/12 (copia, annulla, ripeti, rete) il frame al 99% è stato 0,3–0,5 ms
     e il registro non ha nessun «messaggio lento» oltre a quello d'avvio.

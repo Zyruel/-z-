@@ -24,6 +24,8 @@ U.GetKeyboardState.argtypes = [ctypes.c_void_p]
 lp = F["lp"]
 
 CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
+ALTGR = 0xA5  # VK_RMENU: AltGr è Ctrl più l'Alt destro, e arriva come WM_KEYDOWN
+ENTER = 13
 BACK, TAB, ESC, END, HOME, LEFT, RIGHT, DOWN, DEL, F2, F6 = 8, 9, 27, 35, 36, 37, 39, 40, 46, 113, 117
 APPS = 93  # il tasto del menu
 # Coordinate dell'area interna 1384 x 892 a 96 DPI, con le impostazioni scritte qui sotto
@@ -138,6 +140,8 @@ class Finestra:
             stato[m] = 0x80
             if m == ALT:
                 stato[0xA4] = 0x80  # VK_LMENU
+            if m == ALTGR:
+                stato[CTRL] = stato[ALT] = 0x80
         U.SetKeyboardState(stato)
         try:
             alt = ALT in mods
@@ -216,7 +220,7 @@ def main():
             w.clic(x, Y_CAMPO)
 
         # i riferimenti: il campo com'è col testo scritto dalla lista, senza casella
-        rif = {t: dalla_lista(t) for t in ("ab", "abc", "cab", "cxab", "xab", "ac", "z", "q", "ab x", "ab xcd", "abz", "ab cd")}
+        rif = {t: dalla_lista(t) for t in ("ab", "abc", "cab", "cxab", "xab", "ac", "z", "q", "ab x", "ab xcd", "abz", "ab cd", "abq")}
         vuota()
         rif[""] = w.vedi(CAMPO)
 
@@ -301,6 +305,14 @@ def main():
         vuota(); w.testo("ab\U0001F600"); campo(); w.tasto(BACK); fuori()
         ok("casella: Backspace toglie l'emoji intera", w.vedi(CAMPO) == rif["ab"])
 
+        # AltGr scrive: AltGr+A (ą in polacco) non è Ctrl+A, né dalla lista né dalla casella
+        vuota(); w.testo("ab"); l0 = w.vedi(LISTA); w.con([ALTGR], ord("A"))
+        ok("dalla lista: AltGr+A non seleziona tutto", w.vedi(LISTA) == l0)
+        vuota(); w.testo("ab"); campo(); l0 = w.vedi(LISTA); w.con([ALTGR], ord("A"))
+        ferma = w.vedi(LISTA) == l0
+        w.testo("q"); fuori()
+        ok("casella: AltGr+A non seleziona tutto, la lettera va in fondo (abq)", ferma and w.vedi(CAMPO) == rif["abq"])
+
         # 10. il pannello F12 sopra il campo non c'è qui; cambio di scheda con Ctrl+Tab
         vuota()
         w.con([CTRL], ord("T")); time.sleep(0.8)
@@ -326,8 +338,24 @@ def main():
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); campo()
         w.testo("ab"); fuori()
         ok("dall'anteprima al campo della lista: ab va nella lista", w.vedi(CAMPO) == rif["ab"])
+
+        def anteprima():
+            """La lista non filtrata, col cursore su "sotto" e la sua anteprima riletta."""
+            vuota()
+            time.sleep(1.0)
+
+        anteprima(); r_q = dalla_pv(w, "yxq")
+        anteprima(); dalla_pv(w, "yx"); w.con([], TAB)
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.con([], TAB); w.con([], TAB); w.testo("q")
-        ok("Tab toglie la casella dell'anteprima: q va in fondo", w.vedi(CAMPO_PV) == dalla_pv(w, "yxq", vuota))
+        ok("Tab toglie la casella dell'anteprima: q va in fondo", disegnato(r_q) and w.vedi(CAMPO_PV) == r_q)
+
+        # una rinomina rimasta aperta nella lista (nome non valido) toglie la casella anche all'anteprima
+        anteprima(); r_z = dalla_pv(w, "yxz")
+        anteprima(); dalla_pv(w, "yx"); w.con([], TAB)
+        w.tasto(F2); w.testo("<"); w.tasto(ENTER)
+        w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.testo("z")
+        ok("con una rinomina aperta nella lista l'anteprima non ha la casella (yxz)", disegnato(r_z) and w.vedi(CAMPO_PV) == r_z)
+        w.con([], TAB); w.tasto(ESC)  # la tastiera alla lista, e la rinomina si annulla
 
         # 12. cambio di riquadro con F6
         vuota(); w.con([ALT, SHIFT], RIGHT); time.sleep(1.5)
@@ -345,7 +373,7 @@ def main():
         ok("primo clic sul campo di un riquadro non attivo: lo attiva e basta (abc)", w.vedi(meta) == r_abc)
         w.lontano(); w.clic(340, Y_CAMPO); w.tasto(HOME); w.testo("x")
         fuori()
-        ok("il secondo clic dà la casella: Home poi x va all'inizio (xabc)", w.vedi(meta) == r_xabc)
+        ok("il secondo clic dà la casella: Home poi x va all'inizio (xabc)", r_xabc != r_abc and w.vedi(meta) == r_xabc)
     finally:
         if w:
             w.chiudi()
@@ -357,11 +385,18 @@ def main():
     sys.exit(0 if esiti and all(esiti) else 1)
 
 
-def dalla_pv(w, t, vuota):
-    """Il campo dell'anteprima con t scritto dalla sua lista (tastiera con Tab)."""
-    w.tasto(ESC)
+def disegnato(pix):
+    """La zona non è di un colore solo: senza una cartella nell'anteprima il suo campo non c'è, e due zone
+    vuote sarebbero uguali qualunque cosa faccia la casella."""
+    return len({pix[i:i + 4] for i in range(0, len(pix), 4)}) > 2
+
+
+def dalla_pv(w, t):
+    """Il campo dell'anteprima con t scritto dalla sua lista: parte con la tastiera alla lista principale e la
+    lascia all'anteprima (Tab). Backspace e non Esc, che a filtro vuoto ridà la tastiera alla lista."""
     w.con([], TAB)
-    w.tasto(ESC)
+    for _ in range(4):
+        w.tasto(BACK)
     w.testo(t)
     return w.vedi(CAMPO_PV)
 

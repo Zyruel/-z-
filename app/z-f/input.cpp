@@ -342,6 +342,10 @@ static void onKey(WPARAM vk, bool alt) {
         return;
     }
     if (!profKeys && confirmKey((UINT)vk, g_keyRepeat ? 1 << 30 : 0)) return;
+    // AltGr (Ctrl e Alt destro) scrive un carattere, che arriva col WM_CHAR: non è una scorciatoia né un Ctrl
+    // delle caselle. Senza, "]" ingrandiva il testo, "€" (AltGr+5) cambiava scheda, "ż" annullava l'ultima
+    // operazione sui file e "ą" in una casella sostituiva tutto il testo
+    if (ctrl && !alt && GetKeyState(VK_RMENU) < 0 && MapVirtualKeyW((UINT)vk, MAPVK_VK_TO_CHAR) >= 32) return;
     if (A.menu.open) { menuKey(vk); return; }
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
     if (gotoKey(vk, ctrl, shift)) return;
@@ -496,9 +500,10 @@ static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_NCLBUTTONDOWN ||
         (msg == WM_KEYDOWN && !(lp & (1 << 30)) && !keyIsModifier(wp)))
         shellMenuCancel();
-    // La casella del filtro: un clic fuori dal suo campo, con qualsiasi tasto, ridà la tastiera alla lista (anche
-    // sul pannello F12, che copre il campo). Non durante un gesto né col menu aperto, che il clic chiude e basta;
-    // il destro fuori dal menu invece ne apre un altro su ciò che tocca, quindi è un clic lì
+    // La casella del filtro: un clic fuori dal suo campo, sinistro, destro o centrale, ridà la tastiera alla lista
+    // (anche sul pannello F12, che copre il campo; i tasti laterali sono comandi, come Alt+←). Non durante un gesto
+    // né col menu aperto, che il clic chiude e basta; il destro fuori dal menu invece ne apre un altro su ciò che
+    // tocca, quindi è un clic lì
     const bool right = msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK;
     if ((right || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_MBUTTONDOWN || msg == WM_MBUTTONDBLCLK) &&
         (!A.menu.open || (right && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)))) && !gestureBusy()) {

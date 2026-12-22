@@ -28,6 +28,8 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Dal 177 lo stesso in [z]f per la casella: clic nel campo, poi Ctrl+, o «Vai a» dalla tastiera, e il suo cursore resta
   dietro il pannello; chiuso il pannello la tastiera è ancora sua. Con (a) va deciso anche se il pannello gliela
   toglie (`filterFocusKeep`, `app/z-f/preview.cpp`) o ne nasconde solo il cursore (proposta di Claude: solo il cursore).
+  Vale anche per il campo dell'altra lista o dell'altro riquadro con un filtro scritto: il suo cursore dopo il testo
+  resta accanto a quello della casella (revisione del 177).
 
 ## Da correggere
 
@@ -45,11 +47,12 @@ Dalla catena 171-176:
   un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che [z]f usa dal 177: [z]t la usa sul suo ramo,
   quando collega la casella.
 
-- [ ] **Motore: un Ctrl+X fallito può rimettere il testo nel filtro di un'altra scheda** (controllo del 177;
+- [ ] **Motore: un Ctrl+X fallito può rimettere il testo in un altro filtro** (controllo del 177;
   `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, uguali
-  tra schede e riquadri. In [z]f: Ctrl+A, Ctrl+X con gli appunti occupati, prima dell'esito Ctrl+Tab e clic sul campo
-  vuoto dell'altra scheda: il testo tagliato compare lì. L'incolla tardivo è già scartato (`fltPaste`): al taglio serve lo
-  stesso, per esempio un segno che `tableFilterBlur` toglie.
+  tra schede, riquadri, lista e anteprima e tra una cartella e la successiva. In [z]f: Ctrl+A, Ctrl+X con gli appunti
+  occupati, prima dell'esito Ctrl+Tab e clic sul campo vuoto dell'altra scheda (o Invio su una cartella, con la casella
+  che resta): il testo tagliato compare lì. L'incolla tardivo è già scartato (`fltPaste`): al taglio serve lo stesso, un
+  segno che `tableFilterBlur` e il cambio del filtro da fuori (`tableFilterSync`, `onListing`) tolgono.
 
 - [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
   ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).

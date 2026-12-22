@@ -1238,6 +1238,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       soltanto;
     - dalla casella Ctrl+Shift+V non incolla file; dove il campo finisce sotto la fascia di un
       bordo, vince il bordo;
+    - il tooltip del campo ha anche "Clic per modificare il testo", su una riga sua;
   - all'estremo destro, prima del bordo dell'anteprima, il **controllo della vista**: icona della vista (BulletedList, List,
     ViewAll) in `C_FAINT` e nome ("Dettagli", "Elenco", "Icone") in `C_DIM`, largo sempre
     quanto il nome di vista più largo (`barViewW`, come nella banda dell'anteprima): cambiando
@@ -1545,6 +1546,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 - **Digitare filtra** la lista che ha la tastiera:
   la lista principale o l'anteprima di una cartella, ognuna col suo campo. Dopo un clic sul campo le
   lettere vanno al cursore della casella (§7, "Barra di stato").
+- **AltGr scrive:** un carattere fatto con AltGr (€, ]) non esegue le scorciatoie con Ctrl, né dalla
+  lista né da una casella.
 - **Tab** passa la tastiera tra la lista e l'anteprima di una cartella; la lista che ce l'ha
   mostra il cursore (Ctrl+Tab resta il cambio di scheda).
 - **Il testo dell'anteprima** prende la tastiera col clic: Ctrl+C copia la selezione (com'è nel
