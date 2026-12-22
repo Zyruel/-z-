@@ -14,7 +14,16 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Nessuna voce aperta (le undici del 21/12/2026 e quella della copia delle liste del confronto le ha decise Zyruel; chi, quando e il motivo in `locale/scelte-design.md`).
+- [ ] **«Vai a» col percorso di uno zip: Invio lo esegue invece di aprirlo** (revisione del 172, 22/12; `gotoRunAsk` in
+  `goto.cpp`, `runAnalyze` in `runcmd.cpp`). Il percorso di un `.zip` scritto in «Vai a» è il percorso di un file: compare la sola
+  riga `Esegui:` e Invio lo apre col programma associato agli zip (nella prova del 172 il [z]f installato, da `z-f-dev`), anche se
+  altrove uno zip si apre come una cartella. Con `\` in fondo (`…\archivio.zip\`) si entra nell'archivio. Provato a messaggi senza
+  premere Invio; DESIGN §7 dice «un file: riga Esegui» e non parla degli zip scritti. **Quale delle strade:**
+  (a) consigliata: il percorso di uno zip da solo, senza parametri, si apre come cartella, come nelle altre vie;
+  (b) due righe, prima la cartella e poi `Esegui:`;
+  (c) resta com'è (è un file).
+
+Le altre (le undici del 21/12/2026 e quella della copia delle liste del confronto) le ha decise Zyruel; chi, quando e il motivo in `locale/scelte-design.md`.
 
 ## Da correggere
 
@@ -133,7 +142,7 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   si aspetta f119 in `riga(0)`), non il programma; da riscrivere con le righe prese dalla foto. `cursore`: nella foto 4 il
   Maiusc+clic su «solo-cartella-a» (y 223, la riga è lì) in un riquadro non attivo attiva il riquadro ma lascia selezionato
   solo `data.txt` (la prova si aspetta 3 voci: data.txt, dimensione.txt, solo-cartella-a).
-  Riprovato isolato il 22/12 (prompt 172, messaggi e poi mouse vero): **non è un difetto**, è il DESIGN §7: il primo clic,
+  Riprovato isolato il 22/12 (prompt 172, messaggi e poi mouse vero; rifatto a messaggi dalla revisione del 172): **non è un difetto**, è il DESIGN §7: il primo clic,
   anche col Maiusc, sul riquadro non attivo lo attiva e basta (`data.txt` resta il solo selezionato) e il secondo
   Maiusc+clic estende (3 voci). È `prova_cursore` che si aspetta 3 voci dopo un clic solo: va riscritta con due.
   `copia-differenze`: la foto `-copia-mista.png` non ha più l'avviso «1 elemento copiato…; 1 saltata» (dura 2,5 s e la foto
@@ -144,7 +153,8 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
 
 - [ ] **Estrazione da uno zip che non si ferma se il file è un blocco Deflate solo** (prompt 172, 22/12; `zInflate`,
   `app/z-f/zip.cpp`). Il controllo di annullamento sta tra un blocco e l'altro (`(++blocks & 15) == 0`): certi compressori veloci
-  scrivono tutto il file in **un blocco solo** (lo `zlib-ng` di Python 3.14 con `compresslevel=1`: BFINAL 0, BTYPE 1, 1 GB). Con
+  scrivono tutto il file in **un blocco solo**, seguito da un blocco finale vuoto (lo `zlib-ng` di Python 3.14 con
+  `compresslevel=1`: BFINAL 0, BTYPE 1, 1 GB; sotto i 16 blocchi il controllo non scatta mai). Con
   uno zip così Esc, il rilascio del tasto e il trascinamento annullato non fermano l'estrazione: va fino in fondo (1024 MB,
   2,9–3 s, misurato in `build\z-f-log.txt`, «zip: estrazione») e il file intero resta nella cartella temporanea. Con uno zip
   normale (zlib livello 6) si ferma subito e il file a metà si toglie (provato lo stesso giorno). Idea: controllare anche dentro il
