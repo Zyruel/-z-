@@ -224,7 +224,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sotto 200 ms;
 - `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,
   riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce);
-  Ctrl e Maiusc con lo stato dei tasti della sola finestra di prova, niente appunti;
+  Ctrl, Maiusc e AltGr con lo stato dei tasti della sola finestra di prova, niente appunti;
 - `clic-rimandato-prova.py` (155): il clic rimandato su una voce già selezionata con la cartella che
   cambia a tasto premuto (messaggi alla finestra, foto in `build\clic-rimandato-N.png`);
 - `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
