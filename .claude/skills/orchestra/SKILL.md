@@ -49,7 +49,8 @@ autonomia», le decisioni già prese sono nel prompt. Brief:
 > `da-sistemare.md` con le opzioni. Modifiche ai file con Edit (l'hook ferma `sed -i` sui `.md`, il
 > Python in linea che scrive sorgenti e `cmd … start ""`). Prove solo con messaggi alla finestra
 > (`prove/finestra-prova.py`), mai tastiera o mouse veri di Zyruel, finestre di prova chiuse per PID.
-> Se un passo non puoi farlo, fai il resto.
+> Le prove non toccano gli appunti veri, il registro o i dati in `%APPDATA%\z-f`, e non aprono file col
+> programma associato. Se un passo non puoi farlo, fai il resto.
 > Resoconto finale in italiano: 5 righe di sintesi, poi per punti del prompt «fatto e provato / fatto e
 > non provato / non fatto» con il perché, gli hash dei commit, cosa resta aperto.
 

@@ -13,7 +13,7 @@ senza, il lavoro del 174 non si vede in nessuna app.
 ## Da leggere
 - `docs/core/DESIGN.md` §7, «campo del filtro»; in `core/table-rows.cpp` le funzioni `tableFilterPress`,
   `Drag`, `DragEnd`, `Key`, `Char`, `Paste`, `ClipRestore`, `Blur`; `prove/motore-minimo.cpp` che le collega.
-- `docs/z-f/da-sistemare.md`: «Backspace dalla lista taglia a metà un'emoji».
+- `docs/z-f/da-sistemare.md`: «Backspace dalla lista taglia a metà un'emoji» e «il tooltip nomina ancora la ×» (dal 179).
 
 ## Da fare
 1. `git merge dev-core` e adattare ciò che non compila.
@@ -21,7 +21,8 @@ senza, il lavoro del 174 non si vede in nessuna app.
    trascinamento, cursore a I, `appBusy` durante il trascinamento, clic sul pannello F12, parola del conteggio.
 3. La casella perde la tastiera al cambio di scheda e di riquadro: un incolla arrivato tardi non deve
    finire in un'altra scheda con lo stesso filtro.
-4. Backspace dalla lista con `textPrevPos`.
+4. Backspace dalla lista con `textPrevPos`; il tooltip del filtro non nomina la × quando il campo non la
+   disegna (`tableTipFilter`, parametro `cross`).
 5. `NOVITA.md` (versione in corso): la casella, e che nelle caselle (rinomina, ricerca) un'emoji non si
    spezza più. ARCHITETTURA e DESIGN di [z]f dove cambiano.
 

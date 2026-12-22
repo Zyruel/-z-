@@ -14,7 +14,8 @@ finché il 177 non è chiuso: il modo di collegarla si copia da lì.
 
 ## Da fare
 1. `git merge dev-core` e adattare: [z]t deve dare `appUpdateSwapEnded`, senza non compila.
-2. Collegare la casella come nel 177, compreso il Backspace con `textPrevPos` (`app/z-t/input.cpp`).
+2. Collegare la casella come nel 177, compreso il Backspace con `textPrevPos` (`app/z-t/input.cpp`) e il
+   tooltip senza la × quando il campo non la disegna.
 
 ## Fuori dal compito
 L'aggiornamento di [z]t (prompt 108). Accendere `hideUnfit`.
