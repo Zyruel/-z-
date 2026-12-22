@@ -1368,19 +1368,30 @@ pool e della shell, non un difetto.
       intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
     - Misurato (programma minimo, 2000 disegni della barra per stato, due giri): 0,3–0,9 µs a
       disegno, uguali con e senza la tastiera; un tasto rifà la vista, come scritto dalla lista.
+    - La × c'è solo se al testo (dalla colonna dei nomi al margine della casella) resta un'altezza di
+      testo: `fltClearW`, che leggono il clic e il tooltip (`tableTipFilter` con `cross`, che [z]f
+      non passa ancora).
+    - Il cursore, nella casella (`drawField` con `caret`) o dopo il testo scritto dalla lista, non
+      si disegna con un menu aperto.
   - **Colonne che non ci stanno (`TableCols::hideUnfit`, DESIGN comune §7):** `tableColsPlace`
-    prima conta le colonne volute a `COL_MIN` e toglie quelle in più nell'ordine di `yield`, poi fa
-    cedere le rimaste dalle larghezze volute. Scrive solo `colWd`, che l'app rimette a ogni
-    disposizione: `colOn` e le larghezze scelte non cambiano, e non serve ricordare che cosa era
-    nascosto. *Perché un membro di `TableCols`:* lo accende l'app (D-036), e chi inizializza la
-    tabella con quattro valori resta com'era.
+    prima conta le colonne volute a `COL_MIN` e toglie quelle in più (`tableColsUnfit`) nell'ordine
+    di `yield`, quelle con un filtro (il parametro `flt`, di `TableState::colFilter`) solo dopo tutte
+    le altre, poi fa cedere le rimaste dalle larghezze volute. Scrive solo `colWd`, che l'app rimette
+    a ogni disposizione: `colOn` e le larghezze scelte non cambiano, e non serve ricordare che cosa
+    era nascosto. Un cambio dei filtri vuole quindi una disposizione nuova. *Perché un membro di
+    `TableCols`:* lo accende l'app (D-036), e chi inizializza la tabella con quattro valori resta
+    com'era.
+    - Il menu delle colonne (`tableMenuCols`, con la disposizione della lista) dice «non ci sta»
+      rifacendo il conto con la colonna aggiunta a `TableLayout::want`, con `keep` e `room`
+      dell'ultima disposizione.
     - L'app disegna solo le colonne con `colWd` > 0, e `tableDragMove` non tocca il bordo di una
       colonna che non si vede (senza posto, il massimo sarebbe il minimo e la scelta si perderebbe).
     - Nel programma minimo la regola la accende `--colonne-nascoste`; `--prova-colonne` la controlla,
       anche sulla finestra vera. [z]f fa ancora la stessa cosa per conto suo (`layoutItems`,
       `app.cpp`).
-    - Misurato (`--prova-colonne`, tre colonne oltre la prima, 100.000 disposizioni): 8–16 ns a
-      disposizione, con e senza la regola.
+    - Misurato (`--prova-colonne`, tre colonne oltre la prima di cui una filtrata, spazio per una,
+      100.000 disposizioni, tre giri, dicembre 2026): 11–13 ns a disposizione senza la regola,
+      15–17 con.
   - **`TABLE_COLS` è 24** (per le colonne di [z]t); misurato insieme a 16 con `confronto.sh` (7
     giri, dicembre 2026) su 100.000 voci: gruppi per Tipo 2,8 → 3,3 ms, ordinare per Tipo 36,8 →
     39,8, valori di Tipo 2,5 → 2,9, PagGiù da cima a fondo in Dettagli con i gruppi per Tipo 1,31 →

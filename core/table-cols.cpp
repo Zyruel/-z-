@@ -5,7 +5,8 @@
 // Una tabella ha la colonna 0, che prende lo spazio che avanza (in [z]f Nome), e le altre a destra,
 // nell'ordine di TableCols::order, ognuna larga quanto scelto (TableWin::colW). Con la finestra
 // stretta cedono nell'ordine di TableCols::yield, ognuna fino a COL_MIN; se l'app lo chiede
-// (TableCols::hideUnfit) quelle che non ci stanno nemmeno al minimo si nascondono. Lo spazio PAD_X
+// (TableCols::hideUnfit) quelle che non ci stanno nemmeno al minimo si nascondono, quelle con un
+// filtro per ultime. Lo spazio PAD_X
 // tra due testi sta nella colonna di sinistra; dopo una colonna allineata a destra in quella di
 // destra. Quali colonne si vedono lo decide l'app (in [z]f colWanted: Questo PC, l'anteprima…), che
 // mette le larghezze volute in TableLayout::colWd prima di tableColsPlace.
@@ -37,9 +38,13 @@ struct TableCols {
 };
 
 // La disposizione di una lista (in [z]f anche quella dell'anteprima di una cartella, che ha la sua):
-// inizio e larghezza mostrata di ogni colonna dopo la 0; colWd 0: non si vede
+// inizio e larghezza mostrata di ogni colonna dopo la 0; colWd 0: non si vede. want, keep e room sono
+// ciò con cui l'ultima tableColsPlace ha deciso chi sta (colonne volute, colonne con un filtro, spazio):
+// il menu delle colonne ci ripete il conto
 struct TableLayout {
     float colX[TABLE_COLS] = {}, colWd[TABLE_COLS] = {};
+    uint32_t want = 0, keep = 0;
+    float room = 0;
 };
 
 // Le colonne di una finestra: larghezze scelte (px a scala 100%, in impostazioni.txt), quelle da
@@ -98,22 +103,39 @@ static bool tableColsSettingsApply(const TableCols& cols, TableWin& win, const s
     return c > 0;
 }
 
-// Le colonne dopo la 0 al loro posto. In lay.colWd l'app ha messo le larghezze volute (0: non si
-// vede), a ogni disposizione. Con hideUnfit, prima si decide quali stanno, contando ognuna a
-// COL_MIN: quelle in più si nascondono (colWd 0) nell'ordine di yield; colOn e le larghezze scelte
-// non cambiano, quindi tornano da sole quando lo spazio c'è. Poi quelle rimaste, se non stanno in
-// room, cedono nell'ordine di yield, ognuna fino a COL_MIN. Infine da right verso sinistra: ogni
-// colonna comincia dove finisce quella prima (una nascosta, larga 0, comincia dove comincia la
-// successiva)
-static void tableColsPlace(const TableCols& cols, TableLayout& lay, float right, float room) {
-    float mn = px(ui::COL_MIN), total = 0;
-    if (cols.hideUnfit) {
-        int shown = 0;
-        for (int c = 1; c < cols.n; c++) shown += lay.colWd[c] > 0;
+// Le colonne (un bit ciascuna) che tra quelle volute (want) non stanno in room, contando ognuna a
+// COL_MIN: nell'ordine di yield, prima quelle senza filtro, poi, se ancora non basta, quelle in keep (le
+// colonne con un filtro: cedono per ultime, così il loro filtro resta in vista finché si può)
+static uint32_t tableColsUnfit(const TableCols& cols, uint32_t want, uint32_t keep, float room) {
+    float mn = px(ui::COL_MIN);
+    uint32_t out = 0;
+    int shown = 0;
+    for (int c = 1; c < cols.n; c++) shown += (want >> c) & 1;
+    for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < cols.n - 1 && shown * mn > room; i++) {
             int c = cols.yield[i];
-            if (lay.colWd[c] > 0) { lay.colWd[c] = 0; shown--; }
+            if ((want & ~out) >> c & 1 && (pass || !(keep >> c & 1))) { out |= 1u << c; shown--; }
         }
+    return out;
+}
+// Le colonne dopo la 0 al loro posto. In lay.colWd l'app ha messo le larghezze volute (0: non si
+// vede), a ogni disposizione. Con hideUnfit, prima si decide quali stanno (tableColsUnfit; flt: i filtri
+// delle colonne, di TableState::colFilter): quelle in più si nascondono (colWd 0); colOn e le larghezze
+// scelte non cambiano, quindi tornano da sole quando lo spazio c'è. Dopo un cambio dei filtri serve
+// quindi una disposizione nuova. Poi quelle rimaste, se non stanno in room, cedono nell'ordine di
+// yield, ognuna fino a COL_MIN. Infine da right verso sinistra: ogni colonna comincia dove finisce
+// quella prima (una nascosta, larga 0, comincia dove comincia la successiva)
+static void tableColsPlace(const TableCols& cols, TableLayout& lay, float right, float room, const TableFilter* flt = nullptr) {
+    float mn = px(ui::COL_MIN), total = 0;
+    lay.want = lay.keep = 0;
+    lay.room = room;
+    for (int c = 1; c < cols.n; c++) {
+        if (lay.colWd[c] > 0) lay.want |= 1u << c;
+        if (flt && flt->on(c)) lay.keep |= 1u << c;
+    }
+    if (cols.hideUnfit) {
+        uint32_t out = tableColsUnfit(cols, lay.want, lay.keep, room);
+        for (int c = 1; c < cols.n; c++) if (out >> c & 1) lay.colWd[c] = 0;
     }
     for (int c = 1; c < cols.n; c++) total += lay.colWd[c];
     for (int i = 0; i < cols.n - 1; i++) {
@@ -400,9 +422,11 @@ static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWi
 // schermo, voce idCol + c, con la spunta su quelle scelte (colOn). fixed: le colonne che ci sono
 // sempre lì (in [z]f Tipo in Questo PC), spuntate e spente, perché toglierle non cambierebbe niente.
 // idGroups: la voce "Raggruppa per…" dopo un separatore (0: niente, in [z]f l'anteprima di una cartella).
-// hidden: le colonne che non hanno la voce (prima di menuPlace, che misura il menu con le voci che restano)
+// hidden: le colonne che non hanno la voce (prima di menuPlace, che misura il menu con le voci che restano).
+// lay: la disposizione della lista; con hideUnfit la voce di una colonna che non si vedrebbe per lo spazio
+// (spuntata, o non spuntata e aggiunta a quelle volute) dice «non ci sta» a destra. nullptr: niente nota
 static void tableMenuCols(const TableCols& cols, const TableWin& win, int kind, int idCol, uint32_t fixed, int idGroups,
-                          float x, float y, double t0, uint32_t hidden = 0) {
+                          float x, float y, double t0, uint32_t hidden = 0, const TableLayout* lay = nullptr) {
     PopupMenu& m = UI.menu;
     m.items.clear();
     m.kind = kind;
@@ -411,7 +435,8 @@ static void tableMenuCols(const TableCols& cols, const TableWin& win, int kind, 
         int c = cols.order[i];
         if (hidden >> c & 1) continue;
         bool fx = (fixed >> c & 1) != 0;
-        menuAdd(cols[c].title, idCol + c, !fx);
+        bool unfit = lay && cols.hideUnfit && (tableColsUnfit(cols, lay->want | 1u << c, lay->keep, lay->room) >> c & 1);
+        menuAdd(cols[c].title, idCol + c, !fx, unfit ? L"non ci sta" : nullptr);
         if (fx || (win.colOn >> c & 1)) m.items.back().icon = MI_CHECK;
     }
     if (idGroups) {

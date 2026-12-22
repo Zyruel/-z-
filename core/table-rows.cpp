@@ -528,8 +528,11 @@ static void tableFilterSync(TableFilterBar& b, const TableState& st) {
 // nella lista, qui si vede), largo quanto vuole il layout ma mai oltre right (i contatori, a GAP_L);
 // troppo stretto per servire, non si disegna. Imbuto nella colonna delle icone della lista e testo in
 // quella dei nomi: il campo, che comincia come lo sfondo delle righe, si legge allineato alla lista.
-// Senza filtro dice quante voci si filtrano; con il fuoco è la casella. loaded: la lista ha delle righe
-// da mostrare (in [z]f una cartella aperta); more: righe lette in parte, il numero è un minimo
+// Senza filtro dice quante voci si filtrano; con il fuoco è la casella. Con un filtro c'è la × che lo
+// toglie, ma non se lascerebbe al testo meno di un'altezza di testo (il testo conta più di lei: Esc
+// toglie il filtro). Col menu aperto i tasti sono suoi: niente cursore, né nella casella né dopo il
+// testo. loaded: la lista ha delle righe da mostrare (in [z]f una cartella aperta); more: righe lette in
+// parte, il numero è un minimo
 static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const TableLines& ln, float right, float y0,
                                double dt, bool loaded, bool more) {
     wchar_t buf[96];
@@ -541,12 +544,16 @@ static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const Ta
     if (b.fltW < fh * ui::FILTER_MIN) b.fltW = 0;
     if (b.fltW <= 0) tableFilterBlur(b); // non si disegna: la tastiera non va a ciò che non si vede
     bool filtering = !st.filter.empty();
-    b.fltClearW = filtering && b.fltW > 0 ? fh : 0;
+    float tx = ln.nameX;
+    // Il posto del testo si conta nella casella, che lo ferma FIELD_PAD prima della ×: la stessa soglia con
+    // e senza tastiera, così la × non va e viene al clic
+    b.fltClearW = filtering && b.fltW > 0 && fx + b.fltW - fh - px(ui::FIELD_PAD) - tx >= (float)F.lineH ? fh : 0;
     hoverFadeUpdate(b.fltFade, b.fltClearW > 0 && b.fltClearHover ? 0 : -1, dt); // × in dissolvenza come ogni hover
     if (b.fltW <= 0) return;
+    bool caret = !UI.menu.open; // un solo cursore dice dove finiscono i tasti
+    float textR = fx + b.fltW - (b.fltClearW > 0 ? b.fltClearW : px(ui::GAP_S)); // il filtro scritto finisce qui
     rrect(fx, fy, b.fltW, fh, px(ui::R_S), C_INPUT);
     drawUiIcon(ln.iconX, fy, (float)I.size, fh, IC_FILTER, filtering ? C_ACCENT : C_FAINT);
-    float tx = ln.nameX;
     b.fltTextX = tx;
     int n = 0; // il suggerimento "Filtra N elementi…", se c'è
     if (!filtering && loaded && !st.view.empty()) { // senza filtro la vista è ciò che si vede; vuota, niente da filtrare
@@ -557,19 +564,19 @@ static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const Ta
     if (b.fltFocus) { // la casella vera: testo, selezione e cursore dopo l'imbuto, fino alla ×
         tableFilterSync(b, st);
         float l = tx - px(ui::FIELD_PAD);
-        drawField(b.fltField, l, fy, fx + b.fltW - b.fltClearW - l, fh);
+        drawField(b.fltField, l, fy, fx + b.fltW - b.fltClearW - l, fh, nullptr, 1.0f, caret);
         // Il suggerimento GAP_S dopo il cursore, come in ogni casella, senza i puntini finali. Non quello di
         // drawField, che taglia a metà lettera: qui, come da non attivo, ciò che non ci sta finisce con "…"
         if (n) drawText(tx + px(ui::GAP_S), y, buf, n - 1, C_FAINT, fx + b.fltW - px(ui::GAP_S));
     } else if (filtering) {
-        float ex = drawText(tx, y, st.filter, C_TEXT, fx + b.fltW - fh);
-        rect(ex + 1, y, std::max(1.0f, floorf(UI.scale)), (float)F.lineH, C_ACCENT);
+        float ex = drawText(tx, y, st.filter, C_TEXT, textR);
+        if (caret) rect(ex + 1, y, std::max(1.0f, floorf(UI.scale)), (float)F.lineH, C_ACCENT);
     } else if (n) {
         drawText(tx, y, buf, n, C_FAINT, fx + b.fltW - px(ui::GAP_S));
     }
     // La sottolineatura dopo la casella, che col suo fondo la coprirebbe ai due capi
     if (filtering || b.fltFocus) rect(fx + px(ui::R_S) * 0.5f, fy + fh - px(ui::EDGE), b.fltW - px(ui::R_S), px(ui::EDGE), C_ACCENT);
-    if (filtering) {
+    if (b.fltClearW > 0) {
         float ha = hoverAlpha(b.fltFade, 0);
         if (ha > 0) rrect(fx + b.fltW - fh, fy, fh, fh, px(ui::R_S), fadeA(C_HOVER_STRONG, ha));
         drawUiIcon(fx + b.fltW - fh, fy, fh, fh, IC_CLOSE, b.fltClearHover ? C_TEXT : C_DIM);
@@ -579,7 +586,7 @@ static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const Ta
 static bool tableFilterFieldAt(const TableFilterBar& b, int x, int y) {
     return b.fltW > 0 && y >= b.fltY && y < b.fltY + b.fltH && x >= b.fltX && x < b.fltX + b.fltW;
 }
-// …sulla × che lo vuota (c'è solo con un filtro scritto)
+// …sulla × che lo vuota (c'è solo con un filtro scritto e posto per il testo)
 static bool tableFilterClearAt(const TableFilterBar& b, int x, int y) {
     return b.fltClearW > 0 && tableFilterFieldAt(b, x, y) && x >= b.fltX + b.fltW - b.fltClearW;
 }

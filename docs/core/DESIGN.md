@@ -541,10 +541,13 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     - **colonne che non stanno nemmeno al minimo**, in un'app che lo accende
       (`TableCols::hideUnfit`): si nascondono una alla volta, nello stesso ordine in cui cedono,
       invece di restare troncate; lo spazio che lasciano torna alle altre; la prima non si nasconde
-      mai. Restano spuntate nel menu delle colonne, la scelta non cambia e tornano da sole,
-      nell'ordine inverso, quando lo spazio c'è. Finché non si vedono non hanno bordo né imbuto, la
-      freccia dell'ordine, se era la loro, sta sulla prima, e l'ordine resta; resta anche il loro
-      filtro (*Proposta*). Senza, ogni colonna resta, troncata;
+      mai. Senza, ogni colonna resta, troncata.
+      - Una colonna con un filtro cede per ultima, perché il suo filtro resti in vista: si nasconde
+        solo quando non ce ne sono altre da nascondere.
+      - Le colonne nascoste restano spuntate nel menu delle colonne: la scelta non cambia e tornano
+        da sole, nell'ordine inverso, quando lo spazio c'è.
+      - Finché non si vedono non hanno bordo né imbuto e la freccia dell'ordine, se era la loro, sta
+        sulla prima; l'ordine e il loro filtro restano;
     - una colonna che sparisce mentre se ne trascina il bordo non cambia larghezza;
   - **intestazione:** testo `C_DIM`, freccia ↑/↓ sulla colonna di ordinamento (sulla prima se
     quella non si vede). Clic per ordinare, di nuovo per invertire; il primo clic parte dal più
@@ -553,9 +556,13 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     raggruppamento";
   - **menu delle colonne** (tasto destro sull'intestazione): le colonne dopo la prima, con la
     spunta su quelle scelte; il clic ne mostra o nasconde una. La prima non c'è: si vede
-    sempre. Nascondere dal menu la colonna per cui la lista è ordinata la riordina per la prima
-    dalla A (la freccia non resta sulla prima con le voci in un altro ordine); nascondere dal menu
-    una colonna ne toglie il filtro (un filtro che non si vede non resta);
+    sempre.
+    - In un'app che nasconde le colonne per spazio, la voce di una colonna che non ci sta, spuntata
+      o no, dice «non ci sta» a destra, al posto della scorciatoia: si capisce prima di cliccare,
+      senza avvisi.
+    - Nascondere dal menu la colonna per cui la lista è ordinata la riordina per la prima dalla A
+      (la freccia non resta sulla prima con le voci in un altro ordine).
+    - Nascondere dal menu una colonna ne toglie il filtro (un filtro che non si vede non resta);
   - **bordi tra le colonne** (a sinistra di ogni colonna dopo la prima), a metà dello spazio tra i
     testi; si afferrano solo qui, in una fascia di `COL_GRIP` (4) per lato. Sopra la fascia:
     cursore ↔ di Windows e una linea verticale 1 px `C_LINE`, `C_SEL_EDGE` mentre la si trascina.
@@ -637,8 +644,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - **aspetto del campo del filtro:** fondo `C_INPUT`; l'imbuto sta nella colonna delle
     icone della lista e il testo in quella dei nomi; vuoto mostra "Filtra N elementi…" in
     `C_FAINT`, con N le voci della vista, il punto delle migliaia, "+" se la lista è letta in
-    parte e il singolare per una ("Filtra 1 elemento…"); con la lista vuota niente suggerimento;
-    attivo ha la sottolineatura `C_ACCENT` e la × per toglierlo;
+    parte e il singolare per una ("Filtra 1 elemento…"); con la lista vuota niente suggerimento.
+    - Attivo ha la sottolineatura `C_ACCENT` e la × per toglierlo.
+    - In un campo tanto stretto che la × lascerebbe al testo meno di un'altezza di testo, la × non
+      c'è (Esc toglie il filtro lo stesso: il testo conta più di lei);
   - **parola del conteggio:** "elemento" ed "elementi"; un'app può darne altre due, singolare e
     plurale, per le sue voci ("Filtra 12 righe…");
   - **scrivere nel filtro:** in qualsiasi punto della lista (§8, "Digitare filtra subito");
@@ -653,8 +662,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       dare né togliere la tastiera;
     - con la tastiera il campo ha la sottolineatura `C_ACCENT` anche vuoto, e il suggerimento
       resta, `GAP_S` dopo il cursore, senza i puntini; un campo che non si disegna la perde;
+    - con un menu aperto il cursore del campo non si disegna, né nella casella né quello dopo il
+      testo scritto dalla lista: un solo cursore dice dove finiscono i tasti, e sono del menu;
   - **tooltip del campo:** "Filtro" ("Filtro: …" con il filtro scritto), come si filtra, "Togli il
-    filtro" con i tasti e la ×.
+    filtro" con i tasti e la ×, salvo quando il campo è troppo stretto per averla.
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto
   centrato, con il resto della finestra attenuato da `C_SHADOW`.
   - barra del titolo con ×; sezioni col titolo in `C_DIM`, sul bordo sinistro del fondo delle righe (`GAP_M` prima delle etichette);

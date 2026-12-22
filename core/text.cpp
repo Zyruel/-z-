@@ -449,6 +449,7 @@ static int textWidth(const wchar_t* s, int n) {
     return w;
 }
 static int textWidth(const std::wstring& s) { return textWidth(s.c_str(), (int)s.size()); }
+static int textWidth(const wchar_t* s) { return textWidth(s, (int)wcslen(s)); } // senza costruire una stringa
 
 // Larghezza del testo con le cifre più larghe al posto di quelle vere: con le cifre tabulari
 // (Segoe UI) è esatta, con un carattere a cifre proporzionali è per eccesso, quindi non tronca. Per

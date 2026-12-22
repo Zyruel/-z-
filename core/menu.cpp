@@ -219,8 +219,8 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
     // Misura tutte le voci, anche quelle che la ricerca nasconderà: la larghezza non cambia mentre si scrive
     for (const MenuItem& it : m.items) {
         if (!it.id) { body += m.sepH; seps = true; continue; }
-        lw = std::max(lw, (float)textWidth(it.label, (int)wcslen(it.label)));
-        kw = std::max(kw, (float)textWidth(it.keys, (int)wcslen(it.keys)));
+        lw = std::max(lw, (float)textWidth(it.label));
+        kw = std::max(kw, (float)textWidth(it.keys));
         if (it.icon) icons = true;
         body += m.ih;
         rows++;

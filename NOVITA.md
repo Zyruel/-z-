@@ -18,6 +18,13 @@ Resta ciò che l'utente vede o preme (menu, tasti, testi dell'interfaccia) e cos
 `#N` delle issue. Cade ciò che serve a chi legge il codice: misure, perché tecnico, com'era prima, nomi
 interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
 
+## 1.0.0-beta.17 (dicembre 2026)
+
+### Correzioni
+
+- **Nel campo del filtro strettissimo la × non c'è** e resta spazio per il testo scritto; Esc toglie il filtro.
+- **Con un menu aperto il campo del filtro non mostra il cursore:** i tasti vanno al menu.
+
 ## 1.0.0-beta.16 (dicembre 2026)
 
 ### Novità
@@ -130,7 +137,6 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Una cartella degli aggiornamenti su un server spento lo dice:** «il server … non risponde (codice N)», non più «manca releases.json».
 - **L'icona vicino all'orologio** ubbidisce a «Chiudi» e al riavvio di Explorer anche con [z]f amministratore.
 - **Togliere l'icona** non aspetta più 3 secondi se è di un [z]f con le finestre aperte.
-
 ## 1.0.0-beta.15 (dicembre 2026)
 
 ### Ottimizzazioni

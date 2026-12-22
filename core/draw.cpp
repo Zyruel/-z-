@@ -101,9 +101,10 @@ static void drawPanelScrollH(float trackX, float trackW, float above, float firs
 // visibile il cursore. Qui e non in text.cpp perché le misure vanno per px(), di core/ui.h.
 // hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore che lampeggia
 // all'inizio; alpha: dissolvenza del pannello che contiene il campo, su tutta la casella (fondo, testo,
-// selezione, cursore), che compare e sparisce con il pannello
+// selezione, cursore), che compare e sparisce con il pannello; caret false: niente cursore (i tasti
+// sono di un menu)
 static void drawField(TextField& f, float x, float y, float w, float h, const wchar_t* hint = nullptr,
-                      float alpha = 1.0f) {
+                      float alpha = 1.0f, bool caret = true) {
     float pad = px(ui::FIELD_PAD), line = std::max(1.0f, floorf(UI.scale));
     float rad = px(ui::R_S); // casella di testo di Windows 11: angoli da 4 px, sottolineatura d'accento
     rrect(x, y, w, h, rad, fadeA(C_INPUT, alpha));
@@ -129,7 +130,7 @@ static void drawField(TextField& f, float x, float y, float w, float h, const wc
     drawTextClipped(ox, ty, f.text.c_str(), (int)f.text.size(), fadeA(C_TEXT, alpha), l, r);
     if (hint && f.text.empty())
         drawTextClipped(l + px(ui::GAP_S), ty, hint, (int)wcslen(hint), fadeA(C_FAINT, alpha), l, r);
-    rect(floorf(ox + cx), ty, line, (float)F.lineH, accent); // cursore
+    if (caret) rect(floorf(ox + cx), ty, line, (float)F.lineH, accent); // cursore
 }
 
 // Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi
@@ -303,7 +304,7 @@ static void drawTextRight(float left, float right, float y, const wchar_t* s, in
 
 // Il punto x è sulla domanda disegnata da confirmDraw con lo stesso text e xRight
 [[maybe_unused]] static bool confirmAt(float x, float xRight, const wchar_t* text) {
-    return x >= xRight - (float)textWidth(text, (int)wcslen(text)) && x < xRight;
+    return x >= xRight - (float)textWidth(text) && x < xRight;
 }
 
 // --- barre in fondo (in [z]f: della lista, la barra di stato, e dell'anteprima) ----------------
@@ -320,8 +321,8 @@ static void drawBarBand(float x0, float x1, float y, float h) {
 // n). Così cambiando vista le parti prima non si spostano, e due barre una sopra l'altra hanno le parti
 // allineate. Un nome più largo (in [z]f "Informazioni", nell'anteprima) allarga solo il suo blocco
 static float barViewW(const wchar_t* name, const wchar_t* const* names, int n) {
-    float tw = (float)textWidth(name, (int)wcslen(name));
-    for (int i = 0; i < n; i++) tw = std::max(tw, (float)textWidth(names[i], (int)wcslen(names[i])));
+    float tw = (float)textWidth(name);
+    for (int i = 0; i < n; i++) tw = std::max(tw, (float)textWidth(names[i]));
     float pad = px(ui::GAP_S);
     return pad + (float)F.lineH + px(ui::GAP_S) + tw + pad;
 }
