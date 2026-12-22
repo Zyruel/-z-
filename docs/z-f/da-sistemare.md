@@ -14,18 +14,16 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Le undici del 21/12/2026 e quella della copia delle liste del confronto le ha decise Zyruel (chi, quando e il motivo in
-`locale/scelte-design.md`).
-
-- [ ] **Ordine per Destinazione: le destinazioni che arrivano muovono le righe anche sotto un gesto** (revisione del 171,
-  dicembre 2026; dal codice, non provato; `links.cpp`, `linksApplyHere` e `linksDrivesFill` → `resort`). Scenario: lista
-  ordinata per Destinazione con dei `.lnk` non ancora letti, tasto premuto su una riga o rettangolo: a ogni lotto di
-  destinazioni le voci cambiano posto sotto il mouse. Nel confronto `resort` rifà la vista della coppia, quindi con
-  anche gruppi o filtro per Stato applica insieme gli stati tenuti fermi dal 171. Non è nato col 171. Da decidere:
-  (a) aspettare `rowsHeld()` solo nella finestra del confronto, come per stati e totali (proposta di Claude: è la
-  finestra per cui la regola del DESIGN c'è già); (b) aspettare in tutte le liste; (c) lasciare com'è.
+Nessuna voce aperta: le ha decise Zyruel (chi, quando e il motivo in `locale/scelte-design.md`).
 
 ## Da correggere
+
+- [ ] **Ordine per Destinazione: le destinazioni che arrivano aspettano la fine del gesto in tutte le liste** (revisione del
+  171, dal codice, non provato; `links.cpp`, `linksApplyHere` e `linksDrivesFill` → `resort`). Scenario: lista ordinata per
+  Destinazione con dei `.lnk` non ancora letti, tasto premuto su una riga o rettangolo: a ogni lotto di destinazioni le voci
+  cambiano posto sotto il mouse. **Deciso da Zyruel il 22/12/2026:** aspettare `rowsHeld()` in tutte le liste, non solo nel
+  confronto; motivo (proposto nell'opzione che ha scelto): le righe non si muovono sotto il mouse in nessuna lista.
+  Aggiornare DESIGN §7.
 
 - [ ] **Voci lente nel registro durante le prove del 170 (21/12/2026, 21:25–21:48)**, `build\z-f-log.txt` è condiviso da tutti i
   processi e la riga non dice quale: `messaggio lento 0x0020` (`WM_SETCURSOR`) 45,30 ms alle 21:25:01 e 46,10 / 46,29 ms alle 21:27:22–24,
