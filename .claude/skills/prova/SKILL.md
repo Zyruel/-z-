@@ -60,7 +60,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
     del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
     `--prova-filtro` (dal 174) dà 45 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
-    dà 22 righe «prova colonne», tutte a 1; `--colonne-nascoste` accende `TableCols::hideUnfit`
+    dà 24 righe «prova colonne», tutte a 1; `--colonne-nascoste` accende `TableCols::hideUnfit`
     per le prove a schermo. Il registro si accumula tra i
     giorni: di una prova si leggono le righe nuove.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
