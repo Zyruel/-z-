@@ -1,5 +1,5 @@
 # 171 · [z]f: i nit del confronto rimasti
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in corso · ramo dev-zf · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Le voci di codice di `docs/z-f/da-sistemare.md` sul confronto e sulla lista sono corrette, ognuna con il suo caso provato prima, e tolte dal file.
