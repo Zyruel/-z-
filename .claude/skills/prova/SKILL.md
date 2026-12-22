@@ -337,9 +337,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - uno zip grande per provare l'annullamento dell'estrazione si fa con `zlib` a livello 6: lo `zlib-ng`
   di Python 3.14 con `compresslevel=1` scrive un solo blocco Deflate, che `zInflate` non interrompe
   (172, `da-sistemare.md`);
-- in `z-f-dev` non si scrive in "Vai a" il percorso di un file dentro uno zip per arrivarci: si è
-  aperto il [z]f installato di Zyruel (172). Il percorso si dà sulla riga di comando della finestra
-  di prova;
+- in `z-f-dev` non si preme Invio in "Vai a" sul percorso di un file, nemmeno di uno `.zip`: la riga
+  "Esegui" lo apre col programma associato, cioè il [z]f installato di Zyruel (172). Per entrare in
+  uno zip si mette `\` in fondo, o si dà il percorso sulla riga di comando della finestra di prova;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`). Nel
   tempo, in sola lettura anche su un [z]f aperto (112): `-Every 1 -For 600 -Csv <file>` scrive ogni
