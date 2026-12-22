@@ -162,8 +162,8 @@ static void drawTooltip() {
     float labW = 0, valW = 0, titleW = 0;
     for (auto& l : tl) titleW = std::max(titleW, (float)textWidth(T.title.c_str() + l.first, l.second));
     for (auto& r : T.rows) {
-        labW = std::max(labW, (float)textWidth(r.first.c_str(), (int)r.first.size()));
-        valW = std::max(valW, (float)textWidth(r.second.c_str(), (int)r.second.size()));
+        labW = std::max(labW, (float)textWidth(r.first));
+        valW = std::max(valW, (float)textWidth(r.second));
     }
     float rowsW = labW > 0 ? labW + gap + valW : valW;
     float w = std::min(maxW, std::max(titleW, rowsW) + pad * 2);
@@ -280,11 +280,15 @@ enum TipSidebarKind { TIP_SIDE_OPTIONS = 0x1100 };
 
 // Il campo del filtro per testo, × compresa: il filtro scritto, come si filtra (hint: in [z]f "Scrivi
 // in qualsiasi punto della lista per filtrare i nomi"), le righe dell'app (extra, facoltative: in
-// [z]f i tasti dell'anteprima) e come si toglie (clearKeys, poi la ×)
-static void tableTipFilter(const TableState& st, const wchar_t* hint, const std::wstring& clearKeys, const InfoRows* extra = nullptr) {
+// [z]f i tasti dell'anteprima) e come si toglie (clearKeys, poi la ×). cross: il campo ha posto per la ×
+// (TableFilterBar::fltClearFits); false, il tooltip non la nomina
+static void tableTipFilter(const TableState& st, const wchar_t* hint, const std::wstring& clearKeys, const InfoRows* extra = nullptr,
+                           bool cross = true) {
     T.rows.clear();
     T.title = st.filter.empty() ? L"Filtro" : L"Filtro: " + st.filter;
     tipRow(L"", hint);
     if (extra) T.rows.insert(T.rows.end(), extra->begin(), extra->end());
-    tipRow(L"Togli il filtro", clearKeys.empty() ? std::wstring(L"\x00D7") : clearKeys + L" \x00B7 \x00D7");
+    std::wstring how = clearKeys;
+    if (cross) how += how.empty() ? L"\x00D7" : L" \x00B7 \x00D7";
+    if (!how.empty()) tipRow(L"Togli il filtro", how);
 }

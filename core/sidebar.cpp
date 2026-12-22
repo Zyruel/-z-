@@ -237,9 +237,8 @@ template <class Extra> static void sidebarRow(SidebarPen& p, const SidebarRow& r
     bool bar = r.used >= 0;
     float lift = bar ? px(ui::GAP_XS) : 0; // il testo sale per lasciare posto alla barra d'uso
     if (!r.rightText.empty()) {
-        int n = (int)r.rightText.size();
-        float fw = (float)textWidth(r.rightText.c_str(), n);
-        drawText(at.right - fw, y + textOff - lift, r.rightText.c_str(), n, r.current ? C_DIM_SEL : C_DIM);
+        float fw = (float)textWidth(r.rightText);
+        drawText(at.right - fw, y + textOff - lift, r.rightText, r.current ? C_DIM_SEL : C_DIM);
         at.right -= fw + px(ui::GAP_M);
     }
     if (bar) { // dal nome al margine, estremità arrotondate

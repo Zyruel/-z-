@@ -13,7 +13,7 @@
 // cresce con le sottocartelle, e l'unica che il thread dell'interfaccia rifà a ogni cartella arrivata.
 //
 // Compilare (da Bash, nella cartella del progetto; l'exe va in build\):
-//   cmd //c '.\build.bat prova prove\vai-a-misura.cpp /Ibuild'
+//   cmd //c '.\build.bat prova prove\vai-a-misura.cpp'
 // Eseguire da una cartella sua, perché il registro dei rallentamenti va accanto all'exe e non deve
 // finire in build\z-f-log.txt:
 //   mkdir -p build/misura && cp build/vai-a-misura.exe build/misura/ && build/misura/vai-a-misura.exe

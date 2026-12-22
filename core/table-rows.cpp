@@ -44,11 +44,21 @@ struct TableLines {
 
 // Il campo del filtro per testo nella barra in fondo alla lista: posizione, larghezza che ci sta,
 // larghezza voluta (dal layout), × per vuotarlo con il suo hover; fltY e fltH, la barra all'ultimo
-// disegno, per sapere cosa c'è sotto il mouse (un'app che smette di disegnarla mette fltW a 0)
+// disegno, per sapere cosa c'è sotto il mouse (un'app che smette di disegnarla mette fltW a 0 e toglie
+// il fuoco, tableFilterBlur); fltTextX, dove comincia il testo all'ultimo disegno.
+// La casella (fltField) ha la tastiera solo dopo un clic (fltFocus, DESIGN comune §7); il filtro applicato
+// resta TableState::filter, che l'app legge, scrive e cambia con la scheda: la casella lo segue
+// (tableFilterSync). fltDrag: si sta selezionando col mouse. fltPaste: un Ctrl+V chiesto da qui aspetta il
+// testo, che vale solo se intanto la tastiera non è andata via e l'app non ha cambiato il filtro. fltOne e
+// fltMany: la parola del conteggio, che l'app cambia se le sue voci non sono "elementi"
 struct TableFilterBar {
-    float fltX = 0, fltY = 0, fltH = 0, fltW = 0, fltWant = 0, fltClearW = 0;
-    bool fltClearHover = false;
+    float fltX = 0, fltY = 0, fltH = 0, fltW = 0, fltWant = 0, fltClearW = 0, fltTextX = 0;
+    bool fltClearHover = false, fltClearFits = false; // fits: il campo ha posto per la ×, anche col filtro vuoto
     HoverFade fltFade;
+    TextField fltField;
+    bool fltFocus = false, fltDrag = false, fltPaste = false;
+    const wchar_t* fltOne = L"elemento";
+    const wchar_t* fltMany = L"elementi";
 };
 
 // --- selezione ------------------------------------------------------------------------------------
@@ -486,7 +496,7 @@ static void tableGroupHeadsDraw(const TableState& st, const TableLines& ln, floa
         drawFoldArrow(ln.iconX + dx, y, iconS, rh, !g.closed, on);
         std::wstring name = label(g), count = L" \x00B7 " + withThousands((uint64_t)g.total);
         float x = drawFoldName(ln.nameX + dx, y + textOff, name.c_str(), (int)name.size(), on, end);
-        drawText(x, y + textOff, count.c_str(), (int)count.size(), C_DIM, end);
+        drawText(x, y + textOff, count, C_DIM, end);
     }
 }
 
@@ -497,47 +507,191 @@ static void tableFilterBarPlace(TableFilterBar& b, const TableLines& ln) {
     b.fltX = ln.listX + px(ui::GAP_S);
     b.fltWant = floorf(std::min(px(ui::FILTER_W), (ln.listR - ln.listX) * ui::FILTER_MAX));
 }
+static bool tableFilterDragEnd(TableFilterBar& b);
+// Toglie la tastiera alla casella, col filtro com'è
+static void tableFilterBlur(TableFilterBar& b) {
+    if (!b.fltFocus) return;
+    b.fltFocus = b.fltPaste = false;
+    tableFilterDragEnd(b);
+    UI.dirty = true;
+}
+// Se l'app ha cambiato il filtro (scheda, navigazione, "incolla" nella lista) la casella lo segue, col
+// cursore in fondo
+static void tableFilterSync(TableFilterBar& b, const TableState& st) {
+    if (b.fltField.text == st.filter) return;
+    int n = (int)st.filter.size();
+    b.fltField.set(st.filter, n, n);
+    b.fltPaste = false; // il testo in arrivo era per il filtro di prima
+}
+
 // Il campo del filtro nella barra in fondo, alta la barra in y0: sempre visibile (si scrive ovunque
 // nella lista, qui si vede), largo quanto vuole il layout ma mai oltre right (i contatori, a GAP_L);
 // troppo stretto per servire, non si disegna. Imbuto nella colonna delle icone della lista e testo in
 // quella dei nomi: il campo, che comincia come lo sfondo delle righe, si legge allineato alla lista.
-// Senza filtro dice quante voci si filtrano. loaded: la lista ha delle righe da mostrare (in [z]f una
-// cartella aperta); more: righe lette in parte, il numero è un minimo
+// Senza filtro dice quante voci si filtrano; con il fuoco è la casella. Con un filtro c'è la × che lo
+// toglie, ma non se lascerebbe al testo meno di un'altezza di testo (il testo conta più di lei: Esc
+// toglie il filtro). Col menu aperto i tasti sono suoi: niente cursore, né nella casella né dopo il
+// testo. loaded: la lista ha delle righe da mostrare (in [z]f una cartella aperta); more: righe lette in
+// parte, il numero è un minimo
 static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const TableLines& ln, float right, float y0,
                                double dt, bool loaded, bool more) {
-    wchar_t buf[64];
+    wchar_t buf[96];
     float y = y0 + floorf((UI.rowH - F.lineH) * 0.5f);
     float fy = y0 + px(ui::GAP_XS), fh = UI.statusH - px(ui::GAP_XS) * 2, fx = b.fltX;
     b.fltY = y0;
     b.fltH = UI.statusH;
     b.fltW = std::min(b.fltWant, floorf(right - px(ui::GAP_L) - fx));
     if (b.fltW < fh * ui::FILTER_MIN) b.fltW = 0;
+    if (b.fltW <= 0) tableFilterBlur(b); // non si disegna: la tastiera non va a ciò che non si vede
     bool filtering = !st.filter.empty();
-    b.fltClearW = filtering && b.fltW > 0 ? fh : 0;
+    float tx = ln.nameX;
+    // Il posto del testo si conta nella casella, che lo ferma FIELD_PAD prima della ×: la stessa soglia con
+    // e senza tastiera, così la × non va e viene al clic
+    b.fltClearFits = b.fltW > 0 && fx + b.fltW - fh - px(ui::FIELD_PAD) - tx >= (float)F.lineH;
+    b.fltClearW = filtering && b.fltClearFits ? fh : 0;
     hoverFadeUpdate(b.fltFade, b.fltClearW > 0 && b.fltClearHover ? 0 : -1, dt); // × in dissolvenza come ogni hover
     if (b.fltW <= 0) return;
+    bool caret = !UI.menu.open; // un solo cursore dice dove finiscono i tasti
+    float textR = fx + b.fltW - (b.fltClearW > 0 ? b.fltClearW : px(ui::GAP_S)); // il filtro scritto finisce qui
     rrect(fx, fy, b.fltW, fh, px(ui::R_S), C_INPUT);
-    if (filtering) rect(fx + px(ui::R_S) * 0.5f, fy + fh - px(ui::EDGE), b.fltW - px(ui::R_S), px(ui::EDGE), C_ACCENT);
     drawUiIcon(ln.iconX, fy, (float)I.size, fh, IC_FILTER, filtering ? C_ACCENT : C_FAINT);
-    float tx = ln.nameX;
-    if (filtering) {
-        float ex = drawText(tx, y, st.filter, C_TEXT, fx + b.fltW - fh);
-        rect(ex + 1, y, std::max(1.0f, floorf(UI.scale)), (float)F.lineH, C_ACCENT);
+    b.fltTextX = tx;
+    int n = 0; // il suggerimento "Filtra N elementi…", se c'è
+    if (!filtering && loaded && !st.view.empty()) { // senza filtro la vista è ciò che si vede; vuota, niente da filtrare
+        size_t v = st.view.size();
+        n = _snwprintf(buf, 95, L"Filtra %s%s %s\x2026", withThousands(v).c_str(), more ? L"+" : L"", v == 1 && !more ? b.fltOne : b.fltMany);
+        if (n < 0) n = 95; // una parola lunga dell'app tronca il suggerimento, non lo sfonda
+    }
+    if (b.fltFocus) { // la casella vera: testo, selezione e cursore dopo l'imbuto, fino alla ×
+        tableFilterSync(b, st);
+        float l = tx - px(ui::FIELD_PAD);
+        drawField(b.fltField, l, fy, fx + b.fltW - b.fltClearW - l, fh, nullptr, 1.0f, caret);
+        // Il suggerimento GAP_S dopo il cursore, come in ogni casella, senza i puntini finali. Non quello di
+        // drawField, che taglia a metà lettera: qui, come da non attivo, ciò che non ci sta finisce con "…"
+        if (n) drawText(tx + px(ui::GAP_S), y, buf, n - 1, C_FAINT, fx + b.fltW - px(ui::GAP_S));
+    } else if (filtering) {
+        float ex = drawText(tx, y, st.filter, C_TEXT, textR);
+        if (caret) rect(ex + 1, y, std::max(1.0f, floorf(UI.scale)), (float)F.lineH, C_ACCENT);
+    } else if (n) {
+        drawText(tx, y, buf, n, C_FAINT, fx + b.fltW - px(ui::GAP_S));
+    }
+    // La sottolineatura dopo la casella, che col suo fondo la coprirebbe ai due capi
+    if (filtering || b.fltFocus) rect(fx + px(ui::R_S) * 0.5f, fy + fh - px(ui::EDGE), b.fltW - px(ui::R_S), px(ui::EDGE), C_ACCENT);
+    if (b.fltClearW > 0) {
         float ha = hoverAlpha(b.fltFade, 0);
         if (ha > 0) rrect(fx + b.fltW - fh, fy, fh, fh, px(ui::R_S), fadeA(C_HOVER_STRONG, ha));
         drawUiIcon(fx + b.fltW - fh, fy, fh, fh, IC_CLOSE, b.fltClearHover ? C_TEXT : C_DIM);
-    } else if (loaded && !st.view.empty()) { // senza filtro la vista è ciò che si vede; vuota, niente da filtrare
-        size_t v = st.view.size();
-        int n = _snwprintf(buf, 63, L"Filtra %s%s %s\x2026", withThousands(v).c_str(), more ? L"+" : L"",
-                           v == 1 && !more ? L"elemento" : L"elementi");
-        drawText(tx, y, buf, n, C_FAINT, fx + b.fltW - px(ui::GAP_S));
     }
 }
 // Il punto (x, y) è sul campo del filtro, come si è disegnato l'ultima volta (non disegnato: no)
 static bool tableFilterFieldAt(const TableFilterBar& b, int x, int y) {
     return b.fltW > 0 && y >= b.fltY && y < b.fltY + b.fltH && x >= b.fltX && x < b.fltX + b.fltW;
 }
-// …sulla × che lo vuota (c'è solo con un filtro scritto)
+// …sulla × che lo vuota (c'è solo con un filtro scritto e posto per il testo)
 static bool tableFilterClearAt(const TableFilterBar& b, int x, int y) {
     return b.fltClearW > 0 && tableFilterFieldAt(b, x, y) && x >= b.fltX + b.fltW - b.fltClearW;
+}
+
+// --- il campo del filtro come casella (DESIGN comune §7, "campo del filtro") ----------------------
+// L'app chiama queste; senza, il campo si comporta come quando non c'è casella. Quelle che cambiano il
+// testo dicono se il filtro è cambiato, così l'app rifà la vista
+static void tableFilterFocus(TableFilterBar& b, const TableState& st) {
+    if (b.fltFocus) { tableFilterSync(b, st); return; }
+    b.fltFocus = true;
+    int n = (int)st.filter.size();
+    b.fltField.set(st.filter, n, n);
+    b.fltField.ox = b.fltTextX; // per il clic che ha dato il fuoco: la casella non si è ancora disegnata
+    UI.dirty = true;
+}
+static bool tableFilterApply(TableFilterBar& b, TableState& st) {
+    if (st.filter == b.fltField.text) return false;
+    st.filter = b.fltField.text;
+    return true;
+}
+// Pressione del tasto sinistro (dbl: secondo clic di un doppio clic, la parola). true: il clic è della
+// casella, che prende il fuoco, mette il cursore e (trascinando) seleziona; il mouse resta della finestra
+// fino a tableFilterDragEnd. Fuori dal campo il fuoco si perde. La × è dell'app: non lo dà né lo toglie,
+// nemmeno col secondo clic di un doppio clic, che a campo vuotato la × non la trova più
+[[maybe_unused]] static bool tableFilterPress(TableFilterBar& b, const TableState& st, int x, int y, bool shift, bool dbl) {
+    if (tableFilterClearAt(b, x, y)) return false;
+    if (!tableFilterFieldAt(b, x, y)) { tableFilterBlur(b); return false; }
+    bool had = b.fltFocus;
+    if (dbl && !had) return true; // senza il fuoco il primo clic non era sul campo: non fa niente
+    tableFilterFocus(b, st);
+    b.fltField.press(x, shift && had, dbl);
+    if (!dbl) {
+        b.fltDrag = true;
+        SetCapture(UI.hwnd);
+    }
+    UI.dirty = true;
+    return true;
+}
+[[maybe_unused]] static bool tableFilterDrag(TableFilterBar& b, int x) {
+    if (!b.fltDrag) return false;
+    b.fltField.dragTo(x);
+    UI.dirty = true;
+    return true;
+}
+// Fine della selezione col mouse (rilascio, Esc, un'altra finestra che prende il mouse): quella fatta
+// resta. true se c'era
+static bool tableFilterDragEnd(TableFilterBar& b) {
+    if (!b.fltDrag) return false;
+    b.fltDrag = false; // prima di ReleaseCapture, che manda WM_CAPTURECHANGED
+    if (GetCapture() == UI.hwnd) ReleaseCapture();
+    UI.dirty = true;
+    return true;
+}
+// Che cosa ne è di un tasto con il fuoco nella casella: PASS è della lista o dell'app (Su, Giù, PagSu,
+// PagGiù, Invio, le scorciatoie); TAKEN è della casella (senza cambiare il filtro); CHANGED ha cambiato il filtro
+enum FilterKey { FILTER_KEY_PASS, FILTER_KEY_TAKEN, FILTER_KEY_CHANGED };
+// ctrl, shift, alt: i modificatori del tasto. Alla casella: ← → Home Fine, Canc, Backspace (anche con
+// Ctrl e Maiusc), Ctrl+A/C/X/V; Esc vuota e torna alla lista; Ctrl+Z e Ctrl+Y non toccano i file (DESIGN
+// §8). Un tasto che scrive arriva poi come carattere (tableFilterChar): è della casella anche lui, così la
+// lista non lo prende per una scorciatoia. Con Alt (AltGr compreso) è dell'app, come dalla lista
+[[maybe_unused]] static FilterKey tableFilterKey(TableFilterBar& b, TableState& st, HWND h, WPARAM vk, bool ctrl, bool shift, bool alt) {
+    if (!b.fltFocus || alt) return FILTER_KEY_PASS;
+    if (vk == VK_ESCAPE) {
+        tableFilterBlur(b);
+        if (st.filter.empty()) return FILTER_KEY_TAKEN;
+        st.filter.clear();
+        return FILTER_KEY_CHANGED;
+    }
+    if (vk == VK_LEFT || vk == VK_RIGHT || vk == VK_HOME || vk == VK_END || vk == VK_BACK || vk == VK_DELETE ||
+        (ctrl && !shift && (vk == 'A' || vk == 'C' || vk == 'X' || vk == 'V'))) {
+        tableFilterSync(b, st);
+        if (ctrl && vk == 'V') b.fltPaste = true;
+        b.fltField.key(h, vk, ctrl, shift);
+        UI.dirty = true;
+        return tableFilterApply(b, st) ? FILTER_KEY_CHANGED : FILTER_KEY_TAKEN;
+    }
+    if (ctrl) return vk == 'Z' || vk == 'Y' ? FILTER_KEY_TAKEN : FILTER_KEY_PASS;
+    return MapVirtualKeyW((UINT)vk, MAPVK_VK_TO_CHAR) >= 32 ? FILTER_KEY_TAKEN : FILTER_KEY_PASS;
+}
+// WM_CHAR con il fuoco nella casella: true se il filtro è cambiato. Senza fuoco il carattere non è suo
+// (l'app lo aggiunge al filtro, come sempre)
+[[maybe_unused]] static bool tableFilterChar(TableFilterBar& b, TableState& st, wchar_t c) {
+    if (!b.fltFocus || c < 32 || c == 127) return false;
+    tableFilterSync(b, st);
+    b.fltField.insert(std::wstring(1, c));
+    UI.dirty = true;
+    return tableFilterApply(b, st);
+}
+// Il testo di Ctrl+V nella casella (WM_APP_CLIPTEXT con target &b.fltField, e gen ancora buona)
+[[maybe_unused]] static bool tableFilterPaste(TableFilterBar& b, TableState& st, const void* target, const std::wstring& t) {
+    if (target != &b.fltField || !b.fltFocus || t.empty()) return false;
+    tableFilterSync(b, st);
+    if (!b.fltPaste) return false; // chiesto prima di perdere la tastiera, o per un altro filtro
+    b.fltPaste = false;
+    b.fltField.insert(t);
+    UI.dirty = true;
+    return tableFilterApply(b, st);
+}
+// Ctrl+X nella casella: il testo è già tolto; se gli appunti non lo prendono (WM_APP_CLIPSET) torna, se la
+// casella ha ancora il fuoco e il filtro è quello rimasto dopo il taglio. L'avviso (clipSetNotice) è dell'app
+[[maybe_unused]] static bool tableFilterClipRestore(TableFilterBar& b, TableState& st, const ClipSet& c) {
+    if (c.skipped || c.ok || c.target != &b.fltField || !b.fltFocus || st.filter != c.after || c.at > (int)c.after.size()) return false;
+    tableFilterSync(b, st);
+    b.fltField.restoreCut(c.at, c.text);
+    UI.dirty = true;
+    return tableFilterApply(b, st);
 }

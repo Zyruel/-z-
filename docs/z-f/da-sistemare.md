@@ -14,7 +14,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Nessuna voce aperta: le ha decise Zyruel; chi, quando e il motivo in `locale/scelte-design.md`.
+- [ ] **Motore: con `hideUnfit`, «Tutti» nel menu del filtro può togliere la colonna da sotto il menu** (controllo del
+  179; `core/table-cols.cpp`, `tableColsPlace`). Finestra stretta, colonna filtrata che cederebbe per prima: c'è solo
+  perché filtrata; con «Tutti» (o togliendo l'ultimo valore) e la disposizione nuova si nasconde, con il menu ancora
+  aperto. (a) Resta così: segue la regola "senza filtro cede come le altre" (proposta di Claude); (b) la colonna resta
+  finché il suo menu del filtro è aperto.
+
+- [ ] **Motore: il cursore del filtro resta anche quando i tasti vanno altrove senza un menu** (controllo del 179;
+  `core/table-rows.cpp`, `tableFilterBarDraw`). In [z]f, filtro scritto dalla lista e opzioni aperte (Ctrl+,) o «Vai a»:
+  dietro il pannello resta il cursore dopo il testo. La scelta di Zyruel parla del menu. (a) Vale anche per pannelli,
+  rinomina e menu a comparsa: l'app dice al campo che i tasti non sono suoi (il motivo "un solo cursore" lo vuole:
+  proposta di Claude); (b) solo il menu, com'è.
 
 - [ ] **[z]t: il secondo clic di un doppio clic sull'interruttore dà "Una scrittura è già in
   corso"** (prova del prompt 098, il 12/12, visto a schermo con i messaggi). Il DESIGN di [z]t §7
@@ -55,6 +65,39 @@ Nessuna voce aperta: le ha decise Zyruel; chi, quando e il motivo in `locale/sce
   browser) possono fare qualche MB di stringhe. La strada: i file solo nella voce del processo col
   cursore, o un tetto per voce; prima misurare.
 
+
+Dalla catena 171-176:
+
+- [ ] **[z]f e [z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-f/input.cpp`,
+  `VK_BACK`, e `app/z-t/input.cpp`, lo stesso). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo
+  resta un carattere spaiato e serve un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che la casella e
+  il programma minimo usano già: ogni app la usa sul suo ramo, quando collega la casella.
+
+- [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
+  ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).
+  Programma minimo a 700 px (colonne già cedute a `COL_MIN`): il bordo di Dimensione trascinato di 30 px a sinistra
+  non si muove, ma la larghezza scelta passa da 90 a 48, e allargando la finestra Dimensione resta a 48. Il massimo è
+  `room` meno le altre come si vedono, quindi la richiesta viene tagliata sotto la scelta di prima. Da fare: un
+  trascinamento che allarga non salva meno della scelta di prima.
+
+- [ ] **[z]f: il nascondersi delle colonne è scritto due volte** (175; `app/z-f/app.cpp`, `layoutItems`, il ciclo
+  su `need` prima di `tableColsPlace`). Il motore ora fa lo stesso con `TableCols::hideUnfit`: sul ramo di [z]f,
+  dopo l'unione di `dev-core`, si accende in `kCols` (`columns.cpp`) e il ciclo si toglie. Perché valgano le regole del
+  DESIGN comune §7 (prompt 179) servono anche: `&A.colFilter` a `tableColsPlace` (una colonna con un filtro cede per
+  ultima) e una disposizione nuova dopo ogni cambio dei filtri delle colonne; la lista a `tableMenuCols` (parametro
+  `lay`, per «non ci sta»). Il conto del menu non sa quali colonne l'app non mostrerebbe a nessuna larghezza
+  (`colWanted`: Questo PC, Destinazione senza collegamenti): dopo `tableMenuCols` si svuota `keys` di quelle voci (lì
+  `menuOpenHeader` già ritocca la voce dello Stato, che va compresa). Poi la voce in `NOVITA.md`.
+
+- [ ] **[z]f e [z]t: nel campo del filtro strettissimo il tooltip nomina ancora la ×** (prompt 179). Il motore non la
+  disegna più quando lascerebbe meno di un'altezza di testo, ma `tableTipFilter` la elenca finché l'app non gli dice di
+  no: passare `cross` = `fltClearFits` (in [z]f `tooltip.cpp`; in [z]t dove chiama
+  `tableTipFilter`), dopo l'unione di `dev-core`.
+
+- [ ] **Motore: le prove del programma minimo si lanciano una per una a mano** (179). `--prova-filtro`, `--prova-colonne`,
+  `--prova-testi`, `--prova-tooltip` e `--prova-menu=N` vogliono ciascuna l'avvio ridotto a icona, `finestra-prova.py
+  <pid> dietro`, l'attesa, la chiusura per PID e la conta delle righe a 0 nel registro. Serve uno script in `prove\` che
+  le lanci tutte ed esca con 1 se una riga è a 0 (per `--prova-menu` con i numeri attesi di `/prova`).
 
 - [ ] **«Vai a» col percorso di uno zip: deve aprirlo come cartella** (revisione del 172; `gotoRunAsk` in `goto.cpp`,
   `runAnalyze` in `runcmd.cpp`). Oggi il percorso di un `.zip` scritto in «Vai a» mostra la sola riga `Esegui:` e Invio lo apre
@@ -225,4 +268,18 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Proposta di Claude, non da fare, da decidere con Zyruel
   se mai si vede. Visto il 167: `ERROR_NO_NET_OR_BAD_PATH` (1203) conta come «non risponde» da solo, come in `netDown`,
   anche se Windows lo dà pure per un percorso di rete malformato.
+
+- [ ] **`tabella-misura.exe verifica` va in errore di memoria** (visto al prompt 176; `prove\tabella-misura.cpp` o il
+  motore della tabella, `dev-core`). `build.bat prova prove\tabella-misura.cpp`, poi `build\tabella-misura.exe
+  verifica`: "Segmentation fault" (uscita 139), anche compilato col `build.bat` di prima e anche sul codice di
+  `200728d` (`bash prove\confronto.sh` si ferma lì, sull'exe "prima"). La causa non è cercata: finché c'è, la
+  verifica "prima e dopo" della tabella non si può fare.
+- [ ] **`prove\grafico-misura.cpp` non compila più** (visto al prompt 176, `dev-core`): `core/text.cpp(627)`, errore
+  C2129, `workStartFailed` dichiarata e mai definita nel programma; anche col `build.bat` di prima. Gli manca la
+  parte del motore che la definisce (o il suo stub).
+- [ ] **Le prove delle protezioni di `build.bat` non sono in `prove\`** (prompt 176). Ambiente finto (`PATH`, `CL`,
+  `ComSpec`, `CD`, variabili di Visual Studio), strumenti finti, script piantati nella radice e due compilazioni insieme
+  (release e dev, due release) sono stati provati con script usa e getta: un aggiornamento di Visual Studio o un cambio
+  di `build.bat` li vorrebbe di nuovo. Un `prove\build-ambiente.py` che li rifà, con l'ambiente impostato solo nel
+  processo della prova.
 

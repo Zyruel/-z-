@@ -16,7 +16,7 @@
 //
 // Compilare e eseguire (da Bash, nella cartella del progetto; da una cartella sua, perché il registro
 // dei rallentamenti va accanto all'exe):
-//   cmd //c '.\build.bat prova prove\confronto-cartelle-misura.cpp /Ibuild'
+//   cmd //c '.\build.bat prova prove\confronto-cartelle-misura.cpp'
 //   mkdir -p build/misura && cp build/confronto-cartelle-misura.exe build/misura/ && build/misura/confronto-cartelle-misura.exe
 
 #define ZF_NO_MAIN
