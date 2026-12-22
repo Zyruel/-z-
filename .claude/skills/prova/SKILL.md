@@ -227,6 +227,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,
   riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce);
   Ctrl, Maiusc e AltGr con lo stato dei tasti della sola finestra di prova, niente appunti;
+- `zt-filtro-casella-prova.py` (178): la stessa casella in [z]t, a soli messaggi (`--exe <file>`, `--foto` salva
+  `build\casella-zt-N.png`); vuole `build\processo-prova.exe` (`build.bat prova prove\processo-prova.cpp
+  user32.lib advapi32.lib`), usa chiavi finte in `HKCU\Software\z-t-prova` e rimette `impostazioni.txt` di `z-t-dev`;
 - `clic-rimandato-prova.py` (155): il clic rimandato su una voce già selezionata con la cartella che
   cambia a tasto premuto (messaggi alla finestra, foto in `build\clic-rimandato-N.png`);
 - `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
