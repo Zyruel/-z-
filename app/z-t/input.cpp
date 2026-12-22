@@ -16,6 +16,7 @@ static Shortcut kKeys[] = {
     { { K(CMD_PART + PART_RUN, KC, '3'), K(CMD_PART + PART_PERF, KC, '4') }, L"Mostra App di avvio, Prestazioni" },
     { { { L"Spazio", CMD_RUN_TOGGLE } }, L"Accende o spegne le app di avvio scelte" }, // a mano: con un filtro scritto è uno spazio
     { { { L"Digitare", 0 } }, L"Filtra per nome o PID; un percorso (C:\\…): chi lo tiene aperto" },
+    { { { L"Clic sul campo del filtro", 0 } }, L"Modifica il testo del filtro: frecce, selezione e appunti; Su e Giù restano alla lista" },
     { { { L"Trascinare un file", 0 } }, L"Mostra chi lo tiene aperto" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro; di nuovo, quelli delle colonne" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"Ctrl+/−", 0 } }, L"Cambia la dimensione del testo" },
@@ -62,6 +63,9 @@ static int rowAt(int x, int y) {
 }
 // L'intestazione di gruppo sotto il punto (indice in A.groups), -1 se nessuna
 static int groupAt(int x, int y) { return inList(x, y) ? tableGroupHeadAt(A, A, x, y) : -1; }
+// Il campo del filtro nella barra in fondo è scoperto: non sotto F12 né sulla fascia del bordo della barra
+// laterale, che vincono
+static bool filterFieldAt(int x, int y) { return !statsCovers(x, y) && !sidebarEdgeAt(x, y) && tableFilterFieldAt(A, x, y); }
 
 // I bordi per il trascinamento del motore (core/table-cols.cpp): le colonne e il bordo della barra
 // laterale (EDGE_SIDE, a destra di ciò che comanda: cresce verso destra)
@@ -150,9 +154,10 @@ static void rowClick(int vi, bool ctrl, bool shift) {
     cursorTo(vi, false);
 }
 
-// Fine del gesto in corso (bordo di una colonna o barra di scorrimento): keep tiene il risultato,
-// altrimenti (Esc) torna com'era. Anche quando un'altra finestra prende il mouse: senza, il gesto
-// resterebbe aperto con il tasto già lasciato e l'ordine fermo per sempre
+// Fine del gesto in corso (bordo di una colonna, barra di scorrimento o selezione nella casella del
+// filtro, che resta com'è): keep tiene il risultato, altrimenti (Esc) torna com'era. Anche quando un'altra
+// finestra prende il mouse: senza, il gesto resterebbe aperto con il tasto già lasciato e l'ordine fermo
+// per sempre
 static void mouseUpdate(int x, int y);
 static bool gestureEnd(bool keep) {
     ProcEdges e;
@@ -161,6 +166,7 @@ static bool gestureEnd(bool keep) {
     was = tableScrollBarEnd(A, A, keep) || was;
     was = perfScrollBarEnd(keep) || was;
     was = detailDragEnd(keep) || was;
+    was = tableFilterDragEnd(A) || was;
     if (was) {
         // Durante il gesto il mouse non aggiornava niente: dov'è adesso (fuori dalla finestra, dopo
         // Alt+Tab o un trascinamento uscito), così l'ordine fermo per il mouse non resta acceso
@@ -333,9 +339,14 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_APP_CLIPSET: { // il testo è negli appunti, o no: l'avviso del motore, solo per l'ultima copia chiesta
-        ClipSet* c = (ClipSet*)lp;
+        std::unique_ptr<ClipSet> c((ClipSet*)lp);
+        if (tableFilterClipRestore(A, A, *c)) filterChanged(); // Ctrl+X nella casella: se gli appunti non lo prendono, il testo torna
         clipSetNotice(*c);
-        delete c;
+        return 0;
+    }
+    case WM_APP_CLIPTEXT: { // Ctrl+V nella casella del filtro: il testo degli appunti, letto su un thread
+        std::unique_ptr<ClipText> c((ClipText*)lp);
+        if (c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) filterChanged(); // una richiesta più recente la sostituisce
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -353,6 +364,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.thumbDrag) { tableScrollBarMove(A, A, x, y); return 0; }
         if (A.perf.thumbDrag) { perfScrollBarMove(y); return 0; }
         if (A.detDrag) { detailDragMove(x); return 0; }
+        if (A.fltDrag) { // selezione nella casella del filtro; il tasto già lasciato la chiude
+            if (wp & MK_LBUTTON) { tableFilterDrag(A, x); return 0; }
+            gestureEnd(true);
+        }
         mouseUpdate(x, y);
         actHover(rowAt(x, y)); // uscendo dalla riga che chiede "Terminare?" la conferma si annulla (DESIGN §5)
         tipMouseMove(x, y);
@@ -366,6 +381,14 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         return 0;
     case WM_SETCURSOR:
+        // Sul campo del filtro (non sulla ×) il cursore per scrivere, come su ogni casella; trascinando resta,
+        // perché col mouse preso WM_SETCURSOR non arriva. Il punto è quello del cursore adesso:
+        // WM_SETCURSOR arriva prima del WM_MOUSEMOVE
+        if (POINT c; LOWORD(lp) == HTCLIENT && !UI.menu.open && !appBusy() && GetCursorPos(&c) && ScreenToClient(hwnd, &c) &&
+            filterFieldAt(c.x, c.y) && !tableFilterClearAt(A, c.x, c.y)) {
+            SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
+            return TRUE;
+        }
         if (LOWORD(lp) == HTCLIENT && !UI.menu.open && (A.colHover >= 0 || A.colDrag >= 0 || A.detEdgeHover || A.detDrag || A.sideEdgeHover)) {
             SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
             return TRUE;
@@ -412,6 +435,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (int pa = sidePartAt(x, y); pa >= 0) { if (!dbl) partShow(pa); return 0; } // una parte: la sua tabella
             if (int ti = sideTotalAt(x, y); ti >= 0) { if (!dbl) perfFocus(ti); return 0; } // un totale: il suo grafico in Prestazioni
         }
+        // Il campo del filtro: il clic gli dà la tastiera (casella), mette il cursore e trascinando seleziona;
+        // il secondo clic di un doppio clic prende la parola. La × prosegue sotto
+        if (filterFieldAt(x, y) && tableFilterPress(A, A, x, y, (wp & MK_SHIFT) != 0, dbl)) return 0;
         // Prestazioni: il titolo della CPU apre e chiude "Per processore", come un gruppo (il secondo clic di un
         // doppio clic non lo rimette com'era); il resto della pagina non si clicca. La barra di scorrimento prende
         // anche il secondo clic di un doppio clic (come quella delle tabelle: il cursore si riprende e basta)
@@ -547,6 +573,19 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
         int mods = (ctrl ? KC : 0) | (shift ? KS : 0) | (GetKeyState(VK_MENU) < 0 ? KA : 0);
         if (vk == VK_F12) { if (!repeat) { actCancel(); statsToggle(); } return 0; } // tenuto premuto non lo apre e chiude di continuo
+        bool asking = actAny(ACT_CONFIRM) || actAny(ACT_CLOSING);
+        // La casella del filtro (DESIGN comune §7) prima delle scorciatoie: i tasti del testo sono suoi, anche
+        // tenuti premuti, e Canc lì cancella lettere, mai processi; lo Spazio non tocca le App di avvio. Ciò che
+        // non è suo (Su, Giù, PagSu, PagGiù, Invio, le scorciatoie, AltGr) prosegue come dalla lista. Esc annulla
+        // prima una conferma in corso
+        if (A.fltFocus && !(vk == VK_ESCAPE && asking)) {
+            FilterKey k = tableFilterKey(A, A, hwnd, vk, ctrl, shift, (mods & KA) != 0);
+            if (k != FILTER_KEY_PASS) {
+                actCancel(); // anche questo è "un altro tasto"
+                if (k == FILTER_KEY_CHANGED) filterChanged();
+                return 0;
+            }
+        }
         // Esc annulla la conferma di "Chiudi" prima di svuotare il filtro; qualsiasi altro tasto che non
         // sia il Canc che la conferma, o un modificatore, la annulla (DESIGN §5)
         int cmd = shortcutCmd(vk, mods);
@@ -554,7 +593,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // per i comandi che cambiano stato; le frecce e gli altri tasti ripetono come sempre
         if (repeat && cmd != 0 && cmd != CMD_SELECT_ALL) return 0;
         bool modifierOnly = vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU;
-        if (vk == VK_ESCAPE && (actAny(ACT_CONFIRM) || actAny(ACT_CLOSING))) { actCancel(); return 0; }
+        if (vk == VK_ESCAPE && asking) { actCancel(); return 0; }
         // Un modificatore da solo non annulla (la conferma di Maiusc+Canc comincia da Maiusc): è l'unica
         // differenza dal motore (confirmKey). Gli altri tasti annullano e proseguono
         if (!modifierOnly && cmd != CMD_CLOSE && cmd != CMD_TREE) {
@@ -601,7 +640,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             else if (A.colFilter.any()) { A.colFilter.clear(); filterChanged(); }
             return 0;
         }
-        if (vk == VK_BACK && !A.filter.empty()) { A.filter.pop_back(); filterChanged(); return 0; }
+        if (vk == VK_BACK && !A.filter.empty()) { // un'emoji (una coppia) va via intera
+            A.filter.resize((size_t)textPrevPos(A.filter, (int)A.filter.size()));
+            filterChanged();
+            return 0;
+        }
         return 0;
     }
     case WM_CHAR: { // digitare filtra (DESIGN §4)
@@ -611,6 +654,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (g_menuKeyHeld && (lp & (1 << 30))) return 0;      // le ripetizioni di un tasto che ha chiuso il menu (WM_CHAR ha il bit 30 come WM_KEYDOWN)
         if (appBusy() || UI.menu.open || c < 32 || c == 127 || A.part == PART_PERF) return 0; // Prestazioni non ha un filtro
         if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no: scrive @, #, €
+        if (A.fltFocus) { // la casella: il carattere va al suo cursore
+            if (tableFilterChar(A, A, c)) filterChanged();
+            return 0;
+        }
         A.filter += c;
         filterChanged();
         return 0;
@@ -695,7 +742,17 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 static bool appAnimating() { return false; }
 static void appAnimEnd() {}
 static bool appFrameHold() { return false; }
-static void appInput(UINT, WPARAM, LPARAM) {}
+// La casella del filtro: un clic fuori dal suo campo, sinistro, destro o centrale, ridà la tastiera alla
+// lista (anche sul pannello F12; i tasti laterali sono comandi). Non durante un gesto né col menu aperto,
+// che il clic chiude e basta; il destro fuori dal menu invece ne apre un altro su ciò che tocca, quindi è
+// un clic lì
+static void appInput(UINT msg, WPARAM, LPARAM lp) {
+    const bool right = msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK;
+    if (!right && msg != WM_LBUTTONDOWN && msg != WM_LBUTTONDBLCLK && msg != WM_MBUTTONDOWN && msg != WM_MBUTTONDBLCLK) return;
+    const int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+    if (UI.menu.open && !(right && !menuInside(x, y))) return;
+    if (!appBusy() && !filterFieldAt(x, y)) tableFilterBlur(A);
+}
 // Ridotta a icona non si disegna (la finestra è di 0 pixel: render esce subito), ma i processi si leggono
 // con il ritmo di sempre: i grafici di Prestazioni e del pannello non hanno buchi quando la finestra torna
 // (DESIGN §2). Della lettura si tengono solo totali e grafici: la tabella, il dettaglio e le letture lente si
@@ -715,6 +772,8 @@ static void appResized() {
     layout();
 }
 static void appDpiChanged() { layout(); }
+// [z]t non ha ancora l'aggiornamento (main.cpp): nessuno scambio dell'exe da aspettare per chiudersi
+static void appUpdateSwapEnded() {}
 static void appStatsRows(StatsRows& s, int part) {
     if (part == STATS_TOP) {
         s.head(L"Processi");
@@ -760,7 +819,7 @@ static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
 static void appTitleNcMouse() { if (A.mx < 0) tipHide(); }
-static bool appBusy() { return A.colDrag >= 0 || A.thumbDrag || A.perf.thumbDrag || A.detDrag; }
+static bool appBusy() { return A.colDrag >= 0 || A.thumbDrag || A.perf.thumbDrag || A.detDrag || A.fltDrag; }
 static void appDeviceChanged(Gfx&, bool) {}
 static void appSettingsSaving() {}
 static void appSettingsOtherBefore() {}
@@ -868,11 +927,15 @@ static bool appTipBuild() {
         partRows([&](const auto& rows) { ok = tableTipColFilter(partCols(), A, rows, T.index, shortcutsOf(CMD_FILTER_CLEAR)); });
         return ok;
     }
-    case TIP_TABLE_FILTER:
+    case TIP_TABLE_FILTER: {
+        InfoRows rows; // su una riga sua: con il resto della frase passerebbe la larghezza del tooltip
+        infoRow(rows, L"", L"Clic per modificare il testo");
         tableTipFilter(A, procsShown() ? L"Scrivi in qualsiasi punto per filtrare per nome o PID; un percorso, o un file trascinato, mostra chi lo tiene aperto"
                                        : A.part == PART_RUN ? L"Scrivi in qualsiasi punto per filtrare per nome"
-                                                            : L"Scrivi in qualsiasi punto per filtrare per nome o PID", shortcutsOf(CMD_FILTER_CLEAR));
+                                                            : L"Scrivi in qualsiasi punto per filtrare per nome o PID", shortcutsOf(CMD_FILTER_CLEAR),
+                       &rows, A.fltClearFits); // il campo strettissimo non disegna la ×: il tooltip non la nomina
         return true;
+    }
     }
     return false;
 }

@@ -39,7 +39,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `C_DIM_SEL`. Le strade: un accento per la selezione in `theme.h`, o 3,5:1 accettato e scritto in
   DESIGN di [z]t §7. Vale anche per i collegamenti del pannello di dettaglio? Lì non c'è selezione.
 
+- [ ] **[z]t: un file trascinato con il filtro diventato casella lascia la tastiera al campo** (controllo del 178;
+  `app/z-t/input.cpp`, `WM_DROPFILES`). Clic sul campo, poi un file trascinato su [z]t: il percorso entra nel filtro, la
+  casella lo segue (DESIGN comune §7) e il Canc successivo cancella testo invece di chiudere chi tiene aperto il file
+  (DESIGN [z]t §6). (a) Il trascinamento ridà la tastiera alla lista, così Canc agisce sui processi trovati (proposta
+  di Claude: si trascina per arrivare a quei processi); (b) resta com'è, e Canc sui processi vuole prima un clic fuori.
+
 ## Da correggere
+
+- [ ] **Motore: in [z]t un Ctrl+X fallito può rimettere il testo nel filtro di un'altra parte** (controllo del 178;
+  `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, e
+  `partSwap` cambia il filtro a parità di indirizzo: Ctrl+A e Ctrl+X in Processi con gli appunti occupati, entro il
+  secondo dell'esito Ctrl+2 e clic sul campo vuoto dei Servizi, e il testo tagliato compare lì. La correzione è nel
+  motore (un segno che `tableFilterBlur` toglie, come `fltPaste` per l'incolla) e vale anche per le schede di [z]f.
 
 - [ ] **[z]t: un totale fermo sull'ultimo valore se la sua lettura smette per sempre** (ricontrollo
   del prompt 095, il 12/12, dubbio, mai visto). `onProcs` (`app/z-t/procs.cpp`) copia I/O e Rete
@@ -68,11 +80,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 Dalla catena 171-176:
 
-- [ ] **[z]f e [z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-f/input.cpp`,
-  `VK_BACK`, e `app/z-t/input.cpp`, lo stesso). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo
-  resta un carattere spaiato e serve un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che la casella e
-  il programma minimo usano già: ogni app la usa sul suo ramo, quando collega la casella.
-
 - [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
   ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).
   Programma minimo a 700 px (colonne già cedute a `COL_MIN`): il bordo di Dimensione trascinato di 30 px a sinistra
@@ -88,11 +95,6 @@ Dalla catena 171-176:
   `lay`, per «non ci sta»). Il conto del menu non sa quali colonne l'app non mostrerebbe a nessuna larghezza
   (`colWanted`: Questo PC, Destinazione senza collegamenti): dopo `tableMenuCols` si svuota `keys` di quelle voci (lì
   `menuOpenHeader` già ritocca la voce dello Stato, che va compresa). Poi la voce in `NOVITA.md`.
-
-- [ ] **[z]f e [z]t: nel campo del filtro strettissimo il tooltip nomina ancora la ×** (prompt 179). Il motore non la
-  disegna più quando lascerebbe meno di un'altezza di testo, ma `tableTipFilter` la elenca finché l'app non gli dice di
-  no: passare `cross` = `fltClearFits` (in [z]f `tooltip.cpp`; in [z]t dove chiama
-  `tableTipFilter`), dopo l'unione di `dev-core`.
 
 - [ ] **Motore: le prove del programma minimo si lanciano una per una a mano** (179). `--prova-filtro`, `--prova-colonne`,
   `--prova-testi`, `--prova-tooltip` e `--prova-menu=N` vogliono ciascuna l'avvio ridotto a icona, `finestra-prova.py

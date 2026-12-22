@@ -97,6 +97,12 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   dei gruppi (`tableGroupsPlace`, `tableGroupHeadAt`, `tableGroupHeadsDraw`) e i tooltip del
   titolo, dell'imbuto e del campo del filtro (`tableTipHeadAt`, `tableTipSort`,
   `tableTipColFilter`, `tableTipFilter` in `appTipBuild`).
+  - **il campo del filtro come casella** è del motore (`tableFilter*`); [z]t la collega in `input.cpp`: in
+    `appWndProc` i suoi tasti vengono prima delle scorciatoie e del Canc che chiude (`tableFilterKey`, poi
+    `tableFilterChar`, `WM_APP_CLIPTEXT` e `WM_APP_CLIPSET`), il clic sul campo dopo i bordi e il
+    trascinamento chiuso da `gestureEnd`; `appInput` la toglie al clic fuori dal campo (`filterFieldAt`:
+    F12 e il bordo della barra laterale vincono) e `partShow` prima di `partSwap`. La prova a messaggi è
+    `prove/zt-filtro-casella-prova.py`;
   - le colonne sono `kColDefs` (17 con Nome, nell'ordine di `kColOrder`); i valori di cella sono in
     `procText`, i testi interi in `procString`;
   - **Tipo** è una colonna (`COL_TYPE`, chiave `tipo`, larghezza `TYPE_W`) e anche un gruppo: il

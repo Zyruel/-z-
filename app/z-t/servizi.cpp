@@ -521,6 +521,7 @@ static void partShow(int p) {
     if (p == A.part || p < 0 || p >= PART_COUNT) return;
     actCancel();
     tipHide();
+    tableFilterBlur(A); // la casella è del filtro della parte che si lascia: un Ctrl+V in ritardo non va all'altra
     partSwap(A.parts[A.part]);
     partSwap(A.parts[p]);
     A.part = p;

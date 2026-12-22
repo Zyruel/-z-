@@ -175,6 +175,10 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
   con l'imbuto nel titolo (il menu del filtro di [z]f, che dice quanti processi ha ogni voce) su
   CPU, Memoria, Utente, Tipo e Priorità. *Proposta.* Esc toglie prima il filtro scritto, poi quelli
   delle colonne.
+  - **Il campo è una casella dopo un clic** (`docs/core/DESIGN.md` §7, «campo come casella»). Finché ha
+    la tastiera, Canc cancella testo e non chiude processi, e Spazio scrive uno spazio invece di
+    accendere o spegnere le app di avvio. Ogni parte ha il suo filtro: cambiando parte la casella si
+    toglie.
   - **Fasce di CPU:** Inattivo (sotto lo 0,05%), Meno di 1%, Da 1 a 5%, Da 5 a 25%, Oltre 25%;
     **di Memoria:** Meno di 10 MB, Da 10 a 100 MB, Da 100 a 500 MB, Da 500 MB a 1 GB, Oltre 1 GB.
     Il menu mostra solo le fasce che hanno processi. *Proposta: le fasce.*

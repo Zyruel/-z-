@@ -11,6 +11,18 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: il campo del filtro come casella (prompt 178, z-t-dev, dicembre 2026)
+
+Provati con i messaggi alla finestra, a 96 DPI (`prove\zt-filtro-casella-prova.py`, 36 casi): tasti, clic,
+selezione, clic fuori, cambio di parte, Canc e Spazio che non arrivano a processi e app di avvio. Restano le prove
+con mouse e tastiera veri, in `build\z-t-dev.exe`:
+- sopra il testo del campo il cursore per scrivere, non sulla ×, e resta mentre si trascina fuori dal campo;
+- il tooltip del campo ha «Clic per modificare il testo»; con la finestra stretta al punto che il campo non ha la ×,
+  il tooltip non la nomina;
+- un clic nel campo, poi AltGr (€, @), un accento con il tasto morto, e Ctrl+C, Ctrl+X e Ctrl+V con gli appunti
+  veri;
+- un clic nel campo, poi la finestra spostata trascinando la barra del titolo: la casella resta.
+
 ## Il motore: il campo del filtro come casella (prompt 174, motore-minimo, dicembre 2026)
 
 Provato con i messaggi alla finestra (`motore-minimo.exe --prova-filtro`, con appunti finti). Restano le prove con

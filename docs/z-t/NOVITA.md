@@ -18,6 +18,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   processo nuovo va in fondo, uno finito resta in grigio fino al riordino.
 - **Digitare filtra** per nome e PID, come in [z]f; Esc toglie il filtro, e di nuovo quelli delle
   colonne.
+- **Il campo del filtro:** un clic lo rende una casella, con frecce, selezione e appunti; Su e
+  Giù restano alla lista.
 - **Le colonne si scelgono** (tasto destro sull'intestazione): Descrizione, Utente, Tipo, Commit,
   Thread, Handle, Connessioni, Priorità, Avviato, Servizi, Percorso e Riga di comando, oltre a Nome,
   PID, CPU, Memoria e I/O. Le scelte si ricordano. Descrizione, utente e riga di comando si leggono una
