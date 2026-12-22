@@ -483,8 +483,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - `uscita-prova.cpp <pid> [secondi]`: cosa tiene vivo un processo dopo la chiusura. Si avvia
   subito dopo `taskkill //PID <pid>` (senza `/F`) e scrive le pile dei thread quando cambiano,
   fino all'uscita (solo nomi di modulo e offset: per le funzioni di [z]f si ricompila con
-  `LINK='/MAP:build\z-f-dev.map' cmd //c '.\build.bat z-f dev'` e si cercano gli offset nel .map,
-  base `0x140000000`).
+  `cmd //c '.\build.bat z-f dev map'` e si cercano gli offset nel .map, base `0x140000000`; con un
+  `build.bat` di prima del 176, finché il ramo dell'app non unisce `dev-core`, si ricompila con
+  `LINK='/MAP:build\z-f-dev.map' cmd //c '.\build.bat z-f dev'`).
 - `winhttp-giri.cpp <url> [giri] [proxy|senza] [nuova|unica] [riprova]`: una GET WinHTTP ripetuta
   contro il server di prova degli aggiornamenti, con la sequenza di `httpGet`; dice quale chiamata
   fallisce e con che codice (12030). Si compila con `build.bat prova prove\winhttp-giri.cpp winhttp.lib`.
