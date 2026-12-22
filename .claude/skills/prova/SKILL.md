@@ -334,6 +334,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sparite, aperte una dopo l'altra con Ctrl+2 e Ctrl+3: ripiegano tutte e due). Screenshot in
   `%LOCALAPPDATA%\Temp\z-f-prova\riquadri-*.png`;
 - `istanza.bat`: istanza unica e `/select`;
+- uno zip grande per provare l'annullamento dell'estrazione si fa con `zlib` a livello 6: lo `zlib-ng`
+  di Python 3.14 con `compresslevel=1` scrive un solo blocco Deflate, che `zInflate` non interrompe
+  (172, `da-sistemare.md`);
+- in `z-f-dev` non si scrive in "Vai a" il percorso di un file dentro uno zip per arrivarci: si è
+  aperto il [z]f installato di Zyruel (172). Il percorso si dà sulla riga di comando della finestra
+  di prova;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`). Nel
   tempo, in sola lettura anche su un [z]f aperto (112): `-Every 1 -For 600 -Csv <file>` scrive ogni
