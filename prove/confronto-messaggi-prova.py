@@ -23,6 +23,10 @@
 #   lotto-gesto [premuto] [fine]  ordine per Stato col contenuto in calcolo (rallentato, ZF_CONTENUTO_LENTO) e un tasto
 #                         tenuto (rettangolo, o premuto su un nome): le righe non si muovono finché è premuto, al rilascio sì;
 #                         «fine»: il lavoro finisce col tasto premuto
+#   lotto-gesto doppio [destro]   clic brevi col sinistro (o col destro, nella barra in fondo: niente menu), uno entro un doppio
+#                         clic dall'altro: le righe non si muovono, dopo sì
+#   lotto-totali          gruppi per Dimensione coi totali delle cartelle in arrivo (rallentati, ZF_TOTALE_LENTO) e un tasto
+#                         tenuto: le righe non si muovono finché è premuto, al rilascio sì
 #   cache-altro-lato      la cache delle dimensioni piena (ZF_CACHE_PIENA): i totali delle cartelle restano nei due lati (foto)
 #   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
@@ -524,7 +528,7 @@ def prova_lotto_gesto(p, args):
     fp(p.pid, "clic", 810, 658)         # «Per contenuto» (l'etichetta: la pillola si sposta con la larghezza dei conteggi): parte il thread
     time.sleep(0.6)
     if "doppio" in args:
-        return lotto_doppio(p)
+        return lotto_doppio(p, "destro" in args)
     if "premuto" in args:
         mouse(p, 0x201, 570, 215)       # sul nome di una voce, senza muoversi
     else:
@@ -546,10 +550,16 @@ def prova_lotto_gesto(p, args):
     return ok
 
 
-def lotto_doppio(p):
+def lotto_doppio(p, destro=False):
     """«doppio»: clic brevi, ognuno entro il tempo di un doppio clic (500 ms) dal precedente. I lotti arrivano tra un clic e
-    l'altro, e il secondo clic di un doppio clic deve trovare la stessa riga: le righe non si muovono; dopo, la vista si rifà"""
+    l'altro, e il secondo clic di un doppio clic deve trovare la stessa riga: le righe non si muovono; dopo, la vista si rifà.
+    «destro»: lo stesso col tasto destro (il menu guarda al rilascio che cosa c'è sotto il mouse), nella barra in fondo del
+    riquadro destro, dove non apre niente"""
     def clic():
+        if destro:
+            mouse(p, 0x204, 720, 658, 2)
+            mouse(p, 0x205, 720, 658, 0)
+            return
         mouse(p, 0x201, 800, 215)       # fuori da icona e nome: niente rinomina al clic lento
         mouse(p, 0x202, 800, 215, 0)
     m1 = ritaglio(p, "doppio-1-mezzo", *MEZZO)
@@ -566,6 +576,59 @@ def lotto_doppio(p):
     ok = esito("tra un clic e l'altro il thread lavorava", not uguali(m1, m2) or not uguali(n1, n2), m1 + " " + m2)
     ok &= esito("entro un doppio clic dall'ultima pressione le righe non si muovono", stesse_scritte(n1, n2), n1 + " " + n2)
     ok &= esito("passato quel tempo la vista si rifà", not stesse_scritte(n2, n3), n2 + " " + n3)
+    return ok
+
+
+DIM_DX = (840, 100, 80, 520)        # la colonna Dimensione del riquadro destro
+
+
+def prova_lotto_totali(p, args):
+    """Gruppi per Dimensione col conto delle cartelle in corso: una cartella contata passa da «Cartelle» alla sua fascia e la
+    vista si rifà (timer 18), ma non sotto un gesto (171): nel confronto rifarla applicherebbe anche gli stati tenuti fermi.
+    60 cartelle solo in b: una riga sta nella fascia del più grande dei due lati, quindi con le cartelle anche in a, contate
+    prima, i totali di b non sposterebbero niente. Ogni conto è rallentato (ZF_TOTALE_LENTO, solo z-f-dev)"""
+    base = os.path.join(TEMP, "confronto-totali-dati")
+    a, b = cartelle_in(base)
+    for i in range(60):
+        A["scrivi"](os.path.join(b, "cartella-%02d" % i, "f.bin"), b"x", 200000 * (1 + i % 3), time.time() - 86400)
+        # Aperte subito: NTFS corregge la data di una cartella appena scritta al primo accesso, e farlo durante il conto
+        # rileggerebbe b col tasto premuto (una cartella riletta sposta le righe comunque)
+        os.listdir(os.path.join(b, "cartella-%02d" % i))
+    os.environ["ZF_TOTALE_LENTO"] = "500"   # la finestra la eredita
+    w = apri(p, base)
+    # La coda dei totali è di una finestra sola, e il confronto la prende da quella di partenza solo se è in primo piano
+    # (dipende da che cosa sta facendo il PC): chiusa quella, F6 due volte la richiede
+    for h in p.finestre():
+        if h != w:
+            ctypes.windll.user32.PostMessageW(h, 0x10, 0, 0)
+    time.sleep(1.0)
+    for _ in range(2):
+        fp(p.pid, "tasto", "0x75")
+        time.sleep(0.5)
+    fp(p.pid, "destro", 860, 85)        # intestazione del riquadro destro
+    time.sleep(0.8)
+    fp(p.pid, "clic", 797, 268)         # «Raggruppa per…»
+    time.sleep(0.8)
+    fp(p.pid, "clic", 781, 207)         # «Dimensione»
+    time.sleep(1.0)
+    fp(p.pid, "tasto", "0x24")          # Inizio: in vista le cartelle non ancora contate, in cima al gruppo «Cartelle»
+    time.sleep(0.6)
+    foto(p, "totali-0")
+    mouse(p, 0x201, 800, 215)           # fuori da icona e nome: parte il rettangolo
+    mouse(p, 0x200, 800, 300)
+    time.sleep(0.3)
+    n1, d1 = ritaglio(p, "totali-1-nomi", *NOMI_DX), ritaglio(p, "totali-1-dim", *DIM_DX)
+    foto(p, "totali-1")
+    time.sleep(3.0)
+    n2, d2 = ritaglio(p, "totali-2-nomi", *NOMI_DX), ritaglio(p, "totali-2-dim", *DIM_DX)
+    foto(p, "totali-2")
+    mouse(p, 0x202, 800, 300, 0)
+    time.sleep(1.0)
+    n3 = ritaglio(p, "totali-3-nomi", *NOMI_DX)
+    foto(p, "totali-3")
+    ok = esito("col tasto premuto i totali arrivano (la colonna Dimensione cambia)", not uguali(d1, d2), d1 + " " + d2)
+    ok &= esito("col tasto premuto le righe non si muovono", stesse_scritte(n1, n2), n1 + " " + n2)
+    ok &= esito("al rilascio la vista si rifà", not stesse_scritte(n2, n3), n2 + " " + n3)
     return ok
 
 
@@ -591,7 +654,7 @@ def prova_cache_altro_lato(p, args):
     return ok
 
 
-PROVE = {"lotto-gesto": prova_lotto_gesto, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+PROVE = {"lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

@@ -262,9 +262,11 @@ static bool gestureBusy(bool wheel = false) {
 
 // Le righe di una lista non si devono muovere sotto il mouse (la vista del confronto rifatta dai lotti di esiti aspetta:
 // cmpViewWhenIdle): un gesto in corso, un trascinamento di file, nostro o di un'altra app, sopra la finestra, o il tempo
-// di un doppio clic dall'ultima pressione del tasto sinistro (il secondo clic deve trovare la stessa voce)
-static thread_local double g_leftPressAt = -1e9; // la segna appInput
-static bool rowsHeld() { return gestureBusy() || DD.over || DD.own || nowMs() - g_leftPressAt < GetDoubleClickTime(); }
+// di un doppio clic dall'ultima pressione del sinistro o del destro (il secondo clic deve trovare la stessa voce). E col
+// destro tenuto: il menu guarda al rilascio che cosa c'è sotto il mouse, e su una riga vuota o al secondo clic di un doppio
+// clic la pressione non è un gesto
+static thread_local double g_clickAt = -1e9; // l'ultima pressione: la segna appInput
+static bool rowsHeld() { return gestureBusy() || DD.over || DD.own || mouseHeld(VK_RBUTTON) || nowMs() - g_clickAt < GetDoubleClickTime(); }
 
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
@@ -429,7 +431,7 @@ static bool windowButtonAt(int x, int y) {
 
 // Un clic o un tasto (non un modificatore tenuto premuto) mentre il menu della shell si costruisce
 static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) g_leftPressAt = nowMs();
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK) g_clickAt = nowMs();
     if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_NCLBUTTONDOWN ||
         (msg == WM_KEYDOWN && !(lp & (1 << 30)) && !keyIsModifier(wp)))
         shellMenuCancel();

@@ -13,11 +13,14 @@ le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sis
 
 ## Confronto: righe ferme durante un gesto (prompt 171, z-f-dev, dicembre 2026)
 
-Provato a messaggi: rettangolo, voce premuta, clic ripetuti (`confronto-messaggi-prova.py lotto-gesto`). Restano:
-- un file trascinato sopra la finestra del confronto (da un'altra finestra, col mouse vero) con l'ordine per Stato e il
-  contenuto in calcolo: le righe non si muovono; lasciato o portato fuori, si riordinano;
-- ordine per Stato e filtro per Dimensione, tasto premuto su una riga mentre arrivano i totali delle cartelle: le righe
-  restano ferme fino al rilascio.
+Provato a messaggi: rettangolo, voce premuta, clic ripetuti col sinistro e col destro (`confronto-messaggi-prova.py
+lotto-gesto`), totali delle cartelle in arrivo coi gruppi per Dimensione (`lotto-totali`). Restano, col mouse vero e
+con l'ordine per Stato e il contenuto in calcolo:
+- un file trascinato sopra la finestra del confronto (da un'altra finestra): le righe non si muovono; lasciato o portato
+  fuori, si riordinano;
+- tasto destro tenuto su una riga vuota (o il secondo clic di un doppio clic destro tenuto) per qualche secondo: le
+  righe non si muovono, al rilascio il menu è quello di ciò che era sotto il mouse, poi si riordinano. Anche rilasciato
+  fuori dalla finestra: si riordinano (i messaggi non cambiano lo stato dei tasti, quindi le prove non lo vedono).
 
 ## Scambio dell'exe, riquadri del confronto e «Vai a»: le correzioni del 165 (z-f-dev, dicembre 2026)
 

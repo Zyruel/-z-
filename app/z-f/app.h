@@ -734,7 +734,7 @@ static void cmpFrameCheck();              // compare.cpp (solo build di prova): 
 static void cmpWithCommand(int id, int tab); // compare.cpp: M_CMP_WITH (tab: la scheda del menu, o quella attiva, A.tab, con Alt+C) e M_CMP_WITH_SEL: apre "Vai a" per scegliere la cartella da confrontare
 static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
 static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
-static bool rowsHeld();                   // input.cpp: le righe non si devono muovere (gesto in corso, file trascinato sopra la finestra, o il tempo di un doppio clic dall'ultima pressione sinistra)
+static bool rowsHeld();                   // input.cpp: le righe non si devono muovere (gesto in corso, destro tenuto, file trascinato sopra la finestra, o il tempo di un doppio clic dall'ultima pressione del sinistro o del destro)
 static void cmpViewWhenIdle();            // compare.cpp: la vista allineata si rifà per gli esiti arrivati, appena rowsHeld è falso (timer 26)
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)

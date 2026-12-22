@@ -22,7 +22,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ### Correzioni
 
-- **Confronto, righe ferme:** ordinando, raggruppando o filtrando per stato, le righe non si muovono durante un clic o un trascinamento.
+- **Confronto, righe ferme:** con ordine, gruppi o filtri per stato o dimensione, le righe non si muovono durante un clic o un trascinamento.
 - **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.
 
 ## 1.0.0-beta.16 (dicembre 2026)

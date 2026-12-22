@@ -348,6 +348,10 @@ static DWORD WINAPI dsThread(void*) {
         w.job = j;
         DirSize d;
         bool ok = dsWalk(j.path, d, w);
+#ifdef ZF_DEV
+        // Prove (confronto-messaggi-prova.py lotto-totali): ZF_TOTALE_LENTO=<ms> allunga il conto di ogni cartella
+        if (wchar_t ms[16]; GetEnvironmentVariableW(L"ZF_TOTALE_LENTO", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+#endif
         EnterCriticalSection(&DS.lock);
         DS.busyMs += nowMs() - t0;
         bool stale = DS.runStale;

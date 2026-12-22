@@ -2384,9 +2384,11 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   `cmpViewUsesState()`: l'ordinamento, il gruppo o un filtro per colonna della coppia sono sullo
   Stato; altrimenti solo `A.dirty`.
   - *Non durante un gesto* (`cmpViewWhenIdle`): con `rowsHeld()` (`gestureBusy`, un file trascinato
-    sopra la finestra, `DD.over`/`DD.own`, o meno di un doppio clic dall'ultima pressione sinistra)
-    le righe prendono lo stato ma la vista resta, e il timer 26 ogni `DRAG_TICK` la rifà dopo. Aspetta
-    anche il timer 18 (i totali col filtro o i gruppi per Dimensione).
+    sopra la finestra, `DD.over`/`DD.own`, il destro tenuto, `mouseHeld`, o meno di un doppio clic
+    dall'ultima pressione del sinistro o del destro) le righe prendono lo stato ma la vista resta, e il
+    timer 26 ogni `DRAG_TICK` la rifà dopo. Aspetta anche il timer 18 (i totali col filtro o i gruppi
+    per Dimensione). Il destro conta a parte perché il menu guarda al rilascio che cosa c'è sotto il
+    mouse.
 - **La colonna:** `COL_STATE` (`columns.cpp`) è la colonna logica di ordine, filtro e gruppi dello
   stato: i lati non la mostrano (`colWanted` la nega ai riquadri, anche con `cmpHere()`), il glifo
   sta nella colonna di mezzo (sotto) e nel menu delle colonne di un lato non c'è la voce. Spegnere
@@ -3367,11 +3369,11 @@ nessun file si scarica.
   in WinSxS. Misurato (WinSxS, 30.734 voci, 4 volte F5): 0,01 ms.
 - La cache ha per chiave un hash a 64 bit del percorso in minuscolo (`dsHash`), non il percorso:
   circa 100–150 byte a voce invece di 350. Due percorsi con lo stesso hash si confonderebbero, con
-  una probabilità di circa 3·10⁻¹⁰ su 100.000 cartelle. Oltre `kDsCacheMax` (50.000) voci il
-  thread, quando non ha altro da fare, toglie le scadute (`dsTrim`, al massimo ogni
-  `DS_TRIM_EVERY`, 15 s), tranne le sottocartelle aperte nella finestra che ha la coda (`DS.keep`:
-  nel confronto, di tutti e due i lati). Va a blocchi di bucket: il thread UI aspetta il lock al
-  più un blocco.
+  una probabilità di circa 3·10⁻¹⁰ su 100.000 cartelle.
+- Oltre `kDsCacheMax` (50.000) voci il thread, quando non ha altro da fare, toglie le scadute
+  (`dsTrim`, al massimo ogni `DS_TRIM_EVERY`, 15 s), tranne le sottocartelle della cartella del
+  riquadro attivo della finestra che ha la coda (`DS.keep`: nel confronto anche quelle dell'altro
+  lato). Va a blocchi di bucket: il thread UI aspetta il lock al più un blocco.
 - Le unità di rete e ottiche (`slowPath`) si contano solo a richiesta (tooltip).
 
 **Misurato:** tutto C:\ (18 cartelle) in 14,4 s sul thread, con i frame a 0,12 ms (peggiore

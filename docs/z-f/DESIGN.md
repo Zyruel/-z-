@@ -266,11 +266,14 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     e due i riquadri, prima per l'attivo: l'ordine e i gruppi sono della coppia, e se i valori
     dell'altro lato arrivassero solo all'attivazione le righe cambierebbero posto proprio a quel
     clic.
-  - *Stati che arrivano durante un gesto:* con l'ordine, i gruppi o un filtro per Stato le righe
-    cambiano posto man mano che il lavoro decide. Con un gesto in corso (un tasto premuto su una
-    riga, un rettangolo, una barra o un bordo trascinati), un file trascinato sopra la finestra, o
-    per il tempo di un doppio clic dopo un clic, no: lo stato compare sul posto, e le righe si
-    riordinano dopo. Una cartella riletta perché è cambiata le sposta comunque.
+  - *Stati e totali che arrivano:* con l'ordine, i gruppi o un filtro per Stato le righe cambiano
+    posto man mano che il lavoro decide; coi gruppi o un filtro per Dimensione, man mano che arrivano
+    i totali delle cartelle.
+  - *Durante un gesto* stati e totali non spostano le righe: con un tasto premuto su una riga, un
+    rettangolo, una barra o un bordo trascinati, il tasto destro tenuto, un file trascinato sopra la
+    finestra, o per il tempo di un doppio clic dopo un clic (col sinistro o col destro). Lo stato e
+    il totale compaiono sul posto, e le righe si riordinano dopo. Una cartella riletta perché è
+    cambiata le sposta anche allora.
   - *Il riordino a ogni filtro:* un filtro o un gruppo nuovo rifà l'ordine di tutte le righe (circa
     10 ms a 100.000 voci per Data, Dimensione e Tipo): si tiene così.
   - *Filtri e gruppi per riga:* un filtro (testo, colonna, Stato) passa o no per la riga intera, e

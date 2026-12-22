@@ -14,7 +14,16 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Nessuna voce aperta (le undici del 21/12/2026 e quella della copia delle liste del confronto le ha decise Zyruel; chi, quando e il motivo in `locale/scelte-design.md`).
+Le undici del 21/12/2026 e quella della copia delle liste del confronto le ha decise Zyruel (chi, quando e il motivo in
+`locale/scelte-design.md`).
+
+- [ ] **Ordine per Destinazione: le destinazioni che arrivano muovono le righe anche sotto un gesto** (revisione del 171,
+  dicembre 2026; dal codice, non provato; `links.cpp`, `linksApplyHere` e `linksDrivesFill` → `resort`). Scenario: lista
+  ordinata per Destinazione con dei `.lnk` non ancora letti, tasto premuto su una riga o rettangolo: a ogni lotto di
+  destinazioni le voci cambiano posto sotto il mouse. Nel confronto `resort` rifà la vista della coppia, quindi con
+  anche gruppi o filtro per Stato applica insieme gli stati tenuti fermi dal 171. Non è nato col 171. Da decidere:
+  (a) aspettare `rowsHeld()` solo nella finestra del confronto, come per stati e totali (proposta di Claude: è la
+  finestra per cui la regola del DESIGN c'è già); (b) aspettare in tutte le liste; (c) lasciare com'è.
 
 ## Da correggere
 
