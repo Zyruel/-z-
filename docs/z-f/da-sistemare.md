@@ -51,12 +51,11 @@ Dalla catena 171-176:
   un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che [z]f usa dal 177: [z]t la usa sul suo ramo,
   quando collega la casella.
 
-- [ ] **Motore: un Ctrl+X fallito può rimettere il testo in un altro filtro** (controllo del 177;
-  `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, uguali
-  tra schede, riquadri, lista e anteprima e tra una cartella e la successiva. In [z]f: Ctrl+A, Ctrl+X con gli appunti
-  occupati, prima dell'esito Ctrl+Tab e clic sul campo vuoto dell'altra scheda (o Invio su una cartella, con la casella
-  che resta): il testo tagliato compare lì. L'incolla tardivo è già scartato (`fltPaste`): al taglio serve lo stesso, un
-  segno che `tableFilterBlur` e il cambio del filtro da fuori (`tableFilterSync`, `onListing`) tolgono.
+- [ ] **[z]f: un incolla o un Ctrl+X fallito arrivati col menu aperto cambiano il filtro sotto il menu** (revisione
+  del 178, non provato in [z]f; `onClipText` e `onClipSet` in `app/z-f/input.cpp`). Ctrl+V nella casella con gli appunti
+  lenti, poi il tasto Menu: il testo arriva e la lista si rifà con il menu aperto. Da controllare se le voci (Cestino,
+  Sposta…) agiscono sulla selezione di quel momento. In [z]t era così: ora l'incolla si scarta, e il taglio non riuscito
+  torna chiudendo il menu (`db0c0f2` su `dev-zt`).
 
 - [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
   ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).
