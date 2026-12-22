@@ -338,7 +338,6 @@ static void panesLayout() {
         PaneOn on(k);
         paneLayout();
     }
-    cmpLayoutMoved(); // il lato «a sinistra» del confronto: se è cambiato, la vista allineata si rifà
 }
 
 // Durante WM_DPICHANGED la scala nuova non è ancora in A.scale (uiWndProc rifà la scala dopo il SetWindowPos che

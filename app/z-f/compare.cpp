@@ -23,7 +23,9 @@
 // Il confronto è acceso per il riquadro di App? Non per l'anteprima di una cartella (PaneScope: App è la
 // sua lista, e il riquadro che la ospita non è collegato a lei)
 static bool cmpHere() { return A.pair.on && A.pair.compare && !g_inPane && pairSideOf(pairHereId()) >= 0; }
-static bool cmpHereSecond() { return cmpHere() && pairSideOf(pairHereId()) != A.pair.cmpFirst; }
+// Il riquadro di destra (lato 1): nella finestra del confronto i due riquadri stanno sempre uno accanto all'altro, il
+// lato 0 a sinistra, e non si scambiano (schede, divisioni e trascinamento del riquadro sono rifiutati: cmpWinRefuses)
+static bool cmpHereSecond() { return cmpHere() && pairSideOf(pairHereId()) == 1; }
 
 // --- il calcolo, sul thread ----------------------------------------------------------------------------
 
@@ -319,9 +321,8 @@ struct CmpRows {
     const CmpRow* r;
     uint32_t n;
     FileRows fr[2];         // le voci dei due lati (0 primo riquadro, 1 secondo), con il ColCtx delle colonne filtrate e raggruppate
-    int first;              // il lato che sta a sinistra (o in alto): «Solo a sinistra» e «Solo a destra» sono posti dello schermo, non lati della coppia. Quello di quando la vista è stata fatta (A.pair.cmpFirst), lo stesso delle etichette
     CmpRows(const std::vector<CmpRow>& rows, const Listing* l0, const Listing* l1, uint32_t cols)
-        : r(rows.data()), n((uint32_t)rows.size()), fr{ FileRows(l0, cols), FileRows(l1, cols) }, first(A.pair.cmpFirst) {}
+        : r(rows.data()), n((uint32_t)rows.size()), fr{ FileRows(l0, cols), FileRows(l1, cols) } {}
     uint32_t ent(uint32_t row, int side) const { return side ? r[row].b : r[row].a; }
     uint32_t count() const { return n; }
     // Il nome di qualunque dei due lati
@@ -345,8 +346,7 @@ struct CmpRows {
     TableBucket bucket(int col, uint32_t row) const {
         if (col == COL_STATE) {
             if (r[row].stato != CMP_ONLY) return { cmpGroupOf(r[row].stato), nullptr };
-            const int side = r[row].a != CMP_NOENT ? 0 : 1;
-            return { side == first ? (uint8_t)CMP_ONLY : CMP_GROUP_ONLY_2, nullptr };
+            return { r[row].a != CMP_NOENT ? (uint8_t)CMP_ONLY : CMP_GROUP_ONLY_2, nullptr }; // il lato 0 è quello di sinistra
         }
         const uint32_t a = r[row].a, b = r[row].b;
         if (col == COL_SIZE && a != CMP_NOENT && b != CMP_NOENT) {
@@ -615,9 +615,6 @@ static bool cmpViewBuild() {
     if (!cmpHere()) return false;
     const int me = pairSideOf(pairHereId()), other = 1 - me;
     const int ko = paneIndex(A.pair.pane[other]);
-    // Prima della verifica delle righe: anche il ripiego senza righe (columns.cpp, COL_STATE) e le etichette usano la
-    // disposizione di adesso, e cmpLayoutMoved non la ripropone di continuo
-    A.pair.cmpFirst = cmpFirstSide(&A.pair.cmpVert);
     if (!cmpRowsValidHere()) return false;
     // Da qui App è il riquadro dove si agisce (o che ha ricevuto le righe): ordine, filtri e gruppi sono i suoi, e l'altro li prende
     double t0 = nowMs();
@@ -705,9 +702,9 @@ static bool cmpScrollFollow() {
     A.scrollY = s->scrollY;
     A.scrollTarget = s->scrollTarget;
     clampScroll();
-    // L'altezza della lista può non essere la stessa nei due riquadri (uno sopra l'altro, o con l'anteprima in
-    // basso in uno solo): chi segue si ferma al suo scorrimento massimo e in fondo le righe possono non essere di
-    // fronte, ma nessuna riga di chi comanda diventa irraggiungibile
+    // L'altezza della lista può non essere la stessa nei due riquadri (l'anteprima in basso in uno solo): chi segue si
+    // ferma al suo scorrimento massimo e in fondo le righe possono non essere di fronte, ma nessuna riga di chi comanda
+    // diventa irraggiungibile
     return true;
 }
 
@@ -1048,6 +1045,10 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
             }
             i += n;
         }
+#ifdef ZF_DEV
+        // Prove (confronto-messaggi-prova.py lotto-gesto): ZF_CONTENUTO_LENTO=<ms> allunga ogni gruppo di file o cartella
+        if (wchar_t ms[16]; GetEnvironmentVariableW(L"ZF_CONTENUTO_LENTO", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+#endif
         if ((out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS) && !flush()) return;
     }
     flush();
@@ -1168,10 +1169,19 @@ static void onCmpDeep(CmpDeepRes* raw, bool viewNow) {
     A.pair.cmpDeepFiles = r->files;
     A.pair.cmpDeepDirs = r->dirs;
     // Un lotto rifà la vista solo se ordine, gruppi o un filtro della coppia dipendono dallo Stato: altrimenti
-    // le righe stanno dove stavano (un rifacimento ogni 100 ms sotto un rettangolo di selezione o un trascinamento non
-    // cambia niente di ciò che l'utente ha in mano), e basta ridisegnare la colonna e la tinta. viewNow falso: lo fa chi chiama
-    if (!r->upd.empty() && viewNow && cmpViewUsesState()) cmpViewApply();
+    // le righe stanno dove stavano e basta ridisegnare la colonna e la tinta. viewNow falso: lo fa chi chiama
+    if (!r->upd.empty() && viewNow) cmpViewWhenIdle();
     A.dirty = true;
+}
+
+// La vista rifatta per i lotti di esiti, ma non sotto un gesto: le righe si muoverebbero sotto il mouse (rettangolo, file
+// premuto o trascinato, barra di scorrimento, secondo clic di un doppio clic…). Lo stato è già nelle righe e la colonna di
+// mezzo lo mostra; il timer 26 aspetta che rowsHeld sia falso, comunque finisca il gesto (rilascio, Esc, cattura persa)
+static void cmpViewWhenIdle() {
+    const bool due = A.pair.on && A.pair.compare && cmpViewUsesState();
+    if (due && rowsHeld()) { SetTimer(A.hwnd, 26, ui::DRAG_TICK, nullptr); return; }
+    KillTimer(A.hwnd, 26);
+    if (due) cmpViewApply();
 }
 
 // lParam nullptr: il confronto si è spento (cmpOff), si sistemano i riquadri
@@ -1273,42 +1283,6 @@ static void cmpContentCommand() {
 
 // --- Copia → e Copia ← (DESIGN §10, "Azioni") ---------------------------------------------------------------
 
-// Il lato (0 o 1) del riquadro che sta a sinistra, o in alto se i due stanno uno sull'altro: il verso delle frecce
-// (vertical, se c'è: i due riquadri stanno uno sull'altro)
-static int cmpFirstSide(bool* vertical) {
-    if (vertical) *vertical = false;
-    int ka = paneIndex(A.pair.pane[0]), kb = paneIndex(A.pair.pane[1]);
-    if (ka < 0 || kb < 0) return 0;
-    const PaneState& a = paneSt(ka);
-    const PaneState& b = paneSt(kb);
-    if (std::fabs(a.paneX - b.paneX) > 1.f) return a.paneX < b.paneX ? 0 : 1;
-    if (vertical) *vertical = true;
-    return a.paneY <= b.paneY ? 0 : 1;
-}
-
-// I riquadri hanno cambiato posto (panesLayout, a ogni disposizione): le chiavi «Solo a sinistra» e «Solo a destra» delle
-// righe e le etichette sono di come stavano quando la vista è stata fatta (A.pair.cmpFirst, cmpVert). Se non coincidono
-// più si chiede la vista nuova con un messaggio (non qui: panesLayout è in mezzo al frame). I due valori li aggiorna
-// solo cmpViewBuild (anche quando le righe non valgono): finché non ha girato, un altro layout manda un altro messaggio,
-// e il secondo non trova più niente da fare (cmpLayoutApply)
-static bool cmpLayoutStale() {
-    if (!A.pair.on || !A.pair.compare) return false;
-    bool vertical = false;
-    const int first = cmpFirstSide(&vertical);
-    return first != A.pair.cmpFirst || vertical != A.pair.cmpVert;
-}
-static void cmpLayoutMoved() {
-    if (!g_inPane && cmpLayoutStale()) PostMessageW(A.hwnd, WM_APP_COMPARE, 1, 0);
-}
-// Il messaggio di cmpLayoutMoved (WM_APP_COMPARE, wParam 1): la vista si rifà dal riquadro che comanda
-static void cmpLayoutApply() {
-    if (!g_inPane && !g_paneOther && cmpLayoutStale()) cmpViewApply();
-}
-
-// Il riquadro di App è il primo dei due (sinistra o alto): la sua copia va "a destra" (la voce del menu della lista).
-// vertical: i due stanno uno sull'altro, e la voce mostra ↓ e ↑ (la freccia del tasto resta → e ←: DESIGN §10)
-static bool cmpCopyRight(bool* vertical) { return pairSideOf(pairHereId()) == cmpFirstSide(vertical); }
-
 // M_CMP_TO_RIGHT (right) e M_CMP_TO_LEFT, Ctrl+Alt+→ e ←: le voci selezionate del riquadro di partenza vanno nella
 // cartella dell'altro, a prescindere da quale dei due è attivo. Quelle "uguali" non si toccano; una "solo qui" va
 // nella riga vuota di fronte; una "diversa" sostituisce quella di fronte (runSync: la nuova prima accanto, poi
@@ -1321,12 +1295,10 @@ static void cmpCopyCommand(bool right) {
         return;
     }
     if (g_syncRunning) { notice(L"Una copia del confronto è ancora in corso", true); return; } // anche il tasto tenuto premuto
-    bool vertical = false;
-    int first = cmpFirstSide(&vertical);
-    int from = right ? first : 1 - first, to = 1 - from;
+    int from = right ? 0 : 1, to = 1 - from; // il lato 0 è il riquadro di sinistra
     int kf = paneIndex(A.pair.pane[from]), kt = paneIndex(A.pair.pane[to]);
     if (kf < 0 || kt < 0) return;
-    const wchar_t* fromName = from == first ? (vertical ? L"di sopra" : L"di sinistra") : (vertical ? L"di sotto" : L"di destra");
+    const wchar_t* fromName = from == 0 ? L"di sinistra" : L"di destra";
     const Listing* src = paneSt(kf).cur;
     const Listing* dst = paneSt(kt).cur;
     // cmpRowsValid vuole i due riquadri nell'ordine dei lati (pane[0], pane[1]), non di partenza e arrivo
@@ -1537,7 +1509,7 @@ template <class Fn> static void cmpColEachRow(Fn&& fn) {
     oy -= floorf((1 - A.listFade) * px(ui::LIST_ENTER_DY));
     int s0, s1;
     tableSlotsInSpan(A, lines(), oy, oy + viewLen(), s0, s1);
-    const bool leftHere = cmpCopyRight(nullptr);
+    const bool leftHere = !cmpHereSecond();
     for (int s = s0; s < s1; s++)
         fn(cmpColCellOf(tableSlotItem(A, lines(), s), leftHere), A.listTop + tableSlotAlong(A, lines(), s) - oy);
 }

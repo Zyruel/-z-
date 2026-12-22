@@ -69,8 +69,8 @@ enum { COL_NAME = 0, COL_DATE = 1, COL_SIZE = 2, COL_LINK = 3, COL_TYPE = 4, COL
 enum : uint8_t { CMP_NONE = 0, CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER };
 constexpr uint8_t CMP_GROUP_OVER = 4; // la chiave del gruppo «Non verificate» (kCmpLabels, columns.cpp); 0..3 sono gli stati (la 5 è sotto)
 // Le righe unite del confronto (compare.cpp) distinguono il lato di «solo qui»: la chiave 2 (CMP_ONLY) è «Solo a
-// sinistra» (o sopra), questa è «Solo a destra» (o sotto). Una lista sola, senza l'altra di fronte, dà 2; il
-// riquadro di destra (o sotto) dà 5 (FileRows::bucket, cmpHereSecond)
+// sinistra», questa è «Solo a destra». Una lista sola, senza l'altra di fronte, dà 2; il riquadro di destra dà 5
+// (FileRows::bucket, cmpHereSecond)
 constexpr uint8_t CMP_GROUP_ONLY_2 = 5;
 // Il gruppo di uno stato nei filtri e nei gruppi: la chiave del valore (etichette: kCmpLabels, columns.cpp).
 // "Con differenze" sta con "Diversi" (il filtro che toglie le uguali le tiene), "in calcolo" con "non ancora

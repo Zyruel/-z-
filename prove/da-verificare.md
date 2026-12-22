@@ -11,6 +11,14 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Confronto: righe ferme durante un gesto (prompt 171, z-f-dev, dicembre 2026)
+
+Provato a messaggi: rettangolo, voce premuta, clic ripetuti (`confronto-messaggi-prova.py lotto-gesto`). Restano:
+- un file trascinato sopra la finestra del confronto (da un'altra finestra, col mouse vero) con l'ordine per Stato e il
+  contenuto in calcolo: le righe non si muovono; lasciato o portato fuori, si riordinano;
+- ordine per Stato e filtro per Dimensione, tasto premuto su una riga mentre arrivano i totali delle cartelle: le righe
+  restano ferme fino al rilascio.
+
 ## Scambio dell'exe, riquadri del confronto e «Vai a»: le correzioni del 165 (z-f-dev, dicembre 2026)
 
 Provato col codice vero fuori dalla finestra (`uscita-scambio-prova.cpp`, `confronto-stato-prova.cpp` con `cmpCarryMatch`,
@@ -117,7 +125,7 @@ revisione del 19/12 con i **tasti veri** (`prove\confronto-azioni-prova.py copia
 PC fermo da 20 s): la prima volta Ctrl+Alt+→ e ← non facevano niente (con Ctrl e Alt Windows manda
 `WM_KEYDOWN`, non `WM_SYSKEYDOWN`; corretto in `input.cpp`) e ora funzionano, in tutti e due i versi, con Annulla e
 Ripeti; a riquadri uno sopra l'altro → va da sopra a sotto, la voce del menu dice ↓ e il tasto resta Ctrl+Alt+→
-(foto); l'avviso intero si legge con i riquadri larghi (2536 px); sulla condivisione `\\localhost\c$` (senza
+(foto; ramo poi tolto, prompt 171: i riquadri del confronto stanno sempre affiancati); l'avviso intero si legge con i riquadri larghi (2536 px); sulla condivisione `\\localhost\c$` (senza
 Cestino) una «diversa» la cui origine è aperta senza condivisione, o con Annulla nella finestra «File in uso»,
 lascia la vecchia dov'è e nessun file `.z-nuovo`; liberata l'origine la sostituzione riesce e l'avviso dice «senza
 Cestino: non si annulla». Resta solo: AltGr + freccia su una tastiera con AltGr (italiana) non deve copiare

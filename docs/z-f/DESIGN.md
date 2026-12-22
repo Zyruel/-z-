@@ -266,6 +266,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     e due i riquadri, prima per l'attivo: l'ordine e i gruppi sono della coppia, e se i valori
     dell'altro lato arrivassero solo all'attivazione le righe cambierebbero posto proprio a quel
     clic.
+  - *Stati che arrivano durante un gesto:* con l'ordine, i gruppi o un filtro per Stato le righe
+    cambiano posto man mano che il lavoro decide. Con un gesto in corso (un tasto premuto su una
+    riga, un rettangolo, una barra o un bordo trascinati), un file trascinato sopra la finestra, o
+    per il tempo di un doppio clic dopo un clic, no: lo stato compare sul posto, e le righe si
+    riordinano dopo. Una cartella riletta perché è cambiata le sposta comunque.
   - *Il riordino a ogni filtro:* un filtro o un gruppo nuovo rifà l'ordine di tutte le righe (circa
     10 ms a 100.000 voci per Data, Dimensione e Tipo): si tiene così.
   - *Filtri e gruppi per riga:* un filtro (testo, colonna, Stato) passa o no per la riga intera, e
@@ -282,13 +287,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     e lo zoom non fanno niente, con l'avviso «Nella finestra del confronto la vista è Dettagli». Il
     selettore della vista nella barra in fondo (Dettagli ˅) non c'è: non ha niente da scegliere.
 - **Copia → e Copia ←:** nella finestra del confronto, Ctrl+Alt+→ copia le voci selezionate del
-  riquadro di sinistra (di sopra, se i due stanno uno sull'altro) nella cartella dell'altro;
+  riquadro di sinistra nella cartella dell'altro;
   Ctrl+Alt+← fa il contrario. Valgono per la selezione del riquadro di partenza, qualunque dei due
   sia attivo; nel menu della lista c'è la voce «Copia → nell'altro riquadro» (o «←») del riquadro
   dove si è cliccato, in una sezione sua tra «Copia percorso» e «Rinomina», con un separatore prima
   e uno dopo, perché risalti come azione dedicata (*Deciso*, Zyruel, 21/12/2026: «risalti come
-  opzione dedicata e non in mezzo alle solite»); con i riquadri uno sull'altro ↓ e ↑, e il tasto
-  resta Ctrl+Alt+→ e ←; dentro uno zip la voce è spenta.
+  opzione dedicata e non in mezzo alle solite»); dentro uno zip la voce è spenta.
   - Fuori dalla finestra del confronto, o con una cartella di Questo PC o dentro uno zip, un avviso
     dice perché non valgono. Un tasto tenuto premuto non ripete la copia.
   - *Cosa fa per ogni voce:* «uguale» non si tocca (l'avviso le conta); «solo qui» si copia nella
@@ -459,8 +463,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - **filtro per colonna** su Tipo, Data modifica, Data creazione, Dimensione, Attributi e Stato;
     non Nome, che ha il filtro della barra di stato, né Destinazione. Tooltip "Filtra per tipo"
     (data di modifica, data di creazione, dimensione, attributi, stato). Il filtro per Stato con
-    «Diversi», «Solo a sinistra» o «Solo a destra» è il filtro "solo differenze" (con i due riquadri
-    uno sull'altro: «Solo sopra» e «Solo sotto»); l'ordine per Stato mette prima le differenze;
+    «Diversi», «Solo a sinistra» o «Solo a destra» è il filtro "solo differenze"; l'ordine per Stato
+    mette prima le differenze;
   - **menu del filtro**, i valori nell'ordine del menu:
     - **Tipo**: "Cartelle", "Senza estensione", poi le estensioni in maiuscolo come nella colonna,
       dalla A; in Questo PC i tipi di unità;
@@ -488,9 +492,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     «Uguali», «In calcolo»: l'ordine dell'ordinamento per Stato, anche nel menu del filtro; le
     cartelle «con differenze» stanno con «Diversi»). «Solo a sinistra» e «Solo a destra» sono due
     valori, ognuno col suo conteggio: filtri e gruppi sono della coppia, e «Solo qui» non diceva da
-    che parte (*Deciso*, Zyruel, 21/12/2026). *Proposta*: il posto è quello sullo schermo (sinistra o
-    alto), non il lato della coppia, e con i due riquadri uno sull'altro i titoli sono «Solo sopra» e
-    «Solo sotto».
+    che parte (*Deciso*, Zyruel, 21/12/2026).
     - in Questo PC solo Tipo (i tipi di unità);
     - Attributi non c'è: una voce ha più attributi, e in un gruppo deve starci una volta sola;
     - il raggruppamento è della cartella, come la vista: si ricorda per cartella (`viste.txt`), le
@@ -1633,9 +1635,9 @@ la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
   - una riga «in calcolo» ferma l'intera copia (l'avviso dice di riprovare tra un momento: il
     contenuto lo sta ancora leggendo un thread); una «non verificata» salta solo se stessa e
     l'avviso la conta tra le «saltate»;
-  - il verso delle frecce segue la posizione dei riquadri (sinistra → destra, sopra → sotto) e non
-    quale è attivo: la selezione di partenza è quella del riquadro da cui si parte; se lì non c'è
-    nulla di selezionato l'avviso lo dice.
+  - il verso delle frecce è quello sullo schermo (→ va da sinistra a destra) e non dipende da
+    quale riquadro è attivo: la selezione di partenza è quella del riquadro da cui si parte; se lì
+    non c'è nulla di selezionato l'avviso lo dice.
 - **Costo.** L'unione per nome gira su un thread con la generazione e si rifà a ogni rilettura di
   una delle due cartelle. Una lista ordinata per un'altra colonna prima va ordinata per nome (circa
   50 ms per 100.000 voci), sempre sul thread. Ordinare le righe unite per un'altra colonna del

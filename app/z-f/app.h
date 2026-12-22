@@ -26,7 +26,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_SPLIT_RIGHT, M_SPLIT_DOWN, // menu delle schede: divide il riquadro attivo a destra, in basso (panes.cpp)
               M_CMP_WITH,    // menu delle schede e Alt+C: "Confronta con…", "Vai a" per scegliere la cartella di destra (la scheda del menu, o la cartella del riquadro attivo con Alt+C); goto.cpp
               M_CMP_WITH_SEL, // menu della lista, con una sola cartella selezionata: "Confronta con…" su quella cartella (Alt+C parte invece dalla cartella del riquadro)
-              M_CMP_TO_RIGHT, M_CMP_TO_LEFT, // menu della lista e Ctrl+Alt+→ / ←, col confronto: le voci selezionate del riquadro di sinistra (o sopra) a quello di destra, e viceversa (compare.cpp)
+              M_CMP_TO_RIGHT, M_CMP_TO_LEFT, // menu della lista e Ctrl+Alt+→ / ←, col confronto: le voci selezionate del riquadro di sinistra a quello di destra, e viceversa (compare.cpp)
               M_CMP_NEW,     // menu della lista, con due cartelle selezionate: "Confronta", apre la finestra del confronto (compare.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
@@ -361,11 +361,6 @@ struct PairState {
     uint32_t cmpLen[2] = {};
     uint64_t cmpId[2] = {};
     uint32_t cmpDirs = 0;
-    // Come stavano i riquadri quando la vista allineata è stata fatta (cmpViewBuild): il lato che sta a sinistra (o in
-    // alto) e se stanno uno sull'altro. Le chiavi «Solo a sinistra» e «Solo a destra» delle righe e le etichette sono di
-    // quel momento; se la disposizione cambia (panesLayout → cmpLayoutMoved) la vista si rifà
-    int cmpFirst = 0;
-    bool cmpVert = false;
     // Il lato (0 o 1) che comanda lo scorrimento comune (ordine, gruppi e filtri sono della coppia): il riquadro
     // attivo se è uno dei due, altrimenti l'ultimo che lo è stato
     int lead = 0;
@@ -724,7 +719,7 @@ static bool cmpColMenu(int x, int y);     // compare.cpp: tasto destro sull'inte
 static bool cmpColTip(int x, int y, int& kind, int& index); // compare.cpp: il tooltip della colonna di mezzo (true: il punto è suo)
 static std::wstring cmpColTipTitle(int index, std::wstring* note); // compare.cpp: il titolo (e la riga sotto) del tooltip di un glifo
 static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
-static bool cmpHereSecond();              // compare.cpp: cmpHere, e il riquadro di App sta a destra (o sotto) di com'erano i due quando la vista è stata fatta
+static bool cmpHereSecond();              // compare.cpp: cmpHere, e il riquadro di App è quello di destra (lato 1)
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
 static bool cmpViewBuild();               // compare.cpp: da applyFilter, con il confronto: ordine, filtro e gruppi delle righe unite e la vista dei due riquadri (false: le righe non valgono, vista normale)
@@ -738,10 +733,9 @@ static void cmpFrameCheck();              // compare.cpp (solo build di prova): 
 #endif
 static void cmpWithCommand(int id, int tab); // compare.cpp: M_CMP_WITH (tab: la scheda del menu, o quella attiva, A.tab, con Alt+C) e M_CMP_WITH_SEL: apre "Vai a" per scegliere la cartella da confrontare
 static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
-static int cmpFirstSide(bool* vertical = nullptr); // compare.cpp: il lato (0 o 1) dei due collegati che sta a sinistra, o in alto se stanno uno sull'altro
-static bool cmpCopyRight(bool* vertical); // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista); vertical: stanno uno sull'altro
 static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
-static void cmpLayoutMoved();             // compare.cpp: panesLayout: se i riquadri hanno cambiato posto, la vista allineata si rifà (messaggio)
+static bool rowsHeld();                   // input.cpp: le righe non si devono muovere (gesto in corso, file trascinato sopra la finestra, o il tempo di un doppio clic dall'ultima pressione sinistra)
+static void cmpViewWhenIdle();            // compare.cpp: la vista allineata si rifà per gli esiti arrivati, appena rowsHeld è falso (timer 26)
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static void onCmpDeep(struct CmpDeepRes* r, bool viewNow = true); // compare.cpp: gli esiti del lavoro lungo (contenuto, cartelle), a lotti (WM_APP_CMPDEEP)

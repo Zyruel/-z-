@@ -159,9 +159,8 @@ static const wchar_t* const kSizeLabels[] = { L"Cartelle", L"Vuoti", L"Fino a 16
                                               L"Fino a 1 GB", L"Fino a 4 GB", L"Oltre 4 GB" };
 static const wchar_t* const kAttrLabels[] = { L"Sola lettura (R)", L"Nascosto (H)", L"Sistema (S)", L"Archivio (A)",
                                               L"Compresso (C)", L"Crittografato (E)", L"Nessun attributo" };
-// per chiave di gruppo (cmpGroupOf, CMP_GROUP_ONLY_2); i due «Solo a…» con le due liste stanno uno sopra l'altro si dicono «Solo sopra» e «Solo sotto» (colValueLabel)
+// per chiave di gruppo (cmpGroupOf, CMP_GROUP_ONLY_2)
 static const wchar_t* const kCmpLabels[] = { L"In calcolo", L"Diversi", L"Solo a sinistra", L"Uguali", L"Non verificate", L"Solo a destra" };
-static const wchar_t* const kCmpLabelsVert[] = { L"Solo sopra", L"Solo sotto" };
 static constexpr int kAttrKeys = (int)(sizeof(kAttrLabels) / sizeof(kAttrLabels[0])); // le lettere e AK_NONE
 static_assert(kAttrKeys == kAttrN + 1, "un'etichetta per lettera, più Nessun attributo");
 static constexpr int kYearTable = 1980; // gli inizi d'anno precalcolati arrivano fin qui; prima si calcolano voce per voce
@@ -281,7 +280,7 @@ static TableBucket colBucket(int col, uint32_t i, const ColCtx& c) {
     }
     case COL_STATE: {
         // Il ripiego senza righe valide (cmpViewBuild: righe in calcolo, liste cambiate) guarda le voci del riquadro, che
-        // non sanno il lato: «solo qui» di quello che sta a destra (o sotto) è la chiave 5, come nelle righe unite
+        // non sanno il lato: «solo qui» di quello di destra è la chiave 5, come nelle righe unite
         // (CmpRows::bucket), o un filtro su «Solo a destra» lo svuoterebbe per qualche fotogramma
         const uint8_t g = cmpGroupOf(cmpOf(l, i));
         if (g == CMP_ONLY && l == A.cur && cmpHereSecond()) return { CMP_GROUP_ONLY_2, nullptr };
@@ -310,10 +309,7 @@ static std::wstring colValueLabel(int col, const TableValue& v) {
         for (int i = 0; i < kAttrKeys; i++) if (v.key == 1u << i) return kAttrLabels[i];
         return L"";
     case COL_STATE: {
-        if (v.key >= sizeof(kCmpLabels) / sizeof(kCmpLabels[0])) return L"";
-        // Come stavano i riquadri quando la vista è stata fatta (A.pair.cmpVert), non adesso: le etichette e le chiavi sono dello stesso momento
-        const bool vertical = (v.key == CMP_ONLY || v.key == CMP_GROUP_ONLY_2) && cmpHere() && A.pair.cmpVert;
-        return vertical ? kCmpLabelsVert[v.key == CMP_GROUP_ONLY_2] : kCmpLabels[v.key];
+        return v.key < sizeof(kCmpLabels) / sizeof(kCmpLabels[0]) ? kCmpLabels[v.key] : L"";
     }
     }
     return L"";

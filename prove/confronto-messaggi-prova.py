@@ -20,6 +20,10 @@
 #   chiude-rinomina       una delle due cartelle di partenza rinominata da fuori: la finestra del confronto si chiude (con un avviso a
 #                         comparsa del motore, che nessuna foto della finestra vede: la verifica è che la finestra non c'è più)
 #   zip-rifiutato         «Vai a» del confronto con una cartella chiamata x.zip: non si apre nessuna finestra, e un avviso lo dice (foto)
+#   lotto-gesto [premuto] [fine]  ordine per Stato col contenuto in calcolo (rallentato, ZF_CONTENUTO_LENTO) e un tasto
+#                         tenuto (rettangolo, o premuto su un nome): le righe non si muovono finché è premuto, al rilascio sì;
+#                         «fine»: il lavoro finisce col tasto premuto
+#   cache-altro-lato      la cache delle dimensioni piena (ZF_CACHE_PIENA): i totali delle cartelle restano nei due lati (foto)
 #   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
 import ctypes, os, runpy, shutil, subprocess, sys, time
@@ -28,6 +32,7 @@ sys.stderr.reconfigure(encoding="utf-8")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 Z = runpy.run_path(os.path.join(ROOT, "prove", "finestre-prova.py"), run_name="finestre")
 A = runpy.run_path(os.path.join(ROOT, "prove", "confronto-azioni-prova.py"), run_name="azioni")
+R = runpy.run_path(os.path.join(ROOT, "prove", "riferimento.py"), run_name="riferimento")
 Prova, Ferma, esito = Z["Prova"], Z["Ferma"], Z["esito"]
 TEMP, DATI = Z["TEMP"], Z["DATI"]
 PNG = os.environ.get("ZF_PNG", os.path.join(TEMP, "messaggi"))
@@ -451,7 +456,142 @@ def prova_zip_rifiutato(p, args):
     return esito("una cartella .zip non apre la finestra del confronto", not nuove, str(nuove))
 
 
-PROVE = {"chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+def cartelle_in(base):
+    """base\\a e base\\b vuote (rifatte)"""
+    if os.path.isdir(base):
+        assert os.path.basename(base).startswith("confronto-")
+        shutil.rmtree(base)
+    a, b = os.path.join(base, "a"), os.path.join(base, "b")
+    os.makedirs(a)
+    os.makedirs(b)
+    return a, b
+
+
+def ritaglio(p, nome, x, y, w, h):
+    """Una foto del solo rettangolo (coordinate dell'area interna), da confrontare con uguali()"""
+    f = PNG + "-" + nome + ".png"
+    fp(p.pid, "foto", f, "--attesa", 100, "--ritaglio", x, y, w, h)
+    return f
+
+
+def stesse_scritte(f1, f2):
+    """Le due foto hanno il testo negli stessi punti: si guarda solo ciò che è chiaro, così la tinta di una riga il cui stato
+    è appena arrivato (cambia lo sfondo, non la riga) non conta. Qualche pixel di bordo può cambiare con lo sfondo; una riga
+    diversa nello stesso posto (anche solo l'ultima cifra del nome, su venti righe) ne cambia centinaia"""
+    def chiari(f):
+        w, _, righe, _ = R["png_leggi"](f)
+        return [r[i] + r[i + 1] + r[i + 2] > 330 for r in righe for i in range(0, 3 * w, 3)]
+    return sum(a != b for a, b in zip(chiari(f1), chiari(f2))) <= 40
+
+
+def mouse(p, msg, x, y, wp=1):
+    """Un messaggio del mouse alla finestra del confronto (WM_LBUTTONDOWN 0x201, MOVE 0x200, UP 0x202; wp 1: sinistro premuto)"""
+    fp(p.pid, "msg", hex(msg), wp, (y << 16) | x)
+
+
+NOMI_DX = (540, 100, 160, 520)      # la colonna Nome del riquadro destro (area interna 984 × 672 a 96 DPI)
+MEZZO = (462, 100, 60, 520)         # la colonna di mezzo (i glifi dello stato)
+
+
+def prova_lotto_gesto(p, args):
+    """Righe per Stato con il contenuto in calcolo e un gesto in corso: con «rettangolo» (predefinito) si preme su una riga
+    fuori da icona e nome e si trascina, con «premuto» si preme sul nome e si resta fermi («fine»: si tiene finché il
+    lavoro è finito). Finché il tasto è premuto le
+    righe non si muovono (la colonna Nome resta identica), gli stati intanto arrivano (la colonna di mezzo cambia sul posto), al
+    rilascio la vista si rifà (171). 3000 file per lato da 4 KB, uno su tre diverso nell'ultimo byte; il thread del contenuto è
+    rallentato (ZF_CONTENUTO_LENTO, solo z-f-dev), così il lavoro dura e arriva a lotti"""
+    base = os.path.join(TEMP, "confronto-lotto-dati")
+    a, b = cartelle_in(base)
+    t = time.time() - 86400 * 3
+    for i in range(3000):
+        for lato, dt in ((a, 0), (b, 600)):
+            f = os.path.join(lato, "f%04d.bin" % i)
+            A["scrivi"](f, b"x", 4096, t + dt)
+            if dt and i % 3 == 0:
+                with open(f, "r+b") as h:
+                    h.seek(4095)
+                    h.write(b"y")
+                os.utime(f, (t + dt, t + dt))
+    os.environ["ZF_CONTENUTO_LENTO"] = "250"   # la finestra la eredita
+    Z["imposta_dati"]("confronto_contenuto=0")
+    apri(p, base)
+    fp(p.pid, "clic", 478, 85)          # la colonna di mezzo, a sinistra dell'imbuto: ordina per Stato
+    time.sleep(1.0)
+    for _ in range(40):                 # Pag giù: intorno alla riga 800, che il thread decide mentre il tasto è premuto
+        fp(p.pid, "tasto", "0x22")
+    time.sleep(0.6)
+    foto(p, "lotto-0-ordine")
+    fp(p.pid, "clic", 810, 658)         # «Per contenuto» (l'etichetta: la pillola si sposta con la larghezza dei conteggi): parte il thread
+    time.sleep(0.6)
+    if "doppio" in args:
+        return lotto_doppio(p)
+    if "premuto" in args:
+        mouse(p, 0x201, 570, 215)       # sul nome di una voce, senza muoversi
+    else:
+        mouse(p, 0x201, 800, 215)       # fuori da icona e nome: parte il rettangolo
+        mouse(p, 0x200, 800, 300)
+    time.sleep(0.3)
+    n1, m1 = ritaglio(p, "lotto-1-nomi", *NOMI_DX), ritaglio(p, "lotto-1-mezzo", *MEZZO)
+    foto(p, "lotto-1")
+    time.sleep(8.0 if "fine" in args else 2.0)  # «fine»: il lavoro finisce col tasto premuto, e la vista la rifà solo il timer
+    n2, m2 = ritaglio(p, "lotto-2-nomi", *NOMI_DX), ritaglio(p, "lotto-2-mezzo", *MEZZO)
+    foto(p, "lotto-2")
+    mouse(p, 0x202, 800 if "premuto" not in args else 570, 300 if "premuto" not in args else 215, 0)
+    time.sleep(1.0)
+    n3 = ritaglio(p, "lotto-3-nomi", *NOMI_DX)
+    foto(p, "lotto-3")
+    ok = esito("col tasto premuto il thread lavorava (la colonna di mezzo o le righe cambiano)", not uguali(m1, m2) or not uguali(n1, n2), m1 + " " + m2)
+    ok &= esito("col tasto premuto le righe non si muovono", stesse_scritte(n1, n2), n1 + " " + n2)
+    ok &= esito("al rilascio la vista si rifà", not stesse_scritte(n2, n3), n2 + " " + n3)
+    return ok
+
+
+def lotto_doppio(p):
+    """«doppio»: clic brevi, ognuno entro il tempo di un doppio clic (500 ms) dal precedente. I lotti arrivano tra un clic e
+    l'altro, e il secondo clic di un doppio clic deve trovare la stessa riga: le righe non si muovono; dopo, la vista si rifà"""
+    def clic():
+        mouse(p, 0x201, 800, 215)       # fuori da icona e nome: niente rinomina al clic lento
+        mouse(p, 0x202, 800, 215, 0)
+    m1 = ritaglio(p, "doppio-1-mezzo", *MEZZO)
+    clic()
+    n1 = ritaglio(p, "doppio-1-nomi", *NOMI_DX)
+    for _ in range(8):
+        clic()
+        time.sleep(0.15)
+    clic()
+    n2 = ritaglio(p, "doppio-2-nomi", *NOMI_DX)
+    m2 = ritaglio(p, "doppio-2-mezzo", *MEZZO)
+    time.sleep(1.0)
+    n3 = ritaglio(p, "doppio-3-nomi", *NOMI_DX)
+    ok = esito("tra un clic e l'altro il thread lavorava", not uguali(m1, m2) or not uguali(n1, n2), m1 + " " + m2)
+    ok &= esito("entro un doppio clic dall'ultima pressione le righe non si muovono", stesse_scritte(n1, n2), n1 + " " + n2)
+    ok &= esito("passato quel tempo la vista si rifà", not stesse_scritte(n2, n3), n2 + " " + n3)
+    return ok
+
+
+def prova_cache_altro_lato(p, args):
+    """La cache delle dimensioni delle cartelle piena (ZF_CACHE_PIENA, solo z-f-dev): i totali delle cartelle restano in tutti
+    e due i lati del confronto (171). La colonna Dimensione, a sinistra (riquadro non attivo) come a destra, ha le scritte"""
+    base = os.path.join(TEMP, "confronto-cache-dati")
+    a, b = cartelle_in(base)
+    for lato in (a, b):
+        for i in range(4):
+            A["scrivi"](os.path.join(lato, "cartella-%d" % i, "f.bin"), b"x", 1000 * (i + 1), time.time() - 86400)
+    os.environ["ZF_CACHE_PIENA"] = "1"   # la finestra la eredita
+    apri(p, base)
+    time.sleep(2.0)
+    print("foto:", foto(p, "cache-altro-lato"))
+    # le celle delle quattro cartelle nella colonna Dimensione dei due lati (84 punti chiari o più: c'è un totale)
+    ok = True
+    for lato, x in (("sinistra", 322), ("destra", 836)):
+        f = ritaglio(p, "cache-" + lato, x, 100, 80, 100)
+        w, _, righe, _ = R["png_leggi"](f)
+        n = sum(r[i] + r[i + 1] + r[i + 2] > 330 for r in righe for i in range(0, 3 * w, 3))
+        ok &= esito("a %s i totali delle cartelle restano" % lato, n >= 80, "%d punti chiari" % n)
+    return ok
+
+
+PROVE = {"lotto-gesto": prova_lotto_gesto, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

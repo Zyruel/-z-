@@ -2383,6 +2383,10 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   (`cmpViewApply`). `onCmpDeep` (i lotti del secondo thread) rifà la vista solo se
   `cmpViewUsesState()`: l'ordinamento, il gruppo o un filtro per colonna della coppia sono sullo
   Stato; altrimenti solo `A.dirty`.
+  - *Non durante un gesto* (`cmpViewWhenIdle`): con `rowsHeld()` (`gestureBusy`, un file trascinato
+    sopra la finestra, `DD.over`/`DD.own`, o meno di un doppio clic dall'ultima pressione sinistra)
+    le righe prendono lo stato ma la vista resta, e il timer 26 ogni `DRAG_TICK` la rifà dopo. Aspetta
+    anche il timer 18 (i totali col filtro o i gruppi per Dimensione).
 - **La colonna:** `COL_STATE` (`columns.cpp`) è la colonna logica di ordine, filtro e gruppi dello
   stato: i lati non la mostrano (`colWanted` la nega ai riquadri, anche con `cmpHere()`), il glifo
   sta nella colonna di mezzo (sotto) e nel menu delle colonne di un lato non c'è la voce. Spegnere
@@ -2463,16 +2467,14 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     che c'è, se c'è da un lato solo; da tutti e due le date (`pick`) la più recente, Dimensione la
     chiave di fascia più alta, Attributi l'unione dei bit (`AK_NONE` non conta), Tipo e Destinazione
     la voce di sinistra. Filtri e gruppi aperti non si salvano: niente da migrare dal vecchio «Solo qui».
-  - **«Solo a sinistra» e «Solo a destra».** «Solo qui» si divide per il posto sullo schermo:
-    `CMP_ONLY` (la chiave 2, «Solo a sinistra», o «Solo sopra») e `CMP_GROUP_ONLY_2` (la chiave 5,
-    «Solo a destra», o «Solo sotto»), secondo il lato che dà `cmpFirstSide`, letto una volta quando la
-    vista si fa (`cmpViewBuild`, in `A.pair.cmpFirst` e `cmpVert`): `CmpRows::first` e le etichette di
-    `colValueLabel`, anche per i titoli dei gruppi, leggono quello, non la disposizione di adesso;
-    `cmpStateOfGroup` rende lo stato per il rango, e a pari rango sinistra viene prima.
-  - **I riquadri che cambiano posto.** `panesLayout` chiama `cmpLayoutMoved`, che manda
-    `WM_APP_COMPARE` con wParam 1: la vista si rifà (`cmpLayoutApply`). Il ripiego senza righe valide
-    (`FileRows::bucket`: una lista sola) dà al «solo qui» del riquadro di destra (o sotto) la chiave 5
-    (`cmpHereSecond`), così un filtro su «Solo a destra» non svuota la lista per qualche fotogramma.
+  - **«Solo a sinistra» e «Solo a destra».** «Solo qui» si divide per il lato: `CMP_ONLY` (la
+    chiave 2, «Solo a sinistra») e `CMP_GROUP_ONLY_2` (la chiave 5, «Solo a destra»);
+    `cmpStateOfGroup` rende lo stato per il rango, e a pari rango sinistra viene prima. Il lato 0 è
+    sempre il riquadro di sinistra: la finestra del confronto non ha schede, divisioni né
+    trascinamento del riquadro (`cmpWinRefuses`), quindi i due non si scambiano.
+  - **Il ripiego senza righe valide** (`FileRows::bucket`: una lista sola) dà al «solo qui» del
+    riquadro di destra la chiave 5 (`cmpHereSecond`), così un filtro su «Solo a destra» non svuota la
+    lista per qualche fotogramma.
   - **Testo e gruppi.** Il testo passa se combacia il nome di uno dei due lati. Non c'è un gruppo
     «manca»: un gruppo è uno per riga, con il titolo su tutti e due i lati.
   - **`cmpRowsSort` e `cmpSidesBuild`** (pure, le chiama anche la prova). `cmpRowsSort` ordina le
@@ -2506,10 +2508,10 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   `fileops.cpp`).
   - *Il comando:* `M_CMP_TO_RIGHT`/`M_CMP_TO_LEFT` (Ctrl+Alt+→/←, la voce del menu della lista, che in
     `menuOpen` sta in una sezione sua tra «Copia percorso» e «Rinomina», `menuSep` prima e dopo). Il
-    verso segue la posizione dei riquadri (`cmpFirstSide`, `cmpCopyRight`), non quale è attivo. Le
-    righe valgono solo con `cmpRowsValid` nell'ordine dei lati (`pane[0]`, `pane[1]`), mai in quello
-    da→a. Una copia per volta (`g_syncRunning`): il tasto tenuto premuto non ne avvia una seconda
-    sugli stessi file.
+    verso è quello dei lati (0 a sinistra), non dipende da quale riquadro è attivo; la voce del menu
+    lo prende dal riquadro dove si è cliccato (`cmpHereSecond`). Le righe valgono solo con
+    `cmpRowsValid` nell'ordine dei lati (`pane[0]`, `pane[1]`), mai in quello da→a. Una copia per
+    volta (`g_syncRunning`): il tasto tenuto premuto non ne avvia una seconda sugli stessi file.
   - *Cosa parte:* le voci selezionate del riquadro di partenza con il loro stato in `Listing::cmp`
     (le «uguale» si contano e basta). Un lavoro `J_SYNC` su un thread, un solo `FileJob` e una sola
     voce d'annullamento.
@@ -2543,7 +2545,7 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     dà a `onKey` `alt` se Ctrl e l'Alt sinistro sono premuti (l'Alt destro è AltGr, che nelle
     tastiere italiane è Ctrl+Alt e non deve far partire la scorciatoia).
   - *Misurato:* il thread UI fa solo calcoli in memoria (`cmpCopyCommand`); durante le prove del
-    19/12 (copia, annulla, ripeti, rete, riquadri sopra e sotto) il frame al 99% è stato 0,3–0,5 ms
+    19/12 (copia, annulla, ripeti, rete) il frame al 99% è stato 0,3–0,5 ms
     e il registro non ha nessun «messaggio lento» oltre a quello d'avvio.
   - *Le fasi di `runSync`:* in F12 («Copia → ←: le fasi», `FileJob::syncMs`): il ricontrollo del
     disco, la copia accanto, il Cestino della vecchia, la rinomina. La sostituzione di un file
@@ -2572,7 +2574,7 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     `panesDraw` (`cmpScrollFollow()`), senza un `approach` suo: i due stanno sempre alla stessa
     altezza.
   - **Altezze diverse.** I posti e `rowH` sono gli stessi, ma l'altezza della lista può differire
-    (uno sopra l'altro, anteprima in basso in uno solo): il massimo è quello di ognuno (chi comanda
+    (anteprima in basso in uno solo): il massimo è quello di ognuno (chi comanda
     con `clampScroll`, chi segue in `cmpScrollFollow`), quindi in fondo le righe possono non essere
     di fronte. Se chi comanda non è il riquadro attivo (3 o più riquadri) `scrollBy` non lo anima.
   - **Il cursore passando all'altro riquadro.** `cmpCursorFollow(from)`, chiamata da `paneActivate`
@@ -2682,7 +2684,7 @@ nei punti che la finestra tiene fuori; niente in `core/`.
     d'ingresso della lista) e il glifo è quello di `cmpColCellOf` (`cmpColGlyphDraw`: ≠ e ? col
     testo, ◂ ▸ ⋯ con `drawUiIcon` e `IC_CARET_LEFT`, `IC_CARET_RIGHT`, `IC_MORE`, nei colori
     `C_CMP_DIFF_G`, `C_CMP_ONLY_G`, `C_FAINT`). Il lato in cui sta la voce lo dà
-    `cmpCopyRight(nullptr)` (il riquadro attivo è quello di sinistra?). La colonna è «viva»
+    `cmpHereSecond` (il riquadro attivo è quello di destra?). La colonna è «viva»
     (intestazione e glifi) solo in Dettagli col confronto acceso (`cmpColLive`).
   - *Mouse.* `cmpColAt`/`cmpColHover`/`cmpColDown`/`cmpColMenu` (`input.cpp`, `menu.cpp`): il clic
     sull'intestazione ordina (`colSortClick`, la stessa dell'intestazione di una lista), quello
@@ -3367,8 +3369,9 @@ nessun file si scarica.
   circa 100–150 byte a voce invece di 350. Due percorsi con lo stesso hash si confonderebbero, con
   una probabilità di circa 3·10⁻¹⁰ su 100.000 cartelle. Oltre `kDsCacheMax` (50.000) voci il
   thread, quando non ha altro da fare, toglie le scadute (`dsTrim`, al massimo ogni
-  `DS_TRIM_EVERY`, 15 s), tranne le sottocartelle della cartella aperta, che la colonna mostra. Lo
-  fa a blocchi di bucket, quindi il thread UI non aspetta il lock più di un blocco.
+  `DS_TRIM_EVERY`, 15 s), tranne le sottocartelle aperte nella finestra che ha la coda (`DS.keep`:
+  nel confronto, di tutti e due i lati). Va a blocchi di bucket: il thread UI aspetta il lock al
+  più un blocco.
 - Le unità di rete e ottiche (`slowPath`) si contano solo a richiesta (tooltip).
 
 **Misurato:** tutto C:\ (18 cartelle) in 14,4 s sul thread, con i frame a 0,12 ms (peggiore

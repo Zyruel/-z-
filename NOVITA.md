@@ -18,6 +18,13 @@ Resta ciò che l'utente vede o preme (menu, tasti, testi dell'interfaccia) e cos
 `#N` delle issue. Cade ciò che serve a chi legge il codice: misure, perché tecnico, com'era prima, nomi
 interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
 
+## 1.0.0-beta.17 (dicembre 2026)
+
+### Correzioni
+
+- **Confronto, righe ferme:** ordinando, raggruppando o filtrando per stato, le righe non si muovono durante un clic o un trascinamento.
+- **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.
+
 ## 1.0.0-beta.16 (dicembre 2026)
 
 ### Novità

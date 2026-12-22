@@ -141,7 +141,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+W · clic centrale sulla scheda | Chiude la scheda (l'ultima di un riquadro chiude il riquadro) |
 | Alt+Shift+→ · Alt+Shift+↓ | Divide il riquadro a destra · in basso, sulla stessa cartella |
 | Alt+C | "Confronta con…": apre "Vai a" per scegliere una cartella e la confronta, in una finestra del confronto, con quella del riquadro attivo (la scelta a destra) |
-| Ctrl+Alt+→ · Ctrl+Alt+← | Nella finestra del confronto copia le voci selezionate del riquadro di sinistra (o di sopra) in quello di destra · di destra in quello di sinistra: le "solo qui" nella riga vuota di fronte, le "diverse" al posto di quelle di fronte (che vanno nel Cestino); si annulla con Ctrl+Z |
+| Ctrl+Alt+→ · Ctrl+Alt+← | Nella finestra del confronto copia le voci selezionate del riquadro di sinistra in quello di destra · di destra in quello di sinistra: le "solo qui" nella riga vuota di fronte, le "diverse" al posto di quelle di fronte (che vanno nel Cestino); si annulla con Ctrl+Z |
 | F6 · Shift+F6 · clic nel riquadro | Passa al riquadro successivo · precedente |
 | Trascina il bordo tra due riquadri · doppio clic | Cambia le misure dei riquadri · li fa uguali |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |

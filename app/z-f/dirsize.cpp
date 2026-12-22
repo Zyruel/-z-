@@ -15,7 +15,8 @@
 // (dirSizeExpireSubs). La rilettura per una notifica non riconta le scadute, solo quelle mai
 // contate o scadute da F5 (dirSizeQueueCurrent, onlyNew). Oltre
 // kDsCacheMax voci quelle scadute si tolgono, tranne le sottocartelle della cartella aperta (la
-// colonna le mostra). Le unità di rete non si contano da sole: solo a richiesta.
+// colonna le mostra; nella finestra del confronto, delle due cartelle), della finestra che ha la
+// coda. Le unità di rete non si contano da sole: solo a richiesta.
 //
 // Memoria (WinSxS, 30.734 cartelle): la coda teneva un percorso completo per cartella e la cache lo
 // usava come chiave, circa 24 MB in tutto. Ora la coda si riempie a pezzi di kDsChunk dal thread UI
@@ -64,7 +65,7 @@ static struct DirSizer {
     bool wantFull = false;
     bool more = false;                // dopo questo pezzo ce ne sono altri (pending)
     bool moreAsked = false;           // il thread ha finito il pezzo e aspetta il prossimo
-    uint64_t keep = 0;                // dsHash della cartella aperta: dsTrim non tocca le sue sottocartelle
+    uint64_t keep[2] = {};            // dsHash della cartella aperta (nel confronto, anche dell'altra): dsTrim non tocca le loro sottocartelle
     std::wstring runKey;              // cartella che il thread sta contando
     bool runStale = false;            // durante il conto è arrivato un cambiamento che la riguarda (dirSizeForget, dirSizeForgetAll, F5: dirSizeExpireSubs)
     double busyMs = 0;                // F12: tempo totale del thread
@@ -267,17 +268,30 @@ static bool dsFresh(const std::wstring& key, bool anyAge = false) {
 }
 
 // Cache oltre kDsCacheMax voci: si tolgono le scadute, tranne le sottocartelle della cartella
-// aperta. Solo dal thread del conto, che è l'unico a inserire: una cancellazione non ridistribuisce
+// aperta (nel confronto, delle due: DS.keep, scritto dalla finestra che ha la coda; 0: nessuna). Solo
+// dal thread del conto, che è l'unico a inserire: una cancellazione non ridistribuisce
 // i bucket, quindi si può lasciare il lock fra un blocco e l'altro, e il thread UI non aspetta più
 // di un blocco. Il numero dei bucket si ricontrolla a ogni blocco: lo standard non garantisce che
 // clear() (dirSizeForgetAll, dal thread UI) lo lasci com'è.
+static bool dsKept(uint64_t key, uint64_t parent) {
+    for (uint64_t k : DS.keep)
+        if (k && (parent == k || key == k)) return true;
+    return false;
+}
+
 static void dsTrim() {
+#ifdef ZF_DEV
+    // Prove (confronto-messaggi-prova.py cache-altro-lato): con ZF_CACHE_PIENA la cache è piena e ogni totale scaduto
+    static const bool full = GetEnvironmentVariableW(L"ZF_CACHE_PIENA", nullptr, 0) != 0;
+#else
+    constexpr bool full = false;
+#endif
     double now = nowMs();
-    if (now - DS.trimAt < ui::DS_TRIM_EVERY) return;
+    if (!full && now - DS.trimAt < ui::DS_TRIM_EVERY) return;
     EnterCriticalSection(&DS.lock);
     size_t n = DS.cache.size(), nb = DS.cache.bucket_count();
     LeaveCriticalSection(&DS.lock);
-    if (n <= kDsCacheMax) return;
+    if (!full && n <= kDsCacheMax) return;
     DS.trimAt = now;
     std::vector<uint64_t> old;
     for (size_t b = 0; b < nb; b += kDsTrimBuckets) {
@@ -287,7 +301,7 @@ static void dsTrim() {
         old.clear();
         for (size_t i = b; i < e; i++)
             for (auto it = DS.cache.begin(i); it != DS.cache.end(i); ++it)
-                if (now - it->second.at >= ui::DS_FRESH && it->second.parent != DS.keep && it->first != DS.keep)
+                if ((full || now - it->second.at >= ui::DS_FRESH) && !dsKept(it->first, it->second.parent))
                     old.push_back(it->first);
         for (uint64_t k : old) DS.cache.erase(k);
         LeaveCriticalSection(&DS.lock);
@@ -512,7 +526,10 @@ static void dirSizeQueueCurrent(bool onlyNew) {
     DS.queueOnlyNew = onlyNew;
     DS.fullPending = !onlyNew;
     DS.more = DS.moreAsked = false;
-    DS.keep = A.cur && !A.cur->isDrives ? dsHash(dirKey(A.cur->path)) : 0;
+    const bool other = A.cmpWin && A.panes.size() == 2 && !g_inPane; // nel confronto conta anche l'altro lato
+    auto keepOf = [](const Listing* l) { return l && !l->isDrives ? dsHash(dirKey(l->path)) : 0; };
+    DS.keep[0] = keepOf(A.cur);
+    DS.keep[1] = other ? keepOf(paneSt(1 - A.pane).cur) : 0;
     LeaveCriticalSection(&DS.lock);
     DsPending& w = DSW;
     w.pending.clear();
@@ -525,7 +542,7 @@ static void dirSizeQueueCurrent(bool onlyNew) {
     w.pendingListO = nullptr;
     w.pendingGenO = 0;
     w.paneO = 0;
-    if (A.cmpWin && A.panes.size() == 2 && !g_inPane) { // l'altro lato del confronto: i suoi totali non cambiano posto quando lo si attiva
+    if (other) { // l'altro lato del confronto: i suoi totali non cambiano posto quando lo si attiva
         const int o = 1 - A.pane;
         w.paneO = A.panes[(size_t)o].id;
         PaneOn on(o);

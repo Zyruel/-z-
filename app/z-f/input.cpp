@@ -260,6 +260,12 @@ static bool gestureBusy(bool wheel = false) {
            A.favPress >= 0 || DD.armed || DD.zipWait || A.thumbDrag || PV.pane.thumbDrag || PV.selDrag || PV.barDrag >= 0 || g_fieldDrag;
 }
 
+// Le righe di una lista non si devono muovere sotto il mouse (la vista del confronto rifatta dai lotti di esiti aspetta:
+// cmpViewWhenIdle): un gesto in corso, un trascinamento di file, nostro o di un'altra app, sopra la finestra, o il tempo
+// di un doppio clic dall'ultima pressione del tasto sinistro (il secondo clic deve trovare la stessa voce)
+static thread_local double g_leftPressAt = -1e9; // la segna appInput
+static bool rowsHeld() { return gestureBusy() || DD.over || DD.own || nowMs() - g_leftPressAt < GetDoubleClickTime(); }
+
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
     profConfirmDrop(); // la tendina dei profili si è chiusa con la conferma accesa
@@ -423,6 +429,7 @@ static bool windowButtonAt(int x, int y) {
 
 // Un clic o un tasto (non un modificatore tenuto premuto) mentre il menu della shell si costruisce
 static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) g_leftPressAt = nowMs();
     if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_NCLBUTTONDOWN ||
         (msg == WM_KEYDOWN && !(lp & (1 << 30)) && !keyIsModifier(wp)))
         shellMenuCancel();
@@ -557,8 +564,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onListing((Listing*)lp);
         return 0;
     case WM_APP_COMPARE:
-        if (wp == 1) cmpLayoutApply(); // i riquadri hanno cambiato posto (cmpLayoutMoved)
-        else onCompare((CmpRes*)lp);   // nullptr: il confronto si è spento (cmpOff)
+        onCompare((CmpRes*)lp);   // nullptr: il confronto si è spento (cmpOff)
         return 0;
     case WM_APP_CMPDEEP:
         onCmpDeep((CmpDeepRes*)lp);
@@ -745,13 +751,20 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 2) { KillTimer(hwnd, 2); panesLoadingTimer(); } // un altro riquadro che carica: anche il suo "caricamento…"
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
         if (wp == 25) { gotoWaitTimer(); return 0; } // "Vai a": Invio aspetta l'esito della verifica (anello, poi il tetto)
+        if (wp == 26) { cmpViewWhenIdle(); return 0; } // esiti del confronto arrivati durante un gesto: la vista si rifà quando finisce
         if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
         if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
         if (wp == 23) { sessionOnTimer(); return 0; } // schede.txt dopo una serie di cambi
         if (wp == 24) { sessionReopenOver(); return 0; } // finestre riaperte dopo un crash: di nuovo "aperto="
         if (wp == 3) panesWatchTimer(3); // le liste che aspettano una rilettura, in ogni riquadro
         // dal 101 (TIMER_GPU, TIMER_TIP, TIMER_UPD…): del motore, li gestisce uiWndProc (core/base.h)
-        if (wp == 18) { KillTimer(hwnd, 18); g_sizeRefilter = false; if (viewUsesDirTotals()) refilterQuiet(); return 0; } // totali di cartelle arrivati, col filtro o i gruppi per Dimensione
+        if (wp == 18) { // totali di cartelle arrivati, col filtro o i gruppi per Dimensione
+            if (A.cmpWin && rowsHeld()) return 0; // nel confronto rifare la vista applicherebbe anche gli stati tenuti fermi: il timer riprova
+            KillTimer(hwnd, 18);
+            g_sizeRefilter = false;
+            if (viewUsesDirTotals()) refilterQuiet();
+            return 0;
+        }
         if (wp == 19) { onDayChange(false); return 0; } // mezzanotte: filtri e gruppi per data
         if (wp == 14) { zipOnTimer(); return 0; } // estrazione da uno zip che dura
         if (wp == 17) { panesWatchTimer(17); return 0; } // cartella dell'anteprima cambiata: al massimo una rilettura ogni WATCH_BATCH

@@ -368,10 +368,8 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(L"Copia percorso", M_COPYPATH);
         menuSep();
         if (!drives && cmpHere()) { // col confronto: la selezione nell'altro riquadro collegato (compare.cpp, DESIGN §10), in una sezione sua (scelta di Zyruel, 21/12/2026); dentro uno zip resta, spenta come Taglia
-            bool vertical = false;
-            bool right = cmpCopyRight(&vertical);
-            menuAdd(vertical ? (right ? L"Copia \x2193 nell'altro riquadro" : L"Copia \x2191 nell'altro riquadro")
-                             : (right ? L"Copia \x2192 nell'altro riquadro" : L"Copia \x2190 nell'altro riquadro"), right ? M_CMP_TO_RIGHT : M_CMP_TO_LEFT, !zip);
+            const bool right = !cmpHereSecond(); // dal riquadro di sinistra la copia va a destra
+            menuAdd(right ? L"Copia \x2192 nell'altro riquadro" : L"Copia \x2190 nell'altro riquadro", right ? M_CMP_TO_RIGHT : M_CMP_TO_LEFT, !zip);
             menuSep();
         }
         // Le azioni che tolgono qualcosa vanno da sole, in fondo alle nostre e prima di Proprietà e
