@@ -1,5 +1,5 @@
 # 180 · [z]f: uno zip in «Vai a» si apre, e le destinazioni aspettano il gesto
-Stato: pronto · Dopo: 177 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in corso · Dopo: 177 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Il percorso di un `.zip` scritto in «Vai a» si apre come cartella, e con l'ordine per Destinazione le

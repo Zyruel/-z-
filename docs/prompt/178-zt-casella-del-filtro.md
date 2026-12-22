@@ -1,15 +1,16 @@
 # 178 · [z]t: il campo del filtro è una casella dopo un clic
-Stato: bozza · Dopo: 177 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `.claude/worktrees/z-t`
+Stato: pronto · Dopo: 177 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `.claude/worktrees/z-t`
 
 ## Obiettivo
 In [z]t un clic sul campo del filtro dà la casella del motore, come in [z]f.
 
 ## Perché
-Il seguito del 177 per l'altra app (deciso da Zyruel il 22/12/2026: [z]f prima, [z]t dopo). Bozza
-finché il 177 non è chiuso: il modo di collegarla si copia da lì.
+Il seguito del 177 per l'altra app (deciso da Zyruel il 22/12/2026: [z]f prima, [z]t dopo): il modo di
+collegarla si copia da lì.
 
 ## Da leggere
-- Il lavoro del 177 (`git log` su `dev-zf`), `docs/core/DESIGN.md` §7 «campo del filtro».
+- Il lavoro del 177 e la sua revisione (`git show 39a685f 14eba27`), `docs/core/DESIGN.md` §7 «campo del
+  filtro». La revisione ha trovato che AltGr faceva da Ctrl: guardare se [z]t ha lo stesso difetto.
 - `docs/z-f/da-sistemare.md` su `dev-core`: «Backspace dalla lista taglia a metà un'emoji».
 
 ## Da fare
