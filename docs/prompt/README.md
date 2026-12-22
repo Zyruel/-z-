@@ -10,6 +10,8 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
+| [177 · [z]f: il campo del filtro è una casella dopo un clic](177-zf-casella-del-filtro.md) | pronto | — | — |
+| [178 · [z]t: il campo del filtro è una casella dopo un clic](178-zt-casella-del-filtro.md) | bozza | 177 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
