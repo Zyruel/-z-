@@ -14,51 +14,25 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Motore: anche `textWidth` di un testo terminato da 0, senza lunghezza?** (prompt 173, `core/text.cpp`). `drawText` ha la
-  forma `(x, y, const wchar_t*, col, maxX)`, `textWidth` solo puntatore e lunghezza o `std::wstring`: `textWidth(L"Errore")`
-  compila costruendo una stringa a ogni chiamata, e il motore tiene `(int)wcslen(…)` in sei punti per non farlo
-  (`draw.cpp`: `confirmDraw`, `confirmAt`, `barViewW` due volte; `menu.cpp`: le larghezze di `menuPlace` due volte, con 10.000 voci 20.000 stringhe).
-  (a) **Proposta:** aggiungere `textWidth(const wchar_t*)`, una riga, e usarla in quei sei punti;
-  (b) restare così: un'app misura un testo fisso con la lunghezza, o paga la stringa.
-- [ ] **Motore: `drawText` con una lunghezza `unsigned` e un colore `int` o `DWORD` sceglie la forma senza lunghezza** (prompt 173,
-  `core/text.cpp`). `drawText(x, y, p, n, col)` diventa `col = n`, `maxX = col`: MSVC lo dice solo con l'avviso C4244, zig no
-  (misurato con le tre firme in un programma a parte). Oggi nessuna chiamata del motore e di [z]f è così (compilano senza
-  avvisi). (a) **Proposta:** lasciare, l'avviso ferma la compilazione a zero avvisi; (b) accettare in quella forma solo un
-  `maxX` in virgola mobile (modello con `enable_if`): la chiamata diventa un errore di ambiguità, e così un `maxX` intero.
-- [ ] **Motore: nel campo del filtro strettissimo non si vede ciò che si scrive** (prompt 174, `core/table-rows.cpp`,
-  `tableFilterBarDraw`). Vicino al minimo di `FILTER_MIN` (2 altezze del campo: lista molto stretta) tra l'imbuto e la ×
-  non resta spazio per le lettere: si filtra, ma il testo non si legge. È così anche senza la casella (il testo si taglia
-  prima della ×); la casella ha `FIELD_PAD` (6 px) in meno. Visto nel programma minimo a 100%: tra l'imbuto e la × c'è
-  solo il cursore, che vicino al minimo ci finisce sopra. (a) **Proposta:** la × sparisce quando lascerebbe meno di un'altezza
-  di testo (Esc toglie il filtro lo stesso); (b) alzare `FILTER_MIN`, così il campo sparisce prima; (c) lasciare.
-- [ ] **Motore: con un menu aperto sopra la casella del filtro si vedono due cursori di testo** (prompt 174,
-  `core/table-rows.cpp`, `tableFilterBarDraw`): casella con la tastiera, poi il menu con la ricerca (nel programma
-  minimo Ctrl+K): il cursore resta nel filtro, anche se i tasti vanno al menu. Senza casella è già così (il campo con
-  un filtro mostra il suo cursore anche col menu aperto). (a) **Proposta:** lasciare, alla chiusura del menu la
-  tastiera torna alla casella; (b) non disegnare il cursore del filtro mentre un menu è aperto.
-- [ ] **Motore: una colonna filtrata nascosta per lo spazio filtra senza che si veda** (prompt 175,
-  `TableCols::hideUnfit`, `core/table-cols.cpp`; [z]f fa già così con le sue). La finestra si stringe, la colonna
-  con il filtro sparisce con titolo e imbuto in `C_ACCENT`, la lista resta filtrata. Torna allargando. Il DESIGN
-  comune dice che nascondere una colonna **dal menu** ne toglie il filtro ("un filtro che non si vede non resta").
-  (a) **Proposta:** lasciare, il filtro non si perde per un ridimensionamento; (b) un segno nella barra in fondo
-  che dice che c'è un filtro di colonna; (c) una colonna filtrata cede per ultima e si nasconde solo se non ce ne
-  sono altre.
-- [ ] **Motore: spuntare o togliere dal menu una colonna che non ci sta non cambia niente a schermo** (175,
-  `hideUnfit`; DESIGN comune §7, "Avvisi": un'azione senza un effetto visibile dà un avviso). Finestra stretta, Tipo
-  nascosta e spuntata: il clic la toglie, un altro la rimette, e si vede solo riaprendo il menu. (a) **Proposta:**
-  lasciare, la spunta dice la scelta e la colonna torna allargando; (b) l'app avvisa ("La colonna non ci sta: allarga
-  la finestra"); (c) la voce del menu lo dice a destra.
-- [ ] **`build.bat`: l'ambiente si pulisce per elenco o si rifà da un elenco di ciò che resta?** (prompt 176). Oggi si
-  svuotano le variabili che `cl`, `link`, `rc` leggono e, per inizio del nome, quelle degli script di `vcvars64` (`VC`,
-  `VS`, `Windows`, `Framework`…). Una variabile che un Visual Studio nuovo cominci a leggere con un altro nome passerebbe,
-  e una di quelle rimaste (`TEMP`, `USERPROFILE`) con virgolette e `&` diventa un comando dentro gli script di
-  Microsoft e in `build_zig.bat` (`TEMP`). (a) **Proposta:** lasciare, la protezione è parziale per scelta (D-036); (b) svuotare tutto tranne un elenco
-  di variabili di Windows: chiude le variabili nuove (non quelle tenute), ma va riprovato a ogni aggiornamento di Visual
-  Studio e a zig va ridato tutto l'ambiente.
-
-Le altre voci del 21/12/2026 le ha decise Zyruel (chi, quando e il motivo in `locale/scelte-design.md`).
+Nessuna voce aperta: le ha decise Zyruel, e due dettagli del codice senza effetto a schermo restano come sono (proposta di
+Claude); chi, quando e il motivo in `locale/scelte-design.md`.
 
 ## Da correggere
+
+Dalla catena 171-176 (motori di ciascuna: `core/`, DESIGN comune da aggiornare). Le prime quattro **decise da Zyruel il
+22/12/2026**, con il motivo proposto nell'opzione che ha scelto:
+
+- [ ] **Motore: nel campo del filtro strettissimo sparisce la ×** quando lascerebbe meno di un'altezza di testo (Esc toglie il
+  filtro lo stesso; `tableFilterBarDraw`, `core/table-rows.cpp`). Motivo: il testo conta più della ×.
+- [ ] **Motore: con un menu aperto sopra la casella del filtro il suo cursore non si disegna** (`tableFilterBarDraw`).
+  Motivo: un solo cursore dice dove finiscono i tasti.
+- [ ] **Motore: una colonna con un filtro cede per ultima** con `TableCols::hideUnfit`: si nasconde solo se non ce ne sono
+  altre (`core/table-cols.cpp`). Motivo: un filtro che non si vede non resta.
+- [ ] **Motore: nel menu delle colonne, la voce di una colonna che non ci sta dice «non ci sta» a destra** (`tableMenuCols`).
+  Motivo: si capisce prima di cliccare e senza avvisi.
+- [ ] **Motore: aggiungere `textWidth(const wchar_t*)`** (*Proposta* di Claude, non chiesta: una riga) e usarla nei sei
+  punti che oggi scrivono `(int)wcslen(…)` per non costruire una stringa (`draw.cpp`: `confirmDraw`, `confirmAt`,
+  `barViewW` due volte; `menu.cpp`: le larghezze di `menuPlace` due volte).
 
 - [ ] **[z]f e [z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-f/input.cpp`,
   `VK_BACK`, e `app/z-t/input.cpp`, lo stesso). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo
