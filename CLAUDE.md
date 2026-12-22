@@ -219,8 +219,9 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     dell'app che dice per colonna confronto, valore e testo (in [z]f `FileRows`): niente puntatori a
     funzione nel confronto (prove\tabella-misura.cpp);
   - la tabella, le colonne (`core/table-cols.cpp`): le definizioni `TableCols` (in [z]f
-    `kCols`), la disposizione di una lista `TableLayout` (`tableColsPlace`, `tableColStart`/`End`,
-    i bordi) e le colonne della finestra `TableWin` (larghezze scelte, colonne mostrate); le
+    `kCols`), la disposizione di una lista `TableLayout` (`tableColsPlace`, che con
+    `TableCols::hideUnfit` nasconde le colonne che non stanno nemmeno al minimo,
+    `tableColStart`/`End`, i bordi) e le colonne della finestra `TableWin` (larghezze scelte, colonne mostrate); le
     larghezze (`tableColSetWidth`, il trascinamento `tableDragStart`/`Move`/`End` su una struttura
     dell'app con i suoi bordi, in [z]f `FileEdges`; `tableColFit`, con `digitsWidth` di
     `core/text.cpp`); l'intestazione

@@ -1,5 +1,5 @@
 # 176 · build.bat: strumenti per percorso assoluto e ambiente pulito
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · ramo dev-core · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 `build.bat` compila con `cl`, `link`, `rc` e `fxc` presi per percorso assoluto sotto Program Files,

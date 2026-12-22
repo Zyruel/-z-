@@ -59,7 +59,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     seconda finestra dà 2), e alla fine lo scambio non è più in corso (0). `motore-minimo` esce 0 anche
     con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
     del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
-    `--prova-filtro` (dal 174) dà 32 righe «prova filtro», tutte a 1. Il registro si accumula tra i
+    `--prova-filtro` (dal 174) dà 45 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
+    dà 24 righe «prova colonne», tutte a 1; `--colonne-nascoste` accende `TableCols::hideUnfit`
+    per le prove a schermo. Il registro si accumula tra i
     giorni: di una prova si leggono le righe nuove.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
