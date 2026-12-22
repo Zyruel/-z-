@@ -191,24 +191,19 @@ evidenziata, a [z]f spento (`--menu=x,y,1`) e acceso (`.menu` al processo princi
 `--menu=x,y,1` avviato a mano); il clic nel punto del cursore e il destro no. Con la tastiera vera
 (Zyruel al PC, il menu fotografato da `finestra-prova.py` appena compare): Win+B, frecce, Invio, Spazio e
 Invio tenuto 2 s aprono il menu con la prima voce evidenziata, a [z]f spento (`--menu=x,y,1`) e acceso (il
-menu nel processo principale); Invio tenuto non sceglie; il clic vero del mouse sull'icona no. Restano
-le prove col mouse vero, a PC libero.
+menu nel processo principale); Invio tenuto non sceglie; il clic vero del mouse sull'icona no.
+
+Col mouse vero (Claude, 22/12, prompt 172): trascinamento col destro da uno zip grande (Esc ferma
+l'estrazione; con uno zip di un solo blocco Deflate no: `da-sistemare.md`), avvisi di due estrazioni
+nei due riquadri e chiusura del secondo, menu dell'icona col carattere più grande, copia lunga con F6
+e ×.
 
 - [ ] Due riquadri, il destro non attivo su una cartella di prova (anche nell'anteprima di una sua
-  sottocartella): file trascinati da Esplora file sul riquadro non attivo. A copia finita l'avviso è
-  nella sua barra, non in quella del riquadro attivo; con la sottocartella in anteprima su
-  `\\127.0.0.1\c$\…` l'anteprima si rilegge.
-- [ ] Trascinamento col tasto destro di un file da uno zip con un file grande (qualche centinaio di
-  MB, l'estrazione dura): durante l'estrazione un clic sinistro su un'altra scheda non fa niente; Esc
-  ferma l'estrazione e al rilascio del destro non si apre nessun menu.
-- [ ] Due riquadri, uno zip con un file grande in ognuno: "Copia" in uno, F6, "Copia" nell'altro.
-  «Estrazione dall'archivio…» compare in tutti e due e sparisce da ognuno quando finisce la sua.
-  Poi di nuovo, ma chiudendo il secondo riquadro mentre estrae: quando finisce l'estrazione del primo,
-  l'avviso resta nel riquadro rimasto finché non finisce anche quella del riquadro chiuso.
-- [ ] Con z-f-dev acceso e `z-f-dev.exe --icona`, carattere più grande nelle opzioni: il clic
-  sull'icona (`prove\icona-prova.py clic`) apre il menu col carattere della finestra.
-- [ ] Due riquadri, copia lunga nel primo, F6, × sulla finestra (si nasconde): a copia finita la
-  finestra si chiude, e alla riapertura (`schede.txt`) il riquadro attivo è il secondo.
+  sottocartella): file trascinati **da Esplora file** sul riquadro non attivo. L'avviso, se c'è, è
+  nella sua barra, non in quella del riquadro attivo (una copia riuscita di un file visibile non ne
+  dà); con la sottocartella in anteprima su `\\127.0.0.1\c$\…` l'anteprima si rilegge.
+  (Claude, 22/12: passato trascinando da una seconda finestra di z-f-dev, con «Copia creata…» nella
+  barra di destra con Ctrl e un filtro; resta Esplora file come origine.)
 
 ## Contorni a 1 px dal 200% (ciclo di correzioni, gruppo B, z-f-dev, dicembre 2026)
 
