@@ -428,8 +428,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     - tooltip: il percorso intero e "Clic: apri percorso file · clic centrale: nuova scheda";
     - si ordina dalla A, senza destinazione in fondo in tutti e due i versi; le destinazioni
       compaiono mentre si leggono, e durante un gesto le righe non cambiano posto, in nessuna lista
-      (*Durante un gesto*, in questa sezione); il riordino non sposta lo scorrimento, anche se il
-      cursore resta fuori vista;
+      (*Durante un gesto*, in questa sezione). *Proposta:* il riordino non sposta lo scorrimento,
+      anche se il cursore resta fuori vista; solo durante una rinomina la riga del nome resta in
+      vista;
     - in Questo PC porta dove vanno le unità e i percorsi di rete (`\\server\condivisione`), con lo
       stesso controllo; lì il clic apre la destinazione stessa e il tooltip dice "Clic: apri · clic
       centrale: nuova scheda";

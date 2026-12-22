@@ -3828,9 +3828,9 @@ F12):
     `zipNameEnd`) non si esegue: `gotoSearch` mette in cima il percorso intero come voce "percorso
     scritto" (`dir == -2`), una volta sola, e Invio in attesa (`gotoWaitDone`) fa `gotoGo`. In attesa
     dell'esito la riga di prima non resta, né scrivendo i parametri dopo uno zip né togliendoli;
-  - con la riga `gotoSearch` toglie la voce "percorso scritto" (`dir == -2`), che ripeterebbe il comando
-    con l'icona di una cartella, e `gotoNote` non dà nessuna nota ("Impossibile leggere la cartella"
-    verrebbe dalla cartella dei parametri): la lista ha una voce.
+  - con la riga `Esegui:` `gotoSearch` toglie la voce "percorso scritto" (`dir == -2`), che
+    ripeterebbe il comando con l'icona di una cartella, e `gotoNote` non dà nessuna nota
+    ("Impossibile leggere la cartella" verrebbe dalla cartella dei parametri): la lista ha una voce.
 
 **Misurato:**
 
@@ -4437,9 +4437,10 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
 - **Ordine per Destinazione** (`linksResort`): le destinazioni arrivate entrano subito in
   `Listing::lnkTo`; con `rowsHeld()`, e sempre dentro un `PaneOn` (lì `rowsHeld` legge barre e
   campo del filtro dell'altro riquadro), il riordino aspetta (`Listing::lnkResort`, timer 27 ogni
-  `DRAG_TICK`, `linksResortDue` in ogni riquadro). `resort(true)` non muove lo scorrimento e toglie
-  il segno; una scheda che torna attiva col segno si riordina subito. Solo z-f-dev:
-  `ZF_LNK_LENTO=<ms>` allunga la lettura di ogni collegamento, per le prove.
+  `DRAG_TICK`, `linksResortDue` in ogni riquadro). `resort(true)` non muove lo scorrimento (salvo
+  con una rinomina in corso, che resta in vista) e toglie il segno; una scheda che torna attiva col
+  segno si riordina subito. Solo z-f-dev: `ZF_LNK_LENTO=<ms>` allunga la lettura di ogni
+  collegamento, per le prove.
 - **Questo PC** usa la stessa colonna: il thread di lettura (`listRun`) dà il posto della
   destinazione alle unità di rete e ai percorsi di rete (`known`: niente da leggere per
   `linksQueueCurrent`), così la lista non cambia forma; il percorso di rete lo ha già.

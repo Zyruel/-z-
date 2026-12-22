@@ -31,6 +31,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Vale anche per il campo dell'altra lista o dell'altro riquadro con un filtro scritto: il suo cursore dopo il testo
   resta accanto a quello della casella (revisione del 177).
 
+- [ ] **Ordine per Destinazione: il riordino non segue il cursore** (revisione del 180; `app/z-f/app.cpp`, `resort`).
+  Le destinazioni che arrivano riordinano le righe senza spostare lo scorrimento: la voce col cursore (per esempio
+  quella ritrovata tornando indietro, o dopo "Apri percorso file") può finire fuori vista. Prima la lista le andava
+  dietro a ogni arrivo. (a) Resta così, lo scorrimento non si muove mai da solo (proposta di Claude); (b) se il
+  cursore era in vista prima del riordino, resta in vista.
+
+- [ ] **In «Vai a» uno zip ha l'icona di una cartella** (revisione del 180; `app/z-f/goto.cpp`, `gotoRow`). La riga
+  del percorso di uno zip, e le voci dei preferiti e delle recenti che sono zip, hanno l'icona generica di cartella;
+  nella barra laterale lo zip ha quella del file (DESIGN §7). (a) Resta così: in «Vai a» ciò che si apre come cartella
+  ha quell'icona (proposta di Claude); (b) anche in «Vai a» lo zip ha la sua icona.
+
 ## Da correggere
 
 Dalla catena 171-176:

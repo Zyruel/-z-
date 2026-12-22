@@ -328,7 +328,8 @@ static void onGotoDir(GoDirRes* r) {
 // (`notepad`, `cmd /k dir`). Capire se lo è tocca il disco e il registro, quindi lo fa un thread
 // (una verifica alla volta, la più recente); il thread UI mostra la riga "Esegui" quando l'esito
 // arriva, e Invio la lancia (su un altro thread, con ShellExecuteExW). Una cartella resta una
-// navigazione. Un nome senza percorso si cerca nella cartella aperta, poi nel PATH e in App Paths.
+// navigazione, e uno zip senza parametri si apre come lei. Un nome senza percorso si cerca nella cartella
+// aperta, poi nel PATH e in App Paths.
 struct GoRun {
     HWND hwnd = nullptr;
     bool launch = false;          // il lancio, non la verifica
@@ -849,8 +850,8 @@ static void gotoSearch(bool keepHot) {
 }
 
 static const wchar_t* gotoNote() {
-    // Con "Esegui" la lista ha una voce vera: le note sono per l'elenco senza voci, e la cartella dei parametri
-    // (`app.exe C:\x\a.txt`) non è quella che si cerca
+    // Con "Esegui" (o col percorso di uno zip, che accende lo stesso execRow) la lista ha una voce vera: le note sono
+    // per l'elenco senza voci, e la cartella dei parametri (`app.exe C:\x\a.txt`) non è quella che si cerca
     if (GT.execRow) return nullptr;
     if (GT.absDir >= 0) {
         const GoDir& d = GT.dirs[GT.absDir];
@@ -958,9 +959,9 @@ static void gotoWaitStart(int i, bool newTab) {
     A.dirty = true;
 }
 
-// L'esito è arrivato (o è scaduto il tetto): si fa quello che Invio avrebbe fatto con l'esito in mano. "Esegui" se
-// c'è e la scelta era la prima voce; altrimenti la voce scelta, o la prima dell'elenco se la scelta era la riga
-// di prima. Allo scadere, la voce senza "Esegui"
+// L'esito è arrivato (o è scaduto il tetto): si fa quello che Invio avrebbe fatto con l'esito in mano. Se la scelta
+// era la prima voce, "Esegui" (uno zip da solo invece si apre); altrimenti la voce scelta, o la prima dell'elenco
+// se la scelta era la riga di prima. Allo scadere, la voce senza "Esegui"
 static void gotoWaitDone(bool timedOut) {
     GoExec& X = GT.ex;
     double ms = nowMs() - X.waitAt;
