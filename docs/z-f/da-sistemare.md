@@ -47,6 +47,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z]t: `prove\processo-prova.cpp` compila con un avviso** (prompt 178, c'era già). `build.bat prova` dà C4996
+  su `_snwprintf` alla riga 33: passare a `_snwprintf_s`.
+
 - [ ] **Motore: in [z]t un Ctrl+X fallito può rimettere il testo nel filtro di un'altra parte** (controllo del 178;
   `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, e
   `partSwap` cambia il filtro a parità di indirizzo: Ctrl+A e Ctrl+X in Processi con gli appunti occupati, entro il
