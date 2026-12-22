@@ -95,7 +95,7 @@ static int cellAt(float cx, float cy) {
     if (n == 0) return 0;
     bool lst = listView();
     float along = lst ? cx - A.cellX : cy, cross = lst ? cy : cx - A.cellX;
-    int first = 0, cnt = n;
+    int first = 0, cnt = n, slot0 = 0;
     if (!A.groups.empty()) {
         int gs = (int)A.groups.size(), g = groupAtLen(along), o = g;
         while (o < gs && A.groups[o].n == 0) o++;
@@ -105,8 +105,13 @@ static int cellAt(float cx, float cy) {
         if (lst) cross -= A.rowH;
         first = gr.first;
         cnt = gr.n;
+        slot0 = (int)gr.slot0;
     }
     int line = std::max(0, (int)floorf(along / lineLen()));
+    if (tableSlotted(A, lines())) { // il confronto: la linea è un posto; se è una riga vuota, la voce che segue (o l'ultima del gruppo)
+        int vi = tableSlotLower(A, slot0 + line);
+        return std::max(first, std::min(first + cnt - 1, vi));
+    }
     int k = gridView() || lst ? std::max(0, std::min(pl - 1, (int)floorf(cross / (lst ? A.cellH : A.cellW)))) : 0;
     return first + std::max(0, std::min(cnt - 1, line * pl + k));
 }
@@ -142,8 +147,9 @@ static void mqEnd() {
 }
 
 // Tasto sinistro premuto nella lista fuori da icona e nome (r: riga, -1 = spazio vuoto: sotto le
-// righe, tra i gruppi o sull'intestazione di un gruppo)
-static void mqPress(int x, int y, int r, bool shift, bool ctrl) {
+// righe, tra i gruppi o sull'intestazione di un gruppo). blank: -1 perché è una riga vuota del confronto: un
+// clic lì non fa niente (né toglie la selezione), ma il rettangolo parte come dallo spazio vuoto (DESIGN §7, "Righe allineate")
+static void mqPress(int x, int y, int r, bool shift, bool ctrl, bool blank) {
     MQ.base = A.selFlags;
     MQ.sel = A.sel;
     MQ.anchor = A.anchor;
@@ -163,7 +169,7 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl) {
         } else {
             moveCursorTo(r, shift, ctrl);
         }
-    } else if (!shift && !ctrl && groupHeadAt(x, y) < 0) {
+    } else if (!shift && !ctrl && !blank && groupHeadAt(x, y) < 0) {
         selClear(); // clic sullo spazio vuoto: toglie la selezione, il cursore resta (come Explorer). Sull'intestazione di un gruppo il clic chiude o apre e basta
     }
     SetCapture(A.hwnd);
@@ -259,9 +265,7 @@ static void mqTick() {
     float edgeLo = (lst ? A.listX : A.listTop) + A.rowH, edgeHi = (lst ? itemsRight() : A.listTop + A.listH) - A.rowH;
     float d = m < edgeLo ? m - edgeLo : m > edgeHi ? m - edgeHi : 0;
     if (d != 0 && maxScroll() > 0) {
-        A.scrollTarget += A.rowH * dragScrollRows(d, A.rowH);
-        clampScroll();
-        A.scrollY = A.scrollTarget;
+        scrollBy(A.rowH * dragScrollRows(d, A.rowH), true);
     }
     mqUpdate(); // anche senza scorrere: la rotellina può aver spostato la lista sotto il rettangolo
 }
@@ -312,9 +316,11 @@ static void mqFollow(bool viewChanged) {
     MQ.startY = b.y;
 }
 
-// Esc: rimette la selezione di prima del clic
+// Esc: rimette la selezione di prima del clic. Anche con la sola pressione (MQ.armed, il rettangolo non
+// ancora partito), che blocca gli altri tasti come un gesto: senza, al rilascio valeva il clic sulla
+// destinazione di un collegamento o sull'intestazione di un gruppo (WM_LBUTTONUP li vuole con MQ.armed)
 static bool mqCancel() {
-    if (!MQ.active) return false;
+    if (!MQ.active && !MQ.armed) return false;
     PaneScope ps(mqScope());
     if (mqSameList()) {
         A.selFlags = MQ.base;
@@ -422,7 +428,7 @@ template <class Fn> void FileRows::fitTexts(int b, const std::vector<uint32_t>& 
         for (uint32_t ei : view) {
             uint32_t a = l->e[ei].attr;
             int key = 0;
-            for (int i = 0; i < 6; i++) if (a & kAttrBits[i]) key |= 1 << i;
+            for (int i = 0; i < kAttrN; i++) if (a & kAttrBits[i]) key |= 1 << i;
             if (!seen[key]) { seen[key] = true; fn(buf, attrText(a, buf), false); }
         }
     } else if (b == COL_TYPE) {

@@ -7,7 +7,14 @@
 // tasto ancora premuto, e appena l'estrazione finisce parte il trascinamento di Windows. Rilasciando
 // prima, non parte niente (e l'estrazione si ferma). Di solito sono pochi millisecondi.
 
-static thread_local int g_zipRunning = 0;          // estrazioni in corso: dopo LOADING_AFTER l'avviso "Estrazione…"
+// Estrazioni in corso, una voce per estrazione: il riquadro che l'ha chiesta. Dopo LOADING_AFTER l'avviso
+// "Estrazione…" in ognuno di quei riquadri, anche dopo F6, finché la sua ultima estrazione non finisce
+static thread_local std::vector<uint32_t> g_zipBusyPanes;
+static thread_local double g_zipTimerAt = 0; // quando scade il timer 14 (nowMs), per non rimandarlo
+static void zipTimerSet(int ms) {
+    SetTimer(A.hwnd, 14, (UINT)ms, nullptr);
+    g_zipTimerAt = nowMs() + ms;
+}
 static const wchar_t kZipBusy[] = L"Estrazione dall'archivio\x2026";
 
 // Estrae le voci indicate della cartella aperta (dentro uno zip). Ritorna la generazione (0: non partita)
@@ -15,6 +22,8 @@ static uint64_t zipJobStart(int kind, std::vector<uint32_t> items) {
     if (!A.cur || !A.cur->zipLen || items.empty()) return 0;
     std::unique_ptr<ZipJob> j(new ZipJob);
     j->hwnd = A.hwnd;
+    const uint32_t pane = paneActiveId(); // j va al thread: dopo workStart non si legge più
+    j->pane = pane;
     j->kind = kind;
     // Del processo come g_zipLatest (zip.cpp), con cui si confronta: una copia superata da una copia
     // in un'altra finestra non scrive più gli appunti, e il trascinamento è uno solo alla volta
@@ -27,17 +36,32 @@ static uint64_t zipJobStart(int kind, std::vector<uint32_t> items) {
     // (se nessuno l'ha cambiato intanto): un'estrazione dello stesso tipo già in corso continua,
     // salvo che non l'abbia guardato proprio in quell'istante
     LONG64 prev = InterlockedExchange64(&g_zipLatest[kind], (LONG64)gen);
-    if (!workStart<zipJobRun>(j)) { InterlockedCompareExchange64(&g_zipLatest[kind], prev, (LONG64)gen); return 0; }
-    if (g_zipRunning++ == 0) SetTimer(A.hwnd, 14, ui::LOADING_AFTER, nullptr);
+    if (!workStart<zipJobRun>(j)) {
+        workStartFailed(L"Impossibile leggere l'archivio"); // subito: legge il codice dell'errore
+        InterlockedCompareExchange64(&g_zipLatest[kind], prev, (LONG64)gen);
+        return 0;
+    }
+    // Il primo lavoro di un riquadro anticipa il timer a LOADING_AFTER, se scadeva dopo: lì l'avviso arriva
+    // presto, non al prossimo rinnovo. Non lo rimanda mai: a estrazioni fitte (Ctrl+C tenuto su un file
+    // piccolo) il rinnovo di chi mostra già l'avviso non arriverebbe, e il suo avviso scadrebbe
+    const bool fresh = std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), pane) == g_zipBusyPanes.end();
+    const bool idle = g_zipBusyPanes.empty();
+    g_zipBusyPanes.push_back(pane);
+    if (idle || (fresh && g_zipTimerAt - nowMs() > ui::LOADING_AFTER)) zipTimerSet(ui::LOADING_AFTER);
     return gen;
 }
 
-// Timer 14: l'estrazione dura; l'avviso resta finché non finisce
+// Timer 14: le estrazioni durano; l'avviso resta, in ogni riquadro che ne ha una, finché non finisce
+// (quella di un riquadro chiuso nel riquadro attivo, dove andrà anche il suo esito)
 static void zipOnTimer() {
     KillTimer(A.hwnd, 14);
-    if (g_zipRunning <= 0) return;
-    notice(kZipBusy, true);
-    SetTimer(A.hwnd, 14, ui::NOTICE_RENEW, nullptr);
+    if (g_zipBusyPanes.empty()) return;
+    for (size_t i = 0; i < g_zipBusyPanes.size(); i++) {
+        if (std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.begin() + (ptrdiff_t)i, g_zipBusyPanes[i]) != g_zipBusyPanes.begin() + (ptrdiff_t)i) continue; // già detto
+        PaneOn on(paneIndex(g_zipBusyPanes[i]));
+        notice(kZipBusy, true);
+    }
+    zipTimerSet(ui::NOTICE_RENEW);
 }
 
 static const wchar_t* zipWhy(int err) {
@@ -49,7 +73,8 @@ static const wchar_t* zipWhy(int err) {
     }
 }
 
-static std::wstring leafName(const std::wstring& p) { return p.substr(p.find_last_of(L'\\') + 1); }
+// L'ultimo elemento di un percorso, come stringa (leafOf, fileops.cpp, dà un puntatore dentro quello)
+static std::wstring leafName(const std::wstring& p) { return std::wstring(leafOf(p)); }
 
 // Voci non estratte: il primo motivo, e quante altre
 static void zipFailNotice(const ZipJob* j, const std::wstring& before) {
@@ -67,33 +92,46 @@ static bool zipDragButtonDown() {
 }
 
 // Il tasto è stato rilasciato (o il mouse preso da altri) prima della fine dell'estrazione
-static void zipDragCancel() {
-    if (!DD.zipWait) return;
+// (anche con Esc: vero se c'era un'estrazione da fermare)
+static bool zipDragCancel() {
+    if (!DD.zipWait) return false;
     DD.zipWait = 0;
     InterlockedExchange64(&g_zipLatest[ZJ_DRAG], 0); // il thread smette di estrarre
     if (GetCapture() == A.hwnd) ReleaseCapture();
+    return true;
 }
 
 // Fine di un'estrazione (WM_APP_ZIP)
 static void onZipJob(ZipJob* j) {
-    if (--g_zipRunning <= 0) {
-        g_zipRunning = 0;
-        KillTimer(A.hwnd, 14);
-        // L'avviso è del riquadro attivo quando si è rinnovato: cambiando riquadro può essere in un altro
-        for (int k = 0; k < (int)A.panes.size(); k++)
-            if (paneSt(k).note.text == kZipBusy) paneSt(k).note.text.clear();
-    }
+    if (auto it = std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), j->pane); it != g_zipBusyPanes.end()) g_zipBusyPanes.erase(it);
+    if (g_zipBusyPanes.empty()) KillTimer(A.hwnd, 14);
+    // L'avviso va via dai riquadri senza più estrazioni. Quella di un riquadro chiuso lo mostra nel
+    // riquadro attivo (zipOnTimer), che lo tiene finché lei dura: senza, sparirebbe fino al prossimo rinnovo
+    const bool orphan = std::any_of(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), [](uint32_t id) { return paneIndex(id) < 0; });
+    for (int k = 0; k < (int)A.panes.size(); k++)
+        if (paneSt(k).note.text == kZipBusy && !(orphan && k == A.pane) &&
+            std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), A.panes[(size_t)k].id) == g_zipBusyPanes.end())
+            paneSt(k).note.text.clear();
     A.zipMs = j->ms;
     A.zipBytes = j->bytes;
     A.dirty = true;
+    // L'esito è del riquadro che ha chiesto l'estrazione. Non il trascinamento: è un gesto, col tasto
+    // premuto il riquadro non cambia, e il suo ciclo (dragRun) non gira dentro un PaneOn
+    PaneOn on(j->kind == ZJ_DRAG ? -1 : paneIndex(j->pane));
     bool latest = !workGone(&g_zipLatest[j->kind], j->gen);
     std::wstring first = j->items.empty() ? L"" : leafName(j->items[0]);
     if (j->openErr) {
         if (j->kind != ZJ_DRAG || j->gen == DD.zipWait) {
-            wchar_t b[64];
-            _snwprintf(b, 63, L" (codice %lu)", (unsigned long)j->openErr);
-            b[63] = 0;
-            notice(L"Impossibile leggere l'archivio " + leafName(j->archive) + b, false);
+            DWORD e = j->openErr;
+            // I codici del lettore (zip.cpp) hanno il loro perché; gli altri sono errori di Windows sul file
+            const wchar_t* why = e == ERROR_BAD_FORMAT    ? L"non è un archivio zip valido"
+                               : e == ERROR_NOT_SUPPORTED ? L"archivio su più dischi, non supportato"
+                               : e == ERROR_READ_FAULT    ? L"lettura non riuscita"
+                               : e == ERROR_CANNOT_MAKE   ? L"cartella temporanea non creata"
+                                                          : errWhy(e);
+            // La cartella temporanea manca quando l'archivio si è letto: non è l'archivio che non si legge
+            notice(std::wstring(e == ERROR_CANNOT_MAKE ? L"Impossibile estrarre da " : L"Impossibile leggere l'archivio ") +
+                       leafName(j->archive) + L": " + why + L" (codice " + std::to_wstring(e) + L")", false);
         }
         if (j->kind == ZJ_DRAG && j->gen == DD.zipWait) zipDragCancel();
         delete j;

@@ -1,6 +1,6 @@
 ---
 name: prova
-description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (build.bat z-f dev per la build di prova, build.bat prova per i programmi di prove\; o zig, o incrociata da Linux), finestra di prova separata con prove\dev.bat, gli altri script di prove\, le prove a schermo con messaggi alla finestra (prove\finestra-prova.py, lo stesso per [z]f e [z]t, senza permesso dello schermo: foto, clic, destro, tasto, testo, i limiti dei messaggi), le regole dello strumento dello schermo per ciò che i messaggi non possono fare (Zyruel al PC, le sue finestre, cartella di prova, zoom prima di premere, chiusura per PID), la copia sul PC da una sessione cloud, il registro build\z-f-log.txt con le voci normali, le misure di avvio e dove scrivere le prove a mano che restano. Da usare prima di provare una modifica o misurare.
+description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (build.bat z-f dev per la build di prova, build.bat prova per i programmi di prove\; o zig, o incrociata da Linux), finestra di prova separata con prove\dev.bat, gli altri script di prove\, le prove a schermo con messaggi alla finestra (prove\finestra-prova.py, lo stesso per [z]f e [z]t, senza permesso dello schermo: foto, clic, destro, tasto, testo, i limiti dei messaggi; le foto di riferimento prove\riferimento.py a 100%, 175% e 200% con prove\dev.bat --scala=1.75), le regole dello strumento dello schermo per ciò che i messaggi non possono fare (Zyruel al PC, le sue finestre, cartella di prova, zoom prima di premere, chiusura per PID), la copia sul PC da una sessione cloud, il registro build\z-f-log.txt con le voci normali, le misure di avvio e dove scrivere le prove a mano che restano. Da usare prima di provare una modifica o misurare.
 ---
 
 # /prova — provare [z]f sul PC
@@ -8,7 +8,8 @@ description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (
 Le prove si fanno **su un PC vero, non a memoria.** Zyruel preferisce che le faccia Claude quando
 può (con i messaggi alla finestra, sezione 4, e solo dove non bastano con il controllo dello
 schermo); altrimenti gli si chiede uno screenshot. Il monitor di Zyruel è a 175%: l'aspetto si
-giudica anche lì.
+giudica anche lì, e a 96 DPI lo si prova con `--scala=1.75` e le foto di riferimento (4.4); a Zyruel
+resta il «mi piace».
 
 **Comune e di [z]f.** Valgono per tutta la suite (anche per una modifica a `core/`, che si prova
 in tutte le app nello stesso commit, D-012): le sezioni 4 (provare a schermo: `finestra-prova.py`
@@ -47,6 +48,22 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     dal 118) salva `impostazioni.txt` in `%APPDATA%\z-motore-minimo` e chiude: con il file in sola
     lettura (`(Get-Item $f).IsReadOnly = $true`) il registro ha "impostazioni.txt non scritto"
     con il codice di Windows (0x0005), con il file scrivibile nessuna riga; poi si toglie il file.
+    `--prova-scrittura-vuota` (senza finestra, dal 150) toglie `APPDATA` e scrive solo in `%TEMP%`: nel
+    registro `make` 0, `done(false)` 3, `done(true)` 1 e «righe non scritto» 3, «prova rete: codici sbagliati» 0, «righe due fallite» 1, «righe fallita saltata fallita» 2 e
+    «make saltati» 1. `--prova-menu=300` dà
+    anche «modificatori che lasciano aperto» 5, «modificatori che lasciano la conferma» 5, «tasti che
+    annullano la conferma» 2, «modificatore tenuto premuto lascia la conferma» 1 e «opzioni dopo il
+    layout» 0; `motore-minimo --prova-scambio` (dal 156, con una seconda finestra e una già distrutta):
+    un controllo in corso non è uno scambio (0), uno scambio in corso lo è (1), il richiamo
+    `appUpdateSwapEnded` arriva 1 volta dopo il round con finestra e 2 in tutto dopo quello senza (la
+    seconda finestra dà 2), e alla fine lo scambio non è più in corso (0). `motore-minimo` esce 0 anche
+    con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
+    del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
+    `--prova-filtro` (dal 174) dà 59 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
+    dà 36 righe «prova colonne», tutte a 1 (tutte e due aspettano che la finestra non sia più ridotta a
+    icona: `finestra-prova.py <pid> dietro`); `--colonne-nascoste` accende `TableCols::hideUnfit`
+    per le prove a schermo. Il registro si accumula tra i
+    giorni: di una prova si leggono le righe nuove.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**
@@ -123,8 +140,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   prove a messaggi (sezione 4) non succede: la finestra si avvia ridotta da PowerShell,
   `Start-Process build\z-f-dev.exe -ArgumentList "--new-window" -WindowStyle Minimized -PassThru`
   (dà il PID), e `finestra-prova.py <pid> dietro` la rimette com'era sotto tutte le altre, senza
-  attivarla. Non con `cmd //c 'start …""…'` da Bash: Git Bash rovina le virgolette vuote del titolo
-  e Windows mostra a Zyruel "Impossibile trovare '\\'" (successo più volte, l'ultima nel 099). Con lo strumento dello schermo, prima di avviarla uno screenshot; se c'è testo che non
+  attivarla. Non con `cmd //c 'start …'` da Bash con un titolo tra virgolette, vuoto o no (nel 173 `start /wait "x"` non ha lanciato niente): Git Bash rovina le virgolette del titolo
+  e Windows mostra a Zyruel "Impossibile trovare '\\'" (successo più volte, l'ultima nel 099 e il 18/12/2026: dal 20/12/2026 lo ferma `.claude/hooks/regole.sh`, anche da PowerShell). Con lo strumento dello schermo, prima di avviarla uno screenshot; se c'è testo che non
   è nostro, la si chiude per PID e si aspetta.
 - **`build\z-f-dev.exe` in uso da una finestra non nostra** (il link fallisce con LNK1104): non la
   si chiude. Si rinomina l'exe (`mv build/z-f-dev.exe build/z-f-dev-in-uso-<pid>.exe`: Windows lo
@@ -144,7 +161,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   testo, JSON, XML, Markdown, un binario, sottocartelle, uno zip, un collegamento, file e cartella
   nascosti) in `%LOCALAPPDATA%\Temp\z-f-prova\<nome>`, rifatta da capo; stampa il percorso Windows
   e, con `--apri`, il PID della finestra di prova (con `--misura L A` portata a L × A pixel veri, come
-  `sposta.ps1`). `cartella.sh --via <nome>` la toglie. Al posto
+  `sposta.ps1`). `cartella.sh --via <nome>` toglie una cartella qualsiasi di
+  `%LOCALAPPDATA%\Temp\z-f-prova` (anche quelle fatte a mano da una prova; nome in minuscole,
+  cifre e trattini): è il modo di cancellarle, al posto di `rm -rf "$R/…"` (5 degli 11 blocchi
+  della guardia zw nella 1.0.0-beta.15 erano lì); le cartelle di prova nuove si fanno lì
+  dentro, non in `Temp`. Al posto
   di `mkdir` e `rm -rf "$S/…"` a mano (4 blocchi della guardia zw nella 1.0.0-beta.11).
   **Si cancellano solo elementi di prova** (le cartelle di `cartella.sh`, quelle fatte dalla
   sessione nello scratchpad, i `.tmp` di prova in `%APPDATA%\z-f-dev`), e con il percorso scritto
@@ -172,32 +193,58 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   attributo cambiato e compressa, confrontate con la lettura della cartella; con
   `<cartella> --osserva <s>` mostra per s secondi ogni notifica e che cosa diceva la lettura di
   quella voce (per vedere che cosa arriva mentre [z]f apre la cartella);
+- `ZF_LNK_LENTO=<ms>` (variabile d'ambiente, solo z-f-dev): la lettura di ogni collegamento dura `<ms>`
+  in più, per le destinazioni che arrivano durante un gesto (ordine per Destinazione);
 - `ZF_GPU_PERSA=<ms>` (variabile d'ambiente, solo z-f-dev): la finestra che disegna dopo `<ms>`
   dalla sua nascita fa come se il Present avesse perso il device, una volta per processo: il
   ripristino si prova senza reimpostare il driver vero (che tocca tutti i programmi). Nel registro
   "GPU persa" (0x887A0007) e "GPU ripristinata";
+- `ZF_ICONA_FALLISCI=<n>` (variabile d'ambiente, solo z-f-dev): i primi `n` tentativi di aggiungere
+  l'icona nell'area di notifica falliscono, come con un Explorer lento all'accesso. Con 21 (1 + 20 a
+  tempo, 63 s) il processo `--icona` deve restare vivo, e `prove\icona-prova.py taskbar` rimette
+  l'icona (riga "aggiunta dopo i tentativi falliti"); si avvia con `Start-Process` di PowerShell con
+  la variabile impostata nella sessione, e si chiude con `prove\icona-prova.py chiudi`;
 - `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
   prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
-  chiuse; `mostra` dice cosa è cambiato;
+  chiuse; `mostra` dice cosa è cambiato. Si lancia da Bash (da PowerShell `bash` non c'è e il
+  `rimetti` non parte); la copia `dati-<nome>` si cancella solo dopo aver letto «rimessi: …», mai
+  nello stesso comando (18/12: `rimetti` non partito e copia cancellata, a mano si è ripulito
+  `recenti.txt`);
 - `preferiti-formato.sh`: la prova di `preferiti.txt` senza schermo (righe vecchie e nuove, zip,
   cartella segnata `file`, nome dato a mano, UTF-8, file che manca): z-f-dev ridotta a icona e
   senza attivarsi (non prende la tastiera), il file riscritto confrontato con quello atteso, i dati
   di prima rimessi. Con le finestre di z-f-dev chiuse;
+- `rete.ps1 su|cade|torna|giu|mostra`: un'unità di rete vera sul PC (condivisione SMB `prova` e `Z:` → `\\127.0.0.1\prova`, DRIVE_REMOTE); creare e togliere la condivisione vuole l'amministratore (un UAC a comando, lo accetta Zyruel), `Z:` no. `cade` toglie la condivisione e lascia `Z:`, `torna` la rimette, `giu` pulisce: sempre `giu` a fine prova (SMB è in ascolto anche per la rete di casa);
 - `rete-prova.sh crea|togli|mostra`: i dati di prova della rete senza un server (tre percorsi di
   rete di Windows in Network Shortcuts, verso una cartella su C:, la stessa da `\\localhost\C$` e
   un indirizzo che non risponde; cinque preferiti finti in `%APPDATA%\z-f-dev`). I percorsi di rete
   valgono per tutto l'account: si vedono anche in Explorer e nelle finestre vere di [z]f di
   Zyruel, quindi `togli` appena finita la prova;
+- `rete-avvio.py [--giri N] [--attesa S] [caso …]` (154): il tempo alla finestra con un percorso dato
+  sulla riga di comando (cartella, file, `/select,`, percorso che non c'è, rete che non risponde
+  `\\192.0.2.1\prova`, file su `\\localhost\C$`); ogni caso è un processo `z-f-dev` suo, esito OK
+  sotto 200 ms;
+- `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,
+  riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce);
+  Ctrl, Maiusc e AltGr con lo stato dei tasti della sola finestra di prova, niente appunti;
+- `clic-rimandato-prova.py` (155): il clic rimandato su una voce già selezionata con la cartella che
+  cambia a tasto premuto (messaggi alla finestra, foto in `build\clic-rimandato-N.png`);
+- `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
+  con `mklink /J` verso una cartella altrove o accanto, cartelle normali, solo maiuscole, dentro una
+  giunzione); legge il titolo di z-f-dev ridotta a icona, senza mouse né tastiera. Con una lettera
+  (`Z`, da `net use Z: \\127.0.0.1\C$`, senza amministratore) la prova passa da un'unità collegata.
+  Con `prove/dati-dev.sh salva|rimetti` intorno: la finestra scrive `recenti.txt` di z-f-dev;
 - `libero.ps1`: da quanti secondi il PC non riceve mouse né tastiera; le prove che portano finestre
   in primo piano partono solo a PC libero, controllato **prima** di avviare qualsiasi finestra o
   menu di prova (anche una sola, anche con un messaggio simulato: il menu prende il fuoco);
 - `icona-prova.py clic|destro|chiudi|taskbar` (prompt 056): al processo `z-f-dev.exe --icona` manda i
   messaggi di Explorer (il clic sull'icona in X, Y dello schermo, "Chiudi", TaskbarCreated) senza
   muovere mouse né tastiera. Il clic vero sull'icona non si simula: `prove\solo-zyruel.md`;
-- `finestre.ps1`: le finestre di z-f-dev con PID, posizione e misura (pixel veri, per
+- `finestre.ps1`: le finestre di z-f-dev con PID, posizione, misura e DPI (pixel veri, per
   `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano. Tutte le
   finestre di ogni processo, dall'alto in basso, con quella in primo piano, ingrandita, ridotta o
-  nascosta e il posto da non ingrandita (quello di un profilo);
+  nascosta e il posto da non ingrandita (quello di un profilo). Anche quelle di servizio senza
+  titolo: il menu a comparsa (`z-f-dev-popup`), l'avviso e la finestra nascosta dell'icona;
 - `finestre-prova.py <prova>` (`python -I prove/finestre-prova.py …`): più finestre dello stesso
   processo (Ctrl+N) senza lo strumento dello schermo, con tasti veri, catture e confronto dei
   pixel. Prove: `impostazioni` (un'opzione di [z]f arriva all'altra finestra, una della finestra
@@ -214,7 +261,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `finestre_separate`; anche con la prima chiusa), `riavvio [icona]` (il riavvio dopo un
   aggiornamento: finestre e posti di prima, la ridotta a icona resta tale; `esterno`, `riavvio`,
   `nascosta`, `crash`, `bloccato` e `aggiornamento` vogliono nessun altro z-f-dev aperto, anche con
-  `--forza`), `nascosta` (due finestre, il Cestino
+  `--forza`), `nascosta` (due finestre, la copia
   di 6000 file nella prima, tutte e due chiuse e una cartella da fuori con `finestre_separate`:
   `schede.txt` torna "aperto=" con la sola finestra nuova; vuole anche lei nessun altro z-f-dev
   aperto; con `nascosta scheda` senza `finestre_separate`: la principale nascosta torna visibile),
@@ -254,7 +301,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   nel processo in pochi ms, salvata in BMP (prompt 068). Le coordinate di un punto del PNG di `png()` valgono dal
   `GetWindowRect` della finestra, non dall'area interna. Serve il PC fermo (`libero.ps1`); una
   schermata intera mostra il desktop di Zyruel: per il pannello bastano le zone. Il DPI del PC è
-  `GetDpiForSystem()`: a 96 le prove a 175% restano a Zyruel (prompt 054, 9/12);
+  `GetDpiForSystem()`: a 96 le prove a 175% si fanno con `--scala=1.75` (`motore-minimo`; in [z]f dal prompt 136), tranne ciò che disegna Windows (menu della shell, dialoghi, ombra di DWM);
 - **Un'opzione a schermo con i tasti veri, senza lo strumento dello schermo** (i messaggi di
   `finestra-prova.py` non tengono Ctrl, sezione 4; Zyruel in remoto: `request_access` non si può
   approvare, `libero.ps1` dice migliaia di secondi): `cartella.sh <nome> --apri` per il PID,
@@ -269,8 +316,18 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   prompt 068): è il modo normale di provare a schermo, `finestra-prova.py` (sezione 4). Dopo
   `Prova().avvia(cartella)` `foto`, `clic`, `tasto` e `testo` valgono con il suo PID, e così si
   confrontano i pixel di due build (menu col tasto Menu, voce attiva, avvisi, la tendina dei profili
-  dal suo pulsante, il menu del launcher con `icona-prova.py clic`: classe `z-f-dev-menu`, che
-  `finestra-prova.py` non prende);
+  dal suo pulsante, il menu del launcher con `icona-prova.py destro X Y` e poi
+  `finestra-prova.py <pid> --classe popup foto|muovi|clic`: il PID è quello che dice `elenco` o
+  `finestre.ps1`, di solito [z]f acceso; senza `--classe` i comandi vanno alla finestra principale);
+- `prove\confronto-messaggi-prova.py <vedi|menu|rete-conferma no|si|locale|grande no|si|primo-clic|doppio-clic
+  [stesso-ordine]|gruppi-stato|rete-elimina|lotto-gesto [premuto] [fine]|lotto-gesto doppio [destro]|lotto-totali|cache-altro-lato>`
+  (dal 157): le prove del confronto a soli messaggi, con una
+  finestra ridotta e senza tasti veri; alla finestra della shell si risponde con `prove\premi-shell.ps1`.
+  `--exe <file>` prova una build di prima. `lotto-gesto`, `lotto-totali` e `cache-altro-lato` (dal 171)
+  usano `ZF_CONTENUTO_LENTO=<ms>` (ogni gruppo del confronto per contenuto dura di più),
+  `ZF_TOTALE_LENTO=<ms>` (ogni conto di una cartella dura di più) e `ZF_CACHE_PIENA` (cache delle
+  dimensioni piena, ogni totale scaduto), solo z-f-dev. Le prove con tasti veri
+  (`confronto-azioni-prova.py`, `confronto-prova.py`, `riquadri-prova.py`) vogliono il PC fermo;
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",
@@ -283,6 +340,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sparite, aperte una dopo l'altra con Ctrl+2 e Ctrl+3: ripiegano tutte e due). Screenshot in
   `%LOCALAPPDATA%\Temp\z-f-prova\riquadri-*.png`;
 - `istanza.bat`: istanza unica e `/select`;
+- uno zip grande per provare l'annullamento dell'estrazione si fa con `zlib` a livello 6: lo `zlib-ng`
+  di Python 3.14 con `compresslevel=1` scrive un solo blocco Deflate, che `zInflate` non interrompe
+  (172, `da-sistemare.md`);
+- in `z-f-dev` non si preme Invio in "Vai a" su una riga "Esegui: …": apre il file col programma
+  associato (per uno `.zip` con parametri, il [z]f installato di Zyruel). Dal 180 uno zip da solo,
+  senza parametri, si apre come cartella: prima di Invio si guarda che la riga non sia "Esegui" (172);
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`). Nel
   tempo, in sola lettura anche su un [z]f aperto (112): `-Every 1 -For 600 -Csv <file>` scrive ogni
@@ -299,6 +362,42 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   fotografato all'inizio, alla fine, dopo un ingresso e dopo F5: "N cartelle" della riga
   "dimensione cartelle (thread)" deve restare 5, poi 10 e 15. Un picco di memoria che dura meno
   di un campione di `memoria.ps1` si cerca prima con `Get-Process` a 50 ms (`.Refresh()`);
+- `stabilita.py [--ore 8] [--giri N] [--episodio 25] [--campione 300] [--avvii 30] [--senza-finale] [--forza] [--solo <operazione>] [--campione-giri N] [--attesa S] [--opzioni "…"]`
+  (140): la stabilità in una sessione lunga, per una notte. Una principale di `z-f-dev` che resta
+  aperta e intorno un ciclo di giri: una finestra nuova (cartella consegnata da fuori con
+  `finestre_separate=1`, quindi niente Ctrl+N), entra e torna, F5, filtro, «Vai a» (F4), anteprima
+  (Alt+P), tasti, rotellina, ridimensiona, riduci e ripristina, poi chiusa; sulla principale una
+  scheda (+ e clic centrale), F12, la cartella con 5000 file in una finestra sua; ogni N giri a
+  rotazione un episodio in un processo suo (GPU persa `ZF_GPU_PERSA`, lettura lenta
+  `ZF_LETTURA_LENTA`, `\\192.0.2.1\prova` che non risponde: la finestra deve comparire subito).
+  Ogni 5 minuti (e ai giri 10, 100, 200…) memoria privata e working set, handle, thread (da
+  `memoria.ps1`), GDI e USER (`GetGuiResources`: F12 non li mostra), le righe nuove del registro
+  non normali (§6) e `z-f-crash.txt` (dal 158 in coda, ogni voce con data e ora, PID e versione, tetto
+  64 KB), di cui tiene una copia delle voci nuove. Alla fine cicli di avvio e chiusura, un crash forzato per PID con la ripresa
+  (`schede.txt`) e `build\stabilita\<data-ora>\resoconto.md` (con `eventi.txt` e `campioni.csv`).
+  **Niente tasti né mouse veri e niente schermo**: solo `PostMessage`, `SendMessageTimeout` e
+  `WM_CLOSE`, quindi gira anche con lo schermo spento (con la sola eccezione di una cattura
+  all'inizio per verificare le schede: se non va, le salta); tiene sveglio il sistema
+  (`SetThreadExecutionState`), non parte a batteria né con altri `z-f-dev` aperti né con il PC
+  fermo da meno di 20 s (`--forza` salta il secondo e il terzo), e se durante il ciclo qualcuno usa il
+  PC aspetta. `--breve` (12 giri, un episodio ogni 4, 3 avvii, circa 5 minuti) è la prova dello
+  script; un file `build\stabilita\STOP` lo ferma dopo il giro in corso. La soglia (Deciso, 18/12): privata,
+  handle, GDI, USER o thread oltre il 10% dal giro 10 al giro 100, a finestre chiuse. Dal 21/12 un
+  secondo criterio, sulla sola memoria privata: la retta dei campioni dal giro 50 oltre 0,10 MB per
+  giro dà un SÌ nel resoconto, e con meno di 4 campioni «non valutabile» (`SOGLIA_PENDENZA`; Deciso con
+  Zyruel il 21/12: criterio, soglia e regola; il motivo è proposto da Claude); l'handle resta un'informazione
+  perché sale a gradino. Le cartelle
+  di prova sono in `%LOCALAPPDATA%\Temp\z-f-prova\stabilita-ciclo` e le toglie lui;
+- `handle-tipi.py <pid> [--nomi] [--csv f] [--ogni N --per M]` (159): gli handle di un processo per
+  tipo. Una prova di più ore va lanciata staccata dall'app, con `Invoke-CimMethod -ClassName
+  Win32_Process -MethodName Create` da PowerShell: un lavoro in background della sessione o
+  `Start-Process` muoiono quando l'app si chiude;
+- `crash-prova.cpp` e `uscita-scambio-prova.cpp` (dal 158, `build.bat prova`): il registro dei crash col
+  codice vero del filtro (tre processi che cedono: tre voci in coda con data, PID e versione; il file di
+  prima resta; il tetto; il filtro senza allocare, con l'heap bloccato) e la chiusura dell'ultima finestra
+  durante lo scambio dell'exe, con una finestra vera e il motore vero (lo stato dello scambio lo mette la
+  prova: il consenso di Windows non si clicca). `correzioni-messaggi-prova.py esc-ricarica [--exe <file>]`: Esc dopo la
+  ricarica, a soli messaggi;
 - `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png> [-colori]`: una zona dello schermo coi
   pixel veri (coordinate dello screenshot dello strumento), per i colori che lo screenshot
   schiarisce (sezione 4, tema chiaro); con `-colori` stampa anche i colori della zona, i più
@@ -381,6 +480,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   intestazione, imbuto, larghezze, adattamento, i tre menu; con `verifica` un'impronta di ogni risultato, per
   dire se due versioni del codice si comportano allo stesso modo; si esegue da `build\misura`,
   perché il registro va accanto all'exe; prima e dopo un cambio con `confronto.sh`, sezione 7),
+  `tabella-posti-prova.cpp` (il motore da solo, senza finestra, `build.bat prova prove\tabella-posti-prova.cpp
+  user32.lib`: la mappa dei posti della tabella, controlli con l'uscita 1 se uno non passa; con `misura` anche
+  i tempi su 100.000 voci; per il confronto col codice di prima, vedi l'intestazione del file; prompt 146a),
   `colori-prova.cpp` (il motore da solo: stampa tutti i `C_*` nei due temi e `WINDOW_*`, `NOTICE_*` con
   l'`id.h` di un'app trovato con `/I`, per esempio `build.bat prova prove\colori-prova.cpp /Iapp\z-f`;
   con `/DPROVA_APP` un'app d'esempio che cambia accento, finestra e avviso d'errore. Per il prima e il
@@ -397,8 +499,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - `uscita-prova.cpp <pid> [secondi]`: cosa tiene vivo un processo dopo la chiusura. Si avvia
   subito dopo `taskkill //PID <pid>` (senza `/F`) e scrive le pile dei thread quando cambiano,
   fino all'uscita (solo nomi di modulo e offset: per le funzioni di [z]f si ricompila con
-  `LINK='/MAP:build\z-f-dev.map' cmd //c '.\build.bat z-f dev'` e si cercano gli offset nel .map,
-  base `0x140000000`).
+  `cmd //c '.\build.bat z-f dev map'` e si cercano gli offset nel .map, base `0x140000000`; con un
+  `build.bat` di prima del 176, finché il ramo dell'app non unisce `dev-core`, si ricompila con
+  `LINK='/MAP:build\z-f-dev.map' cmd //c '.\build.bat z-f dev'`).
+- `winhttp-giri.cpp <url> [giri] [proxy|senza] [nuova|unica] [riprova]`: una GET WinHTTP ripetuta
+  contro il server di prova degli aggiornamenti, con la sequenza di `httpGet`; dice quale chiamata
+  fallisce e con che codice (12030). Si compila con `build.bat prova prove\winhttp-giri.cpp winhttp.lib`.
 - `tema-avvio.cpp [volte] [exe] [opzione]`: il tema all'avvio, a schermo. Avvia z-f-dev in una
   finestra separata e scrive i cambi di colore di quattro punti della finestra (letti dallo schermo
   ogni 6 ms circa) col tempo dall'avvio; il tema lo decide `%APPDATA%\z-f-dev\impostazioni.txt`.
@@ -439,7 +545,8 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
 
 ### 4.1 `finestra-prova.py`: i messaggi
 
-- **Il PID:** `bash prove/cartella.sh <nome> --apri` o `prove\dev.bat <cartella>` per [z]f,
+- **Il PID:** `bash prove/cartella.sh <nome> --apri` (`--fissa` per una cartella sempre uguale, `--scala N`
+  per forzare la scala: 4.4) o `prove\dev.bat <cartella>` per [z]f,
   `build\z-t-dev.exe` per [z]t. `python -I -X utf8 prove/finestra-prova.py elenco` dice le finestre
   di prova aperte (PID, HWND, classe, area interna, DPI). Si dà il **PID**, mai il nome di un exe
   (prenderebbe anche le finestre di altri). Con più finestre dello stesso processo (Ctrl+N) il PID
@@ -462,12 +569,24 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
   - `tasto <vk> [ripeti|alt]`, `testo <testo>` (un WM_CHAR per carattere, il filtro) e
     `msg <msg> <wp> <lp>` per un messaggio qualsiasi (Maiusc+F10: `msg 0x7B 0 0xFFFFFFFF`;
     l'uscita dalla finestra: `msg 0x2A3 0 0`);
-  - `misura`: area interna, origine, DPI; `dietro`: sezione 2.
+  - `misura`: area interna, origine, DPI; `dietro`: sezione 2;
+  - `cornice [--salva f] [--confronta f] [--fino px] [--misura l a]`: la cornice senza il mouse vero,
+    WM_NCHITTEST su una griglia (12 × 3 px, finestra a 1200 × 800, un carattere per punto: `.` area
+    interna, `C` titolo, `n` `M` `X` riduci, ingrandisci, chiudi, bordi e angoli); con `--confronta`
+    le righe diverse dal file `--salva` di un'altra build (la build di prima si avvia e si salva, poi
+    quella nuova: serve quando si tocca `core/chrome.cpp`, `appTitleHit` o la barra del titolo).
+    `cornice bottoni` poi manda
+    ingrandisci, ripristina, riduci e chiudi come WM_NCLBUTTONDOWN/UP e controlla `IsZoomed`,
+    `IsIconic` e la finestra chiusa: ingrandisce e riduce, quindi solo a PC fermo da 20 s. Non prova
+    snap layout, menu di sistema e hover (vogliono il mouse vero);
+  - `--classe popup|popup-avviso` (o `--hwnd`): la finestra di servizio del processo, il menu a
+    comparsa del launcher o il suo avviso, con gli stessi comandi.
 - **Le coordinate** sono dell'area interna in pixel veri (lo script è per monitor, come le app):
   984 × 672 a misura minima, la finestra intera 1000 × 680, in [z]f e in [z]t (12/12; il
   1000 × 680 che [z]t aveva nelle note era la finestra intera di `zt-prova.py foto`). Quelle di
   `png()` di `finestre-prova.py` (sezione 3) valgono invece dalla finestra intera. `misura` dice
-  il DPI: a 96 le prove a 175% restano a Zyruel (12/12: 96).
+  il DPI: a 96 le prove a 175% si fanno con `--scala=1.75` (§4.4; 12/12: 96), e con la scala forzata
+  `misura` dice 96 lo stesso.
 - **Più messaggi insieme, nessuna pausa:** `clic` manda movimento, pressione e rilascio di
   seguito; un elemento che compare solo sotto il mouse si prova così (4.2). Un avviso informativo
   dura 2,5 s (`NOTICE_INFO`): `clic …; foto … --attesa 0` nella stessa riga.
@@ -504,12 +623,21 @@ Verificati il 12/12/2026 con finestre vere di z-f-dev e z-t-dev, salvo dove dett
   (da `zt-prova.py`, non riprovato il 12/12); l'`hold_key` dello strumento non ripete (4.3).
 - **Restano all'altro metodo** il trascinamento di file (OLE, vuole il mouse vero), i dialoghi
   Apri/Salva (4.3), una cattura a metà animazione (`PrintWindow` più il PNG costano circa 100 ms:
-  `rotella-cattura.ps1`, sezione 3), l'aspetto a 175% e il giudizio di Zyruel.
+  `rotella-cattura.ps1`, sezione 3) e il giudizio di Zyruel; l'aspetto a 175% non è più tra questi:
+  si misura con `--scala=1.75` e le foto di riferimento (4.4).
 
 ### 4.3 Lo strumento dello schermo: le regole
 
 Solo per ciò che 4.2 lascia fuori. Tutto qui sotto vale per `z-f-dev.exe` e, con il suo nome, per
 `z-t-dev.exe`.
+
+- **Un clic su un'icona dell'area di notifica solo se è la nostra, identificata prima** (21/12/2026:
+  nella prova 170 un tasto destro su un'icona presa a caso era di un altro programma avviato come
+  amministratore; il suo menu è rimasto aperto più di 12 minuti e finché c'è `SetCursorPos` e Esc
+  non fanno niente). Prima del clic si legge il tooltip dell'icona (mouse fermo sopra) o si cerca la
+  finestra dell'icona per PID di `--icona`; se non si riconosce, non si clicca e la voce resta a Zyruel.
+  Un menu di un altro programma lasciato aperto non si chiude con tasti (Alt+F4 può chiudere il suo
+  programma): lo si dice a Zyruel.
 
 - **Il permesso (`request_access`) si dà solo sul PC, una volta per sessione**
   (https://code.claude.com/docs/en/desktop.md, "Computer use"): se Zyruel non è lì la richiesta
@@ -664,6 +792,50 @@ Solo per ciò che 4.2 lascia fuori. Tutto qui sotto vale per `z-f-dev.exe` e, co
   simula `dialoghi-prova ritorno <pid di z-f-dev> <A> <B> [ms] [ms in [z]f]`, che funziona anche a
   PC bloccato (porta davanti le finestre e legge il primo piano dalla notifica).
 
+### 4.4 Foto di riferimento: l'aspetto a 100%, 175% e 200% in un confronto
+
+Un cambio di aspetto si vede in un numero, non a occhio (prompt 136). `prove/riferimento.py` fa la foto
+di un ritaglio della finestra di prova (la cattura di `finestra-prova.py`, 4.1) e la confronta pixel per
+pixel con una salvata prima; solo libreria standard. Le foto stanno in git, in
+`prove/riferimento/<scala in percento>/<nome>.png`, solo ritagli piccoli (0,8–9 kB i primi tre); la
+soglia è 0 pixel diversi (decisi da Zyruel il 18/12/2026).
+
+- **Scala:** `bash prove/cartella.sh <nome> --fissa --apri --scala 1.75 --misura 1800 1200` apre la
+  finestra a 1,75 su una cartella sempre uguale (`--fissa`: stessa data di creazione e modifica a ogni
+  voce, `grande.bin` con byte fissi). `--scala` è `prove\dev.bat --scala=1.75`: forza la scala
+  dell'interfaccia (da 1,0 a 3,0) anche col PC a 96 DPI, per tutto quel processo; il DPI della finestra
+  resta 96 (`misura`). Senza forzarla, 100% e 200% sono quelli del monitor.
+- **Il mouse vero fuori dalla finestra:** con il cursore sopra la finestra l'hover e il tooltip finiscono
+  nella foto, e il mouse di Zyruel non si tocca: `riferimento.py` rifiuta la foto (uscita 3) e si sposta la
+  **finestra**, sempre alla stessa misura, per esempio
+  `powershell -NoProfile -File prove/sposta.ps1 <pid> 700 100 1800 1200` (1784 × 1192 di area interna a
+  1,75: la misura cambia i riquadri, quindi i ritagli).
+- **Salvare e confrontare:** `python -I -X utf8 prove/riferimento.py salva <pid> <nome> --scala 1.75
+  --ritaglio x y w h` e, dopo la modifica, `confronta <pid> <nome> --scala 1.75` (il ritaglio lo legge dal
+  file). `--scala` si dà sempre: la cartella si ricava dal DPI della finestra, che con la scala forzata
+  è 96, e senza la foto finisce nella serie 100. Uscita 0 uguale, 1 diversa (quanti pixel, il rettangolo che
+  li contiene, `build\riferimento-<scala>-<nome>.png` con le differenze in rosso), 2 misura diversa o
+  riferimento mancante, 3 errore. Un pannello si apre prima con `clic` (⚙ per le opzioni: 31, 1166 a 1,75).
+- **Scegliere il ritaglio:** parti della finestra che non dipendono dai dati di z-f-dev: titolo di una
+  sezione, intestazione della tabella, un pannello nella parte che non mostra preferiti, unità o spazio
+  libero. Cosa fa cambiare una foto senza che il codice cambi è nell'intestazione dello script (dati di
+  `%APPDATA%\z-f-dev`, tema «Come Windows», una casella col cursore del testo, la scheda video: con
+  `prove\warp.bat` è un'altra serie). Se due foto della stessa cosa non vengono uguali, ci si ferma e si
+  scrive perché: la soglia non si allarga.
+- **Miniature: la cache di Windows cambia la prima foto (prompt 132, 18/12):** nella prima finestra su una
+  cartella di immagini mai viste le miniature non vengono dalla cache delle miniature di Windows, nelle
+  successive sì, e i pixel sono molto diversi (37% di una lista a icone). Si lancia la finestra una volta e
+  la si chiude prima di `salva`, e si fa sempre un `confronta` di controllo con la stessa build (0 pixel) prima
+  di confrontare due build. Per confrontare due build, quella «prima» si compila in un `git worktree add
+  --detach` nello scratchpad. A 1:1 (miniature e anteprima sono già ridotte alla misura e disegnate 1:1) anche
+  `ZF_IMG_LINEAR` dà 0 pixel diversi: per vedere il campionatore serve un'immagine disegnata a una scala
+  diversa da quella decodificata (non provata).
+- **Una foto salvata cambia solo di proposito:** se il cambio di aspetto è voluto (nuovo colore, nuova
+  misura), si rifà `salva` e il commit lo dice; il confronto a 0 serve a vedere i cambi che nessuno voleva.
+- **Cosa resta a Zyruel:** il «mi piace» e ciò che 4.2 lascia ai messaggi (il tooltip, il mouse vero, il
+  trascinamento di file). Le voci «a 175%» di `prove/solo-zyruel.md` che sono troncamenti, allineamenti e
+  angoli si verificano con le foto; il 18/12 la prima è stata il pannello delle opzioni.
+
 ## 5. Sessione cloud con il PC collegato
 
 - **Copia sul PC:**
@@ -696,6 +868,15 @@ segnalare:
   cambia;
 - `chiusura: file salvati` a ogni chiusura della finestra principale (0,2–0,8 ms): si segnala
   solo se supera qualche millisecondo;
+- `chiusura: WM_DESTROY` e `chiusura: resto di DestroyWindow` sono le parti di una chiusura lenta
+  (`messaggio lento 0x0010`) e compaiono solo con lei, in coppia (notte del prompt 149: 37 coppie su
+  3218 giri, tutte dopo una GPU persa; WM_DESTROY mediana 0,7 ms, il resto di DestroyWindow mediana
+  71 ms, fino a 119; il messaggio intero fino a 120 ms): di giorno il «resto» lento compare anche senza GPU persa
+  (55 chiusure su 747, 7%, misurate nel prompt 164: ARCHITETTURA, «Una chiusura lenta»), quindi si segnalano solo
+  se tornano in serie o sopra i 120 ms. Due messaggi lenti isolati della stessa notte, una volta ciascuno in 3218
+  giri e mai ripetuti, sono normali: `messaggio lento 0x000F` (`WM_PAINT`, 66 ms) e `0x800D`
+  (`WM_APP_PREVIEW`, 40 ms). `finestra chiusa: liberata` a ogni chiusura di una finestra (mediana 1,6 ms, da 0,4 a
+  9,5 su 3770 chiusure): è una misura, si segnala solo se cresce;
 - `profilo: finestre raccolte` a ogni salvataggio di un profilo, col numero di finestre in esadecimale
   (0,4 ms con 3): si segnala solo se supera qualche millisecondo;
 - `riquadri: riaperti` a ogni riapertura di una finestra con 2 o più riquadri (avvio, riavvio, crash,
@@ -703,14 +884,17 @@ segnalare:
   finestra da allargare): si segnala solo se supera qualche millisecondo;
 - `sessione: testo lento` solo oltre `LOG_MSG`: il testo delle schede e dei riquadri di una finestra
   (normalmente 0,02–0,03 ms con 3 riquadri);
-- `menu del launcher: primo frame` a ogni apertura del menu (codice 0 il processo solo menu, 1 un
-  menu nel [z]f acceso; 15–60 ms) e `icona del launcher: pronta` a ogni avvio di `--icona`, solo in
-  z-f-dev (21–26 ms dalla creazione del processo): sono misure, si segnalano solo se crescono;
-  `icona all'avvio di Windows` a ogni clic sull'interruttore dell'opzione (codice 1 acceso, 0
-  spento; 20–25 ms acceso, 4 ms spento): è una misura;
-  `menu del launcher: … non parte` e `icona del launcher: non …` sono errori, salvo `icona del
-  launcher: non si aggiunge` ripetuta all'accesso a Windows (l'area di notifica non è pronta, fino a
-  `ICON_RETRY_MAX` righe) se poi l'icona compare;
+- `menu a comparsa: primo frame` a ogni apertura del menu (codice 0 il processo solo menu, 1 un
+  menu nel [z]f acceso; 15–60 ms) e `icona nell'area di notifica: pronta` a ogni avvio di `--icona`
+  (la riga è di `core/tray.cpp`; fino al prompt 131 si chiamava `icona del launcher: pronta`), solo in
+  z-f-dev (14,5–16 ms dalla creazione del processo, 25 il primo a freddo): sono misure, si segnalano
+  solo se crescono; `icona all'avvio di Windows` a ogni clic sull'interruttore dell'opzione (codice 1
+  acceso, 0 spento; 16 ms acceso, 4 ms spento): è una misura;
+  `menu a comparsa: non parte (…)`, `menu del launcher: … non parte` e `icona nell'area di notifica: non …`
+  sono errori, salvo `icona nell'area di notifica: non si aggiunge` ripetuta all'accesso a Windows
+  (l'area di notifica non è pronta, fino a `ui::TRAY_RETRY_MAX` righe) se poi l'icona compare;
+- `avvio: è un file?` (solo z-f-dev, prompt 154): la misura della domanda sul thread di lettura, codice 1
+  se è un file, 0 se no: è una misura, non si segnala;
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
   posto di `0x8034`): è il timer che lo rimanda se l'interfaccia è occupata (`core/hybrid.cpp`).
 

@@ -47,9 +47,10 @@ static volatile LONG g_profOpGen = 0;
 static uint32_t g_profWrittenGen = 0; // le modifiche comprese nell'ultimo testo preparato: gen fino a questa (con g_writeLock)
 
 // Le righe di una finestra di un profilo (come in schede.txt, tabs.cpp): l'anteprima (panePrevLine,
-// le chiavi di impostazioni.txt), le schede e, con più riquadri, l'albero e i blocchi
+// le chiavi di impostazioni.txt), le schede e, con più riquadri, l'albero e i blocchi. "collegati=" è la riga di un
+// profilo di prima: layoutParse la ignora, qui basta che non finisca tra le impostazioni
 static bool profTabLine(const std::wstring& l) { return !l.compare(0, 7, L"attiva=") || !l.compare(0, 7, L"scheda="); }
-static bool profPaneLine(const std::wstring& l) { return !l.compare(0, 9, L"riquadri=") || !l.compare(0, 9, L"riquadro=") || !l.compare(0, 16, L"riquadro_attivo="); }
+static bool profPaneLine(const std::wstring& l) { return !l.compare(0, 9, L"riquadri=") || !l.compare(0, 9, L"riquadro=") || !l.compare(0, 16, L"riquadro_attivo=") || !l.compare(0, 10, L"collegati="); }
 static bool profWinLine(const std::wstring& l) { return !l.compare(0, 9, L"finestra="); }
 
 // Le finestre di un profilo: le righe di ognuna e il suo posto ("" se non c'è: un profilo di prima,
@@ -162,15 +163,10 @@ static bool profilesReadFile(std::vector<std::wstring>& lines) {
     return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
 }
 
-// Lo stesso, riprovato SAVE_TRIES volte a SAVE_RETRY: dove serve il file e si può aspettare un
-// attimo (la scrittura, profilesMake; una finestra aperta con --profilo, sideFastRun)
+// Lo stesso, riprovato (readDataRetry): dove serve il file e si può aspettare un attimo (la scrittura,
+// profilesMake; una finestra aperta con --profilo, sideFastRun)
 static bool profilesReadRetry(std::vector<std::wstring>& lines) {
-    for (int t = 0; t < ui::SAVE_TRIES; t++) {
-        if (profilesReadFile(lines)) return true;
-        lines.clear();
-        if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
-    }
-    return false;
+    return readDataRetry(L"profili.txt", lines, true);
 }
 
 // profili.txt è nella coda del thread di scrittura (con g_saveLock)
@@ -452,7 +448,8 @@ static std::vector<std::wstring> profileCapture() {
 // dà nell'ordine dello schermo): l'ordine delle parti, salvato e aperto. Non ci sono quelle nascoste,
 // cioè chiuse e in attesa della fine di una copia (closeDeferred): una ridotta a icona è visibile;
 // né quelle che aspettano ancora le schede da riaprire (WinLive::starting), che avrebbero la cartella
-// utente, e le cui schede arriverebbero sopra quelle del profilo
+// utente, e le cui schede arriverebbero sopra quelle del profilo. Con lo stesso flag resta fuori anche la finestra del
+// confronto (main.cpp, winRun): non ha schede da salvare, e per lei «sta partendo» non finisce mai
 static std::vector<HWND> profOthers() {
     std::vector<HWND> live, out;
     HWND me = A.hwnd;
@@ -737,7 +734,7 @@ static void profMenuBuild(double t0, bool fromKeyboard) {
     for (const Profile& p : PF.v) {
         m.labels.push_back(p.name); // deque: l'indirizzo dell'etichetta resta
         menuAdd(m.labels.back().c_str(), M_PROFILE, true, L"");
-        if (profSame(p.name, A.profile)) m.items.back().icon = 3;
+        if (profSame(p.name, A.profile)) m.items.back().icon = MI_CHECK;
     }
     // Senza separatore: con molti profili il menu scorre voce per voce, alto un numero intero di voci (menuPlace)
     menuAdd(L"Crea profilo\x2026", M_PROFILE_NEW, true, L"");
@@ -888,7 +885,7 @@ static float profMenuItem(int i, float y, float k, float textEnd) {
     if (m.items[i].id == M_PROFILE_NEW) {
         if (!PM.naming) return textEnd;
         float in = floorf(m.pad * 0.5f);
-        drawField(PM.field, m.x + in, y, m.w - in * 2, m.ih, A.scale, L"Nome del profilo", k);
+        drawField(PM.field, m.x + in, y, m.w - in * 2, m.ih, L"Nome del profilo", k);
         return -1;
     }
     if (i != m.hot) return textEnd;

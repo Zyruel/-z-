@@ -14,8 +14,9 @@
 // In Questo PC la stessa colonna porta dove vanno le unità e i percorsi di rete (\\server\condivisione,
 // dal thread di lettura in listing.cpp): lì il clic apre la destinazione stessa.
 
-struct LinkJob { std::wstring path; uint64_t mtime; uint64_t listGen; uint32_t ei; uint64_t gen; };
-struct LinkDone { uint64_t listGen; uint32_t ei; LinkTarget t; };
+// pane: l'id del riquadro della lista (Pane::id): nella finestra del confronto le destinazioni si leggono per tutti e due
+struct LinkJob { std::wstring path; uint64_t mtime; uint64_t listGen; uint32_t ei; uint64_t gen; uint32_t pane; };
+struct LinkDone { uint64_t listGen; uint32_t ei; LinkTarget t; uint32_t pane; };
 struct LinkCached { uint64_t mtime; LinkTarget t; };
 
 static constexpr size_t kLinkCacheMax = 20000;     // destinazioni in memoria: oltre si ricomincia da capo
@@ -38,11 +39,6 @@ static struct Links {
 } LK;
 
 // --- thread ------------------------------------------------------------------------------
-static std::wstring lkKey(std::wstring p) {
-    if (!p.empty()) CharLowerBuffW(&p[0], (DWORD)p.size());
-    return p;
-}
-
 // Uno in coda per finestra (WinLive::lkPosted, lo riarma onLinks)
 static void lkPost(const std::shared_ptr<WinLive>& live, HWND hwnd) {
     if (live) workPostOnce(&live->lkPosted, hwnd, WM_APP_LINKS);
@@ -56,7 +52,7 @@ static DWORD WINAPI linksThread(void*) {
         if (LK.next < LK.queue.size()) { j = LK.queue[LK.next++]; have = true; }
         LeaveCriticalSection(&LK.lock);
         if (!have) { WaitForSingleObject(LK.wake, INFINITE); continue; }
-        std::wstring key = lkKey(j.path);
+        std::wstring key = pathKey(j.path);
         LinkTarget t;
         EnterCriticalSection(&LK.lock);
         auto it = LK.cache.find(key);
@@ -77,7 +73,7 @@ static DWORD WINAPI linksThread(void*) {
         }
         EnterCriticalSection(&LK.lock);
         bool current = LK.gen == j.gen;
-        if (current) LK.done.push_back(LinkDone{ j.listGen, j.ei, std::move(t) });
+        if (current) LK.done.push_back(LinkDone{ j.listGen, j.ei, std::move(t), j.pane });
         std::shared_ptr<WinLive> live = LK.live;
         HWND hwnd = LK.hwnd;
         LeaveCriticalSection(&LK.lock);
@@ -112,7 +108,7 @@ static void linksFind(Listing* l) {
     EnterCriticalSection(&LK.lock);
     for (size_t k = 0; k < l->lnk.size(); k++) {
         const Entry& x = l->e[l->lnk[k]];
-        auto it = LK.cache.find(lkKey(joinPath(l->path, l->name(x))));
+        auto it = LK.cache.find(pathKey(joinPath(l->path, l->name(x))));
         if (it != LK.cache.end() && it->second.mtime == x.mtime) l->lnkTo[k] = it->second.t;
     }
     LeaveCriticalSection(&LK.lock);
@@ -148,19 +144,40 @@ static void linksDrivesFill() {
     A.dirty = true;
 }
 
-// Cartella aperta: le destinazioni non ancora lette, nell'ordine della vista (prima quelle in alto)
-static void linksQueueCurrent() {
-    if (g_paneOther) return; // la coda segue il riquadro attivo (PaneOn, app.h)
+// Le destinazioni non ancora lette della cartella del riquadro in App (pane è il suo id), nell'ordine della vista
+static void linksJobsHere(std::vector<LinkJob>& jobs, uint32_t pane) {
+    if (!A.cur || A.cur->lnk.empty()) return;
+    for (uint32_t ei : A.view) {
+        int s = linkSlot(A.cur, ei);
+        if (s >= 0 && !A.cur->lnkTo[s].known)
+            jobs.push_back(LinkJob{ joinPath(A.cur->path, A.cur->name(A.cur->e[ei])), A.cur->e[ei].mtime, A.cur->gen, ei, 0, pane });
+    }
+}
+
+// Cartella aperta: le destinazioni non ancora lette, nell'ordine della vista (prima quelle in alto). Nella finestra
+// del confronto anche quelle dell'altro riquadro, dopo (DESIGN §7, «Riquadri non attivi»)
+// onlyNew: dopo la notifica di una lista dell'altro lato (~PaneOn): senza destinazioni da leggere e con la coda finita non
+// si rifà niente (rifarla scarterebbe la lettura in corso a ogni notifica)
+static void linksQueueCurrent(bool onlyNew) {
+    // La coda segue il riquadro attivo (PaneOn, app.h); la lista dell'altro lato del confronto che arriva la rifà all'uscita
+    if (g_paneOther) { if (A.cmpWin) g_paneQueuesLater |= 1; return; }
     linksDrivesFill();
     if (!A.sideStarted) return; // prima del primo frame: ci pensa il ciclo principale
     std::vector<LinkJob> jobs;
-    if (A.cur && !A.cur->lnk.empty())
-        for (uint32_t ei : A.view) {
-            int s = linkSlot(A.cur, ei);
-            if (s >= 0 && !A.cur->lnkTo[s].known)
-                jobs.push_back(LinkJob{ joinPath(A.cur->path, A.cur->name(A.cur->e[ei])), A.cur->e[ei].mtime, A.cur->gen, ei, 0 });
-        }
+    linksJobsHere(jobs, A.panes[(size_t)A.pane].id);
+    if (A.cmpWin && A.panes.size() == 2 && !g_inPane) {
+        const int o = 1 - A.pane;
+        const uint32_t oid = A.panes[(size_t)o].id;
+        PaneOn on(o);
+        linksJobsHere(jobs, oid);
+    }
     if (jobs.empty() && !LK.wake) return;
+    if (onlyNew && jobs.empty()) {
+        EnterCriticalSection(&LK.lock);
+        const bool idle = LK.live == WIN_LIVE && LK.next >= LK.queue.size();
+        LeaveCriticalSection(&LK.lock);
+        if (idle) return;
+    }
     linksStart();
     EnterCriticalSection(&LK.lock);
     // Come dsMayQueue: la coda è di questa finestra, o di nessuna, o questa è attiva
@@ -229,16 +246,11 @@ static void bgQueuesClosed() {
     }
 }
 
-// Destinazioni arrivate: nella cartella aperta, se è ancora quella
-static void onLinks() {
-    InterlockedExchange(&WIN_LIVE->lkPosted, 0);
-    std::vector<LinkDone> d;
-    EnterCriticalSection(&LK.lock);
-    if (LK.live == WIN_LIVE) d.swap(LK.done); // la coda è passata a un'altra finestra: i risultati sono suoi
-    LeaveCriticalSection(&LK.lock);
+// Le destinazioni arrivate per il riquadro in App (pane è il suo id), se la sua cartella è ancora quella
+static void linksApplyHere(std::vector<LinkDone>& d, uint32_t pane) {
     bool any = false;
     for (LinkDone& x : d) {
-        if (!A.cur || A.cur->gen != x.listGen) continue;
+        if (x.pane != pane || !A.cur || A.cur->gen != x.listGen) continue;
         int s = linkSlot(A.cur, x.ei);
         if (s < 0) continue;
         A.cur->lnkTo[s] = std::move(x.t);
@@ -247,6 +259,22 @@ static void onLinks() {
     if (!any) return;
     if (A.sortCol == COL_LINK) resort(); // ordinata per destinazione: ora si sa dove va
     A.dirty = true;
+}
+
+// Destinazioni arrivate: nella cartella aperta, se è ancora quella
+static void onLinks() {
+    InterlockedExchange(&WIN_LIVE->lkPosted, 0);
+    std::vector<LinkDone> d;
+    EnterCriticalSection(&LK.lock);
+    if (LK.live == WIN_LIVE) d.swap(LK.done); // la coda è passata a un'altra finestra: i risultati sono suoi
+    LeaveCriticalSection(&LK.lock);
+    linksApplyHere(d, A.panes[(size_t)A.pane].id);
+    if (A.cmpWin && A.panes.size() == 2 && !g_inPane) { // l'altro lato del confronto
+        const int o = 1 - A.pane;
+        const uint32_t oid = A.panes[(size_t)o].id;
+        PaneOn on(o);
+        linksApplyHere(d, oid);
+    }
 }
 
 // --- aprire la destinazione ------------------------------------------------------------------

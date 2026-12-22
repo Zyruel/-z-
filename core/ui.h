@@ -8,11 +8,15 @@
 // Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente
 struct HoverFade { int cur = -1, prev = -1; float a = 0, pa = 0; };
 
+// L'icona prima del testo di una voce di un elenco in un pannello (menu, "Vai a"). MI_DRIVE e MI_FILE
+// vogliono un percorso (PopupMenu::paths, iconPath), da cui la shell dà l'icona; MI_CHECK è la scelta attuale.
+// int e non enum class: il campo dei dati (MenuItem::icon, drawPanelItem) resta un intero
+enum MenuIcon : int { MI_NONE = 0, MI_FOLDER = 1, MI_DRIVE = 2, MI_CHECK = 3, MI_FILE = 4 };
+
 // Menu contestuale nostro: disegnato come il resto dell'interfaccia, si apre in un frame
-// id 0 = separatore. icon: 0 nessuna, 1 cartella, 2 unità (path in PopupMenu::paths), 3 segno di
-// spunta (la scelta attuale). dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
+// id 0 = separatore. icon: un MenuIcon. dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
 // menu resta aperto (si sceglie più di un valore: il filtro di una colonna)
-struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enabled; int icon = 0; bool dim = false; bool keep = false; };
+struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enabled; int icon = MI_NONE; bool dim = false; bool keep = false; };
 
 // I campi dell'app (MenuExtra) sono una base: l'app li scrive menu.side, come se fossero qui
 struct PopupMenu : MenuExtra {
@@ -74,6 +78,7 @@ struct Sidebar {
     float itemH = 0, maxW = 0;  // altezza di una voce; larghezza massima adesso (sidebarMaxW)
     bool opts = false;          // l'app ha le opzioni (sidebarLayout): la barra ha ⚙ in fondo e, nascosta, lascia la banda
     bool optsHot = false;       // il mouse è su ⚙ (sidebarOptionsHover)
+    int optsX = -1, optsY = 0;  // l'ultimo punto dato a sidebarOptionsHover (x < 0: fuori): un nuovo layout rifà optsHot da qui
     HoverFade optsFade;         // il fondo di ⚙ sotto il mouse entra in dissolvenza (indice 0)
     float scroll = 0;           // scorrimento del contenuto (px)
     int hover = -1;             // elemento sotto il mouse, con gli indici dell'app
@@ -116,6 +121,8 @@ struct UiState {
     bool gpuLost = false;     // device perso (driver reimpostato): non si disegna finché non c'è il nuovo
     int gpuRegainTries = 0;   // tentativi falliti di tornare alla GPU da un WARP suo (GPU_REGAIN_TRIES)
     bool warpPending = false; // il WARP suo si sta creando su un thread (WM_APP_WARP)
+    GDev* spareWarp = nullptr; // il WARP suo che non ha dato la swapchain (con il suo riferimento): il tentativo dopo (GPU_RETRY_SLOW, o un device nuovo) lo riprova invece di crearne un altro
+    GDev* newerDev = nullptr; // il device più nuovo arrivato mentre il WARP suo si crea (con il suo riferimento): onOwnWarp lo prova prima del WARP
     bool ownWarp = false;    // dopo una perdita (la swapchain non si crea sul device nuovo) o all'avvio (il device del processo non va per questa finestra): la finestra ha un WARP suo e un timer riprova la GPU
     bool firstGpuPresent = false; // il prossimo Present è il primo su una swapchain nuova della GPU (log)
     int gpuRecoveries = 0;    // device ricreati dopo una perdita (F12)
@@ -180,6 +187,10 @@ struct UiState {
 // dello stato dell'app: lo imposta l'app quando lo crea, prima di coreStateNew (in [z]f winStateNew)
 static thread_local UiState* t_ui = nullptr;
 #define UI ZF_WIN(t_ui, "UI")
+
+// La scala forzata con --scala=<n> (core/avvio.cpp, prompt 135), 0 se non c'è: loop.cpp e stats.cpp
+// vengono prima di avvio.cpp
+[[maybe_unused]] static float scaleForced(); // maybe_unused: un programma di prova che include ui.h senza avvio.cpp, per zig
 
 // Misura del tema (px a scala 100%) → pixel interi alla scala DPI corrente
 static inline float px(float v) { return floorf(v * UI.scale); }

@@ -297,7 +297,7 @@ static void tableColFit(const TableCols& cols, const TableLayout& lay, TableWin&
 // --- intestazione ---------------------------------------------------------------------------------
 // Dove sta l'intestazione: da left a right (fino alla barra di scorrimento), dall'alto y, alta h con
 // la linea in fondo; textY la riga dei titoli; il titolo della colonna 0 da nameX a nameEnd (in [z]f
-// dopo lo spazio dell'icona, fino al primo bordo). Il fondo e la linea li disegna l'app (in [z]f
+// dopo lo spazio dell'icona, fino al primo bordo; con nameEnd non oltre nameX il titolo non c'è). Il fondo e la linea li disegna l'app (in [z]f
 // anche in Elenco e Icone, dove le colonne non ci sono)
 struct TableHead { float left, right, y, h, textY, nameX, nameEnd; };
 
@@ -344,7 +344,11 @@ static int tableFilterHeadAt(const TableCols& cols, const TableLayout& lay, cons
 static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWin& win, const TableState& st, const TableHead& hd,
                           float pad, bool act, int menuCol, double dt) {
     int arrow = tableColArrow(cols, lay, st.sortCol);
-    drawText(hd.nameX, hd.textY, tableColTitle(cols, 0, arrow == 0, st.sortDesc), C_DIM, hd.nameEnd);
+    // La freccia passa a Nome quando la colonna ordinata non si vede (arrow 0: una finestra stretta). nameEnd non oltre
+    // nameX: niente titolo di Nome, quindi nemmeno la sua freccia (la colonna di mezzo del confronto di [z]f ha solo
+    // l'imbuto e la freccia della colonna Stato, che ordina per un'app che non la mostra tra i lati)
+    if (hd.nameEnd > hd.nameX)
+        drawText(hd.nameX, hd.textY, tableColTitle(cols, 0, arrow == 0, st.sortDesc), C_DIM, hd.nameEnd);
     if (act) hoverFadeUpdate(win.colFltFade, win.colFltGlyph, dt);
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.order[i];
@@ -374,18 +378,20 @@ static void tableHeadDraw(const TableCols& cols, const TableLayout& lay, TableWi
 // Tasto destro sull'intestazione: le colonne dopo la 0 (che si vede sempre) nell'ordine dello
 // schermo, voce idCol + c, con la spunta su quelle scelte (colOn). fixed: le colonne che ci sono
 // sempre lì (in [z]f Tipo in Questo PC), spuntate e spente, perché toglierle non cambierebbe niente.
-// idGroups: la voce "Raggruppa per…" dopo un separatore (0: niente, in [z]f l'anteprima di una cartella)
+// idGroups: la voce "Raggruppa per…" dopo un separatore (0: niente, in [z]f l'anteprima di una cartella).
+// hidden: le colonne che non hanno la voce (prima di menuPlace, che misura il menu con le voci che restano)
 static void tableMenuCols(const TableCols& cols, const TableWin& win, int kind, int idCol, uint32_t fixed, int idGroups,
-                          float x, float y, double t0) {
+                          float x, float y, double t0, uint32_t hidden = 0) {
     PopupMenu& m = UI.menu;
     m.items.clear();
     m.kind = kind;
     m.target = -1;
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.order[i];
+        if (hidden >> c & 1) continue;
         bool fx = (fixed >> c & 1) != 0;
         menuAdd(cols[c].title, idCol + c, !fx);
-        if (fx || (win.colOn >> c & 1)) m.items.back().icon = 3;
+        if (fx || (win.colOn >> c & 1)) m.items.back().icon = MI_CHECK;
     }
     if (idGroups) {
         menuSep();
@@ -408,12 +414,12 @@ static void tableMenuGroups(const TableCols& cols, const TableState& st, const R
     m.hot = -1; // quella del menu delle colonne non vale qui
     bool grouped = st.groupCol >= 0 && rows.groupable(st.groupCol);
     menuAdd(L"Nessun gruppo", idGroup);
-    if (!grouped) m.items.back().icon = 3;
+    if (!grouped) m.items.back().icon = MI_CHECK;
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.order[i];
         if (!rows.groupable(c)) continue;
         menuAdd(cols[c].title, idGroup + c);
-        if (grouped && st.groupCol == c) m.items.back().icon = 3;
+        if (grouped && st.groupCol == c) m.items.back().icon = MI_CHECK;
     }
     menuPlace(x, y, fromKeyboard, t0);
 }
@@ -424,7 +430,7 @@ static void tableMenuFilterChecks(const TableState& st) {
     PopupMenu& m = UI.menu;
     int c = m.target;
     for (size_t i = 0; i < m.items.size(); i++)
-        m.items[i].icon = (i == 0 ? !st.colFilter.on(c) : tableFilterHas(st.colFilter, c, m.vals[i])) ? 3 : 0;
+        m.items[i].icon = (i == 0 ? !st.colFilter.on(c) : tableFilterHas(st.colFilter, c, m.vals[i])) ? MI_CHECK : MI_NONE;
 }
 
 // L'imbuto accanto al titolo della colonna c: "Tutti", poi i valori presenti col numero di righe (al

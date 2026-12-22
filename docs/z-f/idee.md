@@ -22,6 +22,23 @@ un selettore si cambia solo col mouse, mentre il resto di [z]f si usa tutto da t
 - **Frena:** oggi ogni tasto che non è di navigazione va alla ricerca: Spazio e Tab andrebbero
   tolti alla casella. Poco codice, ma un comportamento nuovo da scrivere in DESIGN §8.
 
+### L'avviso come toast, non solo nella barra in fondo (Zyruel, 18/12/2026, Proposta)
+
+Viene da una prova del prompt 137: nella barra in fondo l'avviso si tronca a circa 11 caratteri
+(«Copiato in f…») e perde il nome della cartella (`da-sistemare.md`, "Da decidere"). Zyruel propone
+una piccola finestra, come un toast o la notifica dell'area di notifica, in basso al centro della
+finestra, al posto della scritta nella barra: per errori, informazioni e azioni riuscite.
+
+- **Cosa c'è già:** l'avviso a comparsa del motore (`popupNoticeShow`, `core/popup.cpp`, DESIGN comune §7)
+  è una finestra senza bordo, più avvisi in colonna, mouse che li ferma, clic che li toglie; sta in basso
+  a destra dello schermo principale ed è per le app senza finestra (il launcher).
+- **Cosa servirebbe:** decidere se vale per le finestre di [z]f (una per finestra o una per schermo, e
+  in basso al centro di cosa), se sostituisce la barra o si aggiunge (gli avvisi di un riquadro stanno nella
+  barra del riquadro, DESIGN §7), e come si distingue l'errore dall'informazione.
+- **Frena:** il principio 6 e la regola 7 del DESIGN comune dicono "si avvisa nella barra di stato"
+  (decisa, da cambiare con un sì esplicito); un avviso che copre la lista o la barra in fondo; una
+  finestra in più per processo (principio 1).
+
 ### Colonne vicine al nome nelle finestre larghe (novembre 2026)
 
 A finestra ingrandita su uno schermo da 2560 px, i nomi stanno a sinistra e Data modifica e
@@ -314,6 +331,41 @@ con il motivo (proposto da Claude, scelto da Zyruel). Non scelti:
   ne avesse bisogno: scelto di spostarli nel motore subito, perché [z]t deve partire da un motore
   che non chiede di ricopiare codice di [z]f.
 
+### Voci di da-sistemare chiuse senza correzione: le strade non prese (18/12/2026)
+
+Il 18/12 Zyruel ha chiesto di svuotare `da-sistemare.md` di ciò che non è un difetto da correggere
+adesso. Le due prime sono scelte di Zyruel; le altre sono proposte di Claude, chiuse su sua richiesta
+(il motivo è di Claude finché Zyruel non lo conferma). Non fatte:
+
+- **Icona ferma ad aspettare Explorer** (Zyruel: lasciare com'è). Il processo `--icona` resta vivo anche
+  senza icona e `iconStart` (`trayFind`) lo trova: se Explorer recupera senza mandare `TaskbarCreated`,
+  l'icona manca finché non si spegne e riaccende l'opzione. Strada non presa, da fare se si vede
+  succedere: un secondo `--icona` che fa ritentare quello che c'è.
+- **Profili con tutte le finestre, quattro casi rari** (Zyruel: lasciarli finché non si vedono; mai
+  visti nelle prove, tutti con finestre che si aprono o chiudono nello stesso istante; `profiles.cpp`):
+  - il nome sul pulsante delle altre finestre (`PROF_NAMED`, `profileShow`) si perde se arriva
+    l'elenco di un'altra scrittura di `profili.txt` (`profilesLoaded`) che non ha ancora il profilo;
+  - un salvataggio aspetta tutte le parti senza limite di tempo (`ProfGather::left`): una finestra
+    ferma in un ciclo modale della shell lo tiene in sospeso, senza avviso (da scegliere: salvare un
+    profilo incompleto o niente);
+  - una parte da applicare (`ProfApply`) mandata a una finestra che proprio allora chiude la libera
+    `workDrain`: quella parte non si apre e nessuna finestra nuova la sostituisce;
+  - le finestre ancora in partenza (`WinLive::starting`, `profOthers`) non sono né riusate né chiuse da
+    "al posto delle schede" (da scegliere se contano).
+- **`errWhy` (`fileops.cpp`) e `errText` (`app.cpp`) uniti in una sola funzione** (Claude): i testi
+  sono diversi apposta, la frase per chi apre l'avviso e quella dopo i due punti; il perché è nel
+  commento di `errText`. Se Zyruel le vuole una sola, si sceglie il testo.
+- **`WM_CLOSE` lento, 30–55 ms** (visto nel 038, registro del 3 e 4/12) e **un `WM_SETCURSOR` di 27,8 ms
+  all'avvio** (30/11, non ripetuto): niente da correggere finché non tornano. Il registro li dice da
+  solo («messaggio lento»); `WM_CLOSE` misura le parti quando la chiusura è lenta (righe `chiusura: …`,
+  ARCHITETTURA, "Misure e diagnostica"). Ipotesi per `WM_CLOSE`: il tempo è in `DestroyWindow`
+  (finestre figlie con la swapchain, DWM), non nel nostro gestore. Se tornano: leggere le righe e
+  decidere se spostare qualcosa su un thread.
+  **`WM_SETCURSOR` è tornato** (18/12, check-up 113, su `dev-zf`): 22 righe nel registro di quel giorno,
+  26–64 ms, e nelle tre controllate subito dopo "prova avvio: primo fuoco" di un `--prova-avvio`, cioè
+  senza mouse sopra la finestra: l'ipotesi del cursore sopra la finestra non basta. Da guardare con F12
+  aperto e un avvio normale (non `--prova-avvio`), per vedere se compare anche lì.
+
 ### "Vai a" esegue file e comandi: le strade non prese (Zyruel, 09/12/2026, prompt 054)
 
 Deciso (Zyruel, 09/12): percorsi *e* comandi, cartella di lavoro la cartella aperta, riga "Esegui" in
@@ -333,6 +385,241 @@ cima. Non scelti o rimandati:
   file). Non scelti: *lasciarla com'è* (nessuna modifica, ma due righe quasi uguali per ogni comando);
   *toglierla quando il testo non è una cartella*, anche senza "Esegui:" (con `notepad.ex` la lista
   resterebbe vuota invece dell'avviso "Percorso non trovato"; tocca un comportamento che c'era già).
+- **Invio aspetta l'esito della verifica: le strade non prese** (Zyruel, 12/12/2026, prompt 111; l'anello
+  durante l'attesa è una scelta di Zyruel del 18/12, il motivo è di Claude). Deciso: Invio aspetta. Non
+  scelti: *Invio vince sempre sull'esito* (lo stato di prima: lo stesso testo e lo stesso Invio davano due
+  risultati secondo i tempi); *aspettare senza anello* (su un'unità lenta non si vede che Invio è stato
+  preso); *annullare la verifica ferma* invece del tetto: una verifica alla volta resta (`GoExec::busy`),
+  quindi una bloccata su un server spento (21 s nella prova del 18/12) fa aspettare anche le seguenti,
+  e Invio le copre solo con il tetto di 1,5 s. Per liberarle servirebbe un thread per verifica con
+  generazione (`workGen`) e il risultato superato scartato, o un limite di tempo nella verifica stessa
+  (`runAnalyze`, ma `GetFileAttributes` su una rete non si interrompe): non si fa senza un caso reale.
+
+### I pulsanti doppi: un'azione e un menu accanto (Zyruel, 18/12/2026)
+
+Il pulsante dei profili, che apre solo una tendina, ha preso la ˅ piccola sull'angolo dell'icona
+(`drawUiIconMenu`, DESIGN comune §7; Zyruel trovava "terribile" la ˅ accanto al glifo, che però era
+l'unico segno della tendina). ◨ con la sua ˅ (la posizione dell'anteprima) è diverso: sono due
+bersagli, ◨ apre e chiude l'anteprima, ˅ apre il menu della posizione (DESIGN di [z]f, "Barra del
+percorso"). Zyruel: "per ora nulla, i bottoni con azione diretta e opzioni li vediamo poi come
+gestirli". Le opzioni viste:
+- **La ˅ resta, ma più discreta:** due bersagli come oggi, ˅ più stretta, in `C_FAINT` e attaccata a
+  ◨ con un solo fondo sotto il mouse, che si legge come un pulsante doppio. Nessun gesto cambia.
+- **Via la ˅, menu col tasto destro su ◨** (con Alt+Shift+P e le opzioni): libera una colonna, ma il
+  tasto destro non si scopre da solo ed è un'eccezione ai pulsanti della cornice, che col destro
+  non hanno menu (DESIGN comune §7).
+- **Via la ˅, senza menu:** la posizione solo da Alt+Shift+P e dalle opzioni (◨ cambia già glifo in
+  basso); la più pulita, ma toglie la via col mouse dalla barra.
+- **Il badge anche su ◨:** il clic su ◨ apre il menu della posizione, aprire e chiudere solo con
+  Alt+P. Più coerente a vedersi, un gesto in più per l'azione più frequente; e un badge "tendina" su
+  un pulsante il cui clic non apre la tendina direbbe una cosa falsa.
+- **Frena:** quanto spesso si cambia la posizione non è misurato; Claude pensa di rado (Deduzione:
+  una volta scelta resta).
+
+### L'aggiornamento in una cartella protetta: le strade non prese (Zyruel, 18/12/2026, prompt 141)
+
+Scelta (Deciso, Zyruel): lo scambio con i diritti lo fa il motore con `IFileOperation` della shell
+(il consenso lo chiede Windows con la sua finestra). Le ragioni sono di Claude, non ancora
+confermate da Zyruel: nessun processo in più, nessun argomento nel `main.cpp` delle app (vale
+subito anche per [z]t), finestra di Windows ammessa dal DESIGN comune §1.7. Non scelte:
+- **(b) `cmd` o `powershell` con il consenso, nascosto:** un processo in più solo al clic e nessun
+  codice nell'avvio delle app; ma la finestra dice «Windows Command Processor» e lo scambio non
+  può verificare nulla. È la strada di ripiego se `IFileOperation` non regge la prova.
+- **(a) L'exe nuovo lanciato con il consenso e un argomento suo:** può riverificare firma e
+  impronta con i diritti; vuole codice in `main.cpp` di ogni app (un secondo prompt su `dev-zf`).
+- **(c) Niente consenso, il clic scarica in Download e mostra il file:** la più semplice, ma non
+  installa.
+- **L'exe verificato in `%TEMP%`** invece che nella cartella dei dati: Windows può ripulirla
+  prima del clic, e allora si riscarica.
+- **La copia di prima lasciata in Program Files:** si accumula una copia a ogni versione, che solo
+  un amministratore toglie.
+- **La prova con il consenso vero al rilascio** (`prove\solo-zyruel.md`): servono due rilasci prima
+  di vedere se funziona.
+
+### Confronto tra cartelle e navigazione collegata: le strade non prese (Zyruel, 19/12/2026)
+
+Le scelte sono in `DESIGN.md` §10. Qui le altre strade, con il loro costo.
+
+- **Liste indipendenti con lo scorrimento agganciato per nome.** Niente righe vuote e ordinamento
+  libero per colonna; scorrendo una lista l'altra va al primo nome che segue. Frena: le righe uguali
+  non stanno alla stessa altezza e lo scorrimento salta dove una cartella ha molte voci in più; un
+  hash dei nomi da scrivere (misurato: 17–23 ms a 100.000 voci, circa 2 volte l'unione). Meno codice
+  sulla lista, ma si legge peggio come confronto.
+- **Navigazione sola con scorrimento agganciato per nome.** Come sopra, ma solo quando il confronto è
+  spento. Frena: una seconda logica di scorrimento accanto a quella delle righe allineate.
+- **Un interruttore solo (collegare = confrontare).** Frena: non si naviga in parallelo senza le
+  righe vuote e gli stati.
+- **"Diverso" solo per dimensione, o solo per hash senza opzione.** La dimensione non vede una
+  modifica di pari lunghezza; l'hash legge i file e su rete e con cartelle grandi è lento.
+- **Cartella mancante: sospendere il collegamento, o scioglierlo con un avviso.** La sospensione
+  ferma l'altro riquadro senza una ragione che si veda; lo scioglimento perde il confronto proprio
+  dove serve.
+- **Più coppie collegate nella stessa finestra.** Frena: ogni riquadro in un solo collegamento, un
+  elenco di coppie da salvare, e un segno visibile di chi è con chi; quasi sempre serve una coppia.
+- **Su che sposta le due radici.** Più naturale per "indietro e su", ma un caso speciale da scrivere
+  e provare (e se un lato è già alla radice di un'unità?).
+- **Stato solo con una tinta e un segno (=, ≠, →, ←) accanto al nome.** Nessuna colonna, ma niente
+  ordinamento, gruppi e filtro per stato dai menu delle colonne.
+
+### Il confronto in una finestra sua: le strade non prese (Zyruel, 21/12/2026)
+
+Le scelte sono in `DESIGN.md` §7, «Confrontare».
+
+- **Dove si apre.** (a) *Una modalità del corpo centrale:* il corpo della finestra corrente diventa il
+  confronto e nasconde gli altri riquadri finché non si esce (Esc o ×). Tutto in una finestra, ma lo stato
+  dei riquadri nascosti va salvato e rimesso. (b) *Una scheda di confronto* nel riquadro attivo, con i due
+  lati dentro: sopravvive al cambio di scheda e si salva con le schede, ma in un riquadro stretto i due lati
+  stanno scomodi.
+- **"Collega a…" e "Confronta".** (a) Tenere solo "Collega a…" per la navigazione in parallelo senza stati,
+  con Alt+C che apre "Confronta con…" (la consigliata da Claude). (b) Lasciare tutto com'è accanto alla
+  finestra nuova: due strade per la stessa cosa.
+- **I glifi.** → e ← al posto di ◂ e ▸, il verso in cui la voce andrebbe copiata (coerente con Copia → e
+  ←): ma «solo a sinistra» con una freccia che punta a destra si legge meno subito. Scartata anche
+  «un'immagine di prova delle serie prima di scegliere».
+- La colonna Stato scritta in tutti e due i lati, e la parola «manca» nella riga vuota: lo stato è uno per
+  riga, e lo si ripeteva.
+- **Ordine e filtro per stato.** (a) Solo un filtro rapido «Solo differenze» (un tasto e una voce), senza
+  ordine né gruppi per stato: meno codice, ma si perde ciò che c'è oggi. (b) Nessuno: la colonna centrale
+  solo da guardare.
+- **Alt+C** senza scorciatoia: solo dal tasto destro, Alt+C libero per altro.
+- **Due cartelle selezionate**: niente "Confronta" diretto, sempre "Confronta con…" e "Vai a".
+- **Il doppio clic su una cartella.** (a) Apre un'altra finestra di confronto per quella coppia: niente
+  navigazione dentro una finestra, ma una finestra in più a ogni livello. (b) Apre la cartella del lato
+  cliccato in una finestra normale: il confronto vede un livello solo.
+- **Che cosa ha la finestra.** Con la barra laterale (serve poco, le cartelle sono già scelte, e toglie
+  larghezza), o con barra e anteprima come una finestra normale (la più stretta per due liste).
+- **Schede di confronto**, una coppia per scheda: più confronti in una finestra, ma regole nuove per
+  salvarle, trascinarle e dar loro un titolo.
+- **Riaprirla dopo un riavvio**, con le due cartelle e il confronto rifatto: comodo per un lavoro lungo, ma
+  al riavvio parte una lettura non chiesta, e cambia la scelta del 19/12/2026.
+- **"Per contenuto"** come voce a spunta nel menu dell'intestazione centrale (si trova solo se lo si cerca)
+  o solo nel pannello delle opzioni (lontano dal confronto).
+
+### Il confronto più veloce e a che punto è: le strade non prese (Zyruel, 22/12/2026)
+
+Le scelte sono nei prompt 181 e 182 (data e motivi in `locale/scelte-design.md`).
+
+- **Priorità delle letture «Per contenuto».** (a) I/O normale solo in rete: il disco del PC resta libero, ma in locale
+  10.000 coppie di file nuovi restano a circa 40 s. (b) Di sfondo com'era: non si fa sentire, ma resta lento.
+- **Quanti file insieme.** (a) 16 ovunque: un numero solo e metà del carico sul server, ma in rete finta 1,7 s invece di 1,4
+  ogni 2.000 coppie. (b) 8 com'era: il minimo carico su server e dischi rotativi (da riprendere se una rete vera o un disco
+  rotativo ne soffrono).
+- **La riga in lettura.** (a) ⋯ più chiaro (`C_TEXT`) e ⋯ tenue per la coda: niente animazione, ma si nota meno e non dice che
+  il lavoro va avanti. (b) Tutto ⋯ com'era.
+- **L'avanzamento.** (a) Nella barra in fondo del riquadro sinistro: più posto, ma lontano da «Per contenuto» e sembra
+  riguardare solo quel lato. (b) Solo nel tooltip di ⋯: la barra resta com'è, ma bisogna andarci sopra col mouse.
+
+### Confronto tra cartelle: righe allineate, le strade non prese (Zyruel, 19/12/2026, prompt 146)
+
+Le scelte sono in `DESIGN.md` §10; la rappresentazione in `ARCHITETTURA.md`, "Confronto di due
+riquadri collegati".
+
+- **Ordinare e raggruppare solo per Nome e per Stato** (la consigliata). Una sola unione per nome, le
+  altre colonne spente nei menu e nessuna ambiguità su quale lato comanda; filtro solo per testo e per
+  Stato. Meno codice, ma col confronto acceso non si ordina per Dimensione o Data.
+- **Ogni lista per sé quando l'ordine non è per nome.** Il confronto perde l'allineamento (righe vuote
+  tolte, solo la tinta). Due modi di vedere il confronto, uno dei quali non allinea.
+- **Il cursore anche sulle righe vuote.** La Proposta di DESIGN §10 prima di questa scelta: nessuna voce
+  si seleziona e Invio non fa niente. Frena: ogni punto che legge la voce del cursore (Invio, Canc,
+  tooltip, anteprima, rinomina, menu) deve riconoscere la riga vuota.
+- **Elenco e Icone senza stato né allineamento** (la consigliata): il confronto si legge solo in Dettagli
+  e si spegne a vista cambiando zoom. Scartata anche *accendere il confronto porta i due riquadri in
+  Dettagli senza bloccare il cambio vista*, e *Alt+C rifiutato se un riquadro non è in Dettagli*.
+- **Una sentinella nella vista** (un indice speciale per le righe vuote in `view`). Frena: 64 righe di
+  14 file leggono `A.view[i]` (verificato con `grep`): chi dimentica un controllo legge o scrive fuori da
+  `selFlags` o da `Listing::e`.
+- **Righe finte in `Listing::e`** (una voce vuota per ogni riga "manca"). Frena: inquinano `order`, `keys`,
+  il thread del confronto (copia `e`) e il controllo `order.size() == e.size()`.
+- **Una sorgente di righe fatta dall'unione senza mappa dei posti** (la vista con indici di righe unite).
+  Frena: la stessa rottura della sentinella, perché `A.view[i]` non sarebbe più una voce.
+
+### Confronto: un ordine solo per le due cartelle, le strade non prese (Zyruel, 21/12/2026, prompt 163)
+
+Le scelte sono in `DESIGN.md` §7, «Righe allineate». Sostituiscono «comanda il riquadro attivo» del 19/12.
+
+- **Il lato sinistro che comanda sempre.** Un ordine che non cambia con il riquadro attivo, ma per Data e
+  Dimensione conta solo la sinistra: una riga più recente a destra sta dove la mette l'altro lato.
+- **Solo Nome.** Nessuna ambiguità, ma col confronto non si ordina per Data o Dimensione.
+- **Nessun cambio** (il riquadro attivo comanda). Scartata: spostare cose diventa difficile se l'ordine cambia
+  con il riquadro attivo.
+- **Filtro per lato, con righe vuote al posto di quelle tolte.** Una riga può restare da un lato e mancare
+  dall'altro: più righe vuote, e il filtro per Stato sarebbe l'unico che toglie la riga da tutti e due.
+- **Un titolo di gruppo solo, in una fascia nella colonna di mezzo.** Disegno nuovo (la fascia sopra le tre
+  colonne) da scrivere nel DESIGN.
+- **Freccia dell'ordine e imbuto solo sul lato cliccato.** L'altro lato sembra non ordinato.
+
+### Voci di da-sistemare decise il 19/12/2026: le strade non prese (Zyruel)
+
+- **Esc sul trascinamento armato lascia il cursore sulla voce premuta.** La selezione è già quella di prima; si
+  scrive nel DESIGN §7, «Rettangolo». Frena: Esc ha due effetti diversi su due gesti quasi uguali.
+- **Il tasto Windows chiude un menu del motore, con un commento in `menuKey`.** Nessun codice. Frena: due elenchi di
+  modificatori (`menuKey` e `keyIsModifier`) che possono divergere.
+- **Il tasto Menu sull'icona vale come il destro**, e il DESIGN comune §7 lo scrive. Nessun codice. Frena: chi usa la
+  tastiera deve premere una freccia in più, contro «come ogni menu aperto dalla tastiera».
+- **Aggiornamenti su un server spento: lasciare «manca releases.json».** Nessun codice; il testo dice dove guardare.
+  Frena: per un server spento dice una cosa che non si sa.
+
+### Voci di da-sistemare decise il 20/12/2026: le strade non prese (Zyruel)
+
+Le scelte sono in `DESIGN.md` §10, «Decisioni del 20/12/2026»; ogni motivo è stato proposto da Claude e scelto da
+Zyruel tra le ragioni offerte (nessuno scritto con parole sue). Qui le strade lasciate.
+
+- **B1 · Scambio dell'exe di un aggiornamento: uscire senza aspettarlo.** Nessun codice; il consenso di Windows resta e il
+  lotto della shell di norma finisce da sé. Frena: se il processo esce tra lo spostamento di `z-f.exe` e la copia,
+  l'exe manca e [z]f non parte.
+- **B2 · Sostituzione senza Cestino (rete, o un file troppo grande per lui).** (a) Rifiutarla con un avviso: nessuna
+  perdita, ma un file troppo grande per il Cestino lo scopre solo la shell, a eliminazione fatta, e su rete Copia non
+  sostituirebbe mai. (b) Tenere la vecchia come `nome.z-vecchio` accanto: nessuna perdita né finestra, ma un file in più da
+  togliere a mano e un «solo qui» nel confronto. (c-oggi) Eliminarla per sempre senza chiedere e dirlo dopo: lo stato
+  di prima. Collegato: ripulire all'apertura della cartella i `nome.z-nuovo` che restano se il processo muore tra la copia
+  accanto e il cambio di nome.
+- **B3 · Il clic su un riquadro non attivo.** (b) Calcolare la voce prima del riordino e selezionare quella: nessun clic in
+  più, ma più codice, e restano da trattare a parte i segni di ordine e filtro; la resa non è provata. Lasciare com'è.
+  Per l'ancora di Maiusc+freccia dopo un clic fuori dalle voci: spostarla anche per quei clic (serve sapere in
+  `paneClickActivate` se il clic cade su una voce).
+- **B4 · Copia di una cartella presente da tutte e due le parti: unire come la copia di oggi.** La shell chiede i conflitti
+  file per file e l'annullamento rifiuta le unioni (`IF_REPLACED`).
+- **B5 · Rete e unità ottiche senza «per contenuto».** (a) Visitare sempre: 33–37 ms per 20.000 voci per lato su rete locale,
+  molto di più su una rete vera. (b) Visitare con un tetto basso (poche migliaia di voci) e «non verificata» oltre. (c) «Uguale»
+  per nome come prima del 148: nessuna lettura, ma «uguale» può essere falso.
+- **B6 · Esc su un file premuto dopo una ricarica: lasciare.** Frena: Esc non rimette il cursore, mentre il rettangolo sì.
+- **B7 · `confirmKey` e i modificatori da soli: lasciare.** Frena: Win+Maiusc+S fa sparire «Elimina?» e lascia il menu aperto.
+- **B8 · `z-f-crash.txt`: lasciarlo com'è** (un crash è raro e il file serve a chi lo vede subito).
+- **B9 · «Collega a…» e il clic sulle schede: lasciare** (coerente con «cambiare scheda scioglie»).
+- **«Collega a…» alla lettera (non scelta, 20/12/2026):** il clic sulla fila delle schede (con il «+» e lo spazio a destra)
+  attiva il riquadro ma non sceglie, e la scelta resta in attesa nel riquadro di partenza, che non è più l'attivo. Costa tre
+  cose da decidere e scrivere: il clic sul contenuto del riquadro appena attivato oggi annulla la scelta
+  (`paneClickActivate`, è il riquadro attivo, quindi «quello di partenza») e andrebbe cambiato in «sceglie» se non è quello
+  di partenza; il clic sul contenuto del riquadro di partenza, non più attivo, darebbe «Impossibile collegare»
+  (`pairMake` con lo stesso riquadro) e andrebbe tradotto in «annulla»; vanno distinti la fila delle schede e il contenuto.
+- **B10 · Il colore di «manca»: `C_DIM`.** Più leggibile (almeno 4,4:1) ma la riga vuota peserebbe quanto le date. Scartato
+  anche «decidere dopo aver visto le foto di `allineate`».
+- **B11 · I gruppi per Stato: lasciarli per valore (per chiave).** Frena: due ordini diversi per la stessa colonna.
+- **Copia → e ← (A1–A4).** (a) La finestra «Sostituisci o salta» della shell, come la copia di oggi (la sostituzione non si annulla,
+  `IF_REPLACED`); (b) una conferma sul posto nostra (una domanda sola prima di partire, ma con le «solo qui» diventa un
+  doppio gesto); data di modifica di adesso (la riga resterebbe «diversa» per la data); il doppio clic che apre i due file in
+  un programma di confronto (sopra, «Aprire due file in un programma di confronto»); il verso «→ = dal riquadro attivo all'altro»
+  (cambia verso a ogni cambio di riquadro attivo).
+- **Confronto per contenuto (A5–A12).** Un hash a 64 bit per file (14,5 GB/s contro 24,6 di `memcmp`; ricordarlo servirebbe solo
+  per più confronti dello stesso file) o un hash forte (SHA-256 di `bcrypt`: più lento, una DLL in più); leggere solo inizio,
+  fine e qualche blocco sopra una soglia, con «controllo parziale» (può dire «uguale» di due file diversi); un tetto di tempo
+  (non ripetibile), un tetto più alto (memoria: circa 100 byte a voce) o nessun tetto (un milione di file blocca il lavoro); 4
+  letture insieme (in locale 126–132 ms contro 223–228 per 10.000 file, ma su rete 13,7 s invece di 8,1 s), 16 (5,1 s su
+  rete, 16 file aperti per volta) o un numero che dipende dal tipo di unità (scelto poi il 22/12/2026: 16 in locale, 32 in rete,
+  prompt 181); ID o data di creazione nella chiave degli esiti
+  ricordati (una chiamata in più per file); una scorciatoia per «Confronta per contenuto» in `kShortcuts`; ricordare lo stato
+  di una cartella solo finché nessun evento di `watch.cpp` la tocca (serve l'elenco delle cartelle sorvegliate).
+- **Vista allineata (A13–A17)** (in parte superata: con l'ordine unico del prompt 163 una riga ha un valore solo per
+  colonna e il valore «Manca nel riquadro attivo» non esiste più). Nessun menu sul tasto destro di una riga «manca»; togliere il messaggio «manca» nel Nome di una
+  cartella mancante col confronto acceso; contare le righe nel «Tutti» del filtro delle altre colonne (le righe vuote
+  comparirebbero come un valore «Manca nel riquadro attivo» scelto dal menu: un filtro che a confronto spento svuota la
+  lista; `dev-core`); nessuna freccia dell'ordine se la colonna non si vede (nel motore, cambia anche la lista sola); il
+  testo di chi comanda in `C_DIM`, senza × né cursore, nel campo del filtro del riquadro che segue (`dev-core`).
+- **Altro (A18–A25).** `sidebarOptionsHover(-1, 0)` quando si apre un menu; un nuovo tentativo di `trayStart` dopo qualche decimo
+  di secondo se `trayFind` non trova la finestra; una scorciatoia per ogni glifo di gruppo (☆, monitor); riportare `Group` a 64
+  byte; guardare `sink.cancel` anche dentro `ZOut::flush`; un flag nella riga `scheda=` o `A.askPath` per ogni scheda riaperta
+  per i file di rete restati «in lettura»; la domanda alla lettura per ogni percorso che non è una lettera fissa conosciuta
+  (giunzioni verso la rete); due testi di `iconStop` col valore di `trayQuit` (`dev-core`).
 
 ## Operazioni sui file
 
@@ -390,7 +677,14 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
     sempre occupata.
   - **Barra laterale mai più stretta del blocco** (al posto di sparire resta una colonna larga
     quanto lui): schede sempre allineate, anche a barra nascosta, ma ▯ non nasconderebbe più del
-    tutto la barra.
+    tutto la barra. Poi scelta (prompt 117, 13/12/2026, due schizzi di Zyruel): resta una banda
+    larga un pulsante con ▯ in alto e i profili sotto, ⚙ in fondo (regola della suite).
+  - **Il blocco ⚙, profili, ▯ in alto con la barra chiusa** (la scelta del 047, fino al prompt
+    117, 17/12/2026): ⚙ nella barra del titolo e, a barra nascosta, le schede del primo riquadro
+    dopo il blocco, "l'unico caso non allineato". Sostituita da ⚙ in fondo alla barra laterale, ▯
+    per primo e la banda.
+  - **Un clic sullo spazio vuoto della banda che riapre la barra** (prompt 117, 17/12/2026): più
+    comodo, ma un clic mancato su profili o ⚙ la riaprirebbe per errore; Zyruel ha scelto "niente".
   - **Solo con più riquadri:** la finestra con un riquadro solo resta com'è, ma le schede si
     spostano quando si divide o si richiude e le regole sono due.
   - **Riquadro attivo segnato da un contorno** (si confonde con la destinazione di un
@@ -400,6 +694,10 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   - **Profili con le sole schede:** la disposizione andrebbe rifatta a mano.
   - **Dividere solo con i comandi**, senza trascinare una scheda: Zyruel vuole anche il
     trascinamento.
+  - **La riga del percorso del primo riquadro dal bordo della finestra, sopra la barra laterale**
+    (com'era fino al prompt 115, 17/12/2026): la barra laterale cominciava sotto le due righe e il
+    percorso passava sopra "Preferiti". Zyruel l'ha cambiata: la barra del "Vai a" "dovrebbe essere
+    dentro la scheda e liberare completamente il pannello sinistro".
   - **Un puntatore al riquadro attivo in ogni accesso** (prompt 028, 4/12/2026; Proposta di
     Claude): il più esplicito, ma circa 1900 righe da cambiare sui 4052 accessi `A.` in 31 file.
     Scelto: il riquadro attivo nei campi di `App`, gli altri scambiati con `PaneOn` (ARCHITETTURA,
@@ -447,8 +745,9 @@ argomenti. Fuori dal confronto, lo stesso comando su due file selezionati.
 - **Cosa servirebbe:** un'impostazione con il comando e il segnaposto dei due percorsi (vuota =
   voce nascosta); una voce di menu sul file diverso, e forse il doppio clic quando il confronto è
   acceso; l'avvio su un thread come `shellOpenStart`, con un `notice()` se il programma non parte.
-- **Frena:** nessuna dipendenza nostra, ma un'impostazione da scrivere a mano; da decidere in 045
-  se il doppio clic apre il file del lato cliccato (come oggi) o il confronto. I file dentro uno
+- **Frena:** nessuna dipendenza nostra, ma un'impostazione da scrivere a mano; da decidere con le
+  azioni del confronto (prompt 147) se il doppio clic apre il file del lato cliccato (come oggi) o il
+  confronto. I file dentro uno
   zip andrebbero prima estratti (`zipJobStart`). Proposta di Claude, da confermare.
 
 ### I preferiti come launcher, da un'icona fissa nell'area di notifica (Zyruel, 02/12/2026)
@@ -1149,3 +1448,6 @@ usarli negli altri progetti di quella che può diventare una suite (il filo dell
     assente;
   - solo il comando di Win+R scritto nella spiegazione dell'opzione.
   Intanto si riavvia con `z-f.exe --icona`, spegnendo e riaccendendo l'opzione, o al prossimo accesso.
+- **`trayStart` che torna subito, senza aspettare la finestra** (scartata il 18/12/2026, prompt 134, D-031):
+  0,12 ms invece di circa 1 ms al chiamante; `false` solo se il thread non parte, e l'esito della finestra
+  dato all'app con un messaggio. Da riprendere se `trayStart` dovesse girare sul thread dell'interfaccia.

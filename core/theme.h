@@ -60,6 +60,14 @@
     X(C_ON_CLOSE,       rgba(0xff, 0xff, 0xff),            rgba(0xff, 0xff, 0xff))         /* il suo simbolo */ \
     X(C_KNOB_ON,        rgba(0x10, 0x10, 0x10),            rgba(0xff, 0xff, 0xff))         /* pallino di un interruttore acceso, sul fondo C_ACCENT */ \
     X(C_GRAPH_2,        rgba(0xff, 0xa9, 0x4d),           rgba(0xb3, 0x5a, 0x00))         /* seconda serie di un grafico (scrittura, invio), sola linea sopra l'area C_ACCENT: sopra 3:1 su C_INPUT nei due temi */ \
+    /* Tinta di una riga che dice una differenza (il confronto tra due cartelle di [z]f): trasparente, */ \
+    /* sotto il testo. Sul fondo C_BG il testo C_TEXT resta sopra 10:1 e C_DIM sopra 4,4:1 nei due temi */ \
+    X(C_CMP_DIFF,       rgba(0xe8, 0xb8, 0x4a, 24),        rgba(0xe0, 0xa8, 0x30, 64))     /* la voce c'è da tutte e due le parti ed è diversa */ \
+    X(C_CMP_ONLY,       rgba(0x4a, 0xc2, 0x7a, 22),        rgba(0x1e, 0x9e, 0x57, 46))     /* la voce c'è solo da questa parte */ \
+    /* Gli stessi colori pieni, per i glifi della colonna di mezzo del confronto: la tinta trasparente non si legge */ \
+    /* come simbolo. Sopra 3:1 su C_BG nei due temi (scuro 9,3 e 7,5; chiaro 4,2 e 5,0) */ \
+    X(C_CMP_DIFF_G,     rgba(0xe8, 0xb8, 0x4a),            rgba(0xa9, 0x70, 0x0c))         /* glifo di una voce diversa (≠) */ \
+    X(C_CMP_ONLY_G,     rgba(0x4a, 0xc2, 0x7a),            rgba(0x16, 0x80, 0x48))         /* glifo di una voce che c'è da una parte sola (◂ ▸) */ \
     /* Sintassi nell'anteprima formattata (JSON, e XML con gli stessi: SYN_TAG, SYN_ATTR, SYN_ENTITY in */ \
     /* preview.cpp): punteggiatura e commenti in C_DIM, il resto C_TEXT. */ \
     /* Contrasti su C_BG: scuro 11,4 6,5 10 5,8; chiaro 7,7 7,8 4,6 8,6 */ \
@@ -179,8 +187,8 @@ constexpr float WINDOW_W = ZF_WINDOW_W, WINDOW_H = ZF_WINDOW_H;
 constexpr float WINDOW_MIN_W = ZF_WINDOW_MIN_W, WINDOW_MIN_H = ZF_WINDOW_MIN_H;
 constexpr float ICON_FONT = 1.15f; // font delle icone (⚙, ←, ×…): un po' più grande del testo, come nelle app di Windows
 constexpr float LINE_GAP = 3;      // interlinea del testo su più righe (tooltip, testo nell'anteprima)
-constexpr float LIST_ICON = 16;    // icone della shell in lista, barra laterale e menu (arrotondate alla scala DPI)
-constexpr float BIG_ICON = 32;     // l'icona grande della shell (iconBigForKey): l'intestazione di un pannello (arrotondata alla scala DPI)
+constexpr float LIST_ICON = 16;    // icone della shell in lista, barra laterale e menu (con px(), come ogni misura)
+constexpr float BIG_ICON = 32;     // l'icona grande della shell (iconBigForKey): l'intestazione di un pannello (con px())
 constexpr float BIG_ICON_MAX = 64; // lato massimo dell'icona grande: la shell la dà a 48 px, oltre si ingrandirebbe troppo
 // Segnaposto delle icone in lista (prima che arrivi l'icona vera), in frazioni del lato dell'icona:
 // cartella = linguetta (da PH_TAB_Y, larga PH_TAB_W, alta PH_TAB_H) più corpo (da PH_BODY_Y, largo
@@ -195,8 +203,15 @@ constexpr float MD_H1 = 1.5f, MD_H2 = 1.25f;
 // la luminosità, come l'anello di avanzamento di Windows. Diametro in frazione dell'icona
 constexpr int SPIN_DOTS = 8;
 constexpr float SPIN_DOT = 3, SPIN_SIZE = 1.0f, SPIN_MIN_ALPHA = 0.2f;
+constexpr float SPIN_DOT_MIN = 2; // il punto non scende sotto 2 pixel veri, a qualunque scala (non va per px())
 // Pallino su ⚙ quando c'è una versione nuova pronta: diametro, distanza dall'angolo in alto a destra
 constexpr float BADGE = 6, BADGE_INSET = 8;
+// La ˅ sull'angolo di un pulsante che apre un menu (drawUiIconMenu): il suo corpo in frazione di quello
+// delle icone (ICON_FONT); quanto della sua larghezza entra nel riquadro dell'inchiostro dell'icona (il
+// resto sporge a destra); quanto il suo inchiostro scende sotto quello dell'icona; il margine del
+// ritaglio del fondo intorno a lei (con px(): 1, 2 e 3 pixel a 100%, 175% e 200%). Scelti sulle foto a
+// 100%, 175% e 200%
+constexpr float MENU_BADGE_SIZE = 0.6f, MENU_BADGE_IN = 0.34f, MENU_BADGE_OUT = 2, MENU_BADGE_CUT = 1.5f;
 // Grafico degli ultimi secondi (core/graph.cpp): spessore della linea (con px(), almeno 1: 2 px dal
 // 200%, come il contorno dell'interruttore), opacità dell'area sotto la prima serie, parti tra le
 // righe orizzontali (4: righe a 25, 50 e 75%). I dati stanno a GAP_XS dal bordo del fondo, così
@@ -211,6 +226,7 @@ constexpr int FONT_PX = 13, FONT_MIN = 10, FONT_MAX = 24; // una sola dimensione
 // Costanti di tempo per gli avvicinamenti esponenziali (al 95% in circa 3×)
 constexpr float TAU_HOVER_IN = 20, TAU_HOVER_OUT = 50; // evidenziazione al passaggio del mouse
 constexpr float TAU_CURSOR = 24;   // cursore che scivola tra le righe
+constexpr float CURSOR_JUMP = 1.5f; // più lontano di tante lunghezze della lista (una schermata e mezza) il cursore salta invece di scivolare
 constexpr float TAU_LIST_IN = 35;  // cartella nuova che entra
 constexpr float TAU_SCROLL = 45;   // scorrimento con la rotellina
 constexpr float TAU_SWITCH = 30;   // pallino dell'interruttore che scorre (drawSwitch)
@@ -239,7 +255,7 @@ constexpr float DRAG_SCROLL = 0.35f; // trascinando: scorrimento automatico vici
 // mouse va oltre il bordo, fino a questo multiplo
 constexpr float MARQUEE_SCROLL_MAX = 6;
 // Lavoro in background
-constexpr int SAVE_RETRY = 20, SAVE_TRIES = 5; // file dei dati: un'altra finestra lo sta leggendo, la rinomina si riprova (ms, volte); in [z]f anche la lettura di profili.txt che non si apre
+constexpr int SAVE_RETRY = 20, SAVE_TRIES = 5; // file dei dati: un'altra finestra lo sta leggendo, la rinomina si riprova (ms, volte); vale anche per le letture riprovate (readDataRetry)
 // Appunti aperti da un altro programma (rdpclip, un gestore degli appunti): i thread che scrivono e
 // leggono il testo (text.cpp) riprovano ogni CLIP_RETRY, per al massimo CLIP_WAIT_MAX, come fanno
 // Windows Forms e WPF (10 volte, 100 ms)
@@ -250,34 +266,47 @@ constexpr int FWD_POLL = 10, FWD_WAIT = 3000;
 // L'attesa di una risposta a WM_COPYDATA da un'altra finestra di [z]f (cartella o avviso consegnati, main.cpp)
 constexpr int COPYDATA_WAIT = 3000;
 // GPU persa e né GPU né WARP ripartono (hybrid.cpp): nuovo tentativo dopo GPU_RETRY; se la swapchain
-// non si crea nemmeno su un WARP suo, dopo GPU_RETRY_SLOW (ogni tentativo crea e butta un WARP); una
+// non si crea nemmeno su un WARP suo, dopo GPU_RETRY_SLOW (il WARP che non ha dato la swapchain si tiene e si riprova); una
 // finestra che è rimasta sul suo WARP riprova la GPU ogni GPU_REGAIN, per al massimo GPU_REGAIN_TRIES
 // tentativi falliti (un device nuovo ricomincia il conto)
 constexpr int GPU_RETRY = 1000, GPU_RETRY_SLOW = 10000, GPU_REGAIN = 5000, GPU_REGAIN_TRIES = 6;
 // Passaggio da WARP alla GPU (onGpuReady): si aspetta un momento tranquillo, cioè così tanto
 // dall'ultimo input, ritentando ogni GPU_SWITCH_TICK, al massimo per GPU_SWITCH_WAIT
 constexpr int GPU_SWITCH_IDLE = 150, GPU_SWITCH_WAIT = 2000, GPU_SWITCH_TICK = 50;
+// Il frame (core/loop.cpp): attesa massima del vsync, poi si disegna comunque (finestra coperta, o una
+// chiamata diretta a render() nel ridimensionamento); un passo di animazione non supera DT_MAX ms, e il
+// primo dopo una pausa vale un vsync a 60 Hz (DT_FIRST). DWM_FLUSH_FALLBACK: se DwmFlush non c'è o
+// fallisce, il frame aspetta così (hybrid.cpp)
+constexpr int VSYNC_WAIT = 100, DWM_FLUSH_FALLBACK = 16;
+constexpr double DT_MAX = 50, DT_FIRST = 16.7;
 // --prova-avvio (main.cpp): quanto si aspettano le prime icone, e la GPU o i frame della serie di
 // misura, prima di chiudere lo stesso (ms)
 constexpr int PROBE_ICON_WAIT = 2000, PROBE_FRAME_WAIT = 5000;
 // All'avvio il primo frame aspetta le prime letture (in [z]f cartella e barra laterale, in [z]t
 // processi e impostazioni.txt) al massimo così tanto: così compare già pieno (core/avvio.cpp, firstWait)
 constexpr int FIRST_WAIT = 100;
+// I limiti di --scala=<n>, la scala forzata dell'interfaccia (core/avvio.cpp, scaleForced); fuori da qui si ignora
+constexpr double SCALE_FORCED_MIN = 1.0, SCALE_FORCED_MAX = 3.0;
 // Il menu a comparsa aspetta le voci che l'app legge intanto (PopupLate) al massimo così tanto, dopo che
 // la finestra e la grafica sono pronte; scaduto, si apre con le voci che ha già (core/popup.cpp)
 constexpr int POPUP_LATE_WAIT = 100;
 // L'icona nell'area di notifica (core/tray.cpp): se non si aggiunge (all'accesso l'area può non essere
-// pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi la finestra si chiude;
-// TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona
+// pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi resta ad aspettare TaskbarCreated;
+// TRAY_WAIT_MS: quanto trayQuit aspetta che la finestra dell'icona sparisca e il suo mutex si liberi
+// (controllando ogni FWD_POLL), e quanto trayStop che la shell tolga l'icona; lo usa anche il launcher
+// di un'app per aspettare che l'icona compaia
 constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;
 constexpr int UPD_DELAY_TEST = 2000; // con --aggiorna-da (server di prova)
 constexpr int UPD_OLD_WAIT = 10000;  // dopo "Aggiorna": attesa massima che la versione di prima esca (sul thread)
+constexpr int UPD_VERIFY_TRIES = 5, UPD_VERIFY_WAIT = 400; // lo scambio con i diritti: riletture dell'exe copiato (antivirus) · ms tra l'una e l'altra
 constexpr long long UPD_EVERY = 24 * 3600;
 constexpr int UPD_TIMEOUT = 10000, UPD_TIMEOUT_READ = 30000; // rete: risoluzione, connessione, invio · lettura
-constexpr int UPD_JSON_MAX = 2 << 20, UPD_EXE_MAX = 64 << 20; // risposte più grandi si scartano
+constexpr int UPD_NET_SLOW_MS = 5000; // fileGet: un percorso di rete che dà «percorso non trovato» solo dopo così tanto è un server che non risponde, non un nome sbagliato (che lo dà subito)
+constexpr int UPD_TRIES = 2; // tentativi di una GET che finisce con il 12030 (connessione chiusa dal server) prima della risposta
+constexpr int UPD_JSON_MAX = 2 << 20, UPD_EXE_MAX = 64 << 20, UPD_SIG_MAX = 4096; // risposte più grandi si scartano (UPD_SIG_MAX: il file .sig)
 // Release chieste a GitHub per pagina (una pagina da 10 sono circa 110 KB, con le note) e pagine al
 // massimo, se la prima non basta a decidere (piena di Release delle altre app, o di beta per chi
 // non le vuole: updRun)

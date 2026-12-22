@@ -40,7 +40,7 @@ static std::wstring zfDataPath(const wchar_t* name) {
 // riscrive il file da quello che legge (in [z]f profili.txt) non deve prendere un pezzo per il tutto
 static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, bool* whole = nullptr) {
     std::wstring fp = zfDataPath(name);
-    if (fp.empty()) return false;
+    if (fp.empty()) { SetLastError(ERROR_PATH_NOT_FOUND); return false; } // senza cartella dei dati non c'è niente da leggere né da riprovare
     HANDLE h = CreateFileW(fp.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
     std::string data;
@@ -72,6 +72,34 @@ static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, b
     return true;
 }
 
+// readDataLines riprovata SAVE_TRIES volte a SAVE_RETRY, dove serve il file e si può aspettare un attimo
+// (un'altra finestra lo sostituisce con una rinomina, l'antivirus lo tiene): righe vuote prese per "file
+// vuoto" cancellerebbero i dati dell'utente alla scrittura dopo. Vero se letto o se il file non c'è (niente
+// da riprovare); falso se c'è e non si apre, o, con needWhole, se si legge solo in parte: out resta vuoto,
+// *err è il codice dell'ultimo tentativo e *tries quanti ne sono falliti (chi vuole li scrive nel registro)
+[[maybe_unused]] static bool readDataRetry(const wchar_t* name, std::vector<std::wstring>& out, bool needWhole = false, DWORD* err = nullptr, int* tries = nullptr) {
+    int failed = 0;
+    DWORD last = 0;
+    bool ok = false;
+    for (int t = 0; t < ui::SAVE_TRIES && !ok; t++) {
+        out.clear();
+        bool whole = true;
+        if (readDataLines(name, out, &whole)) {
+            if (whole || !needWhole) { ok = true; break; }
+            last = ERROR_FILE_TOO_LARGE; // letto solo in parte: non vale
+        } else {
+            last = GetLastError();
+            if (last == ERROR_FILE_NOT_FOUND || last == ERROR_PATH_NOT_FOUND) { ok = true; break; }
+        }
+        out.clear();
+        failed++;
+        if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
+    }
+    if (err) *err = ok ? 0 : last;
+    if (tries) *tries = failed;
+    return ok;
+}
+
 // --- salvataggio asincrono: per ogni file vale l'ultima versione richiesta ----------------------
 // Due lock: g_saveLock protegge solo la coda (il thread UI lo tiene per uno scambio di puntatori),
 // g_writeLock tiene in ordine le scritture (mai due insieme). Con un lock solo, tenuto durante
@@ -81,7 +109,8 @@ static CRITICAL_SECTION g_saveLock, g_writeLock;
 // posto di data): per un file che scrivono anche le altre finestre, che sono altri processi, da
 // rileggere per non cancellare le loro modifiche (in [z]f profili.txt). make mette write a false se non c'è
 // niente da scrivere (e allora done non si chiama); altrimenti done dice se il file è stato scritto,
-// così chi ha preparato il testo tiene le sue modifiche per la prossima volta se non lo è
+// così chi ha preparato il testo tiene le sue modifiche per la prossima volta se non lo è. Senza cartella
+// dei dati make non si chiama e done(false) sì: chi aspetta l'esito deve accettarlo anche senza il suo make
 struct MergeWrite { std::string (*make)(bool& write); void (*done)(bool ok); };
 struct PendingWrite { std::wstring name; std::string data; const MergeWrite* merge = nullptr; };
 static std::vector<PendingWrite> g_pendingWrites;
@@ -110,13 +139,33 @@ static void saveTmpSweep(const std::wstring& fp) {
     FindClose(f);
 }
 
+// L'ultimo esito con cui un file non si è scritto: solo dal thread di scrittura, con g_writeLock. noDir:
+// la cartella dei dati manca (il codice è 0, come per una scrittura corta senza errore: due cause diverse)
+struct SaveFail { std::wstring name; DWORD err; bool noDir; };
+static std::vector<SaveFail> g_saveFails;
+
 // Una scrittura persa lascia una riga nel registro (nome del file, codice di Windows nel campo
 // numerico): senza, l'utente se ne accorge al prossimo avvio, quando un'impostazione non c'è. Non un
 // notice(): da un thread di scrittura non si tocca la finestra. Il registro lo scrive il suo thread;
 // all'uscita le righe arrivano dopo saveFlush con il logFlush che l'app chiama subito dopo.
-static void saveFailLog(const std::wstring& name, DWORD err) {
+// Una riga sola per nome finché l'esito non cambia: con il disco pieno o la cartella non scrivibile
+// il salvataggio fallisce a ogni cambio di impostazione (e [z]f ritenta ogni PROFILE_RETRY), e il
+// registro crescerebbe a ogni tentativo. La riga torna quando il codice cambia o dopo una scrittura riuscita
+// o saltata (un MergeWrite che mette write a false): un esito nuovo, buono o no, chiude il precedente.
+// Se la scrittura è saltata perché il file da fondere non si legge (in [z]f i profili) e poi fallisce di
+// nuovo con lo stesso codice, la riga torna: sono due episodi, e i tentativi sono limitati dall'app
+static void saveFailLog(const std::wstring& name, DWORD err, bool noDir = false) {
+    SaveFail* known = nullptr;
+    for (SaveFail& f : g_saveFails) if (f.name == name) known = &f;
+    if (known && known->err == err && known->noDir == noDir) return;
+    if (known) { known->err = err; known->noDir = noDir; }
+    else g_saveFails.push_back(SaveFail{ name, err, noDir });
     std::string what = toUtf8(name) + " non scritto"; // oltre 22 caratteri la colonna si allarga, non si taglia
     hitchLog(what.c_str(), err, 0);
+}
+static void saveFailClear(const std::wstring& name) {
+    g_saveFails.erase(std::remove_if(g_saveFails.begin(), g_saveFails.end(),
+                                     [&](const SaveFail& f) { return f.name == name; }), g_saveFails.end());
 }
 
 // flush (non nullo): saveFlush, sul thread UI all'uscita: lì niente pulizia dei temporanei, una
@@ -129,10 +178,14 @@ static DWORD WINAPI saveThread(void* flush) {
     LeaveCriticalSection(&g_saveLock);
     for (const PendingWrite& w : todo) {
         std::wstring fp = zfDataPath(w.name.c_str());
-        if (fp.empty()) { saveFailLog(w.name, 0); continue; } // niente cartella dei dati: nessun codice di Windows da dire
+        if (fp.empty()) { // niente cartella dei dati: nessun codice di Windows da dire
+            saveFailLog(w.name, 0, true);
+            if (w.merge) w.merge->done(false); // senza make: chi aspetta l'esito tiene le sue modifiche (profilesDone, [z]f)
+            continue;
+        }
         bool write = true;
         std::string merged = w.merge ? w.merge->make(write) : std::string();
-        if (!write) continue;
+        if (!write) { saveFailClear(w.name); continue; } // l'esito di prima è chiuso: il prossimo fallimento, anche con lo stesso codice, ha la sua riga
         const std::string& data = w.merge ? merged : w.data;
         CreateDirectoryW(fp.substr(0, fp.find_last_of(L'\\')).c_str(), nullptr);
         // Il temporaneo è di questo processo: due finestre che salvano insieme lo stesso file
@@ -156,6 +209,7 @@ static DWORD WINAPI saveThread(void* flush) {
             else Sleep(ui::SAVE_RETRY);
         }
         if (!ok) { DeleteFileW(tmp.c_str()); saveFailLog(w.name, err); }
+        else saveFailClear(w.name);
         if (w.merge) w.merge->done(ok);
         if (!flush) saveTmpSweep(fp);
     }
@@ -208,9 +262,18 @@ static bool themeWanted() {
     return UI.theme == THEME_LIGHT || (UI.theme == THEME_SYSTEM && themeSystemLight());
 }
 
+// dwmapi.dll, caricata una volta per processo e lasciata: la cornice (themeWindow), DwmFlush
+// (hybrid.cpp) e gli angoli delle finestre a comparsa (popupFrame, core/popup.cpp) la usano insieme.
+// Anche un processo che apre solo il menu la carica, con themeWindow: senza, la finestra non avrebbe
+// la cornice del tema
+static HMODULE dwmLib() {
+    static HMODULE m = LoadLibraryW(L"dwmapi.dll");
+    return m;
+}
+
 // Cornice di Windows (bordo, ombra, colori della finestra mentre non è attiva) come il tema
 static void themeWindow(HWND hwnd) {
-    static HMODULE dwm = LoadLibraryW(L"dwmapi.dll"); // resta caricata: serve anche a DwmFlush
+    HMODULE dwm = dwmLib();
     if (!dwm) return;
     typedef HRESULT(WINAPI * PFN)(HWND, DWORD, LPCVOID, DWORD);
     static PFN set = (PFN)GetProcAddress(dwm, "DwmSetWindowAttribute");
@@ -296,8 +359,7 @@ static std::string settingsText(std::string* shared = nullptr) {
     settingsPut(d, shared, "animazioni", b(UI.animations));
 #ifdef ZF_SIDEBAR
     // La barra laterale è della finestra (DESIGN §7): solo in d, non alle altre finestre
-    settingsPut(d, nullptr, "barra_laterale", b(UI.sidebar.visible));
-    settingsPut(d, nullptr, "barra_laterale_larghezza", std::to_string(lroundf(UI.sidebar.width)));
+    d += sidebarSettingsText();
 #endif
     appSettingsText(d, shared);
     settingsPut(d, shared, "aggiornamenti", b(UI.updAuto));
@@ -371,8 +433,9 @@ static bool settingsLookKey(const std::wstring& k, const std::wstring& v, Settin
     return true;
 }
 // Legge impostazioni.txt e dà le quattro chiavi, su un thread (legge il disco); `s` parte dai valori
-// di chi chiama, e ciò che il file non dice resta com'era
-static void settingsLookRead(SettingsLook& s) {
+// di chi chiama, e ciò che il file non dice resta com'era. maybe_unused: la usa solo un processo che
+// apre il menu a comparsa senza finestre (in [z]f il launcher)
+[[maybe_unused]] static void settingsLookRead(SettingsLook& s) {
     std::vector<std::wstring> lines;
     readDataLines(L"impostazioni.txt", lines);
     for (const std::wstring& l : lines) {
@@ -391,11 +454,7 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
         std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
         if (settingsLookKey(k, v, look)) {}
 #ifdef ZF_SIDEBAR
-        else if (k == L"barra_laterale") UI.sidebar.visible = v != L"0";
-        else if (k == L"barra_laterale_larghezza") { // oltre COL_MAX, un numero scritto a mano sbagliato
-            int n = _wtoi(v.c_str());
-            if (n >= (int)ui::SIDE_MIN && n <= (int)ui::COL_MAX) UI.sidebar.width = (float)n;
-        }
+        else if (sidebarSettingsKey(k, v)) {}
 #endif
         else if (k == L"aggiornamenti") UI.updAuto = v != L"0";
         else if (k == L"aggiornamenti_beta") UI.updBeta = v == L"1" ? 1 : v == L"0" ? 0 : -1;

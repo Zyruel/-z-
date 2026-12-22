@@ -1958,6 +1958,15 @@ static void pvSelDragStop() {
     PV.barDrag = -1;
     if (!g_paneOther) KillTimer(A.hwnd, 20); // il timer è della finestra: del riquadro attivo (PaneOn)
 }
+
+// Esc durante il trascinamento: finisce lì, la selezione o lo scorrimento della barra fatti fin lì restano
+// (non c'è niente da rimettere a posto, a differenza della scheda, del rettangolo o di una colonna)
+static bool pvDragCancel() {
+    if (!PV.selDrag && PV.barDrag < 0) return false;
+    pvSelDragStop();
+    A.dirty = true;
+    return true;
+}
 // Il testo cambia (un'altra voce, il pannello chiuso): niente selezione
 static void pvSelClear() {
     pvSelDragStop();
@@ -1990,6 +1999,16 @@ static void pvClosedRebuild() {
         if (PV.res->nodes[(size_t)i].closed) PV.closed.push_back(i);
 }
 
+// Un altro riquadro (non quello di PV, attivo o dentro un PaneOn) mostra un Markdown
+static bool pvOtherMarkdown() {
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        if (k == A.pane) continue;
+        const Preview* p = A.panes[(size_t)k].pv;
+        if (p && p->res && !p->res->md.empty()) return true;
+    }
+    return false;
+}
+
 static void pvSetResult(PvRes* o) {
     delete PV.res;
     PV.res = o;
@@ -2005,7 +2024,9 @@ static void pvSetResult(PvRes* o) {
         std::vector<float>().swap(PV.mdC);
         std::vector<float>().swap(PV.mdSX);
         PV.mdTW = MdTableWork();
-        styleReset();
+        // I caratteri dello stile sono della finestra: se un altro riquadro mostra un Markdown si
+        // tengono, azzerarli gli farebbe rifare l'impaginazione
+        if (!pvOtherMarkdown()) styleReset();
     }
     double t0 = nowMs();
     previewUpload();
@@ -2035,7 +2056,25 @@ static void pvBox(int& w, int& h) {
 }
 
 static void pvPump();
+static void pvClear();
 static void pvTopClamp();
+
+// I timer 11 (la richiesta che aspetta un thread libero) e 12 (dopo LOADING_AFTER, nome e "caricamento…")
+// sono della finestra, uno per id, per le anteprime di tutti i riquadri. SetTimer su un id già armato lo
+// riparte da zero: la richiesta di un riquadro non attivo rimanderebbe quella dell'attivo, e viceversa.
+// Si arma solo se non ce n'è già uno che scade prima (due: nowMs() assoluto, 0 = nessuno armato)
+static thread_local double g_pvDue[2] = { 0, 0 };
+static void pvTimerAt(UINT id, double due) {
+    double& d = g_pvDue[id - 11];
+    if (d > 0 && d <= due) return;
+    d = due;
+    SetTimer(A.hwnd, id, (UINT)std::max(1.0, due - nowMs()), nullptr);
+}
+// Il 12 è scattato: le anteprime il cui "caricamento…" non è ancora dovuto lo riarmano (per sé)
+static void pvTimerRearm() {
+    double due = PV.staleSince + ui::LOADING_AFTER;
+    if (PV.stale && due - nowMs() > 1) pvTimerAt(12, due);
+}
 
 // Nuova richiesta per PV.item. refresh: stessa voce in un'altra misura, il contenuto resta visibile
 static void pvRequest(bool refresh) {
@@ -2050,7 +2089,7 @@ static void pvRequest(bool refresh) {
     if (!refresh && !PV.stale) {
         PV.stale = true;
         PV.staleSince = nowMs();
-        SetTimer(A.hwnd, 12, ui::LOADING_AFTER, nullptr); // poi nome e "caricamento…"
+        pvTimerAt(12, PV.staleSince + ui::LOADING_AFTER); // poi nome e "caricamento…"
     }
     pvPump();
 }
@@ -2060,19 +2099,27 @@ static void pvPump() {
     if (!PV.pending) return;
     double now = nowMs();
     if (PV.running > 0 && (PV.running >= kPvThreads || now - PV.lastStart < ui::PREVIEW_SLOW)) {
-        if (PV.running < kPvThreads) SetTimer(A.hwnd, 11, (UINT)std::max(1.0, ui::PREVIEW_SLOW - (now - PV.lastStart)), nullptr);
+        if (PV.running < kPvThreads) pvTimerAt(11, PV.lastStart + ui::PREVIEW_SLOW);
         return; // altrimenti riparte quando arriva un risultato
     }
     std::unique_ptr<PvReq> r(PV.pending);
     PV.pending = nullptr;
-    if (!workStart<pvRun>(r)) return;
+    if (!workStart<pvRun>(r)) {
+        // Senza thread nessun risultato arriverà: «caricamento…» non finirebbe mai. Si dice perché e il
+        // pannello torna vuoto; il prossimo cambio di voce riprova
+        workStartFailed(L"Impossibile aprire l'anteprima");
+        pvClear();
+        return;
+    }
     PV.running++;
     PV.lastStart = now;
 }
 
 static void previewOnTimer(UINT_PTR id) {
     KillTimer(A.hwnd, id);
+    g_pvDue[id - 11] = 0;
     if (id == 11) { pvPump(); panesOthers(pvPump); } // il timer è della finestra: anche le anteprime dei riquadri non attivi
+    else { pvTimerRearm(); panesOthers(pvTimerRearm); } // 12: chi non è ancora a LOADING_AFTER riarma il suo
     A.dirty = true; // 12: è passato LOADING_AFTER, si mostra "caricamento…"
 }
 
@@ -2191,7 +2238,11 @@ static void pvClear() {
     PV.pending = nullptr;
     PV.refreshAgain = false;
     PV.stale = false;
-    if (!g_paneOther) KillTimer(A.hwnd, 12); // il timer è della finestra: serve all'anteprima del riquadro attivo
+    if (!g_paneOther) { // il timer è della finestra: serve all'anteprima del riquadro attivo, e agli altri riarmano il loro
+        KillTimer(A.hwnd, 12);
+        g_pvDue[1] = 0;
+        panesOthers(pvTimerRearm);
+    }
     pvSetResult(nullptr);
     pvPaneClear();
     PV.top = PV.topSub = 0;
@@ -2235,7 +2286,7 @@ static void previewSync() {
         int bw, bh, fw, fh;
         pvBox(bw, bh);
         pvFit(PV.res->imgW, PV.res->imgH, bw, bh, fw, fh);
-        if (abs(fw - PV.res->w) > 2 || abs(fh - PV.res->h) > 2) pvRequest(true);
+        if (abs(fw - PV.res->w) > ui::PREVIEW_FIT_TOL || abs(fh - PV.res->h) > ui::PREVIEW_FIT_TOL) pvRequest(true);
     }
 }
 
@@ -2288,7 +2339,11 @@ static void onPreviewResult(PvRes* o) {
     // Il mouse (pvNodeHit, pvTextHit) legge le righe da PV.top prima del frame che lo sistema
     if (same && o->kind == PV_TEXT) pvTopClamp();
     PV.stale = false;
-    KillTimer(A.hwnd, 12);
+    if (!g_paneOther) { // come pvClear: il timer è della finestra e gli altri riquadri riarmano il loro
+        KillTimer(A.hwnd, 12);
+        g_pvDue[1] = 0;
+        panesOthers(pvTimerRearm);
+    }
     static const wchar_t* kinds[] = { L"", L"testo", L"immagine", L"cartella", L"informazioni" };
     A.prevKind = kinds[o->kind];
     A.prevReadMs = o->readMs;
@@ -2304,6 +2359,7 @@ static void onPreviewResult(PvRes* o) {
 }
 
 static void previewToggle() {
+    if (A.cmpWin) { notice(L"La finestra del confronto non ha l'anteprima", true); return; }
     A.prevOpen = !A.prevOpen;
     if (!A.prevOpen) { // niente resta in memoria; riaprendo si rilegge
         pvClear();
@@ -2511,8 +2567,7 @@ static std::wstring pvNodeLabel(const PvNode& nd) {
 // "{ … N voci }" resta dentro il pannello, e si vede e si clicca. Nell'XML il tag che chiude può essere
 // lui più largo del pannello: allora si taglia anche lui con "…" ([post, postCut), largo postW, poi
 // "…" largo ell2, il resto della riga non si vede) e i due tag si dividono lo spazio a metà, o il più
-// corto resta intero e l'altro prende il resto. Prima il tag che chiude usciva dal bordo e di quello
-// che apre restava solo "…>". Disegno (drawPvText), mouse
+// corto resta intero e l'altro prende il resto. Disegno (drawPvText), mouse
 // (pvNodeHit) e testo sotto il punto (pvTextHit) passano tutti da qui: la stessa geometria
 struct PvClosedRow { int preEnd, post, postEnd, open, cut, postCut; float pre, lab, cutW, ell, postW, ell2; };
 static PvClosedRow pvClosedRow(int s, const PvNode& nd) {

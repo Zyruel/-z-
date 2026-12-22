@@ -62,8 +62,10 @@ static Shortcut kTabs[] = {
     { { K(M_TAB_CLOSE, KC, 'W'), { L"clic centrale sulla scheda", 0 } }, L"Chiude la scheda (l'ultima di un riquadro chiude il riquadro)" },
     { { K(M_SPLIT_RIGHT, KA | KS, VK_RIGHT), K(M_SPLIT_DOWN, KA | KS, VK_DOWN) }, L"Divide il riquadro a destra · in basso, sulla stessa cartella" },
     { { K(M_PANE_NEXT, 0, VK_F6), K(M_PANE_PREV, KS, VK_F6), { L"clic nel riquadro", 0 } }, L"Passa al riquadro successivo · precedente" },
+    { { K(M_CMP_WITH, KA, 'C') }, L"Apre Vai a per scegliere una cartella e la confronta, in una finestra del confronto, con quella del riquadro attivo (la scelta a destra)" },
+    { { K(M_CMP_TO_RIGHT, KC | KA, VK_RIGHT), K(M_CMP_TO_LEFT, KC | KA, VK_LEFT) }, L"Copia, nella finestra del confronto, le voci selezionate del riquadro di sinistra (o di sopra) in quello di destra · di destra in quello di sinistra: le \"solo qui\" nella riga vuota di fronte, le \"diverse\" al posto di quelle di fronte (che vanno nel Cestino); si annulla con Ctrl+Z" },
     { { { L"Trascina il bordo tra due riquadri", 0 }, { L"doppio clic", 0 } }, L"Cambia le misure dei riquadri · li fa uguali" },
-    { { { L"Ctrl+Tab", 0 }, { L"Ctrl+Shift+Tab", 0 } }, L"Passa alla scheda successiva · precedente" },
+    { { K(M_TAB_NEXT, KC, VK_TAB), K(M_TAB_PREV, KC | KS, VK_TAB) }, L"Passa alla scheda successiva · precedente" },
     { { { L"Ctrl+1…8", 0 }, { L"Ctrl+9", 0 } }, L"Passa alla scheda n · all'ultima" },
     { { { L"Clic centrale", M_NEWTAB }, { L"Ctrl+clic su un preferito", 0 } }, L"Apre in una nuova scheda in background (un preferito-file: la sua cartella, con il file selezionato)" },
     { { { L"Trascina su una scheda", 0 } }, L"Passa a quella scheda dopo un momento" },
@@ -96,10 +98,12 @@ static Shortcut kView[] = {
     { { { L"Trascina tra i preferiti", 0 } }, L"Aggiunge le cartelle e i file ai preferiti" },
     { { { L"Trascina un preferito", 0 } }, L"Cambia l'ordine dei preferiti" },
     { { { L"Clic su Preferiti", 0 }, { L"sulla freccia di Questo PC", 0 } }, L"Chiude o riapre i preferiti · le unità" },
-    { { { L"Ctrl+/−", M_FONT_STEP } }, L"Cambia la dimensione del testo" },
-    { { { L"Ctrl+0", M_FONT_RESET } }, L"Riporta il testo alla dimensione predefinita" },
+    // + e − con il testo scritto qui: keyName (core/shortcuts.cpp) non li conosce. Il tastierino numerico
+    // arriva allo stesso comando (onKey)
+    { { { L"Ctrl++", M_FONT_STEP, VK_OEM_PLUS, KC }, { L"Ctrl+\x2212", M_FONT_STEP, VK_OEM_MINUS, KC } }, L"Cambia la dimensione del testo" },
+    { { K(M_FONT_RESET, KC, '0') }, L"Riporta il testo alla dimensione predefinita" },
     { { K(M_OPTIONS, KC, VK_OEM_COMMA) }, L"Apre le opzioni" },
-    { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
+    { { K(M_STATS, 0, VK_F12) }, L"Mostra statistiche e tempi" },
 };
 #undef K
 static const ShortcutGroup kShortcuts[] = {
@@ -252,7 +256,7 @@ static void separateWindowsToggle() {
 struct SettingsBefore {
     int first;       // la prima voce in vista: col carattere nuovo resta in vista la stessa
     uint32_t colOn;
-    bool dirSizes, prevFormat;
+    bool dirSizes, prevFormat, cmpByContent;
     float colW[COL_COUNT];
 };
 static thread_local SettingsBefore t_setBefore;
@@ -263,6 +267,7 @@ static void appSettingsOtherBefore() {
     b.colOn = A.colOn;
     b.dirSizes = A.dirSizes;
     b.prevFormat = A.prevFormat;
+    b.cmpByContent = A.cmpByContent;
     memcpy(b.colW, A.colW, sizeof(b.colW));
 }
 
@@ -273,11 +278,12 @@ static void appSettingsOther(bool font) {
     // La spunta di una colonna nel menu aperto: un clic farebbe l'opposto di quello che si vede
     if (b.colOn != A.colOn) { menuClose(); tipHide(); }
     if (font) titleHoldRelease();
-    for (int c = 1; c < COL_COUNT; c++) if ((b.colOn & ~A.colOn) >> c & 1) colHidden(c);
+    for (int c = 1; c < COL_COUNT; c++) if (c != COL_STATE && (b.colOn & ~A.colOn) >> c & 1) colHidden(c); // Stato: colOn non conta
     if (font || widths || b.colOn != A.colOn) layout();
     if (font) { scrollToItem(b.first); clampScroll(); } // resta in vista la stessa voce
     if (b.dirSizes != A.dirSizes) { if (viewUsesDirTotals()) refilterQuiet(); dirSizeQueueCurrent(); }
     if (b.prevFormat != A.prevFormat) previewFormatChanged();
+    if (b.cmpByContent != A.cmpByContent) cmpOptionChanged(); // il confronto acceso si rifà
 }
 
 // Clic sull'icona accanto alla versione: aggiorna, apre la Release, o controlla di nuovo (core/update.cpp)
@@ -285,6 +291,7 @@ static void updAction() {
     std::wstring page;
     int st = updRead(nullptr, nullptr, &page); // lo stato è del processo, con il suo lock
     if (st == UP_READY) updRestartAll();
+    else if (st == UP_ADMIN) updAdminStart(); // exe in una cartella protetta: lo scambio con il consenso di Windows, poi il riavvio
     else if (st == UP_MANUAL && !page.empty()) shellOpenStart(page); // la Release nel browser, su un thread
     else updCheck(true);
 }
@@ -332,7 +339,7 @@ static void optionsExec(int id) {
         // La cartella può non esserci ancora (nessuna impostazione salvata): la crea un thread, che
         // poi chiede alla finestra di aprirla (WM_APP_OPENTAB)
         std::unique_ptr<SettingsDirJob> j(new SettingsDirJob{ A.hwnd, p });
-        workStart<settingsDirRun>(j);
+        if (!workStart<settingsDirRun>(j)) workStartFailed(L"Impossibile aprire la cartella delle impostazioni");
         break;
     }
     }
@@ -503,7 +510,7 @@ static void drawOptions(double dt) {
     // versione è un collegamento alla sua Release (novità e download) e l'icona controlla di nuovo
     bool upd = updBadge();
     std::wstring info = updMenuLabel();
-    float infoEnd = x + w * 0.6f - updIconW() - px(ui::GAP_M);
+    float infoEnd = x + w * ui::OPT_INFO_FRAC - updIconW() - px(ui::GAP_M);
     {
         float tx = x + pad, tEnd = std::min(infoEnd, tx + (float)textWidth(info.c_str(), (int)info.size()));
         float iw = updIconW(), ix = tEnd + px(ui::GAP_M);
@@ -688,7 +695,7 @@ static void drawOptions(double dt) {
     if (visible(sTop, rowH)) {
         float fw = px(ui::OPT_SEARCH_W), fh = A.rowH;
         float fx = inR - fw, fyy = sTop + floorf((rowH - fh) * 0.5f);
-        drawField(OP.search, fx, fyy, fw, fh, A.scale, L"Cerca\x2026", k);
+        drawField(OP.search, fx, fyy, fw, fh, L"Cerca\x2026", k);
     }
     float keysW = 0;
     for (const ShortcutGroup& g : kShortcuts)

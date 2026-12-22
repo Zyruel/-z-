@@ -6,8 +6,10 @@
 // Destinazione: la finestra si registra (RegisterDragDrop) dopo il primo frame, perché OLE non
 // si carica all'avvio. Mentre il mouse si muove l'effetto si decide qui, senza disco né shell:
 // stessa unità = sposta, altra unità = copia; Ctrl copia, Shift sposta, Alt o Ctrl+Shift crea un
-// collegamento. Solo al rilascio si chiede alla shell la cartella vera (il suo IDropTarget) e le
-// si passa l'effetto scelto: copia, conflitti e avanzamento sono quelli di Explorer.
+// collegamento. Al rilascio i file con un percorso li copia o sposta [z]f (fileTransfer, la stessa
+// IFileOperation di Incolla: conflitti e avanzamento sono quelli di Explorer, e si annulla con Ctrl+Z);
+// solo un collegamento o una sorgente senza percorsi (un'altra app, un telefono) passano dalla shell,
+// su un thread, con la cartella vera (il suo IDropTarget) e l'effetto scelto.
 // Col tasto destro, al rilascio si apre il nostro menu (Copia qui, Sposta qui, Crea collegamento).
 // Tra i preferiti (sopra o sotto una voce, o sul titolo) le cartelle si aggiungono ai preferiti.
 
@@ -57,8 +59,17 @@ struct DragState {
     // primo frame cominciato da retargetAt, perché pvPaneAt e la geometria sono quelle dell'ultimo frame
     bool retarget = false;
     double retargetAt = 0;
-    int deferRow = -1;          // clic su una voce già selezionata: vale al rilascio, se non si trascina
+    // clic su una voce già selezionata: vale al rilascio, se non si trascina. La voce (Entry) e il Listing::id in cui
+    // sta, non l'indice di vista: una vista che si rifà a tasto premuto (un lotto di esiti del confronto, un file
+    // arrivato da fuori) lo sposterebbe; al rilascio si ritrova con viewIndexOf, come curBefore
+    int deferEntry = -1;
+    uint64_t deferList = 0;
     bool deferToggle = false;   // …ed era un Ctrl+clic
+    // Il cursore di prima della pressione (la voce, non l'indice: una vista che cambia lo sposta) e il
+    // Listing::id in cui era: Esc lo rimette (dragCursorRestore, da dragCancelArmed e, durante l'estrazione da
+    // uno zip, da pressCancel). -1: non c'era, o la pressione non l'ha mosso
+    int curBefore = -1;
+    uint64_t curBeforeList = 0;
     uint64_t zipWait = 0;       // trascinamento da uno zip: estrazione in corso col tasto premuto (zipout.cpp)
 };
 static thread_local DragState* t_dd = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
@@ -125,11 +136,6 @@ static void dropDescribe() {
 }
 
 // --- destinazione sotto il mouse --------------------------------------------------------
-static std::wstring tabPath(int i) {
-    if (i == A.tab) return A.cur ? A.cur->path : L"";
-    return tabPathOf(A.tabs[i]);
-}
-
 // La destinazione sotto il punto, nel riquadro di App: la barra laterale e le sue cose sono della
 // finestra, il resto (scheda, percorso, lista, anteprima) del riquadro. dropTargetAt la chiama nel
 // riquadro sotto il mouse, quello attivo o un altro (PaneOn)
@@ -420,6 +426,7 @@ struct ShellDrop {
     POINTL pt;
     std::vector<std::wstring> src; // percorsi trascinati (CF_HDROP), se ci sono
     bool notify;               // la destinazione non è la cartella aperta: l'effetto non si vede
+    uint32_t pane;             // il riquadro su cui si è rilasciato: l'esito e gli avvisi vanno lì
     bool ok = false;
     HRESULT hr = S_OK;
     int done = -1;             // collegamenti comparsi davvero; -1 se non si sa (elementi senza percorso)
@@ -550,22 +557,39 @@ static void shellDropRun(std::unique_ptr<ShellDrop> j) {
 // Restituisce subito l'effetto da dichiarare alla sorgente. Per uno spostamento è
 // DROPEFFECT_NONE, come fa Explorer: i file li sposta [z]f, la sorgente non deve cancellare
 // niente (con DROPEFFECT_MOVE alcune app cancellerebbero gli originali prima della fine).
-static DWORD dropToShell(IDataObject* obj, const std::wstring& path, const std::wstring& name, DWORD fx, POINTL pt, const std::vector<std::wstring>& src) {
+// pane: il riquadro della destinazione (DD.pane, 0 se l'attivo). Il lavoro è suo come se fosse attivo
+// (PaneOn): l'esito, gli avvisi e la rilettura dell'anteprima che mostra la cartella (DESIGN §7,
+// "Trascinamento dei file")
+static DWORD dropToShell(IDataObject* obj, const std::wstring& path, const std::wstring& name, DWORD fx, POINTL pt, const std::vector<std::wstring>& src, uint32_t pane) {
+    const uint32_t id = pane ? pane : paneActiveId(); // 0 in DD.pane: il riquadro attivo
+    PaneOn on(pane ? paneIndex(pane) : -1);
+    const std::wstring failText = L"Impossibile completare il rilascio in " + name; // per l'avviso, con la destinazione
     bool notify = !paneShowsFolder(path);
     if (!src.empty() && fx != DROPEFFECT_LINK)
-        return fileTransfer(fx == DROPEFFECT_MOVE, src, path, name, notify) ? (fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx) : DROPEFFECT_NONE;
+        return fileTransfer(fx == DROPEFFECT_MOVE, src, path, name, notify, id) ? (fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx) : DROPEFFECT_NONE;
     IStream* st = nullptr;
-    if (FAILED(CoMarshalInterThreadInterfaceInStream(IID_IDataObject, obj, &st))) return DROPEFFECT_NONE;
-    std::unique_ptr<ShellDrop> j(new ShellDrop{ A.hwnd, st, path, name, fx, pt, src, notify });
+    if (HRESULT hr = CoMarshalInterThreadInterfaceInStream(IID_IDataObject, obj, &st); FAILED(hr)) {
+        // Senza lo stream il thread non riceve i dati: il rilascio non fa niente, e lo si dice (DESIGN §7, "Avvisi")
+        DWORD e = HRESULT_FACILITY(hr) == FACILITY_WIN32 ? (DWORD)HRESULT_CODE(hr) : 0; // il perché, come smVerbFailed
+        notice(failText + L": " + errWhy(e) + L" (codice " + hrCodeText(hr) + L")", false);
+        return DROPEFFECT_NONE;
+    }
+    std::unique_ptr<ShellDrop> j(new ShellDrop{ A.hwnd, st, path, name, fx, pt, src, notify, id });
     // Non partito: lo stream non sarà mai letto, e senza CoReleaseMarshalData il riferimento
     // all'oggetto della sorgente (spesso un altro processo) resterebbe per sempre
-    if (!workStart<shellDropRun>(j)) { CoReleaseMarshalData(st); st->Release(); return DROPEFFECT_NONE; }
+    if (!workStart<shellDropRun>(j)) {
+        workStartFailed(failText.c_str()); // prima del resto: legge il codice dell'errore
+        CoReleaseMarshalData(st);
+        st->Release();
+        return DROPEFFECT_NONE;
+    }
     UH.running++;
     return fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx;
 }
 
 static void onShellDrop(ShellDrop* j) {
     UH.running--;
+    PaneOn on(paneIndex(j->pane)); // l'esito è del riquadro del rilascio; se è stato chiuso, dell'attivo
     A.dropMs = j->ms;
     A.changeAt = nowMs();
     // Nell'anteprima che mostra la cartella l'esito si vede: niente "Collegamento creato in …"
@@ -576,7 +600,6 @@ static void onShellDrop(ShellDrop* j) {
     undoPush(std::move(j->op));
     delete j;
     A.dirty = true;
-    closeIfIdle();
 }
 
 // Tempo passato sul thread dell'interfaccia in una chiamata del trascinamento (F12, registro)
@@ -645,14 +668,15 @@ struct DropTarget : IDropTarget {
         std::vector<std::wstring> src = std::move(DD.src); // dopo il rilascio non servono più: niente copia di ogni percorso
         bool right = DD.right;
         DWORD allowed = DD.allowed;
+        uint32_t pane = DD.pane; // il riquadro sotto il mouse (0: l'attivo); dropEnd lo azzera
         dropEnd();
         dropNoteUi(t0); // il menu del tasto destro è tempo dell'utente: quello che segue si misura a parte
         *pe = DROPEFFECT_NONE;
         if (!fx) return S_OK;
         if (kind == DT_FAVGAP) {
             std::unique_ptr<FavDrop> f(new FavDrop{ A.hwnd, std::move(src), favAt });
-            workStart<favDropRun>(f);
-            *pe = fx;
+            if (workStart<favDropRun>(f)) *pe = fx;
+            else workStartFailed(L"Impossibile aggiungere ai preferiti");
             return S_OK;
         }
         if (right) {
@@ -660,7 +684,7 @@ struct DropTarget : IDropTarget {
             if (!fx) return S_OK;
         }
         double t1 = nowMs();
-        *pe = dropToShell(obj, path, name, fx, p, src);
+        *pe = dropToShell(obj, path, name, fx, p, src, pane);
         dropNoteUi(t1);
         return S_OK;
     }
@@ -761,7 +785,7 @@ static void dragRun(IDataObject* obj, DWORD allowed) {
 // rilasci che devono trovare App com'è sempre
 static IDataObject* dragPrepare(DWORD& allowed) {
     DD.armed = false;
-    DD.deferRow = -1; // si trascina la selezione così com'è
+    DD.deferEntry = -1; // si trascina la selezione così com'è
     if (A.cur && A.cur->zipLen && !A.renaming) { // da uno zip: prima si estrae, col tasto premuto (zipout.cpp)
         DD.zipWait = zipJobStart(ZJ_DRAG, selectedEntries());
         if (!DD.zipWait) ReleaseCapture();
@@ -784,6 +808,16 @@ static IDataObject* dragPrepare(DWORD& allowed) {
     return obj;
 }
 
+// Premuto su una voce già selezionata: la selezione resta com'è e il cursore va lì; Esc prima del
+// rilascio lo rimette dov'era (come il rettangolo, mqCancel). Da chiamare subito prima di dragArm, nello
+// scope della lista premuta
+static void dragCursorTo(int r) {
+    bool had = A.sel >= 0 && A.sel < (int)A.view.size();
+    DD.curBefore = had ? (int)A.view[A.sel] : -1;
+    DD.curBeforeList = A.cur ? A.cur->id : 0;
+    A.sel = r;
+}
+
 // Tasto sinistro premuto su una riga (dopo aver aggiornato la selezione)
 static void dragArm(int x, int y, DWORD button) {
     DD.armed = true;
@@ -800,8 +834,9 @@ static void dragPressRight(int x, int y) {
     if (A.menu.open || OP.open || A.renaming || !A.cur || x < A.listX || x >= itemsRight()) return;
     int r = itemAt(x, y);
     if (r < 0) return;
+    DD.curBefore = -1; // moveCursorTo cambia la selezione e Esc non la rimette: come Explorer, il destro seleziona
     if (!isSel(A.view[r])) moveCursorTo(r, false, false);
-    else A.sel = r;
+    else dragCursorTo(r);
     A.dirty = true;
     dragArm(x, y, MK_RBUTTON);
 }
@@ -812,20 +847,44 @@ static bool dragPaneGone() {
     return DD.preview && (!p || !p->cur || !samePath(p->cur->path, DD.pressPath));
 }
 
-// Il riquadro attivo cambia col tasto premuto (F6): la pressione e la voce rimandata erano di
-// un'altra lista
+// Il file premuto non vale più: Esc ha annullato il gesto, o paneActivate lo chiude per prudenza (la
+// pressione e la voce rimandata sarebbero di un'altra lista)
 static void dragDisarm() {
     if (DD.armed && GetCapture() == A.hwnd) ReleaseCapture();
     DD.armed = false;
-    DD.deferRow = -1;
+    DD.deferEntry = -1;
+}
+
+// Il clic rimandato su una voce vale al rilascio, e una ricarica della stessa cartella a tasto premuto (un
+// file arrivato da fuori, un download in corso) crea un Listing nuovo, con altri indici di voce: listReload
+// prende la voce prima (se `l` è la lista premuta: per id, non per percorso, perché due riquadri possono
+// mostrare la stessa cartella), la ritrova per nome come il cursore e la rimette dopo
+static int dragDeferEntry(const Listing* l) {
+    return l && DD.deferEntry >= 0 && DD.deferList == l->id ? DD.deferEntry : -1;
+}
+
+static void dragDeferSet(int entry, uint64_t list) {
+    DD.deferEntry = entry; // -1: sparita, al rilascio niente da fare
+    DD.deferList = list;
+}
+
+// Il cursore di prima della pressione, per Esc: lo stesso trattamento (listReload lo ritrova per nome come il cursore
+// e il clic rimandato). Senza, la ricarica cambia Listing::id e dragCursorRestore non lo rimette (DESIGN §7, «Rettangolo»)
+static int dragCurBeforeEntry(const Listing* l) {
+    return l && DD.curBefore >= 0 && DD.curBeforeList == l->id ? DD.curBefore : -1;
+}
+
+static void dragCurBeforeSet(int entry, uint64_t list) {
+    DD.curBefore = entry; // -1: sparita (eliminata da fuori), Esc non ha dove rimetterlo
+    DD.curBeforeList = list;
 }
 
 // Movimento col tasto premuto: oltre la soglia di Windows parte il trascinamento
 static bool dragCheck(int x, int y, WPARAM wp) {
     if (!DD.armed) return false;
-    if (!(wp & DD.armButton)) { DD.armed = false; return false; }
+    if (!(wp & DD.armButton)) { DD.armed = false; DD.deferEntry = -1; return false; } // il rilascio è andato perso: niente clic rimandato per il prossimo
     if (abs(x - DD.down.x) <= GetSystemMetrics(SM_CXDRAG) && abs(y - DD.down.y) <= GetSystemMetrics(SM_CYDRAG)) return false;
-    if (dragPaneGone()) { DD.armed = false; ReleaseCapture(); return false; } // l'anteprima è cambiata
+    if (dragPaneGone()) { DD.armed = false; DD.deferEntry = -1; ReleaseCapture(); return false; } // l'anteprima è cambiata
     DWORD allowed = 0;
     IDataObject* obj;
     {
@@ -836,13 +895,36 @@ static bool dragCheck(int x, int y, WPARAM wp) {
     return true;
 }
 
+// Esc con un file premuto (anche durante l'estrazione da uno zip, che il tasto premuto aspetta): il
+// cursore torna dov'era prima della pressione, se quella voce è ancora in vista, anche dopo una ricarica
+// della cartella (listReload la ritrova per nome: dragCurBeforeEntry; DESIGN §7, «Rettangolo»)
+static void dragCursorRestore() {
+    if (DD.curBefore >= 0 && !dragPaneGone()) {
+        PaneScope ps(DD.preview ? pvPane() : nullptr);
+        int vi = A.cur && A.cur->id == DD.curBeforeList ? viewIndexOf(DD.curBefore) : -1;
+        if (vi >= 0) { A.sel = vi; A.dirty = true; }
+    }
+    DD.curBefore = -1;
+}
+
+// Esc con un file premuto e non ancora trascinato: il gesto si annulla, e col rilascio non vale il clic
+// rimandato sulla selezione (vero se c'era qualcosa da annullare)
+static bool dragCancelArmed() {
+    if (!DD.armed) return false;
+    dragCursorRestore();
+    dragDisarm();
+    return true;
+}
+
 // Tasto sinistro rilasciato senza trascinare: vale il clic rimandato sulla selezione
 static void dragRelease() {
     if (DD.armed) { DD.armed = false; ReleaseCapture(); }
-    int r = DD.deferRow;
-    DD.deferRow = -1;
+    int entry = DD.deferEntry;
+    DD.deferEntry = -1;
     if (dragPaneGone()) return;
     PaneScope ps(DD.preview ? pvPane() : nullptr);
+    // La voce in vista adesso, se la lista è ancora quella premuta (un'altra cartella: niente da fare)
+    int r = entry >= 0 && A.cur && A.cur->id == DD.deferList ? viewIndexOf(entry) : -1;
     if (r < 0 || r >= (int)A.view.size()) return;
     if (DD.deferToggle) { // Ctrl+clic su una voce selezionata: la toglie
         uint32_t ei = A.view[r];
@@ -870,9 +952,7 @@ static void dragTick() {
                 int dir = listView() ? (x < A.listX + A.rowH ? -1 : x >= itemsRight() - A.rowH ? 1 : 0)
                         : (y < A.listTop + A.rowH) ? -1 : (y >= A.listTop + A.listH - A.rowH) ? 1 : 0;
                 if (dir) {
-                    A.scrollTarget += dir * A.rowH * ui::DRAG_SCROLL; // stessa velocità in pixel in ogni vista
-                    clampScroll();
-                    A.scrollY = A.scrollTarget;
+                    scrollBy(dir * A.rowH * ui::DRAG_SCROLL, true); // stessa velocità in pixel in ogni vista
                     scrolled = true;
                 }
             }
@@ -900,7 +980,8 @@ static void dragTick() {
 // --- disegno: bordo della destinazione, linea d'inserimento, azione se Windows non la scrive ---
 static void drawDrop() {
     if (!DD.over || DD.effect == DROPEFFECT_NONE) return;
-    float t = std::max(1.0f, floorf(A.scale)), r = px(ui::R_S);
+    const float t = 1.0f; // bordo di 1 px anche ad alta risoluzione (DESIGN §3)
+    float r = px(ui::R_S);
     PaneOn pon(dropPaneIndex()); // la destinazione è nel riquadro sotto il mouse, anche se non è l'attivo
     // In un riquadro non attivo l'hover non si disegna (g_paneOther): il fondo C_HOVER lo dà il trascinamento
     auto fill = [&](float x, float y, float w, float h) { if (g_paneOther) rrect(x, y, w, h, r, C_HOVER); };

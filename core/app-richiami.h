@@ -40,9 +40,10 @@ static void appFontSize(int px);                // fontSizeStep: il testo cambia
 static bool appSlowPath(const std::wstring& p);  // updCheck, updStartup: il percorso dell'exe è su una rete o un disco lento (lì niente scambio dell'exe), senza toccare il disco
 static std::string appRestartSave();            // restartKeep: lo stato della finestra che si chiude per il riavvio (in [z]f le schede), in riavvio-<pid>.txt
 static std::wstring appRestartArgs();           // restartKeep: argomenti in più per il processo nuovo (" --principale"), "" se nessuno; finché la finestra c'è
+static void appUpdateSwapEnded();               // WM_APP_UPDSWAP (loop.cpp), sul thread di ogni finestra del processo: lo scambio dell'exe con i diritti è finito (riuscito, con o senza riavvio, rifiutato o fallito: una finestra nascosta in attesa non si riavvia). Chi aspettava la fine di updSwapRunning() per uscire richiude (in [z]f closeIfIdle)
 
 // Disegno (core/draw.cpp)
-static void appItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k); // drawPanelItem: le icone 1, 2, 4 (cartella, unità, file) di una voce, alte ih da y
+static void appItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k); // drawPanelItem: le icone MI_FOLDER, MI_DRIVE, MI_FILE (cartella, unità, file) di una voce, alte ih da y
 
 // Tabella (core/table-rows.cpp)
 static bool appRowShowEnd(uint32_t row);        // tableEnsureVisible: la riga row, più alta della lista, si mostra dal fondo e non dalla cima (in [z]f la voce in rinomina in Icone: la casella sta sotto la miniatura)
@@ -68,7 +69,7 @@ static void appTipHide();                       // tipHide: il tooltip si chiude
 // ([[maybe_unused]]: un'app che non lo include li dichiara e basta, e zig avviserebbe)
 [[maybe_unused]] static HICON appTrayIcon(int size);            // trayAdd: l'icona piccola alla misura size (SM_CXSMICON), nuova a ogni chiamata (il motore la distrugge); nullptr: quella generica di Windows. Gira sul thread dell'icona, non su quello dell'interfaccia: niente stato di una finestra (UI, tema)
 [[maybe_unused]] static const wchar_t* appTrayTip();            // trayAdd: il tooltip dell'icona (al massimo 127 caratteri; nullptr: nessuno); stesso thread, e il testo resta valido per tutto il processo (il motore lo rilegge a ogni nuovo tentativo e dopo un riavvio di Explorer)
-[[maybe_unused]] static void appTrayClick(int x, int y, bool right);// trayProc: il clic sull'icona (right: il tasto destro) nel punto dello schermo; sul thread della finestra dell'icona, che non è quello dell'interfaccia con trayStart (l'app passa il gesto al suo con un messaggio) e non deve aspettare niente (il menu a comparsa parte su un altro thread o in un altro processo; a un altro processo si dà il primo piano con AllowSetForegroundWindow: l'ultimo input è stato qui). Invio sull'icona la chiama due volte
+[[maybe_unused]] static void appTrayClick(int x, int y, bool right);// trayProc: il clic sull'icona (right: il tasto destro del mouse, non il tasto Menu, che è un gesto della tastiera) nel punto dello schermo; sul thread della finestra dell'icona, che non è quello dell'interfaccia con trayStart (l'app passa il gesto al suo con un messaggio) e non deve aspettare niente (il menu a comparsa parte su un altro thread o in un altro processo; a un altro processo si dà il primo piano con AllowSetForegroundWindow: l'ultimo input è stato qui). Invio, Spazio e il tasto Menu sull'icona la chiamano con `right` falso (anche un destro del mouse col cursore spostato lontano prima della consegna: non si distingue dal tasto Menu); che il gesto è della tastiera lo dice g_trayByKey (core/tray.cpp), da passare a PopupMenuReq::byKey
 
 // Avvisi (core/notice.h)
 static void notice(const std::wstring& text, bool info, uint32_t icon = 0); // l'avviso nella barra di stato: l'app sa dove si mostra (noticeSet, drawNotice); icon: IC_* prima del testo

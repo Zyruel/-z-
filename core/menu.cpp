@@ -295,9 +295,10 @@ static void menuExec(int i) {
 
 static void menuKey(WPARAM vk) {
     // Un modificatore da solo non è una scelta: Shift premuto per "Sposta nel Cestino" al clic
-    // chiudeva il menu, e il clic finiva nella lista come Shift+clic. Alt da solo arriva qui solo
-    // con Ctrl (WM_KEYDOWN); senza, è WM_SYSKEYDOWN e non passa da qui
-    if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) return;
+    // chiudeva il menu, e il clic finiva nella lista come Shift+clic. Alt da solo arriva qui con Ctrl
+    // (WM_KEYDOWN), o come WM_SYSKEYDOWN dal menu a comparsa (popupProc): non chiude nemmeno lui. Né il
+    // tasto Windows: l'elenco è quello di «Vai a» (keyIsModifier, core/base.h), Win+Maiusc+S non chiude il menu
+    if (keyIsModifier(vk)) return;
     PopupMenu& m = UI.menu;
     if (!UI.popupWin && appMenuKey(vk)) return; // un menu con una parte dell'app (in [z]f la casella del nome di un profilo)
     // Con la casella: frecce, Pag, Home, Fine e Invio sono delle voci, Esc chiude, ogni altro tasto
@@ -362,7 +363,7 @@ static void drawMenu(double dt) {
     float textOff = floorf((m.ih - F.lineH) * 0.5f);
     float my = m.y - e.dy;
     drawPanel(m.x, my, m.w, m.h, px(ui::R_M), k);
-    if (m.searching) drawField(m.field, m.x + m.vpad, my + m.vpad, m.w - m.vpad * 2, m.ih, UI.scale, L"Cerca…", k);
+    if (m.searching) drawField(m.field, m.x + m.vpad, my + m.vpad, m.w - m.vpad * 2, m.ih, L"Cerca…", k);
     float y = my + m.top;
     int n = menuCount();
     if (m.searching && !n) {

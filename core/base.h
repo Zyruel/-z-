@@ -108,6 +108,37 @@ static double nowMs() {
     return (double)c.QuadPart * 1000.0 / g_qpcFreq;
 }
 
+// I codici con cui Windows dice che la rete non ha risposto (server spento o fuori portata, condivisione o
+// connessione sparita). Un elenco solo, per le app e per il motore (fileGet, controllo degli
+// aggiornamenti): questi codici non si confondono con un nome scritto male.
+static bool netErrorCode(DWORD e) {
+    switch (e) {
+    case ERROR_UNEXP_NET_ERR: case ERROR_NETNAME_DELETED: case ERROR_SEM_TIMEOUT: case ERROR_CONNECTION_UNAVAIL:
+    case ERROR_NO_NET_OR_BAD_PATH: case ERROR_NO_NETWORK: case ERROR_NETWORK_UNREACHABLE: case ERROR_HOST_UNREACHABLE:
+    case ERROR_CONNECTION_ABORTED: case ERROR_NOT_CONNECTED:
+        return true;
+    default: return false;
+    }
+}
+// I due codici ambigui: un server che non risponde li dà dopo decine di secondi, un nome sbagliato subito (o un
+// server acceso senza quella condivisione). Da soli non dicono «non risponde»: chi li vuole così guarda anche
+// quanto ha aspettato (fileGet, UPD_NET_SLOW_MS) o dove li ha ricevuti (l'app)
+static bool netErrorAmbiguous(DWORD e) { return e == ERROR_BAD_NETPATH || e == ERROR_BAD_NET_NAME; }
+
+// Il clic in pt ripete quello di last, avvenuto a lastAt (nowMs): dentro il tempo del doppio clic di
+// Windows e a non più di tolX, tolY dal punto di prima (di solito la metà del rettangolo del doppio clic,
+// SM_CXDOUBLECLK / 2 e SM_CYDOUBLECLK / 2). Un solo posto per la regola; chi sceglie la tolleranza è chi chiama
+static bool clickRepeats(double lastAt, POINT last, POINT pt, int tolX, int tolY) {
+    return nowMs() - lastAt < (double)GetDoubleClickTime() && abs(pt.x - last.x) <= tolX && abs(pt.y - last.y) <= tolY;
+}
+
+// Un modificatore premuto da solo (anche il tasto Windows, che porta Win+Maiusc+S e simili): non è una
+// scelta. Un solo elenco per chi deve ignorarlo: i menu (menuKey, popupProc, che non si chiudono), la
+// conferma sul posto (confirmKey, che non si annulla) e l'attesa di "Vai a" di [z]f (che resta in attesa)
+static inline bool keyIsModifier(WPARAM vk) {
+    return vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN;
+}
+
 // Registro dei rallentamenti: il file ZF_LOG_NAME dell'app (id.h) accanto all'exe. Scrive solo quando qualcosa supera una soglia.
 // Chi registra (quasi sempre il thread UI, proprio quando è già in ritardo) formatta la riga e la
 // mette in coda; il file lo apre e lo scrive un thread breve, come per saveDataAsync. All'uscita la
@@ -142,6 +173,8 @@ static void logFlush() {
 
 static DWORD WINAPI logThread(void*) { logFlush(); return 0; }
 
+static void hitchLogQueue(const char* buf, int len);
+
 // La riga con il campo del codice già scritto ("0x0042" o "  1042"): in coda e, se serve, al thread di scrittura
 static void hitchLogRow(const char* what, const char* code, double ms) {
     SYSTEMTIME st;
@@ -149,8 +182,13 @@ static void hitchLogRow(const char* what, const char* code, double ms) {
     char buf[256];
     int len = _snprintf(buf, 255, "%02u:%02u:%02u.%03u  %-22s %s  %7.2f ms\r\n", st.wHour, st.wMinute, st.wSecond,
                         st.wMilliseconds, what, code, ms);
+    hitchLogQueue(buf, std::max(0, std::min(len, 255)));
+}
+
+// Una riga già scritta (con il suo \r\n) in coda al registro e, se serve, al thread di scrittura
+static void hitchLogQueue(const char* buf, int len) {
     AcquireSRWLockExclusive(&g_logLock);
-    g_logQueue.append(buf, (size_t)std::max(0, std::min(len, 255)));
+    g_logQueue.append(buf, (size_t)len);
     bool start = !g_logWriter;
     g_logWriter = true;
     ReleaseSRWLockExclusive(&g_logLock);
@@ -231,10 +269,11 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_WARP       (WM_APP + 50) // WARP suo di una finestra creato su un thread (hybrid.cpp): lParam GDev* (con un riferimento) o nullptr
 #define WM_APP_SETTINGS   (WM_APP + 51) // impostazioni cambiate in un'altra finestra del processo (winsShare, windows.cpp): lParam std::string*
 #define WM_APP_GPU        (WM_APP + 52) // il device del processo è cambiato: driver pronto, GPU persa e ricreata (hybrid.cpp)
-#define WM_APP_UPDATE     (WM_APP + 53) // controllo o download dell'aggiornamento finito (update.cpp): lParam UpdJob*
-#define WM_APP_UPDCLEAN   (WM_APP + 54) // exe della versione precedente tolto dopo un aggiornamento (update.cpp)
+#define WM_APP_UPDATE     (WM_APP + 53) // controllo, download o scambio con i diritti dell'aggiornamento finito (update.cpp): lParam UpdJob*
+#define WM_APP_UPDCLEAN   (WM_APP + 54) // exe della versione precedente tolto dopo un aggiornamento (update.cpp); wParam 1: la copia di prima è rimasta in una cartella protetta
 #define WM_APP_ICON       (WM_APP + 55) // icone della shell pronte per la finestra (icons.cpp): un messaggio per lotto
 #define WM_APP_NOTICE     (WM_APP + 56) // un avviso nuovo per la finestra dell'avviso a comparsa (popup.cpp): nessun dato, sta in g_noticePending
+#define WM_APP_UPDSWAP    (WM_APP + 57) // lo scambio dell'exe con i diritti è finito, in qualunque modo (update.cpp, updSwapEnded): nessun dato; ogni finestra chiama appUpdateSwapEnded
 #define WM_APP_LAST       (WM_APP + 63) // l'ultimo, del motore e delle app: workDrain libera quelli fino a qui
 
 // I timer di una finestra: l'app usa i numeri da 1 a 99, il motore da 101. Li gestisce uiWndProc

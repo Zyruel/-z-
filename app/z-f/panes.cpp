@@ -38,14 +38,27 @@ PaneOn::PaneOn(int i) {
     g_paneOther++;
 }
 
+static void panesDriveArrived(DWORD units); // più sotto
+static thread_local DWORD g_paneUnitsLater = 0; // unità arrivate (WM_DEVICECHANGE) mentre un PaneOn era aperto: si trattano all'uscita
+
 PaneOn::~PaneOn() {
     if (!back) return;
     int i = paneIndex(back);
     paneEnter(i >= 0 ? i : 0); // il riquadro attivo non si chiude da dentro uno scope; per prudenza, il primo
-    if (--g_paneOther || !g_paneLayout) return;
-    g_paneLayout = false;
-    layout(); // chiesto dal riquadro non attivo: si rifà quello della finestra, col riquadro attivo
-    A.dirty = true;
+    if (--g_paneOther) return;
+    if (g_paneLayout) {
+        g_paneLayout = false;
+        layout(); // chiesto dal riquadro non attivo: si rifà quello della finestra, col riquadro attivo
+        A.dirty = true;
+    }
+    if (DWORD u = g_paneUnitsLater) { g_paneUnitsLater = 0; panesDriveArrived(u); } // ora il riquadro attivo è quello vero
+    if (int q = g_paneQueuesLater) { // la lista dell'altro riquadro del confronto è arrivata: le code leggono i due lati
+        g_paneQueuesLater = 0;
+        if (!A.loading) { // il riquadro attivo si sta caricando: la coda la rifà il suo arrivo (come paneActivate)
+            dirSizeQueueAfterOther(!(q & 2));
+            linksQueueCurrent(!(q & 2));
+        }
+    }
 }
 
 // Una lettura che aspetta un riquadro non attivo: la generazione è unica nel processo (workGen), quindi tra i riquadri
@@ -141,19 +154,46 @@ static void panesWatchStop() {
     }
 }
 
+// Le cartelle lette di un riquadro: quella della scheda attiva e quelle delle altre schede. Sono puntatori
+// nudi (si scambiano con le schede, tabSwap): nessun distruttore le libera, e senza questa ogni finestra
+// chiusa lasciava le sue, circa 115 KB con 200 voci
+static void tabListsFree(PaneState& st) {
+    delete st.cur;
+    st.cur = nullptr;
+    for (TabState& ts : st.tabs) {
+        delete ts.cur;
+        ts.cur = nullptr;
+    }
+}
+
+// Ciò che un'anteprima ha preso con new e nessun distruttore libera: la richiesta in attesa, il contenuto
+// mostrato (con la cartella che non è passata alla lista) e la cartella mostrata
+static void pvFree(Preview& v) {
+    delete v.pending;
+    v.pending = nullptr;
+    delete v.res;
+    v.res = nullptr;
+    delete v.pane.cur;
+    v.pane.cur = nullptr;
+}
+
 // La finestra chiude (winStateFree, prima del device): i riquadri non attivi lasciano texture, riga
-// del percorso e anteprima, come quello attivo fa con stateDelete
+// del percorso e anteprima, come quello attivo fa con stateDelete; di tutti, le cartelle lette
 static void panesFree() {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         if (k == A.pane) continue;
         Pane& p = A.panes[(size_t)k];
         safeRelease(p.prevSrv);
         safeRelease(p.prevTex);
+        tabListsFree(p.st);
+        if (p.pv) pvFree(*p.pv);
         delete p.cb;
         delete p.pv;
         p.cb = nullptr;
         p.pv = nullptr;
     }
+    tabListsFree(A); // il riquadro attivo vive nei campi di App e dell'anteprima (t_pv)
+    pvFree(PV);
 }
 
 // Device nuovo (WARP → GPU, GPU persa e ricreata): anche le anteprime dei riquadri non attivi rifanno
@@ -226,13 +266,21 @@ static int paneTreeCopy(int n, std::vector<PaneNode>& t) {
     return at;
 }
 
+// Quanto sta tra i due figli del nodo n: il bordo di 1 px, e nella finestra del confronto, tra i suoi due riquadri
+// affiancati, la colonna di mezzo (DESIGN §10, cmpColDraw in compare.cpp)
+static float paneGap(int n) {
+    return A.cmpWin && n == 0 && !A.paneTree[0].down ? px(ui::CMP_COL_W) : 1.0f;
+}
+// Il bordo n è la colonna di mezzo (e non una linea di 1 px)
+static bool paneIsCmpCol(int n) { return paneGap(n) > 1; }
+
 // Larghezza e altezza minime del sottoalbero n: affiancati si sommano (più il bordo), uno sopra
 // l'altro vale il più grande
 static float paneMinW(int n) {
     const PaneNode& d = A.paneTree[(size_t)n];
     if (d.a < 0) return px(ui::PANE_MIN_W);
     float a = paneMinW(d.a), b = paneMinW(d.b);
-    return d.down ? std::max(a, b) : a + b + 1;
+    return d.down ? std::max(a, b) : a + b + paneGap(n);
 }
 static float paneMinH(int n) {
     const PaneNode& d = A.paneTree[(size_t)n];
@@ -261,15 +309,17 @@ static void paneTreePlace(int n, float x, float y, float w, float h) {
         s.paneX = x; s.paneY = y; s.paneW = w; s.paneH = h;
         return;
     }
-    float len = (d.down ? h : w) - 1, la = paneSplitLen(n, len, d.frac), lb = len - la;
+    float gap = paneGap(n), len = (d.down ? h : w) - gap, la = paneSplitLen(n, len, d.frac), lb = len - la;
     if (d.down) { paneTreePlace(d.a, x, y, w, la); paneTreePlace(d.b, x, y + la + 1, w, lb); }
-    else { paneTreePlace(d.a, x, y, la, h); paneTreePlace(d.b, x + la + 1, y, lb, h); }
+    else { paneTreePlace(d.a, x, y, la, h); paneTreePlace(d.b, x + la + gap, y, lb, h); }
 }
 
 // Da layout: il rettangolo di ogni riquadro (a destra della barra laterale), le sue righe in alto, poi
-// il suo layout. Quelle del riquadro in alto a sinistra cominciano al bordo della finestra, sopra la
-// barra laterale; ⚙, profili e ▯ stanno lì (le sue schede cominciano a paneX, o dopo il blocco con la
-// barra nascosta: titleLayout), – □ × in quello in alto a destra (DESIGN §7)
+// il suo layout. La fila di schede del riquadro in alto a sinistra comincia al bordo della finestra,
+// sopra la barra laterale: ▯ e profili stanno lì (le sue schede cominciano a paneX: titleLayout), – □ ×
+// in quello in alto a destra. A barra chiusa x0 è la larghezza della banda, non 0: i riquadri cominciano
+// dopo di lei. La riga del percorso di ogni riquadro comincia a paneX, la barra laterale arriva fino
+// alla fila di schede (DESIGN §7)
 static void panesLayout() {
     float x0 = A.sidebar.w, W = (float)G.w, H = (float)G.h;
     if (A.paneTree.empty()) { A.paneX = x0; A.paneY = 0; A.paneW = W - x0; A.paneH = H; }
@@ -288,6 +338,7 @@ static void panesLayout() {
         PaneOn on(k);
         paneLayout();
     }
+    cmpLayoutMoved(); // il lato «a sinistra» del confronto: se è cambiato, la vista allineata si rifà
 }
 
 // Durante WM_DPICHANGED la scala nuova non è ancora in A.scale (uiWndProc rifà la scala dopo il SetWindowPos che
@@ -300,9 +351,10 @@ static float minScaleK() { return g_dpiTo > 0 ? g_dpiTo / A.scale : 1.0f; }
 // quella della finestra (WINDOW_MIN_H), ma la larghezza conta la barra laterale: le schede cominciano
 // dopo di lei, e senza questo la fila scenderebbe sotto TAB_MIN e DRAG_MIN con la barra aperta. La
 // barra conta al suo minimo (SIDE_MIN), non com'è ora: si restringe fino a lì (sidebarMaxW) per lasciare
-// il posto ai riquadri, e un minimo che dipendesse dalla larghezza di adesso cambierebbe stringendo
+// il posto ai riquadri, e un minimo che dipendesse dalla larghezza di adesso cambierebbe stringendo.
+// Chiusa resta la banda (sidebarBandW)
 static void panesMinSize(float* w, float* h) {
-    float side = A.sidebar.visible ? px(ui::SIDE_MIN) : 0;
+    float side = A.cmpWin ? 0 : A.sidebar.visible ? px(ui::SIDE_MIN) : sidebarBandW(); // la finestra del confronto non ha né barra né banda
     *w = *h = 0;
     if (A.paneTree.empty()) { *w = (side + px(ui::PANE_MIN_W)) * minScaleK(); return; }
     *w = (side + paneMinW(0)) * minScaleK();
@@ -330,27 +382,29 @@ static void panesDraw(double dt, double now) {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         if (k == act) continue;
         PaneOn on(k);
-        A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f);
-        clampScroll();
+        if (!cmpScrollFollow()) { // col confronto l'altro dei due ha lo scorrimento di chi comanda (DESIGN §7, "Righe allineate")
+            A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f);
+            clampScroll();
+        }
         previewSync(); // la sua lista può essere arrivata da poco (onListing nel suo PaneOn)
         paneDrawClipped(dt, now);
     }
     paneDrawClipped(dt, now);
 }
 
-// La riga di 1 px tra i due figli del nodo n
+// La riga di 1 px tra i due figli del nodo n (nella finestra del confronto, la colonna di mezzo: w è la sua larghezza)
 static void paneEdgeLine(int n, float& x, float& y, float& w, float& h) {
     const PaneNode& d = A.paneTree[(size_t)n];
     const PaneNode& a = A.paneTree[(size_t)d.a];
     if (d.down) { x = d.x; y = a.y + a.h; w = d.w; h = 1; }
-    else { x = a.x + a.w; y = d.y; w = 1; h = d.h; }
+    else { x = a.x + a.w; y = d.y; w = paneGap(n); h = d.h; }
 }
 
 // I bordi tra i riquadri, sopra tutto quello che contengono: C_LINE, C_SEL_EDGE mentre si trascina
-// (come i bordi dei pannelli)
+// (come i bordi dei pannelli). Quello della finestra del confronto è la colonna di mezzo, che disegna i suoi due lati (cmpColDraw)
 static void panesDrawEdges() {
     for (int n = 0; n < (int)A.paneTree.size(); n++) {
-        if (A.paneTree[(size_t)n].a < 0) continue;
+        if (A.paneTree[(size_t)n].a < 0 || paneIsCmpCol(n)) continue;
         float x, y, w, h;
         paneEdgeLine(n, x, y, w, h);
         rect(x, y, w, h, n == A.paneDrag ? C_SEL_EDGE : C_LINE);
@@ -363,7 +417,7 @@ static int paneAt(int x, int y) {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         const PaneState& s = paneSt(k);
         if (y < s.paneY || y >= s.paneY + s.paneH || x >= s.paneX + s.paneW) continue;
-        if (x >= s.paneX || (x >= s.rowX0 && y < s.bodyY)) return k;
+        if (x >= s.paneX || (x >= s.rowX0 && y < s.pathY)) return k; // a sinistra di paneX solo la fila di schede
     }
     return -1;
 }
@@ -387,14 +441,17 @@ static void paneActivate(int i) {
     titleHoldRelease(); // la tenuta delle schede chiuse col mouse è della sua fila
     if (A.menu.open) menuClose();
     renameCommitAll(); // come un clic altrove: la rinomina si conferma, non si perde
-    // I gesti in corso (F6 col tasto premuto) finiscono dove sono: col mouse catturato andrebbero
-    // avanti nel riquadro nuovo, o in quello lasciato al suo ritorno. Rilasciare il mouse ferma il
-    // resto (WM_CAPTURECHANGED: rettangolo, selezione del testo, casella)
+    // Un gesto in corso finisce dov'è. Oggi non dovrebbe essercene: col tasto premuto gestureBusy
+    // (input.cpp) blocca F6 e i clic che attivano un riquadro, rightGesture il sinistro durante un file
+    // premuto col destro; resta per prudenza, perché col mouse catturato andrebbe avanti nel riquadro
+    // nuovo, o in quello lasciato al suo ritorno. Rilasciare il mouse ferma il resto (WM_CAPTURECHANGED:
+    // rettangolo, selezione del testo, casella)
     colDragEnd(true);
     paneDragEnd(true);
     dragDisarm();
     A.thumbDrag = PV.pane.thumbDrag = false;
     if (GetCapture() == A.hwnd) ReleaseCapture();
+    const int from = A.pane; // il riquadro lasciato: col confronto il cursore del nuovo va alla voce dello stesso posto
     paneEnter(i);
     A.rowFade = HoverFade();
     // Ogni riquadro visibile ha i suoi osservatori (della lista e della sua anteprima), che continuano
@@ -412,22 +469,29 @@ static void paneActivate(int i) {
     clampScroll();
     updateTitle();
     A.dirty = true;
+    cmpLeadChanged(); // col confronto questo riquadro comanda lo scorrimento (ordine, gruppi e filtri sono della coppia)
+    cmpCursorFollow(from); // e il cursore sta sul posto dell'altro
 }
 
 static bool paneClickActivate(int x, int y) {
     if (A.panes.size() < 2) return false;
     int k = paneAt(x, y);
-    if (k < 0 || k == A.pane) return false;
+    if (k < 0) return false;
+    if (k == A.pane) return false;
+    g_activateByMouse = true;
     paneActivate(k);
+    g_activateByMouse = false;
     return k == A.pane;
+}
+
+// Un comando che vuole più riquadri, con un riquadro solo: un tasto senza effetto lo dice (DESIGN §7, "Avvisi")
+static void paneOnlyOneNotice() {
+    notice(L"Un riquadro solo: " + shortcutsOf(M_SPLIT_RIGHT) + L" o " + shortcutsOf(M_SPLIT_DOWN) + L" lo dividono", true);
 }
 
 // F6, Maiusc+F6: il riquadro dopo (o prima) nell'ordine in cui si leggono, in giro
 static void paneNext(int dir) {
-    if (A.paneTree.empty()) { // un tasto senza effetto lo dice (DESIGN §7, "Avvisi")
-        notice(L"Un riquadro solo: " + shortcutsOf(M_SPLIT_RIGHT) + L" o " + shortcutsOf(M_SPLIT_DOWN) + L" lo dividono", true);
-        return;
-    }
+    if (A.paneTree.empty()) { paneOnlyOneNotice(); return; }
     std::vector<uint32_t> ids;
     paneLeaves(0, ids);
     int n = (int)ids.size(), at = 0;
@@ -503,6 +567,7 @@ static void paneSplit(bool down) {
     }
     if (!paneTreeCanSplit(id)) return;
     std::wstring path = A.loading ? A.loadPath : A.cur ? A.cur->path : std::wstring(), sel;
+    const bool ask = A.loading && A.loadAsk; // un file di rete da fuori ancora in lettura: il riquadro nuovo lo chiede a sua volta
     if (A.loading) sel = A.pendingSelect;
     else if (A.cur && A.sel >= 0 && A.sel < (int)A.view.size()) {
         const Entry& e = A.cur->e[A.view[(size_t)A.sel]];
@@ -510,6 +575,7 @@ static void paneSplit(bool down) {
     }
     paneTreeSplit(id, false, down, paneNewFrom(A.pane));
     paneActivate((int)A.panes.size() - 1);
+    if (ask) A.askPath = path;
     navigate(path, 0, sel);
     sessionTouch();
 }
@@ -572,8 +638,7 @@ static bool paneClose(uint32_t id) {
         }
         thPaneClosed(id); // i suoi client di miniature (lista e anteprima) con le richieste non partite
         Pane& p = A.panes[(size_t)k];
-        delete p.st.cur;
-        for (TabState& ts : p.st.tabs) delete ts.cur;
+        tabListsFree(p.st);
         safeRelease(p.prevSrv);
         safeRelease(p.prevTex);
         delete p.cb;
@@ -709,7 +774,8 @@ static void panesNoticeTimer() {
 // (paneActivate) o con F5
 static void panesDriveArrived(DWORD units) {
     if (g_inPane) { g_paneAfter.push_back([units] { panesDriveArrived(units); }); return; } // App è l'anteprima: all'uscita
-    if (g_paneOther || !units) return;
+    if (!units) return;
+    if (g_paneOther) { g_paneUnitsLater |= units; return; } // dentro un PaneOn: all'uscita (~PaneOn)
     for (int k = 0; k < (int)A.panes.size(); k++) {
         PaneOn on(k); // il riquadro attivo: nessuno scambio
         watchRetry(units);
@@ -744,6 +810,13 @@ static int paneEdgeAt(int x, int y) {
         if (A.paneTree[(size_t)n].a < 0) continue;
         float lx, ly, lw, lh;
         paneEdgeLine(n, lx, ly, lw, lh);
+        // La colonna di mezzo del confronto (DESIGN §10): si trascina da tutto il suo corpo, dalla riga del
+        // percorso al fondo, tranne l'intestazione, che ordina e filtra; la fila delle schede resta la barra del titolo.
+        // Solo la colonna, senza COL_GRIP né GAP_XS: fuori ci sono le barre di scorrimento delle due liste
+        if (paneIsCmpCol(n)) {
+            if (y >= A.pathY && !(y >= A.bodyY && y < A.listTop) && x >= lx && x < lx + lw) return n;
+            continue;
+        }
         if (A.paneTree[(size_t)n].down ? (x >= lx && x < lx + lw && y >= ly - gb && y <= ly + g)
                                        : (y >= ly && y < ly + lh && x >= lx - gb && x <= lx + g)) return n;
     }
@@ -783,7 +856,7 @@ static bool paneEdgeDown(int x, int y, bool dbl) {
 static bool paneDragMove(int x, int y) {
     if (A.paneDrag < 0) return false;
     PaneNode& d = A.paneTree[(size_t)A.paneDrag];
-    float len = (d.down ? d.h : d.w) - 1;
+    float len = (d.down ? d.h : d.w) - paneGap(A.paneDrag);
     if (len <= 0) return true;
     float from = floorf(len * A.paneDragFrac0), at = (float)((d.down ? y : x) - A.paneDragAt0);
     d.frac = paneSplitLen(A.paneDrag, len, (from + at) / len) / len; // la parte che si vede, non oltre i minimi

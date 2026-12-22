@@ -9,11 +9,13 @@
 //    vista; la coda ricomincia a ogni cartella nuova. Una richiesta urgente le interrompe: la
 //    cartella interrotta si riconta dopo.
 // I risultati vanno in una cache: la cartella contata e le sue sottocartelle dirette, così entrando
-// le dimensioni ci sono già. Valgono DS_FRESH, poi si ricontano; un'operazione sui file e una
-// ricarica della cartella aperta le dimenticano prima, F5 fa scadere anche le sottocartelle
-// dirette (dirSizeExpireSubs). Oltre kDsCacheMax voci quelle scadute si
-// tolgono, tranne le sottocartelle della cartella aperta (la colonna le mostra). Le unità di rete
-// non si contano da sole: solo a richiesta.
+// le dimensioni ci sono già. Valgono DS_FRESH, poi si ricontano a richiesta (entrando nella
+// cartella, il ritorno su una scheda, il tooltip); un'operazione sui file e una ricarica della
+// cartella aperta le dimenticano prima, F5 fa scadere anche le sottocartelle dirette
+// (dirSizeExpireSubs). La rilettura per una notifica non riconta le scadute, solo quelle mai
+// contate o scadute da F5 (dirSizeQueueCurrent, onlyNew). Oltre
+// kDsCacheMax voci quelle scadute si tolgono, tranne le sottocartelle della cartella aperta (la
+// colonna le mostra). Le unità di rete non si contano da sole: solo a richiesta.
 //
 // Memoria (WinSxS, 30.734 cartelle): la coda teneva un percorso completo per cartella e la cache lo
 // usava come chiave, circa 24 MB in tutto. Ora la coda si riempie a pezzi di kDsChunk dal thread UI
@@ -42,7 +44,7 @@ static struct DirSizer {
     std::shared_ptr<WinLive> owner;
     HWND askHwnd[DS_SLOTS] = {};      // la finestra di ogni richiesta urgente
     std::shared_ptr<WinLive> askLive[DS_SLOTS];
-    std::unordered_map<uint64_t, DirSize> cache; // chiave: dsHash(dsKey(percorso))
+    std::unordered_map<uint64_t, DirSize> cache; // chiave: dsHash(dirKey(percorso))
     // F5 (dirSizeExpireSubs): per la cartella (dsHash), da quando i totali delle sue sottocartelle
     // dirette non sono più freschi (DirSize::parent). Poche voci: si tolgono dopo DS_FRESH
     std::unordered_map<uint64_t, double> staleBefore;
@@ -54,6 +56,12 @@ static struct DirSizer {
     std::vector<std::wstring> queue;  // sfondo: il pezzo in corso, nell'ordine della vista
     size_t next = 0;
     uint64_t queueGen = 0;
+    // La coda conta solo le cartelle senza totale in cache (dirSizeQueueCurrent)
+    bool queueOnlyNew = false;
+    // Una coda piena (anche le scadute) non è finita: una notifica non la sostituisce con una onlyNew
+    bool fullPending = false;
+    // La prossima coda è piena anche se arriva da una ricarica (dirSizeWantFull)
+    bool wantFull = false;
     bool more = false;                // dopo questo pezzo ce ne sono altri (pending)
     bool moreAsked = false;           // il thread ha finito il pezzo e aspetta il prossimo
     uint64_t keep = 0;                // dsHash della cartella aperta: dsTrim non tocca le sue sottocartelle
@@ -71,16 +79,16 @@ struct DsPending {
     size_t pendingPos = 0;
     const Listing* pendingList = nullptr;
     uint64_t pendingGen = 0;
+    // Nella finestra del confronto anche le cartelle dell'altro riquadro (DESIGN §7, «Riquadri non attivi»): come
+    // sopra, dopo quelle del riquadro attivo. Il riquadro è per id: l'indice cambia con le chiusure
+    std::vector<uint32_t> pendingO;
+    size_t pendingPosO = 0;
+    const Listing* pendingListO = nullptr;
+    uint64_t pendingGenO = 0;
+    uint32_t paneO = 0;
 };
 static thread_local DsPending* t_dsw = nullptr;
 #define DSW ZF_WIN(t_dsw, "DSW")
-
-static std::wstring dsKey(const std::wstring& path) {
-    std::wstring k = path;
-    while (k.size() > 3 && k.back() == L'\\') k.pop_back();
-    if (!k.empty()) CharLowerBuffW(&k[0], (DWORD)k.size());
-    return k;
-}
 
 // Hash a 64 bit dei primi n caratteri di una chiave (FNV-1a e il rimescolamento finale di
 // MurmurHash3). Due percorsi con lo stesso hash si confonderebbero: con 100.000 cartelle in cache
@@ -146,92 +154,114 @@ static bool dsCanceled(const DsJob& j) {
     return c;
 }
 
-struct DsWalk { DsJob job; DirSize live; double lastPost = 0; uint32_t tick = 0; bool stop = false; };
+struct DsWalk { DsJob job; DirSize live; double lastPost = 0; uint32_t tick = 0; };
 
 // Le sottocartelle dirette della cartella contata vanno anche nella cache: entrando ci sono già
 static void dsCacheSub(const std::wstring& sub, DirSize s) {
     s.at = nowMs();
     EnterCriticalSection(&DS.lock);
-    if (!DS.runStale) dsPut(dsKey(sub), s);
+    if (!DS.runStale) dsPut(dirKey(sub), s);
     LeaveCriticalSection(&DS.lock);
 }
 
-// Somma root in out. false se interrotto. Iterativa, con una pila delle cartelle aperte: la
+// Somma root in out. false se interrotto. Iterativa, con una pila delle cartelle da finire: la
 // ricorsione, con un WIN32_FIND_DATAW per livello, esaurirebbe lo stack del thread in un albero
 // profondissimo (con i percorsi lunghi si superano i mille livelli).
+// Una cartella alla volta si legge per intero e il suo handle si chiude prima di scendere nelle
+// sottocartelle: un handle aperto per livello (con FIND_FIRST_EX_LARGE_FETCH, più il percorso
+// intero di ogni livello) costava circa 60 KB a livello, 200 MB in un albero di 3000 livelli
+// (prove\dirsize-profondo.py). In pila restano solo i nomi delle sottocartelle ancora da
+// visitare, e il percorso è uno solo, allungato e accorciato mentre si scende e si risale.
 static bool dsWalk(const std::wstring& root, DirSize& out, DsWalk& w) {
-    struct Frame { HANDLE h; std::wstring dir; DirSize sum; };
+    // len: la lunghezza di path che è di questa cartella
+    struct Frame { std::vector<std::wstring> subs; size_t next = 0; size_t len = 0; DirSize sum; };
     std::vector<Frame> st;
-    WIN32_FIND_DATAW fd;
-    // Apre dir in cima alla pila, col primo elemento in fd; altrimenti dice se è illeggibile
-    auto open = [&](const std::wstring& dir, bool& denied) -> bool {
-        std::wstring pat = longPath(dir);
+    std::wstring path = root;
+    enum Read { R_OK, R_FAIL, R_STOP };
+    // Legge la cartella path in un frame nuovo in cima alla pila. R_FAIL: illeggibile, e denied dice
+    // se per un errore vero (una cartella vuota non lo è); R_STOP: interrotto
+    auto read = [&](bool& denied) -> Read {
+        std::wstring pat = longPath(path);
         pat += pat.back() == L'\\' ? L"*" : L"\\*";
+        WIN32_FIND_DATAW fd;
         HANDLE h = FindFirstFileExW(pat.c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
         if (h == INVALID_HANDLE_VALUE) {
-            denied = GetLastError() != ERROR_FILE_NOT_FOUND;
+            // Una sottocartella sparita dopo l'elenco del padre (si apre minuti dopo, quando le sorelle
+            // prima di lei sono state contate) non è negata: nessun file, come una cartella vuota
+            DWORD err = GetLastError();
+            denied = err != ERROR_FILE_NOT_FOUND && !(err == ERROR_PATH_NOT_FOUND && !st.empty());
             if (denied) w.live.denied = true;
-            return false;
+            return R_FAIL;
         }
-        st.push_back(Frame{ h, dir, DirSize() });
-        return true;
+        Frame f;
+        f.len = path.size();
+        do {
+            if ((++w.tick & 255) == 0) {
+                if (dsCanceled(w.job)) {
+                    FindClose(h);
+                    return R_STOP;
+                }
+                double now = nowMs();
+                if (w.job.slot >= 0 && now - w.lastPost >= ui::DS_PROGRESS) {
+                    w.lastPost = now;
+                    EnterCriticalSection(&DS.lock);
+                    DS.live[w.job.slot] = w.live;
+                    LeaveCriticalSection(&DS.lock);
+                    dsPost();
+                }
+            }
+            const wchar_t* nm = fd.cFileName;
+            if (nm[0] == L'.' && (!nm[1] || (nm[1] == L'.' && !nm[2]))) continue;
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) f.subs.push_back(nm); // junction, collegamento: no
+            } else {
+                uint64_t b = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+                f.sum.bytes += b;
+                f.sum.files++;
+                w.live.bytes += b;
+                w.live.files++;
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+        st.push_back(std::move(f));
+        return R_OK;
     };
     bool denied = false;
-    if (!open(root, denied)) { out.denied = denied; return true; }
-    bool have = true; // fd contiene un elemento della cartella in cima, non ancora contato
+    Read r = read(denied);
+    if (r == R_STOP) return false;
+    if (r == R_FAIL) { out.denied = denied; return true; }
     for (;;) {
         Frame& f = st.back();
-        if (!have && !FindNextFileW(f.h, &fd)) { // cartella finita: il suo totale va a quella sopra
-            FindClose(f.h);
+        if (f.next == f.subs.size()) { // cartella finita: il suo totale va a quella sopra
             DirSize s = f.sum;
-            std::wstring dir = std::move(f.dir);
             st.pop_back();
             if (st.empty()) { out = s; return true; }
             Frame& up = st.back();
             up.sum.bytes += s.bytes;
             up.sum.files += s.files;
             up.sum.denied |= s.denied;
-            if (st.size() == 1) dsCacheSub(dir, s);
+            if (st.size() == 1) dsCacheSub(path, s); // path è ancora la cartella appena finita
+            path.resize(up.len);
             continue;
         }
-        have = false;
-        if ((++w.tick & 255) == 0) {
-            if (dsCanceled(w.job)) {
-                for (Frame& x : st) FindClose(x.h);
-                w.stop = true;
-                return false;
-            }
-            double now = nowMs();
-            if (w.job.slot >= 0 && now - w.lastPost >= ui::DS_PROGRESS) {
-                w.lastPost = now;
-                EnterCriticalSection(&DS.lock);
-                DS.live[w.job.slot] = w.live;
-                LeaveCriticalSection(&DS.lock);
-                dsPost();
-            }
-        }
-        const wchar_t* nm = fd.cFileName;
-        if (nm[0] == L'.' && (!nm[1] || (nm[1] == L'.' && !nm[2]))) continue;
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue; // junction, collegamento
-            std::wstring sub = joinPath(f.dir, nm);
-            bool top = st.size() == 1;
-            if (open(sub, denied)) { have = true; continue; } // f non vale più: la pila è cresciuta
-            st.back().sum.denied |= denied;
-            if (top) { DirSize s; s.denied = denied; dsCacheSub(sub, s); }
-        } else {
-            uint64_t b = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
-            f.sum.bytes += b;
-            f.sum.files++;
-            w.live.bytes += b;
-            w.live.files++;
-        }
+        bool top = st.size() == 1;
+        if (path.back() != L'\\') path += L'\\';
+        path += f.subs[f.next++];
+        r = read(denied); // f non vale più se la pila è cresciuta
+        if (r == R_STOP) return false;
+        if (r == R_OK) continue;
+        // sottocartella illeggibile: il totale della cartella sopra è un minimo
+        st.back().sum.denied |= denied;
+        if (top) { DirSize s; s.denied = denied; dsCacheSub(path, s); }
+        path.resize(st.back().len);
     }
 }
 
-static bool dsFresh(const std::wstring& key) {
+// anyAge: un totale già in cache vale a qualunque età (la coda dopo una notifica, DS.queueOnlyNew);
+// quello che F5 ha fatto scadere (staleBefore) no
+static bool dsFresh(const std::wstring& key, bool anyAge = false) {
     auto it = DS.cache.find(dsHash(key));
-    if (it == DS.cache.end() || nowMs() - it->second.at >= ui::DS_FRESH) return false;
+    if (it == DS.cache.end() || (!anyAge && nowMs() - it->second.at >= ui::DS_FRESH)) return false;
     auto s = DS.staleBefore.find(it->second.parent);
     return s == DS.staleBefore.end() || it->second.at > s->second;
 }
@@ -274,16 +304,17 @@ static DWORD WINAPI dsThread(void*) {
             if (DS.askPending[s]) {
                 DS.askPending[s] = false;
                 j = DsJob{ DS.ask[s], s, DS.askGen[s] };
-                DS.liveKey[s] = dsKey(j.path);
+                DS.liveKey[s] = dirKey(j.path);
                 DS.live[s] = DirSize();
                 have = true;
             }
         while (!have && DS.next < DS.queue.size()) {
             const std::wstring& p = DS.queue[DS.next++];
-            if (!dsFresh(dsKey(p))) { j = DsJob{ p, -1, DS.queueGen }; have = true; }
+            if (!dsFresh(dirKey(p), DS.queueOnlyNew)) { j = DsJob{ p, -1, DS.queueGen }; have = true; }
         }
+        if (!have && !DS.more && !DS.queue.empty()) DS.fullPending = false; // la coda è finita
         if (!have && DS.more && !DS.moreAsked) { DS.moreAsked = true; askMore = true; } // il pezzo dopo: dirSizeRefill
-        if (have) { DS.runKey = dsKey(j.path); DS.runStale = false; }
+        if (have) { DS.runKey = dirKey(j.path); DS.runStale = false; }
         LeaveCriticalSection(&DS.lock);
         if (!have) {
             if (askMore) dsPost();
@@ -309,7 +340,7 @@ static DWORD WINAPI dsThread(void*) {
         DS.runKey.clear();
         if (ok && !stale) {
             d.at = nowMs();
-            dsPut(dsKey(j.path), d);
+            dsPut(dirKey(j.path), d);
             DS.counted++;
         } else if (bg && DS.queueGen == j.gen && DS.next > 0) {
             DS.next--; // interrotta da un'urgente, o contata prima di un cambiamento: si riprende da questa
@@ -339,11 +370,11 @@ static void dsStart() {
 // valore vecchio se c'era). false: niente da mostrare.
 static bool dirSizeGet(const std::wstring& path, DirSize& out, bool& computing) {
     if (!DS.wake) return false;
-    std::wstring k = dsKey(path);
+    std::wstring k = dirKey(path);
     EnterCriticalSection(&DS.lock);
     computing = false;
     for (int s = 0; s < DS_SLOTS; s++)
-        if ((DS.askPending[s] && dsKey(DS.ask[s]) == k) || DS.liveKey[s] == k) { computing = true; out = DS.live[s]; }
+        if ((DS.askPending[s] && dirKey(DS.ask[s]) == k) || DS.liveKey[s] == k) { computing = true; out = DS.live[s]; }
     auto it = DS.cache.find(dsHash(k));
     bool known = it != DS.cache.end();
     if (known && (!computing || it->second.bytes >= out.bytes)) out = it->second; // il vecchio totale finché il nuovo non lo supera
@@ -357,8 +388,8 @@ static void dirSizeAsk(int slot, const std::wstring& path) {
     EnterCriticalSection(&DS.lock);
     // "Non serve più" vale solo per la richiesta di questa finestra, non per quella di un'altra
     if (path.empty() && DS.askLive[slot] && DS.askLive[slot] != WIN_LIVE) { LeaveCriticalSection(&DS.lock); return; }
-    std::wstring k = dsKey(path);
-    bool same = !path.empty() && dsKey(DS.ask[slot]) == k && (DS.askPending[slot] || DS.liveKey[slot] == k);
+    std::wstring k = dirKey(path);
+    bool same = !path.empty() && dirKey(DS.ask[slot]) == k && (DS.askPending[slot] || DS.liveKey[slot] == k);
     if (!same) {
         DS.askGen[slot]++;
         DS.liveKey[slot].clear();
@@ -373,24 +404,44 @@ static void dirSizeAsk(int slot, const std::wstring& path) {
 }
 
 
-// Passa al thread il pezzo successivo della coda (thread UI). I percorsi si compongono qui un pezzo
-// alla volta: tutti insieme erano 8 MB in WinSxS, e qualche ms sul thread UI a ogni ingresso.
-static void dsRefill() {
-    std::vector<std::wstring> chunk;
+// Dal riquadro dato (A, dentro un PaneOn se non è l'attivo) un pezzo di pending, fino a kDsChunk percorsi in chunk
+static void dsTake(std::vector<std::wstring>& chunk, std::vector<uint32_t>& pending, size_t& pos, const Listing* want, uint64_t wantGen) {
     const Listing* l = A.cur;
-    DsPending& w = DSW;
-    if (l && w.pendingList == l && w.pendingGen == l->gen) {
-        size_t end = std::min(w.pendingPos + kDsChunk, w.pending.size());
-        chunk.reserve(end - w.pendingPos);
-        for (; w.pendingPos < end; w.pendingPos++) {
-            uint32_t ei = w.pending[w.pendingPos];
+    if (l && want == l && wantGen == l->gen) {
+        size_t end = std::min(pos + (kDsChunk - chunk.size()), pending.size());
+        for (; pos < end; pos++) {
+            uint32_t ei = pending[pos];
             if (ei < l->e.size()) chunk.push_back(joinPath(l->path, l->name(l->e[ei])));
         }
     } else {
-        w.pendingPos = w.pending.size(); // la lista è cambiata: ci penserà la prossima dirSizeQueueCurrent
+        pos = pending.size(); // la lista è cambiata: ci penserà la prossima dirSizeQueueCurrent
     }
-    bool more = w.pendingPos < w.pending.size();
-    if (!more) { std::vector<uint32_t>().swap(w.pending); w.pendingPos = 0; }
+}
+
+// Passa al thread il pezzo successivo della coda (thread UI). I percorsi si compongono qui un pezzo
+// alla volta: tutti insieme erano 8 MB in WinSxS, e qualche ms sul thread UI a ogni ingresso.
+// Prima il riquadro attivo, poi (nel confronto) l'altro
+static void dsRefill() {
+    std::vector<std::wstring> chunk;
+    DsPending& w = DSW;
+    chunk.reserve(std::min(kDsChunk, w.pending.size() - w.pendingPos + w.pendingO.size() - w.pendingPosO));
+    dsTake(chunk, w.pending, w.pendingPos, w.pendingList, w.pendingGen);
+    if (w.pendingPosO < w.pendingO.size() && chunk.size() < kDsChunk) {
+        const int o = paneIndex(w.paneO);
+        if (o >= 0 && o != A.pane && !g_inPane && !g_paneOther) {
+            PaneOn on(o);
+            dsTake(chunk, w.pendingO, w.pendingPosO, w.pendingListO, w.pendingGenO);
+        } else {
+            w.pendingPosO = w.pendingO.size(); // il riquadro non c'è più (o non si può scambiare qui)
+            if (g_paneOther) g_paneQueuesLater |= 1; // dentro il PaneOn di un altro riquadro: le code si rifanno all'uscita
+        }
+    }
+    bool more = w.pendingPos < w.pending.size() || w.pendingPosO < w.pendingO.size();
+    if (!more) {
+        std::vector<uint32_t>().swap(w.pending);
+        std::vector<uint32_t>().swap(w.pendingO);
+        w.pendingPos = w.pendingPosO = 0;
+    }
     EnterCriticalSection(&DS.lock);
     // Ricontrollato qui: tra la presa di prima e questa un'altra finestra può essersi presa la coda
     if (DS.owner == WIN_LIVE) {
@@ -411,9 +462,38 @@ static void dsRefill() {
 static bool dsForeground() { return GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) == A.hwnd; }
 static bool dsMayQueue() { return !DS.owner || DS.owner == WIN_LIVE || dsForeground(); }
 
-// Colonna Dimensione: si contano le sottocartelle della cartella aperta, nell'ordine della vista
-static void dirSizeQueueCurrent() {
-    if (g_paneOther) return; // la coda segue il riquadro attivo (PaneOn, app.h)
+// Le cartelle del riquadro in App (quello attivo, o un altro dentro un PaneOn) che vanno contate, nell'ordine della vista
+static void dsCollect(std::vector<uint32_t>& out) {
+    if (!A.dirSizes || !A.cur || A.cur->isDrives || A.cur->zipLen || slowPath(A.cur->path)) return; // zip: i totali li dà l'archivio
+    const Listing* l = A.cur;
+    auto add = [l, &out](uint32_t ei) {
+        const Entry& e = l->e[ei];
+        if ((e.attr & FILE_ATTRIBUTE_DIRECTORY) && !(e.attr & FILE_ATTRIBUTE_REPARSE_POINT))
+            out.push_back(ei);
+    };
+    for (uint32_t ei : A.view) add(ei);
+    // Filtro o gruppi per Dimensione: una cartella non ancora contata sta in "Cartelle", fuori
+    // dalla vista se quel valore non è scelto o il suo gruppo è chiuso. Senza contarla non
+    // entrerebbe mai: si contano anche le cartelle che passano gli altri filtri, dopo quelle visibili
+    if (viewUsesDirTotals()) {
+        std::vector<uint8_t> queued(l->e.size(), 0);
+        for (uint32_t ei : A.view) queued[ei] = 1;
+        std::vector<uint32_t> rest;
+        tableFilterInto(FileRows(l, A.colFilter.cols(COL_SIZE)), A, rest, COL_SIZE);
+        for (uint32_t ei : rest) if (!queued[ei]) add(ei);
+    }
+}
+
+// Colonna Dimensione: si contano le sottocartelle della cartella aperta, nell'ordine della vista.
+// onlyNew (la rilettura per una notifica dell'osservatore): solo quelle senza totale in cache, cioè
+// nuove o dimenticate da un'operazione. Un file che cambia nella cartella non deve far ricontare
+// a ogni notifica tutte le sottocartelle (un core al 100% con cartelle grandi): i totali vecchi si
+// rinnovano a richiesta, con F5, entrando di nuovo nella cartella, tornando su una scheda o con il
+// tooltip
+static void dirSizeQueueCurrent(bool onlyNew) {
+    // La coda segue il riquadro attivo (PaneOn, app.h); nella finestra del confronto anche l'altro riquadro, quindi
+    // la lista dell'altro che arriva rifà la coda all'uscita (~PaneOn), dal riquadro attivo vero
+    if (g_paneOther) { if (A.cmpWin) g_paneQueuesLater |= onlyNew ? 1 : 3; return; }
     if (!A.sideStarted) return; // prima del primo frame: ci pensa il ciclo principale
     dsStart();
     EnterCriticalSection(&DS.lock);
@@ -425,35 +505,71 @@ static void dirSizeQueueCurrent() {
     // della coda vecchia con la generazione nuova, e contarla tutta prima di quelle di qui
     DS.queue.clear();
     DS.next = 0;
+    // Una coda piena ancora in corso (un ingresso, F5) non si sostituisce con una onlyNew: le
+    // scadute che non ha ancora contato resterebbero vecchie
+    if (DS.wantFull) { onlyNew = false; DS.wantFull = false; }
+    onlyNew = onlyNew && !DS.fullPending;
+    DS.queueOnlyNew = onlyNew;
+    DS.fullPending = !onlyNew;
     DS.more = DS.moreAsked = false;
-    DS.keep = A.cur && !A.cur->isDrives ? dsHash(dsKey(A.cur->path)) : 0;
+    DS.keep = A.cur && !A.cur->isDrives ? dsHash(dirKey(A.cur->path)) : 0;
     LeaveCriticalSection(&DS.lock);
     DsPending& w = DSW;
     w.pending.clear();
     w.pendingPos = 0;
     w.pendingList = A.cur;
     w.pendingGen = A.cur ? A.cur->gen : 0;
-    if (A.dirSizes && A.cur && !A.cur->isDrives && !A.cur->zipLen && !slowPath(A.cur->path)) { // zip: i totali li dà l'archivio
-        const Listing* l = A.cur;
-        auto add = [l, &w](uint32_t ei) {
-            const Entry& e = l->e[ei];
-            if ((e.attr & FILE_ATTRIBUTE_DIRECTORY) && !(e.attr & FILE_ATTRIBUTE_REPARSE_POINT))
-                w.pending.push_back(ei);
-        };
-        for (uint32_t ei : A.view) add(ei);
-        // Filtro o gruppi per Dimensione: una cartella non ancora contata sta in "Cartelle", fuori
-        // dalla vista se quel valore non è scelto o il suo gruppo è chiuso. Senza contarla non
-        // entrerebbe mai: si contano anche le cartelle che passano gli altri filtri, dopo quelle visibili
-        if (viewUsesDirTotals()) {
-            std::vector<uint8_t> queued(l->e.size(), 0);
-            for (uint32_t ei : A.view) queued[ei] = 1;
-            std::vector<uint32_t> rest;
-            tableFilterInto(FileRows(l, A.colFilter.cols(COL_SIZE)), A, rest, COL_SIZE);
-            for (uint32_t ei : rest) if (!queued[ei]) add(ei);
-        }
+    dsCollect(w.pending);
+    w.pendingO.clear();
+    w.pendingPosO = 0;
+    w.pendingListO = nullptr;
+    w.pendingGenO = 0;
+    w.paneO = 0;
+    if (A.cmpWin && A.panes.size() == 2 && !g_inPane) { // l'altro lato del confronto: i suoi totali non cambiano posto quando lo si attiva
+        const int o = 1 - A.pane;
+        w.paneO = A.panes[(size_t)o].id;
+        PaneOn on(o);
+        w.pendingListO = A.cur;
+        w.pendingGenO = A.cur ? A.cur->gen : 0;
+        dsCollect(w.pendingO);
     }
     dsRefill();
+    // Niente da contare: il thread non arriva a dire "finita" (lo fa solo con una coda non vuota)
+    EnterCriticalSection(&DS.lock);
+    if (DS.queue.empty() && !DS.more) DS.fullPending = false;
+    LeaveCriticalSection(&DS.lock);
     SetEvent(DS.wake);
+}
+
+// All'uscita di ~PaneOn, dopo una lista dell'altro riquadro del confronto. Rifare la coda ferma il
+// conto in corso (queueGen), anche quello del riquadro attivo, e lo ricomincia da zero: per una
+// notifica (onlyNew) si rifà solo se l'altro lato ha una cartella senza totale in cache, non per un
+// file che cambia in una cartella di build mentre a sinistra si conta WinSxS
+static void dirSizeQueueAfterOther(bool onlyNew) {
+    if (onlyNew && DS.wake && A.cmpWin && A.panes.size() == 2 && !g_inPane) {
+        bool need = false;
+        {
+            PaneOn on(1 - A.pane);
+            std::vector<uint32_t> v;
+            dsCollect(v);
+            const Listing* l = A.cur;
+            EnterCriticalSection(&DS.lock);
+            for (uint32_t ei : v)
+                if (!dsFresh(dirKey(joinPath(l->path, l->name(l->e[ei]))), true)) { need = true; break; }
+            LeaveCriticalSection(&DS.lock);
+        }
+        if (!need) return;
+    }
+    dirSizeQueueCurrent(onlyNew);
+}
+
+// La prossima coda è piena anche se arriva da una ricarica: chi torna su una scheda, che si rilegge
+// come per una notifica, chiede i totali aggiornati (un ingresso nella cartella)
+static void dirSizeWantFull() {
+    if (!DS.wake) return;
+    EnterCriticalSection(&DS.lock);
+    DS.wantFull = true;
+    LeaveCriticalSection(&DS.lock);
 }
 
 // Il thread ha finito il pezzo della coda (WM_APP_DIRSIZE): gli si passa il successivo, se la coda
@@ -465,13 +581,16 @@ static void dirSizeRefill() {
     LeaveCriticalSection(&DS.lock);
     if (!ask) return;
     dsRefill();
+    EnterCriticalSection(&DS.lock);
+    if (DS.queue.empty() && !DS.more) DS.fullPending = false; // la lista è cambiata: nessun pezzo da contare
+    LeaveCriticalSection(&DS.lock);
     SetEvent(DS.wake);
 }
 
 // Qualcosa è cambiato in path: il suo totale e quelli delle cartelle che la contengono non valgono più
 static void dirSizeForget(const std::wstring& path) {
     if (!DS.wake || path.empty()) return;
-    std::wstring k = dsKey(path);
+    std::wstring k = dirKey(path);
     EnterCriticalSection(&DS.lock);
     // Il conto in corso la comprende (è lei o una che la contiene): il suo totale sarebbe quello di
     // prima e resterebbe "fresco" per DS_FRESH. Il thread non lo scrive e riconta.
@@ -493,13 +612,16 @@ static void dirSizeForget(const std::wstring& path) {
 // (staleBefore) invece di toccare ogni voce: in WinSxS (30.734 voci) toccarle costava 5–6 ms a F5
 static void dirSizeExpireSubs(const Listing* l) {
     if (!DS.wake || !l || l->isDrives || l->zipLen) return;
-    std::wstring base = dsKey(l->path);
+    std::wstring base = dirKey(l->path);
     double now = nowMs();
     EnterCriticalSection(&DS.lock);
-    for (auto it = DS.staleBefore.begin(); it != DS.staleBefore.end();) // oltre DS_FRESH le voci sono scadute comunque
+    // Un segno oltre DS_FRESH si toglie: le voci sono scadute comunque per chi usa DS_FRESH (la coda
+    // dopo un ingresso, il tooltip). Quelle che un vecchio F5 non ha fatto in tempo a ricontare
+    // restano valide per la rilettura da notifica (onlyNew), fino alla prossima richiesta
+    for (auto it = DS.staleBefore.begin(); it != DS.staleBefore.end();)
         it = now - it->second >= ui::DS_FRESH ? DS.staleBefore.erase(it) : std::next(it);
     DS.staleBefore[dsHash(base)] = now;
-    bool self = DS.runKey == base; // stessa forma di dsKey, anche per "c:\"
+    bool self = DS.runKey == base; // stessa forma di dirKey, anche per "c:\"
     if (base.back() != L'\\') base += L'\\';
     // Il conto in corso di una di loro, o della cartella stessa (che mette in cache anche le sue
     // sottocartelle, ognuna con l'ora in cui finisce), darebbe il totale di prima, "fresco": il
@@ -521,12 +643,12 @@ static void dirSizeForgetAll() {
 
 // Ogni cartella di l (per indice di voce) col suo totale in cache, nullptr se non c'è: una presa del
 // lock per tutte. La chiave di una sottocartella è quella della cartella più il nome minuscolo, che la
-// lettura ha già (Listing::lower, con la stessa CharLowerBuffW di dsKey): l'hash continua dallo stato
+// lettura ha già (Listing::lower, con la stessa CharLowerBuffW di dirKey): l'hash continua dallo stato
 // della cartella. Misurato su WinSxS (30.732 cartelle, il filtro per Dimensione): da 11,1 a 6,6 ms;
 // il resto sono le ricerche nella cache
 template <class Fn> static void dsEachDir(const Listing* l, Fn f) {
     if (!DS.wake || l->isDrives || l->zipLen) return; // zip: le cartelle hanno già il totale
-    std::wstring base = dsKey(l->path);
+    std::wstring base = dirKey(l->path);
     if (base.back() != L'\\') base += L'\\';
     uint64_t h0 = dsHashAdd(kDsHashStart, base.data(), base.size());
     EnterCriticalSection(&DS.lock);

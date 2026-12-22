@@ -40,6 +40,7 @@
 #include "../../core/hybrid.cpp" // WARP all'avvio, poi GPU; GPU persa; il device di una finestra che parte
 #include "../../core/loop.cpp" // il frame, il ciclo e i messaggi comuni della finestra (uiWindowProc)
 #include "../../core/avvio.cpp" // l'avvio di una finestra: DPI, d3d11 in parallelo, classe, comparsa senza attivarsi, prime letture
+#include "../../core/tray.cpp" // l'icona nell'area di notifica (il launcher, --icona); dopo avvio.cpp (enableDpiAwareness), i richiami appTray* sono in launcher.cpp
 #include "app.h"      // stato e dichiarazioni condivise
 #include "columns.cpp" // colonne della lista: ordine, titoli, contenuto, quali si vedono
 #include "app.cpp"    // layout, selezione, navigazione, ricariche
@@ -59,12 +60,16 @@
 #include "tooltip-extra.h" // i campi di [z]f nel tooltip del motore (prima di core/tooltip.cpp)
 #include "../../core/tooltip.cpp" // il tooltip: stato, chiusura, disegno
 #include "../../core/stato.cpp" // lo stato del motore di una finestra: coreStateNew, coreStateFree
+#include "../../core/popup.cpp" // il menu a comparsa (il launcher) e l'avviso a comparsa; dopo loop.cpp, stato.cpp, notice.h, avvio.cpp (scaleInitial) e settings.cpp (dwmLib)
 #include "tooltip.cpp" // informazioni su ciò che sta sotto il mouse
 #include "preview.cpp" // pannello di anteprima: testo, immagini, cartelle
 #include "panes.cpp"  // riquadri: il riquadro attivo nei campi della finestra, gli altri a parte
+#include "pair.cpp"   // due riquadri collegati: navigano insieme, con la radice di ognuno (non i collegamenti .lnk: links.cpp)
 #include "thumbs.cpp" // vista a griglia: miniature, vista per cartella
+#include "comparefs.cpp" // il disco del confronto: il contenuto di due file, le differenze dentro due cartelle (solo sui thread; prima di fileops.cpp: runSync)
 #include "fileops.cpp" // operazioni sui file con l'esito di ogni elemento, annulla e ripeti
 #include "menu.cpp"   // menu contestuale nostro
+#include "compare.cpp" // il confronto di due riquadri collegati: lo stato di ogni voce, calcolato su un thread (dopo menu.cpp: colHidden)
 #include "profiles.cpp" // profili: tutte le finestre, con schede, anteprima e posto, salvate con un nome
 #include "options.cpp" // pannello delle opzioni, scorciatoie, versione
 #include "runcmd.cpp" // file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (sui thread)
@@ -75,4 +80,4 @@
 #include "listmouse.cpp" // selezione col rettangolo, colonne ridimensionabili
 #include "input.cpp"  // tastiera, mouse, messaggi
 #include "main.cpp"   // avvio
-#include "launcher.cpp" // il launcher: il menu dei preferiti dell'icona, in una finestra sua (dopo main.cpp: usa le sue finestre)
+#include "launcher.cpp" // il launcher: il menu dei preferiti dell'icona, nel menu a comparsa del motore (dopo main.cpp: usa le sue finestre)

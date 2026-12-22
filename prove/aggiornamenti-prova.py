@@ -19,7 +19,7 @@
 # "aggiornamento: download" con lo stato (3 pronto, 4 a mano, 5 errore). Mai sulla copia di
 # build\z-f.exe in uso: l'exe viene sostituito.
 # Un server minimo e non http.server: su questo PC quello di Python mandava 3 KB al secondo.
-import json, os, socket, sys, threading
+import json, os, socket, struct, sys, threading
 sys.stdout.reconfigure(encoding="utf-8")   # la console di Windows non è UTF-8, e -I ignora PYTHONUTF8
 
 opts = {a[2:].split("=")[0]: a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--")}
@@ -40,7 +40,13 @@ releases_write(root, releases)
 print("releases.json:", [r["tag_name"] for r in releases], flush=True)
 
 def handle(c):
+    # Chiusura con SO_LINGER: il close() aspetta (fino a 10 s) che la risposta sia partita e confermata. Con
+    # shutdown(SHUT_WR) subito dopo sendall e un recv fino alla chiusura del client, su loopback e con un corpo
+    # da 650 KB (l'exe di prova) WinHTTP dava il 12030 (connessione azzerata) in QueryDataAvailable una volta su
+    # cinque o sei; con SO_LINGER mai in 100 giri (prove\winhttp-giri.cpp: stesso client, stesso corpo). Con un
+    # corpo piccolo la chiusura di prima quasi non falliva (1 su 300)
     try:
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh", 1, 10))
         req = b""
         while b"\r\n\r\n" not in req:
             d = c.recv(4096)
@@ -65,14 +71,8 @@ def handle(c):
         else:
             c.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
         print("GET", path, flush=True)
-        # Chiusura pulita: chiudendo di colpo, Windows può mandare un reset che interrompe la
-        # risposta ancora in viaggio (WinHTTP: errore 12030)
-        c.shutdown(socket.SHUT_WR)
-        c.settimeout(5)
-        while c.recv(4096):
-            pass
     finally:
-        c.close()
+        c.close() # con SO_LINGER (sopra) aspetta che i dati siano partiti
 
 s = socket.socket()
 s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

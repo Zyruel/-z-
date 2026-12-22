@@ -10,28 +10,33 @@ Claude Code le carica quando legge un file di `app/z-f/` o di `docs/z-f/`.
 
 **Documenti:** l'indice è `docs/README.md` (a cosa serve ogni file, quando si legge, come si
 aggiorna). La base (CLAUDE.md utente e plugin `zw`) porta la lingua con Zyruel, le domande, i
-commit solo quando li chiede, la chiusura e la guardia. Le decisioni sul modo di lavorare sono
+commit solo quando li chiede, la chiusura e la guardia. **`zw` è un progetto a sé:** da qui non
+se ne toccano i file né la coda dei prompt; un problema o una proposta per la base (anche dalla
+`/zw:review`) diventa un'issue su github.com/Zyruel/zw, e basta (Zyruel, 18/12/2026: «siamo noi
+che dobbiamo smetterla di toccare zw come se fosse questo stesso progetto»). Le decisioni sul modo di lavorare sono
 in un repository privato di Zyruel, clonato in `locale/` (fuori da questo repository: l'indice
 dice dove).
 
 ## Principi (da prendere sul serio, sempre)
 
-1. **Leggerezza:** nessuna dipendenza, niente processi o DLL in più all'avvio (shell32 e ole32
-   sono a caricamento ritardato).
-2. **Velocità misurata, non presunta:** barra di stato, pannello F12 e `build\z-f-log.txt`
-   (rallentamenti con l'ora) dicono i tempi. Ogni funzione nuova si misura; un peggioramento si
-   discute prima di tenerlo. Riferimento: frame sotto 1 ms; l'avvio di ogni app nella sua parte.
-3. **Correttezza:**
-   - il thread dell'interfaccia non tocca mai il disco e non aspetta mai niente: né disco, né shell, né vsync;
-   - il lavoro lento va su un thread, che consegna il risultato con `PostMessage` e un contatore di generazione per scartare i risultati superati.
-4. **Pulizia e niente duplicazioni:** prima di scrivere qualcosa, cerca se esiste già. Componenti,
-   colori, misure e tempi sono in un posto solo.
-5. **Coerenza dell'interfaccia:** **`docs/core/DESIGN.md` e il DESIGN dell'app sono vincolanti.** Si inventa
-   solo per elementi davvero nuovi, e in quel caso li si aggiunge al DESIGN (a quello comune se valgono per
-   la suite). Tutti i valori visivi stanno in `core/theme.h`
-   e si usano con `px()`; un numero visivo scritto direttamente nel codice nuovo è un errore.
-6. **Mai interrompere l'utente:** niente finestre di dialogo nostre. Si agisce e si avvisa con
-   `notice()`.
+Il testo dei principi è in `docs/core/DESIGN.md` §1 (lì sono sette: c'è anche «Zero CPU a
+riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e le regole del codice.
+
+1. **Leggerezza** (§1.1): nessuna dipendenza, niente processi o DLL in più all'avvio (shell32 e
+   ole32 sono a caricamento ritardato).
+2. **Velocità misurata, non presunta** (§1.2): ogni funzione nuova si misura (barra di stato,
+   pannello F12, `build\z-f-log.txt`); un peggioramento si discute prima di tenerlo.
+3. **Correttezza** (§1.3): il thread dell'interfaccia non tocca il disco e non aspetta niente (né
+   shell, né vsync); il lavoro lento va su un thread che consegna con `PostMessage` e un contatore
+   di generazione.
+4. **Pulizia e niente duplicazioni** (§1.5): prima di scrivere qualcosa, cerca se esiste già.
+   Componenti, colori, misure e tempi sono in un posto solo.
+5. **Coerenza dell'interfaccia** (§1.6 e §2–§9): **`docs/core/DESIGN.md` e il DESIGN dell'app sono
+   vincolanti.** Si inventa solo per elementi davvero nuovi, e li si aggiunge al DESIGN (a quello
+   comune se valgono per la suite). Tutti i valori visivi stanno in `core/theme.h` e si usano con
+   `px()`; un numero visivo scritto direttamente nel codice nuovo è un errore.
+6. **Mai interrompere l'utente** (§1.7): niente finestre di dialogo nostre; si agisce e si avvisa
+   con `notice()`.
 
 ## Struttura
 
@@ -57,10 +62,16 @@ dice dove).
     Un'app unisce `dev-core` nel suo ramo e lì si adatta;
   - la cartella principale `Projects\-z-` sta su `dev`, il punto d'incontro: lì vivono la coda dei
     prompt, le skill, gli hook, `CLAUDE.md` e `docs/README.md`, e lì un prompt si apre, va in corso
-    e si chiude (commit "Coda: …"). **Il commit alla chiusura:** `/zw:close` di un prompt della
-    coda, con le prove e `/controllo` passati, committa senza chiedere sul ramo dell'area e la
-    "Coda:" su `dev`; il push resta su richiesta di Zyruel (nella 1.0.0-beta.14 61 messaggi su 325
-    chiedevano un commit, nessuno rifiutato; due push sì). Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
+    e si chiude (commit "Coda: …"). **Commit e push alla chiusura:** `/zw:close` di un prompt della
+    coda, o di un gruppo di correzioni di `da-sistemare.md` fatto con `/zw:fix`, con le prove e
+    `/controllo` passati, committa senza chiedere sul ramo dell'area e la "Coda:" su `dev`, poi
+    pusha i rami che ha committato (mai `main`: lo ferma `.githooks/pre-push`), perché GitHub e le
+    copie restino allineati (nella 1.0.0-beta.14 61 messaggi su 325 chiedevano un commit, nessuno
+    rifiutato; nella 1.0.0-beta.15 37 con "commit" e 22 con "push", nessuno rifiutato; nella
+    1.0.0-beta.16 20 con "commit" o "push", circa 5 dopo la correzione di un rilievo di
+    `/code-review` a sessione già chiusa). Lo stesso vale per quella correzione (il pulsante «Apply
+    these N code-review findings»): ricompilata senza avvisi e ricontrollata, si committa sullo
+    stesso ramo e si pusha senza chiedere, mai `main`. Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
     DESIGN dell'app, le prove da verificare) vanno sul ramo dell'area, nella sua copia; una sessione
     comincia lì con `git merge dev` se `dev` è avanti;
   - su `dev` il codice entra solo con un'unione (`.githooks/pre-commit` lo controlla): il ramo di
@@ -110,12 +121,12 @@ dice dove).
   - il menu (`menuAdd`, `menuPlace`, `core/menu.cpp`), anche per gli elenchi che scorrono, con le
     voci a spunta che non lo chiudono (`MenuItem::keep`), e con la casella di ricerca per gli elenchi
     lunghi (`menu.search = true` prima di `menuPlace`, `menuChar`, `appMenuQuery`: DESIGN comune);
+  - il menu fuori da ogni finestra dell'app (`core/popup.cpp`): `popupMenuRun(PopupMenuReq&)` su un
+    thread con `workStart`, la scelta in `chosen` a finestra chiusa (DESIGN comune §7);
   - l'icona nell'area di notifica (`core/tray.cpp`, facoltativo): `trayRun` per un processo con la sola
     icona, `trayStart`/`trayStop` (thread suo) per un'app con le finestre, `trayFind`/`trayQuit` da un
     altro processo; l'app dà `appTrayIcon`, `appTrayTip`, `appTrayClick` (di solito il menu a comparsa,
     `core/popup.cpp`): non si riscrive in un'app (DESIGN comune §7);
-  - il menu fuori da ogni finestra dell'app (`core/popup.cpp`): `popupMenuRun(PopupMenuReq&)` su un
-    thread con `workStart`, la scelta in `chosen` a finestra chiusa (DESIGN comune §7);
   - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
     `drawPanelScroll`), la stessa barra in orizzontale (`drawPanelScrollH`) e il suo cursore per il
     mouse (`panelThumb`), in `core/draw.cpp`;
@@ -123,7 +134,7 @@ dice dove).
     l'unica animazione continua, solo dove l'utente guarda (DESIGN §5);
   - le barre in fondo: `drawBarBand`, `drawBarCount`, `drawBarView`/`barViewW` (`core/draw.cpp`),
     disegnate da destra;
-  - il grafico degli ultimi secondi (`core/graph.cpp`, su `dev-core`): la storia `GraphHist` dell'app,
+  - il grafico degli ultimi secondi (`core/graph.cpp`): la storia `GraphHist` dell'app,
     solo sul thread dell'interfaccia (`graphInit`, `graphPush` col campione che il thread consegna,
     `graphAt`, `graphMax`), la scala `graphTop` (fissa, o sul massimo tondo anche nell'unità dei
     byte), `graphDraw`, il campione sotto il mouse `graphAgeAt` e il tooltip `graphTip`
@@ -133,19 +144,26 @@ dice dove).
     il clic e lo stato aperto/chiuso sono dell'app;
   - l'interruttore `drawSwitch` (`core/draw.cpp`, `ui::TAU_SWITCH`), con un'animazione per
     interruttore dell'app (sotto zero: niente animazione alla comparsa);
+  - il pulsante a icona che apre solo un menu (`core/draw.cpp`, DESIGN comune §7):
+    `drawUiIconMenu`, l'icona con la ˅ piccola sul suo angolo e il ritaglio del fondo, e
+    `uiIconMenuW` per impaginarlo; in [z]f i profili;
   - la conferma sul posto ("Elimina?", "Togli?"), una per finestra in `UI.confirm` con le regole
     del DESIGN comune §7: `confirmSet`, `confirmHover`, `confirmKey`, `confirmPress`,
     `confirmCancel`, `confirmDraw`/`confirmAt` (`core/draw.cpp`); l'app dice dove sta la domanda e
     che cosa fa il secondo gesto (in [z]f gli id a gruppi `CONFIRM_FAV`, `CONFIRM_PROFILE`);
-  - la barra laterale (`core/sidebar.cpp`, su `dev-core`), stato in `UI.sidebar` con le regole del
+  - la barra laterale (`core/sidebar.cpp`), stato in `UI.sidebar` con le regole del
     DESIGN comune §7: `sidebarLayout`, `sidebarShow`, `sidebarWheel`/`sidebarScrollClamp`,
     `sidebarHoverSet`, il bordo con il gesto dei bordi della tabella (`sidebarEdgeAt`,
     `sidebarChosen`/`sidebarShown`/`sidebarWidthSet`, `sidebarEdgeReset`), il disegno con
-    `sidebarDrawBegin`, `sidebarSection`, `sidebarRow` (testo a destra, barra d'uso, ciò che l'app
+    `sidebarDrawBegin`, `sidebarSection` e `sidebarRow` (un glifo facoltativo, `glyph`, un codice
+    `IC_*`, nel titolo e al posto dell'icona della shell; testo a destra, barra d'uso, ciò che l'app
     aggiunge in un lambda), `sidebarNote`; le opzioni (⚙ in basso a sinistra, regola della suite:
     barra in fondo e, a barra nascosta, banda): `sidebarLayout(…, opts)`, `sidebarOptionsAt`/
     `sidebarOptionsHover`, `sidebarFootDraw`, il tooltip `sidebarTipOptions`; il contenuto, l'hit
-    test e il clic su ⚙ sono dell'app;
+    test e il clic su ⚙ sono dell'app; le chiavi
+    della barra laterale in `impostazioni.txt` e nei dati per profili e riavvio
+    (`sidebarSettingsText`, `sidebarSettingsKey`: definite in `core/sidebar.cpp`, le
+    usa `core/settings.cpp`);
   - il tooltip (`core/tooltip.cpp`): a ogni movimento del mouse `tipAllowed`, poi l'elemento sotto
     il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
     quelli della tabella con `tableTipHeadAt` (titolo e imbuto di una colonna), `tableTipSort`,
@@ -153,14 +171,16 @@ dice dove).
   - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`), con un'icona facoltativa prima del testo
     (`IC_SHIELD` per i diritti), disegnati con `drawNotice`; l'app li dà con il suo `notice()`;
     l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, lo stesso in ogni app;
+    quando un lavoro chiesto dall'utente non parte, `workStartFailed` (subito dopo il
+    `workStart` fallito: dà l'avviso con il codice di sistema);
   - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
     accanto alla struttura (`core/work.h`); le generazioni con `workGen`; il lavoro periodico
     (`WorkEvery`: `workEveryStart`, `workEveryPause` da ridotta a icona, `workEveryStop`);
-  - `TextField` e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"), `drawTextMarked`
-    per evidenziare le lettere trovate da una ricerca, il testo negli appunti con `clipSetText` e
-    `clipAskText` (su un thread, con l'esito alla finestra), il testo su più righe con
-    `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"` per i percorsi), in
-    `core/text.cpp`;
+  - `TextField` (`core/text.cpp`) e `drawField` (anche il suggerimento a campo vuoto, "Cerca…";
+    in `core/draw.cpp`, senza `scale`), `drawTextMarked` per evidenziare le lettere trovate da una ricerca, il testo
+    negli appunti con `clipSetText` e `clipAskText` (su un thread, con l'esito alla finestra), il
+    testo su più righe con `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"`
+    per i percorsi), in `core/text.cpp`;
   - il frame e il ciclo dei messaggi (`render`, `loopStep`, `core/loop.cpp`): la classe della
     finestra ha `uiWindowProc`, che misura i messaggi e dà a `uiWndProc` quelli comuni (area non
     client, dimensione, DPI, GPU, i timer del motore dal 101, icone, aggiornamento e riavvio,
@@ -178,7 +198,7 @@ dice dove).
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
     `winsShare`, `WinStart` e il posto con `winPlaceSet`;
   - i file dei dati (`core/settings.cpp`): la cartella `zfDataPath` (da `ZF_ID`), letti con
-    `readDataLines` su un thread e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
+    `readDataLines` su un thread (`readDataRetry` se il file può essere momentaneamente bloccato) e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
     `impostazioni.txt` le chiavi del motore e quelle dell'app (`appSettingsText`/
     `appSettingsApply`), `settingsSave` dopo ogni cambio, `fontSizeStep`, `themeApply`; quelle
     cambiate in un'altra finestra le riceve il motore (`settingsFromOther`), all'app restano
@@ -199,8 +219,9 @@ dice dove).
     dell'app che dice per colonna confronto, valore e testo (in [z]f `FileRows`): niente puntatori a
     funzione nel confronto (prove\tabella-misura.cpp);
   - la tabella, le colonne (`core/table-cols.cpp`): le definizioni `TableCols` (in [z]f
-    `kCols`), la disposizione di una lista `TableLayout` (`tableColsPlace`, `tableColStart`/`End`,
-    i bordi) e le colonne della finestra `TableWin` (larghezze scelte, colonne mostrate); le
+    `kCols`), la disposizione di una lista `TableLayout` (`tableColsPlace`, che con
+    `TableCols::hideUnfit` nasconde le colonne che non stanno nemmeno al minimo,
+    `tableColStart`/`End`, i bordi) e le colonne della finestra `TableWin` (larghezze scelte, colonne mostrate); le
     larghezze (`tableColSetWidth`, il trascinamento `tableDragStart`/`Move`/`End` su una struttura
     dell'app con i suoi bordi, in [z]f `FileEdges`; `tableColFit`, con `digitsWidth` di
     `core/text.cpp`); l'intestazione
@@ -209,9 +230,14 @@ dice dove).
     (`tableColsSettingsText`, `tableColsSettingsApply`, fino a `COL_MAX`);
   - la tabella, le righe (`core/table-rows.cpp`): la geometria a linee di una lista `TableLines`
     (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
-    `TableFilterBar`, che la lista dell'app eredita; la selezione (`tableSel*`, `tableSelEach`), i
+    `TableFilterBar`, che la lista dell'app eredita (casella dopo un clic, se l'app chiama
+    `tableFilterPress`/`Drag`/`DragEnd`/`Key`/`Char`/`Paste`/`ClipRestore`/`Blur`: DESIGN comune §7);
+    la selezione (`tableSel*`, `tableSelEach`), i
     gruppi nella geometria, lo scorrimento e il cursore in vista (`tableEnsureVisible`, con il
-    richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), il disegno
+    richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), la mappa dei
+    posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`:
+    la voce di un posto, i posti tra due posizioni, la posizione lungo l'asse; la usa il confronto di
+    due cartelle), il disegno
     (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con
     `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista
     (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla);
@@ -266,6 +292,14 @@ Allo stesso modo, quando una sessione ha già fatto un compito (decisioni, un'an
 Zyruel chiede di scrivere codice, prima di cominciare si offre la sessione nuova (`start_session`,
 "offer", contesto "fresh") con le decisioni prese e i file: nella 1.0.0-beta.12 analisi, decisioni,
 correzioni e plugin in una sessione sola hanno dato 46 giri oltre 400k, gli unici del ciclo.
+Un lavoro a gruppi (un ciclo di correzioni di `da-sistemare.md`, le fasi di un piano) si scrive
+come prompt della coda, uno per gruppo, e ogni gruppo parte con `/zw:next` in una sessione nuova,
+non "qui" uno dopo l'altro. Se `start_session` non parte nella copia dell'area (da Remote Control
+una sessione in un'altra cartella è rifiutata), si avvia nella cartella principale con il percorso
+della copia nel brief. Nella 1.0.0-beta.15 undici gruppi in una sessione sola hanno letto 296 M
+token più 69 M nei subagenti (il 27% del ciclo), con 8 compattazioni. Una catena di prompt che
+Zyruel lascia correre da sola, con una revisione esterna dopo ognuno, si orchestra con
+`/orchestra` (brief pronti, primo passo `EnterWorktree`, i tre numeri della revisione).
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
 
@@ -288,6 +322,13 @@ Dopo:
   versione in corso, nella sua parte: Novità, Ottimizzazioni o Correzioni) e il DESIGN (comune o dell'app); il README solo se cambia qualcosa per chi usa [z]f (elenco
   "Cosa sa fare", scorciatoie), restando breve;
 - zero avvisi con MSVC;
+- **ogni rilievo corretto o scritto, mai solo in chat:** un rilievo di `/controllo` o di
+  `/code-review` sul codice della sessione si corregge qualunque sia la gravità, i nit compresi;
+  va in `docs/z-f/da-sistemare.md` (con file, scenario e motivo, prima del commit) solo quello che
+  chiede una scelta di Zyruel o è fuori dall'area della sessione, e la chiusura ha una riga per
+  rilievo, "corretto" o "scritto in …". Nella 1.0.0-beta.15 circa 13 messaggi di Zyruel in 12
+  sessioni chiedevano di correggere o scrivere ciò che una revisione aveva trovato e la chiusura
+  aveva solo citato, e la revisione del rilascio ha trovato ancora 28 punti;
 - `/controllo` (skill in `.claude/skills/controllo`) sui file cambiati: le regole di questo file e
   dei DESIGN, controllate sul codice, con un resoconto e senza correzioni automatiche
   (prima di un rilascio, o quando serve, `/controllo tutto`). Si fa sul codice che va nel commit:

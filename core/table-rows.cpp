@@ -11,6 +11,12 @@
 // una riga sopra le voci o, con across, la prima riga in alto (perLine ne tiene conto: lungo l'asse
 // non prende spazio). Tra un gruppo e l'altro GROUP_GAP. Le coordinate "del contenuto" partono
 // dall'inizio della lista, senza scorrimento.
+//
+// Con la mappa dei posti (TableState::slot, solo con una voce per linea e senza across: Dettagli) una
+// riga può mancare: le linee sono i posti, non le voci, e un posto senza voce è una riga vuota. La
+// geometria misura in posti (tableItemAlong, tableContentLen, tableGroupLines, tableItemsInSpan);
+// tableSlotItem e tableSlotsInSpan servono a disegnare le righe vuote e al clic. Senza la mappa il
+// posto di una voce è il suo indice e tutto resta com'era.
 
 // La geometria di una lista a linee e quello che ci si disegna sopra. L'app la mette nella struttura
 // della sua lista (in [z]f ListPane, che la eredita) e la rifà quando cambiano misure o vista (in [z]f
@@ -22,6 +28,10 @@ struct TableLines {
     float cellX = 0, cellW = 0, cellH = 0; // inizio delle voci in x, misura di una voce
     bool across = false;               // le linee sono colonne: la lista scorre in orizzontale
     float iconX = 0, nameX = 0;        // icona e nome nelle righe, dal disegno dell'app
+    float nameEndInset = 0;            // con across: quanto prima della fine della colonna finisce il nome di una voce. L'app la
+                                       // mette a ogni layout (in [z]f layoutItems) e la usa anche per il nome nella colonna (in [z]f
+                                       // listParts): l'intestazione di un gruppo finisce dove finisce il nome, senza rifare il conto.
+                                       // Non messa vale 0: l'intestazione arriva al bordo della colonna
     int hover = -1;                    // voce sotto il mouse (indice nella vista)
     HoverFade rowFade;
     float cursorX = 0, cursorY = 0;    // cursore che scivola tra le voci (coordinate del contenuto)
@@ -90,49 +100,85 @@ static float tableViewLen(const TableLines& ln) {
 }
 // L'intestazione di un gruppo lungo l'asse: una riga, o niente con across (sta in alto)
 static float tableGroupHeadLen(const TableLines& ln) { return ln.across ? 0 : UI.rowH; }
-static int tableGroupLines(const TableLines& ln, const Group& g) { return (g.n + ln.perLine - 1) / ln.perLine; }
+// La mappa dei posti conta: c'è (slots > 0), la lista ha una voce per linea, senza across, ed è coerente
+// con la vista (stessa lunghezza, l'ultima voce dentro i posti) e coi gruppi (il primo comincia a 0,
+// l'ultimo finisce dove finiscono i posti; il resto lo garantisce chi la rifà: gruppi contigui, i chiusi
+// senza posti, ogni voce nei posti del suo gruppo). Una mappa
+// incoerente (la vista o i gruppi rifatti prima di lei: l'app la rifà insieme) o fuori da Dettagli
+// (Elenco, Icone, [z]t, confronto spento) non si legge: i posti sono gli indici e la geometria è quella
+// di sempre, per tutte le funzioni, anche quelle dei gruppi: una sola decisione, qui
+static bool tableSlotted(const TableState& st, const TableLines& ln) {
+    if (st.slots == 0 || ln.perLine != 1 || ln.across || st.slot.size() != st.view.size()) return false;
+    if (!st.slot.empty() && st.slot.back() >= st.slots) return false; // l'ultima voce sta oltre i posti
+    return st.groups.empty() || (st.groups.front().slot0 == 0 && st.groups.back().slot0 + st.groups.back().slots == st.slots);
+}
+// Il posto della voce vi (con la mappa coerente: vi sta nella vista; altrimenti, per non leggere fuori
+// dal vettore, l'indice)
+static int tableSlotOf(const TableState& st, int vi) { return (unsigned)vi < st.slot.size() ? (int)st.slot[vi] : vi; }
+// Le linee di un gruppo: i suoi posti con la mappa (chiuso: nessuna, come senza), altrimenti le voci
+static int tableGroupLines(const TableState& st, const TableLines& ln, const Group& g) {
+    if (tableSlotted(st, ln)) return g.closed ? 0 : (int)g.slots;
+    return (g.n + ln.perLine - 1) / ln.perLine;
+}
 // Lunghezza di un gruppo lungo l'asse: con across almeno una colonna, che porta l'intestazione
-static float tableGroupLen(const TableLines& ln, const Group& g) {
-    int lines = tableGroupLines(ln, g);
+static float tableGroupLen(const TableState& st, const TableLines& ln, const Group& g) {
+    int lines = tableGroupLines(st, ln, g);
     if (ln.across) lines = std::max(lines, 1);
     return tableGroupHeadLen(ln) + (float)lines * tableLineLen(ln);
 }
-// Dove comincia ogni gruppo (Group::at): dopo ogni cambio di geometria o di gruppi
+// Dove comincia ogni gruppo (Group::at): dopo ogni cambio di geometria, di gruppi o della mappa dei posti
+// (le linee di un gruppo sono i suoi posti)
 static void tableGroupsPlace(TableState& st, const TableLines& ln) {
     float at = 0;
     for (size_t i = 0; i < st.groups.size(); i++) {
         if (i) at += px(ui::GROUP_GAP);
         st.groups[i].at = at;
-        at += tableGroupLen(ln, st.groups[i]);
+        at += tableGroupLen(st, ln, st.groups[i]);
     }
 }
-// Il gruppo della voce vi (che è nella vista, quindi in un gruppo aperto): l'ultimo che comincia
-// prima; i gruppi chiusi hanno lo stesso first del gruppo dopo e stanno prima di lui
-static int tableGroupOf(const TableState& st, int vi) {
-    auto it = std::upper_bound(st.groups.begin(), st.groups.end(), vi, [](int v, const Group& g) { return v < g.first; });
+// L'ultimo gruppo la cui chiave (key(gruppo)) non supera v, 0 se v è prima di tutti: la ricerca dei tre
+// punti sotto. Le chiavi sono crescenti; i gruppi che non occupano niente (chiusi) hanno la chiave del
+// gruppo dopo e stanno prima di lui
+template <class K, class Key> static int tableGroupLast(const TableState& st, K v, Key key) {
+    auto it = std::upper_bound(st.groups.begin(), st.groups.end(), v, [&key](K x, const Group& g) { return x < key(g); });
     return std::max(0, (int)(it - st.groups.begin()) - 1);
 }
+// Il gruppo della voce vi (che è nella vista, quindi in un gruppo aperto): l'ultimo che comincia prima
+static int tableGroupOf(const TableState& st, int vi) { return tableGroupLast(st, vi, [](const Group& g) { return g.first; }); }
 // L'ultimo gruppo che comincia prima della posizione a lungo l'asse (contenuto), o a a: nello spazio
 // tra due gruppi quello prima; 0 se a è prima del primo. Solo con i gruppi
-static int tableGroupAtLen(const TableState& st, float a) {
-    auto it = std::upper_bound(st.groups.begin(), st.groups.end(), a, [](float v, const Group& g) { return v < g.at; });
-    return std::max(0, (int)(it - st.groups.begin()) - 1);
-}
+static int tableGroupAtLen(const TableState& st, float a) { return tableGroupLast(st, a, [](const Group& g) { return g.at; }); }
+// Il gruppo che ha il posto slot (assoluto). Solo con la mappa e i gruppi
+static int tableGroupOfSlot(const TableState& st, int slot) { return tableGroupLast(st, slot, [](const Group& g) { return (int)g.slot0; }); }
 static float tableContentLen(const TableState& st, const TableLines& ln) {
-    if (!st.groups.empty()) return st.groups.back().at + tableGroupLen(ln, st.groups.back());
+    if (!st.groups.empty()) return st.groups.back().at + tableGroupLen(st, ln, st.groups.back());
+    if (tableSlotted(st, ln)) return (float)st.slots * tableLineLen(ln);
     return (float)((st.view.size() + ln.perLine - 1) / ln.perLine) * tableLineLen(ln);
 }
-// Inizio lungo l'asse della linea della voce vi (contenuto)
+// Inizio lungo l'asse della linea della voce vi (contenuto): con la mappa le linee sono i posti, contati
+// dall'inizio della lista o, nei gruppi, dal primo posto del gruppo (le righe vuote contano)
 static float tableItemAlong(const TableState& st, const TableLines& ln, int vi) {
-    if (st.groups.empty()) return (float)(vi / ln.perLine) * tableLineLen(ln);
+    bool slotted = tableSlotted(st, ln);
+    if (st.groups.empty()) return (float)(slotted ? tableSlotOf(st, vi) : vi / ln.perLine) * tableLineLen(ln);
     const Group& g = st.groups[tableGroupOf(st, vi)];
-    return g.at + tableGroupHeadLen(ln) + (float)((vi - g.first) / ln.perLine) * tableLineLen(ln);
+    int line = slotted ? tableSlotOf(st, vi) - (int)g.slot0 : (vi - g.first) / ln.perLine;
+    return g.at + tableGroupHeadLen(ln) + (float)line * tableLineLen(ln);
 }
-// La voce vi è nella prima linea del suo gruppo: scorrendo fin lì si mostra anche l'intestazione
+// La voce vi è nella prima linea del suo gruppo: scorrendo fin lì si mostra anche l'intestazione. Con la
+// mappa la prima linea è il primo posto: una voce che ha righe vuote sopra si mostra da sé
 static float tableItemAlongWithHead(const TableState& st, const TableLines& ln, int vi) {
     if (st.groups.empty()) return tableItemAlong(st, ln, vi);
     const Group& g = st.groups[tableGroupOf(st, vi)];
-    return vi - g.first < ln.perLine ? g.at : tableItemAlong(st, ln, vi);
+    bool first = tableSlotted(st, ln) ? tableSlotOf(st, vi) == (int)g.slot0 : vi - g.first < ln.perLine;
+    return first ? g.at : tableItemAlong(st, ln, vi);
+}
+// Inizio lungo l'asse della riga del posto slot, vuota o no (contenuto): per disegnare le righe vuote.
+// Senza mappa il posto è l'indice della voce
+[[maybe_unused]] static float tableSlotAlong(const TableState& st, const TableLines& ln, int slot) {
+    if (!tableSlotted(st, ln)) return tableItemAlong(st, ln, slot);
+    if (st.groups.empty()) return (float)slot * tableLineLen(ln);
+    const Group& g = st.groups[tableGroupOfSlot(st, slot)];
+    return g.at + tableGroupHeadLen(ln) + (float)(slot - (int)g.slot0) * tableLineLen(ln);
 }
 
 // --- scorrimento e cursore ------------------------------------------------------------------------
@@ -234,13 +280,45 @@ static int tableGroupHeadAt(const TableState& st, const TableLines& ln, int x, i
         // spostamento dell'entrata di una lista nuova, per un istante, non lo conta nessuna delle due)
         if (cy < 0 || cy >= UI.rowH) return -1;
         int g = tableGroupAtLen(st, cx);
-        return cx >= st.groups[g].at && cx < st.groups[g].at + tableGroupLen(ln, st.groups[g]) ? g : -1;
+        return cx >= st.groups[g].at && cx < st.groups[g].at + tableGroupLen(st, ln, st.groups[g]) ? g : -1;
     }
     int g = tableGroupAtLen(st, cy);
     return cy >= st.groups[g].at && cy < st.groups[g].at + tableGroupHeadLen(ln) ? g : -1;
 }
+// I posti, anche vuoti, che stanno anche in parte tra a0 e a1 lungo l'asse (contenuto), da s0 a s1
+// escluso (posti assoluti). Solo con la mappa (tableSlotted): i posti sono le linee, e le linee fuori
+// da un gruppo (intestazione, spazio tra due gruppi) non ne hanno
+static void tableSpanSlots(const TableState& st, const TableLines& ln, float a0, float a1, int& s0, int& s1) {
+    float len = tableLineLen(ln);
+    if (len <= 0) { s0 = s1 = 0; return; }
+    if (st.groups.empty()) {
+        s0 = std::min((int)st.slots, std::max(0, (int)(a0 / len)));
+        s1 = std::min((int)st.slots, (int)(a1 / len) + 1);
+    } else {
+        // Il posto del gruppo g a lungo l'asse a (add: 0 il primo posto che sta in a, 1 quello dopo l'ultimo)
+        float head = tableGroupHeadLen(ln);
+        auto slotAt = [&](const Group& g, float a, int add) {
+            int line = (int)floorf((a - g.at - head) / len) + add;
+            return (int)g.slot0 + std::min(tableGroupLines(st, ln, g), std::max(0, line));
+        };
+        s0 = slotAt(st.groups[tableGroupAtLen(st, a0)], a0, 0);
+        s1 = slotAt(st.groups[tableGroupAtLen(st, a1)], a1, 1);
+    }
+    s1 = std::max(s0, s1);
+}
+// L'indice nella vista della prima voce che ha il posto slot o uno dopo (la mappa è crescente)
+static int tableSlotLower(const TableState& st, int slot) {
+    return (int)(std::lower_bound(st.slot.begin(), st.slot.end(), (uint32_t)std::max(slot, 0)) - st.slot.begin());
+}
 // Le voci che stanno, anche in parte, tra a0 e a1 lungo l'asse (contenuto): da first a last escluso
 static void tableItemsInSpan(const TableState& st, const TableLines& ln, float a0, float a1, int& first, int& last) {
+    if (tableSlotted(st, ln)) { // le righe vuote non sono voci: restano le voci vere dei posti tra a0 e a1
+        int s0, s1;
+        tableSpanSlots(st, ln, a0, a1, s0, s1);
+        first = tableSlotLower(st, s0);
+        last = std::max(first, tableSlotLower(st, s1));
+        return;
+    }
     float len = tableLineLen(ln);
     int n = (int)st.view.size(), pl = ln.perLine;
     if (st.groups.empty() || len <= 0) {
@@ -256,6 +334,22 @@ static void tableItemsInSpan(const TableState& st, const TableLines& ln, float a
     first = g0.first + std::min(g0.n, std::max(0, line(g0, a0)) * pl);
     last = g1.first + std::min(g1.n, std::max(0, line(g1, a1) + 1) * pl);
     last = std::max(first, last);
+}
+// La voce vera del posto slot (assoluto, anche con i gruppi), -1 se il posto è una riga vuota o non c'è.
+// Una ricerca binaria, per il clic e per ogni riga vuota che si disegna. Senza mappa (o con la lista che
+// la ignora: tableSlotted) il posto è l'indice
+[[maybe_unused]] static int tableSlotItem(const TableState& st, const TableLines& ln, int slot) {
+    if (slot < 0) return -1;
+    if (!tableSlotted(st, ln)) return slot < (int)st.view.size() ? slot : -1;
+    int vi = tableSlotLower(st, slot);
+    return vi < (int)st.slot.size() && (int)st.slot[vi] == slot ? vi : -1;
+}
+// I posti, anche vuoti, che stanno anche in parte tra a0 e a1 lungo l'asse (contenuto): da first a last
+// escluso, assoluti. Per disegnare le righe vuote e per il clic; con tableSlotItem si sa quali hanno una
+// voce, con tableSlotAlong dove stanno. Senza mappa sono le voci di tableItemsInSpan
+[[maybe_unused]] static void tableSlotsInSpan(const TableState& st, const TableLines& ln, float a0, float a1, int& first, int& last) {
+    if (tableSlotted(st, ln)) tableSpanSlots(st, ln, a0, a1, first, last);
+    else tableItemsInSpan(st, ln, a0, a1, first, last);
 }
 // Prima voce visibile (per tenerla in vista quando cambia la geometria)
 static int tableFirstVisible(const TableState& st, const TableLines& ln) {
@@ -300,7 +394,8 @@ static void tableEnsureVisible(TableState& st, const TableLines& ln) {
 // --- tastiera -------------------------------------------------------------------------------------
 // La voce nella linea accanto a quella di vi (dir -1 prima, 1 dopo), nella stessa posizione o
 // nell'ultima della linea se è più corta. Con i gruppi si passa al gruppo aperto accanto, saltando le
-// intestazioni (DESIGN, "La tabella"). -1 se vi è nella prima o nell'ultima linea
+// intestazioni (DESIGN, "La tabella"). -1 se vi è nella prima o nell'ultima linea. Con la mappa dei posti
+// conta voci vere (indici della vista), quindi le righe vuote si saltano da sole
 static int tableLineStep(const TableState& st, const TableLines& ln, int vi, int dir) {
     int n = (int)st.view.size(), pl = ln.perLine;
     if (vi < 0 || vi >= n) return -1;
@@ -354,7 +449,7 @@ static void tableItemBgDraw(const TableState& st, const TableLines& ln, int vi, 
 static void tableCursorDraw(const TableState& st, TableLines& ln, bool keys, Box c, const void* list, float ox, float oy, double dt) {
     if (!keys) { ln.cursorFor = nullptr; return; }
     if (st.sel < 0 || st.sel >= (int)st.view.size()) return;
-    if (ln.cursorFor != list || fabsf(c.y - ln.cursorY) > ln.listH * 1.5f || fabsf(c.x - ln.cursorX) > (ln.listR - ln.listX) * 1.5f) {
+    if (ln.cursorFor != list || fabsf(c.y - ln.cursorY) > ln.listH * ui::CURSOR_JUMP || fabsf(c.x - ln.cursorX) > (ln.listR - ln.listX) * ui::CURSOR_JUMP) {
         ln.cursorX = c.x;
         ln.cursorY = c.y;
         ln.cursorFor = list;
@@ -363,7 +458,7 @@ static void tableCursorDraw(const TableState& st, TableLines& ln, bool keys, Box
         ln.cursorY = approach(ln.cursorY, c.y, dt, ui::TAU_CURSOR, 0.5f);
     }
     float x = floorf(ln.cursorX - ox), y = floorf(ln.listTop + ln.cursorY - oy);
-    float t = std::max(1.0f, floorf(UI.scale));
+    const float t = 1.0f; // il contorno è di 1 px anche ad alta risoluzione (DESIGN §3); l'interruttore è l'eccezione
     float pw = px(ui::PILL_W), ph = floorf(c.h * 0.5f);
     rrect(x, y + floorf((c.h - ph) * 0.5f), pw, ph, pw * 0.5f, C_SEL_EDGE);
     if (!tableIsSel(st, st.view[st.sel])) rrect(x, y, c.w, c.h, px(ui::R_S), C_SEL_EDGE, t);
@@ -384,7 +479,7 @@ static void tableGroupHeadsDraw(const TableState& st, const TableLines& ln, floa
         if (ln.across) {
             dx = g.at - ox;
             y = ln.listTop - oy; // lungo y con across oy è solo l'entrata della lista: scende con le voci
-            end = ln.cellX + g.at + tableGroupLen(ln, g) - ox - px(ui::GAP_XS) - px(ui::GAP_S); // come il nome in una colonna
+            end = ln.cellX + g.at + tableGroupLen(st, ln, g) - ox - ln.nameEndInset; // come il nome in una colonna
         }
         if (y + rh <= ln.listTop || y >= ln.listTop + ln.listH) continue;
         bool on = i == hot;

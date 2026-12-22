@@ -250,6 +250,12 @@ gh auth status
   `importante`. Vale anche per le voci della «Passata a 175%», con la sezione di origine tra
   parentesi quadre. Alla 1.0.0-beta.13 le voci erano 205 e le prove aperte in tutto 332 → 379 nel
   ciclo ("file lunghissimo, cosa da provare manualmente di urgente?").
+- **Le prove da verificare che scadono:** in `prove\da-verificare.md` la stessa regola delle prove
+  di Zyruel: le voci aperte delle sezioni scritte prima del tag di due versioni fa (lo stesso
+  `git blame` sulla riga del titolo e `git merge-base --is-ancestor`), senza `importante` nella
+  marca, si mostrano a Zyruel (quante, e le sezioni) e dopo il suo sì si tolgono: restano nella
+  storia di git. Nella 1.0.0-beta.15 il file è passato da 255 a 285 voci aperte (+32, −2) senza
+  nessuna sessione di prove, mentre `solo-zyruel.md` con la scadenza è sceso da 94 a 31.
 
 ## 3. Versione nei documenti
 

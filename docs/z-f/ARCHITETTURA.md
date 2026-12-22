@@ -96,6 +96,10 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
 - **Attese sul thread UI, le sole eccezioni** (volute e misurate):
   - `dwmFlush` nel passaggio WARP → GPU, una volta;
   - l'attesa della GPU con F12 aperto, per misurarla;
+  - l'attesa del vsync nel `render()` chiamato da `WM_SIZE` durante il ridimensionamento (`core/loop.cpp`):
+    al massimo `VSYNC_WAIT` (100 ms), perché il ridimensionamento fluido disegna a ogni
+    `WM_SIZE`; se il vsync non arriva (finestra coperta) si disegna comunque. Misurata come ogni attesa
+    del vsync: F12 «attesa vsync più lunga» e il registro «attesa vsync lunga»;
   - la scrittura dei file in coda (`saveFlush`) quando la finestra non c'è più: alla fine del
     processo, in `WM_ENDSESSION` e nel `WM_DESTROY` dell'ultima finestra del processo principale, prima di liberare il mutex
     dell'istanza unica (0,2–0,8 ms, "chiusura: file salvati" nel registro). Nel caso peggiore,
@@ -116,7 +120,8 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   `slowPath` dice se un percorso è su un'unità di rete o ottica (niente letture in background,
   sempre dopo le locali: barra laterale, "Vai a", miniature, dimensione delle cartelle);
   `onlineOnly` dice se un file è un segnaposto di OneDrive e simili, che non si legge per non
-  scaricarlo.
+  scaricarlo. Prima della finestra, quando l'elenco delle unità non c'è, decide `startArgSlow`
+  (`main.cpp`) col tipo della lettera (`GetDriveTypeW`, senza rete);
 - **Niente lavoro a vuoto:** un frame si disegna solo se `A.dirty` o se un'animazione ha impostato
   `A.animActive`; a riposo [z]f non usa CPU.
 - **DLL al primo uso:** shell32, ole32, WIC, mpr, winhttp e bcrypt non si pagano all'avvio, o si
@@ -173,7 +178,9 @@ Dall'app: `menuChar` (da `WM_CHAR`), `menuInsert` (anche per gli appunti: `WM_AP
 `appMenuQuery()`, dopo ogni cambio del testo e prima di scegliere le voci che restano (riordinare o
 aggiungere voci, anche i vettori paralleli); l'app lo definisce, vuoto se non le serve. Un Ctrl+X
 rifiutato dagli appunti rimette il testo come per ogni casella (`WM_APP_CLIPSET`, `onClipSet` in
-[z]f), poi `menuQueryChanged`. Il mouse che non è su una voce attiva (la casella, una voce spenta, fuori
+[z]f), poi `menuQueryChanged`.
+
+Il mouse che non è su una voce attiva (la casella, una voce spenta, fuori
 dal menu) non deve togliere `hot`: è del codice del mouse dell'app. Anche il confronto «il menu
 scorre» di un'app con la ricerca è `visible < menuCount()`, non `items.size()`.
 
@@ -182,34 +189,39 @@ Misurato (17/12/2026, `motore-minimo --prova-menu=N`, 100%): apertura 0,28 ms co
 frame con la ricerca 0,05–0,06 ms, anche col menu scorso in fondo (0,07), con 300 e con 10 000 voci.
 
 **Il menu a comparsa** (`core/popup.cpp`): una finestra senza bordo con solo un menu, sul suo thread, con
-il suo stato (`coreStateNew`) e il ciclo `loopStep`, nata da `menuWinRun` di
-`app/z-f/launcher.cpp`. L'app fa girare `popupMenuRun(PopupMenuReq&)` su un thread (`workStart`), uno
-per volta (il motore lo garantisce): la richiesta ha le voci (`PopupItem`), il punto
-dello schermo, la ricerca facoltativa, `animations` e `t0` (da quando si conta il primo frame); a
-finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread. Ogni app include
-`core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le funzioni.
+il suo stato (`coreStateNew`) e il ciclo `loopStep`. L'app fa girare `popupMenuRun(PopupMenuReq&)` su un
+thread (`workStart`), uno per volta (il motore lo garantisce): la richiesta ha le voci (`PopupItem`, e
+`PopupLate` per quelle che l'app legge intanto su un altro thread), il punto dello schermo, la ricerca
+facoltativa, `animations` e `t0` (da quando si conta il primo frame); a
+finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread.
+
+Ogni app include `core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le
+funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
+- **Dalla tastiera** (`PopupMenuReq::byKey`): la prima voce attiva è evidenziata (`menuPlace`). Il
+  `WM_MOUSEMOVE` nello stesso punto dello schermo (`t_popupMouse`), che Windows manda col mouse
+  fermo, non la toglie, né la rotellina col mouse fuori dal menu; Invio, o Spazio senza la ricerca,
+  ripetuto non sceglie.
 - **Niente dell'app su quel thread:** i suoi puntatori `thread_local` sono nulli (in `ZF_DEV` uno stato
   che manca ferma il processo), quindi `UiState::popupWin` (con `menuWin`) fa saltare al motore i richiami
   `appFrameBegin`, `appFrameHold`, `appAnimating`, `appAnimEnd`, `appMenuOpened`, `appMenuQuery`,
   `appMenuKey`, `appMenuFrame`, `appMenuItemDraw`, `appItemIcon` e `appMenuExec`: la scelta passa da
   `popupChosen`, le icone da `popupItemIcon` (cartella, unità, file, spunta: più semplici delle regole
-  dell'elenco di un'app). Il launcher di [z]f lascia `popupWin` spento: non cambia.
+  dell'elenco di un'app).
 - **Grafica:** il device del processo (`devCurrent`) se c'è, se no un WARP creato per la finestra
   (`gdevCreate(true)`, non pubblicato, liberato da `gfxRelease`); nessun cambio di GPU né recupero:
   persa la scheda video il menu si chiude.
 - **`iconInit`** è sicura da più thread e fatta una volta sola (`INIT_ONCE`): la prima finestra
   dell'app e il menu a comparsa possono chiamarla insieme.
 - **Prova:** `prove/motore-minimo.cpp` apre il menu col mouse nel punto (Ctrl+P, con ricerca
-  Ctrl+Maiusc+P, o dal menu della finestra), `--prova-popup` (con la finestra, e il device del processo) e
-  `--solo-popup` (un processo che parte solo per il menu, WARP, come il launcher con [z]f spento); si
-  chiude da sola dopo 0,6 s.
-- **Misurato** (18/12/2026, 175%, alternando le prove per avere lo stesso stato del PC), primo frame con
-  il processo che parte solo per il menu: launcher di [z]f (`z-f-dev --menu=300,300`) mediana 42,8 ms su 12
-  (33,6–71,5), menu a comparsa del motore 46,5 ms su 12 (35,8–52,3); la differenza è nel rumore, e quasi
-  tutto è la creazione del device WARP (14–44 ms su 50).
-- **Misurato** (stesso giorno), con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo;
-  a PC occupato 18–43). Il launcher con il processo acceso (14–17 ms il 9/12/2026, vedi «Il launcher:
-  l'icona e il menu dei preferiti») non è stato rimisurato.
+  Ctrl+Maiusc+P, o dal menu della finestra), `--prova-popup` (con la finestra e il device del processo:
+  i tasti mandati alla finestra del menu, «prova popup: …» nel registro) e `--solo-popup=x,y[,k]` (k = 1:
+  dalla tastiera; un processo che parte solo per il menu, WARP, come il launcher con [z]f spento, chiuso
+  da sé dopo 0,6 s).
+- **Misurato** (18/12/2026, 175%, `motore-minimo --solo-popup`), primo frame con il processo che parte
+  solo per il menu: mediana 46,5 ms su 12 (35,8–52,3); quasi tutto è la creazione del device WARP
+  (14–44 ms su 50). Con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo; a PC
+  occupato 18–43). Le misure del launcher di [z]f, che usa questo menu, sono in «Il launcher: l'icona e
+  il menu dei preferiti».
 
 **L'avviso a comparsa** (`popupNoticeShow`, in fondo a `core/popup.cpp`): una finestra con gli avvisi
 dell'app, fuori da ogni finestra dell'app, che non prende mai il fuoco né la tastiera (`WS_EX_NOACTIVATE`,
@@ -224,11 +236,40 @@ spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non
   a finestra che sta chiudendo.
 - **Tempo:** ogni avviso ha il suo `Notice::until` (le durate di `notice()`, contate da quando la finestra si
   vede). Un solo timer, riarmato a ogni giro alla scadenza del primo; col mouse sopra gira ogni
-  `POPNOTICE_POLL` per vederlo uscire, e il tempo passato sopra si aggiunge a tutti gli avvisi. A riposo
-  niente: finiti gli avvisi, `KillTimer` e il thread finisce.
+  `POPNOTICE_POLL`. A riposo niente: finiti gli avvisi, `KillTimer` e il thread finisce.
+- **Il tempo passato sopra:** ogni giro somma a tutti gli avvisi il tempo dall'ultimo
+  (`PopupNoticeState::last`) se prima il mouse era sopra. L'uscita arriva subito come
+  `WM_MOUSELEAVE` (`TrackMouseEvent(TME_LEAVE)`, armato da `WM_MOUSEMOVE`, `UI.trackingMouse`) e fa
+  un giro: il tempo si conta fino all'istante vero. Il giro ogni `POPNOTICE_POLL` serve per quando
+  non arriva nessun messaggio (la finestra si sposta sotto il mouse fermo): l'uscita si vede con un
+  ritardo fino a 100 ms, e col mouse fermo nell'angolo il timer gira finché sta lì.
+- **Il giro che accorcia la finestra:** quando `popupNoticePlace` dà `true`, il mouse sopra si
+  rivede subito, senza aspettare il giro dopo.
+- **Mouse sopra:** il punto è nella finestra (`PtInRect` su `GetWindowRect`), non `WindowFromPoint`,
+  che a quanto si deduce chiede alle finestre sotto il mouse, anche di altri processi (Deduzione,
+  non misurato). Una finestra "sempre sopra" di un'altra app che copre l'angolo conta come mouse
+  sopra: gli avvisi restano.
+- **Il clic:** toglie la riga sotto il mouse. Il secondo clic di un doppio clic sulla stessa riga
+  non fa niente (`clickRepeats` in `core/base.h`: `GetDoubleClickTime`, metà di `SM_CXDOUBLECLK` in
+  orizzontale e mezza riga in verticale, in coordinate dello schermo perché la finestra si sposta):
+  sotto il mouse è sceso l'avviso che stava sopra, non letto; il clic scartato chiude il doppio clic
+  (`lastClick` azzerato), e un terzo è un clic nuovo. Un'altra riga è un altro clic: uno per clic.
+- **`popupNoticeShow` e il thread che non parte:** se `CreateThread` fallisce, toglie dalla coda
+  solo la propria richiesta (il suo posto è fisso: senza thread nessuno prende dalla coda). Se altri
+  thread hanno messo la loro dopo, vedendo il thread «in corso», riprova una volta a far partire il
+  thread per loro; se fallisce anche quello restano in coda per il prossimo avviso, col `t0` rifatto.
+- **Perché ogni app include `core/popup.cpp`** (a differenza di `tray.cpp`): `core/loop.cpp` chiama
+  `popupNoticeDraw`, `core/menu.cpp` e `core/draw.cpp` `popupChosen` e `popupItemIcon`, con chiamate
+  dirette (CLAUDE.md). Per non includerlo ci vorrebbero tre `#ifdef` nel motore e un interruttore in
+  ogni app, e se manca l'errore di compilazione è lontano da dove si è sbagliato.
+- **Il costo di includerlo:** il codice di quelle tre funzioni, poche centinaia di byte (Deduzione,
+  non misurato: `popupMenuRun` e `popupNoticeShow` sono `[[maybe_unused]]` e, non chiamate, il
+  compilatore le toglie).
 - **Prova:** `prove/motore-minimo.cpp`, `--prova-avviso` (un thread guarda la finestra: il fuoco, `WS_EX_NOACTIVATE`,
-  la distanza dall'angolo, l'altezza con uno e con due avvisi e il bordo in basso fermo, il clic, quando sparisce) e
-  Ctrl+N / Ctrl+Maiusc+N a mano.
+  la distanza dall'angolo, l'altezza con uno e con due avvisi e il bordo in basso fermo, il clic, quando sparisce;
+  poi cinque avvisi e i clic ravvicinati, con i punti dello schermo che avrebbe dato il mouse: sullo stesso
+  punto il secondo non fa niente e il terzo toglie una riga, su un altro toglie un'altra riga) e Ctrl+N / Ctrl+Maiusc+N a mano. Il mouse sopra (che non scada, il tempo
+  contato) si prova solo con il mouse vero.
 - **Misurato** (18/12/2026, 100%, processo acceso, WARP del processo): primo frame dalla richiesta 6,4–14,2 ms
   su 3 prove; altezza 35 px con un avviso e 62 con due, a 16 px dall'angolo; sparisce 4,6 s dopo
   il primo (il secondo, d'errore, arriva dopo 0,6 s e dura 4 s).
@@ -238,40 +279,80 @@ un'altra app di [z] non la riscriva. Un modulo facoltativo: nient'altro del moto
 che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nell'area di notifica»).
 - **I richiami:** `appTrayIcon(size)` (un'icona nuova a ogni chiamata, che il motore distrugge; `nullptr`
   dà quella generica di Windows, condivisa e non distrutta), `appTrayTip()` e `appTrayClick(x, y, right)`:
-  il punto dello schermo, `right` per `WM_CONTEXTMENU`. Invio sull'icona la chiama due volte (`NIN_SELECT` e
-  `NIN_KEYSELECT`): l'app non apre due volte. Girano sul thread della finestra dell'icona e non
-  aspettano niente; l'app apre il menu a comparsa su un altro thread (`popupMenuRun`) o in un altro
+  il punto dello schermo, `right` per `WM_CONTEXTMENU`. Girano sul thread della finestra dell'icona e
+  non aspettano niente; l'app apre il menu a comparsa su un altro thread (`popupMenuRun`) o in un altro
   processo, e a quello dà il primo piano con `AllowSetForegroundWindow`.
-- **La finestra:** `trayCreate`, classe `ZF_ID-icona` (il nome del launcher, rimasto: un processo acceso da
-  prima di un aggiornamento si trova e si chiude lo stesso), di primo livello e mai mostrata (una
-  finestra solo messaggi non riceve `TaskbarCreated` né la trova `FindWindow`). Un'icona per processo;
-  `WM_DESTROY` toglie l'icona (`NIM_DELETE`) e finisce il ciclo di quel thread.
-- **Due modi, uno per app** (D-030: se c'è già un'icona, di questo processo o di un altro, `trayRun` esce con 0
-  e `trayStart` torna `true` senza farne una seconda; l'icona sparisce quando l'app chiama `trayStop` o il
-  processo finisce, non con una finestra qualunque): `trayRun` per un processo con la sola icona
-  (mutex `Local\ZF_ID-icona`, un secondo avvio esce con 0; `enableDpiAwareness`, che vuole
-  `core/avvio.cpp` prima; il ciclo dei messaggi è il thread principale; niente tema, Direct3D, thread di
-  lavoro, cache), e `trayStart`/`trayStop` per un processo con le sue finestre: `Shell_NotifyIcon` aspetta
-  Explorer, quindi finestra, icona e ciclo stanno su un thread nuovo, mai su quello dell'interfaccia
-  (`trayStart` torna subito; `trayStop` da qualunque thread, aspetta `ui::TRAY_WAIT_MS` al più, a fine
-  processo). L'app passa il clic al suo thread dell'interfaccia con un messaggio.
+- **La tastiera:** Invio e Spazio sull'icona mandano gli stessi messaggi del clic (`NIN_SELECT`, mai
+  `NIN_KEYSELECT`: provato con la tastiera vera su Windows 11). La si riconosce dal cursore lontano
+  dal punto del messaggio (`trayKeyGesture`, tolleranza `SM_CXSMICON`); durante la chiamata lo dice
+  `g_trayByKey`, da passare a `PopupMenuReq::byKey`. Lo stesso per il tasto Menu, che arriva come
+  `WM_CONTEXTMENU` (dedotto da Invio, non provato con la tastiera vera): `appTrayClick` lo riceve con
+  `right` falso, che è solo il destro del mouse.
+- **La finestra:** `trayWindowCreate` (con l'icona, `trayCreate`), classe `ZF_ID-icona` (il nome del launcher,
+  rimasto: un processo acceso da prima di un aggiornamento si trova e si chiude lo stesso), di primo livello
+  e mai mostrata (una finestra solo messaggi non riceve `TaskbarCreated` né la trova `FindWindow`). Un'icona
+  per app e per sessione (sotto); `WM_DESTROY` toglie l'icona (`NIM_DELETE`) e finisce il ciclo di quel thread.
+- **Un'icona sola** (D-030): se c'è già un'icona, di questo processo o di un altro, `trayRun` esce con 0 e
+  `trayStart` torna `true` senza farne una seconda; l'icona sparisce quando l'app chiama `trayStop` o il
+  processo finisce, non con una finestra qualunque. Chi la tiene prende, prima della finestra, il mutex di
+  sessione `Local\ZF_ID-icona` (`trayOnlyTake`): `trayFind` da solo non vede chi sta ancora nascendo, e due
+  icone sarebbero possibili. `trayFind` resta per i processi accesi prima del mutex (un aggiornamento in corso).
+- **`trayRun`**, per un processo con la sola icona: il mutex lo lascia l'uscita del processo, un secondo avvio
+  esce con 0; `enableDpiAwareness`, che vuole `core/avvio.cpp` prima; il ciclo dei messaggi è il thread
+  principale; niente tema, Direct3D, thread di lavoro, cache.
+- **`trayStart`/`trayStop`**, per un processo con le sue finestre: `Shell_NotifyIcon` aspetta Explorer, quindi
+  finestra, icona e ciclo stanno su un thread nuovo, mai su quello dell'interfaccia. `trayStart` torna quando la
+  finestra c'è, non quando la shell ha preso l'icona (un'attesa di circa 1 ms, vedi «Misurato»): `true` se
+  l'icona è sua o sta nascendo in un altro processo, `false` se thread, mutex o finestra non nascono (il
+  motivo è nel registro). `trayStop` da qualunque thread aspetta `ui::TRAY_WAIT_MS` al più, a fine processo.
+  `trayStart` e `trayStop` da un thread per volta: spetta all'app.
+- **Quando il mutex si lascia:** quello di `trayStart` è del suo thread e si chiude quando il thread finisce,
+  con `trayQuit` o `trayStop`; quello di `trayRun` dopo il ciclo dei messaggi, quando la
+  finestra non c'è più. Un'icona che non c'è più non tiene fuori un altro processo. Un mutex che Windows
+  non concede (`ERROR_ACCESS_DENIED`: l'icona è di un processo elevato) conta come preso.
 - **Da un altro processo:** `trayFind` la trova e `trayQuit` la chiude (`ZF_ID.icona-chiudi`; aspetta al più
-  `ui::TRAY_WAIT_MS` l'uscita del processo che la tiene, che libera il mutex, quindi mai dal thread
-  dell'interfaccia; nello stesso processo non aspetta).
+  `ui::TRAY_WAIT_MS`, ogni `ui::FWD_POLL`, che la finestra sparisca e il mutex si liberi, quindi mai dal
+  thread dell'interfaccia; non aspetta il processo, che con le finestre non esce). Se il messaggio è
+  rifiutato (una finestra elevata senza il filtro) `trayQuit` torna `false` senza aspettare.
+- **UIPI:** la finestra ammette `TaskbarCreated` e il messaggio di chiusura anche da un processo
+  meno protetto (`ChangeWindowMessageFilterEx`). Prova con un processo a integrità bassa
+  (`prove\icona-prova.py uipi`: senza il filtro la finestra resta, col filtro sparisce); manca la
+  prova con un processo elevato e con `TaskbarCreated`.
+- **Un limite noto:** `trayStart` torna `true` col mutex di un `trayRun` che sta nascendo; se quello
+  non crea la finestra e chiude il mutex, l'icona non c'è e se ne accorge solo la chiamata dopo
+  (nessun nuovo tentativo: costerebbe un thread in attesa a ogni chiamata).
 - **Il nuovo tentativo:** `trayAddRetry`: se `NIM_ADD` non riesce (e `NIM_MODIFY` neppure) ogni
-  `ui::TRAY_RETRY_MS` (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi la finestra si chiude;
-  `TaskbarCreated` ricomincia da zero. I valori sono in `core/theme.h`.
+  `ui::TRAY_RETRY_MS` (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi la finestra resta, senza
+  timer, ad aspettare `TaskbarCreated`, che ricomincia da zero. I valori sono in `core/theme.h`. Il registro
+  dice "finiti i tentativi, aspetto Explorer" e, quando poi riesce, "aggiunta dopo i tentativi falliti".
+  Prova: `ZF_ICONA_FALLISCI=<n>` (solo z-f-dev) fa fallire i primi n tentativi; con 21 il processo
+  `--icona` dopo 70 s è vivo (senza CPU, 8–9,5 MB di working set) e `prove\icona-prova.py taskbar` rimette l'icona.
 - **Prova:** `prove/motore-minimo.cpp`. `--icona`: l'icona con la finestra (`trayStart`), il clic e il tasto
-  destro aprono il menu a comparsa. `--prova-icona`: i controlli (l'icona è nell'area di notifica, un tasto
-  destro e un clic mandati alla sua finestra aprono il menu, `appTrayClick` è chiamata due volte, la finestra
-  è tolta alla chiusura). `--solo-icona`: il processo con la sola icona (quando è pronta, i moduli prima e dopo,
+  destro aprono il menu a comparsa. `--prova-icona`: i controlli (l'icona è nell'area di notifica, il tasto
+  destro, il clic, la tastiera (Invio) e il tasto Menu mandati alla sua finestra aprono il menu, con Invio e con
+  il tasto Menu Invio sceglie la prima voce, `appTrayClick` è chiamata quattro volte, con un solo `right`);
+  ogni gesto è una riga «icona: …».
+- **Prova del processo con la sola icona:** `--solo-icona` (quando è pronta, i moduli prima e dopo,
   la memoria privata, un secondo avvio che esce, il clic che fa partire un processo solo menu,
-  `--chiudi-icona` da un altro processo). Il registro: «prova icona: …» e «prova icona (processo): …».
-- **Misurato** (18/12/2026, 100%, PC fermo, programma minimo, MSVC): `--solo-icona` pronta in 16–21 ms dalla
-  creazione del processo (3 prove), memoria privata 1,8 MB, 24 moduli prima e 29 dopo (`uxtheme`, `MSCTF`,
-  `shcore`, `windows.storage`, `shlwapi`: quelli della finestra e di `Shell_NotifyIcon`); un secondo avvio
-  esce in 11–14 ms; `--chiudi-icona` in 3–5 ms; il menu dal clic è visibile 31–94 ms dopo il messaggio.
-  `trayStart` costa 0,12 ms al thread che lo chiama.
+  `--chiudi-icona` da un altro processo). Il registro: «prova icona: …» e «prova icona (processo):
+  …».
+- **La prova cerca la sua icona:** `trayFindOwn` trova solo la finestra dell'icona del proprio processo: con
+  l'icona di un altro processo acceso `--prova-icona` dice «non compare» invece di passare sulla sua.
+  `--solo-icona` che non la trova esce dal thread principale con il codice 1. I tempi della prova (`TP_*`) sono
+  in testa alla sua sezione.
+- **Il mutex:** `--prova-icona-mutex`, senza finestre né UI: con un mutex preso come farebbe un `trayRun` che
+  sta nascendo `trayStart` non fa una seconda icona e torna `true`; con la sua icona il mutex è preso finché
+  c'è e libero dopo `trayStop`. Il registro: «prova icona (mutex): …».
+- **Misurato** (19/12/2026, 100%, programma minimo, MSVC): `--solo-icona` pronta in 15–18 ms dalla
+  creazione del processo (3 prove), memoria privata 1,8 MB, 24 moduli prima e 29 dopo (`uxtheme`,
+  `MSCTF`, `shcore`, `windows.storage`, `shlwapi`: quelli della finestra e di `Shell_NotifyIcon`);
+  un secondo avvio esce in 11–12 ms; il menu dal clic è visibile 35–66 ms dopo il messaggio.
+- **Misurato, `trayQuit` e `trayStart`** (19/12/2026, stesse condizioni): `--chiudi-icona` in 17–24
+  ms per un processo con la sola icona e in 14–19 ms per l'icona di una finestra aperta (`--icona`,
+  che non esce); il minimo è un passo del timer (`ui::FWD_POLL`, circa 15 ms), e `trayQuit` gira su
+  un thread. `trayStart` costa 2,0–2,6 ms al thread che lo chiama (6 prove: aspetta la finestra del
+  suo thread, la prima di quel thread, con i due `ChangeWindowMessageFilterEx`; non aspetta la
+  shell).
 - **Limite della misura:** il programma minimo ha `d3d11.dll` collegata senza caricamento ritardato (in [z]f
   lo è), quindi i moduli contati qui non dicono se il processo dell'icona carica Direct3D.
 
@@ -321,7 +402,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `appSettingsText`, `appShortcuts`, `appRowShowEnd`, `notice`…), ognuno con chi lo chiama |
 | `core/icons.cpp` | icone della shell su un thread dedicato (`iconForKey`, `iconReal`, `iconExt`), atlante BGRA, `drawIcon`, la misura alla scala della finestra (`iconSetScaled`), l'icona grande per l'intestazione di un pannello (`iconBigForKey`, `drawIconBig`: cache e fascia in cima all'atlante a parte, dall'elenco extra large della shell); da dove prende l'icona una voce lo dice l'app (`icons.cpp` di [z]f) |
 | `core/shortcuts.cpp` | le scorciatoie: tasti (`ShortcutKey`, `K`), gruppi (`ShortcutGroup`), nome del tasto (`keyName`), il comando di un tasto (`shortcutCmd`), la scorciatoia di una voce di menu (`shortcutFor`, `shortcutsOf`); la tabella la dà l'app con `appShortcuts` |
-| `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawSwitch` (l'interruttore, con uno `anim` per interruttore dell'app: sotto zero niente animazione alla comparsa; in [z]f nelle opzioni), `drawTextRight`, la conferma sul posto (`confirmSet`, `confirmCancel`, `confirmHover`, `confirmKey`, `confirmPress`, `confirmDraw`, `confirmAt`: stato in `UI.confirm`, regole in `docs/core/DESIGN.md` §7), `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
+| `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, il pulsante a icona che apre solo un menu (`drawUiIconMenu`: la ˅ piccola sull'angolo dell'icona, col ritaglio del fondo; `uiIconMenuW` per impaginarlo; in [z]f i profili), `drawSwitch` (l'interruttore, con uno `anim` per interruttore dell'app: sotto zero niente animazione alla comparsa; in [z]f nelle opzioni), `drawTextRight`, la conferma sul posto (`confirmSet`, `confirmCancel`, `confirmHover`, `confirmKey` (un modificatore da solo, `keyIsModifier`, non annulla), `confirmPress`, `confirmDraw`, `confirmAt`: stato in `UI.confirm`, regole in `docs/core/DESIGN.md` §7), `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec`; a richiesta la casella di ricerca (`menuFilter`, `menuQueryChanged`, `menuChar`, `menuInsert`, `menuFieldPress`; il richiamo `appMenuQuery`) |
 | `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
 | `core/table-rows.cpp` | la tabella, le righe: la geometria a linee di una lista (`TableLines`: misure delle celle, voci per linea, `across` per le linee che sono colonne, hover, cursore che scivola) e il campo del filtro (`TableFilterBar`), ereditate da `ListPane`; la selezione (`tableSel*`, `tableSelEach`), i gruppi nella geometria (`tableGroupsPlace`, `tableGroupOf`, `tableItemAlong`, `tableItemsInSpan`, `tableGroupHeadAt`), scorrimento e cursore (`tableClampScroll`, `tableScrollToItem`, `tableCursorInView`, `tableEnsureVisible`, con il richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`, `tablePageStep`), il disegno (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla: in [z]f `listThumbEnd`, `input.cpp`, anche per l'anteprima). Dopo `core/table-cols.cpp` |
@@ -330,9 +411,9 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`); F12 con `statsToggle`, che azzera i peggiori (quelli di [z]f in `appStatsReset`, `render.cpp`); `statsCovers`, il punto sotto il pannello (in [z]f `statsAt`, `input.cpp`, che con menu, opzioni o "Vai a" aperti dà false) |
 | `core/graph.cpp` | il grafico degli ultimi secondi: la storia dei campioni `GraphHist` (`graphInit`, `graphPush`, `graphAt`, `graphMax`), la scala `graphTop`, il disegno `graphDraw` con la primitiva `graphQuad` di `core/gfx.cpp`, il campione sotto il mouse `graphAgeAt`; il tooltip è `graphTip` in `core/tooltip.cpp` ("Grafico degli ultimi secondi" nel DESIGN comune). Dopo `core/draw.cpp`; [z]f non lo include |
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
-| `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, menu del launcher…); prima di `core/windows.cpp` |
+| `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, opzioni o avviso del launcher…); prima di `core/windows.cpp` |
 | `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge`), `WinStart` e il posto (`placeParse`, `placeText`, `winPlaceSet`, `winPutBehind`); le finestre per il riavvio (`winsSerialize`) e il messaggio alle altre del processo (`othersPost`) |
-| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, barra laterale solo con `core/sidebar.cpp` incluso prima, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
+| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), la lettura riprovata di un file che non si apre (`readDataRetry`, su un thread), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, barra laterale solo con `core/sidebar.cpp` incluso prima, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
 | `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
 | `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti; dopo il primo frame attiva la finestra comparsa senza attivarsi (`UI.activateLater`) |
@@ -351,29 +432,32 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `integration.cpp` | [z]f al posto di Explorer: chiavi in HKCU, salvataggio e ripristino dei valori precedenti; in fondo la voce `Run` che avvia l'icona del launcher (`--icona`) all'accesso a Windows |
 | `filedlg.cpp` | dialoghi Apri e Salva degli altri programmi nella cartella di [z]f (`SetWinEventHook`, campo del nome da un thread) |
 | `settings.cpp` | le impostazioni di [z]f (`appSettingsText`, `appSettingsApply`), l'anteprima di ogni riquadro, il passaggio dai file di zx; le chiavi del motore e il salvataggio sono di `core/settings.cpp` |
-| `chrome.cpp` | i pulsanti di [z]f nella cornice (opzioni, barra laterale, profili) e nella riga del percorso; quali punti della barra del titolo sono di [z]f (`appTitleHit`: pulsanti, schede, bordi dei riquadri); il disegno della barra del titolo, con – □ × del motore |
+| `chrome.cpp` | i pulsanti di [z]f nella cornice (opzioni, barra laterale, profili, a barra chiusa i glifi dei gruppi nella banda) e nella riga del percorso; quali punti della barra del titolo sono di [z]f (`appTitleHit`: pulsanti, schede, bordi dei riquadri); il disegno della barra del titolo, con – □ × del motore |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
 | `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`, con `owner`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; il tooltip che segue il mouse (`tipAllowed`, `tipTrack`: in [z]f `tipMouseMove`, `tooltip.cpp`); i tooltip della tabella (`TIP_TABLE_*`, sopra i `TipKind` di [z]f: `tableTipHeadAt`, solo in Dettagli, `tableTipSort`, `tableTipColFilter`, `tableTipFilter`); quello di ⚙ della barra laterale (`TIP_SIDE_OPTIONS`, `sidebarTipOptions`); i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
-| `core/popup.cpp` | il menu a comparsa: una finestra senza bordo con solo un menu, sul suo thread (`popupMenuRun`, `PopupMenuReq`, `PopupItem`), prende la tastiera e si chiude al clic fuori o con Esc; la scelta torna sul thread che chiama (`chosen`); device del processo o un WARP suo; `UI.popupWin` ferma i richiami dell'app; in fondo anche l'avviso a comparsa (`popupNoticeShow`: una finestra che non prende mai il fuoco, in basso a destra, sul suo thread). Dopo `core/loop.cpp`, `core/stato.cpp` e `core/notice.h` |
-| `core/tray.cpp` | l'icona nell'area di notifica: la finestra nascosta dei suoi messaggi, `Shell_NotifyIcon` e il nuovo tentativo, il riaggancio a `TaskbarCreated`, il clic e il tasto destro all'app con il punto dello schermo (`appTrayIcon`, `appTrayTip`, `appTrayClick`); `trayStart`/`trayStop` (un thread suo) in un processo con le sue finestre, `trayRun` per un processo con la sola icona, `trayFind`/`trayQuit` da un altro processo; uno dei due modi per app. Facoltativo: nient'altro lo chiama. Dopo `core/avvio.cpp` |
+| `core/popup.cpp` | il menu a comparsa: una finestra senza bordo con solo un menu, sul suo thread (`popupMenuRun`, `PopupMenuReq`, `PopupItem`), prende la tastiera e si chiude al clic fuori o con Esc; la scelta torna sul thread che chiama (`chosen`); device del processo o un WARP suo; `UI.popupWin` ferma i richiami dell'app; in fondo anche l'avviso a comparsa (`popupNoticeShow`: una finestra che non prende mai il fuoco, in basso a destra, sul suo thread). Dopo `core/loop.cpp`, `core/avvio.cpp`, `core/settings.cpp`, `core/stato.cpp` e `core/notice.h` |
+| `core/tray.cpp` | l'icona nell'area di notifica: la finestra nascosta dei suoi messaggi, `Shell_NotifyIcon` e il nuovo tentativo, il riaggancio a `TaskbarCreated`, il clic e il tasto destro all'app con il punto dello schermo (`appTrayIcon`, `appTrayTip`, `appTrayClick`); `trayStart`/`trayStop` (un thread suo) in un processo con le sue finestre, `trayRun` per un processo con la sola icona, `trayFind`/`trayQuit` da un altro processo; uno dei due modi per app. Facoltativo: nient'altro del motore lo chiama. Dopo `core/avvio.cpp`. In [z]f lo usa il launcher: `trayRun` per `--icona` |
 | `core/stato.cpp` | lo stato del motore di una finestra: `coreStateNew` (caratteri, tooltip, `WinLive`, icone) e `coreStateFree` (code delle icone, oggetti GDI, device, icone della finestra, poi lo stato), chiamati da `winStateNew`/`winStateFree`; `stateDelete`. Dopo `core/tooltip.cpp` |
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
+| `compare.cpp` | il confronto delle due cartelle: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), il secondo thread del contenuto e delle cartelle (`cmpDeepRun`, `onCmpDeep`), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpWithCommand` («Confronta con…»: `M_CMP_WITH`, `M_CMP_WITH_SEL`), `cmpContentCommand`, `onCompare`, `cmpOff`, e la finestra del confronto (`cmpWinSetup`, `cmpWinQuiet`, `cmpNewCommand`, `drawBarCmpSwitch`, `cmpSwitchAt`), la colonna di mezzo (`cmpColDraw`, `cmpColDown`, `cmpColTip`…); dopo `menu.cpp` |
+| `comparefs.cpp` | il disco del confronto, solo su thread (salvo `cmpVerdictsClear`, che scambia l'elenco sotto lock e libera su un thread): il contenuto di due file a blocchi (`cmpFilesEqual`), la visita di due cartelle (`cmpTree`), gli esiti ricordati (`g_cmpV`, col conto delle finestre `g_cmpOnWins`) e il gruppo di thread che legge più file insieme (`CmpGroup`, `cmpParallel`); prima di `fileops.cpp` (lo usa `runSync`) |
+| `pair.cpp` | i due lati della finestra del confronto che navigano insieme (`PairState` in `A.pair`): il legame fatto alla nascita (`pairMake`), il seguito dell'altro lato (`pairNavigated`, da `onListing`), `cmpWinClose` (la finestra che non può restare com'è si chiude con un avviso a comparsa del motore), `pairCheck` e `pairBreak` (rete di sicurezza), `cmpWinStays`; dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
 | `runcmd.cpp` | file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (`runAnalyze`, solo su un thread; provato da `prove\vai-a-esegue-prova.cpp`) |
-| `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello, riga "Esegui" |
+| `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello, riga "Esegui"; lo scopo «Confronta con…» (`GotoPanel::cmpFrom`, `gotoOpenCompare`) |
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
 | `tabdrag.cpp` | scheda trascinata: riordino nella fila, passaggio a un altro riquadro, divisione di un riquadro da una guida |
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, le parti di [z]f delle colonne ridimensionabili (i bordi per il motore, `FileEdges`, con Destinazione che cede e i bordi dei pannelli; i testi da misurare, `FileRows::fitTexts`) |
-| `menu.cpp` | le voci dei menu di [z]f (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) e che cosa fanno (`appMenuExec`, `menuRun`); i richiami del menu del motore |
+| `menu.cpp` | le voci dei menu di [z]f (lista, voci della barra laterale, i gruppi della barra dalla banda con `sideGroupMenuOpen`, schede, rilascio col tasto destro, vista) e che cosa fanno (`appMenuExec`, `menuRun`); i richiami del menu del motore |
 | `profiles.cpp` | profili: tutte le finestre, con riquadri, schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo (l'eliminazione con la conferma sul posto del motore: `profArmed`, id `CONFIRM_PROFILE`; una conferma rimasta da una tendina chiusa da fuori la toglie `profConfirmDrop`) |
 | `input.cpp` | tastiera, mouse, i messaggi della finestra che sono di [z]f (`appWndProc`, `appInput`, `appResized`, `appDpiChanged`) |
 | `main.cpp` | avvio, istanza unica, le finestre di [z]f (`winRun`); che cosa fa [z]f quando cambia il device (`appDeviceChanged`) |
-| `launcher.cpp` | il menu dei preferiti del launcher in una finestra sua (popup senza cornice), nel processo acceso o in un processo solo per il menu (`--menu=x,y`); la scelta e le sue azioni; in fondo il processo con la sola icona nell'area di notifica (`--icona`) |
+| `launcher.cpp` | il menu dei preferiti del launcher: le voci (`launcherFixed`, `launcherFavsRead`, `launcherLook`) e la scelta con le sue azioni (`launcherAct`), nel menu a comparsa del motore (`core/popup.cpp`) su un thread suo, nel processo acceso o in un processo solo per il menu (`--menu=x,y`); in fondo i richiami dell'icona nell'area di notifica (`appTrayIcon`, `appTrayTip`, `appTrayClick`: il processo con la sola icona, `--icona`, è `trayRun` del motore) e l'opzione che l'accende (`iconStart`, `iconStop`) |
 | `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `messaggi.h` |
 
 ## Misure e diagnostica
@@ -399,7 +483,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     messaggi non vede;
   - i casi con una soglia loro: menu e comandi della shell sul loro thread (`LOG_MENU`), ricerca
     di "Vai a" (`LOG_GOTO`), lettura ed estrazione degli zip (`LOG_ZIP`, 100 ms: "zip: elenco
-    lento", "zip: estrazione" col codice in MB).
+    lento", "zip: estrazione" col codice in MB), rinomina, cartella nuova e file nuovo (`LOG_FS`,
+    100 ms: "rinomina lenta", "cartella nuova lenta", "file nuovo lento").
 
   Le soglie sono tutte in `theme.h` (`LOG_*`). Le righe vanno in una coda e le scrive un thread:
   il registro stesso non tocca il disco dal thread dell'interfaccia.
@@ -413,6 +498,20 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   le parti di WM_DESTROY oltre `LOG_CLOSE_PART` (`chiusura: schede`, `appunti`, `dialoghi`,
   `trascinamento`, `salvati e coda`) e `chiusura: resto di DestroyWindow` (finestre figlie con la
   swapchain, DWM).
+  - *La chiusura dopo una GPU persa, misurata* (21/12/2026, prompt 164, MSVC, di giorno; il caso che
+    riproduce è `build\motore-minimo.exe --prova-chiusura[=N] [--gpu-persa]`, che scrive «prova
+    chiusura: …» a pezzi). Di giorno la chiusura dopo una GPU persa e ripristinata costa come una
+    senza: nel motore minimo, 12 + 12 giri alternati, mediana 9,5 ms contro 10,8; in z-f-dev (8 giri
+    ciascuno, non alternati) 13,5 contro 10,4. Nascondere prima la finestra, lasciare prima la swapchain
+    (0,1–0,2 ms) o distruggere prima la finestra figlia non migliora: z-f-dev 11,4 e 11,6 ms, motore
+    minimo (modo 3, alternato) 8,9 contro 9,5. Un «resto di DestroyWindow» lento è comparso una volta su
+    57 chiusure di z-f-dev, con la swapchain già lasciata: 69 ms, di cui 56 in un `WM_KILLFOCUS`
+    annidato (`DefWindowProc`: i nostri `tipHide` e `menuClose` non costano niente) e 3,3 il nostro
+    `WM_DESTROY`. Nei registri accumulati (30–100 ms) compare anche senza GPU persa, in 55 chiusure su
+    747, e in 50 casi su 55 senza un nostro messaggio annidato lento. *Limite:* il tempo è nel sistema,
+    non nella swapchain né nei nostri gestori; i 74 ms di mediana della notte del 20/12 (37 episodi `gpu`
+    su 43) non si riproducono di giorno, e la causa di quella notte non è dimostrata (da provare di
+    notte, per esempio con lo schermo spento): nel motore non c'è niente da correggere.
 - **Pannello F12:** l'adattatore usato, i tempi di ogni fase dell'avvio e di ogni funzione (quali,
   lo dice ogni area qui sotto), il messaggio più lento e l'attesa del vsync più lunga.
   - **Peso del processo**, in fondo alla sezione della cartella: memoria privata e working set
@@ -426,14 +525,111 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     cambiano niente. Il menu completo di Windows (estensioni della shell) porta GDI a 315 e USER a
     133-135 nei primi giri, poi restano lì per altri cinque: è un livello, non una crescita a ogni
     apertura (`prove/memoria.ps1`, nello stesso momento: privata 85 MB, 1437 handle, 47 thread).
+  - **Le tre memorie non sono la stessa** (17/12/2026, z-f-dev MSVC, [z]f fermo con la lista
+    di una cartella di prova: 15 minuti, nessuna variazione): *privata* (commit) 75,5–76,4 MB, la
+    riga di F12; *working set* 62,3–62,7 MB; *working set privato*, la colonna Memoria di [z]t
+    (`WorkingSetPrivateSize`), 21,4–21,6 MB. Dire "[z]f usa 25 MB" e "[z]f usa 90 MB" è giusto in
+    tutte e due i casi: dipende da quale delle tre si legge.
+  - **Nel tempo:** `prove\memoria.ps1 -Ids <pid> -Every 1 -For 600 -Csv <file>` scrive ogni secondo
+    working set privato, working set, privata, memoria GPU, CPU (di un core e come il Task Manager),
+    thread e handle; `-Soglia` stampa le salite e le discese oltre quel salto. Sola lettura, anche
+    su un [z]f aperto. Un campione costa 0,8 s (WMI): un picco più breve di un secondo si perde, e
+    si cerca con un ciclo a 50 ms (`prove\dirsize-profondo.py`).
 - **Barra dei tempi** (opzione `barra_tempi`, spenta di solito): lettura, ordinamento, filtro,
   costruzione del frame e avvio, dalla creazione del processo al primo frame.
-- **Crash:** `crashFilter` (`main.cpp`) scrive codice e indirizzo dell'errore, relativo al modulo,
-  in `z-f-crash.txt` accanto all'eseguibile.
+- **Crash:** `crashFilter` (`main.cpp`) scrive in coda a `z-f-crash.txt`, accanto all'eseguibile,
+  una voce per crash: `[AAAA-MM-GG HH:MM:SS] PID <pid> <ZF_TAG><ZF_VERSION>` (con ` (prova)` nella
+  build di prova), il codice e l'indirizzo dell'errore, il modulo (solo il nome, al più 60
+  caratteri) e l'indirizzo relativo. `OPEN_ALWAYS` con condivisione in lettura e scrittura; oltre
+  `kCrashMax` (64 KB) il file riparte da capo.
+  - Il testo si compone in `crashText`, che non alloca (né `new` né `malloc` né
+    `GetModuleFileNameA`, che converte con un buffer preso dall'heap: `WideCharToMultiByte`);
+    l'apertura del file (`CreateFileW`) prende dall'heap il percorso NT, come ogni programma che
+    scrive un file, e non si evita.
+  - Pila usata, dai buffer: circa 1,2 KB (il percorso dell'exe fa anche da buffer di lavoro del nome
+    del modulo), più quella di `_snprintf`: con la pila esaurita il filtro gira sull'ultima pagina,
+    e la prova con una ricorsione senza fine (`EXCEPTION_STACK_OVERFLOW`) lascia la sua voce.
+  - Un secondo crash dentro il filtro sullo stesso thread non lo fa rientrare senza fine:
+    `g_crashBusy` tiene l'id del thread che scrive, e il rientro torna subito; un altro thread che
+    cede intanto aspetta fino a 2 s che la voce sia scritta (tornare farebbe finire il processo a
+    metà).
+  - Due processi che cedono insieme possono scrivere sulla stessa posizione (la fine si legge e poi
+    si scrive): è un file di diagnostica, una voce può andare persa.
+  - *Prova:* `prove\crash-prova.cpp` (tre processi che cedono davvero, il file di prima che resta,
+    il tetto, `crashText` con l'heap del processo bloccato, un file bloccato da un altro, la pila
+    esaurita, il rientro); `prove\stabilita.py` ne tiene la copia delle voci nuove.
 - **Diagnostica del rendering:** `--gpu=hw` (solo GPU, attende il driver), `--gpu=warp` (solo
   rendering software).
+- **Scala forzata:** `--scala=<n>` (da 1,0 a 3,0, anche con il DPI del sistema a 96): `main.cpp` la prende da
+  `scaleForced()` del motore per `g_sysScale` (`scaleSystem()`) e per la scala della finestra, che resta a
+  `GetDpiForWindow` caricata a runtime (non `scaleInitial`, che la importa) quando la scala non è forzata. Serve
+  alle prove: `prove\dev.bat --scala=1.75`, con le foto di `prove\riferimento.py` (come si usa lo dice la sua intestazione).
 - **Prove ripetibili** in `prove\` (avvio, tema all'avvio, istanza unica, dialoghi, appunti, zip,
   collegamenti, file solo online…), citate nelle aree che le usano; come si usano lo dice la skill `/prova`.
+- **Check-up del 18/12/2026:** le misure di riferimento delle aree più usate rifatte
+  sul ramo `dev-zf` (015e72d, `z-f-dev` MSVC, 100%, PC fermo, AMD Ryzen 9 7900, RTX 5070 Ti),
+  stesso programma e stesso modo della misura scritta. Soglia di segnalazione: oltre il 10% sul valore
+  scritto, ripetendo la misura se è rumorosa.
+
+  | Area | Misura | Scritta | Oggi | Scarto |
+  | --- | --- | --- | --- | --- |
+  | Avvio | contenuto (10/12, 10 giri) | 39,1 ms | 40,1 (4 × 10 giri: 37,8–43,0) | +2% |
+  | Avvio | primo fuoco | 9,3 ms | 9,5 (9,1–9,8) | +2% |
+  | Avvio | icone | 64,5 ms | 69,1 (68,1–75,6) | +7%, il rumore tra due giri della stessa build è ±7 ms |
+  | Frame | mediana (90%) in `--prova-avvio` | 0,06 ms (0,10) | 0,10 (0,13–0,14) | la build del 10/12 ricompilata oggi dà 0,09 (0,13): il 0,06 era di quel giorno |
+  | A riposo | memoria privata (17/12, 15 min) | 75,5–76,4 MB | 77,2–77,3 (3 min, 134 campioni) | +1% |
+  | A riposo | working set | 62,3–62,7 MB | 65,9–66,4 | +6% |
+  | A riposo | working set privato | 21,4–21,6 MB | 22,1–22,7 | +4% |
+  | A riposo | CPU | 0 | 0,09% di un core (massimo 1,2) | uguale |
+  | Cartelle enormi | albero di 3000 livelli, F5 (17/12) | +0,3 MB, +1 handle | +0,3 MB, +1 handle | uguale |
+  | Cartelle enormi | 100.000 voci: ordinare per Nome · Tipo | 43,3 · 50,4 ms | 29,1 · 32,6 | −33% · −35% |
+  | Cartelle enormi | 100.000 voci: filtro per nome · gruppi per Tipo | 1,21 · 3,81 ms | 0,71 · 2,73 | −41% · −28% |
+  | Cartelle enormi | 100.000 voci: Giù fino in fondo, Dettagli · con gruppi | 0,43 · 1,19 ms | 0,42 · 0,70 | uguale · −41% |
+  | Cartelle enormi | System32 (4.876 voci), frame preparazione | — | 0,24 ms (peggiore 0,81) | senza riferimento diretto |
+  | Griglia | 2.983 file in Icone grandi, avvio contro la build del 10/12 (8 giri) | contenuto 44,8 · frame 0,04 | 41,5 · 0,05 | entro il rumore |
+  | Anteprima | tokenizer JSON 252 KB · XML · Markdown 252 KB | 0,56 · 0,73 · 2,8 ms | 0,57 · 0,75 · 2,79 | uguale |
+  | "Vai a" | ricerca a ogni tasto, System32, "driv", contro la build del 10/12 (6 giri) | 0,73 ms | 0,69 | uguale; apertura 0,05 contro 0,07 |
+  | "Vai a" | caso peggiore sintetico (`vai-a-misura.cpp`), una ricerca · somma con 30 cartelle | 2,5–5,8 · 40–70 ms | 2,4–5,2 · 38–66 | uguale |
+
+  - **Nessuno scarto oltre il 10% in peggio:** niente voci o prompt nuovi per i tempi.
+  - **Le misure rifatte contro la build del 10/12** (ricompilata in un worktree) sono quelle
+    confrontabili in modo sicuro: stessa cartella, stesso PC, giri alternati. I numeri scritti, di
+    giorni e carichi diversi, vanno letti con ±7–10% di rumore (le righe della tabella da 100.000 voci
+    sono migliorate del 28–41% senza che il codice della tabella sia cambiato: la misura scritta era
+    di un altro momento del PC).
+  - **Non rifatto:** la prima schermata di miniature in Icone grandi (111–135 ms, 10/12: la prima
+    schermata di `griglia-prova.py` ora è fatta di cartelle), WinSxS e `C:\` (conta delle dimensioni, 6 s e
+    14,4 s), la memoria a [z]f ridotto a icona, le misure di F12 dell'anteprima di immagini e testo in
+    finestra, i 15 minuti a riposo (qui 3).
+  - **`vai-a-misura.cpp` misura il codice vero:** la unity build con `ZF_NO_MAIN` e
+    `gotoSearchFuzzy` sullo stato `GT`; solo la ricerca per cartelle, non il resto di `gotoSearch`.
+
+**Stabilità (140).** Notte del 20/12/2026, build a `bd11cdc`, `prove\stabilita.py`: 8 h 2 min, 3218 giri, nessun crash,
+episodi e finale ok. Dal giro 100 al 3200: memoria privata +0,30 MB per giro (162 → 1081 MB), handle +90 circa a gradino
+al giro ~430 poi fermi, GDI 65, USER 44–47, thread 39. La soglia del 10% (giri 10–100) non scatta: la perdita sta
+sotto il picco del giro 10. Voci in `da-sistemare.md`. PC in stand-by: no (nessun evento, campioni senza buchi). Schermo
+spento o bloccato: non provato, a corrente non si spegne mai.
+
+**Criterio sulla pendenza.** Oltre alla soglia del 10%, il resoconto dà un verdetto sulla retta dei campioni dal giro 50
+per la memoria privata: oltre 0,10 MB per giro è un SÌ (`SOGLIA_PENDENZA`, con
+«non valutabile» sotto i 4 campioni). La notte dà SÌ, la prova dei 1000 giri dopo
+la correzione (0,03) no. L'handle resta un'informazione: sale a gradino.
+
+**Memoria di una finestra chiusa.** `panesFree` libera le cartelle lette di ogni finestra (`tabListsFree`: `Listing` di
+`A.cur`, delle schede e dei riquadri, puntatori nudi senza distruttore) e ciò che l'anteprima ha preso con `new`
+(`pvFree`). Prima di `panesFree` ogni finestra chiusa lasciava la cartella letta e quella dell'anteprima (circa
+115 KB con 200 voci, 0,15 MB per finestra: in una sessione lunga la memoria cresceva senza fermarsi). Misurato: una
+finestra aperta e chiusa lascia 0,01 MB (con WARP e con GPU); nel giro completo le allocazioni vive restano piatte.
+
+**Strumenti per la memoria.** `stabilita.py --solo <operazione>`, `--campione-giri`, `--opzioni` e la pendenza nel
+resoconto; `prove\handle-tipi.py` conta gli handle di un processo per tipo (`--salti N file.csv`: i campioni dove il
+totale cambia di N; `--confronta a.txt b.txt`: i nomi in più o in meno tra due uscite di `--nomi`).
+
+**Handle: un blocco, non una crescita.** Con le miniature la principale prende una volta circa 80–140 handle in più
+(`Mutant`, `Key`, `File`, `Event`) e poi resta ferma: ogni thread del pool (`thThread`, `thumbs.cpp`) crea al primo
+uso la sua `IThumbnailCache`, che per la shell apre i file `thumbcache_*` e le loro sincronizzazioni. Il gradino arriva
+quando un thread del pool lavora per la prima volta, quindi a momenti diversi; a finestra ferma non c'è. Limite del
+pool e della shell, non un difetto.
 
 ## Avvio, finestra e rendering
 
@@ -449,8 +645,22 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 - **La cartella consegnata** si apre in una scheda della finestra, che va in primo piano; se è già
   aperta in una scheda (anche ancora in caricamento) passa a quella. Si accetta anche un file (apre
   la cartella e lo seleziona) e la forma di Explorer `/select,<percorso>`.
+- **Un percorso di rete non fa aspettare la finestra** (`resolveStartArg`, `startArgSlow`): «è un
+  file?» si chiede in linea (`GetFileAttributesW`) solo per un percorso locale; per `\\server\…` o
+  una lettera di rete o ottica la finestra parte col percorso com'è. Se la lettura non lo apre come
+  cartella (un errore che non sia di rete, o un elenco vuoto) è `listRun`, sul suo thread, a
+  chiedere gli attributi (`ListRequest::ask`, `Listing::startFile`);
+  - `ask` lo mette `A.askPath` per la sola prima navigazione: `winRun` (finestra che parte),
+    `tabActivate` (da `TabState::pendingAsk`, che `tabNew` e una scheda lasciata a metà si
+    ricordano) e `paneSplit`;
+  - `onListing` apre allora la cartella sopra con la voce selezionata, o passa alla scheda che già
+    la mostra (`openedElsewhere`). Con la rete che non risponde la lettura aspetta il suo timeout
+    sul thread («caricamento…») e l'errore resta come avviso sulla cartella utente;
+  - *Misurato* (19/12/2026, z-f-dev MSVC, `prove\rete-avvio.py`): finestra a 15 ms con
+    `\\192.0.2.1\prova`, 14–18 ms con cartella, file, `/select,` e percorso che non c'è;
+    `--prova-avvio` (mediana di 15 giri): contenuto 38 ms, icone 66 ms.
 - **Il mutex** (`Local\z-f-istanza`) dice "c'è un processo principale": lo tiene il processo finché
-  ha una finestra. Lo chiude l'ultima finestra nel suo `WM_DESTROY` (`winsClosing`: un contatore
+  ha una finestra. Lo chiude l'ultima finestra nel suo `WM_DESTROY` (`winsClosingState`: un contatore
   delle finestre aperte o in partenza che scende all'inizio della chiusura, così due finestre che
   chiudono insieme non si aspettano a vicenda e una che sta partendo lo tiene aperto), non a fine
   processo: uscire può durare secondi (vedi "Barra laterale", le voci lente). Se nessuna finestra
@@ -494,8 +704,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     sotto il millisecondo;
   - l'aiuto del motore `probeFirstFrameLog` (`core/avvio.cpp`) scrive "prova avvio: primo frame": il
     tempo dall'inizio del `main` al primo frame disegnato (`UI.startupMs - UI.stMain`). "contenuto"
-    conta dalla creazione del processo e comprende il caricamento prima del `main`. Lo chiama
-    `prove/motore-minimo.cpp` (49 ms il 17/12/2026);
+    conta dalla creazione del processo e comprende il caricamento prima del `main`. Lo chiamano
+    `prove/motore-minimo.cpp` (49 ms il 17/12/2026) e [z]f, dopo "contenuto" (il 18/12/2026, `z-f-dev` con i
+    dati di `z-f-dev`, due `--prova-avvio`: 61,9 e 37,7 ms di "primo frame" contro 73,3 e 54,9 di
+    "contenuto"; la differenza, 11–17 ms, è il caricamento prima del `main`);
   - se il passaggio alla GPU non arriva si chiude dopo circa 5–6 s (il limite si guarda al timer
     della prova, ogni 2 s) con i frame che ha, anche nessuno; ridotta a icona si chiude subito. Con
     `--gpu=hw` e la GPU che non parte si misurano i frame di WARP, il renderer che resta.
@@ -581,6 +793,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     thread UI non aspetta (la creazione, se supera `LOG_MSG`, è nel registro, "WARP suo creato su un
     thread"). Una finestra che parte e ripiega su un WARP suo (`winRun`) si segna `A.ownWarp` e
     riprova la GPU come quella ripristinata;
+  - **GPU persa, i device che arrivano intanto:** un device più nuovo arrivato mentre il WARP si crea
+    (due reimpostazioni di fila) si tiene (`UI.newerDev`) e `onOwnWarp` lo prova prima del WARP; un
+    WARP che non ha dato la swapchain si tiene (`UI.spareWarp`) per il tentativo dopo, senza
+    crearne un altro;
   - **GPU persa, la riprova:** una swapchain che non si crea nemmeno su un WARP suo si riprova ogni
     `GPU_RETRY_SLOW` (ogni tentativo fallito è nel registro, "GPU: tentativo non riuscito"); una
     finestra rimasta sul suo WARP (`A.ownWarp`) riprova la GPU ogni `GPU_REGAIN` (timer 4), solo in
@@ -690,13 +906,25 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   nuovo è uno per tutte le finestre (sopra, "GPU persa" nello stato della finestra). Nella build di
   prova `ZF_GPU_PERSA=<ms>` fa perdere il device alla finestra che disegna dopo `<ms>` dalla sua
   nascita, una volta per processo, senza reimpostare il driver vero.
+- **Numeri di F12 come testo** (solo build di prova): `prove\finestra-prova.py <pid> statistiche`
+  manda il messaggio registrato `z-f-dev.statistiche` e `statsDump` (`core/stats.cpp`) scrive nel registro le
+  righe del pannello, quelle di adesso, una per riga ("F12 · etichetta · valore"): senza aprire F12
+  né fotografarlo. I peggiori sono quelli dall'ultima apertura di F12.
 - **Ciclo principale:** aspetta il vsync insieme ai messaggi (`MsgWaitForMultipleObjectsEx`),
   quindi un input sveglia subito il ciclo invece di restare in coda dietro a un frame. Senza vsync
   per 100 ms (finestra coperta) si disegna comunque.
 - **Testo:** tutto disegnato dalla GPU, con un atlante di glifi rasterizzati da GDI al primo uso.
   Se Windows usa ClearType i glifi hanno tre coperture per pixel, una per subpixel, fuse con lo
   sfondo dallo shader con il dual-source blending (come il testo delle app di Windows);
-  altrimenti scala di grigi con lo stesso percorso.
+  altrimenti scala di grigi con lo stesso percorso. Ogni glifo sa dove comincia e finisce il suo
+  inchiostro, in larghezza (`ox`, `w`) e in altezza (`inkT`, `inkB`: la cella è alta una riga, l'icona
+  no), per mettere qualcosa sull'angolo di un'icona.
+- **Il corpo piccolo delle icone** (`IconFont::mini`, `core/text.cpp`): lo stesso font a
+  `MENU_BADGE_SIZE` del corpo, creato al primo uso (in [z]f la ˅ sul pulsante dei profili) e rifatto
+  col corpo normale (dimensione del testo, scala). Rimpicciolire il glifo grande nell'atlante lo
+  sfocherebbe. Non si chiama `small`: è una macro di `rpcndr.h`. *Misurato* (18/12/2026, programma a
+  parte con i passi di `glyphRaster`, corpo normale già in uso): creazione, prima selezione e la ˅
+  0,02–0,15 ms la prima volta, a 100%, 175% e 200%.
 - **Icone e testo in un solo shader:** le icone stanno in un atlante BGRA letto dallo stesso
   shader del testo; le UV con x ≥ 1 indicano l'atlante delle icone.
 - **Due sampler (`core/gfx.cpp`, `core/loop.cpp`):** `s0`, per punti, per glifi e icone (a 1:1 è
@@ -1043,6 +1271,11 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     stesso per il clic sulla destinazione di un collegamento (`A.linkPressFor`): una ricarica tra
     pressione e rilascio (Download che riceve file) lo porta al Listing nuovo e ritrova la voce
     premuta per nome (`listReload`, con `remapByName`).
+  - **Il clic rimandato su una voce già selezionata** (`DD.deferEntry` con `DD.deferList`,
+    `drag.cpp`): tiene la voce (non l'indice di vista) e l'`id` della lista; `listReload` la ritrova
+    per nome (`dragDeferEntry`/`dragDeferSet`, sul nuovo `Listing`) e il rilascio rifà l'indice con
+    `viewIndexOf`; se la voce è sparita o la lista è un'altra il rilascio non fa niente
+    (`prove\clic-rimandato-prova.py`).
   - **Cambio d'asse** (`mqAxisLost`): dallo spazio vuoto, una vista con le linee sull'altro asse
     chiude il rettangolo partito, tenendo la selezione fatta: sull'asse che non segue, l'inizio
     resterebbe nella coordinata della vista di prima, anche fuori dalla lista. Lo controllano
@@ -1190,7 +1423,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     due si scambiano con `TabState` e `ListPane`, e l'anteprima di una cartella non ha gruppi.
   - **`tableGroupsBuild`**, chiamata da `applyFilter` dopo `tableFilterInto`: `colBucket` per ogni
     voce della vista, i valori contati con `TableTally` (lo stesso contatore del menu del filtro,
-    `tableValues`), ordinati con `colValueBefore` (rovesciato se la lista è ordinata per la stessa
+    `tableValues`), ordinati con `colValueBefore` (per Stato come `cmpRank`, l'ordinamento per Stato, non per
+    chiave del valore; rovesciato se la lista è ordinata per la stessa
     colonna nel verso opposto a quello dei valori, `FileRows::valueDesc`: le date vanno dal più
     recente), poi la vista riordinata per gruppo con un ordinamento stabile per rango in O(n):
     dentro un gruppo resta l'ordinamento della lista;
@@ -1210,6 +1444,37 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
       l'asse, per il disegno e il rettangolo), `groupHeadAt` (intestazione sotto il mouse),
       `cursorInView`, `ensureVisible`, `scrollToItem`; la tastiera per linee con `lineStep` (linea
       accanto, attraverso i gruppi aperti) e `pageStep` (PagSu/PagGiù in pixel).
+  - **La mappa dei posti** (`TableState::slot`, solo Dettagli; la usa il confronto di due cartelle,
+    DESIGN di [z]f §10): una lista che allinea due cartelle ha righe che mancano. `slot` dà a ogni
+    indice della vista il suo *posto* (crescente: un posto senza voce è una riga vuota), `slots` i
+    posti in tutto (0: nessuna mappa, il posto è l'indice); ogni `Group` ha `slot0` e `slots`
+    (chiuso: 0). `A.view` resta di sole voci.
+    - **Quando conta** (`tableSlotted`, una sola decisione per tutta la geometria): `slots > 0`, una
+      voce per linea e senza `across`, la mappa lunga come la vista e l'ultimo gruppo che finisce
+      dove finiscono i posti. Altrimenti, per esempio con la vista o i gruppi rifatti prima della
+      mappa, la geometria è quella senza mappa, anche per i gruppi: l'app rifà mappa, vista e gruppi
+      insieme.
+    - **Misurano in posti** `tableGroupLines` e `tableGroupLen` (che chiedono lo stato: decide
+      `tableSlotted`), `tableContentLen`, `tableItemAlong`, `tableItemAlongWithHead` e
+      `tableItemsInSpan` (le voci vere dei posti tra due posizioni); `tableEnsureVisible`,
+      `tableCursorInView`, `tableThumb` e `tableMaxScroll` li seguono. `tableLineStep` e
+      `tablePageStep` contano voci vere: frecce e PagSu/PagGiù saltano le righe vuote. Con la mappa
+      la prima linea di un gruppo è il suo primo posto: una voce con righe vuote sopra non porta lo
+      scorrimento fino all'intestazione.
+    - **Per le righe vuote:** `tableSlotItem(st, ln, posto)` (la voce, -1 se il posto è vuoto o
+      fuori; una ricerca binaria), `tableSlotsInSpan` (i posti, anche vuoti, tra due posizioni: per
+      il disegno e il clic) e `tableSlotAlong` (dove sta un posto). I posti sono assoluti anche con
+      i gruppi.
+    - **Prova:** `prove\tabella-posti-prova.cpp`, senza finestra: ogni funzione con la mappa
+      identità contro nessuna mappa, con e senza gruppi; la mappa ignorata (`perLine` 3, `across`) o
+      incoerente; righe vuote e gruppi con i valori scritti a mano; 400 stati a caso contro il conto
+      voce per voce.
+    - **Misurato** (la stessa prova, 100.000 voci, mediana di 20 giri, di 3 esecuzioni; Ryzen 9
+      7900, dicembre 2026; ns per chiamata, con 2000 gruppi tra parentesi): senza mappa
+      `tableItemAlong` 2,2 (16,5), `tableItemsInSpan` 4,1 (29,6), `tablePageStep` 322 (1405). Con la
+      mappa (una riga vuota ogni quattro voci) 2,6 (17,3), 34 (65), 281 (1170); `tableSlotItem` 31,
+      `tableSlotsInSpan` 7 (36), `tableSlotAlong` 1,8 (12,5). Il costo è la ricerca binaria per clic
+      e per riga vuota, e due per `tableItemsInSpan`: una chiamata per frame.
   - **Clic sull'intestazione** (`groupToggle`): vale al rilascio, come la destinazione di un
     collegamento, e rifiltra con `refilterQuiet`, così la lista non scorre. `A.groupClickAt`: un
     doppio clic non apre la voce che, chiudendo un gruppo in fondo, finisce sotto il mouse.
@@ -1259,11 +1524,19 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     che il percorso mostrato apra ancora la stessa cartella (`sameDir`, id del file; se il server
     non lo dà, le radici restano); se no niente radici.
   - **Giunzioni:** aperta una giunzione (`…\Documenti` → `D:\Documenti`), l'handle è della
-    destinazione, che rinominando la giunzione non si muove. Se dopo una rinomina nella cartella
-    sopra il percorso vero non sta più lì, la lista segue il nome nuovo nella cartella sopra. Si
-    guarda la cartella, non il nome: il nome nuovo può essere quello della destinazione, e una
-    notifica può dare il nome breve (8.3). Non coperta: una giunzione verso una cartella della
-    stessa cartella sopra.
+    destinazione, che rinominando la giunzione non si muove. Dopo una rinomina nella cartella sopra
+    il thread apre la voce col nome nuovo senza seguirla (`entryIsJunctionOrSymlink`: reparse point
+    con il bit «nome per un'altra cartella»; non i segnaposto del cloud): se è una giunzione o un
+    link simbolico la lista segue il nome nuovo nella cartella sopra, se no il percorso vero della
+    cartella (`np`).
+  - **Giunzioni, perché la voce:** si guarda cos'è la voce e non dove sta la destinazione, perché
+    una giunzione verso una cartella sorella (`rete\giunz` → `rete\foto`) ha il percorso vero nella
+    stessa cartella sopra, come una cartella normale rinominata. Il nome nuovo può anche essere
+    quello della destinazione. Se la voce non si apre (il server cade, un'altra rinomina intanto) si
+    confronta il percorso vero con la cartella sopra: se non sta lì, si segue il nome nuovo.
+  - **Giunzioni, costo:** una apertura in più, solo su una rinomina della cartella aperta, sul
+    thread dell'osservatore (in rete una domanda al server). Non misurata: è rara. I casi sono in
+    `prove\giunzione-prova.py`.
   - **Sole maiuscole:** una rinomina che cambia solo le maiuscole si segue allo stesso modo (i
     confronti di `onDirMoved` e del titolo distinguono le maiuscole), ma senza avviso; l'avviso
     confronta il percorso nuovo con l'ultimo seguito (`A.watchPath`), non con `A.cur`, che con A →
@@ -1465,7 +1738,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     nell'ordine giusto. Salva solo il processo principale (`g_sessionProc`): non quelli aperti con
     un'opzione `--` o diventati un processo a sé per la risposta 2 di una versione di prima
     (`FWD_NEW`), salvo il principale riaperto dopo un aggiornamento (`--principale`).
-  - **Chiusura** (`sessionLeave`, in `WM_DESTROY` dopo `winsClosing`): una finestra che chiude esce
+  - **Chiusura** (`sessionLeave`, in `WM_DESTROY` dopo `winsClosingState`): una finestra che chiude esce
     dal file; l'ultima che si vedeva ci resta e lo riscrive senza `aperto=` (lo scrive `saveFlush`
     prima di liberare il mutex); una che chiude insieme a lei ne esce dopo, sempre senza la riga.
   - **Finestre nascoste in attesa** (`closeDeferred`, `winHidden`, `SessionWin::hidden`): non
@@ -1485,8 +1758,9 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     `hwnd` nullo); la prima finestra nuova non principale ne prende il posto. Il primo salvataggio
     dopo un aggiornamento o un crash non perde le altre finestre mentre aspettano la GPU.
   - **Lettura che non riesce:** un `schede.txt` che c'è ma non si apre (antivirus, un altro processo
-    che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastRun`, come `profili.txt`); senza il
-    file non si aspetta.
+    che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastRun`, con `readDataRetry` del motore, la
+    stessa di `profili.txt`); senza il file non si aspetta. Se alla fine non si legge, `onStartTabs`
+    dà un avviso e azzera `g_sessionProc`: il processo non riscrive il file in quella sessione.
   - **Riavvio dopo un aggiornamento** (`A.restartOnExit`): nessuna finestra esce e la riga resta. Il
     processo nuovo legge `riavvio-<pid>.txt` e riscrive `schede.txt` al primo salvataggio; se non
     parte, l'avvio dopo riapre tutte le finestre come dopo un crash.
@@ -1615,7 +1889,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     - le righe vengono dalla memoria, anche di un salvataggio non ancora scritto: nessuna attesa del
       file. Un avviso se non parte il thread, la finestra o Direct3D (`startFailed`,
       `winStartFailed`). `procStart` (`CreateProcessW` su un thread, `WM_APP_STARTFAIL`,
-      `onStartFail`) resta per Esplora file su uno zip.
+      `onStartFail`, con `ProcStart` in `shell.cpp`) serve a Esplora file su uno zip e al terminale
+      (`terminalRun`: il thread chiede l'avviso al thread UI).
   - **`--profilo=<nome>`** sulla riga di comando: il thread veloce cerca il profilo (`profileFind`)
     e lo consegna come le righe di una finestra nuova (`profStartLines`); la prima resta dove la
     mette Windows. Un nome che non c'è: la cartella utente e un avviso. Se `profili.txt` non si
@@ -1624,16 +1899,48 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - **Il nome sul pulsante** lo misura `titleLayout` (`app.cpp`, la barra del titolo: `layout()`
     la chiama a ogni frame, e da sola `tabNew`, `tabClose`, `tabsRestore` e `tabsReplace`, perché i
     clic tra un cambio di schede e il frame dopo trovino la geometria giusta). Il nome prende lo spazio
-    che resta della larghezza che la barra laterale ha (o avrebbe, nascosta: `min(UI.sidebar.width,
-    sidebarMaxW(sideKeep()))`), così ▯ non si sposta nel mostrarla e nasconderla; con la barra nascosta prende
-    al più quello che resta dopo le schede aperte, ognuna larga `TAB_MIN`. Un `textWidth` per
-    chiamata, solo con un profilo in uso.
+    che resta della larghezza della barra laterale, dopo ▯ (`min(UI.sidebar.width,
+    sidebarMaxW(sideKeep()))`). Un `textWidth` per chiamata, solo con un profilo in uso.
+  - **Icona e ˅ del pulsante:** `uiIconMenuW` a ogni `titleLayout`, dalla cache; il primo uso dopo
+    un cambio di carattere rasterizza i due glifi e crea il corpo piccolo (misurato in "Testo").
+    Senza nome il pulsante è largo almeno `btnW`, come ▯.
+  - **Il nome a barra chiusa:** i profili stanno nella banda e `titleLayout` mette `profNameW = 0` e
+    `profW = sidebarBandW() - 1`: solo l'icona con la sua ˅ (`drawUiIconMenu`, centrate nella banda).
   - **Le schede del primo riquadro** cominciano a `max(paneX, fine del blocco) + GAP_S`
-    (`tabStripX`), quindi a `paneX + GAP_S` come negli altri riquadri. ▯ è `CH_SIDEBAR` in
-    `chromeRect`, della barra del titolo come ⚙. `panesMinSize` conta la barra laterale al suo
-    minimo (`SIDE_MIN`) anche con un riquadro solo, senza dipendere dalla larghezza di adesso;
+    (`tabStripX`), quindi a `paneX + GAP_S` come negli altri riquadri, anche a barra chiusa: lì
+    `paneX` è la larghezza della banda (`A.sidebar.w`, `panesLayout`).
+  - **I pulsanti:** ▯ è `CH_SIDEBAR` in `chromeRect`, sempre in alto a sinistra; `CH_PROFILE` gli
+    sta accanto a barra aperta e, a barra chiusa, sotto di lui nella banda, all'altezza della riga
+    del percorso (`A.tabH`, `A.topH`). ⚙ è del motore (`sidebarFootDraw`).
+  - **I gruppi nella banda:** `CH_GROUP_FAV` e `CH_GROUP_PC` (dopo `CH_PROFILE` in `ChromeId`, e
+    `chromeHit` arriva fino a `CH_GROUP_PC`) esistono solo a barra chiusa: `chromeRect` dà `false`
+    con la barra aperta, o se il glifo cadrebbe sopra ⚙ (carattere grande, finestra bassa);
+    altrimenti li mette sotto i profili (`x = 0`, `y = A.tabH + A.topH * (1 + gruppo)`, larghi
+    `A.profW`, alti `A.topH`). Disegnati da `drawChromeButton` col glifo del titolo corrispondente
+    (`IC_STAR`, `IC_THIS_PC`) e, a menu aperto, accesi; sono della finestra (`windowButtonAt`: il
+    clic non attiva un riquadro).
+  - **Hover e tooltip dei gruppi:** `hoverFollowList` rilegge `chromeHit` a mouse fermo, così dopo
+    una scelta o Esc il glifo non resta acceso; il tooltip è un caso di `TIP_CHROME` in
+    `tooltip.cpp`.
+  - **Il menu di un gruppo:** `chromeExec` chiama `sideGroupMenuOpen` (`menu.cpp`): un
+    `MENU_SIDEGROUP` con `target` `SIDEGRP_FAV`/`SIDEGRP_PC`. Le voci sono copiate in
+    `A.menu.groupItems`, con `paths` e `items` allo stesso indice (un separatore o la nota
+    disattivata hanno la loro voce vuota); l'id di una voce è `M_SIDEGRP_ITEM` + l'indice. Le icone:
+    `MI_FILE`, `MI_FOLDER`, `MI_DRIVE`; per Questo PC `MI_DRIVE` con `kThisPc`, che `appItemIcon`
+    risolve nell'icona della shell; per un preferito-file `appItemIcon` ritrova la voce da
+    `&paths[i]` (`groupItemOf`) e passa a `iconForFile` attributi e `sideOff`, come la barra (niente
+    lettura della shell per un file solo online o su una rete spenta).
+  - **La scelta di un gruppo:** `appMenuExec` ritrova la voce con `sideFind` e la apre con
+    `sideOpen`, la stessa strada del clic nella barra aperta; `kSideGone` se non c'è più. Con la
+    barra che si riapre a menu aperto (un profilo applicato alla finestra, `profilePreview`)
+    `appFrameBegin` lo chiude. Il tempo di apertura è `ourMenuMs`, in F12 ("menu contestuale:
+    apertura"), come ogni menu nostro. *Misurato* (19/12/2026, z-f-dev MSVC, 100%): 0,028 ms per il
+    menu di Questo PC (5 voci: «Questo PC» e 4 unità o percorsi di rete).
+  - **I minimi:** `panesMinSize` conta la barra laterale al suo minimo (`SIDE_MIN`; chiusa,
+    `sidebarBandW()`) anche con un riquadro solo, senza dipendere dalla larghezza di adesso;
     `sidebarMaxW` la ferma prima che stringa il riquadro sotto `PANE_MIN_W` (`sideKeep`, in
-    `app.cpp`, gli dà i minimi dei riquadri); `sidebarToggle` chiama `panesFit` mostrandola; `g_dpiTo` dà i minimi con la scala di arrivo durante `WM_DPICHANGED`.
+    `app.cpp`, gli dà i minimi dei riquadri); `sidebarToggle` chiama `panesFit` mostrandola;
+    `g_dpiTo` dà i minimi con la scala di arrivo durante `WM_DPICHANGED`.
   - *Misurato* (1/12/2026, `--prova-avvio`, 8 giri alternati, mediane di "contenuto" e "icone"):
     con `profili.txt` (2 profili) 41,1 e 68,0 ms, senza 49,9 e 76,7 (la variazione da un avvio
     all'altro è 36–112 ms); un profilo in una finestra nuova (`--profilo=Lavoro`: 2 schede,
@@ -1644,14 +1951,14 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - *Misurato* (8/12/2026, z-f-dev MSVC): salvare con 3 finestre, dalla richiesta alla raccolta di
     tutte le parti ("profilo: finestre raccolte" nel registro), 0,41 ms.
 - **Schede chiuse col mouse sulla barra** (comportamento in DESIGN §7, "Barra del titolo"):
-  - **Tenuta:** `A.tabHoldW` e `A.profHoldW` tengono la larghezza delle schede e del nome di prima
-    (`tabClose`, `titleMouseOver` con `GetCursorPos` e `WindowFromPoint`, così la finestra di
-    un'altra app sopra la barra non conta). `titleHoldCheck` la lascia andare quando il mouse esce
-    dalla barra (`WM_MOUSEMOVE`, `WM_MOUSELEAVE`, `WM_NCMOUSEMOVE`, `WM_NCMOUSELEAVE`);
-    `titleHoldRelease` subito, e solo lei azzera i due valori, con una scheda nuova, un profilo
-    aperto o salvato, `WM_SIZE`, un cambio di scala (`appDpiChanged`) o di testo (`fontSizeStep`) e
-    `WM_ACTIVATEAPP` verso un'altra app. *Perché:* senza, chiudendo una scheda il nome cresce, la
-    barra scivola a destra e il clic dopo chiude la scheda di sinistra.
+  - **Tenuta:** `A.tabHoldW` tiene la larghezza delle schede di prima (`tabClose`, `titleMouseOver`
+    con `GetCursorPos` e `WindowFromPoint`, così la finestra di un'altra app sopra la barra non
+    conta). `titleHoldCheck` la lascia andare quando il mouse esce dalla barra (`WM_MOUSEMOVE`,
+    `WM_MOUSELEAVE`, `WM_NCMOUSEMOVE`, `WM_NCMOUSELEAVE`); `titleHoldRelease` subito, e solo lei
+    azzera il valore, con una scheda nuova, un profilo aperto o salvato, `WM_SIZE`, un cambio di
+    scala (`appDpiChanged`) o di testo (`fontSizeStep`) e `WM_ACTIVATEAPP` verso un'altra app.
+    *Perché:* senza, chiudendo una scheda le altre si allargano, la × scivola a destra e il clic
+    dopo chiude la scheda di sinistra.
   - **Hover:** `tabHoverAt` (da `WM_MOUSEMOVE` e da `hoverFollowList` a ogni frame, con le sue
     esclusioni: trascinamenti, menu, pannelli, tasto premuto), così con una scheda nuova, la fine
     della tenuta, il testo o la scala la × evidenziata resta quella sotto il mouse fermo. Chiusa una
@@ -1701,10 +2008,34 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
     `updateTitle` scrive solo `schede.txt` (il titolo è del riquadro attivo);
   - le code delle dimensioni (`dirSizeQueueCurrent`) e dei collegamenti (`linksQueueCurrent`) non
     girano: la coda è una per finestra e segue il riquadro attivo, come la finestra attiva se la
-    prende; `paneActivate` la rifà per il riquadro nuovo. Gli osservatori invece girano (sotto);
+    prende; `paneActivate` la rifà per il riquadro nuovo. Gli osservatori invece girano (sotto).
+    Nella finestra del confronto le due code leggono anche l'altro riquadro (le destinazioni
+    portano l'id del riquadro, `LinkJob::pane`; i percorsi dei totali stanno nella cache per
+    percorso, senza instradamento), e una lista che arriva dentro un `PaneOn` lo
+    ricorda in `g_paneQueuesLater`: all'uscita `~PaneOn` rifà le code, non se il riquadro
+    attivo si sta caricando (come `paneActivate`);
+  - le code dopo una notifica: solo se l'altro lato ha una cartella senza totale in cache
+    (`dirSizeQueueAfterOther`): rifare la coda ferma il conto in corso (`queueGen`) e lo ricomincia,
+    e un file che cambia in una cartella di build a destra non deve fermare ogni volta il conto di
+    una cartella grande a sinistra (costo di `dsCollect` non misurato a parte). I collegamenti
+    (`linksQueueCurrent(onlyNew)`) non si rifanno se non c'è niente da leggere e la coda è finita;
   - la navigazione invece gira: la lettura parte con la generazione del riquadro e torna a lui;
   - dentro un `PaneScope` non si entra (`App` è la lista dell'anteprima): chi consegna lo rimanda
-    con `g_paneAfter`.
+    con `g_paneAfter`;
+  - i lavori che consegnano un esito (`FileJob`, `FsJob`, `ZipJob`, `ShellDrop`) portano l'id del
+    riquadro che li ha chiesti (`pane`, da `paneActiveId()`; per un rilascio quello sotto il mouse,
+    `DD.pane`, e `dropToShell` prepara il lavoro nel suo `PaneOn`): `onFileJob`, `onFsDone`,
+    `onShellDrop` e `onZipJob` lo risolvono con `paneIndex` in un `PaneOn` (se è chiuso, nel riquadro
+    attivo; il trascinamento da zip no: è un gesto modale). `closeIfIdle`, che può chiudere la finestra
+    e salvare `schede.txt`, lo chiama il gestore del messaggio dopo, fuori dal `PaneOn`;
+  - l'avviso «Estrazione dall'archivio…» va in ogni riquadro che ha un'estrazione in corso
+    (`g_zipBusyPanes`, una voce per estrazione; il timer 14 lo rinnova; il primo lavoro di un
+    riquadro lo anticipa a `LOADING_AFTER`, mai lo rimanda: `g_zipTimerAt`);
+  - `panesDriveArrived` dentro un `PaneOn` accumula le unità in `g_paneUnitsLater` e le consegna
+    all'uscita, come il `layout`;
+  - i timer 11 e 12 dell'anteprima sono uno per finestra: `pvTimerAt` tiene la scadenza più vicina
+    (`g_pvDue`) e `pvTimerRearm` li riarma per ogni riquadro; i caratteri del Markdown (`styleReset`)
+    si rifanno solo se nessun altro riquadro ne ha uno aperto.
 - **I risultati tornano al riquadro che li ha chiesti.** Le generazioni della lista (`A.gen`),
   dell'osservatore (`A.watchGen`), dell'anteprima (`PV.gen`) e del menu del percorso (`CB.gen`)
   vengono da `workGen` (un contatore del processo), quindi sono uniche tra i riquadri:
@@ -1762,6 +2093,13 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   le sue righe in alto (`rowX0`, `rowX1`, `topRow`, `firstPane`, `lastPane`) e il suo `paneLayout`
   (schede, percorso, lista, anteprima, barra in fondo, tutti in `PaneState`), in un `PaneOn` per gli
   altri riquadri.
+- **La riga del percorso e la barra laterale:** `rowX0` è l'inizio della fila di schede (nel primo
+  riquadro 0, sopra la barra laterale); la riga del percorso comincia sempre a `paneX` (`onPathBar`,
+  `chromeRect` per ← → ↑, il disegno in `render.cpp`), e `paneAt` assegna a un riquadro l'area a
+  sinistra di `paneX` solo sopra `pathY`. `sidebarLayout` parte da `tabH`: la linea in fondo alla
+  fila di schede è il bordo in alto della barra. La fascia per afferrare il bordo della barra
+  (`sidebarEdgeAt`) entra nella riga del percorso, e `onPathBar` la esclude: cursore e clic dicono
+  la stessa cosa.
 - **Disegno** (`panesDraw`, da `render`): prima gli altri riquadri, ognuno in un `PaneOn` con
   `previewSync` (la sua anteprima segue la lista arrivata mentre non era attivo) e il suo ritaglio
   (`clipOuterBegin`: le forbici dell'anteprima e degli elenchi si intersecano con quelle del
@@ -1770,12 +2108,13 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **Nei riquadri non attivi** (`g_paneOther`) non si disegnano hover, gruppo sotto il mouse,
   rettangolo, menu aperti, cursore né la barra `C_ACCENT`; le miniature invece sì: ognuno ha i suoi
   client (sezione "Miniature e vista a icone").
-- **Attivare:** clic, tasto destro, centrale e laterali su un riquadro non attivo prima lo attivano
-  (`paneClickActivate` → `paneActivate`), poi fanno il loro solito; la serie di clic sulle schede
-  riparte dalla fila del nuovo (`tabBarRestart`). `paneActivate` chiude il menu, conferma le
-  rinomine, ferma i gesti in corso (bordi, pressione sulla selezione con `dragDisarm`, barra di
-  scorrimento; il resto lo ferma il mouse rilasciato, `WM_CAPTURECHANGED`) e, come `tabActivate`,
-  rifà le code delle dimensioni e dei collegamenti per il riquadro nuovo.
+- **Attivare:** il clic sinistro su un riquadro non attivo lo attiva e basta (`WM_LBUTTONDOWN` in
+  `input.cpp`: `paneClickActivate` → `paneActivate`, poi `return 0`: né selezione né ordinamento né
+  filtro); tasto destro, centrale e laterali lo attivano e poi fanno il loro solito. La serie di
+  clic sulle schede riparte dalla fila del nuovo (`tabBarRestart`). `paneActivate` chiude il menu,
+  conferma le rinomine, ferma i gesti in corso (bordi, pressione sulla selezione con `dragDisarm`,
+  barra di scorrimento; il resto lo ferma il mouse rilasciato, `WM_CAPTURECHANGED`) e, come
+  `tabActivate`, rifà le code delle dimensioni e dei collegamenti per il riquadro nuovo.
   - Gli osservatori non si fermano (sono di tutti i riquadri): solo uno perso, o mai partito,
     riparte con la rilettura (`watchRetry`), e l'anteprima di una cartella non osservata (rete) si
     rilegge. `watchRetry` salta Questo PC e gli zip, che non si osservano apposta: Questo PC si
@@ -1827,11 +2166,28 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **Annullare:** Esc (anche con la scheda solo premuta, sotto la soglia: `tabDragEnd(false)` dà vero
   e Esc non continua nella catena) e `WM_CAPTURECHANGED` annullano; fuori da ogni destinazione non
   succede niente.
-- **Input ignorato:** col gesto armato (`TabDragState::busy`) il tasto destro, il centrale e la
-  rotellina (anche di lato), i tasti laterali e `WM_APPCOMMAND` non rispondono (`input.cpp`); con la
-  scheda in mano (`tdrag.on`) `onKey` e `onChar` ignorano tutto tranne Esc. Il rilascio non fa
-  niente se un menu, "Vai a", le opzioni o F12 sono aperti sotto, e `tabDragCommit` controlla
-  `paneTreeCanSplit` prima di `tabTake`: la scheda non esce se la divisione non può riuscire.
+- **Input ignorato:** `gestureBusy` (`input.cpp`) dice se un gesto è in corso (scheda, rettangolo,
+  riquadro, colonna, clic armato su un file, trascinamento da zip, barre di scorrimento) e tasti,
+  tasti laterali e clic non fanno niente tranne Esc (la rotellina resta con il rettangolo); col
+  destro armato su un file anche il sinistro. Con la scheda in mano (`tdrag.on`) `onKey` e `onChar`
+  ignorano tutto tranne Esc. Il rilascio non fa niente se un menu, "Vai a", le opzioni o F12 sono
+  aperti sotto, e `tabDragCommit` controlla `paneTreeCanSplit` prima di `tabTake`: la scheda non
+  esce se la divisione non può riuscire.
+- **Esc su un file premuto:** `dragCursorTo` ricorda il cursore di prima (la voce e il
+  `Listing::id`: `DragState::curBefore`, `curBeforeList`), `dragCursorRestore` lo rimette, da
+  `dragCancelArmed` e da `pressCancel` durante l'estrazione da uno zip (`zipDragCancel` non lo
+  tocca). Una ricarica della cartella intanto cambia l'id: `listReload` ritrova il cursore di prima
+  per nome, come il cursore e la voce del clic rimandato (`dragCurBeforeEntry`/`dragCurBeforeSet`,
+  nella lista di `remapByName`), e lo riscrive con l'id nuovo; sparita la voce, Esc non ha dove
+  rimetterlo. Prova: `prove\correzioni-messaggi-prova.py esc-ricarica touch|nuovo|fermo` (messaggi
+  alla finestra e foto).
+- **Selezioni col mouse come gesti:** la selezione del testo dell'anteprima (`PV.selDrag`), la barra
+  di una tabella Markdown (`PV.barDrag`) e la selezione in una casella (`g_fieldDrag`) sono in
+  `gestureBusy`, e la rotellina vi resta inibita (non è l'eccezione del rettangolo). Il destro
+  premuto durante un gesto (anche il secondo clic di un doppio) non fa niente, e neppure il suo
+  rilascio a gesto finito (`g_rightIgnored`: senza, `DefWindowProc` apre il menu). Esc
+  (`pvDragCancel`, `fieldDragCancel`) li finisce lì, senza annullare quello che hanno già fatto;
+  `WM_CAPTURECHANGED` fa lo stesso se un'altra finestra prende il mouse.
 - **Misura:** il rilascio oltre `LOG_MSG` va nel registro ("scheda trascinata: rilascio lento", col
   tipo di bersaglio), e così il calcolo del bersaglio ("bersaglio lento"). *Misurato* il 9/12
   (z-f-dev MSVC, 100%, 2 e 3 riquadri, trascinamenti con i messaggi del mouse): nessuna riga
@@ -1891,6 +2247,465 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 sempre lascia intatte le circa 4000 righe scritte con `A.` (circa 1550 a campi di `ListPane`, 310
 alla navigazione, 170 alle schede; un puntatore al riquadro attivo in ogni accesso ne avrebbe
 cambiate circa 1900), e uno scambio costa qualche spostamento di vettori.
+
+### I due lati del confronto che navigano insieme (`pair.cpp`)
+
+DESIGN §7, "Confrontare". Il nome non è `link`: in [z]f i collegamenti sono i `.lnk`. Il legame lo fa solo la
+finestra del confronto, alla nascita (`cmpWinSetup` → `pairMake`); non c'è un comando per collegare due
+riquadri di una finestra normale.
+
+- **Stato:** `A.pair` (`PairState`, `app.h`): i due riquadri per `Pane::id`, la scheda attiva di
+  ciascuno (`TabState::id`), le due radici e `following[k]` (la lettura in corso del riquadro k l'ha
+  chiesta il legame, non l'utente). Una coppia per finestra.
+- **Il seguito:** `onListing` chiama `pairNavigated` quando una cartella è arrivata, quindi vale per
+  doppio clic, Indietro, Avanti, Su, un percorso scritto e un preferito. Se la cartella è dentro la
+  radice, l'altro riquadro riceve `navigate` (in un `PaneOn`, con `PairFollow`: `g_pairFollow`
+  spegne `pairNavStart` e rende la lettura "lenient"); altrimenti `pairBreak`. Niente disco sul
+  thread UI: `pairTarget` è solo testo, la lettura è quella di sempre, su un thread con la sua
+  generazione.
+- **Niente rimbalzo:** l'altro riquadro, arrivato dove doveva, trova il primo già lì (`samePath`).
+  Se sta leggendo una cartella che ha chiesto l'utente non gliela si porta via; una chiesta dal
+  collegamento si sostituisce.
+- **Cartella mancante:** `ListRequest::lenient` fa diventare "non c'è" (percorso, file o nome non
+  validi) un `Listing::missing` con elenco vuoto; `render.cpp` scrive "manca", `onListing` non avvia
+  l'osservatore né registra il recente, e `requestRefresh` (F5, o la notifica che arriva dal padre)
+  rilegge con lo stesso permesso, così l'elenco si riempie quando la cartella compare.
+- **Quando si scioglie:** `pairCheck` (da `tabActivate`, `tabClose`, `paneClose` e `tabDragEnd`)
+  controlla che i due riquadri ci siano e che la scheda attiva sia quella di quando si è collegato;
+  nella finestra del confronto (senza schede) il legame non si scioglie da sé.
+- **Non si salva:** `tabsSerialize` e i profili non scrivono più la riga `collegati=`; `layoutParse`
+  (e `profPaneLine`) la riconosce in un file di una versione di prima e la ignora, senza errori.
+- *Misurato* (19/12/2026, z-f-dev MSVC, 100%, cartelle di prova): nessuna riga nuova nel registro
+  (nessun `hitchLog` oltre le soglie); `pairNavigated`, `pairCheck` e `pairTarget` sono confronti e
+  concatenazioni di stringhe sul thread UI, senza disco. L'altro riquadro si apre come per un doppio
+  clic: la lettura è quella di `navigate`, già in F12 ("lettura cartella").
+
+### Confronto di due cartelle (`compare.cpp`)
+
+DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colHidden`).
+
+- **L'ingresso:** `cmpWithCommand` (`M_CMP_WITH` dal menu di una scheda e da Alt+C, `M_CMP_WITH_SEL`
+  dal menu di una cartella) prende la cartella di partenza (`tabPath`, `selectedFolder`;
+  `cmpFolderOk` esclude Questo PC e gli archivi, solo dal nome: niente disco sul thread UI) e chiama
+  `gotoOpenCompare` (`goto.cpp`).
+- **Lo scopo di «Vai a»:** `GotoPanel::cmpFrom` finché il pannello è aperto (`gotoClose` lo azzera):
+  `gotoScopeOk` tiene solo cartelle in `gotoAddItem` e in `gotoBuild` (schede, preferiti, recenti),
+  il percorso scritto compare solo se la lettura dice che è una cartella, e `gotoSearch` non dà la
+  riga «Esegui». `gotoGo`, con lo scopo, apre `cmpWinOpen(partenza, scelta)` invece di navigare
+  (Invio, Ctrl+Invio e clic centrale uguali). *Misurato* (21/12/2026, z-f-dev MSVC, 100%, cartella
+  di prova): nessuna riga nuova nel registro; `gotoScopeOk` guarda solo il nome (`zipPathLike`),
+  senza disco.
+
+- **Stato:** in `A.pair` `compare` (acceso), `cmpGen` (la generazione del lavoro),
+  `cmpMs`/`cmpSnapMs`/ `cmpN` (le misure per F12); per voce `Listing::cmp` (un byte per indice di
+  `e`: `CMP_DIFF`, `CMP_ONLY`, `CMP_SAME`, `CMP_NONE` mentre manca; le differenze hanno i valori più
+  bassi, così ordinamento e gruppi le mettono prima). Gli stati che arrivano dal secondo thread:
+  `CMP_BUSY` («in calcolo»), `CMP_DIRDIFF` («con differenze», nel gruppo «Diversi»), `CMP_OVER`
+  («non verificata», gruppo `CMP_GROUP_OVER`). Si scrive solo sul thread UI. L'opzione è
+  `A.cmpByContent`, `confronto_contenuto` in `impostazioni.txt` (condivisa con le altre finestre;
+  l'interruttore «Per contenuto» nella barra in fondo della finestra del confronto,
+  `cmpContentCommand`).
+- **Quando:** `cmpHere()` è vero solo nel riquadro di una coppia con il confronto acceso, fuori da
+  un `PaneScope`. `cmpListingArrived()` (da tutte e due le uscite di `onListing`) rifà il calcolo a
+  ogni arrivo di una delle due liste; `cmpStart()` copia sul thread UI le liste dei due riquadri
+  (`CmpSide`: `e`, `keys`, `lower`, ordine per nome) e `workStart` le consegna a `cmpRun`. Salta se
+  un riquadro sta ancora leggendo, o è su Questo PC.
+- **Il calcolo:** `cmpMerge` percorre in un passaggio le due liste ordinate per nome (se l'ordine
+  del riquadro è un altro, dopo un clic su una colonna, `cmpOrder` ordina sul thread); i nomi con la stessa chiave si abbinano
+  per nome minuscolo, così un ordine incoerente tra «Ê» e «é» non fa errori. Una cartella presente
+  da tutte e due le parti è *in calcolo* (`cmpStateOf`, `compare.cpp`) finché il secondo thread non
+  ha visitato dentro, poi *uguale* o *con differenze*; un file è *diverso* se la dimensione cambia o
+  la data di modifica differisce di più di `CMP_MTIME_TOL` (2 s).
+- **L'abbinamento dentro un gruppo:** un gruppo di una voce per lato si abbina subito; a scansione
+  se un lato ha al più 2 voci o il gruppo è piccolo (al più `CMP_PAIR_SCAN` confronti), altrimenti
+  ordinando i due lati per nome minuscolo e un passaggio. Misurato
+  (`prove\confronto-stato-prova.cpp`, sul thread di lavoro): 30.000 nomi per lato, tutti con la
+  stessa chiave, 6,5 ms; 200.000 nomi in gruppi di una voce, 3,3 ms (il migliore di 5).
+- **La verifica dell'ordine:** nelle build di prova `cmpRun` controlla che l'ordine copiato dal
+  riquadro sia per nome (`cmpOrderOk`) e, se no, lo scrive nel registro e lo rifà sul thread.
+- **Il criterio di «uguale»:** in un posto solo, `cmpSameFile` (`app.h`, con `byContent`): dà
+  `CMF_DIFF`, `CMF_SAME` o `CMF_READ` (per contenuto la stessa dimensione chiede la lettura, la data
+  non conta); lo usano `cmpStateOf`, `cmpTree` e `runSync`. Le coppie che chiedono il disco partono
+  `CMP_BUSY` (ogni cartella da tutte e due le parti, e per contenuto ogni file della stessa
+  dimensione) e le decide il secondo thread.
+- **Il contenuto e le cartelle:** `cmpDeepStart` (da `onCompare`) avvia il thread `cmpDeepRun` con
+  `workStart`; la generazione è `cmpGenNew()`, che scrive `cmpLatest` per `workGone`. I file vanno
+  prima delle cartelle, in gruppi di `CMP_DEEP_GROUP_N` letti insieme. Un lotto di esiti
+  (`WM_APP_CMPDEEP`, `onCmpDeep`) parte ogni `CMP_DEEP_BATCH_MS` o `CMP_DEEP_BATCH_N` esiti e rifà
+  la vista (`cmpViewApply`).
+- **Quando smette e cosa non legge:** una navigazione, una rilettura, il confronto spento o
+  l'opzione cambiata portano una generazione nuova e il thread smette da sé (anche a finestra
+  chiusa: `flush` dice l'esito di `workPost`). Le coppie dentro uno zip e i file solo online
+  (`onlineOnly`) sono «non verificate» subito, senza leggerle; un collegamento (junction) al primo
+  livello è «uguale» se c'è da tutte e due le parti, altrimenti «con differenze», senza visita (come
+  in `cmpTree`).
+- **La guardia di rete e ottiche** (`slowNoContent` in `cmpDeepStart`): su `slowPath` e senza «per
+  contenuto» le cartelle comuni sono «non verificate» subito, senza visita; con «per contenuto» la
+  visita parte coi tetti (DESIGN §10).
+- **Il lavoro del thread UI per il secondo thread:** `cmpDeepStart` copia solo `Listing::path` e
+  `names` dei due lati e una lista di `CmpJob` (offset dei nomi, dimensioni, date); i percorsi li
+  costruisce il thread (`CmpDeepReq::pathOf`). Misurato sul thread UI, 100.000 coppie della stessa
+  dimensione per contenuto: 4,9 ms (F12, riga «visita», «preparazione»; oltre `LOG_MSG` il registro
+  dice «preparazione del lavoro lungo lenta»).
+- **Il disco** (`comparefs.cpp`, mai sul thread UI): `cmpFilesEqual` confronta a blocchi di
+  `CMP_READ_BLOCK` (1 MB) e si ferma al primo diverso, senza hash (misura sotto); `cmpReadFull`
+  ripete `ReadFile` finché il blocco è pieno o il file finisce (una lettura corta non dà un
+  «diverso» falso). `cmpTree` percorre le due cartelle con `FindFirstFileExW` senza seguire i
+  collegamenti, si ferma al primo nome mancante o diverso e legge poi i file della stessa dimensione
+  dal più piccolo; i tetti sono `CMP_DIR_MAX_ENTRIES` (voci delle due parti) e `CMP_DIR_MAX_READ`
+  (byte letti per lato), e oltre, o con un file illeggibile, l'esito è `CMT_OVER`. I tetti sono 200.000 voci
+  (`CMP_DIR_MAX_ENTRIES`) e 8 GiB per lato (`CMP_DIR_MAX_READ`).
+- **Letture insieme e esiti ricordati:** `CmpGroup` è il gruppo di `CMP_READ_THREADS` thread di
+  lettura di un lavoro lungo (`CreateThread`, di sfondo): lo crea `cmpDeepRun` (uno per lavoro, non
+  uno per gruppo di file) e i thread nascono alla prima `cmpParallel`, ognuno con i suoi due blocchi
+  `CmpIo` presi una volta, e finiscono con lui. È un'eccezione alla regola di `workStart` perché
+  sono thread fork-join di un lavoro già su un thread, e non consegnano niente alla finestra.
+- **`cmpParallel`:** `cmpParallel(grp, n, stop, fn)` dà un giro ai thread (`round`, una condition
+  variable) e aspetta la fine (`busy`); chi chiama non legge, quindi ogni lettura è dei thread: ogni
+  `CMP_WAIT_MS` guarda `stop()` e, se la generazione è cambiata, `CancelSynchronousIo` su tutti
+  (prima la lettura di chi chiama non si annullava). Se nessun thread parte legge chi chiama, come
+  ultima risorsa. I thread nascono tutti alla prima chiamata (`CMP_READ_THREADS`, 8), anche per un solo
+  elemento: 8 pile da 2 MB messe in pagina solo quando leggono, una volta per lavoro.
+- **Letture insieme, misura:** (21/12/2026, z-f-dev MSVC, `prove\confronto-contenuto-misura.cpp`,
+  10.000 file da 4 KB per lato in 20 cartelle): per contenuto 1 thread 609 ms, 2 thread 253 ms, 4
+  thread 158 ms, 8 thread 179 ms (55.811 file/s), 16 thread 251 ms; la stessa cartella dalla memoria
+  degli esiti 12 ms.
+- **Gli esiti ricordati:** `g_cmpV` (chiave: i due percorsi in minuscolo, in ordine, dimensioni e
+  date; `CMP_VERDICT_MAX` voci, poi si svuota); `runSync` toglie a fine copia le coppie che ha
+  guardato per copiarle, perché la copia conserva la data (`cmpVerdictDrop` estrae i nodi sotto il
+  lock e li libera dopo, come `cmpVerdictPut` e `cmpVerdictsClear`: chi aspetta il lock non aspetta
+  anche le liberazioni). Senza finestre col confronto (`g_cmpOnWins` è 0) `cmpVerdictPut` non
+  scrive: un thread di lavoro che finisce dopo la chiusura dell'ultima finestra non rimette gli
+  esiti che lo svuotamento ha tolto (`prove\confronto-esiti-prova.cpp`).
+- **Lo svuotamento degli esiti:** `cmpVerdictsClear` quando l'ultima finestra col confronto lo
+  spegne (`cmpOff`) o si chiude (`cmpWindowClosed`, conto `g_cmpOnWins` in `comparefs.cpp`): il
+  vuoto sotto il lock, la liberazione dei nodi su un thread di sola liberazione se sono più di
+  `CMP_VERDICT_TRASH_N` (non consegna niente, come `CmpGroup`). `pairMake` spegne il confronto di un collegamento che
+  sostituisce, o il conto resterebbe acceso. Misurato sul thread dell'interfaccia: svuotare 50.000
+  esiti, 0,04 ms.
+- **La consegna:** `WM_APP_COMPARE` → `onCompare`: scarta se la generazione è vecchia, ritrova i
+  `Listing` per `id` (se il riquadro ha cambiato cartella nel frattempo l'esito non vale), sposta
+  gli stati in `Listing::cmp`, le righe unite in `A.pair.cmpRows` e rifà la vista dei due riquadri
+  (`cmpViewApply`). `onCmpDeep` (i lotti del secondo thread) rifà la vista solo se
+  `cmpViewUsesState()`: l'ordinamento, il gruppo o un filtro per colonna della coppia sono sullo
+  Stato; altrimenti solo `A.dirty`.
+- **La colonna:** `COL_STATE` (`columns.cpp`) è la colonna logica di ordine, filtro e gruppi dello
+  stato: i lati non la mostrano (`colWanted` la nega ai riquadri, anche con `cmpHere()`), il glifo
+  sta nella colonna di mezzo (sotto) e nel menu delle colonne di un lato non c'è la voce. Spegnere
+  il confronto (`cmpOff`, anche da `pairBreak`) libera i vettori e con `cmpFixAll` toglie
+  ordinamento, filtro e gruppo sulla colonna.
+- **La tinta:** `drawItemBg` (`render.cpp`) disegna `C_CMP_DIFF`/`C_CMP_ONLY` (`core/theme.h`,
+  contrasti in `docs/core/DESIGN.md` §2) sotto selezione e hover, solo in Dettagli; *uguale* non ha
+  tinta.
+- *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 175%): F12 «confronto» 2,09 ms
+  (thread) + copia 2,52 ms sul thread UI (200.000 voci); nessuna riga nel registro per il confronto. Con la
+  stessa coppia ricostruire la vista allineata costa da 1 a 12 ms secondo la colonna dell'ordine, e lo scorrimento
+  resta sotto il millisecondo per frame.
+- *Misurato, il contenuto* (19/12/2026, `prove\confronto-contenuto-misura.cpp`, MSVC, cache calda;
+  F12 ha le righe «contenuto e cartelle» e «visita»):
+  - in memoria: hash a 64 bit 14,5 GB/s, `memcmp` 24,6 GB/s;
+  - 10.000 file da 4 KB per lato, uguali, in 20 cartelle: in locale 542–560 ms con 1 thread, 126–132
+    ms con 4, 223–228 ms con 8, 230–250 ms con 16 (in locale 8 va più piano di 4: 8 è scelto per la
+    rete); su rete (condivisione su questo PC) 45,6 s con 1, 8,1 s con 8, 5,1 s con 16;
+  - con gli esiti ricordati 14 ms in locale e 33 ms su rete; una differenza nell'ultimo file 105–180
+    ms in locale e 3,6 s su rete; un nome mancante 5 ms;
+  - file da 512 MB uguali: a blocchi 116 ms, l'hash dei due 168 ms; che differiscono al primo blocco
+    6–10 ms;
+  - visita senza contenuto, 20.000 voci per lato: 11–15 ms in locale, 33–37 ms su rete;
+  - nell'app, 10.000 coppie di file appena scritti (con Defender): 4,4 s sul thread di sfondo, 38 MB
+    letti, e l'interfaccia non si ferma. Prove: `prove\confronto-stato-prova.cpp` (anche gli stati
+    nuovi) e `prove\confronto-prova.py contenuto|differenze|contenuto-grande`. Prove:
+    `prove\confronto-stato-prova.cpp` (il codice vero contro una tabella hash, circa 2.200 voci
+    casuali per lato, due ordini) e `prove\confronto-prova.py stato|scioglie|menu|misura`.
+- **Righe allineate: la rappresentazione, il disegno e i gesti** (DESIGN §7, "Confrontare").
+  - La vista di un riquadro (`TableState::view`) resta fatta solo di voci vere (indici di
+    `Listing::e`): le 64 righe di 14 file di [z]f che leggono `A.view[i]` non cambiano.
+    L'allineamento è una mappa a parte: per ogni indice della vista il suo *posto*
+    (`TableState::slot`, crescente; un posto senza voce è una riga vuota), `slots` il numero dei
+    posti, e per ogni gruppo `slot0` e `slots` (un gruppo ha lo stesso numero di posti nei due
+    riquadri, e meno voci dove ne mancano). Senza la mappa (confronto spento, Elenco, Icone, [z]t)
+    il posto è l'indice, e niente cambia.
+  - La geometria del motore (`tableItemAlong`, `tableContentLen`, `tableGroupLines`/`tableGroupLen`,
+    `tableItemsInSpan`) misura in posti quando la mappa c'è, e dà `tableSlotItem` (la voce di un
+    posto, o -1 se è una riga vuota) per disegnare le righe vuote e per il clic (`itemAt`).
+    `tableLineStep` e `tablePageStep` contano voci vere, quindi frecce e Pag↑/↓ saltano le righe
+    vuote da sole.
+  - L'unione vera è una tabella `CmpRow {a, b, stato}` (12 byte per nome, in ordine di nome) che il
+    thread consegna con gli stati (`CmpRes`). Ordine, filtri e gruppi sono della coppia (DESIGN §7,
+    «Righe allineate»): ogni riga ha un valore per colonna preso dalle voci dei due lati
+    (`CmpRows`), e da lì si ricavano la vista e i posti dei due riquadri. Cambiare il riquadro
+    attivo non rifà niente. Lo scorrimento è uno, quello del riquadro attivo (sotto).
+  - **Com'è fatta.** `cmpMerge` dà anche le righe (`CmpRes::rows`, `CmpRow {a, b, stato}`, e per
+    la misura delle due liste, `len[2]`, e `dirs`, le righe che sono cartelle): `A.pair.cmpRows`,
+    `cmpLen`, `cmpId` (il `Listing::id` di ogni lato: se le righe non sono delle liste di adesso
+    non valgono e `applyFilter` torna alla vista normale, senza mappa, finché non arriva il nuovo
+    esito).
+  - **La rilettura.** Una lista riletta (`listReload`) non fa cadere le righe: `cmpCarry` porta lo
+    stato delle voci per nome e `cmpCarryRows` le righe (ogni voce passa alla sua posizione nuova,
+    una voce sparita lascia la riga all'altro lato, una voce nuova ha una riga «solo qui» in fondo;
+    `cmpRowDirs` rifà `dirs`, `cmpGenNew` toglie valore al lavoro in volo), così i due
+    riquadri restano allineati fino all'esito.
+  - **L'abbinamento per nome** (`cmpCarryMatch`). La ricerca guarda 32 voci avanti nella lista di
+    prima (le due letture hanno le voci nello stesso ordine); le voci rimaste senza compagna (una
+    cancellazione di massa) si cercano per nome in una tabella delle sole voci di prima non abbinate
+    (`usedOld`, chiavi che sono viste sui nomi di prima), costruita solo se ne restano da tutte e due le
+    parti. Se anche così sono cambiate più di 32 voci da entrambe le parti, le righe cadono: vista normale
+    fino all'esito. Misurato (`prove\confronto-stato-prova.cpp`, 100.000 voci con 50.000 tolte di fila,
+    il caso peggiore): 17–18 ms.
+  - **La copia delle liste a ogni rilettura (limite).** `cmpStart` copia sul thread UI `e`, `keys` e
+    `lower` dei due lati a ogni arrivo di una lista (`cmpSnap`): con 100.000 voci per lato circa 2,5 ms
+    (F12 «confronto»), una volta per rilettura, già raggruppata dall'osservatore (`WATCH_BATCH`). La
+    frequenza non si limita; il peso su una cartella che cambia di continuo non è misurato.
+  - **La rilettura dell'altro riquadro.** La vista nuova la applica `cmpSideApply` prima
+    che `remapByName` rifaccia la sua selezione (`selFlags` ha ancora la misura della lista di
+    prima): lì non tocca selezione e cursore, li sistema `listReload`.
+  - **La rilettura, misurata** (19/12/2026, build di prova, 100.000 voci per lato,
+    `prove\confronto-prova.py rilettura 100k`): `cmpCarry` 2,1–2,3 ms (F12, "rilettura"; nel
+    registro solo oltre `LOG_MSG`), nessun fotogramma senza righe in 4 riletture (`cmpFrameCheck`,
+    nel registro della build di prova).
+  - **La sorgente e le viste.** `CmpRows` è la sorgente di righe per `tableFilterInto` e
+    `tableGroupsBuild` del motore, con una `FileRows` per lato. Il valore di una riga in una
+    colonna è uno solo (`bucket`): `COL_STATE` lo stato della riga. Per le altre colonne: la voce
+    che c'è, se c'è da un lato solo; da tutti e due le date (`pick`) la più recente, Dimensione la
+    chiave di fascia più alta, Attributi l'unione dei bit (`AK_NONE` non conta), Tipo e Destinazione
+    la voce di sinistra. Filtri e gruppi aperti non si salvano: niente da migrare dal vecchio «Solo qui».
+  - **«Solo a sinistra» e «Solo a destra».** «Solo qui» si divide per il posto sullo schermo:
+    `CMP_ONLY` (la chiave 2, «Solo a sinistra», o «Solo sopra») e `CMP_GROUP_ONLY_2` (la chiave 5,
+    «Solo a destra», o «Solo sotto»), secondo il lato che dà `cmpFirstSide`, letto una volta quando la
+    vista si fa (`cmpViewBuild`, in `A.pair.cmpFirst` e `cmpVert`): `CmpRows::first` e le etichette di
+    `colValueLabel`, anche per i titoli dei gruppi, leggono quello, non la disposizione di adesso;
+    `cmpStateOfGroup` rende lo stato per il rango, e a pari rango sinistra viene prima.
+  - **I riquadri che cambiano posto.** `panesLayout` chiama `cmpLayoutMoved`, che manda
+    `WM_APP_COMPARE` con wParam 1: la vista si rifà (`cmpLayoutApply`). Il ripiego senza righe valide
+    (`FileRows::bucket`: una lista sola) dà al «solo qui» del riquadro di destra (o sotto) la chiave 5
+    (`cmpHereSecond`), così un filtro su «Solo a destra» non svuota la lista per qualche fotogramma.
+  - **Testo e gruppi.** Il testo passa se combacia il nome di uno dei due lati. Non c'è un gruppo
+    «manca»: un gruppo è uno per riga, con il titolo su tutti e due i lati.
+  - **`cmpRowsSort` e `cmpSidesBuild`** (pure, le chiama anche la prova). `cmpRowsSort` ordina le
+    righe unite, che sono già per nome con le cartelle prima: Nome è quell'ordine (o il suo rovescio
+    dentro cartelle e file); le altre colonne ordinano ognuna le sue due fasce con una chiave per
+    riga (numero: la data più recente, la dimensione più grande, il rango dell'insieme di attributi;
+    testo: l'estensione o la destinazione, con le righe senza destinazione in fondo) e a parità il
+    nome.
+  - **Che cosa non usa l'ordine.** `cmpRowsSort` non usa l'ordine delle voci dei riquadri
+    (`PaneState::order`), che non vale per l'altro lato. Per Stato l'ordine è un conteggio per
+    stato (cartelle prima, poi differenze, solo qui, uguali).
+  - **`cmpSidesBuild`.** Ordina, filtra, raggruppa e dà a ogni lato `view`, `slot` e i gruppi con
+    `slot0`/`slots`; un lato senza righe vuote non ha la mappa.
+  - **Dove sta lo stato della coppia.** Ordine, filtro per testo, filtri di colonna, gruppi e gruppi
+    chiusi stanno in tutti e due i `PaneState`, uguali: il riquadro dove si agisce (`applyFilter` →
+    `cmpViewBuild`) li dà all'altro con `cmpMirror`, che se cambia l'ordine rifà anche
+    `PaneState::order` dell'altra lista (un ordinamento di voci, senza vista: il thread del
+    confronto e chi esce dal confronto lo leggono).
+  - **Quando si rifà.** `cmpViewBuild` rifà le due viste, l'altro riquadro la riceve con
+    `cmpSideApply` dentro un `PaneOn`, tenendo cursore e selezione sulle stesse voci. Si rifà a
+    ogni esito, rilettura e cambio di ordine, filtro o gruppi.
+  - **Il riquadro che guida lo scorrimento.** Il cambio del riquadro attivo (`paneActivate` →
+    `cmpLeadChanged`) sposta solo lo scorrimento (`A.pair.lead`: il riquadro attivo se è uno dei
+    due, altrimenti l'ultimo dei due che lo era). Senza confronto, in Elenco/Icone o in un
+    `PaneScope` non cambia niente.
+  - **Vista fissa.** Le due liste stanno in Dettagli finché `cmpHere()` è vero; `viewZoom` dà solo
+    un avviso, `viewApply` e `onListing` usano Dettagli con `cmpHere()`, `viewRemember` salva la
+    vista vera (`viewZoomOf` del disco). `cmpOff` e `pairBreak` (`cmpFixAll`) la rimettono da
+    `viste.txt`: niente stato in più, niente scritture.
+- **Copia → e Copia ←** (`cmpCopyCommand`, `compare.cpp`; `syncCopyStart`, `runSync`,
+  `fileops.cpp`).
+  - *Il comando:* `M_CMP_TO_RIGHT`/`M_CMP_TO_LEFT` (Ctrl+Alt+→/←, la voce del menu della lista, che in
+    `menuOpen` sta in una sezione sua tra «Copia percorso» e «Rinomina», `menuSep` prima e dopo). Il
+    verso segue la posizione dei riquadri (`cmpFirstSide`, `cmpCopyRight`), non quale è attivo. Le
+    righe valgono solo con `cmpRowsValid` nell'ordine dei lati (`pane[0]`, `pane[1]`), mai in quello
+    da→a. Una copia per volta (`g_syncRunning`): il tasto tenuto premuto non ne avvia una seconda
+    sugli stessi file.
+  - *Cosa parte:* le voci selezionate del riquadro di partenza con il loro stato in `Listing::cmp`
+    (le «uguale» si contano e basta). Un lavoro `J_SYNC` su un thread, un solo `FileJob` e una sola
+    voce d'annullamento.
+  - *Sul thread* (`runSync`): per ogni voce rilegge il disco; manca il lato di arrivo → copia (la
+    cartella di arrivo, se non c'è, si crea con `dirsCreate`, e non si toglie con l'annullamento);
+    una diversa (`CMP_COPY_RECYCLES_OLD`, `app.h`) si copia accanto con un nome temporaneo
+    (`syncTempName`), nello stesso `foRun` di copia delle altre; solo per quelle riuscite la vecchia
+    va nel Cestino con `foRun(FK_RECYCLE, …)` e il nome temporaneo diventa quello vero
+    (`MoveFileExW` senza sostituire), con la coppia `IK_RECYCLED`/`IK_CREATED`.
+  - *Limite di `runSync`:* se [z]f finisce (crash, spegnimento) tra la copia accanto e il cambio di
+    nome, il temporaneo `nome.z-nuovo` resta nella cartella e nessuno lo ripulisce (nel confronto
+    compare «solo qui»; si toglie a mano). Non si toglie da sé all'apertura di una cartella:
+    cancellerebbe un file dal nome che potrebbe essere dell'utente, per un caso raro.
+  - *La conferma di `foRun` (FK_RECYCLE, per ogni Cestino: Canc, annulla di una copia,
+    sostituzione):* `recycleFlags` ha `FOF_WANTNUKEWARNING` e mai `FOF_NOCONFIRMATION`: dove il
+    Cestino non c'è (rete) o il file è troppo grande la shell chiede «eliminare definitivamente?»
+    prima di eliminare (con `FOF_NOCONFIRMATION` non avvisa, provato con `\\localhost\c$`), e solo
+    lì; la conferma «Sposta nel Cestino?» la decide da sé l'impostazione di Windows (spenta: nessuna
+    finestra). Nella sostituzione «No» lascia la vecchia (`abort2`, contata in `syncKept` e detta
+    dall'avviso: «N non sostituiti»), «Sì» dà `binless`.
+  - *Cosa non toglie e cosa salta:* una copia fallita o annullata (origine in uso, Annulla nella
+    shell) toglie il temporaneo e lascia la vecchia dov'è; se il Cestino non accetta la vecchia, lo
+    stesso. Cartella o file contro nome di altro tipo: saltato con un avviso; cartella da tutte e
+    due le parti: saltata (`CMP_COPY_MERGES_DIRS`), e se sono tutte così le conta `cmpCopyCommand`
+    senza un lavoro.
+  - *Annulla e ripeti:* `runInvert` lavora in due fasi (prima gli `IK_CREATED`/`IK_RESTORED`, poi
+    gli altri), così una coppia sullo stesso percorso si disfa e si rifà in ordine; se la nuova non
+    si riesce a togliere, resta da annullare con la vecchia (`keep`). Senza Cestino (`binless`) la
+    vecchia non si recupera e l'avviso lo dice.
+  - *Il tasto:* con Ctrl e Alt insieme Windows manda `WM_KEYDOWN`, non `WM_SYSKEYDOWN`: `WM_KEYDOWN`
+    dà a `onKey` `alt` se Ctrl e l'Alt sinistro sono premuti (l'Alt destro è AltGr, che nelle
+    tastiere italiane è Ctrl+Alt e non deve far partire la scorciatoia).
+  - *Misurato:* il thread UI fa solo calcoli in memoria (`cmpCopyCommand`); durante le prove del
+    19/12 (copia, annulla, ripeti, rete, riquadri sopra e sotto) il frame al 99% è stato 0,3–0,5 ms
+    e il registro non ha nessun «messaggio lento» oltre a quello d'avvio.
+  - *Le fasi di `runSync`:* in F12 («Copia → ←: le fasi», `FileJob::syncMs`): il ricontrollo del
+    disco, la copia accanto, il Cestino della vecchia, la rinomina. La sostituzione di un file
+    (21/12/2026, z-f-dev, disco locale, `dimensione.txt` da 250 B sopra una vecchia): disco 0,3 ms ·
+    copia 96,0 ms · Cestino 41,3 ms · rinomina 0,4 ms, in tutto 138,8 ms sul thread di lavoro: la
+    copia e il Cestino sono della shell (la sua finestra di avanzamento), il resto è nostro.
+  - *Se la finestra si chiude prima della copia:* `WinLive::gone` (messo da `closeDeferred`, appena l'utente chiude, e da `WM_DESTROY`) ferma la
+    rilettura del disco (`cmpFilesEqual` con `CMR_STOP`) e `runSync` non copia niente; dopo `foRun`
+    il lavoro è della shell.
+  - *Fine:* `onFileJob` dà `syncNotice` e, se l'arrivo non si aggiorna da sé (`missing`, niente
+    osservatore, percorso lento), `requestRefresh()` del riquadro di arrivo.
+  - **Le righe vuote.** I posti senza voce (`tableSlotItem` < 0) non hanno niente da disegnare:
+    niente scritta, niente tinta, niente hover. Lo stato della voce di fronte sta nella colonna di
+    mezzo.
+  - **I gesti.** `itemAt(x, y, &blank)` (`app.cpp`) dice se il punto cade su un posto vuoto (dentro
+    i posti, non sotto l'ultima riga): `mqPress` (`listmouse.cpp`) allora non deseleziona e il
+    rettangolo di selezione, il trascinamento e il menu partono come dallo spazio vuoto; `cellAt`
+    per il rettangolo usa `tableSlotLower` (la prima voce con posto ≥ a quello della riga). Invio,
+    Canc, Incolla, rinomina e ricerca scrivendo lavorano sulle voci vere (`A.sel`, `A.view`) e non
+    incontrano le righe vuote.
+  - **Scorrimento comune.** `scrollBy(d, jump)` (`app.cpp`) è l'unico modo di muovere lo scorrimento
+    da rotellina (`listWheel`) e da trascinamento al bordo (`dragTick`, `drag.cpp`): se questo
+    riquadro non comanda (`cmpScrollLead()`, `compare.cpp`: il `PaneState` di chi comanda, solo con
+    le righe valide) sposta lo scorrimento di chi comanda, altrimenti il suo. `appFrameBegin` fa
+    muovere chi comanda; il riquadro che segue copia `scrollY` e `scrollTarget` di chi comanda in
+    `panesDraw` (`cmpScrollFollow()`), senza un `approach` suo: i due stanno sempre alla stessa
+    altezza.
+  - **Altezze diverse.** I posti e `rowH` sono gli stessi, ma l'altezza della lista può differire
+    (uno sopra l'altro, anteprima in basso in uno solo): il massimo è quello di ognuno (chi comanda
+    con `clampScroll`, chi segue in `cmpScrollFollow`), quindi in fondo le righe possono non essere
+    di fronte. Se chi comanda non è il riquadro attivo (3 o più riquadri) `scrollBy` non lo anima.
+  - **Il cursore passando all'altro riquadro.** `cmpCursorFollow(from)`, chiamata da `paneActivate`
+    dopo `cmpLeadChanged`: dal posto del cursore del riquadro lasciato (`slot[sel]`) cerca nel nuovo
+    la voce con quel posto o, se manca, la più vicina (a parità la successiva, `tableSlotLower`,
+    tranne che solo la precedente stia nel gruppo del posto); cambia `A.sel` e lo porta in vista, la
+    selezione resta.
+  - **L'ancora.** `A.anchor` va con il cursore solo se l'attivazione non viene dal mouse
+    (`g_activateByMouse`, messo da `paneClickActivate`): il clic sinistro fa solo da attivazione e
+    non la sposta, col destro la fissa la selezione della voce, col centrale e i laterali non
+    cambia; Maiusc+clic estende dall'ultima voce.
+  - **Il doppio clic dopo un'attivazione.** `g_actClick` (`input.cpp`) tiene lista e voce che
+    c'erano sotto il mouse prima dell'attivazione: `WM_LBUTTONDBLCLK`, entro il tempo del doppio
+    clic, apre quella voce e non la riga che nel frattempo (una rilettura) sta sotto il mouse, e
+    la seleziona come un clic.
+  - **Segni e menu del filtro.** Lo stato della coppia sta uguale in tutti e due i riquadri
+    (`cmpMirror`), quindi l'intestazione (`tableHeadDraw`), il nome dei gruppi (`drawGroupHeads`) e
+    il tooltip leggono semplicemente lo stato di App. Il menu del filtro di ogni colonna è
+    `cmpMenuFilter`: conta le righe unite (`CmpRows` con un `TableState` che ha `order` = tutte le
+    righe), con il valore della riga.
+  - *Misurato* (menu del filtro, 21/12/2026, `prove\confronto-stato-prova.cpp`, due cartelle di
+    100.000 voci, 95.965 righe unite): 0,4 ms per Stato, 1,4 per Attributi, 1,6 per Dimensione, 2,2
+    per Data modifica, 2,8 per Tipo (senza i totali delle cartelle, che il menu legge da `dirsize.cpp`).
+  - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%,
+    rotellina in tutti e due i riquadri, Pag↓ e Fine con F12 aperto): «frame: preparazione» 0,25 ms
+    (peggiore 1,67), mediana del frame 0,28 ms e 99% 0,56 ms, «vista allineata» 1,81 ms; nessuna
+    riga lenta nel registro. Prova: `prove\confronto-prova.py vuote|gesti|gruppi|scorri` (le foto
+    sono da guardare).
+  - *Misurato* (21/12/2026, `prove\confronto-stato-prova.cpp`, MSVC, 100.000 voci per lato con un
+    quinto da un lato solo, 95.965 righe unite, il migliore di 3): `cmpSidesBuild` intero (ordine
+    delle righe, filtro, gruppi e le due viste) 1,3 ms per Nome, 9,7 per Data modifica, 12,5 per
+    Dimensione, 11,2 per Tipo, 5,2 per Attributi e 3,2 per Stato. Il cambio del riquadro attivo non
+    rifà la vista e non costa niente. Tutto sul thread UI e sotto `LOG_MSG` (`hitchLog` «vista
+    allineata lenta» se un giorno supera la soglia).
+  - *Riordino delle voci:* un cambio di ordine fa anche i due `sortListing` (uno per riquadro:
+    `cmpMirror` rifà quello dell'altro), 10–17 ms ognuno (`ordinamento`), non rimisurati nell'app.
+  - *Prove:* `prove\confronto-stato-prova.cpp` (righe, mappa e viste contro il calcolo diretto:
+    24 configurazioni, con Data, Dimensione e gruppi per fascia e per data sul valore unito) e
+    `prove\confronto-ordine-prova.py` (a messaggi: cambiare il riquadro attivo non sposta nessuna
+    riga, il filtro vale per la coppia).
+  - Le strade non prese (sentinella in `view`, righe finte in `Listing::e`, sorgente di righe unite
+    senza mappa) sono in `idee.md`.
+
+#### La finestra del confronto
+
+DESIGN §7, «Confrontare», e §10. Il confronto si apre in una finestra di [z]f sua; il
+calcolo, le righe allineate e Copia → e ← sono quelli sopra. Sta in `compare.cpp` (in fondo), `main.cpp` e
+nei punti che la finestra tiene fuori; niente in `core/`.
+
+- **Nascita.** `cmpWinOpen(left, right)` (`main.cpp`) avvia una `WinStart` con
+  `WinStartExtra::cmpRight` (`win-extra.h`). `winRun` mette `A.cmpWin` e, dopo il primo `gfxResize`
+  (serve il carattere per il layout), `cmpWinSetup(right)`: divide la finestra in due riquadri
+  (`paneTreeSplit`), mette la cartella di destra con `navigate`, `pairMake`, confronto acceso,
+  `cmpStart`. La vista è Dettagli perché `cmpHere()` è vero. Il riquadro di sinistra resta l'attivo.
+  `pairMake` non dà avvisi.
+- **Dove si entra.** `selectedTwoFolders` (`menu.cpp`: esattamente due cartelle in vista, escluse
+  unità e zip) mette «Confronta» (`M_CMP_NEW`, `cmpNewCommand`) in `menuOpen`, la prima in ordine di
+  lista a sinistra; con due cartelle «Apri in nuova scheda» non c'è comunque. Non c'è su zip né su
+  Questo PC.
+- **Barra laterale e anteprima** non ci sono, senza cambiare l'impostazione delle altre finestre (la
+  riga di `impostazioni.txt` la scrive l'ultima finestra che salva): `cmpWinQuiet()`, chiamata da
+  `layout()`, le tiene chiuse solo qui, e `appSettingsText` scrive i valori che c'erano alla lettura
+  (`cmpSideWas`, `cmpPrevWas`, presi in `onSideLoaded`, o nel ramo di `sideStartFast` che non parte)
+  e non quelli di questa finestra.
+- **Schede e pulsanti.** Niente ▯, profili, gruppi, ◨ (`chromeRect`, `drawChromeTitle`); la riga
+  delle schede resta, perché è la barra del titolo (si trascina, ha –□×), ma `tabHit` dà -1 e
+  `drawTabs` disegna solo il nome della cartella del riquadro, nella forma della scheda attiva.
+  `cmpWinRefuses` (`menu.cpp`) ferma con un avviso i comandi che aprirebbero schede, anteprima,
+  barra laterale, divisioni, «Confronta con…» e «Confronta»; Ctrl+W chiude la finestra. Una cartella
+  che arriva da fuori (`onCopyData`) apre una finestra nuova, perché qui `tabNew` rifiuta.
+- **Navigazione.** Doppio clic, Indietro e Avanti sono quelli del collegamento (`pairNavigated`);
+  `cmpWinStays` (`pair.cpp`) dice se un percorso sta dentro la cartella di partenza del lato,
+  `navigate` e `goUp` fuori da lì non fanno niente (`navigate` dà l'avviso «Il confronto resta nelle
+  due cartelle di partenza»; `goUp` e il tasto ↑, spento in `chromeEnabled`, nessuno) e
+  `pairNavigated` non scioglie mai il collegamento. Fa eccezione la cartella sparita (`folderGone`,
+  con `g_navFromDisk`): il lato risale anche oltre la cartella di partenza.
+- **Cosa non si salva.** `A.sessionOn = false` (fuori da `schede.txt`:
+  `sessionTouch`/`sessionLeave`/ `sessionEnd` non la contano, e `sessionReopenArm` non arma il
+  timer), `WinLive::starting = 1` per tutta la vita (`profOthers` la salta: fuori dai profili), e
+  `restartKeep()` non è chiamata alla chiusura (fuori da `riavvio-<pid>.txt`): se in un
+  aggiornamento resta aperta solo la finestra del confronto, il riavvio non riapre niente.
+- **«Per contenuto».** `drawBarCmpSwitch` (`compare.cpp`) disegna etichetta e `drawSwitch`
+  (`A.cmpSwAnim`) nella barra in fondo, accanto ai conteggi dell'ultimo riquadro, con le misure già
+  in `theme.h` (`GAP_*`, `SWITCH_*`); clic, hover e tooltip (`TIP_CMPSW`) sono della finestra
+  (`cmpSwitchAt`, prima di `chromeHit`), come ▯, quindi valgono anche col riquadro di destra non
+  attivo. Il clic esegue `cmpContentCommand` (`confronto_contenuto`). Nel riquadro stretto
+  l'etichetta va via e resta la pillola, e se non ci sta nemmeno quella non si disegna (`cmpSwW` a
+  0).
+- **La colonna di mezzo** (DESIGN §7, «Confrontare»). Lo stato di ogni voce si dice in una colonna
+  sola tra i due lati: i lati non hanno la colonna Stato (`colWanted` la nega a `COL_STATE` quando
+  `A.cmpWin`). `COL_STATE` è la colonna logica di ordine, filtro e gruppi (`cmpRank`, `cmpGroupOf`,
+  `colBucket`, `FileRows`); la colonna vera c'è solo nella finestra del confronto.
+  - *Geometria.* `paneGap(n)` (`panes.cpp`) è la larghezza del bordo: 1 px di sempre,
+    `px(ui::CMP_COL_W)` per la radice affiancata della finestra del confronto (`paneIsCmpCol`). Lo
+    usano `paneTreePlace`, `paneMinW`, `paneEdgeLine`, `paneDragMove`; `panesDrawEdges` non disegna
+    il bordo dove la colonna ha le sue linee. `paneEdgeAt` afferra la colonna da tutto il corpo
+    (dalla riga del percorso in giù, intestazione esclusa), così trascinamento e doppio clic (lati
+    uguali) sono quelli di ogni bordo.
+  - *Fasce e intestazione* (`cmpColDraw`, in fondo a `compare.cpp`, da `appDrawWindow` prima di
+    `panesDrawEdges`): le fasce come quelle dei lati (schede, percorso, intestazione, lista, barre
+    in fondo con `drawBarBand`) e l'intestazione con `tableHeadDraw` del motore su un layout locale
+    di una sola colonna (`cmpColCols`, `cmpColHead`: titoli vuoti, `COL_STATE` a destra, `nameEnd`
+    non oltre `nameX` perché il titolo di Nome non si disegni), con uno stato proprio, `A.cmpColWin`
+    (`TableWin`: imbuto, dissolvenza).
+  - *Righe.* `cmpColEachRow` ripete la scelta dei posti dei lati (`scrollOffset`,
+    `tableSlotsInSpan`, `tableSlotItem`, `tableSlotAlong`, con lo spostamento e la copertura
+    d'ingresso della lista) e il glifo è quello di `cmpColCellOf` (`cmpColGlyphDraw`: ≠ e ? col
+    testo, ◂ ▸ ⋯ con `drawUiIcon` e `IC_CARET_LEFT`, `IC_CARET_RIGHT`, `IC_MORE`, nei colori
+    `C_CMP_DIFF_G`, `C_CMP_ONLY_G`, `C_FAINT`). Il lato in cui sta la voce lo dà
+    `cmpCopyRight(nullptr)` (il riquadro attivo è quello di sinistra?). La colonna è «viva»
+    (intestazione e glifi) solo in Dettagli col confronto acceso (`cmpColLive`).
+  - *Mouse.* `cmpColAt`/`cmpColHover`/`cmpColDown`/`cmpColMenu` (`input.cpp`, `menu.cpp`): il clic
+    sull'intestazione ordina (`colSortClick`, la stessa dell'intestazione di una lista), quello
+    sull'imbuto apre `menuOpenFilter(COL_STATE)`, il destro `menuOpenGroup`; il doppio clic
+    sull'intestazione non fa altro, e l'hover non agisce durante un gesto né sotto F12.
+    `menuOpenHeader` passa a `tableMenuCols` la maschera delle colonne senza voce (Stato, nei lati).
+    Il tooltip è `TIP_CMPSTATE` (`cmpColTip`, `cmpColTipTitle`) per le righe e `TIP_TABLE_SORT` per
+    l'intestazione.
+  - *Nel motore* (ramo `dev-core`): `IC_CARET_LEFT`/`IC_CARET_RIGHT`/`IC_MORE` (`core/text.cpp`),
+    `C_CMP_DIFF_G`/`C_CMP_ONLY_G` (`core/theme.h`), in `tableHeadDraw` la freccia di Nome solo se si
+    ordina per Nome (senza, per una colonna ordinata ma larga 0 finiva sul titolo di Nome) e niente
+    titolo di Nome con `nameEnd` non oltre `nameX`, e in `tableMenuCols` il parametro `hidden`.
+- *Misurato* (21/12/2026, z-f-dev MSVC, 96 DPI): «finestra nuova: contenuto» 8,8 e 9,7 ms in due
+  aperture della finestra del confronto, nessuna riga lenta nel registro. Con la colonna di mezzo
+  (13 voci, 175%, F12) la preparazione del frame è 0,11 ms, peggiore 1,27 ms. Il disegno della
+  colonna ha ora la sua misura (`CmpColTime` in `cmpColDraw`, F12 «colonna di mezzo», nel
+  registro oltre `LOG_MSG`): 13 voci, 96 DPI, 0,00 ms (peggiore 0,00 ms).
 
 ## Icone
 
@@ -2027,7 +2842,7 @@ dove viene l'icona di una voce, `iconSource`, `iconFor`, `iconDrive`).
   layout).
 - **Copie in RAM:** fino a `kThRamMax` (96 MB); se ne vanno le meno usate di recente. Quando nessuna
   lista è più in griglia si liberano tutte; tornando in griglia le miniature arrivano dalla cache di
-  Windows. Al massimo `kThUploadMs` (0,25 ms) di caricamenti sulla GPU per frame.
+  Windows. Al massimo `ui::THUMB_UPLOAD_MS` (0,25 ms) di caricamenti sulla GPU per frame.
 - **Zoom per cartella** in `%APPDATA%\z-f\viste.txt`, le `kViewsMax` (500) più recenti: una riga
   "percorso<TAB>elenco" o "percorso<TAB>icone 40" per ogni cartella non in Dettagli. Le righe
   "griglia" delle versioni di prima valgono la misura che aveva la griglia: la vecchia
@@ -2520,6 +3335,12 @@ nessun file si scarica.
 
 - Un thread somma i file sotto una cartella senza seguire junction e collegamenti, come Explorer.
   Parte dopo il primo frame.
+- **La visita** (`dsWalk`) è iterativa e legge una cartella alla volta: ne legge tutto il contenuto
+  (`FIND_FIRST_EX_LARGE_FETCH`), chiude l'handle e solo dopo scende nelle sottocartelle. In pila
+  restano i nomi delle sottocartelle ancora da visitare e il percorso è uno solo, allungato e
+  accorciato. *Perché:* un handle aperto per livello, col suo buffer e un percorso intero, costa
+  circa 60 KB a livello (misurato sotto: +199 MB e +2.914 handle in un albero di 3000 livelli,
+  contro +0,3 MB e +1 handle).
 - Il tooltip lo chiede subito (`DS_TIP`): il totale si aggiorna ogni `DS_PROGRESS` (100 ms,
   `theme.h`) mentre cresce, e si ferma se il mouse va altrove.
 - La colonna Dimensione conta in background, con priorità di I/O bassa, le sottocartelle della
@@ -2531,6 +3352,16 @@ nessun file si scarica.
 - I risultati restano in memoria per `DS_FRESH` (un minuto), con le sottocartelle dirette, così
   entrando ci sono già; una copia, uno spostamento, un'eliminazione o una ricarica li dimenticano
   prima. Una ricarica dimentica la cartella aperta e quelle sopra (`dirSizeForget`).
+- **Si ricontano a richiesta.** La rilettura per una notifica dell'osservatore (un file che cambia
+  nella cartella aperta) conta solo le sottocartelle senza totale in cache, cioè nuove o
+  dimenticate da un'operazione (`dirSizeQueueCurrent(true)`, `DS.queueOnlyNew`): le altre tengono
+  il totale che hanno, anche oltre `DS_FRESH`. Una coda piena che non è ancora finita non si
+  sostituisce con una di sole nuove (`DS.fullPending`).
+- **Le richieste che rinnovano i totali:** F5 (`dirSizeExpireSubs`, vale in ogni caso), un nuovo
+  ingresso nella cartella (indietro, su), il ritorno su una scheda (`dirSizeWantFull`) e il
+  tooltip. *Perché a richiesta:* con un file che cambiava ogni pochi secondi, ogni sottocartella
+  si ricontava ogni minuto (F12: 5 cartelle contate diventavano 15 in 130 s), e con le cartelle di
+  un profilo utente un core al 100% a [z]f fermo: il 4% del Task Manager su 24 processori logici.
 - F5 fa anche scadere le sottocartelle dirette (`dirSizeExpireSubs`), perché l'osservatore non vede
   un file messo dentro di loro. Scadute e non tolte: colonna, ordine per Dimensione (`dirSizeFill`,
   alla rilettura) e gruppi tengono il vecchio totale finché la coda, o in rete e nell'anteprima il
@@ -2550,6 +3381,25 @@ nessun file si scarica.
 0,35). WinSxS (30.734 cartelle): contate in 6 s, 41.000 voci in cache, da 4 a 6 MB. La pulizia,
 con soglie più basse, toglie 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms
 per blocco.
+
+**Misurato** (17/12/2026, z-f-dev MSVC, `prove\dirsize-profondo.py`, `prove\dirsize-ricontare.py`,
+F12):
+
+- *Un albero di 3000 livelli*, F5: picco +0,3 MB e +1 handle con un handle alla volta (+1,4 MB nella
+  build finale); con un handle per livello, +199 MB e +2.914 handle.
+- *Stessi totali, stessa velocità:* una cartella con file di dimensioni note, una larga, una
+  catena di 700 livelli e una giunzione: la colonna è uguale al pixel nei due modi. `C:\Windows`
+  (WinSxS, cartelle illeggibili), 3 giri alternati: 3,6–3,7 s e 6,0–6,1 s di CPU in tutti e due; il
+  picco di privata è 105 contro 114 MB (i nomi delle sottocartelle di WinSxS in pila, solo mentre
+  conta).
+- *Un profilo utente* (`C:\Users\utente`, Dettagli, 272 s): working set privato 22–23,5 MB, privata
+  fino a 93 MB, handle 619–628; la CPU sale quando conta.
+- *Ricontare a richiesta* (5 sottocartelle, un file toccato ogni 5 s): dopo 130 s, 27 ricariche e 5
+  cartelle contate; un ingresso e il ritorno, 10; F5, 15. Una scheda nuova (10), 70 s di file che
+  cambiano e il ritorno sulla prima: 15.
+- *Non misurato:* la memoria con [z]f ridotto a icona e senza anteprima aperta.
+- *Non è stato misurato:* il [z]f di Zyruel (non era aperto), la memoria con [z]f ridotto a icona,
+  il processo senza anteprima aperta (la finestra di prova ha quella di z-f-dev).
 
 ## Barra laterale
 
@@ -2573,7 +3423,7 @@ per blocco.
     `Sidebar::listBottom` è il fondo delle voci, sopra la barra in fondo;
   - le opzioni, ⚙: `sidebarOptionsRect`, `sidebarOptionsAt` (il clic lo fa l'app, che apre le sue
     opzioni: nessun richiamo in `app-richiami.h`), `sidebarOptionsHover` (dissolvenza in
-    `Sidebar::optsFade`); il disegno, dopo le voci, `sidebarFootDraw(dt, badge)` (la barra in fondo
+    `Sidebar::optsFade`; `sidebarLayout` la rifà dall'ultimo punto, `Sidebar::optsX`/`optsY`); il disegno, dopo le voci, `sidebarFootDraw(dt, badge)` (la barra in fondo
     copre le voci che scorrono, a barra nascosta la banda intera; il pallino se `badge`, che l'app
     prende da `updBadge`); il tooltip `TIP_SIDE_OPTIONS` con `sidebarTipOptions`;
   - il bordo: `sidebarEdgeAt`; per il gesto dei bordi (`tableDragStart/Move/End`) l'E dell'app chiama
@@ -2592,6 +3442,18 @@ per blocco.
   libero e barra d'uso, " (C:)" che resta) con il lambda per cestino, "Togli?", glifo e anello.
   - La larghezza massima lascia i minimi dei riquadri (`sideKeep`, `app.cpp`); il bordo è
     `EDGE_SIDE` dei bordi di [z]f (`FileEdges`), che passa alle funzioni `sidebar*`.
+  - **⚙ e la banda:** `layout()` chiama `sidebarLayout(…, true)`, dopo `A.statusH`. `Sidebar::w` a
+    barra chiusa è la larghezza della banda, non 0: i controlli di [z]f sulla larghezza
+    (`titleLayout`, `drawSidebar`, `sideNetResult`) chiedono `visible`; `sideHit`, `sideOffAt`,
+    `favTrashAt` passano da `sidebarIn` (già `visible`). Il ramo `x < A.sidebar.w` di
+    `WM_LBUTTONDOWN` inghiotte i clic della banda e della barra in fondo, e quello della rotellina
+    non lascia scorrere la lista sotto di loro. `sideRowShown` conta fino a `listBottom`.
+  - **Il disegno e i gesti di ⚙:** `appDrawWindow` chiama `sidebarFootDraw(dt, updBadge())` dopo
+    `drawSidebar`. Il clic (`sidebarOptionsAt`, non il doppio) apre `optionsOpen` subito dopo
+    `chromeHit`; l'hover è `sidebarOptionsHover` (movimento, `hoverFollowList` a mouse fermo,
+    `hoverClear`); il tooltip `TIP_SIDE_OPTIONS` esce da `tipTarget` con
+    `sidebarTipOptions(shortcutsOf(M_OPTIONS), …)`. Con la barra dei tempi accesa la barra in fondo
+    resta alta `statusH` e sta allineata a quella di stato.
   - Misurato (12/12/2026, 100%, `build\z-f-dev.exe` contro la build senza il componente, stessi
     dati, `prove\finestra-prova.py`): nella barra 0 pixel diversi su 17 foto (scorsa, sezioni
     chiuse, bordo trascinato e rimesso, voce corrente, riordino, nascosta e riaperta, nascosta da
@@ -2866,7 +3728,9 @@ per blocco.
 - **Thread:** il thread dell'interfaccia cerca solo in memoria; le sottocartelle le legge un thread
   all'apertura del pannello (prima le unità locali, poi la rete) e restano in memoria. Una ricerca
   oltre `LOG_GOTO` (8 ms) va nel registro.
-- **Recenti** in `%APPDATA%\z-f\recenti.txt` (percorso, visite, ultima visita).
+- **Recenti** in `%APPDATA%\z-f\recenti.txt` (percorso, visite, ultima visita). L'elenco è del processo
+  e si tocca con il suo lock (`RcLock`); il pannello ne prende una copia (`recentSnapshot`) e la unisce
+  al file una volta sola (`recentLoaded`).
 - **Eseguire un file o un comando** (`runcmd.cpp`, `goto.cpp`; la riga è in `DESIGN.md`, "Vai a"):
   - a ogni cambio del testo `gotoSearch` chiama `gotoRunAsk`, che fa partire `goRunJob`
     (`WM_APP_GORUN`, `GoRun`) sul testo; una verifica alla volta (`GoExec::busy`: una rete lenta può
@@ -2893,6 +3757,25 @@ per blocco.
     Invio, Ctrl+Invio e clic (anche centrale) la lanciano: `gotoRunLaunch` → `ShellExecuteExW` su un thread
     (`SEE_MASK_FLAG_NO_UI`; non `shellOpenNow`, che lascia alla shell la sua finestra d'errore), e un
     errore è un `notice` nostro con il perché (`errWhy`); annullato (UAC rifiutato) no;
+  - **Invio aspetta l'esito:** `GoExec::settled` dice se l'esito per `asked` è arrivato (`onGotoRun`;
+    falso a ogni testo nuovo, `gotoRunAsk`). Se no (`gotoRunPending`) `gotoExec` non agisce ma ricorda la
+    scelta (`gotoWaitStart`: nuova scheda sì/no, se era la prima voce, il percorso della voce, perché
+    l'elenco cambia quando l'esito arriva) e all'arrivo `gotoWaitDone` fa quello che Invio avrebbe fatto:
+    "Esegui" se c'è e la scelta era la prima voce, altrimenti la voce scelta (o la prima dell'elenco, se
+    la scelta era la riga rimasta di prima);
+  - il tetto dell'attesa è `ui::GOTO_RUN_WAIT_MAX` (1500 ms, timer 25, `gotoWaitTimer`): scaduto, si apre
+    la voce senza "Esegui" e il registro scrive "vai a: Invio senza esito della verifica"; un'attesa
+    finita oltre `LOG_RUN_WAIT` (50 ms) si scrive pure. L'anello (`drawSpinner`) compare sulla voce
+    attiva dopo `LOADING_AFTER`. Una verifica alla volta resta: una bloccata su un server spento (21 s
+    nella prova) fa aspettare le seguenti, e il tetto è ciò che libera Invio;
+  - annullano l'attesa (`gotoWaitCancel`) Esc, che non fa altro, un altro tasto che non sia un
+    modificatore (`keyIsModifier`, anche il tasto Windows) o F12 (`gotoWaitKey`, anche con Alt: lo
+    chiama `WM_SYSKEYDOWN` per primo), un
+    carattere, un testo che cambia o il pannello che si chiude;
+  - la riga di prima resta mentre si scrivono i parametri (`gotoExecKeeps`): finché l'esito del testo di
+    adesso non arriva, se il testo comincia con il programma di prima (confine: spazio, o virgolette;
+    "notepad" non tiene "notepad2") la riga resta in cima, coi parametri scritti ora (`shownParams`);
+    all'esito `onGotoRun` rifà la ricerca solo se la riga compare o sparisce (`GT.execRow != X.have`);
   - con la riga `gotoSearch` toglie la voce "percorso scritto" (`dir == -2`), che ripeterebbe il comando
     con l'icona di una cartella, e `gotoNote` non dà nessuna nota ("Impossibile leggere la cartella"
     verrebbe dalla cartella dei parametri): la lista ha una voce.
@@ -2903,6 +3786,10 @@ per blocco.
   PATH con 50 voci): 12 ms per una parola, 12 ms nel caso peggiore (20 parole e nessun comando,
   16 prove: solo la prima ha il PATH da cercare); il registro segna "vai a: verifica del comando lenta"
   oltre `LOG_RUN` (150 ms);
+- Invio che aspetta l'esito della verifica (`gotoWaitDone`, prova a messaggi del 18/12 con
+  `cmd /c mkdir`, Invio 0,2 ms dopo l'ultimo carattere): meno di `LOG_RUN_WAIT` (50 ms), nessuna voce nel
+  registro; con un server spento (`\\192.0.2.1\…`, nessuna risposta) scade `GOTO_RUN_WAIT_MAX` e il
+  registro scrive 1513 ms; la stessa verifica, lasciata finire sul suo thread, 21 s;
 - 0,3 ms a tasto su 20.000 nomi; dal percorso (F4 in System32, 1/12, z-f-dev, 100%): apertura
   0,28 ms con 3.403 candidati, ricerca 0,36 ms a tasto (peggiore 0,37), sottocartelle lette sul
   thread in 45,1 ms (25 cartelle);
@@ -2922,8 +3809,10 @@ per blocco.
 `DESIGN.md`, "Menu contestuale").
 
 - **Menu nostro** (`menu.cpp`), disegnato come il resto dell'interfaccia, con le voci essenziali:
-  - sui file: Apri, Apri con, Taglia, Copia, Copia percorso, Nuova cartella, Nuovo file, Rinomina,
-    Sposta nel Cestino, Proprietà;
+  - sui file: Apri, Apri con, Taglia, Copia, Copia percorso, Rinomina, Sposta nel Cestino,
+    Proprietà, poi Nuova cartella e Nuovo file in un gruppo loro e per ultima Altre opzioni… (le
+    ragioni in DESIGN, "Menu contestuale"; il gruppo lo mette `menuOpen` dopo Proprietà, in uno zip
+    disattivato e in fondo, in "Questo PC" assente);
   - sullo sfondo: Incolla, Annulla (e Ripeti, quando c'è), Nuova cartella e Nuovo file (che partono
     già in rinomina: `newItem` in `shell.cpp`, `fsStart` con `FS_MKDIR`/`FS_MKFILE`; il file si crea
     con `CREATE_NEW` e la sua dimensione e data vanno nella cronologia, così l'annullamento non
@@ -2931,14 +3820,15 @@ per blocco.
     PC" le voci di rete di DESIGN;
   - sulle schede: Nuova scheda, Nuova finestra, Chiudi scheda, Chiudi le altre schede.
 
-  Non c'è un menu dell'applicazione: ⚙ apre direttamente le opzioni (`chromeExec`), dove stanno
+  Non c'è un menu dell'applicazione: ⚙ (in fondo alla barra laterale, `input.cpp`) apre direttamente le opzioni, dove stanno
   anche l'integrazione con Windows e la versione con l'aggiornamento. Le scorciatoie delle voci
   vengono da `kShortcuts` (`options.cpp`, data al motore con `appShortcuts`; `shortcutFor` in
   `core/shortcuts.cpp`).
 - **Tasti dalla tabella** (la regola è in `CLAUDE.md`, "le scorciatoie"): `onKey` cerca il tasto in
   `kShortcuts` (`shortcutCmd`, righe `K(comando, modificatori, tasto)`) e lo esegue con lo stesso
   codice del menu (`menuRun(id, CmdCtx)`, con i `case` dei comandi senza voce: `M_BACK`, `M_FWD`,
-  `M_UP`, `M_EDIT_PATH`, `M_SIDEBAR`); `WM_SYSKEYDOWN` e `WM_SYSCHAR` passano a `onKey` i tasti Alt
+  `M_UP`, `M_EDIT_PATH`, `M_SIDEBAR`, `M_STATS`, `M_TAB_NEXT`/`M_TAB_PREV`, `M_FONT_STEP` con
+  `CmdCtx::dir`, `M_FONT_RESET`; il tastierino numerico vale come la riga dei numeri); `WM_SYSKEYDOWN` e `WM_SYSCHAR` passano a `onKey` i tasti Alt
   della tabella, gli altri (Alt+F4) restano a Windows; il nome mostrato si ricava dal tasto
   (`keyName`).
   - i modificatori devono essere esattamente quelli della tabella: Ctrl+Shift+W, Ctrl+Shift+T,
@@ -3031,36 +3921,46 @@ di comando.
   - **Il thread**, come `toggleDefault`: `toggleIconAuto` prende `g_iconAutoBusy`, `iconAutoRun`
     scrive o toglie la voce (`iconAutoSet`), poi `iconStart` o `iconStop`, e manda `WM_APP_ICONAUTO` a
     tutte le finestre (l'avviso solo a quella che l'ha chiesto, bit 1 di `lParam`; bit 2: l'icona non è
-    partita, la voce c'è). Il flag si libera solo dopo l'attesa: `iconStart` aspetta la finestra
-    dell'icona (al massimo `ICON_WAIT_MS`; con l'icona già accesa non fa niente, il secondo avvio
-    uscirebbe dal mutex), `iconStop` manda `.icona-chiudi` e aspetta l'uscita del processo, che tiene
-    il mutex. Così due clic di fila non lasciano un'icona orfana.
+    partita, la voce c'è; bit 3: la voce è tolta ma la finestra dell'icona c'è ancora
+    (`onIconAutoDone`); dal bit 8 il codice dell'errore, come per `WM_APP_DEFAULT`).
+  - **Il flag si libera solo dopo l'attesa:** `iconStart` aspetta la finestra dell'icona (`trayFind`,
+    al massimo `ui::TRAY_WAIT_MS`; con l'icona già accesa non fa niente, il secondo avvio uscirebbe dal
+    mutex), `iconStop` è `trayQuit` del motore più un controllo con `trayFind` (torna `false` se
+    la finestra c'è ancora: `trayQuit` manda `.icona-chiudi` e aspetta che sparisca e il mutex si liberi). Così due clic di fila non lasciano un'icona orfana.
   - **La build di prova** scrive in `HKCU\Software\z-f-dev\ProvaRun`, che Windows non legge:
     `z-f-dev.exe` si prova davvero senza toccare l'avvio di Windows (`kIconAutoTest`).
-  - **Misurato** (9/12/2026, `z-f-dev.exe`, voce del registro "icona all'avvio di Windows", scrive
-    sempre): accendere 23–25 ms (scrittura 6 ms più il processo che compare), spegnere 4 ms.
-- **Il nuovo tentativo dell'icona** (`iconAddRetry`): se `Shell_NotifyIcon(NIM_ADD)` non riesce (partita
-  dalla voce `Run`, l'area di notifica può non essere pronta; un `NIM_ADD` in timeout può aver
-  aggiunto l'icona lo stesso, e `NIM_MODIFY` lo dice) un timer riprova ogni `ICON_RETRY_MS` (3 s), al
-  massimo `ICON_RETRY_MAX` (20) volte, poi il processo esce; `TaskbarCreated` ricomincia da zero.
+  - **Misurato** (18/12/2026, `z-f-dev.exe`, voce del registro "icona all'avvio di Windows", scrive
+    sempre): accendere 16 ms (la scrittura e il processo che compare), spegnere 3,9 ms.
+- **Il nuovo tentativo dell'icona** (`trayAddRetry`, `core/tray.cpp`): se `Shell_NotifyIcon(NIM_ADD)` non
+  riesce (partita dalla voce `Run`, l'area di notifica può non essere pronta; un `NIM_ADD` in timeout può
+  aver aggiunto l'icona lo stesso, e `NIM_MODIFY` lo dice) un timer riprova ogni `ui::TRAY_RETRY_MS`
+  (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi il processo resta acceso (senza timer, 0 s di
+  CPU, 8–9,5 MB di working set) e aspetta `TaskbarCreated`, che ricomincia da zero.
 
-- **Il processo dell'icona** (`launcher.cpp`, `iconRun`, chiamato da `wWinMain` subito dopo la
+- **Il processo dell'icona** (`trayRun`, `core/tray.cpp`, chiamato da `wWinMain` subito dopo la
   registrazione dei messaggi, prima di tema, Direct3D, thread di lavoro e cache): il mutex
-  `Local\z-f-icona` (un secondo avvio esce subito), una finestra nascosta di classe `kIconClass`
-  (`WS_POPUP` di primo livello e mai mostrata: una finestra solo messaggi non la trova `FindWindow`
-  di "Chiudi" e non riceve `TaskbarCreated`), `Shell_NotifyIcon` con l'icona piccola dell'exe
-  (`LoadImageW(ZF_ICON)` alla misura di `SM_CXSMICON`, dopo `enableDpiAwareness`), tooltip "[z]f"
-  (`NIF_SHOWTIP`) e `NOTIFYICON_VERSION_4`. Non usa lo stato di una finestra (`A`, `G`): il menu è
-  in un altro processo.
-  - **Il clic** (`iconWinProc`): `NIN_SELECT` (sinistro), `WM_CONTEXTMENU` (destro) e `NIN_KEYSELECT`
-    (tastiera) portano la posizione dello schermo in `wParam`; gli altri messaggi del mouse non
-    contano. `iconMenu`: con un [z]f acceso `launcherPostMsg` (`AllowSetForegroundWindow` e `.menu`
-    alla sua finestra, come `--menu=` che spedisce); se non c'è o non risponde,
-    `launcherSpawn("--menu=x,y", &h)`, che dà il primo piano al nuovo processo e ne tiene l'handle:
-    finché è vivo un altro clic (doppio clic, Invio che manda `NIN_SELECT` e `NIN_KEYSELECT`) non ne
+  `Local\z-f-icona` (un secondo avvio esce subito), una finestra nascosta di classe `z-f-icona`
+  (`WS_POPUP` di primo livello e mai mostrata: una finestra solo messaggi non la trova `FindWindow` di
+  "Chiudi" e non riceve `TaskbarCreated`), `Shell_NotifyIcon` con `NOTIFYICON_VERSION_4`.
+  - **I richiami** (`launcher.cpp`): `appTrayIcon` (`LoadImageW(ZF_ICON)` alla misura di `SM_CXSMICON`,
+    dopo `enableDpiAwareness`), `appTrayTip` ("[z]f", `NIF_SHOWTIP`) e `appTrayClick`. Non usano lo stato
+    di una finestra (`A`, `G`): il menu è in un altro processo. Restano qui anche `iconStart` e
+    `iconStop` dell'opzione; [z]f non usa `trayStart`/`trayStop` (le sue finestre non hanno un'icona).
+  - **Il clic** (`appTrayClick`, che il motore chiama per `NIN_SELECT`, anche per Invio e Spazio
+    sull'icona, che su Windows 11 non mandano mai `NIN_KEYSELECT`, e per `WM_CONTEXTMENU`, con la
+    posizione dello schermo; sinistro e destro fanno lo stesso): `iconMenu`, con un [z]f acceso
+    `launcherPostMsg` (`AllowSetForegroundWindow` e `.menu` alla sua finestra, come `--menu=` che
+    spedisce); se non c'è o non risponde, `launcherSpawn("--menu=x,y[,1]", &h)`, che dà il primo piano al
+    nuovo processo e ne tiene l'handle: finché è vivo un altro clic (doppio clic, Invio ripetuto) non ne
     avvia un secondo.
-  - **"Chiudi"** (`.icona-chiudi`, `g_msgIconQuit`) distrugge la finestra; `WM_DESTROY` toglie l'icona
-    (`NIM_DELETE`) e il processo esce. `TaskbarCreated` (Explorer riavviato) rimette l'icona.
+  - **Dalla tastiera** (Invio, Spazio o il tasto Menu sull'icona: `g_trayByKey` del motore, che la
+    riconosce dal cursore lontano dall'icona, letto durante `appTrayClick`; `right` è solo il destro
+    del mouse): il segno arriva al menu come `wParam` 1 di `.menu` o come `,1` in fondo a
+    `--menu=x,y`, la via più semplice per i due passaggi (lo stesso terzo campo di
+    `--solo-popup=x,y,k` di `motore-minimo`); `launcherMenuRun` lo mette in `PopupMenuReq::byKey` e
+    il menu si apre con la prima voce evidenziata.
+  - **"Chiudi"** (`.icona-chiudi`, registrato dal motore) distrugge la finestra; `WM_DESTROY` toglie
+    l'icona (`NIM_DELETE`) e il processo esce. `TaskbarCreated` (Explorer riavviato) rimette l'icona.
   - **`d3d11.dll` a caricamento ritardato:** con l'importazione normale il processo dell'icona
     caricava `d3d11.dll` e `dxgi.dll` (non il driver) senza usarle. `build.bat` ha `/DELAYLOAD:d3d11.dll`
     e `wWinMain` la carica su un thread (`d3dPreloadStart`, `core/avvio.cpp`) in ogni avvio che apre
@@ -3070,46 +3970,50 @@ di comando.
     - *Misurato:* senza quel thread l'avvio normale peggiora (`prove\avvio-confronto.sh`, mediane
       del contenuto: +6 ms con il solo caricamento ritardato, perché Windows carica le importazioni
       normali in parallelo); con il thread la differenza sta nel rumore, −0,3 ms su 30 avvii.
-  - **Misurato** (9/12/2026, `z-f-dev.exe --icona`, PC fermo, `prove\memoria.ps1` e l'elenco dei
-    moduli): memoria privata 1,7 MB (1,8 con `d3d11.dll`), working set 11,4 MB (quasi tutto immagini
-    di sistema condivise), 4 thread, 148 handle, 25 moduli, nessuna DLL di Direct3D né del driver
-    (`shell32` e `windows.storage` arrivano con `Shell_NotifyIcon`); icona nell'area di notifica
-    21–26 ms dopo la creazione del processo (6 avvii).
+  - **Misurato** (18/12/2026, `z-f-dev.exe --icona` MSVC, PC fermo, 8 avvii, `prove\memoria.ps1` e
+    l'elenco dei moduli): icona nell'area di notifica 14,5–16 ms dopo la creazione del processo (25 ms il
+    primo, a freddo), memoria privata 1,6 MB, working set 10,3 MB, 4 thread, 133 handle, 24 moduli.
+    `d3d11.dll` e `dxgi.dll` non si caricano (`/DELAYLOAD` di `build.bat`, e `tray.cpp` non le chiama);
+    con zig sì. Gli stessi numeri del codice proprio del launcher (14,5–15,9 ms, 1,61 MB).
   - **L'aggiornamento non sa dell'icona:** il processo resta sull'exe di prima (`z-f.old.exe`, che
     `updCleanRun` non cancella finché l'icona vive) e `exePath()` dà il nome dell'exe all'avvio,
     cioè il nuovo exe: un clic lancia il [z]f nuovo con l'icona di prima.
 
-- **Una finestra popup sul suo thread** (`launcher.cpp`, `menuWinRun`): `WS_POPUP`,
-  `WS_EX_TOOLWINDOW | WS_EX_TOPMOST` (niente pulsante nella barra delle applicazioni), classe
-  `z-f-menu` con `CS_DROPSHADOW`, angoli e bordo di Windows 11 via DWM (`menuWinFrame`). Come le altre
-  finestre ha il suo stato (`winStateNew`), la sua swapchain su una finestra figlia e `A.menuWin`; il
-  suo ciclo è `loopStep` (lo stesso di `winRun`, in `core/loop.cpp`).
-- **Si disegna con il menu che c'è:** `launcherBuild` riempie `A.menu` (`menuAdd`, `menuSep`,
-  `MENU_LAUNCHER`, un preferito è `M_LAUNCH_FAV` e il percorso sta in `PopupMenu::paths`);
-  `menuPlace` misura con `G.w`/`G.h` portati un momento all'area di lavoro dello schermo del clic, poi
-  la finestra prende la misura del pannello e `m.x = m.y = 0`. `render()` con `A.menuWin` salta
-  layout e anteprime e disegna solo `drawMenu` (il resto di un frame di una finestra normale è in
-  `appDrawWindow`).
-  - `A.rowH` si calcola con `rowHeightNow` (`core/ui.h`, la formula di `layout()`), dopo i
-    preferiti, perché il corpo del testo arriva con le impostazioni; `layout()` qui non gira e senza
-    `menuPlace` farebbe le voci alte zero.
-- **Chiusura:** `menuClose` posta `WM_CLOSE`; Esc, il clic fuori (il mouse è catturato),
-  `WM_ACTIVATE` inattivo e `WM_KILLFOCUS` la chiedono. Gli altri tasti del mouse e `WM_CONTEXTMENU`
-  non passano a `DefWindowProc`, che libererebbe la cattura.
-- **La scelta:** `appMenuExec` passa a `launcherExec`, che la ricorda in un `thread_local`
-  (`LaunchChoice`) e chiude. Si esegue **dopo la chiusura**, sullo stesso thread (`launcherAct`), che non
-  ha più niente da disegnare e può aspettare la shell o la finestra che risponde. Il processo non finisce
-  prima (`g_winCount`).
-- **I preferiti:** il menu non tocca il disco sul thread dell'interfaccia: li legge il thread veloce
-  della barra laterale (`sideStartFast`) e la finestra li aspetta al massimo `MENU_FAV_WAIT` (100 ms, come
-  la prima finestra), poi si apre con quelli che ci sono.
+- **La finestra è del motore:** il menu a comparsa di `core/popup.cpp` (`popupMenuRun`, «Il menu a
+  comparsa» più su: `WS_POPUP`, classe `z-f-popup` con `CS_DROPSHADOW`, angoli e bordo di Windows 11,
+  il posto dentro l'area di lavoro dello schermo del clic, Esc, clic fuori e perdita del fuoco). Gira
+  su un thread **senza lo stato di una finestra di [z]f** (`A` non c'è, `UI.popupWin`): le icone
+  (`popupItemIcon`) e la scelta (`popupChosen`) sono del motore.
+- **Le voci** (`launcherMenuRun`): carattere e animazioni vengono da `launcherLook`, mette le voci fisse
+  (`launcherFixed`) e costruisce una `PopupMenuReq`. Un solo thread di menu per volta (`g_menuBusy`).
+  - In un [z]f acceso sono quelli della finestra che riceve `g_msgMenu` (`F`, `UI`, presi in
+    `winOpenMenu` sul suo thread e passati in `LauncherAt`): niente disco prima del menu.
+  - Nel processo di solo menu il thread legge `impostazioni.txt` (`dimensione`, `carattere`,
+    `animazioni` e `tema`: `settingsLookRead` del motore, le stesse regole di `settingsApply`) e mette
+    il tema (`themeColors`); in un [z]f acceso i colori sono già quelli delle sue finestre.
+- **I preferiti si leggono mentre la finestra si prepara:** un altro thread (`launcherFavsRead`) legge
+  `preferiti.txt` e i tipi delle unità e riempie `PopupMenuReq::late` (`PopupLate`, un evento e le voci);
+  il motore le aspetta dopo la finestra e la grafica, al massimo `ui::POPUP_LATE_WAIT` (100 ms), e le
+  mette prima delle fisse. Scaduto il tempo il menu si apre con le sole fisse e scrive «menu a comparsa:
+  voci in ritardo» nel registro.
+- **Un preferito** è un `PopupItem` con id `LID_FAV` più il suo posto nei preferiti letti
+  (`launcherChoice` lo ritrova dall'id scelto) e icona `LICON_FILE` o `LICON_FOLDER`. Le icone sono le
+  semplici del motore: un file con l'icona sua la prende dal file, gli altri dal tipo. Un preferito-file
+  su un'unità di rete o ottica ha `slow` (`slowDriveType(pathDriveType(…, drivesList))`: solo i tipi
+  delle unità, niente volumi), che manda la sua icona sulla coda lenta.
+- **La scelta:** `popupMenuRun` torna a finestra chiusa e `req.chosen` è l'id; si esegue **sullo stesso
+  thread** (`launcherAct`), che non ha niente da disegnare e può aspettare la shell o la finestra che
+  risponde. Il processo non finisce prima (`g_winCount`, nel caso del thread nuovo).
 - **Messaggi registrati** (`RegisterWindowMessageW(ZF_ID ...)`, in `wWinMain`):
-  - `.menu` (lParam: x, y dello schermo, con segno) a una finestra del processo principale apre il
-    menu lì (`winOpenMenu`: un thread nuovo, che conta in `g_winCount` ma non tra le finestre di
-    `schede.txt`); un menu solo per volta nel processo (`g_menuLive`);
+  - `.menu` (lParam: x, y dello schermo, con segno; wParam 1: aperto dalla tastiera,
+    `PopupMenuReq::byKey`) a una finestra del processo principale apre il
+    menu lì (`winOpenMenu`: un thread nuovo con `workStart`, che conta in `g_winCount` ma non tra le
+    finestre di `schede.txt`); un menu solo per volta: `g_menuBusy` ferma una seconda richiesta prima
+    del thread (vale fino alla fine della scelta), e `popupMenuRun` torna 1 se un altro menu del
+    processo è già aperto;
   - `.launcher` (wParam `LA_NEW` o `LA_OPTIONS`) apre una finestra nuova, anche con le opzioni
     (`winOpenNew(..., options)`);
-  - `.icona-chiudi` va alla finestra della classe dell'icona (`kIconClass`).
+  - `.icona-chiudi` va alla finestra dell'icona (`trayFind`, la classe `z-f-icona`), che è del motore (`trayQuit`).
 - **Le azioni** (`launcherAct`):
   - una cartella si consegna alla finestra più in alto (`copyDataSend`, la stessa `WM_COPYDATA` degli
     avvii da fuori); un file si apre con la sua app, come `favOpenRun` (`GetFileAttributes`, poi
@@ -3118,23 +4022,28 @@ di comando.
     davanti da sé (`openFromOutside` senza percorso, mai la finestra nuova di `finestre_separate`) e
     ridisegna; senza un [z]f acceso, nella finestra che parte per questo (`--avviso=<testo>`);
   - **Chiudi** (`iconStop`) posta `.icona-chiudi` all'icona, se c'è; senza icona non fa niente. Toglie
-    l'icona fino al prossimo accesso: la voce `Run` resta.
+    l'icona fino al prossimo accesso: la voce `Run` resta. `iconStop` dice se la finestra è sparita
+    (`trayFind`): se c'è ancora (un'icona di un processo con più diritti che rifiuta il messaggio, UIPI) la
+    scelta del menu dà l'avviso «Icona non tolta: c'è ancora…» (`launcherAct`, `launcherNotice`) e
+    l'opzione lo dà con il bit 3 di `WM_APP_ICONAUTO`. Nella build di prova `ZF_PROVA_ICONA_RESTA` lo simula (`prove\icona-prova.py`).
 - **[z]f spento:** le azioni che aprono una finestra avviano un `z-f.exe` normale (`launcherSpawn`:
   cartella, `--opzioni`, `--avviso=`, nessun argomento per Nuova finestra) e il processo del menu
   finisce. Parte con WARP e senza il thread dell'avvio ibrido; il principale deve avere l'avvio di
   sempre.
-- **Solo menu** (`--menu=x,y`, `wWinMain`): se un [z]f è acceso gli spedisce `.menu` e finisce
+- **Solo menu** (`--menu=x,y[,1]`, `wWinMain`): se un [z]f è acceso gli spedisce `.menu` e finisce
   (circa 48 ms il processo che spedisce); se no, `g_gpuPref = GPU_WARP`, nessuna finestra normale,
-  un solo thread. Il processo finisce con la finestra del menu (`g_winCount`).
-- **Misurato** (9/12/2026, `z-f-dev.exe`, WARP, PC fermo, voce del registro "menu del launcher:
-  primo frame", 15 preferiti):
-  - processo spento, dall'avvio del processo al primo frame: 40–50 ms (mediana 41,8 su 5; con la cache
-    fredda, 58 e 77 ms); con [z]f acceso 14–17 ms dall'arrivo del messaggio, più i circa 48 ms del
-    processo che lo spedisce;
-  - memoria del processo solo menu (`prove\memoria.ps1`): working set 34,5 MB, privata 20,3 MB, GPU 0,
-    29 thread (quelli di WARP), 437 handle; una finestra normale sulla GPU, per confronto: 88 MB,
-    141,5 MB, 86 MB sulla GPU, 77 thread;
-  - il frame di una finestra normale: 0,09 ms, contenuto a 46 ms (`prove\avvio.bat`).
+  e il menu gira sul thread principale (`launcherMenuOnly`, al posto di `winRun`; il device è un WARP
+  creato dal motore, `popupGfx`). Il processo finisce con il menu.
+- **Misurato** (18/12/2026, `z-f-dev.exe`, 175%, PC fermo, 20 preferiti, voce del registro «menu a
+  comparsa: primo frame»):
+  - processo spento (`--menu=300,300`): mediana 41,8 · 40,0 · 42,3 ms in tre giri di 8 (35–82); quasi
+    tutto è il WARP. Leggere `impostazioni.txt`, `preferiti.txt` e i tipi delle unità costa 0,35 ms, ora
+    in parallelo alla finestra. Con la lettura rallentata di 400 ms (prova) il menu si apre dopo 150 ms
+    con le sole voci fisse;
+  - [z]f acceso (`--principale`, il menu chiesto a lui con `.menu`): 13,8 ms su 10 (13,4–15,1), più i
+    circa 48 ms del processo che spedisce il messaggio;
+  - la finestra a 100% misura 150 × 548 px.
+- **Non misurata:** la memoria del processo solo menu (`prove\memoria.ps1`), in `prove\da-verificare.md`.
 - **Da guardare con Zyruel a schermo:** `prove\solo-zyruel.md`, "Il menu del launcher".
 
 ## Operazioni sui file e annulla
@@ -3159,6 +4068,11 @@ di comando.
   Ripeti li ricrea vuoti. Una cartella riempita va nel Cestino, un file scritto dopo non si tocca.
   La creazione e la rinomina partita da sola subito dopo sono una voce sola (`renameMerge`), non una
   rinomina chiesta più tardi né confermata dopo essere passati a un'altra app con la casella aperta.
+- **Copia sulle differenze del confronto** (`J_SYNC`, `runSync`): sostituisce una versione diversa
+  copiando prima la nuova accanto, e solo a copia riuscita mette la vecchia nel Cestino con
+  `foRun(FK_RECYCLE, …)` (dove il Cestino non c'è la shell chiede prima di eliminare per sempre, e
+  con «No» la vecchia resta); la coppia vecchia/nuova è una sola voce d'annullamento, e `runInvert`
+  la disfa e la rifà in due fasi. Dettagli in "Confronto di due cartelle".
 - **Prima di toccare un elemento** il thread controlla il disco: se l'elemento non c'è più, se il
   suo posto è occupato, se la cartella è sparita, se una copia è stata modificata dopo o aveva
   sostituito un file, lo salta e lo dice; non sostituisce mai niente. Se il motivo può passare
@@ -3169,9 +4083,35 @@ di comando.
   `annulla_dopo_riavvio` (spenta) si salva in `%APPDATA%\z-f\annulla.txt`.
 - **Chiudendo [z]f durante un'operazione** la finestra sparisce subito, ma il processo esce solo
   quando l'operazione è finita; riaprendo [z]f nel frattempo torna la stessa finestra.
+- **Chiudendo l'ultima finestra durante lo scambio dell'exe di un aggiornamento** (`closeBlocked`:
+  `UH`, il menu della shell, e `updSwapRunning()` con `winsLeaveClaim()`): come per un'operazione, la
+  finestra sparisce e `closeIfIdle` la distrugge a scambio finito, quando il motore chiama
+  `appUpdateSwapEnded` (anche per una finestra in attesa con `UI.restartOnExit` già vero, un riavvio
+  chiesto da un altro processo: si richiude come le altre). Con altre finestre che restano quella
+  che si chiude esce subito. Lo stato dello scambio è per processo: con `--new-window` un altro
+  processo non lo sa.
+  - *Chi resta:* lo decide `winsLeaveClaim` (`main.cpp`) con un'operazione sola: la finestra prenota
+    l'uscita (`g_winsLeaving`, `A.leaving`, fino al suo `WM_DESTROY`, `winsLeft`) solo se le finestre
+    aperte meno le prenotate non scendono a zero. `closeBlocked` non è una domanda pura: chi riceve
+    `false` distrugge subito la finestra. Due `WM_CLOSE` insieme (la barra delle applicazioni «Chiudi
+    tutte le finestre») o due nascoste in attesa che finiscono insieme non escono più tutte e due: una
+    aspetta, e una nascosta in attesa conta come aperta e tiene il processo.
+  - *Il conto:* `g_winsState` (nei 32 bassi le finestre aperte, negli alti le nascoste in attesa) è un
+    valore solo, così `winsClosingState` dà «ultima del processo» e «ultima visibile» da uno stesso conto.
+  - *Limite:* la finestra che ha chiesto lo scambio è la proprietaria del consenso di Windows
+    (`updAdminStart`, `j->owner`). Se si chiude e non è l'ultima, il consenso resta senza
+    proprietaria: Windows lo mostra lo stesso (non provato col consenso vero) e l'esito, senza
+    la finestra, passa da `updOrphan` e `updSwapEnded`, che richiama chi aspetta.
+  - *Limite:* una finestra in partenza conta come compagna che resta anche se poi non parte
+    (`CreateWindowEx` o `CreateThread` falliti, `winsClosing`): se l'unica finestra rimasta aveva
+    prenotato l'uscita per lei, il processo finisce con lo scambio a metà. Già così con `winsLast`.
+  - *Prova:* `prove\uscita-scambio-prova.cpp` (il codice vero con una finestra vera; le due
+    finestre che chiudono insieme sono simulate in sequenza, un solo `A`) e il conto unico; la
+    concorrenza vera e il consenso vero sono in `prove\da-verificare.md`.
 
 **Misurato:** registrare un'operazione costa meno di un microsecondo; annullare l'eliminazione di 5
-elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
+elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms). Rinomina, cartella e file nuovi: nessuna
+misura del costo normale, solo il registro oltre `LOG_FS`.
 
 ## Trascinamento
 
@@ -3553,7 +4493,9 @@ aggiornamento").
   risultato (`WM_APP_UPDATE`, con un contatore di generazione).
 - **Controllo:** chiede all'API pubblica di GitHub le Release del repository della suite (`ZF_REPO`,
   `app/z-f/id.h`), senza login, con WinHTTP (a caricamento ritardato), il proxy del sistema e tempi
-  massimi `UPD_TIMEOUT` (10 s) e `UPD_TIMEOUT_READ` (30 s per leggere). Un lettore JSON nostro tiene
+  massimi `UPD_TIMEOUT` (10 s) e `UPD_TIMEOUT_READ` (30 s per leggere). Una GET che finisce con
+  l'errore 12030 (`ERROR_WINHTTP_CONNECTION_ERROR`, connessione chiusa dal server) si ripete una
+  volta con una connessione nuova (`httpGet`); ogni altro errore vale subito. Un lettore JSON nostro tiene
   solo `tag_name`, `prerelease`, `draft`, `html_url` e i file. Sceglie la versione più alta del
   canale (Semantic Versioning: `1.0.0-beta.2` < `1.0.0-beta.10` < `1.0.0-rc.1` < `1.0.0`) più nuova
   di quella in uso.
@@ -3577,19 +4519,56 @@ aggiornamento").
   P-256 con la chiave pubblica che [z]f contiene (CNG, `bcrypt.dll`, a caricamento ritardato). La
   chiave privata sta solo sul PC di chi pubblica, cifrata con DPAPI (`strumenti\firma.cpp`).
 - **Scambio**, sullo stesso disco: `z-f.exe.nuovo` accanto all'exe, `z-f.exe` → `z-f.old.exe`
-  (Windows permette di rinominare un exe in esecuzione), `z-f.exe.nuovo` → `z-f.exe`; se il
-  secondo passo fallisce si rimette il primo. Un'altra finestra che controlla dopo lo scambio trova
-  già sul disco l'exe giusto (`z-f.old.exe` c'è e l'impronta di `z-f.exe` coincide) e non scarica
-  di nuovo. Dopo il primo frame (`updStartup`) la versione nuova cancella `z-f.old.exe` su un
-  thread e dice "Aggiornato a [z]f …". Dopo "Aggiorna" la versione di prima la lancia mentre sta
+  (un exe in esecuzione si rinomina), `z-f.exe.nuovo` → `z-f.exe`; se il secondo passo fallisce
+  si rimette il primo. Un'altra finestra che controlla dopo lo scambio trova
+  già sul disco l'exe giusto (l'impronta coincide con quella pubblicata). Dopo il primo frame
+  (`updStartup`) la versione nuova cancella `z-f.old.exe` su un thread e dice "Aggiornato a [z]f …". Dopo "Aggiorna" la versione di prima la lancia mentre sta
   ancora uscendo, e finché il suo processo c'è il suo exe non si può cancellare: il thread aspetta
   che esca, al massimo `UPD_OLD_WAIT` (10 s).
-- **Quando non scambia:** se la cartella non è scrivibile o la Release non ha l'exe firmato,
-  l'avviso dice che c'è una versione nuova e un clic apre la sua pagina. Mai su un exe in rete né
-  nelle build compilate con `ZF_DEV` (`build.bat z-f dev`, `build_zig.bat`): lì si controlla solo con
-  un clic sull'icona (`UpdJob::checkOnly`), per vedere l'icona di stato; ci si ferma prima del
-  download. L'ora del controllo si salva come nella build vera, nelle impostazioni di z-f-dev, che
-  ha la sua cartella dei dati: quello giornaliero di `z-f.exe` non si sposta.
+- **Cartella protetta (`UP_ADMIN`):** con l'exe in `C:\Program Files\…` scrivere `z-f.exe.nuovo` dà
+  "accesso negato" (solo quello: un disco pieno o un antivirus restano `UP_MANUAL`). L'exe, già
+  verificato in memoria (dimensione, impronta, firma), si scrive in
+  `%APPDATA%\z-f\z-f.nuovo-<pid>.exe` (`updStage`, un nome per processo) e il file resta aperto in
+  `U.hold`, in lettura e scrittura ma senza condividere né scrittura né cancellazione: chi scrive
+  nella cartella dei dati non lo cambia tra la verifica e la copia con i diritti (Deduzione). Lo
+  stato 6 dà l'icona con lo scudo (`IC_SHIELD`), lo stesso testo "Aggiorna a [z]f …" e un avviso con
+  lo scudo.
+- **Lo scambio con i diritti** (`updAdminStart`, che l'app chiama dal suo `updAction`; `updSwapRun`
+  su un thread): `IFileOperation` con `FOFX_REQUIREELEVATION`, un lotto che sposta `z-f.exe` nella
+  cartella dei dati (`z-f.old-<tick>.exe`) e copia lì l'exe pronto al suo posto. Senza
+  `FOF_NOERRORUI` né `FOF_SILENT`: sopprimono il consenso e il lotto fallisce subito con "accesso
+  negato" (`prove\diritti-prova.cpp`). Il consenso è la finestra di Windows (UAC), e parte solo da
+  un clic: mai dal controllo automatico. Il riavvio dopo è `updRestartAll`, senza diritti.
+- **Gli esiti dello scambio:** l'esito vero lo dice il disco (l'impronta di `z-f.exe`), non il
+  codice del lotto. «No» al consenso dà `0x80270000` (`COPYENGINE_E_USER_CANCELLED`): lo stato non
+  cambia e l'avviso è "Aggiornamento annullato". Se la copia di prima è uscita e la nuova non è
+  arrivata, un secondo lotto la rimette (un altro consenso); se anche quello è rifiutato l'avviso
+  dice dove sta. Il file pronto lo chiude `updSwapRun`, sul thread. Prova:
+  `prove\aggiornamento-cartella.py` (caso `cartella-protetta`; con `--consenso` e `--rifiuto` chi è
+  al PC clicca «Sì» o «No» nel consenso).
+- **Chi esce durante lo scambio:** uscire a metà lascerebbe l'exe rinominato e il nuovo non
+  arrivato. `updSwapRunning()` dice se lo scambio è in corso (`U.running` con `U.st == UP_ADMIN`,
+  sotto il lock: `U.running` da solo vale anche per un controllo); chi esce aspetta, anche il
+  consenso di Windows se l'utente lo lascia aperto.
+- **Lo scambio finito:** `updSwapEnded` manda `WM_APP_UPDSWAP` a tutte le finestre (anche da
+  `updOrphan`, anche con il riavvio: una finestra nascosta in attesa non si riavvia) e ognuna chiama
+  `appUpdateSwapEnded` (in [z]f `closeIfIdle`). Prova: `motore-minimo.exe --prova-scambio`. Misurato
+  (`--prova-scambio`): un messaggio per finestra e per esito (1 e 1 dopo il primo, 2 e 2 dopo il
+  secondo, con due finestre e una già distrutta nell'elenco); a riposo niente (nessun timer né
+  thread).
+- **La copia di prima e la pulizia:** `updCleanRun` toglie `z-f.old*.exe` e `z-f.nuovo*.exe` dalla
+  cartella dei dati (uno ancora tenuto aperto da un'altra finestra non si cancella). Con la cartella
+  dei dati su un altro volume la copia di prima resta accanto all'exe con un altro nome (un exe in
+  uso non si sposta su un altro volume): il primo avvio dopo lo scambio non la può cancellare e al
+  posto del "Aggiornato a …" l'avviso dice "Togli la copia di prima accanto all'exe" (la riga è di
+  circa 40 caratteri: una frase più lunga si taglia).
+- **Quando non scambia:** se la cartella non è scrivibile per altri motivi che i permessi, o la
+  Release non ha l'exe firmato, l'avviso dice che c'è una versione nuova e un clic apre la sua
+  pagina. Mai su un exe in rete né nelle build compilate con `ZF_DEV` (`build.bat z-f dev`,
+  `build_zig.bat`): lì si controlla solo con un clic sull'icona (`UpdJob::checkOnly`), per vedere
+  l'icona di stato; ci si ferma prima del download. L'ora del controllo si salva come nella build
+  vera, nelle impostazioni di z-f-dev, che ha la sua cartella dei dati: quello giornaliero di
+  `z-f.exe` non si sposta.
 - **Lo stato è del processo** (`U`, con `g_updLock`): lo leggono le opzioni di ogni finestra e lo
   scrivono il controllo e il suo esito. Il controllo lo prende una finestra sola (`updCheck`, con il
   lock); l'esito va a quella (`U.asker`). Se chiude prima, `WM_DESTROY` del motore la toglie
@@ -3633,6 +4612,14 @@ aggiornamento").
     pagine: `winhttp.dll` non si carica. Exe e firma si cercano accanto a `releases.json` con il nome
     ricavato dal tag (solo cifre, lettere e `.-+`, se no niente scambio): l'indirizzo dichiarato non
     conta. Un clic sulla versione, e "Scarica" quando non si può scambiare, aprono la cartella.
+  - *Server di rete che non risponde:* i codici di `netErrorCode` (`core/base.h`: `ERROR_NETWORK_UNREACHABLE`,
+    `ERROR_HOST_UNREACHABLE`, `ERROR_SEM_TIMEOUT`, `ERROR_NETNAME_DELETED`, `ERROR_NO_NETWORK`,
+    `ERROR_CONNECTION_UNAVAIL` e altri) e i due di `netErrorAmbiguous` (`ERROR_BAD_NETPATH`,
+    `ERROR_BAD_NET_NAME`) dopo `ui::UPD_NET_SLOW_MS` (un indirizzo che non c'è dà il codice dopo 21 s)
+    hanno il loro avviso, «non risponde»; un nome sbagliato, che lo dà subito, resta «manca
+    releases.json». Windows ripete subito la risposta di un indirizzo già provato, e allora torna
+    «manca»: l'attesa è l'unico indizio. `prove\aggiornamento-cartella.py`, casi
+    `nome-di-rete-sbagliato` e `server-spento`.
   - *`releases.json`:* lo stesso formato di GitHub e di `--aggiorna-da` (un parser solo); per ogni
     Release `tag_name`, `prerelease`, `draft` e `assets` con l'exe (`name`, `size`, `digest`
     `sha256:…`, obbligatorio) e la `.sig` (`name`). Lo scrive `strumenti\releases.py`.
@@ -3645,11 +4632,16 @@ aggiornamento").
     chiave, `--aggiorna-da=<cartella>`, exe senza firma, cartella mancante, server; chiavi di prova
     nello scratchpad, programma minimo con `/DPROVA_AGGIORNA`.
   - *Misurato* (18/12/2026, programma minimo MSVC, cartella su disco locale, exe di 547 KB):
-    controllo 5 ms, lettura di exe e firma 0,3 ms; da una condivisione di rete non misurato.
+    controllo 5 ms, lettura di exe e firma 0,3 ms. Da una condivisione di rete vera (`Z:` →
+    `\\127.0.0.1\prova`, `prove\rete.ps1`, exe di 619 KB): controllo 6–12 ms, lettura di exe e firma
+    32 ms, gli stessi esiti del disco locale. Da `\\192.0.2.1\prova`, che non risponde: il controllo
+    dura 21 s e finisce con l'errore (il programma minimo non ha finestra: che l'interfaccia non si
+    blocchi, il lavoro essendo su un thread, non è provato con z-f-dev).
 - **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`, o una cartella, sopra) al posto di GitHub,
   e il controllo parte dopo `UPD_DELAY_TEST` (2 s) anche in una finestra secondaria. Il server
   (`prove\aggiornamenti-prova.py`) fa le pagine come l'API, mette davanti Release di un'altra app
-  (`--altre=N`), sceglie il prefisso dei tag (`--tag=`) e risponde 301 sotto `/vecchio/`;
+  (`--altre=N`), sceglie il prefisso dei tag (`--tag=`) e risponde 301 sotto `/vecchio/`; chiude con
+  `SO_LINGER` (il perché è nel suo commento);
   `prove\aggiornamenti-casi.py` fa i casi uno dopo l'altro e dice l'esito di ognuno.
 
 **Perché così.**
@@ -3695,19 +4687,28 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
     dopo `SAVE_TRIES` per i rifiuti d'accesso, cartella dei dati assente) lascia una riga nel
     registro, `saveFailLog`: "<file> non scritto" e il codice di `GetLastError()` preso subito,
     prima di `CloseHandle` (0 per la scrittura corta senza errore o per la cartella assente). Una
-    riga per file e per tentativo. Un `MergeWrite` che decide di non scrivere non è un errore;
-    niente `notice()`, il thread di scrittura non tocca la finestra;
-  - a fine processo la riga di `saveFlush` esce con il `logFlush` che l'app chiama subito dopo
-    (in [z]f `main.cpp`). Nel programma minimo `--prova-scrittura` salva `impostazioni.txt` e
-    chiude, per vedere la riga con il file in sola lettura.
+    riga per file finché il codice non cambia (`g_saveFails`; torna dopo una scrittura riuscita o
+    saltata: con il disco pieno il registro non cresce a ogni tentativo. Se la scrittura è saltata
+    perché il file da fondere non si legge, e poi fallisce di nuovo con lo stesso codice, la riga torna);
+  - un `MergeWrite` che decide di non scrivere non è un errore; con la cartella dei dati assente
+    `make` non si chiama e `done(false)` sì, perché chi aspetta l'esito tenga le sue modifiche (in
+    [z]f `profilesDone`); niente `notice()`, il thread di scrittura non tocca la finestra;
+  - a fine processo la riga di `saveFlush` esce con il `logFlush` che l'app chiama subito dopo (in
+    [z]f `main.cpp`, che finisce con `ExitProcess` e non con `return`: i thread di servizio, cioè
+    dimensioni, icone, collegamenti e miniature, non si fermano, e i distruttori degli statici
+    li farebbero correre con le loro cache distrutte). Nel programma minimo `--prova-scrittura` salva `impostazioni.txt` e
+    chiude, per vedere la riga con il file in sola lettura; `--prova-scrittura-vuota` toglie `APPDATA` e
+    conta `done(false)`, `make` e le righe «non scritto» (3: una per codice, di nuovo dopo il successo;
+    e fallita · saltata · fallita con lo stesso codice: 2) e prova i codici di rete di `core/base.h`.
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`, `unita_aperte`, `colonne` (quelle mostrate),
   `colonna_<chiave>` per ogni colonna (`colonna_tipo`, `colonna_data`, `colonna_creazione`,
-  `colonna_dimensione`, `colonna_attributi`, `colonna_destinazione`), `estensioni`, `anteprima`,
+  `colonna_dimensione`, `colonna_attributi`, `colonna_destinazione`, `colonna_stato`: la larghezza di
+  Stato; il suo bit in `colonne=` non conta), `estensioni`, `anteprima`,
   `anteprima_larghezza`, `anteprima_posizione` (`destra` o `basso`), `anteprima_altezza`,
   `anteprima_vista`, `carattere_anteprima`, `anteprima_formattata`, `annulla_dopo_riavvio`,
-  `menu_completo`, `dimensione_cartelle`, `dialoghi`, `riapri_schede`, `finestre_separate`,
+  `menu_completo`, `dimensione_cartelle`, `confronto_contenuto`, `dialoghi`, `riapri_schede`, `finestre_separate`,
   `profili_apertura` (`schede` o `finestra`), `aggiornamenti`, `aggiornamenti_beta`,
   `aggiornamenti_ultimo` (e, solo in lettura, `griglia_dimensione` delle versioni fino alla
   1.0.0-beta.5).

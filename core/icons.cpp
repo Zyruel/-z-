@@ -220,10 +220,22 @@ static void iconResultPush(HWND hwnd, IconRes&& res) {
 }
 
 // Con IS.lock preso: il thread q parte alla prima richiesta che gli spetta, da qualsiasi finestra
+// Se non parte (handle o memoria esauriti) le icone restano col segnaposto e riprova alla richiesta
+// dopo: l'evento è uno per coda, non uno per tentativo, e chi aspetta la prima SHGetFileInfo
+// (gli altri thread, in [z]f pvBigIcon) non resta fermo per sempre senza il thread che la fa.
+// Se IQ_EXT riparte dopo (la creazione riuscita a un tentativo successivo) la sua prima SHGetFileInfo
+// può coincidere con quelle degli altri thread, già liberati: l'icona che fallisce resta col segnaposto
+// finché la cache non si azzera (iconsForget: cambio di DPI, GPU persa). Caso estremo (risorse
+// esaurite), meglio di un'attesa senza fine
 static void iconThreadStart(int q) {
     if (IS.thread[q]) return;
-    IS.wake[q] = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    IS.thread[q] = CreateThread(nullptr, 0, iconThread, (void*)(INT_PTR)q, 0, nullptr);
+    if (!IS.wake[q]) IS.wake[q] = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (IS.wake[q]) IS.thread[q] = CreateThread(nullptr, 0, iconThread, (void*)(INT_PTR)q, 0, nullptr);
+    if (IS.thread[q]) return;
+    DWORD err = GetLastError(); // di CreateEventW o di CreateThread, prima del resto
+    if (q == IQ_EXT && IS.shellReady) SetEvent(IS.shellReady); // senza thread che la fa, la prima SHGetFileInfo non arriva mai
+    static bool logged[IQ_COUNT]; // una riga per coda: ogni richiesta riprova
+    if (!logged[q]) { logged[q] = true; hitchLog("icone: il thread non parte", err, 0); }
 }
 
 // Una volta per processo, prima della prima finestra che chiede icone. Chiamabile da più finestre: la
@@ -278,8 +290,8 @@ static void iconSetSize(int size) {
 // Le icone della shell alla misura della scala della finestra: all'avvio (l'app, dopo iconInit) e al
 // cambio di DPI (il motore, prima di appDpiChanged)
 static void iconSetScaled() {
-    int list = (int)lroundf(ui::LIST_ICON * UI.scale);
-    int big = std::max(8, std::min((int)ui::BIG_ICON_MAX, (int)lroundf(ui::BIG_ICON * UI.scale))); // la shell dà 48 px: oltre si ingrandirebbe troppo
+    int list = (int)px(ui::LIST_ICON); // px() come ogni misura visiva: un arrotondamento solo (a 110% 17 px, non 18)
+    int big = std::max(8, std::min((int)ui::BIG_ICON_MAX, (int)px(ui::BIG_ICON))); // la shell dà 48 px: oltre si ingrandirebbe troppo
     if (big != I.bigSize) { I.bigSize = big; iconsForget(); } // la fascia cambia misura: le tessere non valgono più
     iconSetSize(list);
 }

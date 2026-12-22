@@ -33,11 +33,29 @@ static bool regGet(const wchar_t* sub, const wchar_t* name, std::wstring& out) {
     return true;
 }
 
+// Il primo errore di una scrittura o di una cancellazione (LSTATUS, 0 se nessuna è fallita) di questo
+// thread: setDefault dà solo riuscito o no, e l'avviso del fallimento dice il codice (DESIGN §9). Si
+// azzera con regErrReset, si annota con regNote
+static thread_local LONG g_regErr = 0;
+static void regErrReset() { g_regErr = 0; }
+static void regNote(LONG r) { if (r != ERROR_SUCCESS && !g_regErr) g_regErr = r; }
+// Il risultato di una RegDelete*: "non trovata" è com'è voluto, ogni altro errore si annota. Ritorna r,
+// così avvolge la chiamata
+static LONG regDelNote(LONG r) {
+    if (r != ERROR_FILE_NOT_FOUND && r != ERROR_PATH_NOT_FOUND) regNote(r);
+    return r;
+}
+// L'avviso del fallimento di una modifica del registro, col codice se c'è (DESIGN §9)
+static std::wstring regFailText(LONG why) {
+    return why ? L"Impossibile modificare il registro (codice " + std::to_wstring(why) + L")" : std::wstring(L"Impossibile modificare il registro");
+}
 static bool regSet(const wchar_t* sub, const wchar_t* name, const std::wstring& v) {
     HKEY k;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, sub, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) return false;
-    LONG r = RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)((v.size() + 1) * sizeof(wchar_t)));
+    LONG r = RegCreateKeyExW(HKEY_CURRENT_USER, sub, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr);
+    if (r != ERROR_SUCCESS) { regNote(r); return false; }
+    r = RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)((v.size() + 1) * sizeof(wchar_t)));
     RegCloseKey(k);
+    regNote(r);
     return r == ERROR_SUCCESS;
 }
 
@@ -146,30 +164,32 @@ static bool setDefault(bool on) {
         bool wasOn = defaultState() != 0;
         for (int i = 0; i < 3; i++) {
             std::wstring verb = std::wstring(kShellKeys[i]) + L"\\z-f";
-            RegDeleteTreeW(HKEY_CURRENT_USER, verb.c_str());
-            RegDeleteKeyW(HKEY_CURRENT_USER, verb.c_str());
+            regDelNote(RegDeleteTreeW(HKEY_CURRENT_USER, verb.c_str()));
+            regDelNote(RegDeleteKeyW(HKEY_CURRENT_USER, verb.c_str()));
         }
         // Se [z]f non era attivo, il resto appartiene a qualcun altro (un altro file manager): non si tocca
-        if (!wasOn) { notifyAssocChanged(); return true; }
+        if (!wasOn) { notifyAssocChanged(); return !g_regErr; } // una chiave nostra che non si toglie non è «riuscito»
         for (int i = 0; i < 3; i++) {
             std::wstring cur, prev; // non scritta da [z]f (gli zip, se attivato prima della 1.0.0-beta.6): non si tocca
             if (!regGet(kShellKeys[i], nullptr, cur) || cur != kVerb) continue;
             if (regGet(kBackup, kBackupNames[i], prev)) regSet(kShellKeys[i], nullptr, prev);
-            else RegDeleteKeyValueW(HKEY_CURRENT_USER, kShellKeys[i], nullptr); // il valore predefinito non c'era
+            else regDelNote(RegDeleteKeyValueW(HKEY_CURRENT_USER, kShellKeys[i], nullptr)); // il valore predefinito non c'era
         }
         std::wstring had, cmd, de;
         if (regGet(kBackup, L"WinE", had)) {
-            RegDeleteKeyValueW(HKEY_CURRENT_USER, kWinECmd, nullptr);
-            RegDeleteKeyValueW(HKEY_CURRENT_USER, kWinECmd, L"DelegateExecute");
+            regDelNote(RegDeleteKeyValueW(HKEY_CURRENT_USER, kWinECmd, nullptr));
+            regDelNote(RegDeleteKeyValueW(HKEY_CURRENT_USER, kWinECmd, L"DelegateExecute"));
             if (regGet(kBackup, L"WinE.command", cmd)) regSet(kWinECmd, nullptr, cmd);
             if (regGet(kBackup, L"WinE.DelegateExecute", de)) regSet(kWinECmd, L"DelegateExecute", de);
         } else {
-            RegDeleteTreeW(HKEY_CURRENT_USER, kWinEKey); // non esisteva: si toglie tutto
-            RegDeleteKeyW(HKEY_CURRENT_USER, kWinEKey);
+            regDelNote(RegDeleteTreeW(HKEY_CURRENT_USER, kWinEKey)); // non esisteva: si toglie tutto
+            regDelNote(RegDeleteKeyW(HKEY_CURRENT_USER, kWinEKey));
         }
-        RegDeleteTreeW(HKEY_CURRENT_USER, kBackup);
-        RegDeleteKeyW(HKEY_CURRENT_USER, kBackup);
-        RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\z-f"); // solo se vuota
+        regDelNote(RegDeleteTreeW(HKEY_CURRENT_USER, kBackup));
+        regDelNote(RegDeleteKeyW(HKEY_CURRENT_USER, kBackup));
+        // Solo se non ha più sottochiavi: con altre dentro resta, ed è voluto (ERROR_ACCESS_DENIED). Non è un
+        // fallimento, quindi non si annota: l'avviso di un fallimento venuto da altro direbbe il codice 5
+        RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\z-f");
         ok = defaultState() == 0;
     }
     notifyAssocChanged();
@@ -187,14 +207,16 @@ static void defaultRun(std::unique_ptr<DefaultJob> p) {
     p.reset();
     double t0 = nowMs();
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // SHChangeNotify
+    regErrReset();
     bool ok = setDefault(j.on);
+    LONG why = ok ? 0 : g_regErr; // letto qui: è del thread
     if (SUCCEEDED(co)) CoUninitialize();
     hitchLog("al posto di Explorer", j.on, nowMs() - t0); // raro: il tempo si registra sempre
     InterlockedExchange(&g_defaultBusy, 0); // qui e non all'esito: la finestra può chiudersi prima
     // A tutte le finestre, che rileggono l'interruttore (una può aver avuto "Modifica del registro in
     // corso"); l'avviso dell'esito solo a chi l'ha chiesto (bit 1 di lParam)
     winsEach([&](HWND h, const std::shared_ptr<WinLive>&) {
-        PostMessageW(h, WM_APP_DEFAULT, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0));
+        PostMessageW(h, WM_APP_DEFAULT, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0) | ((LPARAM)why << 8));
     });
 }
 
@@ -205,13 +227,13 @@ static void toggleDefault() {
     bool on = defaultState() != 1; // lettura del registro: microsecondi
     std::unique_ptr<DefaultJob> j(new DefaultJob{ A.hwnd, on });
     if (workStart<defaultRun>(j)) return;
+    workStartFailed(L"Impossibile modificare il registro"); // subito: legge il codice dell'errore
     InterlockedExchange(&g_defaultBusy, 0);
-    notice(L"Impossibile modificare il registro", false);
 }
 
 // Esito di toggleDefault (WM_APP_DEFAULT)
-static void onDefaultDone(bool on, bool ok) {
-    if (!ok) notice(L"Impossibile modificare il registro", false);
+static void onDefaultDone(bool on, bool ok, LONG why) {
+    if (!ok) notice(regFailText(why), false);
     else notice(on ? L"[z]f apre cartelle, unità e zip al posto di Explorer (anche Win+E)" : L"Ripristinato Explorer", true);
 }
 
@@ -243,7 +265,7 @@ static int iconAutoState() {
 
 static bool iconAutoSet(bool on) {
     if (!on) { // senza la voce Windows risponde "non trovata": è già com'è voluto
-        LONG r = RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, ZF_ID);
+        LONG r = regDelNote(RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, ZF_ID));
         return r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND || r == ERROR_PATH_NOT_FOUND;
     }
     if (exePath().empty()) return false; // senza il percorso la voce non avvierebbe niente
@@ -258,12 +280,14 @@ static void iconAutoRun(std::unique_ptr<IconAutoJob> p) {
     IconAutoJob j = *p;
     p.reset();
     double t0 = nowMs();
-    bool ok = iconAutoSet(j.on), started = true;
-    if (ok) { if (j.on) started = iconStart(); else iconStop(); } // accesa parte subito, spenta si toglie subito (e aspettano)
+    regErrReset();
+    bool ok = iconAutoSet(j.on), started = true, stopped = true;
+    LONG why = ok ? 0 : g_regErr; // letto qui: è del thread
+    if (ok) { if (j.on) started = iconStart(); else stopped = iconStop(); } // accesa parte subito, spenta si toglie subito (e aspettano)
     hitchLog("icona all'avvio di Windows", j.on, nowMs() - t0); // raro: il tempo si registra sempre
     InterlockedExchange(&g_iconAutoBusy, 0);
     winsEach([&](HWND h, const std::shared_ptr<WinLive>&) {
-        PostMessageW(h, WM_APP_ICONAUTO, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0) | (started ? 0 : 4));
+        PostMessageW(h, WM_APP_ICONAUTO, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0) | (started ? 0 : 4) | (stopped ? 0 : 8) | ((LPARAM)why << 8));
     });
 }
 
@@ -272,13 +296,15 @@ static void toggleIconAuto() {
     bool on = iconAutoState() != 1; // lettura del registro: microsecondi; con un altro eseguibile il clic lo assegna a questo
     std::unique_ptr<IconAutoJob> j(new IconAutoJob{ A.hwnd, on });
     if (workStart<iconAutoRun>(j)) return;
+    workStartFailed(L"Impossibile modificare il registro"); // subito: legge il codice dell'errore
     InterlockedExchange(&g_iconAutoBusy, 0);
-    notice(L"Impossibile modificare il registro", false);
 }
 
-// Esito di toggleIconAuto (WM_APP_ICONAUTO); notStarted: la voce è scritta ma l'icona non è comparsa
-static void onIconAutoDone(bool on, bool ok, bool notStarted) {
-    if (!ok) notice(L"Impossibile modificare il registro", false);
+// Esito di toggleIconAuto (WM_APP_ICONAUTO); notStarted: la voce è scritta ma l'icona non è comparsa;
+// notStopped: la voce è tolta ma la finestra dell'icona c'è ancora
+static void onIconAutoDone(bool on, bool ok, bool notStarted, bool notStopped, LONG why) {
+    if (!ok) notice(regFailText(why), false);
     else if (notStarted) notice(L"Icona di [z]f non partita (la voce di avvio è scritta: parte al prossimo accesso)", false);
+    else if (notStopped) notice(L"Voce di avvio tolta, ma l'icona c'è ancora (accesa con più diritti?)", false);
     else notice(on ? L"Icona di [z]f accesa a ogni avvio di Windows" : L"Icona di [z]f tolta dall'avvio di Windows", true);
 }

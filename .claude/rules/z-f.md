@@ -97,7 +97,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   nuova cartella da `fsStart`. Un'operazione nuova sui file passa da lì, così si può annullare.
 - **File di [z]f** in `%APPDATA%\z-f` (`preferiti.txt`, `impostazioni.txt`, `recenti.txt`, `viste.txt`, `profili.txt`, `annulla.txt` solo con la sua opzione, `schede.txt` (le finestre del processo principale, sempre), `riavvio-<pid>.txt` per un istante durante un aggiornamento),
   letti all'avvio dal thread veloce della barra laterale e scritti solo con `saveDataAsync`, che
-  usa un file temporaneo e poi lo rinomina.
+  usa un file temporaneo e poi lo rinomina. Fuori da `saveDataAsync` restano solo `z-f.nuovo-<pid>.exe` e le copie `.old`
+  di `updStage` (`core/update.cpp`), perché serve tenere l'handle aperto durante lo scambio dell'exe.
 - **Scorciatoie** (la regola è in `CLAUDE.md`, "le scorciatoie"): la tabella di [z]f è
   `kShortcuts` in `options.cpp`, con le voci di menu (`MenuId`). `onKey` esegue un tasto della
   tabella con `shortcutCmd` → `menuRun`, lo stesso codice del menu (i comandi senza voce, come

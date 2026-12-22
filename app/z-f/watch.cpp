@@ -1,7 +1,7 @@
 // [z]f — aggiornamento in tempo reale della cartella aperta (ReadDirectoryChangesW).
 //
 // Un thread osserva la cartella e avvisa la finestra. La finestra raggruppa le notifiche
-// (al massimo una ricarica ogni 50 ms) e rilegge la cartella in background,
+// (al massimo una ricarica ogni WATCH_BATCH) e rilegge la cartella in background,
 // conservando selezione, scroll e filtro.
 
 // Osserva anche la cartella superiore: ReadDirectoryChangesW non segnala lo spostamento
@@ -103,6 +103,22 @@ static bool sameDir(HANDLE h, const std::wstring& path) {
                x.nFileIndexLow == y.nFileIndexLow;
     CloseHandle(o);
     return same;
+}
+// 1 se la voce path è una giunzione o un link simbolico (non un .lnk: quello è un file), 0 se no, -1 se
+// non si sa (non si apre). La si apre senza seguirla: aperta normalmente darebbe la destinazione. Si
+// guarda il bit "nome per un'altra cartella" del reparse tag (IsReparseTagNameSurrogate): ce l'hanno
+// giunzioni e link simbolici, non i segnaposto del cloud (OneDrive). Solo su un thread: in rete è una
+// domanda al server
+static int entryIsJunctionOrSymlink(const std::wstring& path) {
+    HANDLE o = CreateFileW(longPath(path).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (o == INVALID_HANDLE_VALUE) return -1;
+    FILE_ATTRIBUTE_TAG_INFO t;
+    int r = -1;
+    if (GetFileInformationByHandleEx(o, FileAttributeTagInfo, &t, sizeof t))
+        r = (t.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(t.ReparseTag) ? 1 : 0;
+    CloseHandle(o);
+    return r;
 }
 static std::wstring pathShown(const std::wstring& real, const PathRoots& r) {
     size_t n = r.real.size();
@@ -235,17 +251,24 @@ static DWORD WINAPI watchThread(void* p) {
                 std::wstring np = finalPathOf(c->dir);
                 std::wstring shown = np.empty() ? np : pathShown(np, roots);
                 // Aperta da una giunzione (C:\Users\utente\Documenti → D:\Documenti) l'handle è della
-                // destinazione, che non si muove: rinominata la giunzione, il percorso vero non è
-                // nella cartella sopra. Allora si segue il nome nuovo lì, non la destinazione. Si
-                // guarda la cartella e non il nome: il nome nuovo può essere uguale a quello della
-                // destinazione, e la notifica può dare il nome breve (8.3) di una cartella normale.
-                // Non coperta: una giunzione verso una cartella della stessa cartella sopra
-                std::wstring npParent, npName;
-                if (!np.empty() && !newName.empty() && !real.empty() && parentOf(np, npParent, npName) &&
-                    _wcsicmp(npParent.c_str(), real.c_str()) != 0)
-                    shown = joinPath(par, newName.c_str());
+                // destinazione, che non si muove: rinominata la giunzione, la lista deve seguire il
+                // nome nuovo nella cartella sopra, non la destinazione. Si guarda cos'è la voce col
+                // nome nuovo (entryIsJunctionOrSymlink) e non dove sta la destinazione: una giunzione
+                // verso una cartella sorella ha il percorso vero nella stessa cartella sopra, come una
+                // cartella normale rinominata. Il nome nuovo può anche essere uguale a quello della
+                // destinazione. Se la voce non si apre (il server cade, un'altra rinomina intanto) si
+                // confronta il percorso vero con la cartella sopra: se non sta lì, è la destinazione
+                // di una giunzione e si segue il nome nuovo
+                if (!np.empty() && !newName.empty()) {
+                    std::wstring entry = joinPath(par, newName.c_str());
+                    int link = entryIsJunctionOrSymlink(entry);
+                    std::wstring npParent, npName;
+                    if (link == 1 || (link < 0 && !real.empty() && parentOf(np, npParent, npName) &&
+                                      _wcsicmp(npParent.c_str(), real.c_str()) != 0))
+                        shown = entry;
+                }
                 wchar_t* out = shown.empty() ? nullptr : _wcsdup(shown.c_str());
-                if (!PostMessageW(c->hwnd, WM_APP_DIRMOVED, (WPARAM)c->gen, (LPARAM)out)) free(out);
+                workPost<WM_APP_DIRMOVED>(c->hwnd, out, (WPARAM)c->gen); // finestra chiusa: libera lui
             }
             ResetEvent(pov.hEvent);
             pok = ReadDirectoryChangesW(c->parent, pbuf, BUF, FALSE, FILE_NOTIFY_CHANGE_DIR_NAME, nullptr, &pov, nullptr);
@@ -406,6 +429,11 @@ static void requestRefresh() {
     if (A.refreshInFlight) { A.refreshAgain = true; return; }
     A.refreshStart = A.changeAt > 0 ? A.changeAt : nowMs();
     A.changeAt = 0;
+    if (A.cur->missing) { // la cartella non c'era: se compare si apre come una navigazione (una rilettura sparita risalirebbe: folderGone), se no resta "manca"
+        PairFollow keep;
+        navigate(A.cur->path, 0, L"");
+        return;
+    }
     navigate(A.cur->path, 0, L"", true);
 }
 
@@ -420,7 +448,8 @@ static void refreshNow() {
     if (g_inPane) { previewWatch(A.cur, true); previewRefresh(); return; } // F5 o "Aggiorna" nell'anteprima
     previewWatchRetry(0);
     if (!A.cur) return;
-    if (!A.watching) startWatch(A.cur->path);
+    if (A.cur->missing) stopWatch(); // se la cartella compare, onListing la osserva
+    else if (!A.watching) startWatch(A.cur->path);
     A.changeAt = nowMs();
     requestRefresh();
 }
@@ -439,7 +468,7 @@ static void watchTimerStop() {
 static void watchRetry(DWORD units) {
     if (!A.cur || A.loading || A.watching) return;
     // "Questo PC" e uno zip non si osservano apposta (startWatch): rileggerli a ogni attivazione è inutile
-    if (A.cur->path.empty() || A.cur->zipLen) return;
+    if (A.cur->path.empty() || A.cur->zipLen || A.cur->missing) return; // (manca: nessun osservatore da far ripartire)
     if (units && !(units & driveBit(A.cur->path))) return;
     startWatch(A.cur->path);
     A.changeAt = nowMs();
@@ -474,6 +503,8 @@ static void folderGone(std::wstring p) {
         p.resize(A.cur->zipLen); // dentro uno zip sparito o illeggibile: si va dove stava l'archivio
     while (p.size() > 3 && p.back() == L'\\') p.pop_back();
     size_t k = p.find_last_of(L'\\');
+    g_navFromDisk = true; // per la finestra del confronto (navigate): si risale anche oltre la cartella di partenza
+    struct Reset { ~Reset() { g_navFromDisk = false; } } reset;
     if (uncShareRoot(p)) {
         navigate(L"", 0, L""); // condivisione sparita: sopra c'è solo \\server, che non si elenca
     } else if (k != std::wstring::npos && k >= 2) {
@@ -519,6 +550,12 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
         return;
     }
     if (gone) { folderGone(A.cur->path); return; }
+    // Nella finestra del confronto una cartella di partenza spostata o rinominata da fuori toglie il senso del confronto:
+    // si chiude (DESIGN §7). La rilettura seguita non passa da pairNavigated (è una ricarica, non una navigazione)
+    if (A.cmpWin && !cmpWinStays(n)) {
+        cmpWinFolderGone();
+        return;
+    }
     // Tornata al nome che la lista mostra. Basta solo se nessuna rilettura è in corso: quella di uno
     // spostamento di prima (A → A0 e subito A0 → A) leggerebbe A0, che non c'è più (folderGone)
     if (n == A.cur->path && !A.refreshInFlight) return;

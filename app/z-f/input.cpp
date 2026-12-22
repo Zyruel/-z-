@@ -28,6 +28,44 @@ static TextField* fieldAt(int x, int y) {
 // Casella in cui si sta selezionando col mouse premuto (fieldMouseDown), fino al rilascio
 static thread_local TextField* g_fieldDrag = nullptr;
 
+// Il destro premuto durante un gesto non ha fatto niente: neppure il suo rilascio, a gesto finito (senza
+// questo DefWindowProc manda WM_CONTEXTMENU e si apre un menu su un clic mai elaborato). Si rimette a ogni
+// pressione, così un rilascio perso non lo lascia acceso. Lo accende anche Esc che annulla un gesto del
+// destro (pressCancel): annullato il gesto, il rilascio non apre il menu della voce
+static thread_local bool g_rightIgnored = false;
+
+// Un file premuto col destro (anche durante l'estrazione da uno zip, DD.zipWait): finché dura il
+// sinistro non fa niente, né alla pressione né al rilascio né col doppio clic
+static bool rightGesture() { return (DD.armed || DD.zipWait) && DD.armButton == MK_RBUTTON; }
+
+// Esc con un file premuto, anche durante l'estrazione da uno zip: il gesto si annulla (DESIGN §8). Col
+// destro anche il suo rilascio non fa niente, come col sinistro; col sinistro ancora premuto hover e
+// tooltip restano fermi fino al rilascio, come dopo un rettangolo (vero se c'era un gesto da annullare)
+static bool pressCancel() {
+    bool right = rightGesture();
+    if (zipDragCancel()) dragCursorRestore(); // dragPrepare ha spento DD.armed ma non curBefore
+    else if (!dragCancelArmed()) return false;
+    if (right) g_rightIgnored = true;
+    else MQ.lost = GetKeyState(VK_LBUTTON) < 0;
+    return true;
+}
+
+// Esc: la selezione in una casella finisce (quella fatta fin lì resta, non si annulla: come per il testo
+// dell'anteprima, selezionare non cambia niente da rimettere a posto), il mouse torna libero
+static bool fieldDragCancel() {
+    if (!g_fieldDrag) return false;
+    g_fieldDrag = nullptr;
+    if (GetCapture() == A.hwnd) ReleaseCapture();
+    return true;
+}
+
+// Dopo Esc su una selezione (casella, anteprima) col sinistro ancora premuto: hover e tooltip restano
+// fermi fino al rilascio, come dopo un rettangolo (mqEnd), invece di tornare a metà del gesto
+static bool dragHoldHover(bool cancelled) {
+    if (cancelled) MQ.lost = GetKeyState(VK_LBUTTON) < 0;
+    return cancelled;
+}
+
 // Pressione nella casella (dbl: secondo clic di un doppio clic, la parola): il cursore va lì e,
 // trascinando, si seleziona. La tastiera resta a chi l'aveva: la casella è già quella che scrive
 static bool fieldMouseDown(int x, int y, bool shift, bool dbl) {
@@ -148,13 +186,16 @@ static bool statsAt(int x, int y) {
 static void hoverClear() {
     tipHide();
     chromeSetHover(CH_NONE);
+    sidebarOptionsHover(-1, -1);
     if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
     if (A.colFltHead >= 0 || A.colFltGlyph >= 0) { A.colFltHead = A.colFltGlyph = -1; A.dirty = true; }
+    if (A.cmpColWin.colFltHead >= 0 || A.cmpColWin.colFltGlyph >= 0) { A.cmpColWin.colFltHead = A.cmpColWin.colFltGlyph = -1; A.dirty = true; }
     if (A.favTrashHover >= 0) { A.favTrashHover = -1; A.dirty = true; }
     if (A.sideOffHover >= 0) { A.sideOffHover = -1; A.dirty = true; }
     if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
     if (ListPane* p = pvPane(); p && p->hover >= 0) { p->hover = -1; A.dirty = true; }
     if (PV.viewHover) { PV.viewHover = false; A.dirty = true; }
+    if (A.cmpSwHover) { A.cmpSwHover = false; A.dirty = true; }
     if (PV.nodeHover >= 0) { PV.nodeHover = -1; A.dirty = true; }
     if (PV.mdHot >= 0 && PV.barDrag < 0 && !PV.selDrag) { PV.mdHot = -1; A.dirty = true; }
     if (ListPane* p = pvPane(); p && p->fltClearHover) { p->fltClearHover = false; A.dirty = true; }
@@ -184,24 +225,50 @@ static void hoverFollowList() {
     // Anche l'intestazione delle colonne: dopo Esc dal menu del filtro, o con Ctrl+B e Alt+P che la
     // spostano, l'imbuto resterebbe acceso su una colonna che non è più sotto il mouse
     bool moved = colHeadHoverAt(c.x, c.y);
+    moved |= cmpColHover(c.x, c.y);
     moved |= listHoverAt(c.x, c.y);
     moved |= sideHoverAt(c.x, c.y);
+    // ⚙: il layout (sidebarLayout) rifà l'hover dall'ultimo punto dato, che qui torna quello vero del mouse. Serve
+    // dopo un gesto o un menu, durante i quali WM_MOUSEMOVE non lo aggiornava: senza, resterebbe il punto di prima
+    sidebarOptionsHover(c.x, c.y);
+    // I pulsanti della cornice: dopo una scelta o Esc in un menu aperto da un glifo della banda il mouse è
+    // rimasto fermo sul menu, e senza questo il glifo resterebbe acceso finché il mouse non si muove
+    int chBefore = CH.hover;
+    chromeSetHover(chromeHit(c.x, c.y));
+    moved |= CH.hover != chBefore; // il glifo del tooltip aperto è sparito dal posto
+    // L'interruttore «Per contenuto» del confronto: un menu aperto da tastiera e chiuso con Esc lascia il mouse
+    // fermo sull'interruttore, e WM_MOUSEMOVE non lo aggiorna (come per i glifi di sopra)
+    if (const bool sw = cmpSwitchAt(c.x, c.y); sw != A.cmpSwHover) { A.cmpSwHover = sw; A.dirty = true; }
     moved |= tabHoverAt(c.x, c.y);
     moved |= previewNodeHover(c.x, c.y);
     previewTableHover(c.x, c.y); // la barra non ha un tooltip
     if (moved || tipRowStale()) tipHide(); // il tooltip in arrivo o aperto era di ciò che c'era prima
 }
 
+// Un gesto in corso: una scheda in mano (anche solo premuta), il rettangolo di selezione, una colonna o
+// il bordo di un pannello o di un riquadro, un preferito, un file (anche l'attesa dell'estrazione da uno
+// zip), la barra di scorrimento, la selezione del testo nell'anteprima, la barra di una tabella Markdown o la
+// selezione in una casella di testo. Finché dura tutto il resto è inibito (scelta di Zyruel del 9/12/2026,
+// per gli ultimi tre del 18/12/2026):
+// gli altri tasti del mouse e il loro doppio clic, la rotellina, i tasti laterali, i tasti e le
+// scorciatoie, il menu. Solo Esc annulla il gesto (onKey). Un posto solo: un gesto nuovo si aggiunge qui,
+// non nei punti che lo guardano. Eccezione scritta in DESIGN §7 ("Rettangolo", scelta del 10/12):
+// rotellina e Ctrl+rotellina durante il rettangolo di selezione servono ad allungarlo oltre la parte
+// visibile, quindi per loro (wheel) il rettangolo non conta
+static bool gestureBusy(bool wheel = false) {
+    return A.tdrag.busy() || (!wheel && (MQ.armed || MQ.active)) || A.paneDrag >= 0 || A.colDrag >= 0 ||
+           A.favPress >= 0 || DD.armed || DD.zipWait || A.thumbDrag || PV.pane.thumbDrag || PV.selDrag || PV.barDrag >= 0 || g_fieldDrag;
+}
+
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
     profConfirmDrop(); // la tendina dei profili si è chiusa con la conferma accesa
-    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || confirmCancel())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato, barra di scorrimento: si torna a prima; cestino o profilo: niente conferma
-    if (A.tdrag.busy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
+    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || pressCancel() || dragHoldHover(pvDragCancel()) || dragHoldHover(fieldDragCancel()) || confirmCancel())) return; // scheda in mano, rettangolo (anche solo premuto), colonna, bordo, preferito trascinato, barra di scorrimento, file premuto (anche durante l'estrazione dallo zip): si torna a prima; selezione del testo, barra di una tabella Markdown e casella: finiscono lì; cestino o profilo: niente conferma. Esc tocca prima ciò che il mouse ha in mano
+    if (gestureBusy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
     // Il cestino di un preferito non ha un tasto che conferma: ogni altro tasto annulla e prosegue,
     // uno tenuto premuto non conta (confirmKey). Nella tendina dei profili, dove Canc conferma, i
     // tasti li guarda prima profMenuKey; non i modificatori da soli, che menuKey non le passa
-    bool modifier = vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU;
-    bool profKeys = A.menu.open && A.menu.kind == MENU_PROFILE && !modifier;
+    bool profKeys = A.menu.open && A.menu.kind == MENU_PROFILE && !keyIsModifier(vk);
     // Canc con "Togli?" acceso toglie solo la domanda: chi lo preme per confermare, come nella tendina
     // dei profili, manderebbe nel Cestino i file selezionati nella lista (scelta di Zyruel); nemmeno
     // le sue ripetizioni ci arrivano (g_delHeld). Nella casella di rinomina che ha i tasti (quella
@@ -222,18 +289,23 @@ static void onKey(WPARAM vk, bool alt) {
     // Ctrl+C/X/V, F2, la vista…) agiscono lì, nel suo PaneScope; quelli della finestra (schede,
     // cronologia, pannelli, Vai a, annulla, F12) restano della lista principale
     int mods = (ctrl ? KC : 0) | (shift ? KS : 0) | (alt ? KA : 0);
-    int cmd = shortcutCmd((UINT)vk, mods);
+    // Il tastierino numerico fa lo stesso dei tasti della riga dei numeri (Ctrl +/−/0 nella tabella)
+    const UINT tv = vk == VK_ADD ? VK_OEM_PLUS : vk == VK_SUBTRACT ? VK_OEM_MINUS : vk == VK_NUMPAD0 ? (UINT)'0' : (UINT)vk;
+    // Con Maiusc i tre tasti del testo valgono come senza (DESIGN §8, "Tastiera"): dove il + vuole Maiusc,
+    // Ctrl++ è Ctrl+Maiusc+=; − e 0 fanno lo stesso, perché i tre tasti della stessa cosa non si distinguano
+    const int lookMods = (tv == VK_OEM_PLUS || tv == VK_OEM_MINUS || tv == '0') && mods == (KC | KS) ? KC : mods;
+    int cmd = shortcutCmd(tv, lookMods);
     ListPane* kp = previewHasKeys() ? pvPane() : nullptr;
     bool window = false;
     switch (cmd) {
     case M_BACK: case M_FWD: case M_UP: case M_EDIT_PATH: case M_GOTO: case M_PREVIEW: case M_PREVIEW_SWAP: case M_SIDEBAR: case M_OPTIONS:
     case M_NEW_WINDOW: case M_TAB_NEW: case M_TAB_CLOSE: case M_FAV_TOGGLE: case M_UNDO: case M_REDO: case M_PANE_KEYS:
-    case M_PROFILE_MENU: case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_PANE_NEXT: case M_PANE_PREV:
+    case M_PROFILE_MENU: case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_CMP_WITH: case M_CMP_TO_RIGHT: case M_CMP_TO_LEFT: case M_PANE_NEXT: case M_PANE_PREV:
+    case M_STATS: case M_TAB_NEXT: case M_TAB_PREV: case M_FONT_STEP: case M_FONT_RESET:
         window = true;
         break;
     case 0:
-        window = vk == VK_F12 || (ctrl && (vk == VK_TAB || (vk >= '0' && vk <= '9') || vk == VK_NUMPAD0 ||
-                 vk == VK_OEM_PLUS || vk == VK_ADD || vk == VK_OEM_MINUS || vk == VK_SUBTRACT));
+        window = ctrl && vk >= '1' && vk <= '9'; // Ctrl+1…9 a mano, più sotto
         break;
     }
     PaneScope ps(kp && (!window || kp->renaming) ? kp : nullptr); // mentre si rinomina, tutti i tasti alla casella
@@ -248,9 +320,14 @@ static void onKey(WPARAM vk, bool alt) {
     // esattamente quei modificatori, ed eseguono lo stesso codice della voce di menu; qui sotto
     // restano quelli che dipendono dal contesto
     if (cmd) {
+        // Copia → e ← del confronto: un tasto tenuto premuto non la ripete. Alla ripetizione le righe sono ancora
+        // quelle di prima della copia (il confronto si rifà alla rilettura) e l'avviso dell'esito si coprirebbe con
+        // «già uguale» o con un conflitto che la copia di un attimo prima ha già risolto
+        if (g_keyRepeat && (cmd == M_CMP_TO_RIGHT || cmd == M_CMP_TO_LEFT)) return;
         CmdCtx c;
         c.target = A.tab; // Ctrl+W: la scheda attiva
         c.shift = shift;
+        c.dir = tv == VK_OEM_MINUS ? -1 : 1; // solo M_FONT_STEP la legge
         menuRun(cmd, c);
         return;
     }
@@ -291,20 +368,8 @@ static void onKey(WPARAM vk, bool alt) {
     case VK_APPS:
         onContextMenu(POINT{ -1, -1 });
         break;
-    case VK_TAB: // Ctrl+Tab, Ctrl+Shift+Tab: scheda successiva / precedente
-        if (ctrl && A.tabs.size() > 1) {
-            int n = (int)A.tabs.size();
-            tabActivate((A.tab + (shift ? n - 1 : 1)) % n);
-        }
-        break;
-    case VK_F12:
-        statsToggle(); // azzera i peggiori, anche quelli di [z]f (appStatsReset, render.cpp)
-        break;
     default:
         if (ctrl && vk >= '1' && vk <= '9') tabActivate(vk == '9' ? (int)A.tabs.size() - 1 : (int)(vk - '1'));
-        else if (ctrl && (vk == VK_OEM_PLUS || vk == VK_ADD)) fontSizeStep(1);
-        else if (ctrl && (vk == VK_OEM_MINUS || vk == VK_SUBTRACT)) fontSizeStep(-1);
-        else if (ctrl && (vk == '0' || vk == VK_NUMPAD0)) fontSizeStep(0);
         else if (ctrl && vk == 'A') { for (uint32_t ei : A.view) A.selFlags[ei] = 1; A.dirty = true; }
         else if (ctrl && vk == 'V') smartPaste();
         break;
@@ -317,7 +382,7 @@ static int altMods() {
 }
 
 static void onChar(wchar_t c) {
-    if (c < 32 || c == 127 || A.tdrag.busy()) return; // con la scheda in mano nessun carattere agisce (come onKey)
+    if (c < 32 || c == 127 || gestureBusy()) return; // con la scheda in mano nessun carattere agisce (come onKey)
     if (A.menu.open) { profMenuChar(c); return; } // solo la casella del nome di un profilo prende caratteri
     if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return; // scorciatoie Ctrl
     if (gotoChar(c)) return;
@@ -342,22 +407,34 @@ static void appResized() {
     if (!A.inSizeMove) sessionTouch(); // ingrandita o ridotta (col bordo: WM_EXITSIZEMOVE)
 }
 
+// Il primo clic sinistro che ha solo attivato un riquadro (WM_LBUTTONDOWN): quando e quale voce c'era sotto il mouse
+// (lista e voce). Se è il primo clic di un doppio clic, il secondo (WM_LBUTTONDBLCLK) apre quella voce, anche se
+// nel frattempo la lista si è mossa (una rilettura, lo scorrimento comune del confronto)
+struct ActClick { double at = -1e9; uint64_t listId = 0; uint32_t entry = UINT32_MAX; };
+static thread_local ActClick g_actClick;
+
+// ▯, il pulsante dei profili (in alto o nella banda) e i glifi dei gruppi (nella banda) sono della
+// finestra, non di un riquadro: un clic lì, con qualsiasi tasto, non attiva il riquadro che sta sotto
+// (DESIGN §7, "Riquadro attivo")
+static bool windowButtonAt(int x, int y) {
+    int ch = chromeHit(x, y);
+    return ch == CH_SIDEBAR || ch == CH_PROFILE || ch == CH_GROUP_FAV || ch == CH_GROUP_PC || cmpSwitchAt(x, y); // anche l'interruttore «Per contenuto»: è della finestra
+}
+
 // Un clic o un tasto (non un modificatore tenuto premuto) mentre il menu della shell si costruisce
 static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_NCLBUTTONDOWN ||
-        (msg == WM_KEYDOWN && !(lp & (1 << 30)) && wp != VK_SHIFT && wp != VK_CONTROL && wp != VK_MENU))
+        (msg == WM_KEYDOWN && !(lp & (1 << 30)) && !keyIsModifier(wp)))
         shellMenuCancel();
-}
-
-// Rotellina per gli elenchi che scorrono a righe intere (menu, "Vai a"). I touchpad di
-// precisione e le rotelle libere mandano frazioni di scatto: sommate, arrivano a una riga invece
-// di perdersi una per una nell'arrotondamento.
-static int wheelSteps(float lines) {
-    static thread_local float acc = 0;
-    acc += lines;
-    int n = (int)acc; // verso lo zero: il resto resta per il messaggio successivo
-    acc -= (float)n;
-    return n;
+    // Un clic sullo spazio vuoto della fila di schede di un riquadro non attivo lo attiva, e la
+    // finestra si trascina lo stesso (HTCAPTION): DESIGN §7 dice "si attiva con un clic in qualunque
+    // punto". Fuori dai gesti e dai pannelli aperti, come il clic nella lista
+    if (msg == WM_NCLBUTTONDOWN && wp == HTCAPTION && A.panes.size() > 1 && !A.menu.open && !OP.open && !gotoIsOpen() &&
+        !gestureBusy()) {
+        POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
+        ScreenToClient(A.hwnd, &c);
+        if (!anyEdgeAt(c.x, c.y)) paneClickActivate(c.x, c.y);
+    }
 }
 
 // Fine del trascinamento della barra di scorrimento (core/table-rows.cpp), della lista o
@@ -393,7 +470,7 @@ static thread_local DestroyParts t_destroy; // della finestra: una per thread (D
 // il tempo di ognuno: core/loop.cpp)
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un altro processo
-    if (msg == g_msgMenu && msg) { winOpenMenu((int)(short)LOWORD(lp), (int)(short)HIWORD(lp)); return 0; } // il menu del launcher (l'icona, --menu)
+    if (msg == g_msgMenu && msg) { winOpenMenu((int)(short)LOWORD(lp), (int)(short)HIWORD(lp), wp == 1); return 0; } // il menu del launcher (l'icona, --menu; wp 1: dalla tastiera)
     if (msg == g_msgLaunch && msg) { launcherCommand((int)wp); return 0; } // una voce fissa del menu del launcher: Nuova finestra, Opzioni…
     switch (msg) {
     case WM_COPYDATA: // cartella aperta da una seconda istanza di [z]f
@@ -427,7 +504,14 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             // Un riquadro non attivo: la freccia (il clic lo rende attivo); non sul bordo della barra
             // laterale, che è della finestra e sporge nel riquadro
-            if (A.colDrag < 0 && paneOutside(c.x, c.y) && panelEdgeAt(c.x, c.y) != EDGE_SIDE) break;
+            if (A.colDrag < 0 && paneOutside(c.x, c.y) && panelEdgeAt(c.x, c.y) != EDGE_SIDE) {
+                // Il bordo tra due colonne nell'intestazione del riquadro non attivo si prende al primo clic: ↔
+                if (int k = paneAt(c.x, c.y); k >= 0) {
+                    PaneOn on(k);
+                    if (colBorderAt(c.x, c.y) >= 0) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
+                }
+                break;
+            }
             int pe = A.colDrag >= 0 ? A.colDrag : panelEdgeAt(c.x, c.y);
             if (pe >= 0 || colBorderAt(c.x, c.y) >= 0) {
                 SetCursor(LoadCursorW(nullptr, edgeVertical(pe) ? IDC_SIZENS : IDC_SIZEWE)); // ↕ per l'anteprima in basso
@@ -452,11 +536,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             mqEnd(); colDragEnd(true); paneDragEnd(true); favMouseUp(false, false); zipDragCancel();
             tabDragEnd(false); // la scheda trascinata torna dov'era
             listThumbEnd(true); // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
-            pvSelDragStop(); // la selezione del testo resta com'è
+            pvSelDragStop(); // la selezione del testo e la barra di una tabella restano com'è
+            if (DD.armed) { DD.armed = false; DD.deferEntry = -1; } // il clic premuto su una voce: senza il mouse non è più un gesto
         }
         break;
     case WM_CONTEXTMENU:
-        if (OP.open || gotoIsOpen() || A.tdrag.busy()) return 0;
+        if (OP.open || gotoIsOpen() || gestureBusy()) return 0;
         if (lp != -1) { // dal mouse (da tastiera lp è -1): nel pannello F12 niente menu di ciò che copre
             POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
             ScreenToClient(hwnd, &c);
@@ -466,9 +551,17 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_FSDONE:
         onFsDone((DWORD)wp, (FsJob*)lp);
+        closeIfIdle(); // dopo il PaneOn dell'esito: la chiusura vede il riquadro attivo vero
         return 0;
     case WM_APP_LISTING:
         onListing((Listing*)lp);
+        return 0;
+    case WM_APP_COMPARE:
+        if (wp == 1) cmpLayoutApply(); // i riquadri hanno cambiato posto (cmpLayoutMoved)
+        else onCompare((CmpRes*)lp);   // nullptr: il confronto si è spento (cmpOff)
+        return 0;
+    case WM_APP_CMPDEEP:
+        onCmpDeep((CmpDeepRes*)lp);
         return 0;
     case WM_APP_CRUMB:
         onCrumbResult((CrumbRes*)lp);
@@ -533,20 +626,22 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onStartFail((DWORD)wp, (ProcStart*)lp);
         return 0;
     case WM_APP_DEFAULT:
-        if (lp & 2) onDefaultDone(wp != 0, (lp & 1) != 0); // le altre finestre rileggono solo lo stato
+        if (lp & 2) onDefaultDone(wp != 0, (lp & 1) != 0, (LONG)(lp >> 8)); // le altre finestre rileggono solo lo stato
         if (OP.open) OP.defaultState = defaultState();
         A.dirty = true;
         return 0;
     case WM_APP_ICONAUTO:
-        if (lp & 2) onIconAutoDone(wp != 0, (lp & 1) != 0, (lp & 4) != 0);
+        if (lp & 2) onIconAutoDone(wp != 0, (lp & 1) != 0, (lp & 4) != 0, (lp & 8) != 0, (LONG)(lp >> 8));
         if constexpr (kIconAutoShown) if (OP.open) OP.iconAuto = iconAutoState();
         A.dirty = true;
         return 0;
     case WM_APP_DROPDONE:
         onShellDrop((ShellDrop*)lp);
+        closeIfIdle(); // come WM_APP_FSDONE
         return 0;
     case WM_APP_FILEOP:
         onFileJob((FileJob*)lp);
+        closeIfIdle(); // come WM_APP_FSDONE
         return 0;
     case WM_APP_FAVDROP:
         onFavDrop((FavDrop*)lp);
@@ -649,6 +744,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 1) panesNoticeTimer(); // un avviso scaduto, in qualunque riquadro
         if (wp == 2) { KillTimer(hwnd, 2); panesLoadingTimer(); } // un altro riquadro che carica: anche il suo "caricamento…"
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
+        if (wp == 25) { gotoWaitTimer(); return 0; } // "Vai a": Invio aspetta l'esito della verifica (anello, poi il tetto)
         if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
         if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
         if (wp == 23) { sessionOnTimer(); return 0; } // schede.txt dopo una serie di cambi
@@ -670,10 +766,22 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_keyRepeat = (lp & (1 << 30)) != 0; // la conferma sul posto (onKey, profiles.cpp): Canc tenuto premuto nella tendina
         if (!g_keyRepeat) g_delHeld = false;
         else if (wp == VK_DELETE && g_delHeld) return 0; // ha confermato o tolto una conferma: non manda la lista nel Cestino
-        onKey(wp, false);
+        // Con Ctrl e Alt insieme Windows manda WM_KEYDOWN e non WM_SYSKEYDOWN (provato con i tasti veri, 19/12): senza
+        // questo Ctrl+Alt+→ valeva Ctrl+→. Conta l'Alt sinistro: l'Alt destro è AltGr, che nelle tastiere italiane
+        // e simili è Ctrl+Alt (e scrive caratteri), e non deve far partire le scorciatoie con Alt
+        if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_LMENU) < 0) {
+            gotoWaitKey(wp, true); // come WM_SYSKEYDOWN: un Invio di "Vai a" che aspetta l'esito lo annulla ogni altro tasto
+            onKey(wp, true);
+        } else {
+            onKey(wp, false);
+        }
         return 0;
     case WM_SYSKEYDOWN:
+        // Un gesto in corso inibisce tutto tranne Esc (DESIGN §7): anche Alt+F4 e Alt+Spazio, che
+        // altrimenti chiuderebbero la finestra o aprirebbero il suo menu a metà del gesto
+        if (gestureBusy()) return 0;
         tipHide();
+        gotoWaitKey(wp, true); // un Invio di "Vai a" che aspetta l'esito: Alt+tasto lo annulla come ogni altro tasto
         // Alt+frecce, Alt+Invio, Alt+P (il riquadro di anteprima di Explorer)…: quelli della tabella.
         // Gli altri (Alt+F4, Alt+Spazio) restano a Windows.
         if (shortcutCmd((UINT)wp, altMods())) {
@@ -698,15 +806,31 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == VK_F10 || wp == VK_MENU) return 0;
         break;
     case WM_SYSCHAR: // un tasto Alt della tabella: niente segnale acustico di Windows
+        if (gestureBusy()) return 0; // Alt+Spazio arriva da qui: con un gesto in corso non apre il menu di sistema
         if (wp < 128 && shortcutCmd((UINT)towupper((wint_t)wp), altMods())) return 0;
         break;
     case WM_CHAR:
         onChar((wchar_t)wp);
         return 0;
     case WM_MOUSEWHEEL: {
-        if (A.tdrag.busy()) return 0; // una scheda in mano: né la lista né lo zoom si muovono sotto
+        if (gestureBusy(true)) return 0; // un gesto in corso: né la lista né lo zoom si muovono sotto (tranne col rettangolo: serve ad allungarlo)
         tipHide();
         float lines = (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
+        // Durante il rettangolo la rotellina è della sua lista, ovunque sia il mouse (DESIGN §7,
+        // "Rettangolo"): uscito sopra la barra laterale, l'anteprima o un altro riquadro, scorrerebbe
+        // quelli, e Ctrl+rotellina cambierebbe la vista dell'anteprima invece di quella del rettangolo
+        if (MQ.active) {
+            if (MQ.preview && !mqScope()) { mqEnd(); return 0; } // l'anteprima non mostra più una cartella
+            if (GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) {
+                A.wheelAcc += GET_WHEEL_DELTA_WPARAM(wp);
+                while (A.wheelAcc >= WHEEL_DELTA) { A.wheelAcc -= WHEEL_DELTA; MQ.preview ? previewZoom(A.prevZoom + 1) : zoomStep(1); }
+                while (A.wheelAcc <= -WHEEL_DELTA) { A.wheelAcc += WHEEL_DELTA; MQ.preview ? previewZoom(A.prevZoom - 1) : zoomStep(-1); }
+            } else {
+                PaneScope ps(mqScope());
+                listWheel(lines);
+            }
+            return 0;
+        }
         if (A.menu.open) {
             POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
             ScreenToClient(hwnd, &c);
@@ -764,12 +888,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             sideHoverAt(c.x, c.y);
             return 0;
         }
+        if (c.x < A.sidebar.w && c.y >= A.sidebar.top) return 0; // la barra in fondo (⚙) e la banda sono della colonna: non scorrono la lista lontana
         listWheel(lines);
         return 0;
     }
     case WM_MOUSEHWHEEL: { // rotellina di lato (o il touchpad): per ora solo le tabelle del Markdown che scorrono
         tipHide();
-        if (A.tdrag.busy()) return 0; // la scheda in mano: niente scorre di lato sotto
+        // Un gesto in corso, anche il rettangolo (anche solo premuto): niente scorre di lato sotto (del
+        // rettangolo è solo la rotellina verticale, che scorre la sua lista)
+        if (gestureBusy()) return 0;
         if (A.menu.open || OP.open || gotoIsOpen()) return 0;
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
         ScreenToClient(hwnd, &c);
@@ -812,11 +939,16 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.thumbDrag) { tableScrollBarMove(A, lines(), x, y); return 0; }
         if (ListPane* p = pvPane(); p && p->thumbDrag) { PaneScope ps(p); tableScrollBarMove(A, lines(), x, y); return 0; }
         if (statsAt(x, y)) { hoverClear(); return 0; } // nel pannello F12: niente hover su ciò che copre
-        if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ⚙, profili e ▯, della finestra
+        cmpColHover(x, y); // l'intestazione di mezzo del confronto: non durante un gesto (la barra di scorrimento) né sotto F12
+        if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ▯ e profili, della finestra
             int ch = chromeHit(x, y);
-            if (ch == CH_NONE || ch != CH.hover) hoverClear(); // entrando su ⚙: via l'hover di prima
+            const bool sw = cmpSwitchAt(x, y); // e per l'interruttore del confronto, che è della finestra
+            // entrando su ▯: via l'hover di prima; restando su ▯ o sull'interruttore no, se no il tooltip già aperto si chiude a ogni pixel
+            const bool same = ch != CH_NONE ? ch == CH.hover : (sw && A.cmpSwHover);
+            if (!same) hoverClear();
             chromeSetHover(ch);
-            if (ch != CH_NONE) tipMouseMove(x, y); // tipTarget dà solo quelli; il tooltip già aperto resta
+            if (sw != A.cmpSwHover) { A.cmpSwHover = sw; A.dirty = true; }
+            if (ch != CH_NONE || sw) tipMouseMove(x, y); // tipTarget dà solo quelli; il tooltip già aperto resta
             return 0;
         }
         listHoverAt(x, y);
@@ -825,6 +957,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (pvViewAt(x, y) != PV.viewHover) { PV.viewHover = !PV.viewHover; A.dirty = true; }
         tabHoverAt(x, y);
         sideHoverAt(x, y);
+        sidebarOptionsHover(x, y);
         int ch = crumbHit(x, y);
         if (ch != CB.hover) { CB.hover = ch; A.dirty = true; }
         chromeSetHover(chromeHit(x, y));
@@ -836,6 +969,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         bool vc = viewCtlAt(x, y);
         if (vc != A.viewHover) { A.viewHover = vc; A.dirty = true; }
+        bool sw = cmpSwitchAt(x, y);
+        if (sw != A.cmpSwHover) { A.cmpSwHover = sw; A.dirty = true; }
         tipMouseMove(x, y);
         return 0;
     }
@@ -845,8 +980,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         hoverClear();
         return 0;
     case WM_LBUTTONDOWN: {
+        if (rightGesture()) return 0; // il gesto del destro in corso: il sinistro non fa niente
         tipHide();
         MQ.lost = false; // una pressione nuova: il rettangolo chiuso prima non tiene più fermo il mouse
+        g_actClick.at = -1e9; // vale solo per il doppio clic subito dopo l'attivazione: un clic nuovo lo chiude (la attiva più sotto, se serve)
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
         if (statsAt(x, y)) { SetFocus(hwnd); return 0; } // nel pannello F12 il clic non va a ciò che copre
@@ -871,13 +1008,41 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (optionsMouseDown(x, y)) return 0;
         renameCommitAll();
         if (paneRenameHolds(x, y)) return 0;
+        if (cmpColDown(x, y)) return 0; // intestazione della colonna di mezzo del confronto: ordina, o l'imbuto apre il filtro
         if (paneEdgeDown(x, y, false)) return 0; // bordo tra due riquadri: le loro misure
-        // Un clic in un riquadro non attivo lo rende attivo, e vale lì: anche per la serie di clic
-        // sulle schede, che riparte dalla sua fila. Il bordo della barra laterale è della finestra
-        if (panelEdgeAt(x, y) != EDGE_SIDE && paneClickActivate(x, y)) tabBarRestart(y);
-        bool onPath = onPathBar(x, y);
+        // Il primo clic sinistro in un riquadro non attivo lo rende attivo e basta, ovunque cada (voce, segno di
+        // ordine o filtro, titolo di gruppo, intestazione, barra di scorrimento, schede, percorso): né selezione né
+        // ordinamento né filtro (deciso il 20/12/2026: una regola sola). Anche la serie di clic
+        // sulle schede riparte dalla sua fila. Il bordo della barra laterale, ▯ e il pulsante dei profili sono
+        // della finestra: non ne attivano nessuno (e non rileggono la sua cartella)
+        // L'interruttore «Per contenuto» della finestra del confronto è della finestra, come ▯: vale anche nel
+        // riquadro non attivo (sta nella barra del riquadro di destra), senza attivarlo
+        if (cmpSwitchAt(x, y)) { cmpContentCommand(); return 0; }
         int chId = chromeHit(x, y);
-        if (chId != CH_NONE) { chromeExec(chId); return 0; } // ⚙, profili, ▯, ← → ↑, ☆, ◨, ˅
+        ActClick ac; // la voce sotto il mouse prima: l'attivazione può riordinare le righe (col confronto)
+        if (int pk = paneAt(x, y); pk >= 0 && pk != A.pane) {
+            PaneOn on(pk);
+            PaneScope ps(pvPaneAt(x, y)); // la voce di una cartella nell'anteprima del riquadro, se il clic cade lì
+            if (int r = itemAt(x, y); r >= 0 && A.cur) { ac.listId = A.cur->id; ac.entry = A.view[(size_t)r]; }
+        }
+        if (!windowButtonAt(x, y) && panelEdgeAt(x, y) != EDGE_SIDE && paneClickActivate(x, y)) {
+            tabBarRestart(y);
+            // La presa del bordo dell'anteprima, o di una colonna nell'intestazione, del riquadro appena attivato
+            // vale subito, come prima (il gesto è dell'utente, non un clic su un contenuto): più sotto parte il
+            // trascinamento (deciso il 21/12/2026)
+            if (panelEdgeAt(x, y) < 0 && colBorderAt(x, y) < 0) {
+                g_actClick = ac;
+                g_actClick.at = nowMs();
+                // La tastiera va a ciò che si è toccato, come un clic (lista o anteprima): è per riquadro. Per la
+                // lista vale tutta la sua colonna, intestazione e barra in fondo comprese, come il clic che segue
+                if (pvPaneAt(x, y) || pvTextAt(x, y)) PV.keys = true;
+                else if (!inPreview(x, y) && x >= A.listX && x < A.listR && y >= A.bodyY && y < A.footY) PV.keys = false;
+                return 0;
+            }
+        }
+        bool onPath = onPathBar(x, y);
+        if (chId != CH_NONE) { chromeExec(chId); return 0; } // ▯, profili, ← → ↑, ☆, ◨, ˅
+        if (sidebarOptionsAt(x, y)) { optionsOpen(); return 0; } // ⚙ in fondo alla barra laterale o nella banda: prima del suo ramo (x < w)
         if (tableFilterClearAt(A, x, y)) {
             A.filter.clear(); // × del filtro
             rebuildView(true);
@@ -932,10 +1097,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (int fc = colGlyphAt(x, y); fc >= 0) { menuOpenFilter(fc, colGlyphBox(fc).x); return 0; } // imbuto: il filtro della colonna
             int col = colAt(x);
             if (col < 0) return 0; // Elenco e Icone: fuori dalle etichette
-            if (col == A.sortCol) A.sortDesc = !A.sortDesc;
-            else { A.sortCol = col; A.sortDesc = kCols[col].desc; } // date e dimensioni dal più recente e dal più grande, il resto dalla A
-            resort();
-            A.dirty = true;
+            colSortClick(col);
             return 0;
         }
         PaneScope ps(pp);
@@ -943,14 +1105,16 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // lo fa saltare lì. A destra delle voci il clic non va oltre, anche fuori dalla barra
         if (tableScrollBarDown(A, lines(), x, y) || x >= itemsRight()) return 0;
         if (!A.cur || y >= A.listTop + A.listH) return 0;
-        int r = itemAt(x, y);
+        bool blank;
+        int r = itemAt(x, y, &blank);
         bool shift = (wp & MK_SHIFT) != 0, ctrl = (wp & MK_CONTROL) != 0;
         // Da icona o nome di una voce già selezionata si trascinano i file (il clic
         // vale al rilascio, così si può trascinare tutta la selezione); da ogni altro punto, nome
         // di una voce non selezionata compreso, il clic vale subito e trascinando parte il rettangolo.
         if (r >= 0 && !shift && isSel(A.view[r]) && itemGrabHit(r, x, y)) {
-            A.sel = r;
-            DD.deferRow = r;
+            dragCursorTo(r);
+            DD.deferEntry = (int)A.view[r];
+            DD.deferList = A.cur->id;
             DD.deferToggle = ctrl;
             A.dirty = true;
             dragArm(x, y, MK_LBUTTON);
@@ -965,11 +1129,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int gp = r < 0 ? groupHeadAt(x, y) : -1;
         A.groupPressed = gp >= 0;
         if (gp >= 0) { A.groupPressV = A.groups[gp].v; A.groupPressPath = A.cur->path; A.groupPressCol = A.groupCol; }
-        mqPress(x, y, r, shift, ctrl);
+        mqPress(x, y, r, shift, ctrl, blank);
         return 0;
     }
     case WM_MBUTTONDOWN: { // clic centrale: cartella in nuova scheda, scheda chiusa
-        if (A.tdrag.busy()) return 0; // la scheda in mano non si chiude da sotto
+        if (gestureBusy()) return 0; // la scheda in mano non si chiude da sotto
         tipHide();
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
@@ -981,6 +1145,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (OP.open || statsAt(x, y)) return 0;
         if (fieldAt(x, y)) return 0; // la casella della rinomina copre la voce: niente scheda su un nome che sta cambiando
         if (paneRenameHolds(x, y)) return 0;
+        if (anyEdgeAt(x, y)) return 0; // la presa di un bordo: col clic centrale non succede niente (DESIGN §7, "Bordi")
+        if (windowButtonAt(x, y)) return 0; // pulsanti della finestra
         if (paneClickActivate(x, y)) tabBarRestart(y); // in un riquadro non attivo: la scheda nuova o chiusa è sua
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
@@ -995,7 +1161,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_MBUTTONDBLCLK: { // clic centrali in fretta sulle schede: chiude anche quella arrivata sotto il mouse
-        if (A.tdrag.busy()) return 0; // la scheda in mano non si chiude da sotto
+        if (gestureBusy()) return 0; // la scheda in mano non si chiude da sotto
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
         // Se il primo clic ha chiuso "Vai a" o un menu, il secondo non chiude la scheda (come
@@ -1011,8 +1177,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         break; // altrove il secondo clic centrale non fa niente (DefWindowProc)
     }
+    case WM_RBUTTONDBLCLK: // il secondo clic destro in fretta: non è gestito, ma conta come una pressione per il rilascio che segue
+        g_rightIgnored = gestureBusy();
+        break;
     case WM_RBUTTONDOWN:
-        if (A.tdrag.busy()) return 0; // niente selezione né menu con una scheda in mano (WM_CONTEXTMENU sotto)
+        g_rightIgnored = gestureBusy();
+        if (g_rightIgnored) return 0; // niente selezione né menu con una scheda in mano (WM_CONTEXTMENU sotto)
         tipHide();
         if (!(A.menu.open && menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) && anyEdgeAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {
             menuClose(); // la fascia di un bordo: niente riquadro attivato, selezione né menu (onContextMenu)
@@ -1020,14 +1190,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (A.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {
             menuClose(); // poi WM_CONTEXTMENU lo riapre qui, nel riquadro toccato
-            if (!A.renaming && !PV.pane.renaming && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)))
+            if (!A.renaming && !PV.pane.renaming && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) && !windowButtonAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)))
                 paneClickActivate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         } else if (OP.open || gotoIsOpen() || statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {} // sotto il pannello niente menu (WM_CONTEXTMENU) né tastiera che passa alla lista
         else {
             int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
             // Il menu che segue è del riquadro toccato; non su un menu aperto che sporge in un altro
-            // riquadro (attivarlo lo chiuderebbe, e si aprirebbe quello di ciò che sta sotto)
-            if (!A.renaming && !PV.pane.renaming && !A.menu.open) paneClickActivate(x, y);
+            // riquadro (attivarlo lo chiuderebbe, e si aprirebbe quello di ciò che sta sotto), né sui
+            // pulsanti della finestra, come il sinistro
+            if (!A.renaming && !PV.pane.renaming && !A.menu.open && !windowButtonAt(x, y)) paneClickActivate(x, y);
             ListPane* pp = pvPaneAt(x, y);
             // Sopra un menu aperto la tastiera resta dov'è; durante una rinomina anche (il tasto destro lì
             // non apre menu, onContextMenu): Invio, Esc e Ctrl+A restano della casella
@@ -1039,6 +1210,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     case WM_RBUTTONUP: // senza trascinamento: DefWindowProc manda WM_CONTEXTMENU
+        if (g_rightIgnored) { g_rightIgnored = false; return 0; } // premuto durante un gesto: ignorato, e il rilascio con lui
+        // Il gesto è del sinistro (premuto e ancora armato): il destro non fa niente, nemmeno il menu
+        if ((DD.armed || DD.zipWait) && DD.armButton != MK_RBUTTON) return 0; // anche l'estrazione da zip col sinistro premuto
         if (DD.armed) { DD.armed = false; ReleaseCapture(); }
         zipDragCancel();
         break;
@@ -1047,6 +1221,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         menuClose();
         break;
     case WM_LBUTTONUP:
+        if (rightGesture()) return 0; // il gesto del destro in corso: il sinistro non lo annulla
         MQ.lost = false; // rilasciato: hover e tooltip tornano
         if (g_fieldDrag) { g_fieldDrag = nullptr; ReleaseCapture(); return 0; } // la pressione era nella casella
         if (tabDragUp()) return 0; // una scheda trascinata: rilasciata (un clic sulla scheda prosegue sotto)
@@ -1089,12 +1264,16 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     case WM_LBUTTONDBLCLK: {
+        if (rightGesture()) return 0;
         int y = GET_Y_LPARAM(lp), x = GET_X_LPARAM(lp);
         tabBarPress(y);
         if (statsAt(x, y)) return 0; // nel pannello F12, come il clic
         // Doppio clic nella casella: la parola. Non se il primo clic era su una voce di menu che l'ha
         // fatta comparire lì sotto ("Rinomina" sopra il nome, in Icone): il secondo non va a lei
         if (nowMs() - g_menuClickAt >= GetDoubleClickTime() && fieldMouseDown(x, y, false, true)) return 0;
+        // "Confronta con…" apre "Vai a" dalla voce di menu: il secondo clic non sceglie la cartella che
+        // l'elenco, appena comparso, ha sotto il mouse
+        if (GT.open && nowMs() - g_menuClickAt < GetDoubleClickTime()) return 0;
         if (gotoDblClk(x, y, (wp & MK_CONTROL) != 0)) return 0;
         // Un menu rimasto aperto dopo il primo clic (voci a spunta): il secondo conta come un clic, al
         // rilascio. Senza, finirebbe alla voce della lista che il menu copre
@@ -1104,11 +1283,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (nowMs() - g_menuClickAt < GetDoubleClickTime()) return 0;
         int chId = chromeHit(x, y);
         bool nav = chId >= CH_BACK && chId <= CH_UP;
-        // ⚙, profili, ▯ ☆ ˅ ◨: il secondo clic non riapre né richiude. Prima delle opzioni: su ⚙, appena
-        // aperte, sarebbe un clic fuori dal pannello e le richiuderebbe
-        if (chId != CH_NONE && !nav) return 0;
+        // ▯, profili, ☆ ˅ ◨ e ⚙ (in fondo alla barra o nella banda): il secondo clic non riapre né richiude.
+        // Prima delle opzioni: su ⚙, appena aperte, sarebbe un clic fuori dal pannello e le richiuderebbe
+        if ((chId != CH_NONE && !nav) || sidebarOptionsAt(x, y)) return 0;
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
         if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
+        if (cmpColAt(x, y) == CMC_HEAD) return 0; // intestazione di mezzo: il secondo clic non ordina di nuovo né riapre il filtro (come nelle altre colonne)
         if (paneEdgeDown(x, y, true)) return 0; // bordo tra due riquadri: i due lati uguali
         if (y >= A.tabY && y < A.tabY + A.tabH && A.tabHoldW > 0) { // × cliccate in fretta: sotto il mouse c'è già la × della scheda dopo
             bool closeHit, plusHit;
@@ -1133,13 +1313,28 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // (navigate, dal PaneScope)
         if (previewTextDblClk(x, y)) return 0; // nel testo dell'anteprima: la parola
         PaneScope ps(pvPaneAt(x, y));
-        if (itemAt(x, y) >= 0 && !(wp & (MK_SHIFT | MK_CONTROL))) { A.sel = itemAt(x, y); openSelected(); }
+        int r = itemAt(x, y);
+        // Il primo clic ha solo attivato il riquadro: apre la voce che ha cliccato, non quella che dopo uno spostamento
+        // della lista sta ora sotto il mouse (anche se sotto non c'è più una voce); se non c'è più nella vista, niente
+        const bool afterActivation = nowMs() - g_actClick.at < GetDoubleClickTime();
+        g_actClick.at = -1e9;
+        if (afterActivation) {
+            if (wp & (MK_SHIFT | MK_CONTROL)) return 0;
+            if (!A.cur || A.cur->id != g_actClick.listId || g_actClick.entry == UINT32_MAX) return 0;
+            r = viewIndexOf((int)g_actClick.entry);
+        }
+        if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL))) {
+            // Il primo clic non l'ha selezionata (era solo attivazione): come un clic, la voce diventa la sola selezionata
+            if (afterActivation || !isSel(A.view[(size_t)r])) moveCursorTo(r, false, false);
+            A.sel = r;
+            openSelected();
+        }
         return 0;
     }
     case WM_XBUTTONDOWN:
-        if (A.tdrag.busy()) return TRUE; // Indietro e Avanti non cambiano cartella sotto la scheda in mano
+        if (gestureBusy()) return TRUE; // Indietro e Avanti non cambiano cartella sotto la scheda in mano
         if (paneRenameHolds(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) return TRUE;
-        if (!OP.open && !gotoIsOpen() && !A.menu.open && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) paneClickActivate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); // Indietro e Avanti del riquadro sotto il mouse
+        if (!OP.open && !gotoIsOpen() && !A.menu.open && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) && !anyEdgeAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) && !windowButtonAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) paneClickActivate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); // Indietro e Avanti del riquadro sotto il mouse
         historyCmd(GET_XBUTTON_WPARAM(wp) == XBUTTON1 ? M_BACK : M_FWD);
         return TRUE;
     case WM_XBUTTONUP: // già eseguito alla pressione: niente WM_APPCOMMAND da DefWindowProc, si navigherebbe due volte
@@ -1149,7 +1344,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int id = c == APPCOMMAND_BROWSER_BACKWARD ? M_BACK : c == APPCOMMAND_BROWSER_FORWARD ? M_FWD
                : c == APPCOMMAND_BROWSER_REFRESH ? M_REFRESH : 0;
         if (!id) break; // volume, musica…: a Windows, anche con la scheda in mano
-        if (A.tdrag.busy()) return TRUE; // la cartella non cambia sotto la scheda in mano
+        if (gestureBusy()) return TRUE; // la cartella non cambia sotto la scheda in mano
+        // Un tasto laterale sopra la barra del titolo arriva qui (DefWindowProc lo trasforma): come sulla
+        // lista (WM_XBUTTONDOWN) vale per il riquadro sotto il mouse, non per quello attivo
+        if (GET_DEVICE_LPARAM(lp) == FAPPCOMMAND_MOUSE && !OP.open && !gotoIsOpen() && !A.menu.open) {
+            POINT c;
+            GetCursorPos(&c);
+            ScreenToClient(hwnd, &c);
+            if (!statsAt(c.x, c.y) && !anyEdgeAt(c.x, c.y) && !windowButtonAt(c.x, c.y)) paneClickActivate(c.x, c.y);
+        }
         PaneScope ps(id == M_REFRESH && previewHasKeys() ? pvPane() : nullptr); // Aggiorna come F5: con la tastiera nell'anteprima rilegge quella
         historyCmd(id);
         return TRUE;
@@ -1191,14 +1394,20 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         devFrameStats(); // core/loop.cpp: i tempi dei frame di ogni finestra, anche l'ultima
 #endif
         winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera workDrain
+        cmpWindowClosed(); // il conto delle finestre col confronto acceso (gli esiti ricordati)
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
-        restartKeep();    // le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine
+        InterlockedExchange(&WIN_LIVE->gone, 1);        // runSync: la rilettura del disco smette, nessuno aspetta l'esito
+        // Le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine. Non quelle della finestra
+        // del confronto: si chiude e non torna (DESIGN §10; una riga «finestra=» senza schede aprirebbe una finestra qualunque)
+        if (!A.cmpWin) restartKeep();
         // Dopo un aggiornamento, chiusa prima di aver aperto le altre finestre: le apre adesso, o si
-        // perderebbero (il file è già cancellato). Prima di winsClosing: contano, il processo resta
+        // perderebbero (il file è già cancellato). Prima di winsClosingState: contano, il processo resta
         restartOpenRest();
-        bool last = winsClosing();
-        if (A.closePending) winHidden(false); // chiusa in attesa e ora finita: non conta più tra le nascoste (A.closePending resta, lo guarda sessionLeave)
-        sessionLeave(last, winsShownLast()); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
+        bool shownLast;
+        bool last = winsClosingState(A.closePending, shownLast); // chiusa in attesa e ora finita: non conta più tra le nascoste, nello stesso conto
+        winsLeft(); // dopo winsClosingState: la prenotazione di uscita (winsLeaveClaim) finisce con la chiusura
+        if (A.closePending) sessionHidden(false); // A.closePending resta: lo guarda sessionLeave
+        sessionLeave(last, shownLast); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
         part(0);
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
         // a Windows, altrimenti un "Incolla" successivo riceve solo l'elenco dei file e perde

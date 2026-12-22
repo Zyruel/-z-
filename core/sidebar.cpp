@@ -16,6 +16,25 @@
 #endif
 #define ZF_SIDEBAR
 
+// Le due chiavi della barra laterale di una finestra in un testo "chiave=valore" (impostazioni.txt;
+// in [z]f anche il blocco di una sessione salvata o di un profilo): il
+// testo e la lettura con i loro limiti in un posto solo, così il file delle impostazioni e le sessioni
+// restano d'accordo. La lettura dice se la chiave era sua. La larghezza fuori da SIDE_MIN…COL_MAX
+// (un numero scritto a mano sbagliato) si scarta; il massimo vero lo decide la finestra (sidebarLayout)
+[[maybe_unused]] static std::string sidebarSettingsText() {
+    return std::string("barra_laterale=") + (UI.sidebar.visible ? "1" : "0") + "\r\n"
+         + "barra_laterale_larghezza=" + std::to_string(lroundf(UI.sidebar.width)) + "\r\n";
+}
+[[maybe_unused]] static bool sidebarSettingsKey(const std::wstring& k, const std::wstring& v) {
+    if (k == L"barra_laterale") UI.sidebar.visible = v != L"0";
+    else if (k == L"barra_laterale_larghezza") {
+        int n = _wtoi(v.c_str());
+        if (n >= (int)ui::SIDE_MIN && n <= (int)ui::COL_MAX) UI.sidebar.width = (float)n;
+    }
+    else return false;
+    return true;
+}
+
 // La larghezza massima: una parte della finestra e quello che lascia keep (lo spazio che serve
 // all'app a destra; in [z]f il minimo dei riquadri), mai sotto SIDE_MIN. Si ferma lei, non l'app
 [[maybe_unused]] static float sidebarMaxW(float keep) {
@@ -26,11 +45,16 @@
 // resta dov'era e i pulsanti che l'app ci disegna in alto stanno sulla stessa colonna
 [[maybe_unused]] static float sidebarBandW() { return UI.tabH; }
 
+static void sidebarOptionsHover(int x, int y); // più sotto, con ⚙; sidebarLayout ne rifà l'hover
+
 // A ogni layout: la barra da top a bottom, le voci alte una riga; keep come in sidebarMaxW. opts: l'app
 // ha le opzioni, e la barra ha in fondo la sua barra alta come quelle delle app (UI.statusH) con ⚙;
 // nascosta, resta la banda (sidebarBandW) fino in fondo. Senza opzioni niente di tutto questo: nascosta
 // w è 0. Con la banda w non è 0 a barra nascosta: l'app disegna le voci e cerca il bordo solo se
-// UI.sidebar.visible (sidebarIn e sidebarEdgeAt lo fanno già)
+// UI.sidebar.visible (sidebarIn e sidebarEdgeAt lo fanno già). Il layout può spostare ⚙ sotto un mouse
+// fermo (finestra più alta, banda che torna barra): l'hover di ⚙ si rifà dall'ultimo punto dato a
+// sidebarOptionsHover, senza aspettare il movimento successivo (se l'app non la chiama mentre il mouse
+// si muove, per esempio con un menu aperto, il punto può essere vecchio: ⚙ si spegne al movimento dopo)
 [[maybe_unused]] static void sidebarLayout(float top, float bottom, float keep, bool opts = false) {
     Sidebar& s = UI.sidebar;
     s.top = top;
@@ -40,6 +64,7 @@
     s.itemH = UI.rowH;
     s.maxW = sidebarMaxW(keep);
     s.w = s.visible ? std::min(px(s.width), s.maxW) : (opts ? sidebarBandW() : 0);
+    sidebarOptionsHover(s.optsX, s.optsY);
 }
 
 // Aprire o nascondere (in [z]f ▯ e la sua scorciatoia): l'app rifà poi il suo layout
@@ -49,7 +74,9 @@
     s.visible = on;
     s.hover = -1;
     hoverFadeMoved(s.fade, -1);
-    settingsSave(); // ⚙ non si muove (barra o banda): il suo hover resta com'è
+    // ⚙ non si muove (barra o banda), e s.w e s.opts cambiano solo nel layout che l'app rifà subito:
+    // l'hover di ⚙ lo rifà sidebarLayout
+    settingsSave();
     UI.dirty = true;
 }
 
@@ -61,7 +88,8 @@
 [[maybe_unused]] static float sidebarChevronX() { return UI.sidebar.w - 1 - px(ui::SIDE_PAD) - F.lineH; }
 
 // Il punto è sulle voci della barra (sotto le righe in alto e sopra la barra in fondo; a barra nascosta,
-// banda compresa, mai)
+// banda compresa, mai). Il piede con ⚙ non è «dentro la barra» per scelta: ⚙ ha il suo test
+// (sidebarOptionsAt) e un'app che prova solo x < UI.sidebar.w lo deve fare prima, come [z]f (DESIGN §7)
 [[maybe_unused]] static bool sidebarIn(int x, int y) {
     const Sidebar& s = UI.sidebar;
     return s.visible && x >= 0 && x < s.w && y >= s.top && y < s.listBottom;
@@ -138,12 +166,20 @@ struct SidebarPen { float y, w, pad; };
 }
 
 // Il titolo di una sezione: il nome in C_DIM (C_TEXT sotto il mouse) e la freccia; il clic lo
-// gestisce l'app (apre o chiude, e lo ricorda)
-[[maybe_unused]] static void sidebarSection(SidebarPen& p, const wchar_t* t, bool hot, bool open) {
+// gestisce l'app (apre o chiude, e lo ricorda). glyph (un codice IC_*, 0 = nessuno): il glifo prima del
+// nome, nella colonna delle icone delle voci (larga I.size) e del colore del nome: così il nome parte
+// dove parte quello di una voce senza rientro, e di tanto si accorcia
+[[maybe_unused]] static void sidebarSection(SidebarPen& p, const wchar_t* t, bool hot, bool open, uint32_t glyph = 0) {
     float sh = sidebarSectionH();
     if (sidebarSeen(p.y, sh)) {
         float off = floorf((sh - F.lineH) * 0.5f) + px(ui::GAP_XS);
-        drawFoldName(p.pad, p.y + off, t, (int)wcslen(t), hot, p.w - p.pad - UI.rowH);
+        float nx = p.pad;
+        if (glyph) {
+            float gw = (float)I.size;
+            drawUiIcon(p.pad, p.y + px(ui::GAP_XS), gw, sh, glyph, hot ? C_TEXT : C_DIM);
+            nx += gw + px(ui::GAP_M);
+        }
+        drawFoldName(nx, p.y + off, t, (int)wcslen(t), hot, p.w - p.pad - UI.rowH);
         sidebarChevron(p.y + px(ui::GAP_XS), sh, open, hot);
     }
     p.y += sh;
@@ -161,10 +197,12 @@ struct SidebarPen { float y, w, pad; };
 // C_SEL e la pillola; parent (la voce contiene la corrente: in [z]f l'unità della cartella aperta)
 // solo la pillola, attenuata. rightText in C_DIM a destra (in [z]f lo spazio libero), used da 0 a 1:
 // la barra d'uso sotto il nome (C_ERR oltre USE_FULL; < 0 nessuna). keepTail: le lettere finali del nome
-// che restano anche quando non ci sta (drawTextKeepTail; in [z]f " (C:)")
+// che restano anche quando non ci sta (drawTextKeepTail; in [z]f " (C:)"). glyph (un codice IC_*, 0 =
+// nessuno) sta al posto dell'icona della shell, nello stesso riquadro e rientro, del colore del nome
 struct SidebarRow {
     int id = -1;
     const IconEntry* icon = nullptr;
+    uint32_t glyph = 0;
     uint32_t iconCol = 0;       // 0: C_ICON
     float indent = 0, right = 0;
     bool current = false, parent = false;
@@ -192,7 +230,8 @@ template <class Extra> static void sidebarRow(SidebarPen& p, const SidebarRow& r
         rrect(bx, y + floorf((ih - ph) * 0.5f), pw, ph, pw * 0.5f, r.current ? C_SEL_EDGE : C_SEL_EDGE_PARENT);
     }
     float iconS = (float)I.size;
-    if (r.icon) drawIcon(p.pad + r.indent, y + floorf((ih - iconS) * 0.5f), *r.icon, r.iconCol ? r.iconCol : C_ICON);
+    if (r.glyph) drawUiIcon(p.pad + r.indent, y, iconS, ih, r.glyph, r.current ? C_TEXT : C_DIM);
+    else if (r.icon) drawIcon(p.pad + r.indent, y + floorf((ih - iconS) * 0.5f), *r.icon, r.iconCol ? r.iconCol : C_ICON);
     float tx = p.pad + r.indent + iconS + px(ui::GAP_M);
     SidebarRowAt at{ y, textOff, r.right > 0 ? r.right : p.w - p.pad };
     bool bar = r.used >= 0;
@@ -241,6 +280,8 @@ template <class Extra> static void sidebarRow(SidebarPen& p, const SidebarRow& r
 
 // Il mouse in (x, y) (x < 0: è uscito): l'hover di ⚙
 [[maybe_unused]] static void sidebarOptionsHover(int x, int y) {
+    UI.sidebar.optsX = x;
+    UI.sidebar.optsY = y;
     bool on = x >= 0 && sidebarOptionsAt(x, y);
     if (on != UI.sidebar.optsHot) { UI.sidebar.optsHot = on; UI.dirty = true; }
 }

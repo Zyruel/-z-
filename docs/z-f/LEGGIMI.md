@@ -4,7 +4,7 @@ File explorer per Windows, veloce e leggero: C++ con Win32 e Direct3D 11, senza 
 dipendenze. L'obiettivo è che ogni operazione sembri istantanea. È gratuito e il codice è
 libero, con [licenza MIT](../../LICENSE). Fa parte della suite [z] ([README della suite](../../README.md)).
 
-**Versione attuale: 1.0.0-beta.14.** Cosa cambia in ogni versione è in [`NOVITA.md`](../../NOVITA.md).
+**Versione attuale: 1.0.0-beta.16.** Cosa cambia in ogni versione è in [`NOVITA.md`](../../NOVITA.md).
 
 ## Scaricare
 
@@ -24,6 +24,10 @@ bit (provato su Windows 11).
   percorsi di rete.
 - **Riquadri affiancati** (Alt+Shift+→, Alt+Shift+↓): la finestra si divide quante volte serve,
   ogni riquadro con le sue schede, il suo percorso, la sua lista e la sua anteprima.
+- **Confronto di due cartelle** in una finestra sua (Alt+C, o "Confronta" con due cartelle selezionate): le
+  due liste affiancate con in mezzo una colonna di glifi (diverso, solo qui) e una tinta sulle righe che
+  differiscono; "Per contenuto" nella barra in fondo confronta anche i byte, e Ctrl+Alt+→ e ← copiano da un
+  lato all'altro.
 - **Percorso a segmenti** cliccabili, con le sottocartelle in un menu su ogni "›".
 - **"Vai a"** (Ctrl+P): cerca mentre scrivi tra cartelle recenti, preferiti e le loro
   sottocartelle. Dal percorso (clic, Ctrl+L) parte dalla cartella aperta: si scrive il percorso
@@ -61,13 +65,13 @@ bit (provato su Windows 11).
   l'opzione "Una finestra per ogni cartella aperta da fuori", apre una finestra nuova). Con
   l'opzione "Schede riaperte all'avvio" si riparte dalle finestre e dalle schede che c'erano alla
   chiusura; dopo un crash tornano comunque.
-- **Profili** (pulsante dopo ⚙, Ctrl+Shift+P): tutte le finestre aperte, con le loro schede, la
+- **Profili** (pulsante dopo ▯, Ctrl+Shift+P): tutte le finestre aperte, con le loro schede, la
   loro anteprima e il loro posto, salvate con un nome, per passare da un lavoro all'altro con un clic.
 - **Si aggiorna da solo:** una volta al giorno guarda se c'è una versione nuova, la scarica, ne
   controlla la firma e la installa per il prossimo avvio. Un pallino su ⚙ lo segnala, e in fondo
   alle opzioni "Aggiorna" riavvia subito [z]f con le stesse schede. Si spegne nelle opzioni.
 - **Tema chiaro o scuro**, o come le app di Windows (il predefinito), anche quando lo si cambia.
-- **Opzioni** (⚙ in alto a sinistra, Ctrl+,) con effetto immediato.
+- **Opzioni** (⚙ in basso a sinistra, Ctrl+,) con effetto immediato.
 
 ## Scorciatoie
 
@@ -136,6 +140,8 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Canc due volte | Elimina il profilo evidenziato nella tendina dei profili (col mouse: due clic sul cestino) |
 | Ctrl+W · clic centrale sulla scheda | Chiude la scheda (l'ultima di un riquadro chiude il riquadro) |
 | Alt+Shift+→ · Alt+Shift+↓ | Divide il riquadro a destra · in basso, sulla stessa cartella |
+| Alt+C | "Confronta con…": apre "Vai a" per scegliere una cartella e la confronta, in una finestra del confronto, con quella del riquadro attivo (la scelta a destra) |
+| Ctrl+Alt+→ · Ctrl+Alt+← | Nella finestra del confronto copia le voci selezionate del riquadro di sinistra (o di sopra) in quello di destra · di destra in quello di sinistra: le "solo qui" nella riga vuota di fronte, le "diverse" al posto di quelle di fronte (che vanno nel Cestino); si annulla con Ctrl+Z |
 | F6 · Shift+F6 · clic nel riquadro | Passa al riquadro successivo · precedente |
 | Trascina il bordo tra due riquadri · doppio clic | Cambia le misure dei riquadri · li fa uguali |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |

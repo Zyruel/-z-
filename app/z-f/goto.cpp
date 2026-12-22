@@ -27,13 +27,20 @@ constexpr int READ_RECENTS = 20;      // sottocartelle lette per le recenti più
 constexpr int DIR_MAX = 3000;         // sottocartelle per cartella, al massimo
 constexpr int RESULTS = 50;           // risultati di una ricerca
 constexpr int CACHE_MAX = 300;        // cartelle con le sottocartelle in memoria
-constexpr double STALE_MS = 10000;    // sottocartelle in memoria più vecchie di così: si rileggono
-constexpr double ASK_AGAIN_MS = 30000;// lettura chiesta e mai arrivata (rete lenta): si richiede dopo
-}                                     // la soglia del registro è ui::LOG_GOTO (theme.h)
+}                                     // i tempi sono ui::GOTO_STALE e ui::GOTO_ASK_AGAIN, la soglia del registro ui::LOG_GOTO (theme.h)
 
 // --- cartelle recenti -------------------------------------------------------------------------
 struct Recent { std::wstring path; uint32_t visits; uint64_t last; }; // last: FILETIME
-struct Recents { std::vector<Recent> v; bool loaded = false; } RC;
+// Le recenti sono del processo, non della finestra: ogni finestra ha il suo thread dell'interfaccia, e
+// recentVisit in una gira insieme a gotoBuild in un'altra. Il lock le protegge; chi legge ne prende una
+// copia (recentSnapshot) e lavora su quella, con gli indici suoi (GoItem::recent): un'altra finestra
+// che toglie o aggiunge una voce non li sposta. Le funzioni recent* senza "Snapshot" prendono il lock
+// da sole, tranne quelle con "Locked", che lo vogliono già preso
+struct Recents { std::vector<Recent> v; bool loaded = false; SRWLOCK lock = SRWLOCK_INIT; } RC;
+struct RcLock {
+    RcLock() { AcquireSRWLockExclusive(&RC.lock); }
+    ~RcLock() { ReleaseSRWLockExclusive(&RC.lock); }
+};
 
 static uint64_t fileTimeNow() {
     FILETIME ft;
@@ -49,12 +56,12 @@ static float recentRank(const Recent& r, uint64_t now) {
     return logf(1.0f + (float)r.visits) + b;
 }
 
-static int recentFind(const std::wstring& path, size_t limit = (size_t)-1) {
+static int recentFindLocked(const std::wstring& path, size_t limit = (size_t)-1) {
     for (size_t i = 0; i < RC.v.size() && i < limit; i++) if (samePath(RC.v[i].path, path)) return (int)i;
     return -1;
 }
 
-static void recentSave() {
+static void recentSaveLocked() { // saveDataAsync mette in coda: non scrive dal thread dell'interfaccia
     if (!RC.loaded) return; // prima che arrivi il file si salverebbe un elenco parziale
     uint64_t now = fileTimeNow();
     std::vector<const Recent*> o;
@@ -66,7 +73,7 @@ static void recentSave() {
     saveDataAsync(L"recenti.txt", std::move(d));
 }
 
-static void recentTrim() {
+static void recentTrimLocked() {
     uint64_t now = fileTimeNow();
     while ((int)RC.v.size() > gotolim::RECENT_MAX) {
         size_t worst = 0;
@@ -78,23 +85,36 @@ static void recentTrim() {
 
 static void recentVisit(const std::wstring& path) {
     if (path.empty()) return; // Questo PC
-    int i = recentFind(path);
+    RcLock lk;
+    int i = recentFindLocked(path);
     if (i >= 0) { RC.v[i].visits++; RC.v[i].last = fileTimeNow(); RC.v[i].path = path; }
     else RC.v.push_back(Recent{ path, 1, fileTimeNow() });
-    recentTrim();
-    recentSave();
+    recentTrimLocked();
+    recentSaveLocked();
 }
 
 static void recentForget(const std::wstring& path) {
-    int i = recentFind(path);
+    RcLock lk;
+    int i = recentFindLocked(path);
     if (i < 0) return;
     RC.v.erase(RC.v.begin() + i);
-    recentSave();
+    recentSaveLocked();
+}
+
+// Una copia delle recenti, per un pannello: non cambia più mentre lo si usa
+static void recentSnapshot(std::vector<Recent>& out) {
+    RcLock lk;
+    out = RC.v;
 }
 
 // recenti.txt letto all'avvio. Le cartelle aperte prima del suo arrivo (la cartella iniziale) si
-// sommano a quelle del file.
-static void recentLoaded(const std::vector<std::wstring>& lines) {
+// sommano a quelle del file. Una volta sola nel processo: ogni finestra nuova rilegge il file, ma la
+// memoria ha già tutto (e anche le visite di dopo): sommarlo di nuovo raddoppierebbe le visite.
+// read false: il file non si è letto (il thread non è partito): non si segna come letto, così nessun
+// salvataggio lo riscrive con un elenco parziale (recentSaveLocked) e la finestra dopo lo legge davvero
+static void recentLoaded(const std::vector<std::wstring>& lines, bool read) {
+    RcLock lk;
+    if (RC.loaded || !read) return;
     size_t before = RC.v.size();
     for (const std::wstring& l : lines) {
         size_t a = l.find(L'\t'), b = a == std::wstring::npos ? a : l.find(L'\t', a + 1);
@@ -102,13 +122,13 @@ static void recentLoaded(const std::vector<std::wstring>& lines) {
         if (r.path.empty()) continue;
         if (a != std::wstring::npos) r.visits = (uint32_t)std::max(1, _wtoi(l.c_str() + a + 1));
         if (b != std::wstring::npos) r.last = _wcstoui64(l.c_str() + b + 1, nullptr, 10);
-        int i = recentFind(r.path, before); // solo tra le poche già in memoria
+        int i = recentFindLocked(r.path, before); // solo tra le poche già in memoria
         if (i >= 0) { RC.v[i].visits += r.visits; RC.v[i].last = std::max(RC.v[i].last, r.last); }
         else RC.v.push_back(std::move(r));
     }
     RC.loaded = true;
-    recentTrim();
-    if (before) recentSave();
+    recentTrimLocked();
+    if (before) recentSaveLocked();
 }
 
 // --- stato del pannello -----------------------------------------------------------------------
@@ -125,7 +145,7 @@ struct GoDir {                    // cartella di cui si conoscono le sottocartel
 struct GoItem {                   // voce in memoria: recente, preferito, unità, scheda
     std::wstring path, label, name; // name: ultimo elemento del percorso
     std::wstring labelFold, pathFold;
-    int recent = -1;              // indice in RC.v
+    int recent = -1;              // indice in GT.recents (la copia del pannello: recentSnapshot)
     bool drive = false;
     int bonus = 0;
 };
@@ -140,14 +160,29 @@ struct GoExec {
     bool busy = false;            // una verifica è in corso
     bool have = false;            // l'esito per forText: si esegue (altrimenti è una cartella, o niente)
     std::wstring forText, prog, params, cwd; // l'esito: file da lanciare, parametri, cartella di lavoro
+    bool settled = false;         // l'esito per asked è arrivato (o non può partire): Invio non ha niente da aspettare
+    std::wstring shownParams;     // i parametri della riga "Esegui": quelli dell'esito, o (riga rimasta dal testo di prima) quelli scritti ora
+    // Invio, Ctrl+Invio o un clic mentre la verifica del testo di adesso è in corso: si ricorda la scelta e si
+    // esegue all'arrivo dell'esito (onGotoRun), o allo scadere di GOTO_RUN_WAIT_MAX (gotoWaitTimer)
+    bool wait = false;
+    bool waitTab = false;         // in una scheda nuova
+    bool waitFirst = false;       // la scelta era la prima voce: se l'esito dice "Esegui", quella diventa la riga
+    bool waitHasPath = false;     // la voce scelta ha un percorso (non "Esegui", non lista vuota)
+    std::wstring waitPath;
+    double waitAt = 0;
 };
 
 struct GotoPanel {
     GoExec ex;
     bool execRow = false;         // il primo risultato è la riga "Esegui"
+    // "Confronta con…" (gotoOpenCompare): la cartella di partenza, a sinistra. Non vuota = "Vai a" sceglie la cartella di
+    // destra del confronto: solo cartelle vere (non Questo PC, non archivi, non file), niente riga "Esegui", niente scheda
+    // nuova, e la scelta apre la finestra del confronto invece di navigare. Vuota al chiudersi
+    std::wstring cmpFrom;
     bool open = false;
     double openedAt = 0, closedAt = -1e18;
     TextField field;
+    std::vector<Recent> recents;  // copia delle recenti del processo, presa a ogni gotoBuild: GoItem::recent la indicia
     std::vector<GoItem> items;
     std::vector<GoDir> dirs;
     std::unordered_map<std::wstring, int> dirIdx; // percorso in minuscolo → dirs
@@ -184,12 +219,6 @@ static void foldText(const wchar_t* s, size_t n, std::wstring& out) {
     }
 }
 static void foldText(const std::wstring& s, std::wstring& out) { foldText(s.c_str(), s.size(), out); }
-
-static std::wstring dirKey(std::wstring p) {
-    while (p.size() > 3 && p.back() == L'\\') p.pop_back();
-    if (!p.empty()) CharLowerBuffW(&p[0], (DWORD)p.size());
-    return p;
-}
 
 static int gotoDir(const std::wstring& path) {
     std::wstring k = dirKey(path);
@@ -270,8 +299,8 @@ static void gotoRead(const std::vector<int>& which) {
 static bool gotoNeedsRead(const GoDir& d) {
     double now = nowMs();
     if (d.from) return false; // la tiene aggiornata la scheda
-    if (d.askedAt > 0 && now - d.askedAt < gotolim::ASK_AGAIN_MS) return false;
-    return now - d.at > gotolim::STALE_MS;
+    if (d.askedAt > 0 && now - d.askedAt < ui::GOTO_ASK_AGAIN) return false;
+    return now - d.at > ui::GOTO_STALE;
 }
 
 static void gotoSearch(bool keepHot);
@@ -342,7 +371,11 @@ static void goRunJob(std::unique_ptr<GoRun> r) {
 // Parte la verifica del testo chiesto, se non ce n'è una in corso e non è già stata fatta
 static void gotoRunKick() {
     GoExec& X = GT.ex;
-    if (X.busy || X.asked.empty() || X.started == X.asked) return;
+    if (X.asked.empty()) return;
+    // Lo stesso testo di una verifica già fatta (si è svuotato il campo e riscritto): l'esito c'è già, e senza
+    // questa riga Invio aspetterebbe per niente (`settled` era stato azzerato dal cambio di testo)
+    if (X.started == X.asked) { if (!X.busy) X.settled = true; return; }
+    if (X.busy) return;
     std::unique_ptr<GoRun> r(new GoRun);
     r->hwnd = A.hwnd;
     r->text = X.asked;
@@ -351,10 +384,14 @@ static void gotoRunKick() {
     // assoluto conta per sé, la cartella aperta solo per un nome o un percorso relativo
     std::wstring t = expandEnvVars(X.asked);
     r->slow = t.size() > 2 && t[1] == L':' ? slowPath(t) : !r->cwd.empty() && slowPath(r->cwd);
-    if (!workStart<goRunJob>(r)) return;
+    if (!workStart<goRunJob>(r)) { X.settled = true; return; } // senza thread niente esito: Invio non aspetta invano
     X.busy = true;
     X.started = X.asked;
 }
+
+// La verifica del testo di adesso non è ancora arrivata: lo stesso Invio non dà ancora il risultato
+// definitivo, quindi aspetta (gotoWaitStart)
+static bool gotoRunPending() { return !GT.ex.asked.empty() && !GT.ex.settled; }
 
 // Il testo scritto (senza spazi ai bordi) cambia: va verificato. La cartella di lavoro è quella
 // aperta, se è una vera cartella (non Questo PC, non uno zip)
@@ -363,7 +400,26 @@ static void gotoRunAsk(const std::wstring& t) {
     if (t == X.asked) return;
     X.asked = t;
     X.askedCwd = A.cur && !A.cur->isDrives && !A.cur->zipLen ? A.cur->path : L"";
+    X.settled = false;
+    if (X.wait) { X.wait = false; KillTimer(A.hwnd, 25); } // un Invio in attesa era per il testo di prima
     gotoRunKick();
+}
+
+// La riga "Esegui" di prima resta mentre si scrivono i parametri, se il programma è lo stesso: il testo di
+// adesso comincia con quello del programma di prima (con un confine: "notepad" non tiene "notepad2") e il
+// resto sono i parametri scritti. Senza, la riga sparirebbe e tornerebbe a ogni tasto. Vera finché
+// l'esito per il testo di adesso non arriva
+static bool gotoExecKeeps(const std::wstring& t, std::wstring& params) {
+    const GoExec& X = GT.ex;
+    if (X.settled || !X.have || X.forText.empty() || X.forText == t) return false;
+    size_t n = X.forText.size() >= X.params.size() && X.forText.compare(X.forText.size() - X.params.size(), std::wstring::npos, X.params) == 0
+                   ? X.forText.size() - X.params.size() : X.forText.size();
+    while (n > 0 && X.forText[n - 1] == L' ') n--;
+    if (!n || t.size() < n || _wcsnicmp(t.c_str(), X.forText.c_str(), n) != 0) return false;
+    if (t.size() > n && t[n] != L' ' && X.forText[n - 1] != L'"') return false; // il nome del programma continua
+    size_t a = t.find_first_not_of(L' ', n);
+    params = a == std::wstring::npos ? L"" : t.substr(a);
+    return true;
 }
 
 // Il lancio non è riuscito: il nome del file e il perché (annullato, cioè UAC rifiutato, non è un errore)
@@ -385,6 +441,8 @@ static void gotoRunLaunch() {
     if (!workStart<goRunJob>(r)) gotoRunFail(X.prog, GetLastError());
 }
 
+static void gotoWaitDone(bool timedOut);
+
 static void onGotoRun(GoRun* r) {
     GoExec& X = GT.ex;
     if (r->launch) {
@@ -398,15 +456,18 @@ static void onGotoRun(GoRun* r) {
     // Vale solo per il testo e la cartella aperta di quando è stata chiesta: se si è scritto altro, o si è
     // riaperto "Vai a" da un'altra cartella, l'esito si scarta (e il testo di adesso si verifica da capo)
     if (GT.open && r->text == X.asked && r->cwd == X.askedCwd) {
-        bool was = X.have && X.forText == r->text;
         X.have = r->found;
         X.forText = r->text;
         X.prog = r->prog;
         X.params = r->params;
+        X.shownParams = r->params;
         X.cwd = r->cwd;
+        X.settled = true;
         X.started = X.asked; // riaperto "Vai a" con lo stesso testo mentre la verifica era in corso: basta questa
-        // La riga compare (o sparisce) e diventa la voce attiva, a meno che si sia già scelta un'altra voce
-        if (was != X.have) gotoSearch(GT.hot != 0);
+        // La riga compare (o sparisce) e diventa la voce attiva, a meno che si sia già scelta un'altra voce. Se
+        // c'era già (rimasta dal testo di prima) cambiano solo i suoi dati, che si leggono al disegno
+        if (GT.execRow != X.have) gotoSearch(GT.hot != 0);
+        if (X.wait) gotoWaitDone(false); // Invio premuto prima dell'esito
     } else {
         X.started.clear();
     }
@@ -416,8 +477,13 @@ static void onGotoRun(GoRun* r) {
 }
 
 // --- voci in memoria ---------------------------------------------------------------------------
+// Il percorso può essere una scelta di questo "Vai a"? Sempre, tranne per "Confronta con…": lì solo una cartella
+// vera (non Questo PC, non un archivio)
+static bool gotoScopeOk(const std::wstring& path) { return GT.cmpFrom.empty() || cmpFolderOk(path); }
+
 static void gotoAddItem(std::unordered_map<std::wstring, int>& seen, const std::wstring& path,
                         const std::wstring& label, int bonus, int recent, bool drive) {
+    if (!gotoScopeOk(path)) return;
     std::wstring k = dirKey(path);
     auto it = seen.find(k);
     if (it != seen.end()) { // la stessa cartella da più fonti: i bonus si sommano
@@ -467,10 +533,11 @@ static void gotoBuild() {
         if (!p.empty()) gotoAddItem(seen, p, gotoTitleFor(p), GB_TAB, -1, false);
     }
     std::vector<std::pair<float, int>> ranked;
-    for (int i = 0; i < (int)RC.v.size(); i++) {
-        float r = recentRank(RC.v[i], now);
+    recentSnapshot(GT.recents);
+    for (int i = 0; i < (int)GT.recents.size(); i++) {
+        float r = recentRank(GT.recents[i], now);
         ranked.push_back({ r, i });
-        gotoAddItem(seen, RC.v[i].path, gotoTitleFor(RC.v[i].path), GB_RECENT + (int)(GB_RECENT_RANK * r), i, false);
+        gotoAddItem(seen, GT.recents[i].path, gotoTitleFor(GT.recents[i].path), GB_RECENT + (int)(GB_RECENT_RANK * r), i, false);
     }
     gotoAddItem(seen, L"", L"Questo PC", 0, -1, false);
     A.gotoCands = (int)GT.items.size();
@@ -497,11 +564,12 @@ static void gotoBuild() {
     };
     for (int i = 0; i < (int)A.tabs.size(); i++) {
         const Listing* l = i == A.tab ? A.cur : A.tabs[i].cur;
-        if (l && !l->path.empty() && !l->isDrives) activate(gotoDirFromListing(l), i == A.tab ? GB_CUR_CHILD : GB_TAB_CHILD);
+        if (l && !l->path.empty() && !l->isDrives && gotoScopeOk(l->path)) activate(gotoDirFromListing(l), i == A.tab ? GB_CUR_CHILD : GB_TAB_CHILD);
     }
-    for (const SideItem& f : A.favs) if (!favPlain(f)) activate(gotoDir(f.path), 0);
+    for (const SideItem& f : A.favs) if (!favPlain(f) && gotoScopeOk(f.path)) activate(gotoDir(f.path), 0);
     std::sort(ranked.begin(), ranked.end(), [](const std::pair<float, int>& a, const std::pair<float, int>& b) { return a.first > b.first; });
-    for (int i = 0; i < (int)ranked.size() && i < gotolim::READ_RECENTS; i++) activate(gotoDir(RC.v[ranked[i].second].path), 0);
+    for (int i = 0; i < (int)ranked.size() && i < gotolim::READ_RECENTS; i++)
+        if (gotoScopeOk(GT.recents[ranked[i].second].path)) activate(gotoDir(GT.recents[ranked[i].second].path), 0);
     for (const GoActive& a : GT.active) A.gotoCands += (int)GT.dirs[a.dir].names.size();
     gotoRead(toRead);
 }
@@ -592,11 +660,11 @@ static void gotoTop(size_t keep) {
 // Campo vuoto: le cartelle recenti, dalla più "di casa", esclusa quella aperta
 static void gotoSearchEmpty() {
     uint64_t now = fileTimeNow();
-    std::wstring cur = A.cur ? A.cur->path : L"\x1";
+    std::wstring cur = !GT.cmpFrom.empty() ? GT.cmpFrom : A.cur ? A.cur->path : L"\x1"; // la cartella che si confronta, non quella aperta, per "Confronta con…"
     for (int i = 0; i < (int)GT.items.size(); i++) {
         const GoItem& g = GT.items[i];
         if (g.recent < 0 || samePath(g.path, cur)) continue;
-        GT.res.push_back({ -1, i, (int)(recentRank(RC.v[g.recent], now) * 1000), 0 });
+        GT.res.push_back({ -1, i, (int)(recentRank(GT.recents[g.recent], now) * 1000), 0 });
     }
     if (GT.res.empty()) // prima volta: preferiti e unità, nel loro ordine
         for (int i = 0; i < (int)GT.items.size(); i++)
@@ -661,7 +729,11 @@ static void gotoSearchPath(const std::wstring& text) {
     GT.typed = rest.empty() && !dir.empty() ? dir : p;
     // "\\server" da solo non si può elencare
     bool canList = dir.size() >= 3 && !(dir[0] == L'\\' && dir.find(L'\\', 2) == std::wstring::npos);
-    if (!canList) { GT.res.push_back({ -2, 0, 0, 0 }); return; }
+    // Il percorso scritto come voce: non sapendo se è una cartella (un file, un nome che non c'è) "Confronta con…" non
+    // lo offre. Solo quello di cui la lettura ha detto che si elenca (known)
+    auto typedRow = [&](bool known) { if (GT.cmpFrom.empty() || known) GT.res.push_back({ -2, 0, 0, 0 }); };
+    if (!canList) { typedRow(false); return; }
+    if (!gotoScopeOk(dir)) return; // dentro un archivio: niente da scegliere
     if (A.cur && samePath(A.cur->path, dir) && !A.cur->isDrives) GT.absDir = gotoDirFromListing(A.cur);
     else GT.absDir = gotoDir(dir);
     GoDir& d = GT.dirs[GT.absDir];
@@ -672,7 +744,7 @@ static void gotoSearchPath(const std::wstring& text) {
     foldText(rest, GT.q);
     int m = (int)GT.q.size();
     if (!m) { // la cartella stessa, poi tutte le sottocartelle nell'ordine della lista
-        GT.res.push_back({ -2, 0, 0, 0 });
+        typedRow(d.ok);
         for (int c = 0; c < (int)d.names.size(); c++) GT.res.push_back({ GT.absDir, c, -c, 0 });
         return;
     }
@@ -681,7 +753,7 @@ static void gotoSearchPath(const std::wstring& text) {
         if (s >= 0) GT.res.push_back({ GT.absDir, c, s + (d.hidden[c] ? GB_HIDDEN : 0), 0 });
     }
     gotoTop(gotolim::RESULTS);
-    if (GT.res.empty()) GT.res.push_back({ -2, 0, 0, 0 }); // niente: si può comunque provare ad aprirlo
+    if (GT.res.empty()) typedRow(false); // niente: si può comunque provare ad aprirlo (non per il confronto: una cartella che non c'è non si confronta)
 }
 
 static bool gotoIsPathText(const std::wstring& t) {
@@ -737,8 +809,12 @@ static void gotoSearch(bool keepHot) {
     if (t.empty()) gotoSearchEmpty();
     else if (gotoIsPathText(t)) gotoSearchPath(t);
     else gotoSearchFuzzy(t);
-    gotoRunAsk(t); // un file o un comando? l'esito arriva da un thread (onGotoRun)
-    if (!t.empty() && GT.ex.have && GT.ex.forText == t) { // in cima, e voce attiva (hot = 0 qui sotto)
+    const bool run = GT.cmpFrom.empty(); // "Confronta con…" sceglie una cartella: un file o un comando non c'entrano
+    if (run) gotoRunAsk(t); // un file o un comando? l'esito arriva da un thread (onGotoRun)
+    std::wstring keptParams;
+    bool kept = run && !t.empty() && gotoExecKeeps(t, keptParams); // la riga di prima, in attesa dell'esito per questo testo
+    if (run && !t.empty() && ((GT.ex.have && GT.ex.forText == t) || kept)) { // in cima, e voce attiva (hot = 0 qui sotto)
+        GT.ex.shownParams = kept ? keptParams : GT.ex.params;
         GT.res.insert(GT.res.begin(), GoRes{ -3, 0, 0, 0 });
         GT.execRow = true;
         // La voce "percorso scritto" ripeterebbe il comando con l'icona di una cartella: con "Esegui" non si
@@ -774,9 +850,19 @@ static const wchar_t* gotoNote() {
 }
 
 // --- apertura, chiusura, comandi -----------------------------------------------------------------
+// Annulla l'Invio in attesa dell'esito (Esc, un tasto, il testo che cambia, il pannello che si chiude)
+static void gotoWaitCancel() {
+    if (!GT.ex.wait) return;
+    GT.ex.wait = false;
+    KillTimer(A.hwnd, 25);
+    A.dirty = true;
+}
+
 static void gotoClose() {
     if (!GT.open) return;
+    gotoWaitCancel();
     GT.open = false;
+    GT.cmpFrom.clear();
     GT.closedAt = nowMs();
     tipHide();
     A.dirty = true;
@@ -797,6 +883,8 @@ static void gotoStart(const std::wstring& text) {
         GT.ex.asked.clear(); // ogni apertura riparte: la cartella aperta può essere un'altra
         GT.ex.started.clear();
         GT.ex.have = false;
+        GT.ex.settled = false;
+        gotoWaitCancel();
         gotoBuild();
     }
     GT.field.set(text, 0, (int)text.size());
@@ -821,17 +909,98 @@ static void gotoOpenHere() {
     gotoStart(p);
 }
 
+// "Confronta con…" (M_CMP_WITH, Alt+C): "Vai a" per scegliere la cartella da confrontare con from (la sua, a sinistra).
+// Se "Vai a" era già aperto, si riparte: le voci e lo scopo cambiano
+static void gotoOpenCompare(const std::wstring& from) {
+    if (GT.open) gotoClose();
+    GT.cmpFrom = from;
+    gotoStart(L"");
+}
+
+static void gotoGo(const std::wstring& p, bool newTab) {
+    // La cartella di partenza scritta per intero: un confronto con se stessa dice "uguale" per ogni voce. "Vai a" resta aperto
+    if (!GT.cmpFrom.empty() && samePath(GT.cmpFrom, p)) { notice(L"Scegli un'altra cartella", true); return; }
+    // Una sottocartella chiamata «x.zip» arriva dall'elenco senza passare da gotoScopeOk (che guarda solo il padre):
+    // il limite è lo stesso di cmpFolderOk, scritto in DESIGN §7
+    if (!GT.cmpFrom.empty() && !cmpFolderOk(p)) { notice(L"Una cartella chiamata .zip non si confronta", true); return; }
+    const std::wstring from = GT.cmpFrom; // gotoClose lo azzera
+    gotoClose();
+    if (!from.empty()) { cmpWinOpen(from, p); return; } // la scelta è la cartella di destra; Ctrl+Invio e clic centrale come Invio
+    if (newTab) tabNew(p, false);
+    else navigate(p, 1, L"");
+}
+
+// La verifica del testo di adesso è ancora in corso: si ricorda la scelta (la voce per percorso, perché l'elenco
+// cambia quando l'esito arriva) e si aspetta. Un secondo Invio o clic cambia la scelta, non l'inizio dell'attesa
+static void gotoWaitStart(int i, bool newTab) {
+    GoExec& X = GT.ex;
+    bool valid = i >= 0 && i < (int)GT.res.size() && GT.res[i].dir != -3; // "Esegui" di prima: nessun percorso
+    if (i >= 0 && i < (int)GT.res.size()) GT.hot = i; // l'anello sta sulla voce attiva: un clic su un'altra riga la sceglie
+    X.waitTab = newTab;
+    X.waitFirst = i <= 0;
+    X.waitHasPath = valid;
+    X.waitPath = valid ? gotoResPath(GT.res[i]) : std::wstring();
+    if (X.wait) return;
+    X.wait = true;
+    X.waitAt = nowMs();
+    SetTimer(A.hwnd, 25, ui::LOADING_AFTER, nullptr); // l'anello dopo LOADING_AFTER, poi il tetto
+    A.dirty = true;
+}
+
+// L'esito è arrivato (o è scaduto il tetto): si fa quello che Invio avrebbe fatto con l'esito in mano. "Esegui" se
+// c'è e la scelta era la prima voce; altrimenti la voce scelta, o la prima dell'elenco se la scelta era la riga
+// di prima. Allo scadere, la voce senza "Esegui"
+static void gotoWaitDone(bool timedOut) {
+    GoExec& X = GT.ex;
+    double ms = nowMs() - X.waitAt;
+    bool tab = X.waitTab, first = X.waitFirst, has = X.waitHasPath;
+    std::wstring p = X.waitPath;
+    gotoWaitCancel();
+    if (timedOut) hitchLog("vai a: Invio senza esito della verifica, si apre la voce scelta", 0, ms);
+    else if (ms > ui::LOG_RUN_WAIT) hitchLog("vai a: Invio ha aspettato la verifica del comando", X.have ? 1 : 0, ms);
+    if (!timedOut && X.have && X.forText == X.asked && first) {
+        gotoRunLaunch();
+        gotoClose();
+        return;
+    }
+    if (!has) { // la scelta era "Esegui" di prima, o l'elenco era vuoto: la prima voce che c'è
+        for (const GoRes& r : GT.res)
+            if (r.dir != -3) { p = gotoResPath(r); has = true; break; }
+    }
+    if (has) gotoGo(p, tab);
+    else if (timedOut) notice(L"La verifica del comando non ha risposto", false); // niente voce da aprire: Invio non resta muto
+}
+
+// Il tetto dell'attesa (timer 25): prima compare l'anello (dopo LOADING_AFTER), poi allo scadere si apre la voce
+static void gotoWaitTimer() {
+    KillTimer(A.hwnd, 25);
+    GoExec& X = GT.ex;
+    if (!GT.open || !X.wait) return;
+    double el = nowMs() - X.waitAt, left = ui::GOTO_RUN_WAIT_MAX - el;
+    A.dirty = true;
+    if (left <= 0) { gotoWaitDone(true); return; }
+    // Un timer può scattare un tick prima: se l'anello non è ancora dovuto si riarma per lui, poi per il tetto
+    double next = el < ui::LOADING_AFTER ? ui::LOADING_AFTER - el : left;
+    SetTimer(A.hwnd, 25, (UINT)std::max(1.0, ceil(next)), nullptr);
+}
+
 static void gotoExec(int i, bool newTab) {
-    if (i < 0 || i >= (int)GT.res.size()) return;
+    if (gotoRunPending()) { gotoWaitStart(i, newTab); return; } // l'esito di adesso non c'è ancora
+    if (i < 0 || i >= (int)GT.res.size()) {
+        // "Confronta con…": la riga del percorso scritto compare solo a lettura finita (typedRow), e un Invio prima
+        // non trovava niente da aprire e non diceva niente
+        if (!GT.cmpFrom.empty() && !GT.field.text.empty()) {
+            const bool reading = GT.absDir >= 0 && !GT.dirs[GT.absDir].ok && GT.dirs[GT.absDir].askedAt > 0;
+            notice(reading ? L"La cartella si sta ancora leggendo" : L"Non è una cartella da confrontare", true);
+        }
+        return;
+    }
     if (GT.res[i].dir == -3) { // "Esegui": Ctrl+Invio e clic centrale fanno lo stesso
         gotoRunLaunch();
         gotoClose();
         return;
     }
-    std::wstring p = gotoResPath(GT.res[i]);
-    gotoClose();
-    if (newTab) tabNew(p, false);
-    else navigate(p, 1, L"");
+    gotoGo(gotoResPath(GT.res[i]), newTab);
 }
 
 // Tab: la voce diventa il testo, con "\" in fondo: si vedono le sue sottocartelle
@@ -846,8 +1015,19 @@ static void gotoComplete() {
 }
 
 // --- input: true se l'evento è del pannello ----------------------------------------------------
+// Un Invio aspetta l'esito: un altro tasto lo annulla (DESIGN §7), anche con Alt (alt: da WM_SYSKEYDOWN,
+// prima delle scorciatoie, dopo il controllo dei gesti: Alt+lettera, Alt+F4 e F10 non arrivano a
+// gotoKey). Non i modificatori da soli, né F12 (il pannello dei tempi resta raggiungibile), né Invio
+// senza Alt, che è quello in attesa
+static void gotoWaitKey(WPARAM vk, bool alt) {
+    if (!GT.open || !GT.ex.wait) return;
+    if ((alt || vk != VK_RETURN) && vk != VK_F12 && !keyIsModifier(vk)) gotoWaitCancel();
+}
+
 static bool gotoKey(WPARAM vk, bool ctrl, bool shift) {
     if (!GT.open) return false;
+    if (GT.ex.wait && vk == VK_ESCAPE) { gotoWaitCancel(); return true; } // Esc annulla l'attesa, e basta
+    gotoWaitKey(vk, false);
     int n = (int)GT.res.size();
     switch (vk) {
     case VK_F12: return false; // il pannello dei tempi resta raggiungibile
@@ -888,6 +1068,7 @@ static bool gotoKey(WPARAM vk, bool ctrl, bool shift) {
 
 static bool gotoChar(wchar_t c) {
     if (!GT.open) return false;
+    gotoWaitCancel();
     GT.field.insert(std::wstring(1, c));
     gotoSearch(false);
     return true;
@@ -905,6 +1086,7 @@ static int gotoRowAt(int x, int y) {
 
 static bool gotoMouseMove(int x, int y) {
     if (!GT.open) return false;
+    if (GT.ex.wait) return true; // la voce attiva è quella che aspetta l'esito (e porta l'anello): il mouse non la sposta
     int r = gotoRowAt(x, y);
     if (r >= 0 && r != GT.hot) { GT.hot = r; A.dirty = true; }
     return true;
@@ -934,7 +1116,7 @@ static bool gotoWheel(int x, int y, int lines) {
         int n = (int)GT.res.size();
         GT.first = std::max(0, std::min(n - GT.visible, GT.first - lines * ui::WHEEL_LINES));
         int r = gotoRowAt(x, y);
-        if (r >= 0) GT.hot = r;
+        if (r >= 0 && !GT.ex.wait) GT.hot = r; // come il mouse che si muove: durante l'attesa la voce attiva non cambia
         A.dirty = true;
     }
     return true;
@@ -944,7 +1126,7 @@ static bool gotoWheel(int x, int y, int lines) {
 struct GoRow {
     std::wstring label, sub;      // nome e percorso (in C_DIM)
     std::vector<uint8_t> markL, markS;
-    int icon = 1;                 // 1 cartella, 2 unità, 4 file (drawPanelItem)
+    int icon = MI_FOLDER;         // un MenuIcon (drawPanelItem)
     const std::wstring* iconPath = nullptr;
     bool dim = false;
 };
@@ -960,8 +1142,8 @@ static void gotoRow(const GoRes& r, GoRow& o) {
     const std::wstring* labelFold = nullptr;
     if (r.dir == -3) { // "Esegui: " e il comando intero, con l'icona del file
         o.label = L"Esegui:";
-        o.sub = GT.ex.prog + (GT.ex.params.empty() ? L"" : L" " + GT.ex.params);
-        o.icon = 4;
+        o.sub = GT.ex.prog + (GT.ex.shownParams.empty() ? L"" : L" " + GT.ex.shownParams);
+        o.icon = MI_FILE;
         o.iconPath = &GT.ex.prog;
         o.markL.assign(o.label.size() + 1, 0);
         o.markS.assign(o.sub.size() + 1, 0);
@@ -975,7 +1157,7 @@ static void gotoRow(const GoRes& r, GoRow& o) {
     if (r.dir == -1) {
         const GoItem& g = GT.items[r.idx];
         o.label = g.label;
-        o.icon = g.drive ? 2 : 1;
+        o.icon = g.drive ? MI_DRIVE : MI_FOLDER;
         o.iconPath = &g.path;
         labelFold = &g.labelFold;
         labelIsName = g.label == g.name;
@@ -1028,7 +1210,7 @@ static void drawGoto(double dt) {
     drawPanel(GT.x, GT.y - dy, GT.w, GT.h, px(ui::R_M), k);
     // Casella di testo
     float fx = GT.x + gap, fw = GT.w - gap * 2, fh = A.rowH, fy = GT.fieldY - dy;
-    drawField(GT.field, fx, fy, fw, fh, A.scale, L"Vai a una cartella\x2026", k);
+    drawField(GT.field, fx, fy, fw, fh, GT.cmpFrom.empty() ? L"Vai a una cartella\x2026" : L"Confronta con quale cartella?\x2026", k); // lo scopo, dove si scrive (DESIGN §7)
     // Voci
     int n = (int)GT.res.size();
     float ih = GT.ih, textOff = floorf((ih - F.lineH) * 0.5f);
@@ -1041,13 +1223,17 @@ static void drawGoto(double dt) {
         row = GoRow();
         gotoRow(GT.res[i], row);
         float tx = drawPanelItem(GT.x, GT.w, y, ih, pad, hoverAlpha(GT.fade, i), row.icon, row.iconPath, row.dim, iconW, k);
+        // Invio sta aspettando l'esito della verifica (da più di LOADING_AFTER): l'anello a destra della voce attiva
+        bool spin = GT.ex.wait && i == GT.hot && nowMs() - GT.ex.waitAt >= ui::LOADING_AFTER;
+        float spinD = floorf(FI.lineH * ui::SPIN_SIZE), rowRight = spin ? right - spinD - gap : right; // misura degli altri anelli
+        if (spin) drawSpinner(right - spinD * 0.5f, y + ih * 0.5f, spinD, fadeA(C_DIM_SEL, k)); // la voce attiva è sul fondo C_SEL
         // Il nome prende quello che gli serve, fino a GOTO_NAME_MAX dello spazio se c'è il percorso
-        float nameMax = row.sub.empty() ? right : tx + floorf((right - tx) * ui::GOTO_NAME_MAX);
+        float nameMax = row.sub.empty() ? rowRight : tx + floorf((rowRight - tx) * ui::GOTO_NAME_MAX);
         uint32_t lc = row.dim ? C_FAINT : C_TEXT, sc = row.dim ? C_FAINT : i == GT.hot ? C_DIM_SEL : C_DIM;
         float ex = drawTextMarked(tx, y + textOff, row.label.c_str(), (int)row.label.size(), fadeA(lc, k), nameMax,
                                   row.markL.data(), fadeA(C_ACCENT, k));
-        if (!row.sub.empty() && ex + gap < right)
-            drawTextMarked(ex + gap, y + textOff, row.sub.c_str(), (int)row.sub.size(), fadeA(sc, k), right,
+        if (!row.sub.empty() && ex + gap < rowRight)
+            drawTextMarked(ex + gap, y + textOff, row.sub.c_str(), (int)row.sub.size(), fadeA(sc, k), rowRight,
                            row.markS.data(), fadeA(C_ACCENT, k));
     }
     if (const wchar_t* note = gotoNote())
@@ -1067,10 +1253,10 @@ static bool gotoTipBuild(int index) {
     if (r.dir == -3) {
         T.title = L"Esegui";
         tipRow(L"Programma", GT.ex.prog);
-        if (!GT.ex.params.empty()) tipRow(L"Parametri", GT.ex.params);
+        if (!GT.ex.shownParams.empty()) tipRow(L"Parametri", GT.ex.shownParams);
         std::wstring dir = goRunDir(GT.ex.cwd); // quella del lancio, anche in Questo PC e negli zip
         if (!dir.empty()) tipRow(L"Cartella di lavoro", dir);
-        tipRow(L"Esegui", shortcutFor(M_OPEN));
+        tipRow(L"Esegui", shortcutFor(M_OPEN)); // solo Invio: in "Vai a" un clic apre, il "doppio clic" della tabella non c'entra
         return true;
     }
     std::wstring p = gotoResPath(r);
@@ -1079,13 +1265,16 @@ static bool gotoTipBuild(int index) {
     T.title = r.dir == -2 ? p : row.label;
     tipRow(L"Percorso", p.empty() ? L"Questo PC" : p);
     if (r.dir == -1 && GT.items[r.idx].recent >= 0) {
-        const Recent& rc = RC.v[GT.items[r.idx].recent];
+        const Recent& rc = GT.recents[GT.items[r.idx].recent];
         tipRow(L"Aperta", (rc.visits == 1 ? std::wstring(L"una volta") : std::to_wstring(rc.visits) + L" volte") +
                           L", l'ultima " + dateLine(rc.last));
     }
     if (favIndex(p) >= 0) tipRow(L"", L"Tra i preferiti");
-    tipRow(L"Apri", shortcutFor(M_OPEN)); // i tasti da kShortcuts, come nei menu
-    tipRow(L"Nuova scheda", shortcutsOf(M_GOTO_NEWTAB));
+    // I tasti da kShortcuts; solo Invio, perché qui un clic apre (shortcutsOf aggiungerebbe "doppio clic"). Per il
+    // confronto la scelta lo apre, e non c'è una scheda nuova
+    if (!GT.cmpFrom.empty()) tipRow(L"Con", GT.cmpFrom); // con Alt+C o da una scheda non attiva a sinistra non c'è altro modo di vedere quale
+    tipRow(GT.cmpFrom.empty() ? L"Apri" : L"Confronta", shortcutFor(M_OPEN));
+    if (GT.cmpFrom.empty()) tipRow(L"Nuova scheda", shortcutsOf(M_GOTO_NEWTAB));
     tipRow(L"Sottocartelle", shortcutsOf(M_GOTO_ENTER));
     return true;
 }
