@@ -49,7 +49,8 @@ autonomia», le decisioni già prese sono nel prompt. Brief:
 > `da-sistemare.md` con le opzioni. Modifiche ai file con Edit (l'hook ferma `sed -i` sui `.md`, il
 > Python in linea che scrive sorgenti e `cmd … start ""`). Prove solo con messaggi alla finestra
 > (`prove/finestra-prova.py`), mai tastiera o mouse veri di Zyruel, finestre di prova chiuse per PID.
-> Se un passo non puoi farlo, fai il resto.
+> Le prove non toccano gli appunti veri, il registro o i dati in `%APPDATA%\z-f`, e non aprono file col
+> programma associato. Se un passo non puoi farlo, fai il resto.
 > Resoconto finale in italiano: 5 righe di sintesi, poi per punti del prompt «fatto e provato / fatto e
 > non provato / non fatto» con il perché, gli hash dei commit, cosa resta aperto.
 
@@ -61,6 +62,15 @@ raccolgono in un elenco unico per Zyruel (nella beta.16 `locale/scelte-da-decide
 da far decidere con `/zw:decide` quando c'è: un figlio non lo interrompe. Una domanda che un figlio
 deve per forza fare passa da te con `SendMessage`, non da uno screenshot di Zyruel (4 messaggi così
 nella beta.16). Niente polling: il figlio ti richiama da solo.
+
+Un figlio che aspetta il suo subagente di controllo manda una nota a ogni turno, ancora senza commit:
+si risponde in una riga e si aspetta (nella catena 171–176 è successo per quasi ogni sessione).
+
+**Da un turno automatico l'app avvia al massimo circa 4 sessioni dopo un messaggio di Zyruel**
+(deduzione: nella catena 171–176 ha rifiutato due volte il quinto avvio). Rifiutato l'avvio, la
+sessione si propone (`own_initiative`) e si chiede a Zyruel di scrivere «avanti» in chat. `wrap_up`
+si chiama dopo il risultato di `start_session`, mai insieme: il riepilogo direbbe «avviata» una
+sessione rifiutata.
 
 ## 4. La revisione esterna (un figlio per prompt chiuso)
 

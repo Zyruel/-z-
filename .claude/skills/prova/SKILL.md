@@ -59,8 +59,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     seconda finestra dà 2), e alla fine lo scambio non è più in corso (0). `motore-minimo` esce 0 anche
     con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
     del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
-    `--prova-filtro` (dal 174) dà 45 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
-    dà 24 righe «prova colonne», tutte a 1; `--colonne-nascoste` accende `TableCols::hideUnfit`
+    `--prova-filtro` (dal 174) dà 59 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
+    dà 36 righe «prova colonne», tutte a 1 (tutte e due aspettano che la finestra non sia più ridotta a
+    icona: `finestra-prova.py <pid> dietro`); `--colonne-nascoste` accende `TableCols::hideUnfit`
     per le prove a schermo. Il registro si accumula tra i
     giorni: di una prova si leggono le righe nuove.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
@@ -314,10 +315,14 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `finestra-prova.py <pid> --classe popup foto|muovi|clic`: il PID è quello che dice `elenco` o
   `finestre.ps1`, di solito [z]f acceso; senza `--classe` i comandi vanno alla finestra principale);
 - `prove\confronto-messaggi-prova.py <vedi|menu|rete-conferma no|si|locale|grande no|si|primo-clic|doppio-clic
-  [stesso-ordine]|gruppi-stato|rete-elimina>` (dal 157): le prove del confronto a soli messaggi, con una
+  [stesso-ordine]|gruppi-stato|rete-elimina|lotto-gesto [premuto] [fine]|lotto-gesto doppio [destro]|lotto-totali|cache-altro-lato>`
+  (dal 157): le prove del confronto a soli messaggi, con una
   finestra ridotta e senza tasti veri; alla finestra della shell si risponde con `prove\premi-shell.ps1`.
-  `--exe <file>` prova una build di prima. Le prove con tasti veri (`confronto-azioni-prova.py`,
-  `confronto-prova.py`, `riquadri-prova.py`) vogliono il PC fermo;
+  `--exe <file>` prova una build di prima. `lotto-gesto`, `lotto-totali` e `cache-altro-lato` (dal 171)
+  usano `ZF_CONTENUTO_LENTO=<ms>` (ogni gruppo del confronto per contenuto dura di più),
+  `ZF_TOTALE_LENTO=<ms>` (ogni conto di una cartella dura di più) e `ZF_CACHE_PIENA` (cache delle
+  dimensioni piena, ogni totale scaduto), solo z-f-dev. Le prove con tasti veri
+  (`confronto-azioni-prova.py`, `confronto-prova.py`, `riquadri-prova.py`) vogliono il PC fermo;
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",
@@ -330,6 +335,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sparite, aperte una dopo l'altra con Ctrl+2 e Ctrl+3: ripiegano tutte e due). Screenshot in
   `%LOCALAPPDATA%\Temp\z-f-prova\riquadri-*.png`;
 - `istanza.bat`: istanza unica e `/select`;
+- uno zip grande per provare l'annullamento dell'estrazione si fa con `zlib` a livello 6: lo `zlib-ng`
+  di Python 3.14 con `compresslevel=1` scrive un solo blocco Deflate, che `zInflate` non interrompe
+  (172, `da-sistemare.md`);
+- in `z-f-dev` non si preme Invio in "Vai a" sul percorso di un file, nemmeno di uno `.zip`: la riga
+  "Esegui" lo apre col programma associato, cioè il [z]f installato di Zyruel (172). Per entrare in
+  uno zip si mette `\` in fondo, o si dà il percorso sulla riga di comando della finestra di prova;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`). Nel
   tempo, in sola lettura anche su un [z]f aperto (112): `-Every 1 -For 600 -Csv <file>` scrive ogni

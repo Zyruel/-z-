@@ -24,6 +24,11 @@ Nessuna voce aperta: le ha decise Zyruel (chi, quando e il motivo in `locale/sce
   cambiano posto sotto il mouse. **Deciso da Zyruel il 22/12/2026:** aspettare `rowsHeld()` in tutte le liste, non solo nel
   confronto; motivo (proposto nell'opzione che ha scelto): le righe non si muovono sotto il mouse in nessuna lista.
   Aggiornare DESIGN §7.
+- [ ] **«Vai a» col percorso di uno zip: deve aprirlo come cartella** (revisione del 172; `gotoRunAsk` in `goto.cpp`,
+  `runAnalyze` in `runcmd.cpp`). Oggi il percorso di un `.zip` scritto in «Vai a» mostra la sola riga `Esegui:` e Invio lo apre
+  col programma associato (nella prova del 172 il [z]f installato, da `z-f-dev`). **Deciso da Zyruel il 22/12/2026:** il
+  percorso di uno zip da solo, senza parametri, si apre come cartella; motivo: uno zip si comporta allo stesso modo da ogni
+  via. Con parametri dopo il percorso resta «Esegui». Aggiornare DESIGN §7.
 
 - [ ] **Voci lente nel registro durante le prove del 170 (21/12/2026, 21:25–21:48)**, `build\z-f-log.txt` è condiviso da tutti i
   processi e la riga non dice quale: `messaggio lento 0x0020` (`WM_SETCURSOR`) 45,30 ms alle 21:25:01 e 46,10 / 46,29 ms alle 21:27:22–24,
@@ -125,14 +130,24 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   y 189; la vista dopo Fine è allineata in basso, non con le vuote «in coda»): è la coordinata (e il commento dello script, che
   si aspetta f119 in `riga(0)`), non il programma; da riscrivere con le righe prese dalla foto. `cursore`: nella foto 4 il
   Maiusc+clic su «solo-cartella-a» (y 223, la riga è lì) in un riquadro non attivo attiva il riquadro ma lascia selezionato
-  solo `data.txt` (atteso 3 voci: data.txt, dimensione.txt, solo-cartella-a): **possibile difetto del programma**, da
-  riprovare con `Prova.clic(..., (SHIFT,))` isolato prima di correggere (`listmouse.cpp`, il clic su un riquadro non attivo).
+  solo `data.txt` (la prova si aspetta 3 voci: data.txt, dimensione.txt, solo-cartella-a).
+  Riprovato isolato il 22/12 (prompt 172, messaggi e poi mouse vero; rifatto a messaggi dalla revisione del 172): **non è un difetto**, è il DESIGN §7: il primo clic,
+  anche col Maiusc, sul riquadro non attivo lo attiva e basta (`data.txt` resta il solo selezionato) e il secondo
+  Maiusc+clic estende (3 voci). È `prova_cursore` che si aspetta 3 voci dopo un clic solo: va riscritta con due.
   `copia-differenze`: la foto `-copia-mista.png` non ha più l'avviso «1 elemento copiato…; 1 saltata» (dura 2,5 s e la foto
   arriva dopo): la prova va rifatta con la foto a 0 ms, non è un esito. `menu`,
   `misura-filtro-stato` e `seguente` (`STATO_ASSENTE`) cliccano il titolo e l'imbuto della colonna Stato, che il confronto non
   ha più (lo stato è la colonna di mezzo): da riscrivere (il filtro per stato e l'ordine per stato non ci sono: prima
   decidere se servono), non da rimisurare; `contenuto-grande` ha perso l'argomento `ordina` per lo stesso motivo.
 
+- [ ] **Estrazione da uno zip che non si ferma se il file è un blocco Deflate solo** (prompt 172, 22/12; `zInflate`,
+  `app/z-f/zip.cpp`). Il controllo di annullamento sta tra un blocco e l'altro (`(++blocks & 15) == 0`): certi compressori veloci
+  scrivono tutto il file in **un blocco solo**, seguito da un blocco finale vuoto (lo `zlib-ng` di Python 3.14 con
+  `compresslevel=1`: BFINAL 0, BTYPE 1, 1 GB; sotto i 16 blocchi il controllo non scatta mai). Con
+  uno zip così Esc, il rilascio del tasto e il trascinamento annullato non fermano l'estrazione: va fino in fondo (1024 MB,
+  2,9–3 s, misurato in `build\z-f-log.txt`, «zip: estrazione») e il file intero resta nella cartella temporanea. Con uno zip
+  normale (zlib livello 6) si ferma subito e il file a metà si toglie (provato lo stesso giorno). Idea: controllare anche dentro il
+  blocco, ogni N byte di uscita (per esempio a ogni `flush`).
 - [ ] **`Prova.davanti`: la stessa modifica in [z]t** (prompt 146b, 162). In [z]f `Prova.davanti` (`prove\finestre-prova.py`) ora
   va davanti senza tasti (`_davanti_senza_tasti`: `AttachThreadInput` e `SetForegroundWindow`, solo a PC fermo da `LIBERO_S`)
   quando davanti non c'è una finestra della prova; `finestre-prova.py` deve restare uguale in [z]f e [z]t: la stessa modifica
