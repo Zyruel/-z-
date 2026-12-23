@@ -13,9 +13,15 @@ le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sis
 
 ## [z]t: il campo del filtro come casella (prompt 178, z-t-dev, dicembre 2026)
 
-Provati con i messaggi alla finestra, a 96 DPI (`prove\zt-filtro-casella-prova.py`, 37 casi): tasti, clic,
-selezione, clic fuori, cambio di parte, Canc e Spazio che non arrivano a processi e app di avvio. Restano le prove
-con mouse e tastiera veri, in `build\z-t-dev.exe`:
+Provati con i messaggi alla finestra, a 96 DPI (`prove\zt-filtro-casella-prova.py`, 45 casi): tasti, clic,
+selezione, clic fuori, cambio di parte, Canc e Spazio che non arrivano a processi e app di avvio, il file
+trascinato e il menu di sistema (con i soli messaggi). Restano le prove con mouse e tastiera veri, in
+`build\z-t-dev.exe`:
+- un clic nel campo, poi un file trascinato davvero (da Esplora file) sulla finestra: la casella non c'è più e
+  Canc chiede «Terminare?»; prima di premerlo guardare se dopo il rilascio [z]t è la finestra con la tastiera: se
+  non lo è, Canc andrebbe a quella da cui si è trascinato ed eliminerebbe il file (usare un file di prova);
+- con il filtro scritto, e poi con la casella attiva: Alt+Spazio e il destro sul titolo aprono il menu di Windows e
+  il cursore del campo se ne va; Esc, e torna;
 - sopra il testo del campo il cursore per scrivere, non sulla ×, e resta mentre si trascina fuori dal campo;
 - il tooltip del campo ha «Clic per modificare il testo»; con la finestra stretta al punto che il campo non ha la ×,
   il tooltip non la nomina;

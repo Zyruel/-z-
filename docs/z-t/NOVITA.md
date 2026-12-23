@@ -19,7 +19,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
 - **Digitare filtra** per nome e PID, come in [z]f; Esc toglie il filtro, e di nuovo quelli delle
   colonne.
 - **Il campo del filtro:** un clic lo rende una casella, con frecce, selezione e appunti; Su e
-  Giù restano alla lista.
+  Giù restano alla lista. Col menu di sistema di Windows aperto (Alt+Spazio) il cursore del campo se
+  ne va, come con gli altri menu.
 - **Le colonne si scelgono** (tasto destro sull'intestazione): Descrizione, Utente, Tipo, Commit,
   Thread, Handle, Connessioni, Priorità, Avviato, Servizi, Percorso e Riga di comando, oltre a Nome,
   PID, CPU, Memoria e I/O. Le scelte si ricordano. Descrizione, utente e riga di comando si leggono una
@@ -72,7 +73,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   dell'utente.
 - **Chi tiene aperto un file:** un percorso scritto nel filtro (`C:\…`), o un file trascinato su
   [z]t, mostra solo i processi che tengono aperto il file o qualcosa nella cartella, anche un exe o
-  una DLL; si chiudono con Canc come sempre.
+  una DLL; si chiudono con Canc come sempre. Un file trascinato toglie la tastiera al campo del
+  filtro, se ci stavi scrivendo.
 - **Chiudi** (Canc): prima chiede alle finestre di chiudersi ("Chiusura…"); se il processo resta,
   la riga chiede "Terminare?" e un secondo Canc (o un clic) lo termina; la domanda si toglie come in
   [z]f, anche muovendo il mouse fuori dalla riga. **Chiudi l'albero**

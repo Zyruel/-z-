@@ -331,6 +331,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         DragFinish(drop);
         if (p.empty()) { if (len) notice(L"Percorso troppo lungo da cercare", false); return 0; } // 0: niente di trascinato
+        // Si trascina un file per arrivare ai processi che lo tengono aperto: la tastiera torna alla lista, così
+        // Canc va a loro e non al testo del filtro (DESIGN [z]t §6). Anche un Ctrl+V in ritardo resta fuori
+        tableFilterBlur(A);
         partShow(PART_PROCS); // chi tiene aperto un file sono processi
         A.filter = p;
         holdCheck(true);
@@ -727,6 +730,17 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         menuClose();
         menuAfter();
         break;
+    // Il menu di sistema (Alt+Spazio, destro sul titolo) ha un ciclo suo, dove il nostro non gira: il frame senza il
+    // cursore del filtro (appKeysElsewhere) si disegna qui. All'uscita ci pensa il nostro ciclo
+    case WM_ENTERMENULOOP:
+        A.sysMenu = true;
+        UI.dirty = true;
+        render(); // può aspettare il vsync, al massimo VSYNC_WAIT, una volta a menu
+        break;
+    case WM_EXITMENULOOP:
+        A.sysMenu = false;
+        UI.dirty = true;
+        break;
     case WM_GETMINMAXINFO: {
         MINMAXINFO* m = (MINMAXINFO*)lp;
         float s = g_dpiTo > 0 ? g_dpiTo : UI.scale; // durante un cambio di DPI la scala d'arrivo (core/loop.cpp)
@@ -840,6 +854,10 @@ static std::string appRestartSave() { return std::string(); }
 static std::wstring appRestartArgs() { return std::wstring(); }
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
 static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
+// Il cursore del filtro si disegna solo dove va ciò che si scrive (DESIGN comune §7, "campo del filtro"). In [z]t
+// ciò che si scrive va altrove solo con un menu: quello del motore lo sa da sé, resta quello di sistema di Windows.
+// Non ci sono pannelli che prendono i tasti, rinomine, menu a comparsa né una seconda lista in vista
+static bool appKeysElsewhere(const TableFilterBar&) { return A.sysMenu; }
 static void appMenuOpened() {}                        // appMenuExec è in azioni.cpp
 static void appMenuFrame(double) {}
 static float appMenuItemDraw(int, float, float, float textEnd, bool) { return textEnd; }

@@ -34,6 +34,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   con la finestra senza tastiera il cursore se ne va, come nelle caselle di Windows: il motore può farlo da sé, senza
   le app. Proposta di Claude: (b), per lo stesso motivo (un solo cursore dice dove finisce quello che scrivi).
 
+- [ ] **[z]t: dopo un file trascinato la finestra può non avere la tastiera** (controllo del prompt 187, 23/12/2026;
+  dal codice, non provato: serve un trascinamento vero, in `prove\da-verificare.md`). `WM_DROPFILES`
+  (`app/z-t/input.cpp`) non attiva la finestra: se Windows lascia davanti quella da cui si è trascinato, Canc va a lei,
+  e da [z]f o da Esplora file elimina il file scelto lì. (a) Al rilascio [z]t prova a venire in primo piano
+  (`SetForegroundWindow`; Windows può rifiutare); (b) resta così: un clic sulla finestra prima di Canc. Proposta di
+  Claude: provare prima a mano, e se è così (a), perché si trascina il file proprio per arrivare a quei processi.
+
+- [ ] **Il cursore del filtro durante un gesto del mouse o uno spostamento da tastiera** (controllo del prompt 187;
+  dal codice, non provato). Trascinando un bordo o una barra di scorrimento ciò che si scrive si scarta, ma il cursore
+  del campo resta; lo stesso con «Sposta» o «Ridimensiona» del menu di sistema, dove le frecce muovono la finestra (in
+  [z]t si vede con «Ridimensiona», che ridisegna). La scelta di Zyruel non nomina i gesti. (a) Resta: il cursore non
+  lampeggia via a ogni trascinamento; (b) si nasconde finché il gesto dura, in ogni app. Proposta di Claude: (a).
+
 ## Da correggere
 
 - [ ] **[z]t: un totale fermo sull'ultimo valore se la sua lettura smette per sempre** (ricontrollo

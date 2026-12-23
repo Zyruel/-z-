@@ -100,9 +100,14 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   - **il campo del filtro come casella** è del motore (`tableFilter*`); [z]t la collega in `input.cpp`: in
     `appWndProc` i suoi tasti vengono prima delle scorciatoie e del Canc che chiude (`tableFilterKey`, poi
     `tableFilterChar`, `WM_APP_CLIPTEXT` e `WM_APP_CLIPSET`), il clic sul campo dopo i bordi e il
-    trascinamento chiuso da `gestureEnd`; `appInput` la toglie al clic fuori dal campo (`filterFieldAt`:
-    F12 e il bordo della barra laterale vincono) e `partShow` prima di `partSwap`. La prova a messaggi è
-    `prove/zt-filtro-casella-prova.py`;
+    trascinamento chiuso da `gestureEnd`. La prova a messaggi è `prove/zt-filtro-casella-prova.py`;
+  - **la casella perde la tastiera** al clic fuori dal campo (`appInput`, con `filterFieldAt`: F12 e il bordo
+    della barra laterale vincono), in `partShow` prima di `partSwap` e con un file trascinato
+    (`WM_DROPFILES`);
+  - **il cursore del campo** non si disegna col menu del motore (lo sa da sé) né col menu di sistema di
+    Windows: `appKeysElsewhere` legge `A.sysMenu`. In quel menu il nostro ciclo non gira: il frame senza
+    cursore si disegna in `WM_ENTERMENULOOP`. È un'attesa voluta sul thread dell'interfaccia, come quella del
+    `render()` di `WM_SIZE`: il vsync, al massimo `VSYNC_WAIT`, una volta a menu;
   - **il filtro non cambia sotto un menu aperto**, le cui voci agiscono sulle righe scelte: un incolla che
     arriva tardi si scarta, il testo di un taglio non riuscito torna e il menu si chiude;
   - le colonne sono `kColDefs` (17 con Nome, nell'ordine di `kColOrder`); i valori di cella sono in
@@ -241,7 +246,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     shell32 all'avvio); `DragQueryFileW` la carica al primo file trascinato, sul thread
     dell'interfaccia (l'HDROP è del messaggio), misurata dal registro dei messaggi lenti. Con i
     diritti, `ChangeWindowMessageFilterEx` lascia passare solo `WM_DROPFILES` e `0x0049`. Un gesto in
-    corso (`appBusy`) o il menu aperto scartano il file.
+    corso (`appBusy`) o il menu aperto scartano il file. Il file che entra nel filtro toglie la tastiera
+    alla casella (`tableFilterBlur`); uno scartato o col percorso troppo lungo no.
   - **Il filtro arrivato con i diritti** (`--filtro`) che è un percorso si cerca alla prima lettura.
 
 *Misurato* (10/12/2026, build di prova MSVC con il pannello aperto, `z-t-dev.exe --prova-avvio` e

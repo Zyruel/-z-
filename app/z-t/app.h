@@ -297,6 +297,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool setLoaded = false;    // impostazioni.txt letto (o non letto)
     bool stale = false;        // letture arrivate con l'ordine fermo: al riordino si rifà tutto
     bool active = false;       // la finestra è in primo piano: il cursore si vede (DESIGN comune, "La tabella")
+    bool sysMenu = false;      // il menu di sistema di Windows è aperto (WM_ENTERMENULOOP): i tasti sono suoi
     bool minimized = false;
     bool cursorMoved = false;  // l'utente ha mosso il cursore: da qui segue il suo processo; prima resta in cima
 

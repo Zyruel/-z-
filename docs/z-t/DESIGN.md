@@ -287,6 +287,9 @@ selezionate.
   solo i processi che lo tengono aperto; un file trascinato su [z]t (anche da [z]f) scrive il suo
   percorso nel filtro e cerca subito. Si chiudono con Canc e la conferma sul posto delle azioni
   (§5). *Deciso.*
+  - **Il file trascinato ridà la tastiera alla lista**, anche se era nella casella del filtro: si
+    trascina un file proprio per arrivare a quei processi, e Canc è per loro, non per il testo del
+    filtro. Il percorso resta nel filtro. *Deciso.*
   - Scrivendo, la ricerca parte dopo una pausa (`HOLD_DELAY`); la lista dice "Cerco chi lo tiene
     aperto…", con l'anello da quando il thread cerca; poi, se non c'è nessuno, "Nessun processo
     tiene aperto il file" (o "qualcosa in questa cartella"), o "Il percorso non esiste"; se la ricerca

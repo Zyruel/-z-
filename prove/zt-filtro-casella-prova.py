@@ -1,4 +1,4 @@
-# [z]t — la casella del campo del filtro (DESIGN comune §7, "campo del filtro"; prompt 178), a soli messaggi:
+# [z]t — la casella del campo del filtro (DESIGN comune §7, "campo del filtro"; prompt 178 e 187), a soli messaggi:
 # niente mouse né tastiera veri, niente appunti (Ctrl+C, X e V no). La finestra z-t-dev parte ridotta, va sotto
 # tutte le altre senza attivarsi e si chiude per PID. Ogni caso confronta i pixel del campo con quelli dello
 # stesso testo scritto dalla lista (o della lista), quindi non ha immagini salvate.
@@ -9,7 +9,9 @@
 # quelli di chi usa il PC, che si terminano per PID solo alla fine), e prima di ogni Canc sotto la terza riga non
 # deve esserci niente e il contatore in fondo dev'essere uno di quelli presi con i soli processi di prova, o nessuno:
 # se no lo script si ferma senza mandarlo. Lo Spazio sulle App di avvio solo con una voce sola in lista.
-# Niente Invio. Le App di
+# Niente Invio. Il file
+# trascinato (WM_DROPFILES) è l'exe dei processi di prova, che tengono aperto solo loro. Il menu di sistema di
+# Windows non si apre (comparirebbe sullo schermo di chi usa il PC): si mandano i suoi messaggi. Le App di
 # avvio stanno sulle chiavi finte HKCU\Software\z-t-prova\casella (--avvio-prova), create e tolte qui (D-025).
 #
 # Uso (da Bash, nella cartella del progetto), con build\z-t-dev.exe e build\processo-prova.exe compilati:
@@ -22,7 +24,7 @@
 # processi ancora vivi, non ne ha bisogno). Una foto si prende in due modi: vedi() per ciò che deve cambiare e
 # per i testi di riferimento (appena due di fila sono uguali), resta() per ciò che non deve cambiare, per ogni
 # «prima» di un confronto e per i controlli che precedono un Canc o uno Spazio (l'attesa intera).
-import ast, ctypes, inspect, os, runpy, shutil, subprocess, sys, tempfile, textwrap, time, winreg
+import ast, ctypes, inspect, os, runpy, shutil, struct, subprocess, sys, tempfile, textwrap, time, winreg
 from ctypes import wintypes as W
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +35,11 @@ K = ctypes.windll.kernel32
 U.AttachThreadInput.argtypes = [W.DWORD, W.DWORD, W.BOOL]
 U.SetKeyboardState.argtypes = [ctypes.c_void_p]
 U.GetKeyboardState.argtypes = [ctypes.c_void_p]
+K.GlobalAlloc.argtypes = [W.UINT, ctypes.c_size_t]
+K.GlobalAlloc.restype = W.HGLOBAL
+K.GlobalLock.argtypes = [W.HGLOBAL]
+K.GlobalLock.restype = ctypes.c_void_p
+K.GlobalUnlock.argtypes = [W.HGLOBAL]
 lp = F["lp"]
 
 CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
@@ -206,6 +213,15 @@ class Finestra:
             U.AttachThreadInput(me, tid, False)
         self.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna
         time.sleep(0.25)
+
+    def trascina_file(self, percorso):
+        """Un file trascinato sulla finestra, senza mouse: WM_DROPFILES con un HDROP fatto qui (Windows lo porta
+        nel processo della finestra)."""
+        dati = struct.pack("<IiiII", 20, 0, 0, 0, 1) + (percorso + "\0\0").encode("utf-16-le")  # DROPFILES, largo
+        g = K.GlobalAlloc(0x42, len(dati))  # GHND
+        ctypes.memmove(K.GlobalLock(g), dati, len(dati))
+        K.GlobalUnlock(g)
+        self.post(0x233, g, 0)
 
     def vedi(self, zona):
         """I pixel di una zona dell'area interna, per ciò che deve cambiare e per i testi di riferimento."""
@@ -560,6 +576,63 @@ def main():
         w.tasto(SPACE); time.sleep(1.0)
         ok("App di avvio, lista: Spazio spegne la voce finta (la prova di prima poteva fallire)", approvata())
         w.con([CTRL], ord("1")); time.sleep(1.0)
+
+    # 12. un file trascinato scrive il suo percorso nel filtro e la tastiera torna alla lista (prompt 187). Il file
+    # è l'exe dei processi di prova: lo tengono aperto solo loro, quindi Canc non può arrivare ad altri
+    def lascia():
+        w.trascina_file(os.path.abspath(finto))  # un file trascinato ha il percorso intero, senza «..»
+        time.sleep(1.5)  # la ricerca di chi lo tiene aperto, su un thread
+
+    def tre_di_prova():
+        """Dopo un trascinamento il filtro non è più sul nome ma su chi tiene aperto l'exe: prima di un Canc ci devono
+        essere tutti e tre i processi di prova vivi e il contatore di tre righe (con un estraneo sarebbero quattro)."""
+        if vivi() != 3 or w.resta(CONTA) not in sicuri[:2]:
+            raise RuntimeError("Canc non mandato: dopo il trascinamento non si vedono i tre processi di prova")
+
+    @blocco
+    def file_trascinato():
+        vuota(); w.testo("processo-prova"); lascia()
+        prima, campo_lista = w.resta(LISTA), w.resta(CAMPO)
+        ok("file trascinato: il suo percorso è nel filtro", campo_lista != rif["processo-prova"])
+        tre_di_prova(); canc()
+        domanda = w.resta(LISTA)
+        ok("file trascinato: Canc chiede di chiudere («Terminare?»)", domanda != prima and vivi() == 3)
+        w.tasto(ESC)  # via la domanda
+        vuota(); w.testo("processo-prova"); campo(); lascia()
+        lista, fld = w.resta(LISTA), w.resta(CAMPO)
+        tre_di_prova(); canc()
+        ok("clic nel campo, file trascinato: Canc chiede di chiudere", lista == prima and w.resta(LISTA) == domanda and vivi() == 3)
+        ok("clic nel campo, file trascinato: il percorso resta nel filtro, senza casella", fld == campo_lista)
+        w.tasto(ESC)
+
+    # 13. col menu di sistema di Windows (Alt+Spazio, destro sul titolo) ciò che si scrive va al menu: il campo non
+    # ha il cursore, come col menu del motore (il riferimento), e chiuso il menu torna (prompt 187)
+    def col_menu_di_windows():
+        """Il campo col cursore, col menu del motore, col menu di sistema e dopo."""
+        con = w.resta(CAMPO)
+        w.tasto(APPS); time.sleep(0.6)
+        senza = w.resta(CAMPO)
+        w.tasto(ESC)
+        # WM_ENTERMENULOOP mandato (SendMessage), non in coda, e la foto subito: così il nostro ciclo non si sveglia a
+        # ridisegnare, come nel ciclo del menu vero, e il frame senza cursore dev'essere quello del gestore
+        U.SendMessageTimeoutW(w.h, 0x211, 0, 0, 2, 3000, ctypes.byref(ctypes.c_size_t()))
+        sistema = ritaglio(F["cattura"](w.h, False, 60), CAMPO)
+        U.SendMessageTimeoutW(w.h, 0x212, 0, 0, 2, 3000, ctypes.byref(ctypes.c_size_t()))  # WM_EXITMENULOOP
+        w.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna, come chiuso il menu vero
+        return con, senza, sistema, w.resta(CAMPO)
+
+    @blocco
+    def cursore_menu_di_windows():
+        vuota(); w.testo("processo-prova")
+        con, senza, sistema, dopo = col_menu_di_windows()
+        ok("menu di sistema, filtro scritto dalla lista: niente cursore dopo il testo", senza != con and sistema == senza)
+        ok("menu di sistema chiuso: il cursore dopo il testo torna", dopo == con)
+        campo()
+        con, senza, sistema, dopo = col_menu_di_windows()
+        ok("menu di sistema, casella: niente cursore", senza != con and sistema == senza)
+        torna = dopo == con
+        w.tasto(HOME); w.testo("c"); fuori()
+        ok("menu di sistema chiuso: il cursore torna e la casella ha ancora la tastiera", torna and w.vedi(CAMPO) == rif["cprocesso-prova"])
 
     @blocco
     def processi_vivi():
