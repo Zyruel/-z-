@@ -208,7 +208,10 @@ static int launcherMenuRun(int x, int y, double t0, const SettingsLook* have, bo
     if (!workStart<launcherFavsRead>(job)) launcherFavsRead(std::move(job));
     launcherLook(req, have);
     launcherFixed(req);
-    if (popupMenuRun(req)) return 1;
+    menuOutside(true); // le finestre di questo processo tolgono il cursore del filtro
+    const int failed = popupMenuRun(req);
+    menuOutside(false);
+    if (failed) return 1;
     launcherAct(launcherChoice(req.chosen, *favs));
     return 0;
 }

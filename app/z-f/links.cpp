@@ -157,8 +157,8 @@ static void linksResortDue() {
 // thread della lista. Si rimette all'arrivo della lista e di ogni voce della barra.
 // arrived: la lista è appena arrivata o riletta e non è ancora stata disegnata, quindi si ordina subito, anche
 // col gesto che l'ha chiesta ancora in corso (se no comparirebbe in un ordine e salterebbe in un altro). reread: è
-// la stessa lista riletta, e l'ordine non sposta lo scorrimento né seleziona
-static void linksDrivesFill(bool arrived, bool reread) {
+// la stessa lista riletta (dove il cursore si vedeva prima, resort); l'ordine non seleziona
+static void linksDrivesFill(bool arrived, const int* reread) {
     if (!A.cur || !A.cur->isDrives) return;
     bool any = false;
     for (size_t k = 0; k < A.cur->lnk.size(); k++) {
@@ -170,7 +170,7 @@ static void linksDrivesFill(bool arrived, bool reread) {
     }
     if (!any) return;
     if (!arrived) linksResort();
-    else if (A.sortCol == COL_LINK) resort(reread);
+    else if (A.sortCol == COL_LINK) resort(reread != nullptr, reread);
     A.dirty = true;
 }
 

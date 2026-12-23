@@ -428,9 +428,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     - tooltip: il percorso intero e "Clic: apri percorso file · clic centrale: nuova scheda";
     - si ordina dalla A, senza destinazione in fondo in tutti e due i versi; le destinazioni
       compaiono mentre si leggono, e durante un gesto le righe non cambiano posto, in nessuna lista
-      (*Durante un gesto*, in questa sezione). *Proposta:* il riordino non sposta lo scorrimento,
-      anche se il cursore resta fuori vista; solo durante una rinomina la riga del nome resta in
-      vista;
+      (*Durante un gesto*, in questa sezione). Se la riga col cursore era in vista prima del
+      riordino resta in vista (non si perde la voce su cui si stava), se no lo scorrimento non si
+      muove; nel confronto non si muove; durante una rinomina la riga del nome resta in vista comunque;
     - in Questo PC porta dove vanno le unità e i percorsi di rete (`\\server\condivisione`), con lo
       stesso controllo; lì il clic apre la destinazione stessa e il tooltip dice "Clic: apri · clic
       centrale: nuova scheda";
@@ -1241,6 +1241,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       all'altra lista o al testo dell'anteprima, con una rinomina e cambiando scheda o riquadro;
       cambiando cartella resta, col filtro vuoto. Il primo clic in un riquadro non attivo lo attiva
       soltanto;
+    - il cursore del campo si disegna solo dove va ciò che si scrive (comune: `docs/core/DESIGN.md`
+      §7, "La tabella"): non con le opzioni, «Vai a», una rinomina, il menu del launcher, il menu
+      completo o quello di sistema di Windows, né nel campo dell'altra lista o dell'altro riquadro;
+      con un pannello la casella non perde la tastiera;
     - dalla casella Ctrl+Shift+V non incolla file; dove il campo finisce sotto la fascia di un
       bordo, vince il bordo;
     - con un menu di [z]f aperto un testo incollato che arriva in ritardo, nella casella o nella lista,
@@ -1309,6 +1313,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     e ciò che «Copia →» farebbe), qualunque sia la causa: rilettura, rinomina da fuori, totali delle
     cartelle, confronto, un filtro per data a mezzanotte, il testo di un taglio che torna; sullo sfondo,
     per «Annulla» e «Ripeti», un'operazione che finisce. Se la cartella cambia senza toccarli, resta;
+  - **chiuso così da sé** (anche perché la sua cartella è sparita, o è arrivata quella che si stava
+    aprendo), per un attimo (`MENU_AIM_HOLD`, 400 ms) Invio e Canc non fanno niente, nemmeno se restano
+    tenuti: chi stava per scegliere una voce non colpisce un file che non aveva davanti (di rado un
+    tasto voluto va ripetuto). Chiuso da chi lo usa, agiscono subito;
   - nella finestra del confronto «Copia → nell'altro riquadro» (o «←») ha una sezione sua, tra
     «Copia percorso» e «Rinomina» (§10, "Copia → e Copia ←"); senza il confronto il menu non cambia;
   - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci. Sulle voci stanno in un
@@ -1464,7 +1472,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     cartelle, Tab sulla riga non fa niente. Una cartella resta una navigazione;
   - **uno zip** da solo, senza parametri (percorso, anche tra virgolette o con `%variabili%`, o nome
     nella cartella aperta), non ha la riga `Esegui:`: in cima c'è il suo percorso intero e si apre
-    come una cartella (Ctrl+Invio e clic centrale in una nuova scheda). Con i parametri si esegue;
+    come una cartella (Ctrl+Invio e clic centrale in una nuova scheda). Con i parametri si esegue.
+    Ha la sua icona, come nella lista e nella barra laterale: lì come percorso scritto, tra i preferiti
+    e tra i recenti (dal nome, senza leggere il disco: una cartella che si chiama «x.zip» ha quella);
   - con la riga `Esegui:` non c'è la voce che ripete il testo scritto come percorso (icona di una
     cartella su un file) e nemmeno le note "Impossibile leggere la cartella" o "caricamento…": la
     lista ha una voce. Senza, per un testo che non esiste, resta quella voce e Invio dà l'avviso

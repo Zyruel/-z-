@@ -67,9 +67,26 @@ static bool menuAimMoved() {
     if (ms > ui::LOG_FRAME) hitchLog("controllo del menu lento", (unsigned)A.view.size(), ms);
     return moved;
 }
+// Il menu chiuso da sé: quando, e il tasto ignorato che è ancora giù (le sue ripetizioni non agiscono nemmeno dopo)
+static thread_local double g_aimClosedAt = -1e18;
+static thread_local WPARAM g_aimHeld = 0;
 static void menuAimClose() {
     menuClose();
     g_menuKeyClosed = GetKeyState(VK_APPS) < 0;
+    g_aimClosedAt = nowMs();
+    // Un Invio o un Canc già giù conta come premuto nell'attimo: la prima ripetizione arriva dopo il ritardo
+    // della tastiera, che può superare l'attimo
+    g_aimHeld = GetKeyState(VK_RETURN) < 0 ? VK_RETURN : GetKeyState(VK_DELETE) < 0 ? VK_DELETE : 0;
+}
+// Appena chiuso da sé, chi stava per scegliere una voce non colpisce un file che non aveva davanti: per
+// ui::MENU_AIM_HOLD Invio e Canc non fanno niente (DESIGN §7, "Menu contestuale")
+static bool menuAimSwallows(WPARAM vk, bool repeat) {
+    if (vk != VK_RETURN && vk != VK_DELETE) return false;
+    if (repeat && vk == g_aimHeld) return true;
+    g_aimHeld = 0;
+    if (nowMs() - g_aimClosedAt >= ui::MENU_AIM_HOLD) return false;
+    g_aimHeld = vk;
+    return true;
 }
 // A ogni frame: ogni cambio della lista ne chiede uno
 static void menuAimCheck() {

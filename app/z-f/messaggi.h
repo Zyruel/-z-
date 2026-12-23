@@ -38,6 +38,7 @@
 #define WM_APP_PROFGATHER (WM_APP + 34) // salvataggio di un profilo: la parte di una finestra, o tutte a chi salva (profiles.cpp): lParam std::shared_ptr<ProfGather>*
 #define WM_APP_PROFAPPLY  (WM_APP + 35) // un profilo aperto in un'altra finestra: la parte di questa (profiles.cpp): lParam ProfApply*
 // WM_APP + 36: libero (WM_APP_WARP è passato al motore, core/base.h)
+#define WM_APP_MENUS      (WM_APP + 40) // un menu su un altro thread aperto o chiuso, a tutte le finestre (menuOutside, shell.cpp): nessun dato
 #define WM_APP_GORUN      (WM_APP + 37) // "Vai a": un testo verificato come file o comando, o un lancio finito (goto.cpp): lParam GoRun*
 #define WM_APP_ICONAUTO   (WM_APP + 38) // "Icona di [z]f all'avvio di Windows" scritta, a tutte le finestre (integration.cpp): wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso), bit 2 l'icona non è partita, bit 3 l'icona non si è tolta, dal bit 8 il codice dell'errore
 

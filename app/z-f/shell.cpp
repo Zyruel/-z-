@@ -260,6 +260,16 @@ static void shellMenuCancel() {
     if (shellMenuBusy()) InterlockedExchange64(&g_smLatest, 0);
 }
 
+// I menu aperti su un altro thread di questo processo (il completo di Windows, il menu a comparsa del launcher):
+// finché ce n'è uno le finestre non disegnano il cursore del filtro (appKeysElsewhere), e si ridisegnano quando si
+// apre e quando si chiude. Una volta con true e una con false, intorno alla chiamata che tiene aperto il menu
+static volatile LONG g_menusOutside = 0;
+static void menuOutside(bool open) {
+    if (open) InterlockedIncrement(&g_menusOutside);
+    else InterlockedDecrement(&g_menusOutside);
+    winsEach([](HWND w, const std::shared_ptr<WinLive>&) { PostMessageW(w, WM_APP_MENUS, 0, 0); });
+}
+
 // Sottomenu disegnati dalle estensioni ("Invia a", "Apri con"): i messaggi arrivano alla finestra
 // proprietaria del menu, cioè questa, sul thread del menu
 static LRESULT CALLBACK smWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
@@ -407,7 +417,9 @@ static void smRun(HWND w, SmCtx& ctx, SmReq* r) {
         cm->QueryInterface(IID_IContextMenu3, (void**)&ctx.cm3);
         if (!ctx.cm3) cm->QueryInterface(IID_IContextMenu2, (void**)&ctx.cm2);
         SetForegroundWindow(w);
+        menuOutside(true);
         cmd = (UINT)TrackPopupMenuEx(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, r->pt.x, r->pt.y, w, nullptr);
+        menuOutside(false);
         PostMessageW(w, WM_NULL, 0, 0);
         safeRelease(ctx.cm3);
         safeRelease(ctx.cm2);

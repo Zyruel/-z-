@@ -31,7 +31,21 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   con la finestra senza tastiera il cursore se ne va, come nelle caselle di Windows: il motore può farlo da sé, senza
   le app. Proposta di Claude: (b), per lo stesso motivo (un solo cursore dice dove finisce quello che scrivi).
 
+- [ ] **[z]f: ordine per Destinazione, il cursore mai mosso porta la lista lontano dalla cima** (prompt 186,
+  23/12/2026; dal codice e da `destinazione-vaia-prova.py`). In una cartella ordinata per Destinazione senza
+  sottocartelle il cursore nasce sulla prima voce; all'arrivo delle destinazioni quella voce può finire in fondo e,
+  siccome si vedeva, la lista la segue: la cartella si apre lontano dalla cima. (a) Resta così, come dice la regola
+  («se si vedeva resta in vista»); (b) la lista segue il cursore solo dopo che lo si è mosso in quella cartella.
+  Proposta di Claude: (b), perché il motivo della regola è non perdere una voce su cui si stava, e lì non si stava
+  su nessuna.
+
 ## Da correggere
+
+- [ ] **[z]f: la lettura che arriva in un riquadro non attivo chiude il menu di quello attivo** (prompt 186,
+  23/12/2026; c'era già prima; dal codice, non provato). `onListing` (`app/z-f/app.cpp`) chiama `menuClose` anche
+  dentro un `PaneOn`, ma i file del menu non sono cambiati (DESIGN §7: «Se la cartella cambia senza toccarli,
+  resta»). Scenario: l'altro riquadro legge una cartella di rete lenta, si apre il menu su un file, la lettura arriva
+  e il menu sparisce. Da fare: dentro un `PaneOn` non chiudere, decide `menuAimCheck`.
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la

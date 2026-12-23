@@ -1141,8 +1141,20 @@ struct GoRow {
     std::vector<uint8_t> markL, markS;
     int icon = MI_FOLDER;         // un MenuIcon (drawPanelItem)
     const std::wstring* iconPath = nullptr;
+    std::wstring zip;             // il percorso di uno zip, per la sua icona (gotoZipIcon)
     bool dim = false;
 };
+
+// Uno zip si apre come una cartella ma ha la sua icona, come nella lista e nella barra laterale (dall'estensione, senza
+// disco: una cartella vera che si chiama "x.zip" prende la stessa, come tra i preferiti)
+static void gotoZipIcon(GoRow& o, const std::wstring& path) {
+    size_t n = path.size();
+    while (n && path[n - 1] == L'\\') n--;
+    if (!zipNameEnd(path, n)) return;
+    o.zip.assign(path, 0, n);
+    o.icon = MI_FILE;
+    o.iconPath = &o.zip;
+}
 
 // Testo di una voce e lettere trovate. Le posizioni trovate nel percorso completo (where 1) si
 // riportano sul nome e sul percorso mostrati.
@@ -1165,6 +1177,7 @@ static void gotoRow(const GoRes& r, GoRow& o) {
     if (r.dir == -2) {
         o.label = GT.typed;
         o.markL.assign(o.label.size() + 1, 0);
+        gotoZipIcon(o, GT.typed);
         return;
     }
     if (r.dir == -1) {
@@ -1172,6 +1185,7 @@ static void gotoRow(const GoRes& r, GoRow& o) {
         o.label = g.label;
         o.icon = g.drive ? MI_DRIVE : MI_FOLDER;
         o.iconPath = &g.path;
+        if (!g.drive) gotoZipIcon(o, g.path); // preferiti e recenti
         labelFold = &g.labelFold;
         labelIsName = g.label == g.name;
         full = g.path;

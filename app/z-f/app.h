@@ -710,6 +710,8 @@ static void cmpWinQuiet();                // compare.cpp: nella finestra del con
 static void cmpWinOpen(const std::wstring& left, const std::wstring& right); // main.cpp: una finestra del confronto sulle due cartelle
 static void cmpNewCommand();              // compare.cpp: M_CMP_NEW, "Confronta" con due cartelle selezionate
 static void menuAimCheck();               // menu.cpp: il menu della lista si chiude se cambia ciò su cui agirebbe (ogni frame)
+static void menuAimClose();               // menu.cpp: un menu che si chiude da sé perché sono cambiati i file
+static bool menuAimSwallows(WPARAM vk, bool repeat); // menu.cpp: subito dopo, Invio e Canc non fanno niente
 enum { CMPC_ITEM, CMPC_SAME, CMPC_BUSY, CMPC_HELD }; // cmpCopyKind: si copia; già uguale; non ancora noto; non si tocca
 static int cmpCopyKind(const Listing* l, uint32_t ei); // compare.cpp: che cosa fa "Copia →" di una voce
 static float drawBarCmpSwitch(float right, float left, float y0, double dt); // compare.cpp: l'interruttore «Per contenuto» nella barra in fondo; dà il bordo destro libero per le parti prima
@@ -847,7 +849,7 @@ static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti an
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
 static void linksQueueCurrent(bool onlyNew = false); // links.cpp: destinazioni dei collegamenti della cartella aperta (onlyNew: dopo la notifica dell'altro lato)
 static void linksResortDue();             // links.cpp: l'ordine per Destinazione rimandato da un gesto, appena rowsHeld è falso (timer 27)
-static void linksDrivesFill(bool arrived = false, bool reread = false); // links.cpp: Questo PC, \\server\condivisione delle unità di rete (arrived: lista appena arrivata o, con reread, riletta)
+static void linksDrivesFill(bool arrived = false, const int* reread = nullptr); // links.cpp: Questo PC, \\server\condivisione delle unità di rete (arrived: lista appena arrivata o, con reread, riletta)
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L"", bool ask = false); // tabs.cpp (ask: ListRequest::ask)
 static bool openedElsewhere(const std::wstring& parent, const std::wstring& select); // tabs.cpp: la cartella di un file da fuori è già in un'altra scheda
 static void updateTitle();                        // tabs.cpp

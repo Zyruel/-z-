@@ -15,7 +15,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 P = runpy.run_path(os.path.join(QUI, "filtro-casella-prova.py"), run_name="filtro")
 U, F, W, lp = P["U"], P["F"], P["W"], P["lp"]
 CTRL, SHIFT = P["CTRL"], P["SHIFT"]
-ENTER, TAB, ESC, END, HOME, DOWN, F2, APPS = (P[n] for n in ("ENTER", "TAB", "ESC", "END", "HOME", "DOWN", "F2", "APPS"))
+ENTER, TAB, ESC, END, HOME, DOWN, DEL, F2, APPS = (P[n] for n in ("ENTER", "TAB", "ESC", "END", "HOME", "DOWN", "DEL", "F2", "APPS"))
 CAMPO, VUOTO = P["CAMPO"], P["VUOTO"]
 RADICE = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "menu")
 CARTELLE = ("cmp-a", "cmp-b", "sotto")
@@ -66,8 +66,25 @@ def main():
             esiti.append(bool(vero))
             print("%s  %s" % ("ok  " if vero else "NO  ", nome), flush=True)
 
-        def righe():
+        def tutte():
             return open(registro, encoding="utf-8-sig").read().split("\n")[:-1] if os.path.exists(registro) else []
+
+        def agite():
+            """Cestino, appunti e file aperti: ciò che un tasto ha fatto."""
+            return [r for r in tutte() if r != "menu chiuso"]
+
+        def righe():
+            return [r for r in agite() if not r.startswith("apre ")]
+
+        def chiuso_da_se(f):
+            """Cambia i file e torna appena il menu si chiude da sé (riga «menu chiuso» della copia finta): un tasto
+            mandato subito dopo arriva nell'attimo in cui Invio e Canc non fanno niente."""
+            f()
+            for _ in range(300):
+                if "menu chiuso" in tutte():
+                    return True
+                time.sleep(0.01)
+            return False
 
         def azzera():
             if os.path.exists(registro):
@@ -154,6 +171,42 @@ def main():
         scegli(CESTINO)
         ok("tasto Menu tenuto: al rilascio il menu non si riapre (%s)" % ", ".join(righe()), righe() == [])
 
+        # appena chiuso da sé, Invio e Canc non fanno niente per un attimo (ui::MENU_AIM_HOLD): chi stava per
+        # scegliere una voce non colpisce un file che non aveva davanti
+        rinomina = lambda: os.rename(p("zz.txt"), p("zq.txt"))
+        su_zz(); chiuso = chiuso_da_se(rinomina); w.tasto(DEL); time.sleep(0.5)
+        ok("menu chiuso da sé: Canc subito dopo non fa niente (%s)" % ", ".join(agite()), chiuso and agite() == [])
+        time.sleep(0.6); w.tasto(DEL); time.sleep(0.5)
+        ok("passato l'attimo Canc agisce (%s)" % ", ".join(agite()), len(agite()) == 1 and agite()[0].startswith("cestino "))
+        su_zz(); chiuso = chiuso_da_se(rinomina); w.tasto(ENTER); time.sleep(0.5)
+        ok("menu chiuso da sé: Invio subito dopo non apre niente (%s)" % ", ".join(agite()), chiuso and agite() == [])
+        time.sleep(0.6); w.tasto(ENTER); time.sleep(0.5)
+        ok("passato l'attimo Invio apre (%s)" % ", ".join(agite()), len(agite()) == 1 and agite()[0].startswith("apre "))
+        su_zz(); chiuso = chiuso_da_se(rinomina)
+        base_del = 1 | (U.MapVirtualKeyW(DEL, 4) & 0xFF) << 16 | 1 << 24
+        w.post(0x100, DEL, base_del); time.sleep(0.8)
+        w.post(0x100, DEL, base_del | 1 << 30); w.post(0x101, DEL, base_del | 0xC0000000); time.sleep(0.5)
+        ok("il Canc premuto nell'attimo e tenuto non agisce nemmeno dopo (%s)" % ", ".join(agite()), chiuso and agite() == [])
+        su_zz(); w.tasto(ESC); w.tasto(DEL); time.sleep(0.5)
+        ok("chiuso da chi lo usa: Canc agisce subito (%s)" % ", ".join(agite()), agite() == ["cestino zz.txt"])
+        # la cartella del menu sparita: si risale, e il cursore è su un'altra voce della cartella sopra
+        ripristina(); os.mkdir(p("vuota")); time.sleep(1.5); vuota()
+        w.tasto(END); w.tasto(HOME); w.testo("vuota"); w.tasto(ENTER); time.sleep(1.5)
+        w.destro(400, 700); azzera()
+        chiuso_da_se(lambda: os.rmdir(p("vuota"))); w.tasto(DEL); time.sleep(0.5)
+        ok("la cartella sparita a menu aperto: Canc subito dopo non fa niente (%s)" % ", ".join(agite()), agite() == [])
+        time.sleep(1.0)
+
+        # un Invio già giù quando il menu si chiude da sé: la sua prima ripetizione arriva dopo l'attimo (ritardo
+        # della tastiera) e non agisce
+        su_zz()
+        base_invio = 1 | (U.MapVirtualKeyW(ENTER, 4) & 0xFF) << 16
+        with w.premuti([ENTER]):
+            chiuso = chiuso_da_se(rinomina)
+            time.sleep(0.8)
+            w.post(0x100, ENTER, base_invio | 1 << 30); w.post(0x101, ENTER, base_invio | 0xC0000000); time.sleep(0.5)
+        ok("Invio già giù alla chiusura: la ripetizione non apre niente (%s)" % ", ".join(agite()), chiuso and agite() == [])
+
         # la lista dell'anteprima (cursore della lista su "sotto", tasti all'anteprima, cursore su yx.txt)
         def su_anteprima():
             ripristina(); azzera(); vuota(); w.tasto(DOWN); w.tasto(DOWN); time.sleep(1.0)
@@ -201,6 +254,23 @@ def main():
                 U.PostMessageW(cmp, 0x10, 0, 0)
                 w.h = principale
                 time.sleep(1.0)
+
+        # un menu aperto sulla lista di prima mentre la cartella nuova si legge: all'arrivo si chiude da sé. In una
+        # finestra sua, con ogni lettura lenta
+        w.chiudi()
+        ripristina(); azzera()
+        os.environ["ZF_LETTURA_LENTA"] = "2500"
+        w = P["Finestra"]()
+        try:
+            w.apri(os.path.abspath(exe), RADICE)
+        finally:
+            del os.environ["ZF_LETTURA_LENTA"]
+        time.sleep(3.0)
+        vuota(); w.tasto(DOWN); w.tasto(DOWN); time.sleep(3.0)  # su "sotto", e la sua anteprima letta
+        azzera(); w.tasto(ENTER); w.tasto(APPS)
+        chiuso = chiuso_da_se(lambda: None); w.tasto(DEL); time.sleep(0.8)
+        ok("la cartella arriva a menu aperto: Canc subito dopo non fa niente (%s)" % ", ".join(agite()),
+           chiuso and agite() == [])
     finally:
         w.chiudi()
         if prima is None:

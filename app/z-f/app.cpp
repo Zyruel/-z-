@@ -617,18 +617,27 @@ static void groupToggle(int g) {
     refilterQuiet(g);
 }
 
-// quiet: per valori arrivati da soli (le destinazioni), lo scorrimento resta dov'è; un ordine chiesto
-// dall'utente invece tiene in vista il cursore
-static void resort(bool quiet = false) {
+// Il posto del cursore se si vede, anche in parte; -1 se no
+static int cursorSeenAt() { return cursorInView(A.scrollTarget, false) ? A.sel : -1; }
+
+// quiet: per valori arrivati da soli (le destinazioni). Lo scorrimento segue la riga del cursore solo se era in vista
+// (non si perde la voce su cui si stava; DESIGN §7, "Lista", colonna Destinazione), se no resta dov'è, e nel
+// confronto resta sempre; un ordine chiesto dall'utente tiene in vista il cursore comunque. seenBefore: per la
+// stessa cartella riletta, il posto visto prima della rilettura, perché l'ordine senza destinazioni che questa ha in
+// mezzo non si è mai disegnato
+static void resort(bool quiet = false, const int* seenBefore = nullptr) {
     if (!A.cur) return;
     double t0 = nowMs();
+    const int at = seenBefore ? *seenBefore : quiet && !cmpHere() ? cursorSeenAt() : -1; // con l'ordine di prima
     if (A.sortCol == COL_SIZE) dirSizeFill(A.cur); // le cartelle col totale già contato
     sortListing(A.cur, A.order, A.sortCol, A.sortDesc);
     A.cur->lnkResort = false; // con le destinazioni arrivate fin qui
     A.sortMs = nowMs() - t0;
     if (!quiet) { rebuildView(true); return; }
     refilterQuiet();
-    if (A.renaming) ensureVisible(); // si sta scrivendo un nome: la sua riga non esce di vista
+    // Una riga che non ha cambiato posto non si sposta per finire di comparire; una rinomina la tiene in vista
+    // comunque (si sta scrivendo il suo nome)
+    if (A.renaming || (at >= 0 && A.sel != at && !cursorInView(A.scrollTarget, true))) ensureVisible();
 }
 
 // Il clic sul titolo di una colonna: ordina per lei, o inverte il verso se è già quella (date e dimensioni
@@ -940,11 +949,12 @@ static void onListing(Listing* l) {
         }
         sideNetResult(l->path, 0); // riletta (F5 dopo un errore di rete): la sua voce di rete è tornata
         std::wstring oldPath = A.cur ? A.cur->path : L"";
+        const int seenAt = cursorSeenAt(); // con la lista a schermo, per l'ordine per Destinazione di Questo PC
         applyRefresh(l);
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
         // Le sottocartelle già contate restano com'erano, anche scadute (F5 le fa scadere comunque)
         dirSizeQueueCurrent(true);
-        linksDrivesFill(true, true); // riletta: scorrimento e selezione restano
+        linksDrivesFill(true, &seenAt); // riletta: la selezione resta, lo scorrimento segue il cursore solo se si vedeva
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)
         // L'osservatore partito senza una lettura (cambio di scheda, F5 dopo un osservatore perso,
         // cartella seguita dopo uno spostamento: onDirMoved) confronta la data con questa, senza
@@ -1109,7 +1119,11 @@ static void onListing(Listing* l) {
     selReset();
     selOnly(A.sel);
     A.renaming = false;
-    menuClose(); // non a mano: azzera anche il tasto premuto e chiude una finestra che è solo un menu
+    // Non a mano: si azzera anche il tasto premuto e si chiude una finestra che è solo un menu. Un menu sui file
+    // aperto sulla lista di prima, mentre questa si leggeva, si chiude da sé (menuAimClose); non per la lettura
+    // di un riquadro non attivo, che i file del menu non li cambia
+    if (A.menu.open && A.menu.kind == MENU_LIST && !g_paneOther) menuAimClose();
+    else menuClose();
     layout();
     ensureVisible();
     // Sole maiuscole cambiate (onDirMoved segue anche quelle): niente avviso

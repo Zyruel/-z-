@@ -93,7 +93,9 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   - l'attesa del vsync nel `render()` chiamato da `WM_SIZE` durante il ridimensionamento (`core/loop.cpp`):
     al massimo `VSYNC_WAIT` (100 ms), perché il ridimensionamento fluido disegna a ogni
     `WM_SIZE`; se il vsync non arriva (finestra coperta) si disegna comunque. Misurata come ogni attesa
-    del vsync: F12 «attesa vsync più lunga» e il registro «attesa vsync lunga»;
+    del vsync: F12 «attesa vsync più lunga» e il registro «attesa vsync lunga». La stessa attesa nel
+    `render()` di `WM_ENTERMENULOOP` e `WM_EXITMENULOOP` (il menu di sistema, `input.cpp`), dove il
+    ciclo della finestra non gira;
   - la scrittura dei file in coda (`saveFlush`) quando la finestra non c'è più: alla fine del
     processo, in `WM_ENDSESSION` e nel `WM_DESTROY` dell'ultima finestra del processo principale, prima di liberare il mutex
     dell'istanza unica (0,2–0,8 ms, "chiusura: file salvati" nel registro). Nel caso peggiore,
@@ -1397,6 +1399,15 @@ pool e della shell, non un difetto.
       *Perché un richiamo e non un campo da impostare:* l'app lo sa dallo stato che ha già
       (pannelli, rinomina, menu a comparsa, lista con i tasti), senza tenerne in pari una copia.
       Quando la risposta cambia l'app mette `UI.dirty`.
+    - **La risposta di [z]f** (`input.cpp`): `true` con il riquadro non attivo (`g_paneOther`),
+      opzioni o «Vai a», il menu di sistema (`g_sysMenu`), un menu su un altro thread
+      (`g_menusOutside`) o una rinomina di una delle due liste; poi, per lista o anteprima
+      (`g_inPane`), `!PV.keys` dentro lo scope e `previewHasKeys()` fuori (dentro è sempre `false`).
+    - Il menu di sistema ha un ciclo suo: `WM_ENTERMENULOOP` e `WM_EXITMENULOOP` chiamano
+      `render()`. Il menu completo di Windows e quello del launcher stanno su un thread senza lo
+      stato della finestra: `menuOutside` (`shell.cpp`) conta i menu aperti e manda `WM_APP_MENUS` a
+      ogni finestra del processo, che si ridisegna. Lo prova `filtro-casella-prova.py` (i due menu di
+      Windows con `--finti`, dove invece di comparire restano «aperti» 4 secondi).
   - **Colonne che non ci stanno (`TableCols::hideUnfit`, DESIGN comune §7):** `tableColsPlace`
     prima conta le colonne volute a `COL_MIN` e toglie quelle in più (`tableColsUnfit`) nell'ordine
     di `yield`, quelle con un filtro (il parametro `flt`, di `TableState::colFilter`) solo dopo tutte
@@ -3898,6 +3909,11 @@ F12):
   - `menuAimCheck` (`menu.cpp`, chiamata da `appFrameBegin` a ogni frame, prima dell'hover) confronta
     e chiude; `appMenuExec` ricontrolla, per un clic arrivato prima del frame. Col tasto Menu ancora
     giù il suo rilascio non lo riapre (`g_menuKeyClosed`).
+  - **Invio e Canc dopo una chiusura da sé:** `menuAimClose` segna il momento e `onKey`, dopo i tasti
+    del menu aperto, chiede a `menuAimSwallows`: per `ui::MENU_AIM_HOLD` Invio e Canc (e le loro
+    ripetizioni, finché restano giù, anche se erano già giù alla chiusura) non fanno niente. Ci passano
+    anche `folderGone` (con qualunque menu) e `onListing` (con un menu dei file), perché la lista nuova
+    ha il cursore su un'altra voce; non per un riquadro non attivo.
   - Gli altri menu non ne hanno bisogno: barra laterale, gruppi, percorso e rilascio col destro tengono
     i percorsi presi all'apertura (la voce della barra si ritrova, `sideFind`); il menu completo di
     Windows usa i nomi presi alla richiesta (`showContextMenu`); il menu delle schede non agisce sui file.
@@ -4465,10 +4481,14 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
 - **Ordine per Destinazione** (`linksResort`): le destinazioni arrivate entrano subito in
   `Listing::lnkTo`; con `rowsHeld()`, e sempre dentro un `PaneOn` (lì `rowsHeld` legge barre e
   campo del filtro dell'altro riquadro), il riordino aspetta (`Listing::lnkResort`, timer 27 ogni
-  `DRAG_TICK`, `linksResortDue` in ogni riquadro). `resort(true)` non muove lo scorrimento (salvo
-  con una rinomina in corso, che resta in vista) e toglie il segno; una scheda che torna attiva col
-  segno si riordina subito. Solo z-f-dev: `ZF_LNK_LENTO=<ms>` allunga la lettura di ogni
-  collegamento, per le prove.
+  `DRAG_TICK`, `linksResortDue` in ogni riquadro). Il riordino toglie il segno; una scheda che
+  torna attiva col segno si riordina subito.
+  - **Lo scorrimento:** `resort(true)` guarda con l'ordine di prima se il cursore si vede
+    (`cursorSeenAt`, anche in parte): se sì e ha cambiato posto lo tiene in vista
+    (`ensureVisible`), se no lo scorrimento resta; nel confronto resta sempre; una rinomina lo tiene
+    in vista comunque. Nella rilettura di Questo PC il posto si prende prima di `applyRefresh`.
+  - Solo z-f-dev: `ZF_LNK_LENTO=<ms>` allunga la lettura di ogni collegamento, per le prove
+    (`destinazione-vaia-prova.py`).
 - **Questo PC** usa la stessa colonna: il thread di lettura (`listRun`) dà il posto della
   destinazione alle unità di rete e ai percorsi di rete (`known`: niente da leggere per
   `linksQueueCurrent`), così la lista non cambia forma; il percorso di rete lo ha già.

@@ -231,6 +231,17 @@ static bool sideHoverAt(int x, int y) {
     return changed;
 }
 
+// Il cursore del filtro si disegna solo dove va ciò che si scrive (DESIGN comune §7, "campo del filtro"): non con un
+// pannello, una rinomina, un menu a comparsa o di Windows, né nel campo dell'altra lista o dell'altro riquadro. Qui
+// si guarda e basta: la casella non perde la tastiera (quella è filterFocusKeep). Quale lista si disegna lo dicono
+// g_paneOther e g_inPane, non l'indirizzo del campo
+static thread_local bool g_sysMenu = false; // il menu di sistema di Windows è aperto (WM_ENTERMENULOOP)
+static bool appKeysElsewhere(const TableFilterBar&) {
+    if (g_paneOther || OP.open || gotoIsOpen() || g_sysMenu || g_menusOutside) return true;
+    if (A.renaming || PV.pane.renaming) return true; // di una delle due liste (dentro lo scope sono scambiate)
+    return g_inPane ? !PV.keys : previewHasKeys();   // previewHasKeys è sempre false dentro lo scope
+}
+
 // Il punto è nel pannello F12 (all'ultimo frame, drawStats in core/stats.cpp): come negli altri pannelli sovrapposti,
 // a ciò che sta sotto non arrivano né hover, né manina, né clic, né rotellina (DESIGN comune §7, "Pannello F12").
 // Menu, opzioni e "Vai a" stanno sopra di lui: con uno di loro aperto decidono loro
@@ -350,6 +361,7 @@ static void onKey(WPARAM vk, bool alt) {
     // operazione sui file e "ą" in una casella sostituiva tutto il testo
     if (ctrl && !alt && GetKeyState(VK_RMENU) < 0 && MapVirtualKeyW((UINT)vk, MAPVK_VK_TO_CHAR) >= 32) return;
     if (A.menu.open) { menuKey(vk); return; }
+    if (menuAimSwallows(vk, g_keyRepeat)) return; // il menu si è appena chiuso da sé
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
     if (gotoKey(vk, ctrl, shift)) return;
     if (optionsKey(vk, ctrl, shift)) return;
@@ -1201,7 +1213,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (previewTextDown(x, y, (wp & MK_SHIFT) != 0)) return 0; // nel testo: la selezione, e la tastiera all'anteprima
         ListPane* pp = pvPaneAt(x, y);
         if (inPreview(x, y) && !pp) return 0; // nell'anteprima, fuori dalle voci di una cartella e dal testo, niente da cliccare
-        PV.keys = pp != nullptr;
+        previewKeysFor(pp != nullptr); // cambiando si ridisegna: il cursore dei campi del filtro va con la tastiera
         if (!pp && inListFoot(x, y)) return 0; // barra dei tempi e di stato: niente da cliccare oltre la × del filtro
         if (!pp && y < A.listTop) { // intestazione: bordo → larghezza della colonna; altrove → ordinamento
             int b = colBorderAt(x, y);
@@ -1315,8 +1327,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             // Sopra un menu aperto la tastiera resta dov'è; durante una rinomina anche (il tasto destro lì
             // non apre menu, onContextMenu): Invio, Esc e Ctrl+A restano della casella
             if (A.menu.open || A.renaming || PV.pane.renaming) {}
-            else if (pp || pvTextAt(x, y)) PV.keys = true; // come il clic: la tastiera a chi si è toccato (la selezione del testo resta)
-            else if (x >= A.listX && x < A.listR && y >= A.listTop && y < A.listTop + A.listH) PV.keys = false;
+            else if (pp || pvTextAt(x, y)) previewKeysFor(true); // come il clic: la tastiera a chi si è toccato (la selezione del testo resta)
+            else if (x >= A.listX && x < A.listR && y >= A.listTop && y < A.listTop + A.listH) previewKeysFor(false);
             PaneScope ps(pp);
             dragPressRight(x, y);
         }
@@ -1332,6 +1344,17 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         menuClose();
         break;
+    // Il menu di sistema (Alt+Spazio, destro sul titolo) ha un ciclo suo, dove il nostro non gira: il frame, senza il
+    // cursore del filtro e poi con lui, si disegna qui
+    case WM_ENTERMENULOOP:
+    case WM_EXITMENULOOP:
+        g_sysMenu = msg == WM_ENTERMENULOOP;
+        A.dirty = true;
+        render();
+        break;
+    case WM_APP_MENUS: // un menu su un altro thread si è aperto o chiuso (menuOutside, shell.cpp)
+        A.dirty = true;
+        return 0;
     case WM_LBUTTONUP:
         if (rightGesture()) return 0; // il gesto del destro in corso: il sinistro non lo annulla
         MQ.lost = false; // rilasciato: hover e tooltip tornano

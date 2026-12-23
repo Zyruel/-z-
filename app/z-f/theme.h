@@ -60,6 +60,7 @@ constexpr double GOTO_STALE = 10000, GOTO_ASK_AGAIN = 30000;
 constexpr float GOTO_NAME_MAX = 0.6f; // pannello "Vai a": spazio massimo del nome, il resto al percorso
 constexpr int GOTO_RUN_WAIT_MAX = 1500; // "Vai a": quanto Invio aspetta la verifica del comando (ms), poi apre la voce scelta
 constexpr float MENU_KEYBOARD_X = 48; // menu aperto da tastiera sullo sfondo o in elenco: distanza dall'inizio della lista
+constexpr double MENU_AIM_HOLD = 400; // ms: dopo un menu chiuso da sé (cambiati i file), Invio e Canc non fanno niente
 // Pannello di anteprima: larghezza (a destra) e altezza (in basso) predefinite e minime
 // (impostazioni.txt le cambia), massime in frazione della finestra; in basso la lista sopra tiene
 // almeno PREVIEW_LIST_ROWS righe; icona grande per i file senza anteprima

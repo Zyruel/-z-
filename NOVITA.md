@@ -24,17 +24,22 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 - **Filtro come casella:** un clic sul campo del filtro dà frecce, selezione e appunti nel testo scritto.
 
+### Ottimizzazioni
+
+- **Ordine per Destinazione, cursore:** se la voce col cursore era in vista, resta in vista mentre arrivano le destinazioni.
+
 ### Correzioni
 
 - **Emoji:** in rinomina, ricerca e filtro un'emoji si cancella e si attraversa intera, senza spezzarsi.
 - **AltGr:** scrivendo €, ], ż e gli altri caratteri con AltGr non partono più le scorciatoie con Ctrl (schede, testo, annulla).
 - **Confronto, righe ferme:** con ordine, gruppi o filtri per stato o dimensione, le righe non si muovono durante un clic o un trascinamento.
 - **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.
-- **«Vai a» e gli zip:** il percorso di uno zip si apre come cartella; con i parametri si esegue.
+- **«Vai a» e gli zip:** il percorso di uno zip si apre come cartella (con i parametri si esegue) e ha la sua icona.
 - **Ordine per Destinazione:** le destinazioni che arrivano non spostano le righe durante un clic o un trascinamento.
 - **Nel campo del filtro strettissimo la × non c'è** e resta spazio per il testo scritto; Esc toglie il filtro.
-- **Con un menu aperto il campo del filtro non mostra il cursore:** i tasti vanno al menu.
+- **Cursore del filtro:** si vede solo dove va ciò che scrivi, non con menu, pannelli, rinomina o nell'altra lista.
 - **Il menu si chiude se cambiano i suoi file** (rinominati da fuori, nascosti da un filtro): nessuna voce colpisce un file che non avevi davanti.
+- **Menu chiuso da sé:** per un attimo Invio e Canc non fanno niente, così non colpiscono un altro file.
 - **Incolla in ritardo:** con un menu di [z]f aperto non cambia più il filtro.
 - **Tasto Menu tenuto premuto:** il menu resta aperto invece di aprirsi e chiudersi di continuo.
 

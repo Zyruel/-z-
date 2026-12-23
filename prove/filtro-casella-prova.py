@@ -19,7 +19,9 @@
 # Con --finti compila (MSVC) una copia temporanea di app\ e core\ con gli appunti finti e aggiunge i casi
 # di Ctrl+V e Ctrl+X che arrivano a menu aperto. Gli appunti veri non si leggono né si scrivono: il testo da
 # incollare è "cab" e arriva tardi, il taglio non riesce; nella copia non si apre nessun file e "Sposta nel
-# Cestino" scrive solo i nomi in un registro. Ctrl+V e Ctrl+X si mandano solo a quella copia.
+# Cestino" scrive solo i nomi in un registro. Ctrl+V e Ctrl+X si mandano solo a quella copia. Lì anche i due
+# menu di Windows (il completo e quello del launcher) non compaiono, restano «aperti» 4 secondi, e il registro
+# segna ogni menu nostro chiuso da sé (lo aspetta menu-lista-prova.py).
 import ast, contextlib, ctypes, inspect, os, runpy, shutil, subprocess, sys, textwrap, time
 from ctypes import wintypes as W
 
@@ -247,7 +249,16 @@ FINTI = (
     ("app/z-f/shell.cpp", "static bool clipSetPaths(const std::vector<std::wstring>& paths, bool cut) {\n",
      "static bool clipSetPaths(const std::vector<std::wstring>& paths, bool cut) {\n    return true;\n"),
     ("app/z-f/shell.cpp", "static void shellOpenStart(const std::wstring& path) {\n",
-     "static void shellOpenStart(const std::wstring& path) {\n    return;\n"),
+     'static void shellOpenStart(const std::wstring& path) {\n    fintiScrivi(L"apre", path.substr(path.find_last_of(L\'\\\\\') + 1));\n'
+     '    return;\n'),
+    # I menu di Windows non compaiono: restano «aperti» per 4 secondi, per il cursore del filtro
+    ("app/z-f/launcher.cpp", "popupMenuRun(req)", "(Sleep(4000), 0)"),
+    ("app/z-f/shell.cpp", "if (m && current() && GetForegroundWindow() == r->main) {", "if (m && current()) {"),
+    ("app/z-f/shell.cpp", "        SetForegroundWindow(w);\n", ""),
+    ("app/z-f/shell.cpp", "(UINT)TrackPopupMenuEx(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, r->pt.x, r->pt.y, w, nullptr)",
+     "(Sleep(4000), 0u)"),
+    # menu-lista-prova.py: il momento in cui il menu si chiude da sé
+    ("app/z-f/menu.cpp", "static void menuAimClose() {\n", 'static void menuAimClose() {\n    fintiScrivi(L"menu", L"chiuso");\n'),
     # La finestra di prova prende il fuoco dopo il primo frame: quando lo perde (chi usa il PC) il menu si
     # chiuderebbe in mezzo a un caso, che qui non prova il fuoco
     ("app/z-f/input.cpp", "    case WM_KILLFOCUS:\n        tipHide();\n        menuClose();\n",
@@ -564,8 +575,10 @@ def main():
     # 9. Backspace dalla lista toglie un'emoji intera
     @blocco
     def emoji_dalla_lista():
-        vuota(); w.testo("\U0001F600"); w.tasto(BACK)
-        ok("dalla lista: Backspace toglie l'emoji intera", w.vedi(CAMPO) == rif[""])
+        vuota(); w.testo("\U0001F600")
+        scritta = w.resta(CAMPO) != rif[""]  # l'atteso alla fine è il campo vuoto: senza, passerebbe anche a emoji mai scritta
+        w.tasto(BACK)
+        ok("dalla lista: Backspace toglie l'emoji intera", scritta and w.resta(CAMPO) == rif[""])
 
     @blocco
     def emoji_nella_casella():
@@ -595,6 +608,100 @@ def main():
         ok("tasto Menu tenuto: la ripetizione non chiude il menu", aperto != chiuso and w.resta(LISTA) == aperto)
         w.tasto(ESC)
 
+    # il cursore del campo nascosto quando i tasti vanno altrove (DESIGN comune §7, "campo del filtro"; prompt 186)
+    def colonne(pix, zona):
+        larga = zona[2] - zona[0]
+        return [b"".join(pix[(y * larga + x) * 4:(y * larga + x) * 4 + 4] for y in range(zona[3] - zona[1]))
+                for x in range(larga)]
+
+    def dove_cursore(zona=CAMPO):
+        """Le colonne del cursore nel campo dove ora vanno i tasti: la differenza con lo stesso campo a menu aperto,
+        che non lo disegna."""
+        a = colonne(w.resta(zona), zona)
+        w.tasto(APPS)
+        b = colonne(w.resta(zona), zona)
+        w.tasto(ESC)
+        c = [x for x in range(len(a)) if a[x] != b[x]]
+        if not c or c[-1] - c[0] > 3:
+            raise SystemExit("il cursore del campo non si trova: colonne %r" % c)
+        return c
+
+    def senza_cursore(c, zona=CAMPO):
+        """Il campo col suo testo e senza cursore: le colonne del cursore come il fondo poco più in là. Vale anche
+        sotto il velo di un pannello, dove i colori non sono quelli di prima."""
+        col = colonne(w.resta(zona), zona)
+        fondo = col[c[-1] + 4]
+        return all(col[x] == fondo for x in c) and any(col[x] != fondo for x in range(2, c[0]))
+
+    @blocco
+    def cursore_pannelli():
+        vuota(); w.testo("ab"); c = dove_cursore()
+        w.con([CTRL], 0xBC)  # le opzioni
+        ok("opzioni aperte: il campo non ha il cursore", senza_cursore(c))
+        w.tasto(ESC)
+        ok("opzioni chiuse: il cursore torna", w.vedi(CAMPO) == rif["ab"])
+        w.con([CTRL], ord("P"))  # «Vai a», a ricerca vuota: Esc la chiude
+        ok("«Vai a» aperto: il campo non ha il cursore", senza_cursore(c))
+        w.tasto(ESC)
+        ok("«Vai a» chiuso: il cursore torna", w.vedi(CAMPO) == rif["ab"])
+
+    @blocco
+    def cursore_casella_e_pannello():
+        vuota(); w.testo("ab"); campo(); c = dove_cursore()
+        w.con([CTRL], 0xBC)
+        ok("casella, opzioni aperte: il campo non ha il cursore", senza_cursore(c))
+        w.tasto(ESC); w.tasto(HOME); w.con([CTRL], 0xBC); w.tasto(ESC); w.testo("c"); fuori()
+        ok("il pannello non toglie la tastiera al campo: c va all'inizio (cab)", w.vedi(CAMPO) == rif["cab"])
+
+    @blocco
+    def cursore_rinomina():
+        vuota(); w.testo("ab"); c = dove_cursore(); w.tasto(F2); time.sleep(0.3)
+        ok("durante una rinomina il campo non ha il cursore", senza_cursore(c))
+        w.tasto(ESC)
+        ok("finita la rinomina il cursore torna", w.vedi(CAMPO) == rif["ab"])
+
+    @blocco
+    def cursore_menu_di_windows():
+        vuota(); w.testo("ab"); c = dove_cursore()
+        w.post(0x211, 0, 0); time.sleep(0.3)  # WM_ENTERMENULOOP: il menu di sistema, senza aprirlo davvero
+        ok("menu di sistema aperto: il campo non ha il cursore", senza_cursore(c))
+        w.post(0x212, 0, 0)
+        ok("menu di sistema chiuso: il cursore torna", w.vedi(CAMPO) == rif["ab"])
+
+    if finti:
+        @blocco
+        def cursore_menu_a_comparsa():
+            vuota(); w.testo("ab"); c = dove_cursore()
+            w.post(U.RegisterWindowMessageW("z-f-dev.menu"), 0, lp(100, 100)); time.sleep(0.8)
+            ok("finti: menu a comparsa aperto (il launcher): il campo non ha il cursore", senza_cursore(c))
+            time.sleep(4.0)
+            ok("finti: menu a comparsa chiuso: il cursore torna", w.vedi(CAMPO) == rif["ab"])
+
+        @blocco
+        def cursore_menu_completo():
+            vuota(); w.testo("ab"); c = dove_cursore()
+            # Maiusc+F10 (il suo WM_CONTEXTMENU con Maiusc premuto): il menu completo, che la shell prepara con calma
+            with w.premuti([SHIFT]):
+                U.SendMessageTimeoutW(w.h, 0x7B, w.h, -1, 2, 3000, ctypes.byref(ctypes.c_size_t()))
+            w.post(0, 0, 0)
+            fine = time.monotonic() + 8
+            aperto = senza_cursore(c)
+            while not aperto and time.monotonic() < fine:
+                aperto = senza_cursore(c)
+            ok("finti: menu completo di Windows aperto: il campo non ha il cursore", aperto)
+            time.sleep(4.5)
+            ok("finti: menu completo di Windows chiuso: il cursore torna", w.vedi(CAMPO) == rif["ab"])
+
+    # l'altra lista: "o" lascia solo "sotto", che resta nell'anteprima
+    @blocco
+    def cursore_altra_lista():
+        vuota(); time.sleep(0.5); w.testo("o"); time.sleep(1.0); c = dove_cursore()
+        w.con([], TAB)
+        ok("tasti all'anteprima: il campo della lista non ha il cursore", senza_cursore(c))
+        w.testo("yx"); cpv = dove_cursore(CAMPO_PV); w.con([], TAB)
+        ok("tasti alla lista: il campo dell'anteprima non ha il cursore", senza_cursore(cpv, CAMPO_PV))
+        w.con([], TAB); w.tasto(BACK); w.tasto(BACK); w.con([], TAB)
+
     if finti:
         appunti(w, blocco, ok, vuota, campo, fuori, rif, registro)
 
@@ -617,13 +724,15 @@ def main():
     def casella_anteprima():
         vuota(); time.sleep(1.0)
         pv0 = w.resta(CAMPO_PV)
-        w.con([], TAB); w.testo("yx"); rpv = w.vedi(CAMPO_PV); w.tasto(ESC); w.con([], TAB)
+        w.con([], TAB); w.testo("yx"); rpv = w.vedi(CAMPO_PV)
+        # lo stesso campo senza cursore (a menu aperto): com'è quando i tasti sono alla lista
+        w.tasto(APPS); senza = w.vedi(CAMPO_PV); w.tasto(ESC); w.tasto(ESC); w.con([], TAB)
         w.lontano(); w.clic(1145, Y_CAMPO)
         l0 = w.resta(LISTA)  # dopo il clic: coi tasti all'anteprima il cursore della lista si disegna diverso
         w.testo("x"); w.tasto(LEFT); w.testo("y")
         ok("anteprima: la casella, la lista principale ferma", w.resta(LISTA) == l0 and w.resta(CAMPO) == rif[""])
         fuori()
-        ok("anteprima: la sinistra scrive prima della x (yx)", w.vedi(CAMPO_PV) == rpv and rpv != pv0)
+        ok("anteprima: la sinistra scrive prima della x (yx)", w.vedi(CAMPO_PV) == senza and senza != pv0 and senza != rpv)
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); campo()
         w.testo("ab"); fuori()
         ok("dall'anteprima al campo della lista: ab va nella lista", w.vedi(CAMPO) == rif["ab"])
@@ -643,7 +752,8 @@ def main():
     # una rinomina rimasta aperta nella lista (nome non valido) toglie la casella anche all'anteprima
     @blocco
     def rinomina_e_anteprima():
-        anteprima(); r_z = dalla_pv(w, "yxz")
+        anteprima(); dalla_pv(w, "yxz")
+        w.tasto(APPS); r_z = w.vedi(CAMPO_PV); w.tasto(ESC)  # senza cursore, come durante una rinomina
         anteprima(); dalla_pv(w, "yx"); w.con([], TAB)
         w.tasto(F2); w.testo("<"); w.tasto(ENTER)
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.testo("z")
@@ -671,6 +781,8 @@ def main():
         w.lontano(); w.clic(340, Y_CAMPO); w.tasto(HOME); w.testo("x")
         fuori()
         ok("il secondo clic dà la casella: Home poi x va all'inizio (xabc)", r_xabc != r_abc and w.vedi(meta) == r_xabc)
+        vuota(); w.testo("ab"); c = dove_cursore(meta); w.tasto(F6); time.sleep(0.5)
+        ok("riquadro non attivo: il suo campo non ha il cursore", senza_cursore(c, meta))
 
     scelti = [b for b in blocchi if not voluti or any(v in n.casefold() for v in voluti for n in b[1])]
     if not scelti:
