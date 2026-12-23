@@ -14,18 +14,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Motore: con `hideUnfit`, «Tutti» nel menu del filtro può togliere la colonna da sotto il menu** (controllo del
-  179; `core/table-cols.cpp`, `tableColsPlace`). Finestra stretta, colonna filtrata che cederebbe per prima: c'è solo
-  perché filtrata; con «Tutti» (o togliendo l'ultimo valore) e la disposizione nuova si nasconde, con il menu ancora
-  aperto. (a) Resta così: segue la regola "senza filtro cede come le altre" (proposta di Claude); (b) la colonna resta
-  finché il suo menu del filtro è aperto.
-
-- [ ] **Motore: il cursore del filtro resta anche quando i tasti vanno altrove senza un menu** (controllo del 179;
-  `core/table-rows.cpp`, `tableFilterBarDraw`). In [z]f, filtro scritto dalla lista e opzioni aperte (Ctrl+,) o «Vai a»:
-  dietro il pannello resta il cursore dopo il testo. La scelta di Zyruel parla del menu. (a) Vale anche per pannelli,
-  rinomina e menu a comparsa: l'app dice al campo che i tasti non sono suoi (il motivo "un solo cursore" lo vuole:
-  proposta di Claude); (b) solo il menu, com'è.
-
 ## Da correggere
 
 Dalla catena 171-176:
