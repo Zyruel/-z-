@@ -11,15 +11,16 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
-## [z]t: il campo del filtro come casella (prompt 178, z-t-dev, dicembre 2026)
+## [z]t: il campo del filtro come casella (prompt 178 e 187, z-t-dev, dicembre 2026)
 
 Provati con i messaggi alla finestra, a 96 DPI (`prove\zt-filtro-casella-prova.py`, 45 casi): tasti, clic,
 selezione, clic fuori, cambio di parte, Canc e Spazio che non arrivano a processi e app di avvio, il file
 trascinato e il menu di sistema (con i soli messaggi). Restano le prove con mouse e tastiera veri, in
 `build\z-t-dev.exe`:
-- un clic nel campo, poi un file trascinato davvero (da Esplora file) sulla finestra: la casella non c'è più e
-  Canc chiede «Terminare?»; prima di premerlo guardare se dopo il rilascio [z]t è la finestra con la tastiera: se
-  non lo è, Canc andrebbe a quella da cui si è trascinato ed eliminerebbe il file (usare un file di prova);
+- con `build\processo-prova.exe dorme` avviato (un file che nessuno tiene aperto non dà righe), un clic nel campo,
+  poi `build\processo-prova.exe` trascinato davvero da Esplora file sulla finestra: la casella non c'è più e Canc
+  chiede «Terminare?»; prima di premerlo guardare se dopo il rilascio [z]t è la finestra con la tastiera: se non lo
+  è, Canc andrebbe a quella da cui si è trascinato, e lì eliminerebbe il file trascinato;
 - con il filtro scritto, e poi con la casella attiva: Alt+Spazio e il destro sul titolo aprono il menu di Windows e
   il cursore del campo se ne va; Esc, e torna;
 - sopra il testo del campo il cursore per scrivere, non sulla ×, e resta mentre si trascina fuori dal campo;

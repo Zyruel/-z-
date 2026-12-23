@@ -73,7 +73,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   browser) possono fare qualche MB di stringhe. La strada: i file solo nella voce del processo col
   cursore, o un tetto per voce; prima misurare.
 
-
 Dalla catena 171-176:
 
 - [ ] **Motore: un Ctrl+X fallito può rimettere il testo in un altro filtro** (controlli del 177 e del 178;

@@ -9,10 +9,10 @@
 # quelli di chi usa il PC, che si terminano per PID solo alla fine), e prima di ogni Canc sotto la terza riga non
 # deve esserci niente e il contatore in fondo dev'essere uno di quelli presi con i soli processi di prova, o nessuno:
 # se no lo script si ferma senza mandarlo. Lo Spazio sulle App di avvio solo con una voce sola in lista.
-# Niente Invio. Il file
-# trascinato (WM_DROPFILES) è l'exe dei processi di prova, che tengono aperto solo loro. Il menu di sistema di
-# Windows non si apre (comparirebbe sullo schermo di chi usa il PC): si mandano i suoi messaggi. Le App di
-# avvio stanno sulle chiavi finte HKCU\Software\z-t-prova\casella (--avvio-prova), create e tolte qui (D-025).
+# Niente Invio. Il file trascinato (WM_DROPFILES) è l'exe dei processi di prova, che tengono aperto solo loro. Il
+# menu di sistema di Windows non si apre (comparirebbe sullo schermo di chi usa il PC): si mandano i suoi messaggi.
+# Le App di avvio stanno sulle chiavi finte HKCU\Software\z-t-prova\casella (--avvio-prova), create e tolte qui
+# (D-025).
 #
 # Uso (da Bash, nella cartella del progetto), con build\z-t-dev.exe e build\processo-prova.exe compilati:
 #   python -I -X utf8 prove\zt-filtro-casella-prova.py [--exe <file>] [--caso <testo>]… [--foto]
@@ -613,12 +613,19 @@ def main():
         w.tasto(APPS); time.sleep(0.6)
         senza = w.resta(CAMPO)
         w.tasto(ESC)
-        # WM_ENTERMENULOOP mandato (SendMessage), non in coda, e la foto subito: così il nostro ciclo non si sveglia a
-        # ridisegnare, come nel ciclo del menu vero, e il frame senza cursore dev'essere quello del gestore
-        U.SendMessageTimeoutW(w.h, 0x211, 0, 0, 2, 3000, ctypes.byref(ctypes.c_size_t()))
-        sistema = ritaglio(F["cattura"](w.h, False, 60), CAMPO)
-        U.SendMessageTimeoutW(w.h, 0x212, 0, 0, 2, 3000, ctypes.byref(ctypes.c_size_t()))  # WM_EXITMENULOOP
-        w.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna, come chiuso il menu vero
+        # WM_ENTERMENULOOP mandato (SendMessage), non in coda, e la foto subito: il frame senza cursore dev'essere
+        # quello del gestore, come nel ciclo del menu vero, dove il nostro non gira. Qui invece gira, e una lettura o la
+        # foto stessa a volte lo svegliano: una foto sola passerebbe anche senza il disegno del gestore. Cinque volte, e
+        # vale la prima diversa
+        sistema = senza
+        for _ in range(5):
+            U.SendMessageTimeoutW(w.h, 0x211, 0, 0, 2, 3000, ctypes.byref(ctypes.c_size_t()))
+            foto_menu = ritaglio(F["cattura"](w.h, False, 20), CAMPO)
+            U.SendMessageTimeoutW(w.h, 0x212, 0, 0, 2, 3000, ctypes.byref(ctypes.c_size_t()))  # WM_EXITMENULOOP
+            w.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna, come chiuso il menu vero
+            if sistema == senza:
+                sistema = foto_menu
+            time.sleep(0.2)
         return con, senza, sistema, w.resta(CAMPO)
 
     @blocco
