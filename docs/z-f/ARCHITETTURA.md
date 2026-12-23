@@ -1372,8 +1372,10 @@ pool e della shell, non un difetto.
       testo: `fltClearW`, che legge il clic. `fltClearFits` dice lo stesso anche a filtro vuoto, per il
       tooltip (`tableTipFilter` con `cross`, che [z]f non passa ancora).
     - Il cursore, nella casella (`drawField` con `caret`) o dopo il testo scritto dalla lista, non
-      si disegna con un menu aperto, né quando l'app dice che i tasti vanno altrove: il richiamo
-      `appKeysElsewhere`, con il campo disegnato, così un'app con due liste risponde per quello.
+      si disegna con un menu aperto, né quando l'app dice che i tasti vanno altrove.
+    - L'app lo dice con il richiamo `appKeysElsewhere`, chiamato mentre si disegna il campo e con
+      quel campo, così un'app con due liste risponde per quello. In [z]f l'indirizzo non le
+      distingue (`PaneScope` e `PaneOn` scambiano il contenuto): lo dice lo stato dello scambio.
       *Perché un richiamo e non un campo da impostare:* l'app lo sa dallo stato che ha già
       (pannelli, rinomina, menu a comparsa, lista con i tasti), senza tenerne in pari una copia.
       Quando la risposta cambia l'app mette `UI.dirty`.

@@ -99,7 +99,7 @@ static void drawPanelScrollH(float trackX, float trackW, float above, float firs
 
 // Disegna la casella di testo (TextField, core/text.cpp). Il testo scorre in orizzontale per tenere
 // visibile il cursore. Qui e non in text.cpp perché le misure vanno per px(), di core/ui.h.
-// hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore che lampeggia
+// hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore, che sta
 // all'inizio; alpha: dissolvenza del pannello che contiene il campo, su tutta la casella (fondo, testo,
 // selezione, cursore), che compare e sparisce con il pannello; caret false: niente cursore (i tasti
 // vanno altrove: un menu, un pannello…)
