@@ -136,8 +136,9 @@ int main() {
                         A.cur = lists[li];
                         A.colOn = on;
                         A.colFilter.clear();
-                        // Un filtro sta solo su una colonna spuntata (nasconderla dal menu lo toglie)
-                        uint32_t fon = flt & on;
+                        // Un filtro sta solo su una colonna che si può vedere: spuntata (nasconderla dal menu
+                        // lo toglie) o, in Questo PC, Tipo, che c'è anche non spuntato
+                        uint32_t fon = flt & (on | (A.cur->isDrives ? 1u << COL_TYPE : 0));
                         for (int c = 1; c < COL_COUNT; c++)
                             if (fon >> c & 1) tableFilterFlip(A.colFilter, c, TableValue{ 1, L"" });
                         for (float w = 160; w <= 1400; w += 4) {

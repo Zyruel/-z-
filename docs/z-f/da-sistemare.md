@@ -47,14 +47,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   vede nel filtro e si toglie dalla casella del nome finché i tasti sono altrove. Proposta di Claude: (b), per la
   scelta del 23/12 («solo dove va ciò che scrivi»); il caso è raro.
 
-- [ ] **Colonne: «Tutti» nel menu del filtro può far sparire la colonna sotto il menu aperto** (prompt 188,
-  23/12/2026; dal codice; `core/table-cols.cpp`, `tableColsPlace`, vale per ogni app con `hideUnfit`). Lista
-  stretta con posto per due colonne, scelte Data modifica, Dimensione e Attributi, filtro su Attributi (che
-  quindi si vede al posto di Data modifica): dal suo menu si clicca «Tutti» (o si toglie l'ultima spunta),
-  Attributi sparisce con il menu ancora aperto, torna Data modifica e Dimensione cambia posto. (a) Resta così: senza filtro cede come le
-  altre; (b) la colonna del menu aperto conta come filtrata finché il menu non si chiude, e le colonne non si
-  muovono sotto il mouse. Proposta di Claude: (b), nel motore (`dev-core`).
-
 ## Da correggere
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già

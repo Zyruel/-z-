@@ -360,10 +360,11 @@ static void menuOpenPreview(float right, float top) {
     if (m.x + m.w > right) m.x = std::max(px(ui::GAP_XS), floorf(right - m.w));
 }
 
-// Le colonne che si vedono ora (bit per COL_*): nella lista le colonne di Dettagli o, in Elenco e
+// Le colonne che questa vista mostra (bit per COL_*): nella lista le colonne di Dettagli o, in Elenco e
 // Icone, le etichette per ordinare; nell'anteprima di una cartella le sue colonne di Dettagli (senza
 // Destinazione, a destra solo Dimensione). Il menu delle colonne le confronta prima e dopo un clic:
-// un clic che non cambia niente sullo schermo lo dice un avviso (DESIGN §7, Avvisi)
+// un clic che qui non cambia niente lo dice un avviso (DESIGN §7, Avvisi). Lo spazio non conta: per le
+// colonne che non ci stanno non c'è avviso, lo dice già il menu («non ci sta»)
 static uint32_t colShownNow() {
     uint32_t m = 0;
     for (int c : kColOrder)
