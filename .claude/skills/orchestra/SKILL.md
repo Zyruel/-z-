@@ -66,11 +66,23 @@ nella beta.16). Niente polling: il figlio ti richiama da solo.
 Un figlio che aspetta il suo subagente di controllo manda una nota a ogni turno, ancora senza commit:
 si risponde in una riga e si aspetta (nella catena 171–176 è successo per quasi ogni sessione).
 
-**Da un turno automatico l'app avvia al massimo circa 4 sessioni dopo un messaggio di Zyruel**
-(deduzione: nella catena 171–176 ha rifiutato due volte il quinto avvio). Rifiutato l'avvio, la
-sessione si propone (`own_initiative`) e si chiede a Zyruel di scrivere «avanti» in chat. `wrap_up`
-si chiama dopo il risultato di `start_session`, mai insieme: il riepilogo direbbe «avviata» una
-sessione rifiutata.
+**Da un turno automatico l'app può rifiutare un avvio.** Con Zyruel in Remote Control rifiuta già il
+primo (catena 179–178); senza, nella 171–176 ha rifiutato due volte il quinto. Rifiutato l'avvio, si
+chiede a Zyruel come proseguire: un «avanti» in chat per ogni sessione, o i subagenti (sotto).
+`wrap_up` si chiama dopo il risultato di `start_session`, mai insieme: il riepilogo direbbe «avviata»
+una sessione rifiutata.
+
+### Con i subagenti, al posto delle sessioni (Zyruel, 22/12/2026)
+
+La catena va avanti da sola, senza messaggi di Zyruel. Provato nella catena 179–178:
+
+- Un subagente **non entra** da solo in una copia (`EnterWorktree` rifiutato), e con
+  `isolation: "worktree"` non può scrivere fuori dal suo worktree. **Funziona:** l'orchestratrice fa
+  `EnterWorktree` sulla copia dell'area e lancia l'`Agent` da lì, senza `isolation`; resta nella copia
+  finché il subagente non ha consegnato. Uno solo alla volta.
+- La coda su `dev` e `.claude/` le scrive l'orchestratrice (dopo `ExitWorktree`); il brief lo dice:
+  il subagente non chiama `EnterWorktree`, `update_plan`, `wrap_up`, `start_session`.
+- I brief sono quelli delle sezioni 2 e 4 con queste differenze; `effort` come dice il prompt.
 
 ## 4. La revisione esterna (un figlio per prompt chiuso)
 
