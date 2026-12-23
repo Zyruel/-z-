@@ -224,6 +224,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sulla riga di comando (cartella, file, `/select,`, percorso che non c'è, rete che non risponde
   `\\192.0.2.1\prova`, file su `\\localhost\C$`); ogni caso è un processo `z-f-dev` suo, esito OK
   sotto 200 ms;
+- `menu-lista-prova.py`: il menu della lista si chiude se cambia ciò su cui agirebbe; a soli messaggi, con Cestino e
+  appunti finti (compila la sua copia);
 - `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,
   riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce);
   Ctrl, Maiusc e AltGr con lo stato dei tasti della sola finestra di prova, niente appunti;

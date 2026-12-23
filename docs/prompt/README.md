@@ -12,6 +12,8 @@
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
 | [181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete](181-zf-confronto-contenuto-veloce.md) | pronto | 180 | — |
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
+| [183 · [z]f: le prove della casella del filtro durano meno, a parità di casi](183-zf-prove-casella-veloci.md) | pronto | — | — |
+| [184 · [z]t: la prova della casella del filtro dura meno, a parità di casi](184-zt-prove-casella-veloci.md) | pronto | 183 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
