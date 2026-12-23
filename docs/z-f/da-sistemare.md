@@ -24,6 +24,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   attesa solo prima di una foto o di un tasto con i modificatori: il motore resta com'è, ma va misurato quali
   casi contano su quelle pause. (c) Lasciarla così: mentre si corregge c'è `--caso`. Proposta di Claude: (c),
   e (a) solo se la prova intera pesa ancora.
+- [ ] **Motore: con un'altra applicazione davanti il cursore del filtro resta** (prompt 185, 23/12/2026; dal codice,
+  non provato; `core/table-rows.cpp`, `tableFilterBarDraw`). Filtro scritto in [z]f, poi si passa a un'altra app: il
+  cursore del campo si vede ancora, ma ciò che si scrive va altrove. La scelta di Zyruel elenca pannelli, rinomina,
+  menu a comparsa e altro riquadro o lista, non questo. (a) Resta così: la regola vale dentro la finestra; (b) anche
+  con la finestra senza tastiera il cursore se ne va, come nelle caselle di Windows: il motore può farlo da sé, senza
+  le app. Proposta di Claude: (b), per lo stesso motivo (un solo cursore dice dove finisce quello che scrivi).
 
 ## Da correggere
 
@@ -38,6 +44,21 @@ Dalla catena 171-176:
   `VK_BACK`). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo resta un carattere spaiato e serve
   un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che [z]f usa dal 177: [z]t la usa sul suo ramo,
   quando collega la casella.
+
+- [ ] **Motore: un Ctrl+X fallito può rimettere il testo in un altro filtro** (controlli del 177 e del 178;
+  `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, uguali
+  tra schede, riquadri, lista e anteprima, parti di [z]t e tra una cartella e la successiva. Ctrl+A, Ctrl+X con gli appunti
+  occupati, prima dell'esito si cambia scheda, parte o cartella e si clicca il campo vuoto: il testo tagliato compare lì.
+  L'incolla tardivo è già scartato (`fltPaste`): al taglio serve lo stesso, un segno che `tableFilterBlur` e il cambio
+  del filtro da fuori (`tableFilterSync`, `onListing`) tolgono.
+
+- [ ] **Motore: un Ctrl+V che non apre gli appunti non dà avviso** (revisione del 178; `core/text.cpp`,
+  `clipGetText`). Un altro programma tiene gli appunti oltre `CLIP_WAIT_MAX`: nella casella non entra niente e nessuno
+  lo dice, mentre Ctrl+C e Ctrl+X avvisano (DESIGN comune §9). `ClipText` porti l'esito di `clipOpen`.
+
+- [ ] **Motore: «Clic per modificare il testo» è scritto in ogni app** (revisione del 178; `tooltip.cpp` di [z]f,
+  `input.cpp` di [z]t; il programma minimo lo dice in un altro modo). La riga è di ogni campo che si clicca: passi in
+  `tableTipFilter` e nel tooltip del campo in DESIGN comune §7.
 
 - [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
   ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).

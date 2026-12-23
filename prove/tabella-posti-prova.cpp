@@ -52,6 +52,7 @@ struct MenuExtra {};
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
 static void popupItemIcon(int, const std::wstring*, bool, float, float, float, float) {} // di core/popup.cpp, che qui non c'è
 static bool appRowShowEnd(uint32_t) { return false; }
+static bool appKeysElsewhere(const TableFilterBar&) { return false; }
 static void notice(const std::wstring&, bool, uint32_t) {}
 
 #include <cstdio>

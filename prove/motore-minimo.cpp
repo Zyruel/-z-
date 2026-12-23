@@ -22,7 +22,8 @@
 //   - un clic sul campo del filtro (prompt 174) ne fa una casella: frecce, Home, Fine, Maiusc, Ctrl+A/C/X/V,
 //     Canc, Backspace, trascinamento e doppio clic; Su, Giù, PagSu, PagGiù, Invio e le scorciatoie restano
 //     della lista; Esc vuota e torna alla lista, un clic altrove toglie il fuoco. --parola: le voci sono
-//     "riga"/"righe" nel suggerimento del campo
+//     "riga"/"righe" nel suggerimento del campo. Col menu a comparsa aperto (Ctrl+P) il cursore del campo
+//     non c'è (appKeysElsewhere, prompt 185)
 //   - --colonne-nascoste (prompt 175): accende TableCols::hideUnfit: stringendo la finestra le colonne
 //     che non stanno nemmeno al minimo spariscono (Tipo, poi Dimensione, poi Numero), spuntate nel menu,
 //     e tornano allargando. --prova-colonne: i controlli della regola e del suo seguito (bordi, freccia,
@@ -94,8 +95,8 @@
 //   - --prova-filtro (prompt 174): un passo per frame, con i messaggi alla finestra e Ctrl/Maiusc nella
 //     tastiera del thread, i casi del campo del filtro (lista, casella, appunti finti, clic altrove, ×,
 //     filtro cambiato dall'app, trascinamento, doppio clic, pannello F12, emoji, incolla che arriva tardi);
-//     il campo strettissimo senza ×, il cursore che manca con un menu aperto e il tooltip senza ×;
-//     «prova filtro: …» nel registro, 1 se va come deve; poi chiude
+//     il campo strettissimo senza ×, il cursore che manca con un menu aperto e con i tasti altrove (prompt
+//     185) e il tooltip senza ×; «prova filtro: …» nel registro, 1 se va come deve; poi chiude
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
@@ -821,12 +822,14 @@ static void popupOpen(bool search, int x, int y, bool byKey) {
         InterlockedExchange(&g_popupLive, 0);
         notice(L"Il menu a comparsa non parte (thread)", false);
     }
+    UI.dirty = true; // i tasti sono del menu: il cursore del filtro se ne va (appKeysElsewhere)
 }
 // La scelta arriva a finestra chiusa: l'app la esegue qui, sul suo thread
 static void onPopup(MiniPopup* raw) {
     std::unique_ptr<MiniPopup> r(raw);
     InterlockedExchange(&g_popupChosenLast, r->chosen); // prima di liberare il flag: la prova la legge quando il flag è libero
     InterlockedExchange(&g_popupLive, 0);
+    UI.dirty = true; // la tastiera torna alla finestra: il cursore del filtro ricompare
     if (!r->chosen) notice(L"Menu a comparsa: chiuso senza una scelta", true);
     for (const PopupItem& it : r->items) if (it.id && it.id == r->chosen) notice(L"Menu a comparsa: " + it.label, true);
 }
@@ -2109,6 +2112,10 @@ static LRESULT CALLBACK swapProbeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 }
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
 static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
+// I tasti vanno altrove: qui col menu a comparsa aperto (popupOpen) e, per --prova-filtro, per il campo che la
+// prova indica (nullptr: nessuno)
+static const TableFilterBar* g_fltAway = nullptr;
+static bool appKeysElsewhere(const TableFilterBar& b) { return g_popupLive || &b == g_fltAway; }
 static void appMenuExec(int i) {
     int id = UI.menu.items[i].id;
     std::wstring label = UI.menu.items[i].label; // menuClose non la tocca, ma il testo si legge prima di chiudere
@@ -2289,12 +2296,15 @@ static void filterDrawProbe() {
     float y0 = M.footY - UI.statusH, fh = UI.statusH - px(ui::GAP_XS) * 2;
     TableState st = M;
     st.filter = L"abc";
-    auto draw = [&](float want, bool focus) {
+    // away: il richiamo appKeysElsewhere dice che i tasti vanno altrove per il campo disegnato (1) o per un altro (2)
+    auto draw = [&](float want, bool focus, int away = 0) {
         TableFilterBar b = M;
         b.fltWant = want;
         b.fltFocus = focus;
         tableFilterSync(b, st);
+        g_fltAway = away == 1 ? &b : away == 2 ? static_cast<const TableFilterBar*>(&M) : nullptr;
         tableFilterBarDraw(b, st, M, M.listR, y0, 0, true, false);
+        g_fltAway = nullptr;
         return b;
     };
     // La più stretta con la × e un'altezza di testo, contando il margine della casella (il testo più stretto)
@@ -2314,19 +2324,33 @@ static void filterDrawProbe() {
     TableFilterBar f = draw(need - 1, true);
     ok("prova filtro: senza × la casella arriva in fondo al campo", fabsf(f.fltField.bx + f.fltField.bw - (f.fltX + f.fltW)) < 0.5f);
 
-    // I quad di un disegno: con il menu aperto in meno solo il cursore (la casella, o la linea dopo il testo)
-    auto quads = [&](bool focus, const std::wstring& text, bool menu) {
+    // I quad di un disegno: con il menu aperto, o con i tasti altrove, in meno solo il cursore (la casella, o la
+    // linea dopo il testo). «Senza filtro tutto uguale» e «per un altro campo» sono guardie: passano anche senza
+    // la regola, e falliscono se toglie più del cursore o lo toglie al campo sbagliato
+    auto quads = [&](bool focus, const std::wstring& text, bool menu, int away = 0) {
         st.filter = text;
         bool was = UI.menu.open;
         UI.menu.open = menu;
         uint32_t q = G.base + G.nq;
-        draw(M.fltWant, focus);
+        draw(M.fltWant, focus, away);
         UI.menu.open = was;
         return (int)(G.base + G.nq - q);
     };
     ok("prova filtro: menu aperto, la casella non ha il cursore", quads(true, L"abc", true) == quads(true, L"abc", false) - 1);
     ok("prova filtro: menu aperto, senza fuoco niente linea dopo il testo", quads(false, L"abc", true) == quads(false, L"abc", false) - 1);
     ok("prova filtro: menu aperto, senza filtro tutto uguale", quads(false, L"", true) == quads(false, L"", false));
+    ok("prova filtro: tasti altrove, la casella non ha il cursore", quads(true, L"abc", false, 1) == quads(true, L"abc", false) - 1);
+    ok("prova filtro: tasti altrove, senza fuoco niente linea dopo il testo", quads(false, L"abc", false, 1) == quads(false, L"abc", false) - 1);
+    ok("prova filtro: tasti altrove, senza filtro tutto uguale", quads(false, L"", false, 1) == quads(false, L"", false));
+    ok("prova filtro: tasti altrove per un altro campo, il cursore resta",
+       quads(true, L"abc", false, 2) == quads(true, L"abc", false) && quads(false, L"abc", false, 2) == quads(false, L"abc", false));
+    { // il caso vero del programma minimo: il menu a comparsa aperto
+        int plain = quads(true, L"abc", false);
+        InterlockedExchange(&g_popupLive, 1);
+        int away = quads(true, L"abc", false);
+        InterlockedExchange(&g_popupLive, 0);
+        ok("prova filtro: col menu a comparsa aperto niente cursore", away == plain - 1);
+    }
 
     // Il tooltip nomina la × solo se il campo la mostra
     auto howTo = [&](bool cross, const wchar_t* keys) {
@@ -2593,6 +2617,18 @@ static bool filterProbeStep() {
         confirmCancel();
         break;
     }
+    case 21: // i tasti vanno altrove (appKeysElsewhere) per il campo vero: il frame dopo lo disegna così
+        M.filter.clear(); viewRebuild();
+        tableFilterFocus(M, M);
+        g_fltAway = &M;
+        break;
+    case 22: // guardie: disegnato senza cursore, il campo tiene la tastiera (falliscono se la regola gliela toglie)
+        ok("prova filtro: tasti altrove, la tastiera resta del campo", M.fltW > 0 && M.fltFocus);
+        probeChars(L"3");
+        ok("prova filtro: tasti altrove, i tasti vanno ancora al campo", M.fltFocus && M.filter == L"3");
+        g_fltAway = nullptr;
+        tableFilterBlur(M);
+        break;
     default:
         ok("prova filtro: finita", true);
         return false;
