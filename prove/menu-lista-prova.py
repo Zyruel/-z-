@@ -271,6 +271,21 @@ def main():
         chiuso = chiuso_da_se(lambda: None); w.tasto(DEL); time.sleep(0.8)
         ok("la cartella arriva a menu aperto: Canc subito dopo non fa niente (%s)" % ", ".join(agite()),
            chiuso and agite() == [])
+        # all'arrivo si chiude da sé anche un menu che non è dei file (qui quello delle colonne): il Canc mandato
+        # per lui non va alla lista nuova
+        w.con([P["ALT"]], 0x26); time.sleep(3.5)  # Alt+↑: di nuovo sopra, il cursore su "sotto"
+        azzera(); w.tasto(ENTER); w.destro(400, 84)
+        chiuso = chiuso_da_se(lambda: None); w.tasto(DEL); time.sleep(0.8)
+        ok("la cartella arriva col menu delle colonne aperto: Canc subito dopo non fa niente (%s)" % ", ".join(agite()),
+           chiuso and agite() == [])
+        # la lettura di un riquadro non attivo non cambia i file del menu di quello attivo: il menu resta
+        w.con([P["ALT"]], 0x26); time.sleep(3.5)
+        w.con([P["ALT"], SHIFT], 0x27); time.sleep(3.5)  # divide a destra: attivo il riquadro nuovo
+        w.tasto(HOME); w.tasto(DOWN); w.tasto(DOWN); time.sleep(3.0)
+        w.tasto(ENTER); w.tasto(P["F6"]); w.tasto(END); azzera(); w.tasto(APPS)
+        time.sleep(3.5)
+        scegli(CESTINO)
+        ok("la lettura arriva nell'altro riquadro: il menu resta (%s)" % ", ".join(agite()), agite() == ["cestino zz.txt"])
     finally:
         w.chiudi()
         if prima is None:

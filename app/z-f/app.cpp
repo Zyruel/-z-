@@ -145,7 +145,10 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
     groupsPlace();
     mqFollow(false); // un rettangolo in corso: il suo inizio resta sulla sua voce nella geometria nuova
     bool changed = A.perLine != k.perLine || lineLen() != k.line || viewLen() != k.view;
-    if (k.cursor && changed && viewLen() > 0 && !cursorInView(A.scrollTarget, true)) ensureVisible();
+    // La lista di una finestra avviata ridotta a icona compare adesso: il cursore di allora (/select) non si
+    // è potuto mostrare, quindi si va da lui. Uno scorrimento non a zero (salvato con la scheda) resta
+    bool first = k.view <= 0 && A.scrollTarget == 0;
+    if ((first || (k.cursor && changed)) && viewLen() > 0 && !cursorInView(A.scrollTarget, true)) ensureVisible();
 }
 
 // Filtro all'inizio della barra in fondo, allineato alla lista di App (anche l'anteprima, nel suo
@@ -474,8 +477,9 @@ static int firstVisibleItem() { return tableFirstVisible(A, lines()); }
 static void scrollToItem(int vi) { tableScrollToItem(A, lines(), vi); }
 // Il cursore, con lo scorrimento s, si vede tutto (whole) o almeno in parte
 static bool cursorInView(float s, bool whole) { return tableCursorInView(A, lines(), s, whole); }
-// Il cursore in vista, da tastiera e a ogni cambio di geometria (layoutItems)
-static void ensureVisible() { tableEnsureVisible(A, lines()); }
+// Il cursore in vista, da tastiera e a ogni cambio di geometria (layoutItems). Senza spazio (finestra
+// avviata ridotta a icona) non si scorre: la lista, mostrata, si troverebbe una riga più giù
+static void ensureVisible() { if (viewLen() > 0) tableEnsureVisible(A, lines()); }
 // Il richiamo di tableEnsureVisible: una voce in rinomina più alta della lista (Icone grandi in una
 // lista bassa) si mostra dal fondo, dove sta la casella sul nome
 static bool appRowShowEnd(uint32_t row) { return A.renaming && gridView() && (int)row == A.renameEntry; }
@@ -1119,11 +1123,10 @@ static void onListing(Listing* l) {
     selReset();
     selOnly(A.sel);
     A.renaming = false;
-    // Non a mano: si azzera anche il tasto premuto e si chiude una finestra che è solo un menu. Un menu sui file
-    // aperto sulla lista di prima, mentre questa si leggeva, si chiude da sé (menuAimClose); non per la lettura
-    // di un riquadro non attivo, che i file del menu non li cambia
-    if (A.menu.open && A.menu.kind == MENU_LIST && !g_paneOther) menuAimClose();
-    else menuClose();
+    // Un menu aperto sulla lista di prima, mentre questa si leggeva, si chiude da sé, qualunque sia (come in
+    // folderGone): un Invio o un Canc mandati per lui andrebbero alla lista nuova. La lettura di un riquadro non
+    // attivo invece lo lascia: se cambia ciò su cui agirebbe (nel confronto, il lato di fronte) lo vede menuAimCheck
+    if (A.menu.open && !g_paneOther) menuAimClose();
     layout();
     ensureVisible();
     // Sole maiuscole cambiate (onDirMoved segue anche quelle): niente avviso

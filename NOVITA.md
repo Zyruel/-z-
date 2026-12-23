@@ -42,6 +42,8 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Menu chiuso da sé:** per un attimo Invio e Canc non fanno niente, così non colpiscono un altro file.
 - **Incolla in ritardo:** con un menu di [z]f aperto non cambia più il filtro.
 - **Tasto Menu tenuto premuto:** il menu resta aperto invece di aprirsi e chiudersi di continuo.
+- **Menu e altro riquadro:** il menu non si chiude più perché l'altro riquadro finisce di leggere la sua cartella.
+- **Avvio a finestra ridotta:** la lista non si apre più scorsa di una riga.
 
 ## 1.0.0-beta.16 (dicembre 2026)
 

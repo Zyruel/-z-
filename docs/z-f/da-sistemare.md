@@ -39,18 +39,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Proposta di Claude: (b), perché il motivo della regola è non perdere una voce su cui si stava, e lì non si stava
   su nessuna.
 
+- [ ] **[z]f: con una rinomina rimasta aperta, ciò che si scrive nell'altra lista non ha il cursore** (revisione del
+  186, 23/12/2026; dal codice e da `filtro-casella-prova.py`). Si rinomina nella lista con un nome non valido (la
+  casella resta aperta), poi si clicca il filtro dell'anteprima di una cartella: i caratteri vanno in quel filtro, che
+  non mostra il cursore (`appKeysElsewhere` risponde sì per qualsiasi rinomina), e la casella del nome ha ancora il
+  suo. (a) Resta così, come dice DESIGN («non con […] una rinomina»); (b) il cursore va dove vanno i caratteri: si
+  vede nel filtro e si toglie dalla casella del nome finché i tasti sono altrove. Proposta di Claude: (b), per la
+  scelta del 23/12 («solo dove va ciò che scrivi»); il caso è raro.
+
 ## Da correggere
-
-- [ ] **[z]f: una finestra avviata ridotta a icona può aprirsi scorsa di una riga** (prompt 186, 23/12/2026; visto in
-  una foto di prova, causa non cercata, non riprodotto apposta). `z-f-dev` avviata ridotta a icona e poi mostrata: la
-  prima voce stava sopra l'intestazione. Da fare: riprodurlo e guardare `ensureVisible` in `onListing` con la
-  finestra senza altezza (una deduzione, non verificata).
-
-- [ ] **[z]f: la lettura che arriva in un riquadro non attivo chiude il menu di quello attivo** (prompt 186,
-  23/12/2026; c'era già prima; dal codice, non provato). `onListing` (`app/z-f/app.cpp`) chiama `menuClose` anche
-  dentro un `PaneOn`, ma i file del menu non sono cambiati (DESIGN §7: «Se la cartella cambia senza toccarli,
-  resta»). Scenario: l'altro riquadro legge una cartella di rete lenta, si apre il menu su un file, la lettura arriva
-  e il menu sparisce. Da fare: dentro un `PaneOn` non chiudere, decide `menuAimCheck`.
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la

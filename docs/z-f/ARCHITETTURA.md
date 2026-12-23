@@ -1221,7 +1221,8 @@ pool e della shell, non un difetto.
     o spazio visibile), il cursore che si vedeva resta in vista (`cursorInView`, poi
     `ensureVisible`); se l'utente ha scorso lontano dal cursore, la lista resta dov'è. *Perché in
     `layout`:* le cause sono tante (anteprima, finestra, barra laterale, barra dei tempi) e passano
-    tutte da lì.
+    tutte da lì. Senza spazio (finestra avviata ridotta a icona) `ensureVisible` non scorre; quando la
+    lista compare, con lo scorrimento a zero, `layoutItems` va dal cursore (`/select`).
   - *Perché un livello di zoom e non una vista più una misura:* Ctrl+rotellina attraversa le viste
     in un solo gesto (Dettagli → Elenco → Icone), e la cartella si ricorda con un numero.
   - *Misurato:* la cartella di prova da 904 file in Elenco, frame 0,05–0,10 ms, come Dettagli.
@@ -3912,8 +3913,9 @@ F12):
   - **Invio e Canc dopo una chiusura da sé:** `menuAimClose` segna il momento e `onKey`, dopo i tasti
     del menu aperto, chiede a `menuAimSwallows`: per `ui::MENU_AIM_HOLD` Invio e Canc (e le loro
     ripetizioni, finché restano giù, anche se erano già giù alla chiusura) non fanno niente. Ci passano
-    anche `folderGone` (con qualunque menu) e `onListing` (con un menu dei file), perché la lista nuova
-    ha il cursore su un'altra voce; non per un riquadro non attivo.
+    anche `folderGone` e l'arrivo di un'altra cartella in `onListing`, con qualunque menu, perché la lista
+    nuova ha il cursore su un'altra voce. La lettura di un riquadro non attivo il menu lo lascia: se
+    cambia ciò su cui agirebbe lo vede `menuAimCheck`.
   - Gli altri menu non ne hanno bisogno: barra laterale, gruppi, percorso e rilascio col destro tengono
     i percorsi presi all'apertura (la voce della barra si ritrova, `sideFind`); il menu completo di
     Windows usa i nomi presi alla richiesta (`showContextMenu`); il menu delle schede non agisce sui file.

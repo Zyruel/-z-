@@ -2,7 +2,8 @@
 # aperto col suo programma):
 # - ordine per Destinazione: con le destinazioni che arrivano una alla volta (ZF_LNK_LENTO), la riga col cursore
 #   che era in vista resta in vista; se non lo era, lo scorrimento non si muove (DESIGN §7, "Ordinare");
-# - «Vai a»: uno zip ha la sua icona, non quella di una cartella (percorso scritto, preferito, recente).
+# - «Vai a»: uno zip ha la sua icona, non quella di una cartella (percorso scritto, preferito, recente);
+# - avviata ridotta a icona e poi mostrata, la lista non è scorsa di una riga e il file di /select è in vista.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
 # ridotta, va sotto le altre senza attivarsi e si chiude per PID. In «Vai a» non si preme mai Invio. Scrive
 # impostazioni.txt e preferiti.txt di z-f-dev e li rimette; il resto (recenti) con dati-dev.sh:
@@ -155,6 +156,19 @@ def main():
         su()
         ok("«Vai a», recente: lo zip ha la sua icona",
            P["disegnato"](pref_cartella) and icona("recente") != pref_cartella)
+
+        # avviata ridotta a icona, la lista si legge con la finestra senza altezza: mostrata, parte dalla prima
+        # voce, e con /select il file scelto è in vista (il 20° di 60: né in cima né in fondo)
+        w.chiudi()
+        w = P["Finestra"]()
+        w.apri(os.path.abspath(exe), os.path.join(RADICE, "t"))
+        mostrata = w.resta(P["LISTA"])
+        w.tasto(HOME)
+        ok("avviata ridotta a icona: la lista parte dalla prima voce", w.resta(P["LISTA"]) == mostrata)
+        w.chiudi()
+        w = P["Finestra"]()
+        w.apri(os.path.abspath(exe), "/select," + os.path.join(RADICE, "t", "a20.txt"))
+        ok("avviata ridotta a icona con /select: il file è in vista", cursore_in_vista(colore))
     finally:
         w.chiudi()
         for f, testo in prima.items():
