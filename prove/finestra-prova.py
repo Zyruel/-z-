@@ -247,6 +247,21 @@ def cattura(h, intera, attesa_ms):
     return raw, w, hh
 
 
+def cattura_ferma(h, passo_ms=40, massimo_ms=450):
+    """La cattura dell'area interna di una prova che aspetta un cambiamento, senza l'attesa intera: foto ogni
+    passo_ms finché due di fila sono uguali, l'ultima al più tardi dopo massimo_ms. Non per chi controlla che
+    niente cambi: un risultato in ritardo dà due foto uguali di prima, e il controllo passerebbe a torto."""
+    fine = time.perf_counter() + massimo_ms / 1000.0
+    ultima = cattura(h, False, passo_ms)
+    while True:
+        resta_ms = (fine - time.perf_counter()) * 1000
+        if resta_ms <= 0:
+            return ultima
+        prima, ultima = ultima, cattura(h, False, min(passo_ms, resta_ms))
+        if ultima == prima:
+            return ultima
+
+
 def foto(h, out, intera, attesa_ms, rit=None, scala=1):
     raw, w, hh = cattura(h, intera, attesa_ms)
     dove = "(finestra intera)" if intera else "(area interna)"
