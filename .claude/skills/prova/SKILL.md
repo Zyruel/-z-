@@ -59,8 +59,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     seconda finestra dà 2), e alla fine lo scambio non è più in corso (0). `motore-minimo` esce 0 anche
     con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
     del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
-    `--prova-filtro` (dal 174) dà 45 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
-    dà 24 righe «prova colonne», tutte a 1; `--colonne-nascoste` accende `TableCols::hideUnfit`
+    `--prova-filtro` (dal 174) dà 59 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
+    dà 36 righe «prova colonne», tutte a 1 (tutte e due aspettano che la finestra non sia più ridotta a
+    icona: `finestra-prova.py <pid> dietro`); `--colonne-nascoste` accende `TableCols::hideUnfit`
     per le prove a schermo. Il registro si accumula tra i
     giorni: di una prova si leggono le righe nuove.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
@@ -192,6 +193,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   attributo cambiato e compressa, confrontate con la lettura della cartella; con
   `<cartella> --osserva <s>` mostra per s secondi ogni notifica e che cosa diceva la lettura di
   quella voce (per vedere che cosa arriva mentre [z]f apre la cartella);
+- `ZF_LNK_LENTO=<ms>` (variabile d'ambiente, solo z-f-dev): la lettura di ogni collegamento dura `<ms>`
+  in più, per le destinazioni che arrivano durante un gesto (ordine per Destinazione);
 - `ZF_GPU_PERSA=<ms>` (variabile d'ambiente, solo z-f-dev): la finestra che disegna dopo `<ms>`
   dalla sua nascita fa come se il Present avesse perso il device, una volta per processo: il
   ripristino si prova senza reimpostare il driver vero (che tocca tutti i programmi). Nel registro
@@ -221,6 +224,14 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sulla riga di comando (cartella, file, `/select,`, percorso che non c'è, rete che non risponde
   `\\192.0.2.1\prova`, file su `\\localhost\C$`); ogni caso è un processo `z-f-dev` suo, esito OK
   sotto 200 ms;
+- `menu-lista-prova.py`: il menu della lista si chiude se cambia ciò su cui agirebbe; a soli messaggi, con Cestino e
+  appunti finti (compila la sua copia);
+- `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,
+  riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce);
+  Ctrl, Maiusc e AltGr con lo stato dei tasti della sola finestra di prova, niente appunti;
+- `zt-filtro-casella-prova.py` (178): la stessa casella in [z]t, a soli messaggi (`--exe <file>`, `--foto` salva
+  `build\casella-zt-N.png`); vuole `build\processo-prova.exe` (`build.bat prova prove\processo-prova.cpp
+  user32.lib advapi32.lib`), usa chiavi finte in `HKCU\Software\z-t-prova` e rimette `impostazioni.txt` di `z-t-dev`;
 - `clic-rimandato-prova.py` (155): il clic rimandato su una voce già selezionata con la cartella che
   cambia a tasto premuto (messaggi alla finestra, foto in `build\clic-rimandato-N.png`);
 - `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
@@ -337,9 +348,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - uno zip grande per provare l'annullamento dell'estrazione si fa con `zlib` a livello 6: lo `zlib-ng`
   di Python 3.14 con `compresslevel=1` scrive un solo blocco Deflate, che `zInflate` non interrompe
   (172, `da-sistemare.md`);
-- in `z-f-dev` non si preme Invio in "Vai a" sul percorso di un file, nemmeno di uno `.zip`: la riga
-  "Esegui" lo apre col programma associato, cioè il [z]f installato di Zyruel (172). Per entrare in
-  uno zip si mette `\` in fondo, o si dà il percorso sulla riga di comando della finestra di prova;
+- in `z-f-dev` non si preme Invio in "Vai a" su una riga "Esegui: …": apre il file col programma
+  associato (per uno `.zip` con parametri, il [z]f installato di Zyruel). Dal 180 uno zip da solo,
+  senza parametri, si apre come cartella: prima di Invio si guarda che la riga non sia "Esegui" (172);
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`). Nel
   tempo, in sola lettura anche su un [z]f aperto (112): `-Every 1 -For 600 -Csv <file>` scrive ogni
