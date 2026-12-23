@@ -1374,14 +1374,12 @@ pool e della shell, non un difetto.
       e il suo campo non disegnato (`drawPreview`).
     - Il testo di Ctrl+V arriva da un thread, e con gli appunti lenti anche tardi: vale solo se
       intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
-    - **In [z]f un testo degli appunti non cambia il filtro sotto un menu di [z]f:** le voci leggono al
-      clic la selezione e il cursore. `onClipText` scarta il testo per la casella del filtro e per la
-      lista (`smartPasteText`, anche un percorso); la casella del nome di un profilo lo riceve.
-      *Perché:* un testo arrivato dopo il tasto Menu sposterebbe la selezione, e «Sposta nel Cestino»
-      andrebbe su un altro file.
-    - Il testo di un Taglia non riuscito torna solo se la casella ha ancora la tastiera, cioè col menu
-      aperto da tastiera (il mouse la toglie): allora `onClipSet` chiude il menu, e col tasto Menu
-      ancora giù il suo rilascio non lo riapre (`g_menuKeyClosed`).
+    - **In [z]f un testo degli appunti arrivato a menu aperto si scarta:** `onClipText` lo ignora per la
+      casella del filtro e per la lista (`smartPasteText`, anche un percorso); la casella del nome di un
+      profilo lo riceve. *Perché:* cambierebbe il filtro, o la cartella, sotto le voci.
+    - Il testo di un Taglia non riuscito invece è solo lì: torna, se la casella ha ancora la tastiera
+      (menu aperto da tastiera); se nasconde ciò su cui il menu agirebbe, il menu si chiude ("Menu e
+      comandi della shell").
     - Le ripetizioni del tasto Menu non fanno niente. Gli appunti in ritardo li prova
       `filtro-casella-prova.py --finti`, su una copia con gli appunti finti.
     - Misurato (programma minimo, 2000 disegni della barra per stato, due giri): 0,3–0,9 µs a
@@ -3886,6 +3884,20 @@ F12):
   anche l'integrazione con Windows e la versione con l'aggiornamento. Le scorciatoie delle voci
   vengono da `kShortcuts` (`options.cpp`, data al motore con `appShortcuts`; `shortcutFor` in
   `core/shortcuts.cpp`).
+- **Il menu della lista si chiude se cambia ciò su cui agirebbe** (`MENU_LIST`, anche quello
+  dell'anteprima): all'apertura `menuAimTake` scrive in `MenuAim` (`menu-extra.h`) la cartella (col
+  confronto anche quella di fronte) e `selPrint(true)` (`fileops.cpp`: l'impronta di `selMark`, con
+  tipo e «Copia →» di ogni voce, `cmpCopyKind`) e, con due cartelle, quale è la prima; sullo sfondo,
+  al posto dell'impronta, le operazioni di «Annulla» e «Ripeti» accese.
+  - `menuAimCheck` (`menu.cpp`, chiamata da `appFrameBegin` a ogni frame, prima dell'hover) confronta
+    e chiude; `appMenuExec` ricontrolla, per un clic arrivato prima del frame. Col tasto Menu ancora
+    giù il suo rilascio non lo riapre (`g_menuKeyClosed`).
+  - Gli altri menu non ne hanno bisogno: barra laterale, gruppi, percorso e rilascio col destro tengono
+    i percorsi presi all'apertura (la voce della barra si ritrova, `sideFind`); il menu completo di
+    Windows usa i nomi presi alla richiesta (`showContextMenu`); il menu delle schede non agisce sui file.
+  - Misurato (z-f-dev MSVC, 100.000 file, a menu aperto): 0,2 ms a controllo con una voce selezionata,
+    6 ms con tutte; all'apertura lo stesso. Oltre `LOG_FRAME` va nel registro.
+  - Lo prova `menu-lista-prova.py`, con Cestino e appunti finti.
 - **Tasti dalla tabella** (la regola è in `CLAUDE.md`, "le scorciatoie"): `onKey` cerca il tasto in
   `kShortcuts` (`shortcutCmd`, righe `K(comando, modificatori, tasto)`) e lo esegue con lo stesso
   codice del menu (`menuRun(id, CmdCtx)`, con i `case` dei comandi senza voce: `M_BACK`, `M_FWD`,

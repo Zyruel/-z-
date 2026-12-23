@@ -1283,6 +1283,15 @@ static void cmpContentCommand() {
 
 // --- Copia → e Copia ← (DESIGN §10, "Azioni") ---------------------------------------------------------------
 
+static int cmpCopyKind(const Listing* l, uint32_t ei) {
+    const uint8_t st = cmpOf(l, ei);
+    if ((l->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY) && st != CMP_ONLY) { // una cartella che c'è dalle due parti (uguale, con differenze, ancora in calcolo): si salta, non si unisce
+        if (!CMP_COPY_MERGES_DIRS) return st == CMP_SAME ? CMPC_SAME : CMPC_HELD;
+    } else if (st == CMP_SAME) return CMPC_SAME; // già uguale: non c'è niente da fare, e senza un lavoro per dirlo
+    else if (st == CMP_BUSY || st == CMP_NONE) return CMPC_BUSY; // il contenuto lo sta ancora leggendo un thread, o la voce è appena comparsa e lo stato non è arrivato: non si sa se è diversa
+    else if (st == CMP_OVER) return CMPC_HELD; // non si è potuta verificare: non si sostituisce a occhi chiusi
+    return CMPC_ITEM;
+}
 // M_CMP_TO_RIGHT (right) e M_CMP_TO_LEFT, Ctrl+Alt+→ e ←: le voci selezionate del riquadro di partenza vanno nella
 // cartella dell'altro, a prescindere da quale dei due è attivo. Quelle "uguali" non si toccano; una "solo qui" va
 // nella riga vuota di fronte; una "diversa" sostituisce quella di fronte (runSync: la nuova prima accanto, poi
@@ -1318,14 +1327,9 @@ static void cmpCopyCommand(bool right) {
         for (uint32_t ei : A.view) {
             if (!A.selFlags[ei]) continue;
             const Entry& x = src->e[ei];
-            bool dir = (x.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
-            uint8_t st = src->cmp[ei];
-            if (dir && st != CMP_ONLY) { // una cartella che c'è dalle due parti (uguale, con differenze, ancora in calcolo): si salta, non si unisce
-                if (!CMP_COPY_MERGES_DIRS) { (st == CMP_SAME ? same : held)++; continue; }
-            } else if (st == CMP_SAME) { same++; continue; } // già uguale: non c'è niente da fare, e senza un lavoro per dirlo
-            else if (st == CMP_BUSY || st == CMP_NONE) { busy++; continue; } // il contenuto lo sta ancora leggendo un thread, o la voce è appena comparsa e lo stato non è arrivato: non si sa se è diversa
-            else if (st == CMP_OVER) { held++; continue; }   // non si è potuta verificare: non si sostituisce a occhi chiusi
-            items.push_back(SyncItem{ joinPath(src->path, src->name(x)), st });
+            const int k = cmpCopyKind(src, ei);
+            if (k != CMPC_ITEM) { (k == CMPC_SAME ? same : k == CMPC_BUSY ? busy : held)++; continue; }
+            items.push_back(SyncItem{ joinPath(src->path, src->name(x)), src->cmp[ei] });
         }
     }
     if (busy) { notice(L"Il contenuto è ancora in calcolo: riprova tra un momento", true); return; }

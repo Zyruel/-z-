@@ -133,15 +133,10 @@ static bool filterKey(WPARAM vk, bool ctrl, bool shift, bool alt) {
     return k != FILTER_KEY_PASS;
 }
 
-// Il tasto Menu era ancora giù quando il menu si è chiuso da sé (onClipSet): il suo rilascio non lo riapre
-static thread_local bool g_menuKeyClosed = false;
-
 // Testo degli appunti arrivato dal thread (clipAskText): alla casella che l'ha chiesto, se è ancora
-// aperta; nullptr: Ctrl+V nella lista.
-// Gli appunti non cambiano il filtro sotto un menu aperto: le sue voci leggono al clic la selezione e il
-// cursore, e con un altro filtro "Sposta nel Cestino" andrebbe su un altro file. Un testo arrivato tardi si
-// scarta (è ancora negli appunti); quello di un taglio non riuscito è solo qui: torna, se la casella ha
-// ancora la tastiera, e allora il menu si chiude (onClipSet)
+// aperta; nullptr: Ctrl+V nella lista. Arrivato a menu aperto si scarta (è ancora negli appunti): cambierebbe
+// il filtro sotto le sue voci, o la cartella. Quello di un taglio non riuscito invece è solo qui e torna
+// (onClipSet): se nasconde ciò su cui il menu agirebbe, il menu si chiude (menuAimCheck)
 static void onClipText(void* target, const std::wstring& t) {
     if (A.menu.open && (!target || target == &A.fltField)) return; // la casella di un menu (il nome di un profilo) riceve
     if (!target) { smartPasteText(t); return; }
@@ -163,13 +158,7 @@ static void onClipText(void* target, const std::wstring& t) {
 static void onClipSet(ClipSet* c) {
     if (c->target == &A.fltField) { // la casella del filtro
         PaneScope ps(filterPane());
-        if (tableFilterClipRestore(A, A, *c)) {
-            if (A.menu.open) {
-                menuClose();
-                g_menuKeyClosed = GetKeyState(VK_APPS) < 0;
-            }
-            rebuildView(true);
-        }
+        if (tableFilterClipRestore(A, A, *c)) rebuildView(true);
     } else if (!c->skipped && !c->ok) { // skipped: una copia più recente l'ha sostituita prima di provarci
         TextField* f = clipField(c->target);
         if (f && f->text == c->after && c->at <= (int)f->text.size()) {

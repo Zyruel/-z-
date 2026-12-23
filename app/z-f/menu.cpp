@@ -13,6 +13,69 @@ static thread_local int g_dropChoice = 0; // voce scelta nel menu del trasciname
 // GT.closedAt per "Vai a" e OP.closedAt per le opzioni)
 static thread_local double g_menuClickAt = -1e18;
 
+// --- il menu della lista e ciò su cui agisce ----------------------------------------------------
+// Le voci agiscono al clic sulla selezione, il cursore e la cartella di quel momento: se intanto cambiano
+// (una rilettura, un filtro che ne nasconde una), il menu si chiude, e nessuna colpisce un file che
+// all'apertura non c'era. Il resto della cartella può cambiare
+// Il menu si è chiuso da sé col tasto Menu ancora giù: il suo rilascio non lo riapre (input.cpp)
+static thread_local bool g_menuKeyClosed = false;
+static bool selectedTwoFolders(std::wstring& first, std::wstring& second); // sotto
+
+// La cartella (col confronto anche quella di fronte, dove va "Copia →") e l'impronta di selezione e cursore.
+// Sullo sfondo le voci agiscono sulla cartella; di più lontano solo Annulla e Ripeti, se erano accese
+static std::wstring menuAimNow() {
+    std::wstring s = A.cur->path;
+    if (cmpHere()) {
+        int k = paneIndex(A.pair.pane[cmpHereSecond() ? 0 : 1]);
+        if (k >= 0 && paneSt(k).cur) s += L'\n' + paneSt(k).cur->path;
+    }
+    if (!A.menu.background) {
+        s += L'\n' + selPrint(true);
+        // "Confronta" mette a sinistra la prima delle due cartelle nell'ordine della lista: anche quello conta
+        if (std::wstring l, r; selectedTwoFolders(l, r)) s += L'\n' + l;
+        return s;
+    }
+    int undo, redo;
+    undoCounts(undo, redo);
+    if (A.menu.aim.undo) s += L"\nA" + std::to_wstring(undo) + L'.' + std::to_wstring(UH.pushes);
+    if (A.menu.aim.redo) s += L"\nR" + std::to_wstring(redo) + L'.' + std::to_wstring(UH.pushes);
+    return s;
+}
+static void menuAimTake() {
+    MenuAim& a = A.menu.aim;
+    a = MenuAim();
+    if (!A.cur) return;
+    if (A.menu.background && !A.cur->isDrives) {
+        int undo, redo;
+        undoCounts(undo, redo);
+        a.undo = undo > 0;
+        a.redo = redo > 0;
+    }
+    a.what = menuAimNow();
+}
+// Ciò su cui il menu della lista agirebbe è cambiato da quando si è aperto. Fuori da ogni PaneScope
+static bool menuAimMoved() {
+    PopupMenu& m = A.menu;
+    if (!m.open || m.kind != MENU_LIST) return false;
+    ListPane* p = m.preview ? previewPaneFor(m.forPath) : nullptr;
+    if (m.preview && !p) return true; // l'anteprima non mostra più quella cartella
+    PaneScope ps(p);
+    if (!A.cur) return true;
+    const double t0 = nowMs();
+    const bool moved = menuAimNow() != m.aim.what;
+    const double ms = nowMs() - t0;
+    if (ms > ui::LOG_FRAME) hitchLog("controllo del menu lento", (unsigned)A.view.size(), ms);
+    return moved;
+}
+static void menuAimClose() {
+    menuClose();
+    g_menuKeyClosed = GetKeyState(VK_APPS) < 0;
+}
+// A ogni frame: ogni cambio della lista ne chiede uno
+static void menuAimCheck() {
+    if (menuAimMoved()) menuAimClose();
+}
+
 // --- i richiami del menu del motore (core/menu.cpp) -------------------------------------------
 // Il menu si apre (menuPlace): aperto nel PaneScope dell'anteprima (sue voci, suo sfondo, sua vista),
 // lì si eseguirà; sotto il menu niente resta acceso
@@ -21,6 +84,7 @@ static void appMenuOpened() {
     m.preview = g_inPane > 0;
     m.forPath = m.preview && A.cur ? A.cur->path : L""; // il percorso: una rilettura della cartella cambia il Listing
     A.hover = A.groupHover = -1;
+    if (m.kind == MENU_LIST) menuAimTake();
 }
 // Il testo della ricerca di un menu è cambiato: nessun menu di [z]f ha la casella di ricerca
 static void appMenuQuery() {}
@@ -659,6 +723,7 @@ static void menuRun(int id, const CmdCtx& c) {
 static void appMenuExec(int i) {
     PopupMenu& m = A.menu;
     if (m.kind == MENU_PROFILE) { profMenuExec(i); return; } // voce, glifi e casella del nome: profiles.cpp
+    if (menuAimMoved()) { menuAimClose(); return; } // il clic è arrivato prima del frame che lo avrebbe chiuso
     if (m.items[i].keep) { // voce a spunta: cambia e il menu resta, con la voce attiva
         m.hot = i;
         if (m.kind == MENU_FILTER) menuFilterToggle(i);

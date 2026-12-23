@@ -211,6 +211,13 @@ FINTI = (
      "static bool clipSetPaths(const std::vector<std::wstring>& paths, bool cut) {\n    return true;\n"),
     ("app/z-f/shell.cpp", "static void shellOpenStart(const std::wstring& path) {\n",
      "static void shellOpenStart(const std::wstring& path) {\n    return;\n"),
+    # La finestra di prova prende il fuoco dopo il primo frame: quando lo perde (chi usa il PC) il menu si
+    # chiuderebbe in mezzo a un caso, che qui non prova il fuoco
+    ("app/z-f/input.cpp", "    case WM_KILLFOCUS:\n        tipHide();\n        menuClose();\n",
+     "    case WM_KILLFOCUS:\n        tipHide();\n"),
+    ("app/z-f/fileops.cpp", "static void fsRun(std::unique_ptr<FsJob> own) {\n    FsJob* j = own.get();\n",
+     'static void fsRun(std::unique_ptr<FsJob> own) {\n    FsJob* j = own.get();\n'
+     '    if (j->b.find(L"lento") != std::wstring::npos) Sleep(3000); // menu-lista-prova.py\n'),
     ("app/z-f/fileops.cpp", "static void recyclePaths(std::vector<std::wstring> src) {\n",
      'static void recyclePaths(std::vector<std::wstring> src) {\n'
      '    for (const std::wstring& s : src) fintiScrivi(L"cestino", s.substr(s.find_last_of(L\'\\\\\') + 1));\n'
@@ -274,38 +281,29 @@ def appunti(w, ok, vuota, campo, fuori, rif, registro):
     vuota(); w.con([CTRL], V); w.tasto(APPS); w.tasto(ESC); attendi()
     ok("menu chiuso prima che il testo arrivi: entra (cab)", w.vedi(CAMPO) == rif["cab"])
 
-    # il taglio non riuscito: il testo torna e il menu si chiude (lo dice Esc, che allora vuota il filtro)
+    # il taglio non riuscito: il testo torna; il menu resta, o si chiude se il filtro nasconde la voce del cursore
     vuota(); w.testo("ab"); campo(); w.con([CTRL], ord("A")); sel = w.vedi(CAMPO)
-    w.con([CTRL], X); w.tasto(APPS); attendi()
+    w.con([CTRL], X); w.tasto(DOWN); w.tasto(APPS); attendi()  # "ab.txt", che il testo rimesso lascia
+    w.tasto(ESC)  # chiude il menu ancora aperto (chiuso da sé, Esc vuoterebbe il filtro); a menu aperto il campo non ha il cursore
+    ok("taglio non riuscito a menu aperto: il testo torna, il menu su una voce che resta non si chiude",
+       w.vedi(CAMPO) == sel)
+    vuota(); w.testo("cx"); campo(); w.con([CTRL], ord("A")); sel = w.vedi(CAMPO)
+    w.con([CTRL], X); w.tasto(DOWN); w.tasto(APPS); attendi()
     tornato = w.vedi(CAMPO) == sel
     w.tasto(ESC)
-    ok("taglio non riuscito a menu aperto: il testo torna", tornato)
-    ok("...e il menu si chiude (Esc vuota il filtro)", w.vedi(CAMPO) == rif[""])
-    # col tasto Menu ancora giù: al rilascio non si riapre
-    vuota(); w.testo("ab"); campo(); w.con([CTRL], ord("A")); w.con([CTRL], X)
-    base = 1 | (U.MapVirtualKeyW(APPS, 4) & 0xFF) << 16 | 1 << 24
-    with w.premuti([APPS]):
-        w.post(0x100, APPS, base)
-        attendi()
-        w.post(0x100, APPS, base | 1 << 30)  # la ripetizione di un tasto tenuto
-        w.post(0x101, APPS, base | 0xC0000000)
-        w.post(0x7B, w.h, -1)  # il WM_CONTEXTMENU del rilascio: Windows lo manda al tasto vero, non a uno mandato
-        time.sleep(0.5)
-    tornato = w.vedi(CAMPO) == sel
-    w.tasto(ESC)
-    ok("tasto Menu tenuto: al rilascio il menu non si riapre", tornato and w.vedi(CAMPO) == rif[""])
-    vuota(); w.testo("ab"); w.tasto(APPS); w.tasto(ESC)
-    ok("il tasto Menu dopo apre di nuovo il menu (Esc chiude lui, il filtro resta)", w.vedi(CAMPO) == rif["ab"])
+    ok("...e se il testo tornato nasconde la voce, il menu si chiude (Esc vuota il filtro)",
+       tornato and w.vedi(CAMPO) == rif[""])
 
     # la casella dell'anteprima (cursore della lista su "sotto")
     vuota(); time.sleep(1.0); w.lontano(); w.clic(1145, Y_CAMPO); w.testo("yx"); w.con([CTRL], ord("A"))
     sel = w.vedi(CAMPO_PV)
     w.con([CTRL], V); w.tasto(APPS); attendi(); w.tasto(ESC)
     ok("anteprima, menu aperto: l'incolla si scarta", w.vedi(CAMPO_PV) == sel)
-    w.con([CTRL], ord("A")); w.con([CTRL], X); w.tasto(APPS); attendi()
-    tornato = w.vedi(CAMPO_PV) == sel
+    w.con([CTRL], ord("A")); w.con([CTRL], X)
+    w.tasto(APPS); attendi()  # il cursore resta su "yx.txt", che il testo rimesso lascia
     w.tasto(ESC)
-    ok("anteprima, taglio non riuscito: il testo torna e il menu si chiude", tornato and w.vedi(CAMPO_PV) != sel)
+    ok("anteprima, taglio non riuscito: il testo torna, il menu su una voce che resta non si chiude",
+       w.vedi(CAMPO_PV) == sel)
     fuori()
 
     # la tendina dei profili: la sua casella del nome riceve, il filtro no

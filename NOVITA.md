@@ -34,7 +34,8 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Ordine per Destinazione:** le destinazioni che arrivano non spostano le righe durante un clic o un trascinamento.
 - **Nel campo del filtro strettissimo la × non c'è** e resta spazio per il testo scritto; Esc toglie il filtro.
 - **Con un menu aperto il campo del filtro non mostra il cursore:** i tasti vanno al menu.
-- **Incolla in ritardo:** con un menu di [z]f aperto non cambia più il filtro; un Taglia non riuscito che rimette il testo lo chiude.
+- **Il menu si chiude se cambiano i suoi file** (rinominati da fuori, nascosti da un filtro): nessuna voce colpisce un file che non avevi davanti.
+- **Incolla in ritardo:** con un menu di [z]f aperto non cambia più il filtro.
 - **Tasto Menu tenuto premuto:** il menu resta aperto invece di aprirsi e chiudersi di continuo.
 
 ## 1.0.0-beta.16 (dicembre 2026)

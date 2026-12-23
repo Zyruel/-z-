@@ -11,6 +11,17 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il menu si chiude se cambiano i suoi file (z-f-dev, dicembre 2026)
+
+Provato a messaggi (`menu-lista-prova.py`, con Cestino e appunti finti): rinomina da fuori, file diventato cartella,
+altri file cambiati, lista dell'anteprima, «Annulla» che cambia, finestra del confronto, tasto Menu tenuto. Resta,
+con lo schermo o con cartelle grandi (nei file di prova totali e confronto finiscono prima che il menu si apra):
+- un filtro per Dimensione mentre arrivano i totali delle cartelle, un filtro per Stato mentre il confronto finisce:
+  il menu aperto su una voce che il filtro toglie si chiude, su una che resta no;
+- due cartelle selezionate, lista per Dimensione, i totali che le scambiano sotto il menu: si chiude («Confronta»
+  metterebbe a sinistra l'altra);
+- col mouse vero: dopo la chiusura da sé, col mouse fermo, la riga sotto è di nuovo accesa e il tooltip torna.
+
 ## Appunti in ritardo sotto un menu (z-f-dev, dicembre 2026)
 
 Provato a messaggi su una copia con gli appunti finti (`filtro-casella-prova.py --finti`): incolla nella casella e

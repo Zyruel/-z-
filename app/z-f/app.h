@@ -709,6 +709,9 @@ static void cmpWinSetup(const std::wstring& right); // compare.cpp: la finestra 
 static void cmpWinQuiet();                // compare.cpp: nella finestra del confronto barra laterale e anteprima restano chiuse (layout)
 static void cmpWinOpen(const std::wstring& left, const std::wstring& right); // main.cpp: una finestra del confronto sulle due cartelle
 static void cmpNewCommand();              // compare.cpp: M_CMP_NEW, "Confronta" con due cartelle selezionate
+static void menuAimCheck();               // menu.cpp: il menu della lista si chiude se cambia ciò su cui agirebbe (ogni frame)
+enum { CMPC_ITEM, CMPC_SAME, CMPC_BUSY, CMPC_HELD }; // cmpCopyKind: si copia; già uguale; non ancora noto; non si tocca
+static int cmpCopyKind(const Listing* l, uint32_t ei); // compare.cpp: che cosa fa "Copia →" di una voce
 static float drawBarCmpSwitch(float right, float left, float y0, double dt); // compare.cpp: l'interruttore «Per contenuto» nella barra in fondo; dà il bordo destro libero per le parti prima
 static bool cmpSwitchAt(int x, int y);    // compare.cpp: il punto è sull'interruttore «Per contenuto»
 enum { CMC_NONE, CMC_HEAD, CMC_ROW };        // dove cade un punto nella colonna di mezzo: fuori, intestazione, righe

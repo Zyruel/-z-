@@ -1064,9 +1064,34 @@ static bool fileJobStart(std::unique_ptr<FileJob>& j) {
 }
 
 // --- comandi (thread dell'interfaccia) -----------------------------------------------------
-// Dove guarda l'utente nella cartella dir, nella lista o nell'anteprima che la mostra: scheda, voce
-// del cursore, quali voci selezionate (quante, e un'impronta dei nomi: una selezione cambiata e
-// riportata allo stesso numero non passa per uguale). Se è uguale alla partenza e all'esito di una copia, lì
+// L'impronta di selezione e cursore nella lista di A: quante voci, la somma di un numero per nome (non dipende
+// dall'ordine, che una ricarica può cambiare) e il nome del cursore. Con kinds (il menu della lista) anche che
+// cos'è ogni voce: una cartella o un file, e se "Copia →" del confronto la copierebbe, e con quale stato
+static std::wstring selPrint(bool kinds) {
+    const bool cmp = kinds && cmpHere();
+    auto kind = [kinds, cmp](uint32_t ei) -> uint64_t {
+        if (!kinds) return 0;
+        const uint64_t dir = A.cur->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY ? 1 : 0;
+        return cmp && cmpCopyKind(A.cur, ei) == CMPC_ITEM ? dir + 2 * cmpOf(A.cur, ei) : dir;
+    };
+    int n = 0;
+    size_t h = 0;
+    for (uint32_t ei : A.view) {
+        if (!A.selFlags[ei]) continue;
+        const size_t name = std::hash<std::wstring_view>{}(std::wstring_view(A.cur->lowerName(A.cur->e[ei])));
+        h += kinds ? (size_t)dsHashEnd(name + kind(ei)) : name;
+        n++;
+    }
+    std::wstring m = std::to_wstring(n) + L"." + std::to_wstring(h) + L"|";
+    if (A.sel >= 0 && A.sel < (int)A.view.size()) {
+        const uint32_t ei = A.view[A.sel];
+        m += A.cur->lowerName(A.cur->e[ei]);
+        if (kinds) m += L'|' + std::to_wstring(kind(ei));
+    }
+    return m;
+}
+// Dove guarda l'utente nella cartella dir, nella lista o nell'anteprima che la mostra: scheda e selPrint
+// (una selezione cambiata e riportata allo stesso numero non passa per uguale). Se è uguale alla partenza e all'esito di una copia, lì
 // l'utente non ha fatto niente e il cursore può andare sulla copia. Vuoto se dir non si vede.
 // Con la tastiera nell'anteprima (Ctrl+V lì) A è già l'anteprima (PaneScope). Il segno dice anche
 // quale lista: la principale e l'anteprima possono mostrare la stessa cartella una dopo l'altra, e
@@ -1078,15 +1103,7 @@ static std::wstring selMark(const std::wstring& dir) {
     if (!pane && (!A.cur || A.loading)) return L"";
     PaneScope ps(pp);
     if (!A.cur || !samePath(dir, A.cur->path)) return L"";
-    // L'impronta somma quella di ogni nome: non dipende dall'ordine, che una ricarica può cambiare
-    int n = 0;
-    size_t h = 0;
-    for (uint32_t ei : A.view)
-        if (A.selFlags[ei]) { n++; h += std::hash<std::wstring_view>{}(std::wstring_view(A.cur->lowerName(A.cur->e[ei]))); }
-    std::wstring m = std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" +
-                     std::to_wstring(n) + L"." + std::to_wstring(h) + L"|";
-    if (A.sel >= 0 && A.sel < (int)A.view.size()) m += A.cur->lowerName(A.cur->e[A.view[A.sel]]);
-    return m;
+    return std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" + selPrint(false);
 }
 
 // Stessa lista e stessa scheda, il resto del segno a parte: l'utente lì ha cambiato solo cursore o

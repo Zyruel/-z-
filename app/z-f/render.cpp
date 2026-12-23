@@ -20,6 +20,7 @@ static void appFrameBegin(double dt) {
     // gruppo aperto: i glifi della banda non ci sono più, il menu resterebbe senza il suo
     if (A.sidebar.visible && A.menu.open && A.menu.kind == MENU_SIDEGROUP) menuClose();
     previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
+    menuAimCheck(); // un menu sui file di prima si chiude; prima dell'hover, che a menu aperto non segue la lista
     hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
 }
 

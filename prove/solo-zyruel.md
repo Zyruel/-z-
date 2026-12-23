@@ -32,8 +32,8 @@ importante)` o `(lavoro, importante)`.
 ## Appunti in ritardo sotto un menu (z-f-dev, dicembre 2026)
 
 - (Zyruel) con gli appunti tenuti aperti da un altro programma: clic nel campo del filtro con del testo, Ctrl+A,
-  Ctrl+X, subito il tasto Menu tenuto giù. Dopo un secondo il testo torna e il menu si chiude; lasciando il tasto
-  non si riapre.
+  Ctrl+X, Giù su un file che il testo nasconderebbe, subito il tasto Menu tenuto giù. Dopo un secondo il testo
+  torna e il menu si chiude; lasciando il tasto non si riapre.
 
 ## Zip in «Vai a» e ordine per Destinazione (prompt 180, z-f-dev, dicembre 2026)
 

@@ -42,22 +42,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   nella barra laterale lo zip ha quella del file (DESIGN §7). (a) Resta così: in «Vai a» ciò che si apre come cartella
   ha quell'icona (proposta di Claude); (b) anche in «Vai a» lo zip ha la sua icona.
 
-- [ ] **[z]f: altri esiti in ritardo spostano la selezione sotto un menu aperto** (trovato correggendo l'incolla in
-  ritardo, 23/12/2026). Le voci della lista leggono selezione e cursore al clic (`selectedEntries`, `A.sel`). (1)
-  Rilettura della cartella (`listReload`, `app/z-f/app.cpp`; anche l'anteprima), che non chiude il menu: se la voce
-  selezionata sparisce o cambia nome da fuori (un download che finisce), la selezione passa alla vicina. Provato, con
-  il Cestino finto: menu su `zz.txt`, `zz.txt` rinominato da fuori, «Sposta nel Cestino» va su `yx.txt`. Dal codice,
-  non provati: (2) i totali delle cartelle con un filtro per Dimensione (timer 18, `input.cpp`); (3) gli esiti del
-  confronto con un filtro per Stato (`cmpViewWhenIdle`, `compare.cpp`: `rowsHeld` non guarda il menu); (4) la
-  mezzanotte con un filtro per data (timer 19). Strade: (a) se il cursore o la selezione cambiano sotto un menu, il
-  menu si chiude, come col taglio non riuscito (proposta di Claude: un posto solo per tutti e quattro); (b) il menu
-  tiene le voci di quando si è aperto, per nome, e salta quelle sparite; (c) riletture e riordini aspettano che il
-  menu si chiuda, e la lista resta ferma finché è aperto.
-  Il menu completo di Windows non conta tra i menu di [z]f (`A.menu.open`): con lui aperto un incolla in ritardo
-  cambia ancora il filtro. Le sue voci usano i nomi presi all'apertura, ma «Rinomina» su una voce ora nascosta non fa
-  niente, senza avviso (`onShellMenu`; dal codice, non provato).
+- [ ] **[z]f: il menu che si chiude da sé e i tasti dopo** (23/12/2026). Il menu della lista si chiude se cambiano
+  i file su cui agirebbe (DESIGN §7): chi lo stava usando da tastiera può premere Giù e Invio quando non c'è già più,
+  e i tasti vanno alla lista (Invio apre il file sotto il cursore). Dal codice, non provato con un utente. (a) Resta
+  così (proposta di Claude: la finestra è di pochi millisecondi e il menu che sparisce si vede); (b) un avviso
+  «La cartella è cambiata: menu chiuso» (oggi nemmeno il clic sul menu dell'anteprima, con la sua cartella cambiata,
+  dà più «L'anteprima non mostra più quella cartella»); (c) Invio e Canc ignorati per un attimo dopo la chiusura.
 
 ## Da correggere
+
+- [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
+  prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la
+  trova e non fa niente, senza avviso. Le altre voci usano i nomi presi all'apertura: non colpiscono un altro file.
+  Dal codice, non provato. Da fare: un avviso col nome.
 
 Dalla catena 171-176:
 

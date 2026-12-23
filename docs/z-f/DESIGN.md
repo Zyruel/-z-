@@ -1243,10 +1243,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       soltanto;
     - dalla casella Ctrl+Shift+V non incolla file; dove il campo finisce sotto la fascia di un
       bordo, vince il bordo;
-    - con un menu di [z]f aperto gli appunti non cambiano il filtro: un testo incollato che arriva in
-      ritardo, nella casella o nella lista, si scarta (resta negli appunti); quello di un taglio non
-      riuscito torna se la casella ha ancora la tastiera (menu aperto da tastiera), e allora il menu
-      si chiude;
+    - con un menu di [z]f aperto un testo incollato che arriva in ritardo, nella casella o nella lista,
+      si scarta (resta negli appunti); quello di un taglio non riuscito torna se la casella ha ancora la
+      tastiera (menu aperto da tastiera);
     - il tooltip del campo ha anche "Clic per modificare il testo", su una riga sua;
   - all'estremo destro, prima del bordo dell'anteprima, il **controllo della vista**: icona della vista (BulletedList, List,
     ViewAll) in `C_FAINT` e nome ("Dettagli", "Elenco", "Icone") in `C_DIM`, largo sempre
@@ -1305,6 +1304,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     Windows col tasto destro" (`menu_completo`) i ruoli si scambiano nella lista: il tasto destro
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
+  - **si chiude se cambia ciò su cui le sue voci agirebbero:** nessuna voce colpisce un file che non si
+    aveva davanti aprendolo. Contano selezione, cursore e cartella (col confronto anche quella di fronte
+    e ciò che «Copia →» farebbe), qualunque sia la causa: rilettura, rinomina da fuori, totali delle
+    cartelle, confronto, un filtro per data a mezzanotte, il testo di un taglio che torna; sullo sfondo,
+    per «Annulla» e «Ripeti», un'operazione che finisce. Se la cartella cambia senza toccarli, resta;
   - nella finestra del confronto «Copia → nell'altro riquadro» (o «←») ha una sezione sua, tra
     «Copia percorso» e «Rinomina» (§10, "Copia → e Copia ←"); senza il confronto il menu non cambia;
   - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci. Sulle voci stanno in un
