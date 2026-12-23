@@ -552,7 +552,8 @@ def main():
         vuota(); w.con([CTRL], ord("3")); time.sleep(1.5)
         una_voce()
         campo(); c1, l0 = w.resta(CAMPO), w.resta(LISTA); w.tasto(SPACE); time.sleep(0.8)
-        scritto = w.vedi(CAMPO) != c1 and w.vedi(LISTA) != l0  # lo spazio è nel filtro: nessuna voce lo ha
+        # lo spazio è nel filtro: nessuna voce lo ha. resta(): la voce non deve spegnersi, neanche in ritardo
+        scritto = w.resta(CAMPO) != c1 and w.resta(LISTA) != l0
         ok("App di avvio, casella: Spazio scrive uno spazio e non spegne la voce", scritto and not approvata())
         w.tasto(ESC); fuori(); w.tasto(HOME)
         una_voce()

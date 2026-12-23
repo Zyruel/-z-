@@ -261,11 +261,12 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   di `build.bat` li vorrebbe di nuovo. Un `prove\build-ambiente.py` che li rifà, con l'ambiente impostato solo nel
   processo della prova.
 - [ ] **Le due prove della casella del filtro rifanno le stesse parti** (controllo del prompt 184).
-  `filtro-casella-prova.py` ([z]f) e `zt-filtro-casella-prova.py` hanno ciascuna la sua `Finestra` (messaggi,
-  `lontano`, `vedi`, `resta`), `ritaglio`, `letti` e il giro di `--caso`. Una correzione a una non arriva
-  all'altra. Proposta: portarle in `finestra-prova.py`, uguale nelle due app, insieme ai due script.
+  `filtro-casella-prova.py` ([z]f, su `dev-zf` dal prompt 183) e `zt-filtro-casella-prova.py` hanno ciascuna la
+  sua `Finestra` (messaggi, `lontano`, `vedi`, `resta`), `ritaglio`, `letti` e il giro di `--caso`. Una correzione
+  a una non arriva all'altra. Proposta: portare queste parti in `finestra-prova.py`, uguale nelle due app, e far
+  usare quelle ai due script.
 - [ ] **[z]f: «dalla lista: Backspace toglie l'emoji intera» passa anche se l'emoji non viene scritta** (controllo
-  del prompt 184). In `filtro-casella-prova.py` il caso (`emoji_dalla_lista`) si aspetta il campo vuoto, cioè
+  del prompt 184). In `filtro-casella-prova.py` (su `dev-zf`) il caso (`emoji_dalla_lista`) si aspetta il campo vuoto, cioè
   quello di prima, e lo fotografa con `vedi`. Proposta, come in `zt-filtro-casella-prova.py`: controllare con
   `resta` che dopo `testo` il campo sia cambiato, e con `resta` che dopo Backspace torni vuoto.
 
