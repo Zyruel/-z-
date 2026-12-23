@@ -543,7 +543,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       invece di restare troncate; lo spazio che lasciano torna alle altre; la prima non si nasconde
       mai. Senza, ogni colonna resta, troncata.
       - Una colonna con un filtro cede per ultima, perché il suo filtro resti in vista: si nasconde
-        solo quando non ce ne sono altre da nascondere.
+        solo quando non ce ne sono altre da nascondere. Tolto il filtro (anche con «Tutti», a menu
+        aperto) la colonna cede subito come le altre, e se non ci sta sparisce.
       - Le colonne nascoste restano spuntate nel menu delle colonne: la scelta non cambia e tornano
         da sole, nell'ordine inverso, quando lo spazio c'è.
       - Finché non si vedono non hanno bordo né imbuto e la freccia dell'ordine, se era la loro, sta
