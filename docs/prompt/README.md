@@ -14,6 +14,10 @@
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
 | [183 · [z]f: le prove della casella del filtro durano meno, a parità di casi](183-zf-prove-casella-veloci.md) | pronto | — | — |
 | [184 · [z]t: la prova della casella del filtro dura meno, a parità di casi](184-zt-prove-casella-veloci.md) | pronto | 183 | — |
+| [185 · Motore: il cursore del filtro si nasconde quando i tasti vanno altrove](185-motore-cursore-tasti-altrove.md) | pronto | — | — |
+| [186 · [z]f: Invio dopo il menu, riordino per Destinazione, icona dello zip, cursore del filtro](186-zf-scelte-menu-scorrimento-vai-a.md) | pronto | 185 | — |
+| [187 · [z]t: un file trascinato ridà la tastiera alla lista; il cursore del filtro](187-zt-scelte-trascinamento-cursore.md) | pronto | 185 | — |
+| [188 · [z]f: le colonne che non ci stanno le nasconde il motore](188-zf-colonne-hideunfit.md) | pronto | 186 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
