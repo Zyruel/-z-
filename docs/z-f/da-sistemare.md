@@ -14,41 +14,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Motore: con `hideUnfit`, «Tutti» nel menu del filtro può togliere la colonna da sotto il menu** (controllo del
-  179; `core/table-cols.cpp`, `tableColsPlace`). Finestra stretta, colonna filtrata che cederebbe per prima: c'è solo
-  perché filtrata; con «Tutti» (o togliendo l'ultimo valore) e la disposizione nuova si nasconde, con il menu ancora
-  aperto. (a) Resta così: segue la regola "senza filtro cede come le altre" (proposta di Claude); (b) la colonna resta
-  finché il suo menu del filtro è aperto.
-
-- [ ] **Motore: il cursore del filtro resta anche quando i tasti vanno altrove senza un menu** (controllo del 179;
-  `core/table-rows.cpp`, `tableFilterBarDraw`). In [z]f, filtro scritto dalla lista e opzioni aperte (Ctrl+,) o «Vai a»:
-  dietro il pannello resta il cursore dopo il testo. La scelta di Zyruel parla del menu. (a) Vale anche per pannelli,
-  rinomina e menu a comparsa: l'app dice al campo che i tasti non sono suoi (il motivo "un solo cursore" lo vuole:
-  proposta di Claude); (b) solo il menu, com'è.
-  Dal 177 lo stesso in [z]f per la casella: clic nel campo, poi Ctrl+, o «Vai a» dalla tastiera, e il suo cursore resta
-  dietro il pannello; chiuso il pannello la tastiera è ancora sua. Con (a) va deciso anche se il pannello gliela
-  toglie (`filterFocusKeep`, `app/z-f/preview.cpp`) o ne nasconde solo il cursore (proposta di Claude: solo il cursore).
-  Vale anche per il campo dell'altra lista o dell'altro riquadro con un filtro scritto: il suo cursore dopo il testo
-  resta accanto a quello della casella (revisione del 177).
-
-- [ ] **Ordine per Destinazione: il riordino non segue il cursore** (revisione del 180; `app/z-f/app.cpp`, `resort`).
-  Le destinazioni che arrivano riordinano le righe senza spostare lo scorrimento: la voce col cursore (per esempio
-  quella ritrovata tornando indietro, o dopo "Apri percorso file") può finire fuori vista. Prima la lista le andava
-  dietro a ogni arrivo. (a) Resta così, lo scorrimento non si muove mai da solo (proposta di Claude); (b) se il
-  cursore era in vista prima del riordino, resta in vista.
-
-- [ ] **In «Vai a» uno zip ha l'icona di una cartella** (revisione del 180; `app/z-f/goto.cpp`, `gotoRow`). La riga
-  del percorso di uno zip, e le voci dei preferiti e delle recenti che sono zip, hanno l'icona generica di cartella;
-  nella barra laterale lo zip ha quella del file (DESIGN §7). (a) Resta così: in «Vai a» ciò che si apre come cartella
-  ha quell'icona (proposta di Claude); (b) anche in «Vai a» lo zip ha la sua icona.
-
-- [ ] **[z]f: il menu che si chiude da sé e i tasti dopo** (23/12/2026). Il menu della lista si chiude se cambiano
-  i file su cui agirebbe (DESIGN §7): chi lo stava usando da tastiera può premere Giù e Invio quando non c'è già più,
-  e i tasti vanno alla lista (Invio apre il file sotto il cursore). Dal codice, non provato con un utente. (a) Resta
-  così (proposta di Claude: la finestra è di pochi millisecondi e il menu che sparisce si vede); (b) un avviso
-  «La cartella è cambiata: menu chiuso» (oggi nemmeno il clic sul menu dell'anteprima, con la sua cartella cambiata,
-  dà più «L'anteprima non mostra più quella cartella»); (c) Invio e Canc ignorati per un attimo dopo la chiusura.
-
 ## Da correggere
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
