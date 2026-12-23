@@ -662,8 +662,11 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       dare né togliere la tastiera;
     - con la tastiera il campo ha la sottolineatura `C_ACCENT` anche vuoto, e il suggerimento
       resta, `GAP_S` dopo il cursore, senza i puntini; un campo che non si disegna la perde;
-    - con un menu aperto il cursore del campo non si disegna, né nella casella né quello dopo il
-      testo scritto dalla lista: un solo cursore dice dove finiscono i tasti, e sono del menu;
+    - **quando ciò che si scrive non va nel campo, il suo cursore non si disegna**, né nella casella
+      né quello dopo il testo scritto dalla lista: con un menu o un menu a comparsa aperto, con un
+      pannello (le opzioni, «Vai a»), durante una rinomina, e nel campo dell'altro riquadro o
+      dell'altra lista. Un solo cursore dice dove finisce quello che scrivi. Se ne va solo il cursore:
+      per questa regola il campo non perde la tastiera, e il cursore torna quando tornano i tasti;
   - **tooltip del campo:** "Filtro" ("Filtro: …" con il filtro scritto), come si filtra, "Togli il
     filtro" con i tasti e la ×, salvo quando il campo è troppo stretto per averla.
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto
