@@ -13,14 +13,20 @@
 # avvio stanno sulle chiavi finte HKCU\Software\z-t-prova\casella (--avvio-prova), create e tolte qui (D-025).
 #
 # Uso (da Bash, nella cartella del progetto), con build\z-t-dev.exe e build\processo-prova.exe compilati:
-#   python -I -X utf8 prove\zt-filtro-casella-prova.py [--exe <file>] [--foto]
+#   python -I -X utf8 prove\zt-filtro-casella-prova.py [--exe <file>] [--caso <testo>]… [--foto]
 # impostazioni.txt di z-t-dev viene sostituito per la prova e poi rimesso. Esce con 1 se un caso non torna; con
-# --foto salva le foto dei casi falliti in build\casella-zt-<caso>.png.
-import ctypes, os, runpy, shutil, subprocess, sys, tempfile, time, winreg
+# --foto salva le foto dei casi falliti in build\casella-zt-<numero>.png.
+# --caso <testo> (ripetibile, mentre si corregge) fa girare solo i blocchi che hanno un caso il cui nome
+# contiene il testo (maiuscole e minuscole uguali): pochi secondi, e il riepilogo dice «N casi su M».
+# Un blocco è un pezzo che riparte da vuota(), con uno o più casi che si passano lo stato (l'ultimo, sui
+# processi ancora vivi, non ne ha bisogno). Una foto si prende in due modi: vedi() per ciò che deve cambiare e
+# per i testi di riferimento (appena due di fila sono uguali), resta() per ciò che non deve cambiare, per ogni
+# «prima» di un confronto e per i controlli che precedono un Canc o uno Spazio (l'attesa intera).
+import ast, ctypes, inspect, os, runpy, shutil, subprocess, sys, tempfile, textwrap, time, winreg
 from ctypes import wintypes as W
 
 QUI = os.path.dirname(os.path.abspath(__file__))
-F = runpy.run_path(os.path.join(QUI, "finestra-prova.py"), run_name="lib")  # cattura, png, lp, finestre
+F = runpy.run_path(os.path.join(QUI, "finestra-prova.py"), run_name="lib")  # cattura, cattura_ferma, png, lp, finestre
 sys.stdout.reconfigure(encoding="utf-8")
 U = ctypes.windll.user32
 K = ctypes.windll.kernel32
@@ -33,6 +39,7 @@ CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
 ALTGR = 0xA5  # VK_RMENU: AltGr è Ctrl più l'Alt destro, e arriva come WM_KEYDOWN
 BACK, ESC, SPACE, PGDN, END, HOME, LEFT, UP, RIGHT, DOWN, DEL = 8, 27, 32, 34, 35, 36, 37, 38, 39, 40, 46
 APPS, PIU = 93, 0xBB  # il tasto del menu; VK_OEM_PLUS
+PREMUTI = (0x201, 0x203, 0x204, 0x207)  # i messaggi di un tasto del mouse premuto: da lì conta il doppio clic
 # Coordinate dell'area interna 1384 x 892 a 96 DPI, con le impostazioni scritte qui sotto
 MISURA = (1400, 900)
 CAMPO = (215, 866, 513, 892)    # il campo del filtro
@@ -98,6 +105,8 @@ def approvata():
 
 
 class Finestra:
+    ultimo_clic = 0.0  # quando è partito l'ultimo tasto del mouse premuto (time.monotonic)
+
     def __init__(self, exe):
         si = subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
@@ -133,6 +142,8 @@ class Finestra:
 
     def post(self, m, wp, lpar):
         U.PostMessageW(self.h, m, wp, lpar)
+        if m in PREMUTI:
+            self.ultimo_clic = time.monotonic()
 
     def clic(self, x, y, mk=0):
         self.post(0x200, 0, lp(x, y))
@@ -141,7 +152,9 @@ class Finestra:
         time.sleep(0.15)
 
     def lontano(self):
-        time.sleep(U.GetDoubleClickTime() / 1000 + 0.1)  # il clic dopo non è il secondo di un doppio clic
+        """Il clic dopo non è il secondo di un doppio clic: aspetta ciò che manca, dall'ultimo mandato, al tempo
+        del doppio clic di Windows più 0,1 s."""
+        time.sleep(max(0, self.ultimo_clic + U.GetDoubleClickTime() / 1000 + 0.1 - time.monotonic()))
 
     def doppio(self, x, y):
         self.clic(x, y)
@@ -195,14 +208,38 @@ class Finestra:
         time.sleep(0.25)
 
     def vedi(self, zona):
-        """I pixel di una zona dell'area interna."""
-        raw, w, hh = F["cattura"](self.h, False, 450)
-        x0, y0, x1, y1 = zona
-        return b"".join(raw[(y * w + x0) * 4:(y * w + x1) * 4] for y in range(y0, y1))
+        """I pixel di una zona dell'area interna, per ciò che deve cambiare e per i testi di riferimento."""
+        return ritaglio(F["cattura_ferma"](self.h), zona)
+
+    def resta(self, zona):
+        """Gli stessi pixel dopo l'attesa intera: per ciò che non deve cambiare (un risultato in ritardo
+        passerebbe a torto), per il «prima» di un confronto (preso presto, farebbe passare a torto un «è
+        cambiato») e per i controlli di sicurezza prima di un Canc o di uno Spazio."""
+        return ritaglio(F["cattura"](self.h, False, 450), zona)
 
     def foto(self, out):
         raw, w, hh = F["cattura"](self.h, False, 100)
         F["png"](out, w, hh, raw)
+
+
+def ritaglio(cattura, zona):
+    raw, w, hh = cattura
+    x0, y0, x1, y1 = zona
+    return b"".join(raw[(y * w + x0) * 4:(y * w + x1) * 4] for y in range(y0, y1))
+
+
+def letti(f):
+    """I nomi dei casi (il primo argomento di ok), i testi di riferimento (rif["…"]) e i nomi usati da un
+    blocco, letti dal suo sorgente: così stanno in un posto solo e si sanno prima di farlo girare."""
+    casi, testi, usati = [], set(), set()
+    for n in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(f)))):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "ok":
+            casi.append((n.lineno, n.args[0].value))
+        elif isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "rif":
+            testi.add(n.slice.value)
+        elif isinstance(n, ast.Name):
+            usati.add(n.id)
+    return [nome for _, nome in sorted(casi)], testi, usati
 
 
 def main():
@@ -211,240 +248,310 @@ def main():
     if "--exe" in a:
         exe = a[a.index("--exe") + 1]
     foto = "--foto" in a
-    finto = os.path.join(QUI, "..", "build", "processo-prova.exe")
-    if any(c == "z-t-dev" for _, _, c in F["finestre"]()):
-        sys.exit("z-t-dev è già aperto (forse di chi usa il PC): non si tocca")
-    imp = os.path.join(os.environ["APPDATA"], "z-t-dev", "impostazioni.txt")
-    os.makedirs(os.path.dirname(imp), exist_ok=True)
-    prima = open(imp, "rb").read() if os.path.exists(imp) else None
-    vuota_dir = tempfile.mkdtemp(prefix="zt-casella-")
+    voluti = []  # i testi di --caso
+    for i, x in enumerate(a):
+        if x == "--caso":
+            if i + 1 == len(a):
+                sys.exit("--caso vuole un testo")
+            voluti.append(a[i + 1].casefold())
+
     w = None
     processi = []
     esiti = []
-    try:
-        open(imp, "w", encoding="utf-8", newline="\r\n").write(IMPOSTAZIONI)
-        chiavi_finte(vuota_dir)
-        for _ in range(3):
-            processi.append(subprocess.Popen([finto, "dorme"], creationflags=0x08000000))  # CREATE_NO_WINDOW
-        w = Finestra(os.path.abspath(exe))
+    blocchi = []  # (funzione, nomi dei casi, testi di riferimento, nomi usati), nell'ordine in cui girano
+    tutti = []    # i nomi di tutti i casi
+    rif = {}      # testo -> il campo com'è con quel testo scritto dalla lista, senza casella
+    vuoto = vuoto_casella = None  # l'inizio del campo vuoto, senza e con la tastiera
+    sicuri = []   # i contatori con cui un Canc si può mandare: si vedono solo i processi di prova, o nessuno
 
-        def ok(nome, vero):
-            esiti.append(bool(vero))
-            print("%s  %s" % ("ok  " if vero else "NO  ", nome))
-            if not vero and foto:
-                w.foto(os.path.join(QUI, "..", "build", "casella-zt-%d.png" % len(esiti)))
+    def blocco(f):
+        casi, testi, usati = letti(f)
+        blocchi.append((f, casi, testi, usati))
+        tutti.extend(casi)
+        return f
 
-        def vivi():
-            return sum(p.poll() is None for p in processi)
+    def ok(nome, vero):
+        esiti.append(bool(vero))
+        print("%s  %s" % ("ok  " if vero else "NO  ", nome))
+        if not vero and foto:
+            w.foto(os.path.join(QUI, "..", "build", "casella-zt-%d.png" % (tutti.index(nome) + 1)))
 
-        def vuota():
-            """Filtro vuoto, tastiera alla lista, cursore sulla prima riga."""
-            w.tasto(ESC)
-            w.lontano()
-            w.clic(*VUOTO)
-            w.tasto(ESC)
-            w.tasto(HOME)
+    def vivi():
+        return sum(p.poll() is None for p in processi)
 
-        def dalla_lista(t, zona=CAMPO):
-            vuota()
-            w.testo(t)
-            return w.vedi(zona)
+    def vuota():
+        """Filtro vuoto, tastiera alla lista, cursore sulla prima riga."""
+        w.tasto(ESC)
+        w.lontano()
+        w.clic(*VUOTO)
+        w.tasto(ESC)
+        w.tasto(HOME)
 
-        def fuori():
-            w.lontano()
-            w.clic(*VUOTO)
-
-        def campo(x=470):
-            w.lontano()
-            w.clic(x, Y_CAMPO)
-
-        def solo_fondo(zona):
-            px = w.vedi(zona)
-            return px == px[:4] * (len(px) // 4)
-
-        def al_piu_tre():
-            """Sotto la terza riga c'è solo il fondo: la lista non è quella di tutto il PC."""
-            return solo_fondo(SOTTO)
-
-        def una_voce():
-            """Prima di uno Spazio sulle App di avvio: in lista c'è al più la voce finta, non quelle del PC."""
-            if not solo_fondo(SECONDA):
-                raise RuntimeError("Spazio non mandato: le App di avvio non sono quelle di prova")
-
-        def conta_sicuro():
-            if not al_piu_tre():
-                raise RuntimeError("si vedono più di tre righe: il filtro sui processi di prova non c'è")
-            return w.vedi(CONTA)
-
-        # i contatori con cui un Canc si può mandare: si vedono solo i processi di prova, o nessuno
-        sicuri = [conta_sicuro()]  # "3 processi": all'avvio il filtro è processo-prova
-        w.tasto(HOME); w.tasto(DOWN); w.tasto(UP)
-        sicuri.append(conta_sicuro())  # "3 processi · 1 selezionato"
-        dalla_lista("zqj-nessuno")
-        sicuri.append(conta_sicuro())  # "0 processi"
-
-        def canc(mods=()):
-            if not al_piu_tre() or w.vedi(CONTA) not in sicuri:
-                raise RuntimeError("Canc non mandato: non è certo che si vedano solo i processi di prova, o nessuno")
-            if mods:
-                w.con(list(mods), DEL)
-            else:
-                w.tasto(DEL)
-
-        # i riferimenti: il campo com'è col testo scritto dalla lista, senza casella
-        rif = {t: dalla_lista(t) for t in (
-            "qab", "cqab", "cqxab", "qabc", "qbc", "qac", "z", "q", "qab x", "qab xcd", "qabz", "qab cd", "qabq", "qab ",
-            "processo-prova", "cprocesso-prova", "processo-provac", "rocesso-prova", "prova")}
+    def dalla_lista(t, zona=CAMPO):
         vuota()
-        vuoto = w.vedi(INIZIO)
-        campo()
-        vuoto_casella = w.vedi(INIZIO)  # vuoto e con la tastiera: il cursore, e il suggerimento spostato dopo di lui
-        fuori()
+        w.testo(t)
+        return w.vedi(zona)
 
-        def e_vuoto():
-            return w.vedi(INIZIO) == vuoto
+    def fuori():
+        w.lontano()
+        w.clic(*VUOTO)
 
-        # 1. scritto dalla lista le frecce muovono le righe
-        vuota(); w.testo("processo-prova"); l0 = w.vedi(LISTA); w.tasto(DOWN)
-        ok("dalla lista: Giù muove il cursore, il filtro resta", w.vedi(LISTA) != l0 and w.vedi(CAMPO) == rif["processo-prova"])
+    def campo(x=470):
+        w.lontano()
+        w.clic(x, Y_CAMPO)
 
-        # 2. dopo un clic sul campo il cursore si sposta nel testo, non nella lista
-        vuota(); w.testo("processo-prova"); w.tasto(DOWN); l0 = w.vedi(LISTA); campo()
-        c1 = w.vedi(CAMPO)  # la casella col cursore in fondo
+    def e_vuoto():
+        return w.vedi(INIZIO) == vuoto
+
+    def solo_fondo(zona):
+        px = w.resta(zona)
+        return px == px[:4] * (len(px) // 4)
+
+    def al_piu_tre():
+        """Sotto la terza riga c'è solo il fondo: la lista non è quella di tutto il PC."""
+        return solo_fondo(SOTTO)
+
+    def una_voce():
+        """Prima di uno Spazio sulle App di avvio: in lista c'è al più la voce finta, non quelle del PC."""
+        if not solo_fondo(SECONDA):
+            raise RuntimeError("Spazio non mandato: le App di avvio non sono quelle di prova")
+
+    def conta_sicuro():
+        if not al_piu_tre():
+            raise RuntimeError("si vedono più di tre righe: il filtro sui processi di prova non c'è")
+        return w.resta(CONTA)
+
+    def canc(mods=()):
+        if not al_piu_tre() or w.resta(CONTA) not in sicuri:
+            raise RuntimeError("Canc non mandato: non è certo che si vedano solo i processi di prova, o nessuno")
+        if mods:
+            w.con(list(mods), DEL)
+        else:
+            w.tasto(DEL)
+
+    # 1. scritto dalla lista le frecce muovono le righe
+    @blocco
+    def frecce_dalla_lista():
+        vuota(); w.testo("processo-prova"); l0 = w.resta(LISTA); w.tasto(DOWN)
+        ok("dalla lista: Giù muove il cursore, il filtro resta", w.vedi(LISTA) != l0 and w.resta(CAMPO) == rif["processo-prova"])
+
+    # 2. dopo un clic sul campo il cursore si sposta nel testo, non nella lista
+    @blocco
+    def home_nel_testo():
+        vuota(); w.testo("processo-prova"); w.tasto(DOWN); l0 = w.resta(LISTA); campo()
+        c1 = w.resta(CAMPO)  # la casella col cursore in fondo
         w.tasto(HOME)
         ok("clic sul campo: Home sposta il cursore nel testo", w.vedi(CAMPO) != c1)
-        ok("casella: Home non muove la lista", w.vedi(LISTA) == l0)
+        ok("casella: Home non muove la lista", w.resta(LISTA) == l0)
         w.testo("c"); fuori()
         ok("casella: Home poi c scrive all'inizio", w.vedi(CAMPO) == rif["cprocesso-prova"])
+
+    @blocco
+    def frecce_nel_testo():
         vuota(); w.testo("cqab"); campo(); w.tasto(LEFT); w.tasto(LEFT); w.testo("x"); fuori()
         ok("casella: le frecce muovono il cursore (cqxab)", w.vedi(CAMPO) == rif["cqxab"])
+
+    @blocco
+    def canc_e_backspace():
         vuota(); w.testo("qabc"); campo(); w.tasto(HOME); w.tasto(RIGHT); canc(); w.tasto(END); w.tasto(BACK)
         w.testo("c"); fuori()
         ok("casella: Canc e Backspace (qabc, via a e c, poi c = qbc)", w.vedi(CAMPO) == rif["qbc"])
 
-        # 3. Canc nella casella cancella testo e non arriva ai processi, nemmeno con Maiusc o Ctrl
-        # le righe si guardano prima di uscire dalla casella: il clic annullerebbe la domanda "Terminare?"
-        vuota(); w.testo("processo-prova"); l0 = w.vedi(LISTA); campo(); w.tasto(HOME); canc(); time.sleep(0.8)
-        l1 = w.vedi(LISTA); fuori()
+    # 3. Canc nella casella cancella testo e non arriva ai processi, nemmeno con Maiusc o Ctrl
+    # le righe si guardano prima di uscire dalla casella: il clic annullerebbe la domanda "Terminare?"
+    @blocco
+    def canc_nella_casella():
+        vuota(); w.testo("processo-prova"); l0 = w.resta(LISTA); campo(); w.tasto(HOME); canc(); time.sleep(0.8)
+        l1 = w.resta(LISTA); fuori()
         ok("casella: Canc cancella una lettera e non chiede di terminare niente",
            w.vedi(CAMPO) == rif["rocesso-prova"] and l1 == l0 and vivi() == 3)
-        vuota(); w.testo("processo-prova"); l0 = w.vedi(LISTA); campo(); w.tasto(HOME); canc((SHIFT,)); time.sleep(0.8)
-        l1 = w.vedi(LISTA); fuori()
+
+    @blocco
+    def maiusc_canc_nella_casella():
+        vuota(); w.testo("processo-prova"); l0 = w.resta(LISTA); campo(); w.tasto(HOME); canc((SHIFT,)); time.sleep(0.8)
+        l1 = w.resta(LISTA); fuori()
         ok("casella: Maiusc+Canc cancella una lettera, non chiude l'albero",
            w.vedi(CAMPO) == rif["rocesso-prova"] and l1 == l0 and vivi() == 3)
+
+    @blocco
+    def ctrl_canc_nella_casella():
         vuota(); w.testo("processo-prova"); campo(); w.tasto(HOME); canc((CTRL,)); time.sleep(0.5); fuori()
         ok("casella: Ctrl+Canc cancella la parola (prova)", w.vedi(CAMPO) == rif["prova"] and vivi() == 3)
 
-        # 4. Su, Giù, PagGiù restano alla lista, i caratteri alla casella
-        vuota(); w.testo("processo-prova"); campo(); w.tasto(HOME); l0 = w.vedi(LISTA); w.tasto(DOWN)
-        l1 = w.vedi(LISTA); w.tasto(PGDN); l2 = w.vedi(LISTA); w.testo("c"); fuori()
+    # 4. Su, Giù, PagGiù restano alla lista, i caratteri alla casella
+    @blocco
+    def giu_dalla_casella():
+        vuota(); w.testo("processo-prova"); campo(); w.tasto(HOME); l0 = w.resta(LISTA); w.tasto(DOWN)
+        l1 = w.resta(LISTA); w.tasto(PGDN); l2 = w.vedi(LISTA); w.testo("c"); fuori()
         ok("casella: Giù e PagGiù muovono la lista, poi c va al cursore", l1 != l0 and l2 != l1 and w.vedi(CAMPO) == rif["cprocesso-prova"])
 
-        # 5. Esc vuota il filtro e torna alla lista
+    # 5. Esc vuota il filtro e torna alla lista
+    @blocco
+    def esc():
         vuota(); w.testo("qab"); campo(); w.tasto(ESC)
         ok("casella: Esc vuota il filtro", e_vuoto())
         w.testo("qab"); w.tasto(HOME); w.testo("c")
         ok("dopo Esc i tasti sono della lista: c va in fondo (qabc)", w.vedi(CAMPO) == rif["qabc"])
 
-        # 6. un clic altrove lascia il filtro e ridà la tastiera; destro e centrale come il sinistro
+    # 6. un clic altrove lascia il filtro e ridà la tastiera; destro e centrale come il sinistro
+    @blocco
+    def clic_fuori():
         vuota(); w.testo("qab"); campo(); fuori()
-        ok("clic fuori: il filtro resta, la casella no", w.vedi(CAMPO) == rif["qab"])
+        ok("clic fuori: il filtro resta, la casella no", w.resta(CAMPO) == rif["qab"])
         campo(); w.tasto(HOME); w.lontano(); w.destro(*VUOTO); w.testo("c")  # nella barra in fondo non c'è menu
         ok("clic destro fuori: poi c va in fondo (qabc)", w.vedi(CAMPO) == rif["qabc"])
+
+    @blocco
+    def centrale_fuori():
         vuota(); w.testo("qab"); campo(); w.tasto(HOME); w.lontano()
         w.post(0x207, 16, lp(*VUOTO)); w.post(0x208, 0, lp(*VUOTO)); w.testo("c")
         ok("clic centrale fuori: poi c va in fondo (qabc)", w.vedi(CAMPO) == rif["qabc"])
 
-        # 7. la × vuota il filtro senza togliere la tastiera
+    # 7. la × vuota il filtro senza togliere la tastiera
+    @blocco
+    def la_x():
         vuota(); w.testo("qab"); campo(); campo(X_CROCE)
         v = w.vedi(INIZIO) == vuoto_casella
         w.testo("qc"); w.tasto(LEFT); w.testo("a"); fuori()
         ok("la × vuota e la casella resta (qac)", v and w.vedi(CAMPO) == rif["qac"])
 
-        # 8. selezione: doppio clic, Maiusc+clic, trascinamento, Ctrl+A
-        vuota(); w.testo("qabc"); w.lontano(); campo(); w.lontano(); w.doppio(X_PAROLA, Y_CAMPO); w.testo("z"); fuori()
+    # 8. selezione: doppio clic, Maiusc+clic, trascinamento, Ctrl+A
+    @blocco
+    def doppio_clic():
+        vuota(); w.testo("qabc"); campo(); w.lontano(); w.doppio(X_PAROLA, Y_CAMPO); w.testo("z"); fuori()
         ok("doppio clic: la parola (z)", w.vedi(CAMPO) == rif["z"])
+
+    @blocco
+    def maiusc_clic():
         vuota(); w.testo("qabc"); campo(247); w.lontano(); w.clic(470, Y_CAMPO, 4); w.testo("q"); fuori()
         ok("Maiusc+clic: fino in fondo (q)", w.vedi(CAMPO) == rif["q"])
+
+    @blocco
+    def trascinamento():
         vuota(); w.testo("qabc"); w.lontano()
         w.post(0x201, 1, lp(247, Y_CAMPO)); w.post(0x200, 1, lp(480, Y_CAMPO - 200)); w.post(0x202, 0, lp(480, Y_CAMPO - 200))
         time.sleep(0.2); w.testo("q"); fuori()
         ok("trascinamento anche fuori dal campo: seleziona (q)", w.vedi(CAMPO) == rif["q"])
+
+    @blocco
+    def esc_nel_trascinamento():
         vuota(); w.testo("qab"); w.lontano()
         w.post(0x201, 1, lp(247, Y_CAMPO)); w.post(0x200, 1, lp(480, Y_CAMPO)); w.tasto(ESC); w.post(0x202, 0, lp(480, Y_CAMPO))
         time.sleep(0.2); fuori()
-        ok("Esc durante il trascinamento: finisce il gesto, il filtro resta", w.vedi(CAMPO) == rif["qab"])
+        ok("Esc durante il trascinamento: finisce il gesto, il filtro resta", w.resta(CAMPO) == rif["qab"])
+
+    @blocco
+    def tasto_gia_lasciato():
         vuota(); w.testo("processo-prova"); campo(); w.lontano()
         w.post(0x201, 1, lp(247, Y_CAMPO)); w.post(0x200, 0, lp(300, Y_CAMPO)); time.sleep(0.2)
-        l0 = w.vedi(LISTA); w.tasto(DOWN)
+        l0 = w.resta(LISTA); w.tasto(DOWN)
         ok("il tasto del mouse già lasciato: il gesto finisce, Giù muove la lista", w.vedi(LISTA) != l0)
         w.post(0x202, 0, lp(300, Y_CAMPO))
+
+    @blocco
+    def mouse_preso():
         vuota(); w.testo("processo-prova"); campo(); w.lontano()
         w.post(0x201, 1, lp(247, Y_CAMPO)); w.post(0x215, 0, 0); time.sleep(0.2)  # WM_CAPTURECHANGED
-        l0 = w.vedi(LISTA); w.tasto(DOWN)
+        l0 = w.resta(LISTA); w.tasto(DOWN)
         ok("il mouse preso da un'altra finestra: il gesto finisce, Giù muove la lista", w.vedi(LISTA) != l0)
         w.post(0x202, 0, lp(247, Y_CAMPO))
-        vuota(); w.testo("processo-prova"); l0 = w.vedi(LISTA); campo(); w.con([CTRL], ord("A"))
-        ferma = w.vedi(LISTA) == l0
+
+    @blocco
+    def ctrl_a():
+        vuota(); w.testo("processo-prova"); l0 = w.resta(LISTA); campo(); w.con([CTRL], ord("A"))
+        ferma = w.resta(LISTA) == l0
         w.testo("q"); fuori()
         ok("Ctrl+A: il testo, non la lista (q)", ferma and w.vedi(CAMPO) == rif["q"])
+
+    @blocco
+    def ctrl_sinistra():
         vuota(); w.testo("qab cd"); campo(); w.con([CTRL], LEFT); w.testo("x"); fuori()
         ok("Ctrl+←: la parola (qab xcd)", w.vedi(CAMPO) == rif["qab xcd"])
+
+    @blocco
+    def maiusc_sinistra():
         vuota(); w.testo("qabc"); campo(); w.con([SHIFT], LEFT); w.testo("z"); fuori()
         ok("Maiusc+←: seleziona (qabz)", w.vedi(CAMPO) == rif["qabz"])
 
-        # il destro fuori da un menu aperto ne apre un altro: è un clic altrove
-        # Il secondo menu è quello delle colonne (destro sull'intestazione): nessuna azione sui processi
-        vuota(); w.testo("processo-prova"); campo(); w.tasto(HOME); l0 = w.vedi(LISTA); w.tasto(APPS); time.sleep(0.6)
-        l1 = w.vedi(LISTA); w.lontano(); w.destro(700, 48); l2 = w.vedi(LISTA); w.tasto(ESC); w.testo("c")
+    # il destro fuori da un menu aperto ne apre un altro: è un clic altrove
+    # Il secondo menu è quello delle colonne (destro sull'intestazione): nessuna azione sui processi
+    @blocco
+    def destro_col_menu():
+        vuota(); w.testo("processo-prova"); campo(); w.tasto(HOME); l0 = w.resta(LISTA); w.tasto(APPS); time.sleep(0.6)
+        l1 = w.resta(LISTA); w.lontano(); w.destro(700, 48); l2 = w.vedi(LISTA); w.tasto(ESC); w.testo("c")
         ok("menu aperto, destro altrove: poi c va in fondo",
            l1 != l0 and l2 not in (l0, l1) and w.vedi(CAMPO) == rif["processo-provac"])
-        # un doppio clic fuori dal menu lo chiude e basta: il secondo clic non toglie la casella
-        vuota(); w.testo("processo-prova"); campo(); w.tasto(HOME); l0 = w.vedi(LISTA); w.tasto(APPS); time.sleep(0.6)
+
+    # un doppio clic fuori dal menu lo chiude e basta: il secondo clic non toglie la casella
+    @blocco
+    def doppio_col_menu():
+        vuota(); w.testo("processo-prova"); campo(); w.tasto(HOME); l0 = w.resta(LISTA); w.tasto(APPS); time.sleep(0.6)
         l1 = w.vedi(LISTA); w.lontano(); w.doppio(*VUOTO); w.testo("c"); fuori()
         ok("menu aperto, doppio clic altrove: la casella resta, c va al cursore",
            l1 != l0 and w.vedi(CAMPO) == rif["cprocesso-prova"])
-        # …e le scorciatoie dell'app passano anche dalla casella
-        vuota(); w.testo("qab"); campo(); l0 = w.vedi(LISTA); w.con([CTRL], ord("B")); time.sleep(0.5)
+
+    # …e le scorciatoie dell'app passano anche dalla casella
+    @blocco
+    def ctrl_b():
+        vuota(); w.testo("qab"); campo(); l0 = w.resta(LISTA); w.con([CTRL], ord("B")); time.sleep(0.5)
         spostata = w.vedi(LISTA) != l0
         w.con([CTRL], ord("B")); time.sleep(0.5); w.tasto(HOME); w.testo("c"); fuori()
         ok("Ctrl+B dalla casella mostra e nasconde la barra, la casella resta (cqab)", spostata and w.vedi(CAMPO) == rif["cqab"])
 
-        # 9. Backspace dalla lista toglie un'emoji intera
-        vuota(); w.testo("\U0001F600"); w.tasto(BACK)
-        ok("dalla lista: Backspace toglie l'emoji intera", e_vuoto())
+    # 9. Backspace dalla lista toglie un'emoji intera
+    @blocco
+    def emoji_dalla_lista():
+        vuota(); w.testo("\U0001F600")
+        scritta = w.resta(INIZIO) != vuoto  # l'atteso è il campo di prima: senza, passerebbe anche a emoji mai scritta
+        w.tasto(BACK)
+        ok("dalla lista: Backspace toglie l'emoji intera", scritta and w.resta(INIZIO) == vuoto)
+
+    @blocco
+    def emoji_nella_casella():
         vuota(); w.testo("qab\U0001F600"); campo(); w.tasto(BACK); fuori()
         ok("casella: Backspace toglie l'emoji intera", w.vedi(CAMPO) == rif["qab"])
 
-        # AltGr scrive: AltGr+A (ą in polacco) non è Ctrl+A, AltGr+2 non è Ctrl+2, né dalla lista né dalla casella
-        vuota(); w.testo("processo-prova"); l0 = w.vedi(LISTA); w.con([ALTGR], ord("A")); w.con([ALTGR], ord("2"))
+    # AltGr scrive: AltGr+A (ą in polacco) non è Ctrl+A, AltGr+2 non è Ctrl+2, né dalla lista né dalla casella
+    @blocco
+    def altgr_dalla_lista():
+        vuota(); w.testo("processo-prova"); l0 = w.resta(LISTA); w.con([ALTGR], ord("A")); w.con([ALTGR], ord("2"))
         w.con([ALTGR], PIU)
-        ok("dalla lista: AltGr non fa da Ctrl", w.vedi(LISTA) == l0 and w.vedi(CAMPO) == rif["processo-prova"])
-        vuota(); w.testo("qab"); campo(); c0 = w.vedi(CAMPO); w.con([ALTGR], ord("A")); w.con([ALTGR], ord("2"))
-        ferma = w.vedi(CAMPO) == c0
+        ok("dalla lista: AltGr non fa da Ctrl", w.resta(LISTA) == l0 and w.resta(CAMPO) == rif["processo-prova"])
+
+    @blocco
+    def altgr_nella_casella():
+        vuota(); w.testo("qab"); campo(); c0 = w.resta(CAMPO); w.con([ALTGR], ord("A")); w.con([ALTGR], ord("2"))
+        ferma = w.resta(CAMPO) == c0
         w.testo("q"); fuori()
         ok("casella: AltGr non fa da Ctrl, la lettera va in fondo (qabq)", ferma and w.vedi(CAMPO) == rif["qabq"])
 
-        # 10. cambiando parte la casella si toglie: ognuna ha il suo filtro
+    # 10. cambiando parte la casella si toglie: ognuna ha il suo filtro
+    @blocco
+    def cambio_di_parte():
         vuota(); w.testo("qab"); campo(); w.tasto(HOME)
         w.con([CTRL], ord("2")); time.sleep(1.0)
         servizi = e_vuoto()
         w.testo("c")
         w.con([CTRL], ord("1")); time.sleep(1.0)
-        fermo = w.vedi(CAMPO) == rif["qab"]
+        fermo = w.resta(CAMPO) == rif["qab"]
         w.testo("c")
         ok("Ctrl+2 e Ctrl+1: la casella non c'è più, c va in fondo (qabc)", servizi and fermo and w.vedi(CAMPO) == rif["qabc"])
-        w.con([CTRL], ord("2")); time.sleep(0.8); w.tasto(ESC); w.con([CTRL], ord("1")); time.sleep(0.8)
+        w.con([CTRL], ord("2")); time.sleep(0.8); w.tasto(ESC); w.con([CTRL], ord("1")); time.sleep(0.8)  # via il filtro dei Servizi
+
+    @blocco
+    def prestazioni_e_ritorno():
         vuota(); w.testo("qab"); campo(); w.tasto(HOME)
         w.con([CTRL], ord("4")); time.sleep(1.2)
         w.con([CTRL], ord("1")); time.sleep(1.0)
         w.testo("c")
         ok("Prestazioni e ritorno: la casella non c'è più (qabc)", w.vedi(CAMPO) == rif["qabc"])
 
-        # 11. App di avvio (chiavi finte): Spazio nella casella è uno spazio, non l'interruttore
+    # 11. App di avvio (chiavi finte): Spazio nella casella è uno spazio, non l'interruttore
+    @blocco
+    def app_di_avvio():
         vuota(); w.con([CTRL], ord("3")); time.sleep(1.5)
         una_voce()
-        campo(); c1, l0 = w.vedi(CAMPO), w.vedi(LISTA); w.tasto(SPACE); time.sleep(0.8)
+        campo(); c1, l0 = w.resta(CAMPO), w.resta(LISTA); w.tasto(SPACE); time.sleep(0.8)
         scritto = w.vedi(CAMPO) != c1 and w.vedi(LISTA) != l0  # lo spazio è nel filtro: nessuna voce lo ha
         ok("App di avvio, casella: Spazio scrive uno spazio e non spegne la voce", scritto and not approvata())
         w.tasto(ESC); fuori(); w.tasto(HOME)
@@ -453,7 +560,43 @@ def main():
         ok("App di avvio, lista: Spazio spegne la voce finta (la prova di prima poteva fallire)", approvata())
         w.con([CTRL], ord("1")); time.sleep(1.0)
 
+    @blocco
+    def processi_vivi():
         ok("i processi di prova sono ancora tutti vivi", vivi() == 3)
+
+    scelti = [b for b in blocchi if not voluti or any(v in n.casefold() for v in voluti for n in b[1])]
+    if not scelti:
+        sys.exit("nessun caso contiene %s. I casi:\n  %s" % (" né ".join('"%s"' % v for v in voluti), "\n  ".join(tutti)))
+    finto = os.path.join(QUI, "..", "build", "processo-prova.exe")
+    if any(c == "z-t-dev" for _, _, c in F["finestre"]()):
+        sys.exit("z-t-dev è già aperto (forse di chi usa il PC): non si tocca")
+    imp = os.path.join(os.environ["APPDATA"], "z-t-dev", "impostazioni.txt")
+    os.makedirs(os.path.dirname(imp), exist_ok=True)
+    prima = open(imp, "rb").read() if os.path.exists(imp) else None
+    vuota_dir = tempfile.mkdtemp(prefix="zt-casella-")
+    try:
+        open(imp, "w", encoding="utf-8", newline="\r\n").write(IMPOSTAZIONI)
+        chiavi_finte(vuota_dir)
+        for _ in range(3):
+            processi.append(subprocess.Popen([finto, "dorme"], creationflags=0x08000000))  # CREATE_NO_WINDOW
+        w = Finestra(os.path.abspath(exe))
+        usati = set().union(*(b[3] for b in scelti))  # solo ciò che serve ai blocchi scelti si prepara
+        if "canc" in usati:  # per primo: all'avvio il filtro è processo-prova
+            sicuri.append(conta_sicuro())  # "3 processi"
+            w.tasto(HOME); w.tasto(DOWN); w.tasto(UP)
+            sicuri.append(conta_sicuro())  # "3 processi · 1 selezionato"
+            dalla_lista("zqj-nessuno")
+            sicuri.append(conta_sicuro())  # "0 processi"
+        for t in sorted(set().union(*(b[2] for b in scelti))):
+            rif[t] = dalla_lista(t)
+        if usati & {"e_vuoto", "vuoto", "vuoto_casella"}:
+            vuota()
+            vuoto = w.vedi(INIZIO)
+            campo()
+            vuoto_casella = w.vedi(INIZIO)  # vuoto e con la tastiera: il cursore, e il suggerimento spostato dopo di lui
+            fuori()
+        for f, _, _, _ in scelti:
+            f()
     finally:
         if w:
             w.chiudi()
@@ -471,7 +614,8 @@ def main():
         except OSError:
             pass
         shutil.rmtree(vuota_dir, ignore_errors=True)
-    print("%d casi, %d falliti" % (len(esiti), esiti.count(False)))
+    quanti = "%d casi su %d" % (len(esiti), len(tutti)) if voluti else "%d casi" % len(esiti)
+    print("%s, %d falliti" % (quanti, esiti.count(False)))
     sys.exit(0 if esiti and all(esiti) else 1)
 
 

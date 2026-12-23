@@ -260,4 +260,8 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   (release e dev, due release) sono stati provati con script usa e getta: un aggiornamento di Visual Studio o un cambio
   di `build.bat` li vorrebbe di nuovo. Un `prove\build-ambiente.py` che li rifà, con l'ambiente impostato solo nel
   processo della prova.
+- [ ] **Le due prove della casella del filtro rifanno le stesse parti** (controllo del prompt 184).
+  `filtro-casella-prova.py` ([z]f) e `zt-filtro-casella-prova.py` hanno ciascuna la sua `Finestra` (messaggi,
+  `lontano`, `vedi`, `resta`), `ritaglio`, `letti` e il giro di `--caso`. Una correzione a una non arriva
+  all'altra. Proposta: portarle in `finestra-prova.py`, uguale nelle due app, insieme ai due script.
 
