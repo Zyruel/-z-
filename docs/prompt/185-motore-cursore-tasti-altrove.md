@@ -1,5 +1,5 @@
 # 185 · Motore: il cursore del filtro si nasconde quando i tasti vanno altrove
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `.claude/worktrees/core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `.claude/worktrees/core`
 
 ## Obiettivo
 Il cursore del campo del filtro si vede solo dove finisce ciò che si scrive: l'app può dire al motore che i tasti
