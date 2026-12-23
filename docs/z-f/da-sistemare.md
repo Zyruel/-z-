@@ -16,7 +16,8 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **La prova della casella del filtro dura ancora più di un minuto** (23/12/2026, prompt 183). Da 183 s a 107 s
   (5 lanci di fila, 37 casi). Il resto sono quasi solo attese fisse: 29 s dopo i tasti, 14 s dopo i clic, 12 s
-  intorno ai tasti con i modificatori, 10 s dopo il testo, 10 s nelle foto dei casi «non deve cambiare».
+  intorno ai tasti con i modificatori, 10 s dopo il testo, 10 s nelle foto con l'attesa intera (i casi «non
+  deve cambiare» e i «prima» di un confronto).
   Due strade, più quella di non fare niente. (a) Un segnale «ho finito di disegnare» dell'app nella build di
   prova, che la prova aspetta al posto delle pause: tocca il motore, vale per le due app, guadagno non misurato.
   (b) Solo nella prova, niente pausa tra un messaggio in coda e il seguente (arrivano comunque in ordine) e

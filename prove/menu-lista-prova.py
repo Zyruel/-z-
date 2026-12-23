@@ -57,10 +57,10 @@ def main():
     os.makedirs(os.path.dirname(imp), exist_ok=True)
     prima = open(imp, "rb").read() if os.path.exists(imp) else None
     open(imp, "w", encoding="utf-8", newline="\r\n").write(P["IMPOSTAZIONI"])
-    w = None
+    w = P["Finestra"]()
     esiti = []
     try:
-        w = P["Finestra"](os.path.abspath(exe), RADICE)
+        w.apri(os.path.abspath(exe), RADICE)
 
         def ok(nome, vero):
             esiti.append(bool(vero))
@@ -119,7 +119,7 @@ def main():
         def aperto(t):
             """True: il menu era aperto (Esc chiude lui e il filtro resta)."""
             w.tasto(ESC)
-            campo = w.vedi(CAMPO)
+            campo = w.resta(CAMPO)  # a menu aperto il campo non cambia: una foto presa prima di Esc passerebbe a torto
             if campo not in (rif[t], rif[""]):
                 raise SystemExit("il campo non è né col filtro né vuoto")
             return campo == rif[t]
@@ -202,8 +202,7 @@ def main():
                 w.h = principale
                 time.sleep(1.0)
     finally:
-        if w:
-            w.chiudi()
+        w.chiudi()
         if prima is None:
             os.remove(imp)
         else:

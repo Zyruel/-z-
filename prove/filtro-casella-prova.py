@@ -14,8 +14,8 @@
 # --caso <testo> (ripetibile, mentre si corregge) fa girare solo i blocchi che hanno un caso il cui nome
 # contiene il testo (maiuscole e minuscole uguali): pochi secondi, e il riepilogo dice «N casi su M».
 # Un blocco è un pezzo che riparte da vuota(), con uno o più casi che si passano lo stato. Una foto, in un
-# caso, si prende in due modi: vedi() per ciò che deve cambiare (appena due di fila sono uguali), resta()
-# per ciò che non deve cambiare e per ogni «prima» di un confronto (l'attesa intera).
+# caso, si prende in due modi: vedi() per ciò che deve cambiare e per i testi di riferimento (appena due di
+# fila sono uguali), resta() per ciò che non deve cambiare e per ogni «prima» di un confronto (l'attesa intera).
 # Con --finti compila (MSVC) una copia temporanea di app\ e core\ con gli appunti finti e aggiunge i casi
 # di Ctrl+V e Ctrl+X che arrivano a menu aperto. Gli appunti veri non si leggono né si scrivono: il testo da
 # incollare è "cab" e arriva tardi, il taglio non riesce; nella copia non si apre nessun file e "Sposta nel
@@ -46,6 +46,7 @@ CAMPO_PV = (1088, 866, 1204, 892) # quello dell'anteprima di una cartella
 LISTA = (256, 98, 1080, 860)      # le righe della lista
 Y_CAMPO = 879
 VUOTO = (700, 879)                # barra di stato tra filtro e contatori: niente da cliccare, la casella perde la tastiera
+FINTI_DIR = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "finti")  # la copia di --finti
 IMPOSTAZIONI = """dimensione=13
 carattere=Segoe UI
 tema=scuro
@@ -262,13 +263,12 @@ FINTI = (
 
 
 def compila_finti():
-    radice = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "finti")
-    shutil.rmtree(radice, ignore_errors=True)
+    shutil.rmtree(FINTI_DIR, ignore_errors=True)
     for d in ("app", "core"):
-        shutil.copytree(os.path.join(QUI, "..", d), os.path.join(radice, d))
-    shutil.copy(os.path.join(QUI, "..", "build.bat"), radice)
+        shutil.copytree(os.path.join(QUI, "..", d), os.path.join(FINTI_DIR, d))
+    shutil.copy(os.path.join(QUI, "..", "build.bat"), FINTI_DIR)
     for nome, vecchio, nuovo in FINTI:
-        f = os.path.join(radice, nome)
+        f = os.path.join(FINTI_DIR, nome)
         t = open(f, encoding="utf-8", newline="").read()
         crlf = "\r\n" in t
         t = t.replace("\r\n", "\n")
@@ -276,8 +276,8 @@ def compila_finti():
             sys.exit("--finti: in %s non c'è (una volta) %r" % (nome, vecchio))
         t = t.replace(vecchio, nuovo)
         open(f, "w", encoding="utf-8", newline="\r\n" if crlf else "\n").write(t)
-    r = subprocess.run(["cmd", "/c", ".\\build.bat", "z-f", "dev"], cwd=radice, capture_output=True)
-    exe = os.path.join(radice, "build", "z-f-dev.exe")
+    r = subprocess.run(["cmd", "/c", ".\\build.bat", "z-f", "dev"], cwd=FINTI_DIR, capture_output=True)
+    exe = os.path.join(FINTI_DIR, "build", "z-f-dev.exe")
     if r.returncode or not os.path.exists(exe):
         sys.exit("--finti: compilazione fallita\n" + r.stdout.decode("cp850", "replace")[-3000:])
     return exe
@@ -327,8 +327,12 @@ def appunti(w, blocco, ok, vuota, campo, fuori, rif, registro):
 
     @blocco
     def menu_del_destro():
-        vuota(); w.con([CTRL], V); w.destro(300, 200); attendi(); w.tasto(ESC)
-        ok("menu dal tasto destro: l'incolla dalla lista si scarta", w.resta(CAMPO) == rif[""])
+        # se il testo entrasse, il menu si chiuderebbe da sé (la sua voce non passa il filtro) ed Esc vuoterebbe il
+        # filtro, con lo stesso campo alla fine: si guardano il menu e la lista prima di Esc
+        vuota(); w.con([CTRL], V); w.destro(300, 200); m0 = w.resta(LISTA); attendi()
+        fermo = w.resta(LISTA) == m0
+        w.tasto(ESC)
+        ok("menu dal tasto destro: l'incolla dalla lista si scarta", fermo and w.resta(CAMPO) == rif[""])
 
     @blocco
     def menu_chiuso_prima():
@@ -387,10 +391,8 @@ def main():
     if "--exe" in a:
         exe = a[a.index("--exe") + 1]
     finti = "--finti" in a
-    registro = ""
+    registro = os.path.join(FINTI_DIR, "build", "appunti-finti.txt") if finti else ""
     if finti:
-        exe = compila_finti()
-        registro = os.path.join(os.path.dirname(exe), "appunti-finti.txt")
         os.environ["ZF_FINTI_LOG"] = registro  # lo eredita la finestra di prova
     foto = "--foto" in a
     voluti = []  # i testi di --caso
@@ -672,7 +674,10 @@ def main():
 
     scelti = [b for b in blocchi if not voluti or any(v in n.casefold() for v in voluti for n in b[1])]
     if not scelti:
-        sys.exit("nessun caso contiene %s. I casi:\n  %s" % (" né ".join('"%s"' % v for v in voluti), "\n  ".join(tutti)))
+        nomi = "\n  ".join(n.replace(" (%s)", "") for n in tutti)  # il %s è il posto di ciò che il caso ha visto
+        sys.exit("nessun caso contiene %s. I casi:\n  %s" % (" né ".join('"%s"' % v for v in voluti), nomi))
+    if finti:
+        exe = compila_finti()  # dopo la scelta: un --caso scritto male non aspetta la compilazione
 
     imp = os.path.join(os.environ["APPDATA"], "z-f-dev", "impostazioni.txt")
     os.makedirs(os.path.dirname(imp), exist_ok=True)
