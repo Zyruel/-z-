@@ -1,5 +1,5 @@
 # 184 · [z]t: la prova della casella del filtro dura meno, a parità di casi
-Stato: pronto · Dopo: 183 (stesso modo di aspettare e `finestra-prova.py` uguale nelle due app) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `.claude/worktrees/z-t`
+Stato: in corso · Dopo: 183 (stesso modo di aspettare e `finestra-prova.py` uguale nelle due app) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `.claude/worktrees/z-t`
 
 ## Obiettivo
 Mentre si corregge si lancia un solo caso in pochi secondi, e la prova intera dura meno senza perdere casi né
