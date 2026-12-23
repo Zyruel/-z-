@@ -14,18 +14,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Motore: con `hideUnfit`, «Tutti» nel menu del filtro può togliere la colonna da sotto il menu** (controllo del
-  179; `core/table-cols.cpp`, `tableColsPlace`). Finestra stretta, colonna filtrata che cederebbe per prima: c'è solo
-  perché filtrata; con «Tutti» (o togliendo l'ultimo valore) e la disposizione nuova si nasconde, con il menu ancora
-  aperto. (a) Resta così: segue la regola "senza filtro cede come le altre" (proposta di Claude); (b) la colonna resta
-  finché il suo menu del filtro è aperto.
-
-- [ ] **Motore: il cursore del filtro resta anche quando i tasti vanno altrove senza un menu** (controllo del 179;
-  `core/table-rows.cpp`, `tableFilterBarDraw`). In [z]f, filtro scritto dalla lista e opzioni aperte (Ctrl+,) o «Vai a»:
-  dietro il pannello resta il cursore dopo il testo. La scelta di Zyruel parla del menu. (a) Vale anche per pannelli,
-  rinomina e menu a comparsa: l'app dice al campo che i tasti non sono suoi (il motivo "un solo cursore" lo vuole:
-  proposta di Claude); (b) solo il menu, com'è.
-
 - [ ] **[z]t: il secondo clic di un doppio clic sull'interruttore dà "Una scrittura è già in
   corso"** (prova del prompt 098, il 12/12, visto a schermo con i messaggi). Il DESIGN di [z]t §7
   dice che il secondo clic rimette la riga com'era; invece la prima scrittura (`runSetRun`, 0,07 ms
@@ -38,12 +26,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   mouse sopra (`C_SEL_HOVER`) a circa 3,5:1: lo stesso motivo per cui il testo secondario passa a
   `C_DIM_SEL`. Le strade: un accento per la selezione in `theme.h`, o 3,5:1 accettato e scritto in
   DESIGN di [z]t §7. Vale anche per i collegamenti del pannello di dettaglio? Lì non c'è selezione.
-
-- [ ] **[z]t: un file trascinato con il filtro diventato casella lascia la tastiera al campo** (controllo del 178;
-  `app/z-t/input.cpp`, `WM_DROPFILES`). Clic sul campo, poi un file trascinato su [z]t: il percorso entra nel filtro, la
-  casella lo segue (DESIGN comune §7) e il Canc successivo cancella testo invece di chiudere chi tiene aperto il file
-  (DESIGN [z]t §6). (a) Il trascinamento ridà la tastiera alla lista, così Canc agisce sui processi trovati (proposta
-  di Claude: si trascina per arrivare a quei processi); (b) resta com'è, e Canc sui processi vuole prima un clic fuori.
 
 ## Da correggere
 
