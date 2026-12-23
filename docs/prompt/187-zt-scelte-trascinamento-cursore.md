@@ -1,5 +1,5 @@
 # 187 · [z]t: un file trascinato ridà la tastiera alla lista; il cursore del filtro
-Stato: pronto · Dopo: 185 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `.claude/worktrees/z-t`
+Stato: in corso · Dopo: 185 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `.claude/worktrees/z-t`
 
 ## Obiettivo
 Dopo aver trascinato un file su [z]t, Canc agisce sui processi trovati; il cursore del filtro si vede solo se i

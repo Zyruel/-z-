@@ -14,8 +14,7 @@
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
 | [183 · [z]f: le prove della casella del filtro durano meno, a parità di casi](183-zf-prove-casella-veloci.md) | in sospeso: fatto e rivisto (`7be1cc7`, `1bf3df2`), manca solo la riga `--caso` nella skill `/prova`, che vuole il sì di Zyruel | — | — |
 | [184 · [z]t: la prova della casella del filtro dura meno, a parità di casi](184-zt-prove-casella-veloci.md) | in sospeso: fatto e rivisto (`91ff6ef`, `864ca52`, `4433a29`), manca solo la riga `--caso` nella skill `/prova`, che vuole il sì di Zyruel | 183 | — |
-| [186 · [z]f: Invio dopo il menu, riordino per Destinazione, icona dello zip, cursore del filtro](186-zf-scelte-menu-scorrimento-vai-a.md) | in corso | 185 | — |
-| [187 · [z]t: un file trascinato ridà la tastiera alla lista; il cursore del filtro](187-zt-scelte-trascinamento-cursore.md) | pronto | 185 | — |
+| [187 · [z]t: un file trascinato ridà la tastiera alla lista; il cursore del filtro](187-zt-scelte-trascinamento-cursore.md) | in corso | 185 | — |
 | [188 · [z]f: le colonne che non ci stanno le nasconde il motore](188-zf-colonne-hideunfit.md) | pronto | 186 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
