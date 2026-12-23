@@ -47,6 +47,8 @@ static void appItemIcon(int icon, const std::wstring* path, bool dim, float x, f
 
 // Tabella (core/table-rows.cpp)
 static bool appRowShowEnd(uint32_t row);        // tableEnsureVisible: la riga row, più alta della lista, si mostra dal fondo e non dalla cima (in [z]f la voce in rinomina in Icone: la casella sta sotto la miniatura)
+struct TableFilterBar;
+static bool appKeysElsewhere(const TableFilterBar& b); // tableFilterBarDraw, a ogni disegno del campo b: true se ciò che si scrive non finisce lì (un pannello, una rinomina, un menu a comparsa, l'altro riquadro o l'altra lista; il menu del motore lo sa da sé). Toglie solo il cursore: fuoco, selezione e tasti restano com'erano. Quando la risposta cambia l'app mette UI.dirty
 
 // Menu (core/menu.cpp)
 static void appMenuExec(int i);                 // menuExec: la voce i, attiva, è stata scelta

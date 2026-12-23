@@ -102,7 +102,7 @@ static void drawPanelScrollH(float trackX, float trackW, float above, float firs
 // hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore che lampeggia
 // all'inizio; alpha: dissolvenza del pannello che contiene il campo, su tutta la casella (fondo, testo,
 // selezione, cursore), che compare e sparisce con il pannello; caret false: niente cursore (i tasti
-// sono di un menu)
+// vanno altrove: un menu, un pannello…)
 static void drawField(TextField& f, float x, float y, float w, float h, const wchar_t* hint = nullptr,
                       float alpha = 1.0f, bool caret = true) {
     float pad = px(ui::FIELD_PAD), line = std::max(1.0f, floorf(UI.scale));
