@@ -1,5 +1,5 @@
 # 188 · [z]f: le colonne che non ci stanno le nasconde il motore
-Stato: pronto · Dopo: 186 (stesso ramo, `app.cpp`) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in corso · Dopo: 186 (stesso ramo, `app.cpp`) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 In [z]f valgono le regole del motore: una colonna con un filtro si nasconde per ultima e il menu delle colonne
