@@ -23,23 +23,29 @@ static const int kColOrder[COL_COUNT - 1] = { COL_LINK, COL_TYPE, COL_DATE, COL_
 // sotto COL_NAME_MIN: prima le meno usate, per ultime data e dimensione, e lo Stato, che è il motivo
 // per cui il confronto è acceso
 static const int kColYield[COL_COUNT - 1] = { COL_LINK, COL_ATTR, COL_CTIME, COL_TYPE, COL_DATE, COL_SIZE, COL_STATE };
-// Le colonne dei file per le funzioni del motore (core/table-cols.cpp); kCols[c] è la definizione
-static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield };
+// Le colonne dei file per le funzioni del motore (core/table-cols.cpp); kCols[c] è la definizione. Quelle
+// che non stanno nemmeno al minimo si nascondono (hideUnfit, l'ultimo campo: DESIGN comune §7)
+static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield, true };
 
-// La colonna c ha senso nella lista di App ed è tra quelle scelte (menu delle colonne). Questo PC
-// ha il tipo di unità e, con un'unità o un percorso di rete, Destinazione (\\server\condivisione,
-// listing.cpp); altrove Destinazione c'è solo con almeno un collegamento (links.cpp);
-// l'anteprima a destra (noDate) ha solo Dimensione
-static bool colWanted(int c, bool noDate) {
+// La colonna c, se scelta, ha senso nella lista di App a una qualche larghezza. Questo PC ha il tipo di
+// unità e, con un'unità o un percorso di rete, Destinazione (\\server\condivisione, listing.cpp); altrove
+// Destinazione c'è solo con almeno un collegamento (links.cpp); l'anteprima a destra (noDate) ha solo
+// Dimensione
+static bool colApplies(int c, bool noDate) {
     if (c == COL_NAME) return true;
-    if (A.cur && A.cur->isDrives) return c == COL_TYPE || (c == COL_LINK && (A.colOn >> c & 1) && !A.cur->lnk.empty());
+    if (A.cur && A.cur->isDrives) return c == COL_TYPE || (c == COL_LINK && !A.cur->lnk.empty());
     // Stato: mai una colonna dei riquadri. Il confronto c'è solo nella finestra del confronto, e lì lo Stato è la colonna di
     // glifi tra i due riquadri (compare.cpp, cmpColDraw): i riquadri non hanno la colonna né la parola «manca» (DESIGN §10)
     if (c == COL_STATE) return false;
-    if (!(A.colOn >> c & 1)) return false;
     if (noDate) return c == COL_SIZE;
     if (c == COL_LINK) return A.cur && !A.cur->lnk.empty();
     return true;
+}
+// La colonna c ha senso ed è tra quelle scelte (menu delle colonne); Tipo in Questo PC c'è sempre.
+// Se poi ci sta lo decide la disposizione (tableColsPlace)
+static bool colWanted(int c, bool noDate) {
+    bool fixed = c == COL_TYPE && A.cur && A.cur->isDrives;
+    return colApplies(c, noDate) && (c == COL_NAME || fixed || (A.colOn >> c & 1));
 }
 // In Elenco e Icone la colonna c ha la sua etichetta per ordinare nell'intestazione (render.cpp):
 // le colonne di Dettagli, tranne Destinazione

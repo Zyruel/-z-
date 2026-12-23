@@ -91,25 +91,16 @@ static LayoutKeep layoutKeep() { return { cursorInView(A.scrollY, false), A.perL
 // PaneScope), che in Dettagli non ha Destinazione e, a destra, solo Dimensione (noDate).
 static void layoutItems(bool noDate, const LayoutKeep& k) {
     // Colonne, solo in Dettagli: Nome prende quello che avanza, le altre stanno a destra nell'ordine
-    // di kColOrder. Se la finestra è stretta cedono nell'ordine di kColYield, ognuna fino al minimo
-    // (senza salvare: tableColsPlace); Destinazione inoltre non supera Nome (linkMax).
-    float mn = px(ui::COL_MIN);
+    // di kColOrder. Il nome è ciò che serve di più e resta leggibile (DESIGN §7, "Lista"): se la lista è
+    // stretta le altre cedono nell'ordine di kColYield, ognuna fino al minimo, e quelle che non ci stanno
+    // nemmeno così si nascondono, con un filtro per ultime (tableColsPlace; senza salvare: a ogni layout si
+    // riparte dalle colonne scelte). Destinazione inoltre non supera Nome (linkMax).
     for (int c = 0; c < COL_COUNT; c++)
         A.colWd[c] = A.zoom == ZOOM_DETAILS && c != COL_NAME && colWanted(c, noDate) ? px(A.colW[c]) : 0;
-    // Il nome è ciò che serve di più e resta leggibile (DESIGN §7, "Lista"): una colonna che non ci sta
-    // nemmeno al minimo si nasconde, nell'ordine in cui le colonne cedono, e torna quando lo spazio c'è
-    // (a ogni layout si riparte dalle colonne scelte). Vale anche per un riquadro stretto o la finestra
-    // alla misura minima
-    float need = 0;
-    for (int c = 1; c < COL_COUNT; c++) if (A.colWd[c] > 0) need += mn;
-    for (int i = 0; i < COL_COUNT - 1 && need > colRoom(); i++) {
-        int c = kColYield[i];
-        if (A.colWd[c] > 0) { A.colWd[c] = 0; need -= mn; }
-    }
-    tableColsPlace(kCols, A, A.listR - A.sbW - A.padX, colRoom());
+    tableColsPlace(kCols, A, A.listR - A.sbW - A.padX, colRoom(), &A.colFilter);
     if (A.colWd[COL_LINK] > 0) { // Destinazione è la prima da sinistra: si stringe verso destra
         float next = A.colX[COL_LINK] + A.colWd[COL_LINK];
-        A.colWd[COL_LINK] = std::max(mn, std::min(A.colWd[COL_LINK], linkMax(next)));
+        A.colWd[COL_LINK] = std::max(px(ui::COL_MIN), std::min(A.colWd[COL_LINK], linkMax(next)));
         A.colX[COL_LINK] = next - A.colWd[COL_LINK];
     }
     A.nameEnd = A.colX[kColOrder[0]] - A.padX;

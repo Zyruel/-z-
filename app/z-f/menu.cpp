@@ -379,16 +379,25 @@ static uint32_t colShownNow() {
 // I tre menu delle colonne di Dettagli sono del motore (core/table-cols.cpp); qui le voci di [z]f.
 // Tasto destro sull'intestazione: le colonne con la spunta su quelle scelte. In Questo PC Tipo (il
 // tipo di unità) c'è sempre (colWanted): lì è spuntato e spento; le altre valgono per le cartelle.
-// L'anteprima di una cartella non ha gruppi: niente "Raggruppa per…"
+// L'anteprima di una cartella non ha gruppi: niente "Raggruppa per…". In Dettagli la voce di una colonna
+// che non si vedrebbe per lo spazio dice «non ci sta» (DESIGN comune §7); in Elenco e Icone le colonne
+// sono etichette per ordinare
 static void menuOpenHeader(float cx, float cy) {
     double t0 = nowMs();
     uint32_t fixed = A.cur && A.cur->isDrives ? 1u << COL_TYPE : 0;
     // Nella finestra del confronto lo Stato non è una colonna dei riquadri (sta in mezzo, con i suoi menu): niente voce
     tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0,
-                  A.cmpWin ? 1u << COL_STATE : 0);
-    if (!A.cmpWin) { // senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
-        for (MenuItem& it : UI.menu.items) if (it.id == M_COLUMN + COL_STATE) it.enabled = false;
+                  A.cmpWin ? 1u << COL_STATE : 0, A.zoom == ZOOM_DETAILS ? &A : nullptr);
+    // Il conto del motore non sa quali colonne [z]f non mostra a nessuna larghezza (colApplies): lì niente
+    // nota, e il menu si rimisura senza
+    bool cleared = false;
+    for (MenuItem& it : UI.menu.items) {
+        if (it.id < M_COLUMN || it.id >= M_COLUMN_END) continue;
+        if (*it.keys && !colApplies(it.id - M_COLUMN, false)) { it.keys = shortcutFor(it.id); cleared = true; }
+        // Senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
+        if (it.id == M_COLUMN + COL_STATE && !A.cmpWin) it.enabled = false;
     }
+    if (cleared) menuPlace(cx, cy, false, t0);
 }
 
 // "Raggruppa per…": "Nessun gruppo" (M_GROUP + COL_NAME) e le colonne per cui si raggruppa

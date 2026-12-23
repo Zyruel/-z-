@@ -1295,8 +1295,10 @@ pool e della shell, non un difetto.
     finestra, in `TableWin`, che `App` eredita. Così [z]f continua a scrivere `A.colX`, `A.colW`.
   - **Lo spazio tra due testi** sta nella colonna di sinistra, tranne dopo una allineata a destra
     (Dimensione), dove sta in quella di destra (`tableColStart`, `tableColEnd`).
-  - **Restano di [z]f:** quali colonne si vedono (`colWanted`: Questo PC, l'anteprima, Destinazione
-    solo con collegamenti), Destinazione che non supera Nome e cede lo spazio quando un'altra
+  - **Restano di [z]f:** quali colonne si vedono (`colWanted`: quelle scelte tra quelle che
+    `colApplies` ammette, per Questo PC, l'anteprima e Destinazione solo con collegamenti, più Tipo
+    in Questo PC, sempre; chi non ci sta per spazio lo decide il motore, `TableCols::hideUnfit`),
+    Destinazione che non supera Nome e cede lo spazio quando un'altra
     colonna si allarga (`linkMax`, `colSetWidth`), i bordi dei pannelli con lo stesso gesto
     (`EDGE_SIDE`, `EDGE_PREVIEW`, in `FileEdges`), le etichette per ordinare di Elenco e Icone
     (`sortX`, `sortC`), e dove sta l'intestazione (`colHead`, una `TableHead`).
@@ -1311,9 +1313,9 @@ pool e della shell, non un difetto.
     nascoste accorciano solo il testo disegnato (`shownLen`): nomi, filtro e percorsi restano
     interi.
   - **Misurato** con `prove\tabella-misura.cpp` (`confronto.sh`, 5 giri; Ryzen 9 7900, dicembre
-    2026): disporre le colonne 0,063 ms ogni 1000 disposizioni, cioè 63 ns l'una; rispetto al
-    codice in [z]f, misurato insieme, 6 ns in più, solo quando la lista si ridispone. Adattare una
-    colonna e aprire il menu del filtro: uguali entro il rumore.
+    2026): disporre le colonne 0,060 ms ogni 1000 disposizioni, cioè 60 ns l'una, solo quando la
+    lista si ridispone. Su 100.000 voci, adattare Dimensione 1,2 ms, Tipo 3,0 ms, aprire il menu
+    del filtro di Tipo 2,4 ms.
 - **La tabella** (`core/table.h`; le colonne in `core/table-cols.cpp`, voce "Colonne"; le righe
   in `core/table-rows.cpp`, qui sotto):
   ordine, filtro per testo e per colonna, valori di una colonna con i conteggi e gruppi lavorano su
@@ -1423,8 +1425,14 @@ pool e della shell, non un difetto.
     - L'app disegna solo le colonne con `colWd` > 0, e `tableDragMove` non tocca il bordo di una
       colonna che non si vede (senza posto, il massimo sarebbe il minimo e la scelta si perderebbe).
     - Nel programma minimo la regola la accende `--colonne-nascoste`; `--prova-colonne` la controlla,
-      anche sulla finestra vera. [z]f fa ancora la stessa cosa per conto suo (`layoutItems`,
-      `app.cpp`).
+      anche sulla finestra vera.
+    - [z]f l'ha accesa in `kCols` (`columns.cpp`): `layoutItems` mette in `colWd` le colonne
+      volute (`colWanted`) e passa `&A.colFilter`; i filtri cambiati valgono dal frame dopo, perché
+      `appFrameBegin` rifà la disposizione. Il menu passa la disposizione solo in Dettagli
+      (`menuOpenHeader`), toglie la nota dalle colonne che `colApplies` non mostra a nessuna
+      larghezza (il conto del motore non le conosce) e in quel caso si rimisura (`menuPlace`). La
+      controlla `prove\colonne-nascoste-prova.cpp` (senza finestra: larghezze, scale, filtri, Questo
+      PC, anteprima, menu). Il tempo di una disposizione è alla voce "Colonne".
     - Misurato (`--prova-colonne`, tre colonne oltre la prima di cui una filtrata, spazio per una,
       100.000 disposizioni, tre giri, dicembre 2026): 11–13 ns a disposizione senza la regola,
       15–17 con.

@@ -395,7 +395,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     stringe cedono, una dopo l'altra fino al minimo, Destinazione, Attributi, Data creazione, Tipo,
     Data modifica e, per ultima, Dimensione;
   - una colonna che non ci sta nemmeno al minimo si nasconde, nello stesso ordine, e torna quando
-    lo spazio c'è;
+    lo spazio c'è; quelle con un filtro per ultime, e il menu delle colonne dice «non ci sta»
+    (regole del motore, `docs/core/DESIGN.md` §7). La nota c'è solo in Dettagli, e non sulle
+    colonne che [z]f non mostra a nessuna larghezza (Destinazione senza collegamenti, ciò che
+    Questo PC non ha, lo Stato);
   - **Tipo**: l'estensione in maiuscolo ("JPG"), "Cartella" per le cartelle, vuota per i file
     senza estensione (".gitignore" non ne ha);
   - in Questo PC: colonne Nome, Tipo (il tipo di unità, "Disco locale") e, con un'unità o un
@@ -461,7 +464,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       collegamenti o in Elenco e Icone; in Questo PC ogni colonna tranne Destinazione con un'unità
       o un percorso di rete) dà un avviso che dice dove vale: "Colonna Data modifica mostrata nelle
       cartelle", "Colonna Destinazione nascosta in Dettagli, nelle cartelle con collegamenti"
-      ("Colonna" davanti, così il participio va bene per tutte, anche Tipo e Attributi);
+      ("Colonna" davanti, così il participio va bene per tutte, anche Tipo e Attributi). Le voci
+      che dicono «non ci sta» non avvisano: lo dice già il menu;
   - **bordi tra le colonne:** allargando una colonna, lo spazio lo cede Destinazione, fino al suo
     minimo. Le larghezze valgono per tutte le cartelle e le schede (`colonna_tipo`,
     `colonna_data`, `colonna_creazione`, `colonna_dimensione`, `colonna_attributi`,
