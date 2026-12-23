@@ -1,5 +1,5 @@
 # 186 · [z]f: Invio dopo il menu, riordino per Destinazione, icona dello zip, cursore del filtro
-Stato: pronto · Dopo: 185 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in corso · Dopo: 185 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Le quattro scelte del 23/12/2026 su [z]f sono nel codice.

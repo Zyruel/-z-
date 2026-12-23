@@ -1,5 +1,5 @@
 # 183 · [z]f: le prove della casella del filtro durano meno, a parità di casi
-Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in sospeso (manca la riga di /prova) · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Mentre si corregge si lancia un solo caso in pochi secondi, e la prova intera dura meno senza perdere casi né
