@@ -41,6 +41,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z]f: una finestra avviata ridotta a icona può aprirsi scorsa di una riga** (prompt 186, 23/12/2026; visto in
+  una foto di prova, causa non cercata, non riprodotto apposta). `z-f-dev` avviata ridotta a icona e poi mostrata: la
+  prima voce stava sopra l'intestazione. Da fare: riprodurlo e guardare `ensureVisible` in `onListing` con la
+  finestra senza altezza (una deduzione, non verificata).
+
 - [ ] **[z]f: la lettura che arriva in un riquadro non attivo chiude il menu di quello attivo** (prompt 186,
   23/12/2026; c'era già prima; dal codice, non provato). `onListing` (`app/z-f/app.cpp`) chiama `menuClose` anche
   dentro un `PaneOn`, ma i file del menu non sono cambiati (DESIGN §7: «Se la cartella cambia senza toccarli,
