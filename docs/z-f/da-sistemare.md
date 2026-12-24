@@ -31,6 +31,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z]f: per la copia nella stessa cartella contano come eliminazione anche quelle non avvenute lì** (revisione
+  del 196; `app/z-f/fileops.cpp`, `g_deleteAsks`; c'era già prima). Dal codice, non provato. Il contatore è della
+  finestra e conta le richieste: con la copia in corso, un Maiusc+Canc poi annullato o un Canc nell'altro riquadro
+  lasciano il cursore dov'è invece di portarlo sulla copia. Da fare: contare per lista e solo le eliminazioni avvenute
+  (di quella della shell con Maiusc+Canc oggi l'esito non torna).
+
 - [ ] **[z]f: Questo PC riletto per Destinazione può scorrere sotto un gesto** (revisione del 196; `app/z-f/app.cpp`,
   `resort`; c'era già prima). Dal codice, non provato. `linksDrivesFill` riordina subito anche con un gesto in corso, e
   `resort` chiama `ensureVisible` senza guardare `rowsHeld()`, che `onListing` invece rispetta: con più unità di quante
