@@ -14,26 +14,30 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **[z]f: accendendo il confronto per Destinazione la voce selezionata può scivolare fuori vista** (controllo del
+  196; `app/z-f/compare.cpp`, `cmpViewApply`; c'era già prima). Dal codice, non provato. Destinazioni già lette,
+  cursore mai mosso, F5: arrivano le righe, le righe vuote spingono giù la voce selezionata, la lista non la segue e
+  Canc agisce su di lei. Strade: (a) al primo arrivo delle righe vale la regola «prima voce in vista», come
+  all'arrivo delle destinazioni (consigliata da Claude: stesso motivo, non agire su ciò che non si vede); (b) resta
+  com'è.
+
+- [ ] **[z]f: confronto per Destinazione, destinazioni arrivate a lotti: la selezione tolta non torna** (controllo del
+  196; `app/z-f/app.cpp`, `cursorToView`). Dal codice, non provato. Un ordine intermedio lascia un lato senza voci in
+  vista e la selezione si toglie; ai lotti dopo le voci tornano in vista e si sposta il solo cursore. Strade: (a) resta
+  senza selezione (com'è; consigliata da Claude: «niente selezionato» è la scelta già fatta, e il caso è raro); (b) la
+  selezione torna quando torna una voce in vista.
+
 ## Da correggere
 
-- [ ] **[z]f: confronto per Destinazione, un lato senza voci in vista** (prompt 194; `app/z-f/app.cpp`, `cursorToView`,
-  `firstWholeItem`; `shell.cpp`, `selectedEntries`). Dal codice, non provato. Se in vista di un lato ci sono solo righe
-  vuote o intestazioni di gruppi chiusi, il cursore mai mosso va alla voce più vicina, fuori vista, e Canc o Ctrl+C
-  agiscono su di lei. **Deciso** (Zyruel, 24/12/2026): nessuna voce selezionata, e Canc, Ctrl+C e Invio non agiscono su
-  quella del cursore.
+- [ ] **[z]f: confronto per Destinazione ridotto a icona mentre arrivano le destinazioni: può restare selezionata una
+  voce fuori vista** (controllo del 196; `app/z-f/app.cpp`, `firstShownItem`; c'era già prima). Dal codice, non provato.
+  Senza spazio si prende la voce più vicina allo scorrimento: se quel tratto del lato ha solo righe vuote, riaprendo la
+  finestra la voce selezionata non si vede. Da fare: nel confronto, senza spazio, spostare il solo cursore.
 
-- [ ] **[z]f: confronto per Destinazione, dopo F6 cursore e selezione sono su due voci** (prompt 194;
-  `app/z-f/compare.cpp`, `cmpCursorFollow`; `app.cpp`, `cursorToView`). Dal codice, non provato. F6, Tab o un clic
-  spostano il cursore mai mosso e la selezione resta sulla voce di prima, che può finire fuori vista ancora
-  selezionata. **Deciso** (Zyruel, 24/12/2026): la regola «prima voce in vista» vale per la sola voce selezionata anche
-  se il cursore è altrove; il cambio di lato resta com'è.
-
-- [ ] **[z]f: per Destinazione, tolta la selezione con un clic nel vuoto, Canc agisce sulla voce del cursore fuori
-  vista** (revisione del 194; `app/z-f/app.cpp`, `cursorToView`; `listmouse.cpp`, `mqPress`; `shell.cpp`,
-  `selectedEntries`). Dal codice, non provato. Col cursore mai mosso, un clic nello spazio vuoto mentre le destinazioni
-  arrivano toglie la selezione, la voce del cursore va dove la porta l'ordine e Canc o Ctrl+C agiscono su di lei.
-  **Deciso** (Zyruel, 24/12/2026): senza nessuna selezione il solo cursore passa alla prima voce in vista, e niente
-  diventa selezionato.
+- [ ] **[z]f: la selezione tolta da `cursorToView` conta come gesto dell'utente per la copia nella stessa cartella**
+  (controllo del 196; `app/z-f/fileops.cpp`, `selMark`). Dal codice, non provato. Confronto per Destinazione, Ctrl+V
+  mentre le destinazioni arrivano e il lato resta senza voci in vista: il cursore poi non va sulla copia. Da fare: nel
+  segno distinguere la selezione tolta dal programma da quella tolta con un clic nel vuoto.
 
 - [ ] **[z]f: rinomina rimasta aperta nell'anteprima e tasti nella lista: i comandi della finestra passano**
   (controllo del 195; `app/z-f/input.cpp`, `onKey`, `historyCmd`; c'era già prima). Dal codice, non provato. Anteprima

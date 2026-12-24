@@ -4539,10 +4539,18 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     voce attesa o chiesta da fuori (`selectAfterApply`, `selectByName`, la rinomina dal menu di
     Windows) e col cursore mosso che arriva dall'altro lato del confronto; Esc su una pressione
     rimette anche lui. Il filtro non lo cambia.
-  - **Alla prima voce in vista** (`cursorToView`): col cursore non tenuto e la sua voce sola
-    selezionata (`cursorUntouched`), cursore e selezione passano a `firstWholeItem` (la prima
-    voce intera allo scorrimento di adesso). Sta in coda a `resort(true)`; nel confronto lo stesso
-    nell'altro lato (`cmpOtherCursorToView`), con lo scorrimento di chi comanda.
+  - **Alla prima voce in vista** (`cursorToView`): col cursore non tenuto e al più una voce
+    selezionata, anche su un'altra riga (dopo F6, `cmpCursorFollow` sposta il solo cursore),
+    cursore e selezione passano a `firstShownItem` (la prima voce intera allo scorrimento di adesso,
+    se no quella che spunta); senza selezione si sposta il solo cursore (e l'ancora), e se non se ne
+    vede nessuna (righe vuote, intestazioni) la selezione si toglie. Sta in coda a `resort(true)`;
+    nel confronto lo stesso nell'altro lato (`cmpOtherCursorToView`), con lo scorrimento di chi
+    comanda.
+  - **La voce del cursore da sola** (`cursorActs`): `selectedEntries` senza selezione, `openSelected`,
+    Esc, `viewKeepSel` e `listReload` la prendono solo se il cursore è tenuto, se è selezionata o si
+    vede, anche in parte; Ctrl+Spazio su una voce che non vale la porta prima in vista.
+  - Una selezione tolta perché non c'erano voci in vista non torna con le destinazioni dei lotti dopo:
+    si sposta il solo cursore.
   - **La stessa cartella riletta** la guarda `onListing`: agisce solo se la rilettura porta un
     ordine che a schermo non c'era, cioè destinazioni che la lista di prima non aveva
     (`linksKnown`), per esempio lette a scheda non attiva, o che aspettavano ancora il riordino
@@ -4552,9 +4560,10 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     mai mosso va in vista (col rettangolo in corso, `mqHeld`, no). Con un gesto in mano la scelta si
     rifà col timer 27: Esc può ancora rimetterlo mai mosso.
   - Per il cursore dopo una copia nella stessa cartella (`selMark`, `fileops.cpp`), per
-    Destinazione un cursore `cursorUntouched` senza filtri di colonna né gruppi chiusi non conta
-    come scelta dell'utente (il riordino lo sposta da sé): nel segno restano il filtro per nome e
-    le eliminazioni chieste (`g_deleteAsks`: la selezione passata alla voce dopo, con Canc).
+    Destinazione un cursore `cursorUntouched` (mai mosso, con al più una voce selezionata, dovunque)
+    senza filtri di colonna né gruppi chiusi non conta come scelta dell'utente (il riordino lo sposta
+    da sé): nel segno restano quante voci sono selezionate, il filtro per nome e le eliminazioni
+    chieste (`g_deleteAsks`: la selezione passata alla voce dopo, con Canc).
   - `cursorHeld` (mosso, o un ordine che non è Destinazione) decide `cursorSeenAt`, il primo
     riordino di Questo PC e `cursorName`: schede salvate e Dividi hanno il nome sotto il cursore, o
     niente (la prima voce) se non ci si sta sopra.

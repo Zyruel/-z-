@@ -469,12 +469,14 @@ static void onKey(WPARAM vk, bool alt) {
         if (!A.filter.empty()) { A.filter.clear(); rebuildView(true); }
         else if (A.colFilter.any()) { A.colFilter.clear(); rebuildView(true); }
         else if (g_inPane && selCount(nullptr) <= 1) PV.keys = false; // nell'anteprima, poi la tastiera torna alla lista
-        else { selOnly(A.sel); }
+        else if (cursorActs()) selOnly(A.sel);
+        else selClear(); // il cursore non scelto e fuori vista non diventa una selezione (DESIGN §7, colonna Destinazione)
         A.dirty = true;
         break;
     case VK_SPACE:
         if (ctrl && A.sel < (int)A.view.size()) { // Ctrl+Spazio: alterna la voce sotto il cursore
             uint32_t ei = A.view[A.sel];
+            if (!cursorActs()) ensureVisible(); // la voce che si sta per selezionare si vede, come con F2
             A.selFlags[ei] = !A.selFlags[ei];
             A.anchor = (int)ei;
             A.cursorMoved = true; // si è agito sulla voce (DESIGN §7, colonna Destinazione)

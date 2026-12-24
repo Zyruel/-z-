@@ -69,11 +69,12 @@ static IShellFolder* bindFolder(const std::wstring& path, HRESULT* hr = nullptr)
     return sf;
 }
 
-// Voci su cui agire: la selezione in ordine di vista; se è vuota, la voce sotto il cursore
+// Voci su cui agire: la selezione in ordine di vista; se è vuota, la voce sotto il cursore, se può fare da sola
+// (cursorActs)
 static std::vector<uint32_t> selectedEntries() {
     std::vector<uint32_t> v;
     for (uint32_t ei : A.view) if (A.selFlags[ei]) v.push_back(ei);
-    if (v.empty() && A.sel >= 0 && A.sel < (int)A.view.size()) v.push_back(A.view[A.sel]);
+    if (v.empty() && cursorActs()) v.push_back(A.view[A.sel]);
     return v;
 }
 

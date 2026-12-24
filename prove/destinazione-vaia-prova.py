@@ -10,7 +10,12 @@
 #   l'ordine aspettava un gesto, e col cursore mosso la rilettura che porta destinazioni non perde la sua riga; nella
 #   finestra del confronto la regola vale nei due lati;
 # - «Vai a»: uno zip ha la sua icona, non quella di una cartella (percorso scritto, preferito, recente);
-# - avviata ridotta a icona e poi mostrata, la lista non è scorsa di una riga e il file di /select è in vista.
+# - avviata ridotta a icona e poi mostrata, la lista non è scorsa di una riga e il file di /select è in vista;
+# - Canc, Ctrl+C, Ctrl+X, Maiusc+Canc e Invio non agiscono su voci fuori vista col cursore mai mosso (196): un lato
+#   del confronto senza voci in vista, cursore e selezione su due righe dopo F6, il clic nel vuoto. Invio agisce
+#   invece sulla voce selezionata anche scorsa fuori vista. Usa la
+#   copia con appunti e Cestino finti di filtro-casella-prova.py, che qui scrive anche i comandi della shell (e non
+#   elimina niente); con --exe questi casi non girano, perché la build data agirebbe sul Cestino vero.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
 # ridotta, va sotto le altre senza attivarsi e si chiude per PID. In «Vai a» non si preme mai Invio. Scrive
 # impostazioni.txt e preferiti.txt di z-f-dev e li rimette; il resto (recenti) con dati-dev.sh:
@@ -46,11 +51,20 @@ Crea (Join-Path $r 'primi') 'uno' (Join-Path $r 't\a01.txt')
 Crea (Join-Path $r 'zzlk') 'l00' (Join-Path $r 't\zz.txt')
 1..%d | ForEach-Object { Crea (Join-Path $r 'zzlk') ('l{0:d2}' -f $_) (Join-Path $r ('t\a{0:d2}.txt' -f $_)) }
 """
+# Nella copia finta, oltre a quelli di filtro-casella-prova.py: Copia, Taglia ed Elimina scrivono nel registro, e
+# Elimina (Maiusc+Canc) si ferma lì, senza la shell che chiederebbe conferma ed eliminerebbe davvero
+FINTI_DI_QUI = (
+    ("app/z-f/shell.cpp", '    bool cut = !strcmp(verb, "cut");\n',
+     '    for (uint32_t ei : items) fintiScrivi(L"shell", std::wstring(verb, verb + strlen(verb)) + L" " + A.cur->name(A.cur->e[ei]));\n'
+     '    if (!strcmp(verb, "delete")) return;\n'
+     '    bool cut = !strcmp(verb, "cut");\n'),
+)
+DEL = 46
 
 
 def prepara():
     shutil.rmtree(RADICE, ignore_errors=True)
-    for d in ("primi", os.path.join("primi", "sotto1"), os.path.join("primi", "sotto2"), "zzlk", "t", "cartella"):
+    for d in ("primi", os.path.join("primi", "sotto1"), os.path.join("primi", "sotto2"), "zzlk", "t", "cartella", "corta"):
         os.makedirs(os.path.join(RADICE, d))
     for n in ["zz.txt"] + ["a%02d.txt" % i for i in range(1, LINK)]:
         open(os.path.join(RADICE, "t", n), "w").close()
@@ -66,9 +80,10 @@ def prepara():
 
 def main():
     a = sys.argv[1:]
-    exe = os.path.join(QUI, "..", "build", "z-f-dev.exe")
-    if "--exe" in a:
-        exe = a[a.index("--exe") + 1]
+    finti = "--exe" not in a
+    exe = P["compila_finti"](FINTI_DI_QUI) if finti else a[a.index("--exe") + 1]
+    registro = os.path.join(os.path.dirname(os.path.abspath(exe)), "appunti-finti.txt")
+    os.environ["ZF_FINTI_LOG"] = registro  # lo eredita la finestra di prova
     foto = "--foto" in a
     prepara()
     dati = os.path.join(os.environ["APPDATA"], "z-f-dev")
@@ -132,10 +147,28 @@ def main():
         w.con([P["ALT"]], LEFT)  # Alt+←
         time.sleep(0.8)
 
-    def rileggi():
-        """Le destinazioni di zzlk si rileggono alla prossima apertura: il file riscritto ha un'altra data."""
-        for n in os.listdir(os.path.join(RADICE, "zzlk")):
-            os.utime(os.path.join(RADICE, "zzlk", n))
+    def rileggi(cartella="zzlk"):
+        """Le destinazioni della cartella si rileggono alla prossima apertura: il file riscritto ha un'altra data."""
+        for n in os.listdir(os.path.join(RADICE, cartella)):
+            os.utime(os.path.join(RADICE, cartella, n))
+
+    def righe_del_registro():
+        """Cestino, comandi della shell e file aperti della copia finta."""
+        if not os.path.exists(registro):
+            return []
+        t = open(registro, encoding="utf-8-sig").read().split("\n")[:-1]
+        return [r for r in t if r != "menu chiuso"]
+
+    def agisce(gesto):
+        """Che cosa ha fatto il tasto: le righe nuove del registro."""
+        prima = len(righe_del_registro())
+        gesto()
+        time.sleep(0.8)
+        return righe_del_registro()[prima:]
+
+    AZIONI = (("Canc", lambda: w.tasto(DEL)), ("Ctrl+C", lambda: w.con([P["CTRL"]], ord("C"))),
+              ("Ctrl+X", lambda: w.con([P["CTRL"]], ord("X"))), ("Maiusc+Canc", lambda: w.con([P["SHIFT"]], DEL)),
+              ("Invio", lambda: w.tasto(ENTER)))
 
     def arrivate():
         time.sleep(LINK * LENTO / 1000 + 2.0)
@@ -238,6 +271,41 @@ def main():
            riga_cursore() == prima_riga and in_cima())
         w.tasto(ESC)
         su()
+
+        # un clic nel vuoto toglie la selezione: arrivate le destinazioni il solo cursore passa alla prima voce in vista,
+        # senza selezionarla (196). Il filtro lascia i dieci l0x, sotto ci sono righe vuote; l00 va in fondo
+        if finti:
+            for nome, mosso, attesa in (("mai mosso", False, "cestino l01.lnk"), ("mosso", True, "cestino l00.lnk")):
+                rileggi()
+                apri_zzlk()
+                w.testo("l0")
+                if mosso:
+                    w.tasto(DOWN)
+                    w.tasto(UP)
+                w.clic(700, 700)
+                w.post(0x200, 0, lp(*FUORI))
+                arrivate()
+                ok("clic nel vuoto con il cursore %s: niente diventa selezionato" % nome,
+                   fondo_righe().count(selezionata) == 0)
+                fatto = agisce(lambda: w.tasto(DEL))
+                ok("clic nel vuoto con il cursore %s: Canc agisce su %s" % (nome, attesa.split()[1]), fatto == [attesa])
+                if fatto != [attesa]:
+                    print("      ", fatto)
+                w.tasto(ESC)  # la selezione sul cursore
+                w.tasto(ESC)  # il filtro
+                su()
+
+            # la voce selezionata, scorsa fuori vista dopo l'arrivo: è selezionata, e Invio agisce come Canc
+            rileggi()
+            apri_zzlk()
+            arrivate()
+            rotella(-40)
+            fatto = agisce(lambda: w.tasto(ENTER))
+            ok("voce selezionata scorsa fuori vista: Invio la apre", fatto == ["apre l01.lnk"])
+            if fatto != ["apre l01.lnk"]:
+                print("      ", fatto)
+            su()
+
         rileggi()
         apri_zzlk()
         w.ultimo_post = 0  # subito: il primo collegamento si legge in LENTO ms
@@ -474,31 +542,37 @@ def main():
                                      .replace("barra_laterale=1", "barra_laterale=0"))
         gemella = os.path.join(RADICE, "zzlk2")
         shutil.copytree(os.path.join(RADICE, "zzlk"), gemella)
-        w = P["Finestra"]()
-        w.apri(os.path.abspath(exe), os.path.join(RADICE, "zzlk"))
-        viste = {t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid}
-        w.con([P["ALT"]], ord("C"))  # «Confronta con…»
-        time.sleep(0.8)
-        w.testo(gemella)
-        time.sleep(1.0)
-        w.tasto(ENTER)
-        for _ in range(60):
-            time.sleep(0.1)
-            nuove = [t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid and t[0] not in viste]
-            if nuove:
-                break
-        else:
-            sys.exit("la finestra del confronto non si è aperta")
-        origine, w.h = w.h, nuove[0]
-        U.SetWindowPos(w.h, P["W"].HWND(1), 60, 60, P["MISURA"][0], P["MISURA"][1], 0x0010)  # in fondo, senza attivarsi
-        U.EnableWindow(w.h, False)
-        # La finestra di partenza si chiude: finché la coda delle destinazioni è sua, quella del confronto, che qui non
-        # si attiva, non le legge (linksQueueCurrent)
-        U.PostMessageW(origine, 0x10, 0, 0)
-        time.sleep(1.0)
-        w.tasto(0x74)  # F5: la coda passa a questa
-        arrivate()
-        arrivate()  # i due lati
+
+        def confronta(sinistra, destra):
+            """La finestra del confronto di due cartelle, con le destinazioni dei due lati lette e per nome."""
+            nonlocal w
+            w = P["Finestra"]()
+            w.apri(os.path.abspath(exe), os.path.join(RADICE, sinistra))
+            viste = {t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid}
+            w.con([P["ALT"]], ord("C"))  # «Confronta con…»
+            time.sleep(0.8)
+            w.testo(os.path.join(RADICE, destra))
+            time.sleep(1.0)
+            w.tasto(ENTER)
+            for _ in range(60):
+                time.sleep(0.1)
+                nuove = [t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid and t[0] not in viste]
+                if nuove:
+                    break
+            else:
+                sys.exit("la finestra del confronto non si è aperta")
+            origine, w.h = w.h, nuove[0]
+            U.SetWindowPos(w.h, P["W"].HWND(1), 60, 60, P["MISURA"][0], P["MISURA"][1], 0x0010)  # in fondo, senza attivarsi
+            U.EnableWindow(w.h, False)
+            # La finestra di partenza si chiude: finché la coda delle destinazioni è sua, quella del confronto, che qui
+            # non si attiva, non le legge (linksQueueCurrent)
+            U.PostMessageW(origine, 0x10, 0, 0)
+            time.sleep(1.0)
+            w.tasto(0x74)  # F5: la coda passa a questa
+            arrivate()
+            arrivate()  # i due lati
+
+        confronta("zzlk", "zzlk2")
 
         def punto(x, y):
             return w.resta((x, y, x + 1, y + 1))
@@ -517,6 +591,62 @@ def main():
         ok("confronto, rilette le destinazioni di un lato: nei due la prima riga è selezionata",
            all(a != b for a, b in zip(nomi, primi_nomi()))
            and punto(300, 111) != punto(300, 163) and punto(1360, 111) != punto(1360, 163))
+
+        if finti:
+            # un lato senza voci in vista (196): a sinistra 12 collegamenti che stanno in cima, poi solo righe vuote. La
+            # lista è scorsa in fondo quando arrivano le loro destinazioni: niente resta selezionato e nessun tasto agisce
+            for i in range(1, 13):
+                shutil.copy(os.path.join(RADICE, "zzlk", "l%02d.lnk" % i), os.path.join(RADICE, "corta"))
+            w.chiudi()
+            confronta("corta", "zzlk")
+            rileggi("corta")
+            w.tasto(0x74)  # F5 rilegge solo il lato attivo, il sinistro
+            time.sleep(0.3)
+            w.clic(385, 84)  # ordine per Destinazione
+            rotella(-40)
+            sinistra_scorsa = w.resta((36, 100, 110, 122))
+            arrivate()
+            for nome, gesto in AZIONI:
+                fatto = agisce(gesto)
+                ok("confronto, lato senza voci in vista: %s non agisce" % nome, fatto == [])
+                if fatto:
+                    print("      ", fatto)
+            fatto = agisce(lambda: (w.tasto(ESC), w.tasto(DEL)))
+            ok("confronto, lato senza voci in vista: Esc e poi Canc non agiscono", fatto == [])
+            if fatto:
+                print("      ", fatto)
+            w.ultimo_post = 0
+            w.con([P["CTRL"]], 0x20)  # Ctrl+Spazio: la voce del cursore torna in vista e si seleziona
+            time.sleep(0.5)
+            in_vista = w.resta((36, 100, 110, 122)) != sinistra_scorsa
+            fatto = agisce(lambda: w.tasto(DEL))
+            # quale sia dipende dai lotti delle destinazioni: il cursore mai mosso ha seguito quelle in vista nel mentre
+            una = len(fatto) == 1 and fatto[0].startswith("cestino l")
+            ok("confronto, lato senza voci in vista: Ctrl+Spazio porta in vista la voce che seleziona", in_vista and una)
+            if not (in_vista and una):
+                print("      ", in_vista, fatto)
+
+            # cursore e selezione su due righe (196): l00 c'è solo a sinistra, quindi F6 due volte porta il cursore di
+            # sinistra su l01 e la selezione resta su l00, che per Destinazione va in fondo, fuori vista
+            senza = os.path.join(RADICE, "zzlk3")
+            shutil.copytree(os.path.join(RADICE, "zzlk"), senza)
+            os.remove(os.path.join(senza, "l00.lnk"))
+            w.chiudi()
+            confronta("zzlk", "zzlk3")
+            w.tasto(P["F6"])
+            w.tasto(P["F6"])  # di nuovo a sinistra
+            time.sleep(0.3)
+            rileggi()
+            w.tasto(0x74)
+            time.sleep(0.3)
+            w.clic(385, 84)
+            arrivate()
+            w.post(0x200, 0, lp(*FUORI))
+            fatto = agisce(lambda: w.tasto(DEL))
+            ok("confronto, cursore e selezione su due righe: Canc agisce sulla prima voce in vista",
+               fatto == ["cestino l01.lnk"])
+            if fatto != ["cestino l01.lnk"]:
+                print("      ", fatto)
     finally:
         w.chiudi()
         for f, testo in prima.items():

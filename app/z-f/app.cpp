@@ -83,6 +83,13 @@ static void groupsPlace();
 // Si sta davvero sulla voce del cursore. Conta solo nell'ordine per Destinazione: lì quello mai mosso, nato sulla
 // prima voce, non trattiene la lista quando le destinazioni la portano altrove (DESIGN §7, colonna Destinazione)
 static bool cursorHeld(const TabList& l) { return l.cursorMoved || l.sortCol != COL_LINK; }
+// La voce del cursore può fare da sola: Canc, Ctrl+C e le altre senza selezione, e Invio. Per Destinazione quella di un
+// cursore mai mosso non l'ha scelta l'utente, e conta solo se è selezionata o si vede, anche in parte (DESIGN §7,
+// colonna Destinazione)
+static bool cursorActs() {
+    return A.sel >= 0 && A.sel < (int)A.view.size() &&
+           (cursorHeld(A) || tableIsSel(A, A.view[A.sel]) || cursorInView(A.scrollTarget, false));
+}
 // Il nome della voce sotto il cursore, "" se non ce n'è
 static std::wstring cursorEntry(const TabList& l) {
     if (!l.cur || l.sel < 0 || l.sel >= (int)l.view.size() || l.view[l.sel] >= l.cur->e.size()) return std::wstring();
@@ -577,7 +584,8 @@ static void rebuildView(bool keepSelection) {
 // Il cursore uscito dalla vista resta allo stesso indice, o con closed (indice in A.groups, che
 // chiudere un gruppo non cambia) va alla prima voce dei gruppi dopo quel gruppo: all'ultima voce
 // prima, se dopo non ce ne sono di aperti. Se la selezione esce tutta dalla vista, si seleziona la
-// voce al cursore, come rebuildView e listReload: non si resta senza nessuna voce selezionata
+// voce al cursore, come rebuildView e listReload: non si resta senza nessuna voce selezionata, salvo
+// che quella del cursore non si veda e non l'abbia scelta l'utente (cursorActs)
 static void viewKeepSel(bool hadSel, uint32_t selEntry, int closed = -1) {
     int sel = -1;
     for (int i = 0; selEntry != UINT32_MAX && i < (int)A.view.size(); i++)
@@ -585,8 +593,8 @@ static void viewKeepSel(bool hadSel, uint32_t selEntry, int closed = -1) {
     if (sel < 0) sel = closed >= 0 && closed < (int)A.groups.size() ? A.groups[closed].first : A.sel;
     A.sel = std::max(0, std::min(sel, (int)A.view.size() - 1));
     selKeepVisible();
-    if (hadSel && selCount(nullptr) == 0) selOnly(A.sel);
     clampScroll();
+    if (hadSel && selCount(nullptr) == 0 && cursorActs()) selOnly(A.sel);
 }
 // (viewKeepSel sopra è la parte che tiene cursore e selezione: refilterQuiet è applyFilter e lei)
 static void refilterQuiet(int closed = -1) {
@@ -627,28 +635,41 @@ static void groupToggle(int g) {
 // Il posto del cursore su cui si sta (cursorHeld) se si vede, anche in parte; -1 se no
 static int cursorSeenAt() { return cursorHeld(A) && cursorInView(A.scrollTarget, false) ? A.sel : -1; }
 
-// La prima voce che si vede per intero con lo scorrimento di adesso; se nessuna, quella che spunta in cima
-static int firstWholeItem() {
+// La prima voce che comincia in vista con lo scorrimento di adesso; se nessuna, quella che spunta in cima; -1 se non
+// se ne vede nessuna (nel confronto solo righe vuote, o solo intestazioni di gruppi chiusi)
+static int firstShownItem() {
     int first, last;
-    itemsInSpan(A.scrollTarget, A.scrollTarget + viewLen(), first, last);
-    for (int i = first; i < last; i++)
-        if (itemAlong(i) >= A.scrollTarget) return i;
-    return std::min(first, (int)A.view.size() - 1);
+    const float top = A.scrollTarget, view = viewLen(), len = lineLen();
+    itemsInSpan(top, top + view, first, last); // first…last possono comprendere una linea oltre il bordo
+    if (view <= 0 || len <= 0) return std::min(first, (int)A.view.size() - 1); // senza spazio (ridotta a icona) non si sa
+    int part = -1;
+    for (int i = first; i < last; i++) {
+        const float at = itemAlong(i);
+        if (at >= top + view || at + len <= top) continue;
+        if (at >= top) return i;
+        if (part < 0) part = i;
+    }
+    return part;
 }
 
-// Il cursore mai mosso, con la sua voce sola selezionata: l'utente non ha scelto né l'uno né l'altra
-static bool cursorUntouched() {
-    return !A.cursorMoved && A.sel >= 0 && A.sel < (int)A.view.size() && selCount(nullptr) == 1 && isSel(A.view[A.sel]);
-}
+// Il cursore mai mosso e al più una voce selezionata, sua o di un'altra riga (dopo F6 nel confronto): né il
+// cursore né la voce li ha scelti l'utente (selMark e cursorToView)
+static bool cursorUntouched() { return !A.cursorMoved && selCount(nullptr) <= 1; }
 
 // Arrivate le destinazioni (resort, o una rilettura che le porta): il cursore mai mosso non resta dove l'ordine l'ha
-// portato, forse fuori vista: passa con la selezione alla prima voce in vista, perché Canc e Ctrl+C agiscano solo su
-// ciò che si vede (DESIGN §7, colonna Destinazione). Resta mai mosso
+// portato, forse fuori vista: passa alla prima voce in vista, con la selezione se è di una voce sola, perché Canc e
+// Ctrl+C agiscano solo su ciò che si vede (DESIGN §7, colonna Destinazione). Senza selezione (un clic nel vuoto) si
+// sposta il solo cursore; senza voci in vista niente resta selezionato. Resta mai mosso
 static void cursorToView() {
     if (cursorHeld(A) || !cursorUntouched()) return;
+    const bool selected = selCount(nullptr) > 0;
     cmpScrollFollow(); // nel confronto, il riquadro che non comanda ha lo scorrimento dell'altro solo al frame dopo
-    A.sel = firstWholeItem();
-    selOnly(A.sel);
+    const int vi = firstShownItem();
+    if (vi >= 0) A.sel = vi;
+    if (selected && vi >= 0) { selOnly(vi); return; }
+    selClear();
+    // Maiusc+freccia parte dal cursore, non dalla voce selezionata prima
+    if (A.sel >= 0 && A.sel < (int)A.view.size()) A.anchor = (int)A.view[A.sel];
 }
 
 // quiet: per valori arrivati da soli (le destinazioni). Lo scorrimento segue la riga del cursore solo se ci si stava
@@ -886,10 +907,11 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     selKeepVisible();
     A.sel = viewIndexOf(curEntry);
     if (A.sel < 0) A.sel = std::max(0, std::min(oldSel, (int)A.view.size() - 1)); // eliminata: resta lì
-    // Sparita la selezione (eliminata da fuori, Canc): si seleziona la voce che ne prende il posto.
-    // Senza selezione prima (Ctrl+clic l'ha tolta) resta senza: la ricarica non sceglie al posto dell'utente
-    if (hadSel && !A.view.empty() && selCount(nullptr) == 0) selOnly(A.sel);
     clampScroll();
+    // Sparita la selezione (eliminata da fuori, Canc): si seleziona la voce che ne prende il posto.
+    // Senza selezione prima (Ctrl+clic l'ha tolta) resta senza: la ricarica non sceglie al posto dell'utente, né
+    // seleziona una voce che non si vede e che l'utente non ha scelto (cursorActs)
+    if (hadSel && selCount(nullptr) == 0 && cursorActs()) selOnly(A.sel);
 
     // Prima la rinomina già aperta, poi quella della nuova cartella: beginRename imposta già la voce
     // giusta nella lista nuova, e questo controllo la rimetterebbe su un nome della lista vecchia
@@ -1308,7 +1330,7 @@ static void goForward() {
 }
 
 static void openSelected() {
-    if (!A.cur || A.sel < 0 || A.sel >= (int)A.view.size()) return;
+    if (!A.cur || !cursorActs()) return;
     A.cursorMoved = true; // chi apre una voce ci stava sopra, anche se ce l'ha portato il filtro: Indietro la ritrova
     const Entry& e = A.cur->e[A.view[A.sel]];
     std::wstring full = joinPath(A.cur->path, A.cur->name(e));

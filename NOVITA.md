@@ -26,7 +26,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ### Ottimizzazioni
 
-- **Ordine per Destinazione, cursore:** la voce su cui stavi (anche con F2, Ctrl+Spazio o Menu) resta in vista; se non l'avevi toccato, è selezionata la prima visibile.
+- **Ordine per Destinazione, cursore:** la voce su cui stavi (anche con F2, Ctrl+Spazio o Menu) resta in vista; se non l'avevi toccato, è selezionata la prima visibile; senza selezione, Canc, Ctrl+C e Invio non colpiscono una voce che non vedi.
 - **Colonne in poco spazio:** quella con un filtro si nasconde per ultima; nel menu, quelle senza spazio dicono «non ci sta».
 
 ### Correzioni

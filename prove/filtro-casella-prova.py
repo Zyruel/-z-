@@ -299,12 +299,13 @@ FINTI = (
 )
 
 
-def compila_finti():
+def compila_finti(altri=()):
+    """altri: cambi in più, come quelli di FINTI, di chi li chiede (destinazione-vaia-prova.py)."""
     shutil.rmtree(FINTI_DIR, ignore_errors=True)
     for d in ("app", "core"):
         shutil.copytree(os.path.join(QUI, "..", d), os.path.join(FINTI_DIR, d))
     shutil.copy(os.path.join(QUI, "..", "build.bat"), FINTI_DIR)
-    for nome, vecchio, nuovo in FINTI:
+    for nome, vecchio, nuovo in FINTI + tuple(altri):
         f = os.path.join(FINTI_DIR, nome)
         t = open(f, encoding="utf-8", newline="").read()
         crlf = "\r\n" in t

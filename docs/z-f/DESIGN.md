@@ -438,10 +438,16 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       mosso in quella cartella (tastiera, mouse, rettangolo, trascinamento): quello mai mosso è nato
       sulla prima voce e non porta la lista via dalla cima. Nel confronto lo scorrimento non si
       muove; durante una rinomina la riga del nome resta in vista comunque;
-    - il cursore mai mosso, se la sua voce è la sola selezionata, con le destinazioni arrivate passa
-      con la selezione alla prima voce in vista (la prima che si vede per intero), anche nel
-      confronto e a lista scorsa: Canc e Ctrl+C agiscono solo su ciò che si vede. Resta mai mosso.
-      Con più voci selezionate la selezione non si tocca;
+    - il cursore mai mosso, con al più una voce selezionata (sua o di un'altra riga, dopo F6 nel
+      confronto), con le destinazioni arrivate passa alla prima voce in vista (la prima che si
+      vede per intero; se nessuna, quella che spunta), con la selezione se c'era, anche nel confronto
+      e a lista scorsa. Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza nessuna
+      voce in vista (righe vuote, intestazioni di gruppi chiusi) niente resta selezionato. Resta mai
+      mosso. Con più voci selezionate la selezione non si tocca;
+    - finché il cursore è mai mosso e la sua voce non si vede né è selezionata, quella voce non vale
+      da sola: Canc, Ctrl+C e Invio non agiscono su di lei, e allo stesso modo Ctrl+X, Maiusc+Canc e
+      le altre azioni senza selezione; Esc non la seleziona e Ctrl+Spazio la porta in vista prima di
+      selezionarla (per queste altre azioni, Esc e Ctrl+Spazio: *Proposta*);
     - conta come mosso anche il cursore messo su una voce precisa (tornando indietro,
       `/select`, «Apri percorso file»), su una voce aperta, e quello su cui si preme Ctrl+Spazio,
       il tasto Menu (o Maiusc+F10) o F2, anche se poi Esc: con quei tre gesti si è agito sulla voce.
