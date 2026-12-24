@@ -1,8 +1,8 @@
 # [z]f — la casella del campo del filtro (DESIGN comune §7, "campo del filtro"; prompt 177), a soli messaggi:
 # niente mouse né tastiera veri, niente appunti veri (Ctrl+C, X e V no, salvo --finti, sotto). La finestra
-# z-f-dev parte ridotta, va sotto tutte le altre senza attivarsi e si chiude per PID. Ogni caso confronta i
-# pixel del campo con quelli dello stesso testo scritto dalla lista (o della lista, per la selezione), quindi
-# non ha immagini salvate.
+# z-f-dev parte ridotta, va sotto tutte le altre senza attivarsi, disabilitata (non prende la tastiera di chi
+# usa il PC), e si chiude per PID. Ogni caso confronta i pixel del campo con quelli dello stesso testo scritto
+# dalla lista (o della lista, per la selezione), quindi non ha immagini salvate.
 # I tasti con Ctrl, Maiusc o Alt: lo stato della tastiera del solo thread della finestra di prova
 # (AttachThreadInput + SetKeyboardState), non quello della tastiera vera.
 #
@@ -16,6 +16,9 @@
 # Un blocco è un pezzo che riparte da vuota(), con uno o più casi che si passano lo stato. Una foto, in un
 # caso, si prende in due modi: vedi() per ciò che deve cambiare e per i testi di riferimento (appena due di
 # fila sono uguali), resta() per ciò che non deve cambiare e per ogni «prima» di un confronto (l'attesa intera).
+# Tra un messaggio in coda e il seguente non si aspetta: arrivano in ordine. Si aspetta (aspetta_letti) prima di
+# una foto di vedi() e prima di premere i modificatori, perché lì i messaggi devono essere già stati letti; e
+# anche prima di un clic il cui bersaglio è cambiato coi messaggi di prima (l'app disegna solo a coda vuota).
 # Con --finti compila (MSVC) una copia temporanea di app\ e core\ con gli appunti finti e aggiunge i casi
 # di Ctrl+V e Ctrl+X che arrivano a menu aperto. Gli appunti veri non si leggono né si scrivono: il testo da
 # incollare è "cab" e arriva tardi, il taglio non riesce; nella copia non si apre nessun file e "Sposta nel
@@ -48,6 +51,8 @@ CAMPO_PV = (1088, 866, 1204, 892) # quello dell'anteprima di una cartella
 LISTA = (256, 98, 1080, 860)      # le righe della lista
 Y_CAMPO = 879
 VUOTO = (700, 879)                # barra di stato tra filtro e contatori: niente da cliccare, la casella perde la tastiera
+LETTI = 0.15                      # quanto si dà alla finestra, dall'ultimo messaggio in coda, per averlo letto
+LETTI_PRIMA_DI_MANDARE = 0.3      # di più prima di un messaggio mandato: se non li ha letti, l'ordine cambia
 FINTI_DIR = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "finti")  # la copia di --finti
 IMPOSTAZIONI = """dimensione=13
 carattere=Segoe UI
@@ -72,6 +77,7 @@ aggiornamenti=0
 class Finestra:
     p = h = None
     ultimo_clic = 0.0  # quando è partito l'ultimo tasto del mouse premuto (time.monotonic)
+    ultimo_post = 0.0  # e l'ultimo messaggio in coda, di qualsiasi tipo
 
     def apri(self, exe, cartella):
         si = subprocess.STARTUPINFO()
@@ -91,6 +97,9 @@ class Finestra:
         time.sleep(0.5)
         U.ShowWindow(self.h, 4)  # SW_SHOWNOACTIVATE
         U.SetWindowPos(self.h, W.HWND(1), 60, 60, MISURA[0], MISURA[1], 0x0010)  # HWND_BOTTOM, SWP_NOACTIVATE
+        # disabilitata: i messaggi le arrivano lo stesso, ma l'app a ogni clic chiama SetFocus, e la finestra
+        # andava in primo piano; ciò che si scrive al PC finiva lì, e perso il fuoco il cursore del filtro spariva
+        U.EnableWindow(self.h, False)
         time.sleep(1.5)
         r = W.RECT()
         U.GetClientRect(self.h, ctypes.byref(r))
@@ -110,14 +119,20 @@ class Finestra:
 
     def post(self, m, wp, lpar):
         U.PostMessageW(self.h, m, wp, lpar)
+        self.ultimo_post = time.monotonic()
         if m in PREMUTI:
-            self.ultimo_clic = time.monotonic()
+            self.ultimo_clic = self.ultimo_post
+
+    def aspetta_letti(self, quanto=LETTI):
+        """Aspetta che la finestra abbia letto i messaggi in coda: `quanto` dall'ultimo messo in coda. Un messaggio
+        mandato li scavalca (un SendMessage di WM_NULL non dice che sono stati letti), e due foto di una finestra
+        che non li ha ancora letti sono uguali."""
+        time.sleep(max(0, self.ultimo_post + quanto - time.monotonic()))
 
     def clic(self, x, y, mk=0):
         self.post(0x200, 0, lp(x, y))
         self.post(0x201, 1 | mk, lp(x, y))
         self.post(0x202, 0, lp(x, y))
-        time.sleep(0.15)
 
     def lontano(self):
         """Il clic dopo non è il secondo di un doppio clic: aspetta ciò che manca, dall'ultimo mandato, al tempo
@@ -128,30 +143,29 @@ class Finestra:
         self.clic(x, y)
         self.post(0x203, 1, lp(x, y))
         self.post(0x202, 0, lp(x, y))
-        time.sleep(0.15)
 
     def destro(self, x, y):
         self.post(0x200, 0, lp(x, y))
         self.post(0x204, 2, lp(x, y))
         self.post(0x205, 0, lp(x, y))
-        time.sleep(0.4)
 
     def testo(self, t):
         b = t.encode("utf-16-le")  # un WM_CHAR per unità UTF-16, come Windows per un'emoji
         for i in range(0, len(b), 2):
             self.post(0x102, b[i] | b[i + 1] << 8, 0)
-        time.sleep(0.15)
 
     def tasto(self, vk):
         sc = U.MapVirtualKeyW(vk, 4)
         base = 1 | (sc & 0xFF) << 16 | (1 << 24 if (sc & 0xFF00) in (0xE000, 0xE100) else 0)
         self.post(0x100, vk, base)
         self.post(0x101, vk, base | 0xC0000000)
-        time.sleep(0.15)
 
     @contextlib.contextmanager
     def premuti(self, mods):
-        """Nel blocco lo stato di tastiera del thread della finestra ha premuti questi tasti."""
+        """Nel blocco lo stato di tastiera del thread della finestra ha premuti questi tasti; i messaggi in coda da
+        prima sono già stati letti."""
+        # o si leggerebbero coi modificatori premuti, o quello mandato nel blocco li scavalcherebbe
+        self.aspetta_letti(LETTI_PRIMA_DI_MANDARE)
         tid, me = U.GetWindowThreadProcessId(self.h, None), K.GetCurrentThreadId()
         if not U.AttachThreadInput(me, tid, True):
             sys.exit("AttachThreadInput non riuscita")
@@ -173,16 +187,15 @@ class Finestra:
 
     def con(self, mods, vk):
         """Un tasto con i modificatori: mandato (SendMessage) mentre lo stato di tastiera del thread li ha premuti."""
-        time.sleep(0.3)  # i messaggi in coda prima: quello mandato li scavalcherebbe
         with self.premuti(mods):
             alt = ALT in mods
             U.SendMessageTimeoutW(self.h, 0x104 if alt else 0x100, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
                                   ctypes.byref(ctypes.c_size_t()))
         self.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna
-        time.sleep(0.25)
 
     def vedi(self, zona):
         """I pixel di una zona dell'area interna, per ciò che deve cambiare e per i testi di riferimento."""
+        self.aspetta_letti()
         return ritaglio(F["cattura_ferma"](self.h), zona)
 
     def resta(self, zona):
@@ -234,8 +247,11 @@ FINTI = (
     ("core/text.cpp", "c->text = clipGetText(nullptr);", 'Sleep(2500); c->text = L"cab";'),
     ("core/text.cpp", "static void clipSetRun(std::unique_ptr<ClipSet> c) {\n    double t0 = nowMs();\n",
      'static void fintiScrivi(const wchar_t* che, const std::wstring& t) {\n'
-     '    wchar_t p[MAX_PATH]; FILE* f = nullptr;\n'
-     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_LOG", p, MAX_PATH) || _wfopen_s(&f, p, L"a, ccs=UTF-8") || !f) return;\n'
+     '    wchar_t p[MAX_PATH];\n'
+     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_LOG", p, MAX_PATH)) return;\n'
+     # condiviso (0x40, _SH_DENYNO): le prove lo rileggono di continuo, e un lettore aperto farebbe perdere la riga
+     '    FILE* f = _wfsopen(p, L"a, ccs=UTF-8", 0x40);\n'
+     '    if (!f) return;\n'
      '    fwprintf(f, L"%s %s\\n", che, t.c_str()); fclose(f);\n'
      '}\n'
      'static void clipSetRun(std::unique_ptr<ClipSet> c) {\n'
@@ -259,8 +275,8 @@ FINTI = (
      "(Sleep(4000), 0u)"),
     # menu-lista-prova.py: il momento in cui il menu si chiude da sé
     ("app/z-f/menu.cpp", "static void menuAimClose() {\n", 'static void menuAimClose() {\n    fintiScrivi(L"menu", L"chiuso");\n'),
-    # La finestra di prova prende il fuoco dopo il primo frame: quando lo perde (chi usa il PC) il menu si
-    # chiuderebbe in mezzo a un caso, che qui non prova il fuoco
+    # La finestra del confronto (menu-lista-prova.py) non è disabilitata e può prendere il fuoco: quando lo perde
+    # (chi usa il PC) il menu si chiuderebbe in mezzo a un caso, che qui non prova il fuoco
     ("app/z-f/input.cpp", "    case WM_KILLFOCUS:\n        tipHide();\n        menuClose();\n",
      "    case WM_KILLFOCUS:\n        tipHide();\n"),
     ("app/z-f/fileops.cpp", "static void fsRun(std::unique_ptr<FsJob> own) {\n    FsJob* j = own.get();\n",
@@ -532,14 +548,14 @@ def main():
     def trascinamento():
         vuota(); w.testo("abc"); w.lontano()
         w.post(0x201, 1, lp(289, Y_CAMPO)); w.post(0x200, 1, lp(520, Y_CAMPO - 200)); w.post(0x202, 0, lp(520, Y_CAMPO - 200))
-        time.sleep(0.2); w.testo("q"); fuori()
+        w.testo("q"); fuori()
         ok("trascinamento anche fuori dal campo: seleziona (q)", w.vedi(CAMPO) == rif["q"])
 
     @blocco
     def esc_nel_trascinamento():
         vuota(); w.testo("ab"); w.lontano()
         w.post(0x201, 1, lp(289, Y_CAMPO)); w.post(0x200, 1, lp(520, Y_CAMPO)); w.tasto(ESC); w.post(0x202, 0, lp(520, Y_CAMPO))
-        time.sleep(0.2); fuori()
+        fuori()
         ok("Esc durante il trascinamento: finisce il gesto, il filtro resta", w.resta(CAMPO) == rif["ab"])
 
     @blocco
@@ -562,7 +578,7 @@ def main():
     # il destro fuori da un menu aperto ne apre un altro: è un clic altrove
     @blocco
     def destro_col_menu():
-        vuota(); w.testo("ab"); campo(); w.tasto(HOME); w.tasto(APPS); time.sleep(0.6)
+        vuota(); w.testo("ab"); campo(); w.tasto(HOME); w.tasto(APPS)
         w.lontano(); w.destro(700, 600); w.tasto(ESC); w.testo("c")
         ok("menu aperto, destro altrove: poi c va in fondo (abc)", w.vedi(CAMPO) == rif["abc"])
 
@@ -623,6 +639,8 @@ def main():
         w.tasto(ESC)
         c = [x for x in range(len(a)) if a[x] != b[x]]
         if not c or c[-1] - c[0] > 3:
+            if foto:  # il lancio si ferma qui, senza un caso fallito da fotografare
+                w.foto(os.path.join(QUI, "..", "build", "casella-cursore.png"))
             raise SystemExit("il cursore del campo non si trova: colonne %r" % c)
         return c
 

@@ -126,7 +126,7 @@ def main():
         for n in os.listdir(os.path.join(RADICE, "zzlk")):
             os.utime(os.path.join(RADICE, "zzlk", n))
         entra("zzlk")
-        time.sleep(0.1)
+        time.sleep(0.25)  # la cartella letta, o Fine muove il cursore nella lista di prima
         w.tasto(END)  # "normale.txt", senza destinazione: in fondo prima e dopo
         rotella(40)   # in cima, lontano dal cursore
         time.sleep(LINK * LENTO / 1000 + 2.0)

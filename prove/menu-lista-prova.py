@@ -80,7 +80,7 @@ def main():
             """Cambia i file e torna appena il menu si chiude da sé (riga «menu chiuso» della copia finta): un tasto
             mandato subito dopo arriva nell'attimo in cui Invio e Canc non fanno niente."""
             f()
-            for _ in range(300):
+            for _ in range(500):  # anche una cartella che arriva dopo 2,5 s (ZF_LETTURA_LENTA), con margine
                 if "menu chiuso" in tutte():
                     return True
                 time.sleep(0.01)
@@ -153,6 +153,7 @@ def main():
         ripristina(); vuota(); w.tasto(END); w.tasto(F2); time.sleep(0.3); w.testo("zy"); w.tasto(ENTER); time.sleep(1.8)
         ok("finti: la prima rinomina è fatta", os.path.exists(p("zy.txt")))
         w.tasto(F2); time.sleep(0.3); w.testo("lento"); w.tasto(ENTER); w.testo("file"); w.destro(400, 700)
+        w.aspetta_letti()  # il menu dev'essere già aperto, o la guardia è vera comunque
         aperto_prima = not os.path.exists(p("lento.txt"))
         time.sleep(4.0)
         ok("menu dello sfondo, un'operazione finisce (Annulla cambia): si chiude",

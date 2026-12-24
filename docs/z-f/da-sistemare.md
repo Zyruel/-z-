@@ -22,14 +22,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z]f: la prova della casella del filtro dura ancora più di un minuto** (prompt 183; deciso da Zyruel il
-  24/12/2026: meno pause nella prova; motivo: si accorcia senza toccare il motore). Da 183 s a 107 s (5 lanci di
-  fila, 37 casi), quasi solo attese fisse: 29 s dopo i tasti, 14 s dopo i clic, 12 s intorno ai tasti con i
-  modificatori, 10 s dopo il testo, 10 s nelle foto con l'attesa intera. Da fare, solo in
-  `prove/filtro-casella-prova.py`: niente pausa tra un messaggio in coda e il seguente (arrivano comunque in ordine) e
-  attesa solo prima di una foto o di un tasto con i modificatori. Prima si misura quali casi contano su quelle pause;
-  alla fine 5 lanci di fila senza un caso fallito, come nel 183.
-
 - [ ] **[z]f: ordine per Destinazione, il cursore mai mosso porta la lista lontano dalla cima** (prompt 186; deciso da
   Zyruel il 24/12/2026: la lista segue il cursore solo dopo che lo si è mosso in quella cartella; motivo: la regola
   serve a non perdere una voce su cui si stava, e lì non si stava su nessuna; precisa la scelta del 23/12). Dal codice
@@ -44,6 +36,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   mostra il cursore (`appKeysElsewhere` risponde sì per qualsiasi rinomina), e la casella del nome ha ancora il suo.
   Da fare: il cursore si vede nel filtro e si toglie dalla casella del nome finché i tasti sono altrove; la frase di
   DESIGN comune §7 («durante una rinomina», su `dev-core`) si precisa con la correzione.
+
+- [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
+  usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`: dal codice, lì il filtro era
+  rimasto vuoto, cioè la "o" mandata non è arrivata (non provato). Non si è ripetuta nei 12 lanci interi dopo, a PC fermo.
+  Da fare: se ricapita, guardare `build\casella-cursore.png` (`--foto`) e capire perché i caratteri si perdono.
+
+- [ ] **[z]f: le altre prove a messaggi prendono la tastiera di chi usa il PC** (prompt 190). L'app chiama `SetFocus`
+  a ogni clic: una finestra di prova può andare in primo piano, ricevere ciò che si scrive e perdere il cursore del
+  filtro a metà di un caso. `filtro-casella-prova.py` ora la disabilita (`EnableWindow`), e con lei le prove che
+  usano la sua `Finestra`; restano la finestra del confronto di `menu-lista-prova.py` e le prove su
+  `finestra-prova.py`, `finestre-prova.py` (non provate). Da fare: disabilitare anche quelle che non ne hanno bisogno.
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la
