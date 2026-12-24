@@ -665,7 +665,7 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       resta, `GAP_S` dopo il cursore, senza i puntini; un campo che non si disegna la perde;
     - **quando ciò che si scrive non va nel campo, il suo cursore non si disegna**, né nella casella
       né quello dopo il testo scritto dalla lista: con un menu o un menu a comparsa aperto, con un
-      pannello (le opzioni, «Vai a»), durante una rinomina, se i tasti sono suoi, nel campo dell'altro
+      pannello (le opzioni, «Vai a»), durante una rinomina (se i tasti sono suoi), nel campo dell'altro
       riquadro o dell'altra lista, e con la finestra senza tastiera (un'altra applicazione davanti).
       Un solo cursore dice dove finisce quello che scrivi. Se ne va solo il cursore: per questa regola
       il campo non perde la tastiera, e il cursore torna quando tornano i tasti;

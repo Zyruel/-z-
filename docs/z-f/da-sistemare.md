@@ -14,6 +14,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **Con un'altra applicazione davanti le altre caselle tengono il cursore** (revisione del 189; `core/draw.cpp`,
+  `drawField`; in [z]f `render.cpp`, `options.cpp`, `goto.cpp`). Il 189 toglie solo quello del campo del filtro. In
+  [z]f F2 e poi Alt+Tab: la rinomina resta aperta e il suo cursore si vede, mentre ciò che si scrive va altrove; per
+  la ricerca delle opzioni e «Vai a» lo stesso, dal codice (non provato). Da scegliere: sparisce in ogni casella
+  (`drawField` guarda `UI.keysAway`, e DESIGN comune §7 lo dice per le caselle) o solo nel filtro, com'è adesso.
+
 ## Da correggere
 
 Dalla catena 171-176:

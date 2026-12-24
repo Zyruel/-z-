@@ -55,7 +55,7 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 
 Provato con i messaggi di fuoco alla finestra (`motore-minimo.exe --prova-filtro`).
 
-- (Zyruel) In `build\motore-minimo.exe`, con un filtro scritto (cursore nella casella, poi solo nella lista): con Alt+Tab, con un clic su un'altra applicazione e riducendo a icona il cursore sparisce; tornando ricompare, anche dalla barra delle applicazioni.
+- (Zyruel) In `build\motore-minimo.exe`, con un filtro scritto (cursore nella casella, poi solo nella lista): con Alt+Tab e con un clic su un'altra applicazione il cursore sparisce, tornando ricompare; ridotta a icona e ripresa dalla barra delle applicazioni, il cursore c'è.
 
 ## Un percorso di rete non fa aspettare la finestra (prompt 154, z-f-dev, dicembre 2026)
 

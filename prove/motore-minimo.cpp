@@ -2333,7 +2333,7 @@ static void filterDrawProbe() {
     // I quad di un disegno: con il menu aperto, con i tasti altrove o con la finestra senza tastiera, in meno
     // solo il cursore (la casella, o la linea dopo il testo). «Senza filtro tutto uguale» e «per un altro campo»
     // sono guardie: passano anche senza la regola, e falliscono se toglie più del cursore o lo toglie al campo
-    // sbagliato
+    // sbagliato. Guardia anche «tornata la tastiera, il cursore torna»: fallisce se WM_SETFOCUS non lo ridà
     auto quads = [&](bool focus, const std::wstring& text, bool menu, int away = 0) {
         st.filter = text;
         bool was = UI.menu.open;
