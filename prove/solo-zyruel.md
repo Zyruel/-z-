@@ -51,6 +51,12 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 - [ ] (Zyruel) [da «Il motore: l'avviso a comparsa (prompt 126)»] A 175% in `build\motore-minimo.exe` (Ctrl+N): la distanza dall'angolo, l'altezza delle righe e la larghezza dell'avviso. (Claude, 21/12: l'avviso a comparsa di z-f-dev, lo stesso codice, a 100%, `--scala=1.75` e `--scala=2`, foto circa 30 ms dopo la richiesta: carattere nitido, fondo scuro con angoli arrotondati, testo rosso d'errore con lo stesso margine ai due lati; 420 × 35, 735 × 62 e 840 × 72 px, in proporzione. Il messaggio «Il confronto si chiude…» però è troncato a «spo…»: voce di `da-sistemare.md`. La distanza dall'angolo dello schermo non è misurata: la foto è della sola finestra.)
 - [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra. (Claude, 21/12, `z-f-dev.exe --menu=900,300 --scala=1.75` e `--scala=2` su un monitor a 100%, [z]f spento: si apre nel punto indicato, testo e icone di cartelle e `.txt` nitidi, a 200% sale per non uscire dallo schermo; i preferiti `.exe` e `.lnk` del `preferiti.txt` di z-f-dev puntano a file che non ci sono più e non hanno icona. Il giudizio e Windows a 175% vero restano a Zyruel.) (Claude, 21/12, seconda passata con foto del menu a `--scala=1.75` (265 × 986 px) e `--scala=2` (300 × 1136): 16 voci di preferiti più «Nuova finestra», «Opzioni…» e «Chiudi» con i due filetti, righe regolari, testo e icone nitidi, nessun taglio; icone assenti solo per i preferiti che non esistono. L'icona nell'area di notifica non si è potuta fotografare: la cattura della barra delle applicazioni è venuta bianca, e l'icona del tray non segue `--scala`.)
 
+## Il motore: il cursore del filtro con un'altra applicazione davanti (prompt 189, motore-minimo, dicembre 2026)
+
+Provato con i messaggi di fuoco alla finestra (`motore-minimo.exe --prova-filtro`).
+
+- (Zyruel) In `build\motore-minimo.exe`, con un filtro scritto (cursore nella casella, poi solo nella lista): con Alt+Tab, con un clic su un'altra applicazione e riducendo a icona il cursore sparisce; tornando ricompare, anche dalla barra delle applicazioni.
+
 ## Un percorso di rete non fa aspettare la finestra (prompt 154, z-f-dev, dicembre 2026)
 
 Provato il 19/12 da Claude con `prove\rete-avvio.py` (`cartella file select nonesiste muta risponde file-rete`)

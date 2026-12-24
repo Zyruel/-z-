@@ -24,6 +24,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 - **Nel campo del filtro strettissimo la × non c'è** e resta spazio per il testo scritto; Esc toglie il filtro.
 - **Con un menu aperto il campo del filtro non mostra il cursore:** i tasti vanno al menu.
+- **Con un'altra applicazione davanti il campo del filtro non mostra il cursore:** ricompare quando torni nella finestra.
 
 ## 1.0.0-beta.16 (dicembre 2026)
 

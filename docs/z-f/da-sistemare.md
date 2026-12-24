@@ -16,13 +16,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **Motore: con un'altra applicazione davanti il cursore del filtro resta** (prompt 185; deciso da Zyruel il
-  24/12/2026: sparisce; motivo: un solo cursore dice dove finisce quello che scrivi, come nelle caselle di Windows).
-  Dal codice, non provato: `core/table-rows.cpp`, `tableFilterBarDraw`. Filtro scritto in [z]f, poi si passa a
-  un'altra app: il cursore del campo si vede ancora, ma ciò che si scrive va altrove. Da fare nel solo motore, senza
-  le app: con la finestra senza tastiera il cursore non si disegna, e torna quando torna; la regola va in DESIGN
-  comune §7.
-
 Dalla catena 171-176:
 
 - [ ] **[z]f e [z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-f/input.cpp`,
