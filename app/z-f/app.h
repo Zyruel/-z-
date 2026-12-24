@@ -907,7 +907,7 @@ static bool listsBusy();                             // preview.cpp: la lista o 
 static void previewKeysToggle();                     // preview.cpp: Tab
 static void previewKeysFor(bool preview);            // preview.cpp: la tastiera all'anteprima (true) o alla lista
 static void filterBlur();                             // preview.cpp: la casella del filtro perde la tastiera (cambio di scheda o di riquadro)
-static void filterFocusKeep();                        // preview.cpp: …se i tasti sono passati all'altra lista o a una rinomina
+static void filterFocusKeep();                        // preview.cpp: …se i tasti sono passati altrove o a una rinomina sua
 static bool pvViewAt(int x, int y);                  // preview.cpp: il controllo della vista nella banda dell'anteprima
 static int pvNodeHit(int x, int y);                  // preview.cpp: il nodo del JSON o dell'XML sotto il punto (quadratino o "… N voci"), -1 nessuno
 static const void* previewNodeOwner();               // preview.cpp: di chi sono gli indici dei nodi (il contenuto mostrato)

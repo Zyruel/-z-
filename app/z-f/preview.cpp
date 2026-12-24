@@ -3062,14 +3062,14 @@ static void filterBlur() {
     tableFilterBlur(A);
     tableFilterBlur(PV.pane);
 }
-// La casella è della lista che ha i tasti: passati all'altra o al testo dell'anteprima, o con una rinomina
-// (anche dell'altra lista: un nome non valido lascia aperta la sua casella), la perde. Prima di tasti,
-// caratteri e appunti e a ogni frame, così non resta un secondo cursore. Fuori da un PaneScope
+// La casella è della lista che ha i tasti: passati all'altra o al testo dell'anteprima, o con la rinomina di
+// quella lista, la perde; la rinomina dell'altra, rimasta aperta, non la tocca. Prima di tasti, caratteri e
+// appunti e a ogni frame, così non resta un secondo cursore. Fuori da un PaneScope
 static void filterFocusKeep() {
     if (g_inPane) return;
-    const bool pv = previewHasKeys(), ren = A.renaming || PV.pane.renaming;
-    if (ren || pv || previewTextHasKeys() || !A.cur) tableFilterBlur(A); // senza una lista, niente da filtrare
-    if (ren || !pv) tableFilterBlur(PV.pane);
+    const bool pv = previewHasKeys();
+    if (A.renaming || pv || previewTextHasKeys() || !A.cur) tableFilterBlur(A); // senza una lista, niente da filtrare
+    if (PV.pane.renaming || !pv) tableFilterBlur(PV.pane);
 }
 
 // Copia (Ctrl+C e il menu del testo): la parte selezionata, com'è nel file (del Markdown letto il testo
@@ -3095,10 +3095,12 @@ static void previewTextAll() {
 }
 
 // Tasti con la tastiera nel testo dell'anteprima: Ctrl+C copia la selezione, Ctrl+A prende tutto,
-// Esc toglie la selezione e poi ridà la tastiera alla lista. Gli altri tasti restano della lista
+// Esc toglie la selezione e poi ridà la tastiera alla lista. Gli altri tasti restano della lista. Con una
+// rinomina aperta Ctrl+A ed Esc sono della casella del nome (DESIGN §8): solo Ctrl+C resta del testo
 static bool previewTextKey(WPARAM vk, bool ctrl, bool shift, bool alt) {
     if (!previewTextHasKeys() || alt || shift) return false;
     if (ctrl && vk == 'C') { previewTextCopy(); return true; }
+    if (A.renaming) return false; // col testo la lista dell'anteprima non c'è (pvPaneClear): l'unica rinomina è la principale
     if (ctrl && vk == 'A') { previewTextAll(); return true; }
     if (!ctrl && vk == VK_ESCAPE) {
         pvSelDragStop();

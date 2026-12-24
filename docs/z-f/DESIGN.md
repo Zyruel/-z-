@@ -1256,9 +1256,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     quando la cartella dell'anteprima è letta in parte; in una cartella vuota niente suggerimento;
     - un clic sul campo ne fa la casella (comune: `docs/core/DESIGN.md` §7, "campo come casella"),
       della lista o dell'anteprima, e la tastiera va con lei. La perde anche quando i tasti passano
-      all'altra lista o al testo dell'anteprima, con una rinomina e cambiando scheda o riquadro;
-      cambiando cartella resta, col filtro vuoto. Il primo clic in un riquadro non attivo lo attiva
-      soltanto;
+      all'altra lista o al testo dell'anteprima, con la rinomina della stessa lista (quella rimasta
+      aperta nell'altra non la tocca) e cambiando scheda o riquadro; cambiando cartella resta, col
+      filtro vuoto. Il primo clic in un riquadro non attivo lo attiva soltanto;
     - il cursore del campo si disegna solo dove va ciò che si scrive (comune: `docs/core/DESIGN.md`
       §7, "La tabella"): non con le opzioni, «Vai a», una rinomina (se i tasti sono suoi), il menu
       del launcher, il menu completo o quello di sistema di Windows, né nel campo dell'altra lista o
@@ -1266,6 +1266,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       segue la stessa regola:** con la rinomina rimasta aperta (nome non valido) il suo cursore non
       si disegna finché ciò che si scrive va altrove (un menu, un pannello, l'altra lista o l'altro
       riquadro);
+    - un clic nella casella del nome le ridà i tasti, come quello sul campo del filtro;
     - dalla casella Ctrl+Shift+V non incolla file; dove il campo finisce sotto la fascia di un
       bordo, vince il bordo;
     - con un menu di [z]f aperto un testo incollato che arriva in ritardo, nella casella o nella lista,
@@ -1608,7 +1609,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   restano della lista (le frecce cambiano voce). Un clic nella lista ridà la tastiera alla lista
   e Ctrl+C copia di nuovo i file.
 - **Durante una rinomina la tastiera resta alla casella:** il tasto destro, che lì non apre menu,
-  non la passa al testo o all'anteprima; Invio, Esc e Ctrl+A restano della rinomina. Il clic
+  non la passa al testo o all'anteprima; Invio, Esc e Ctrl+A restano della rinomina, anche dopo un
+  clic nel testo dell'anteprima (lì Ctrl+C copia ancora il testo selezionato). Il clic
   altrove la conferma. Rimasta aperta con un nome non valido, ferma i comandi della finestra (Tab,
   F6, Ctrl+T, Ctrl+W, le frecce con Alt) anche con i tasti nell'anteprima: il nome non si perde per
   un tasto.

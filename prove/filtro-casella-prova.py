@@ -55,6 +55,8 @@ CAMPO_PV = (1088, 866, 1204, 892) # quello dell'anteprima di una cartella
 NOME = (288, 103, 386, 119)       # dentro la casella del nome sulla prima riga della lista (anche col riquadro diviso)
 NOME_PV = (1119, 103, 1165, 119)  # e su quella dell'anteprima
 LISTA = (256, 98, 1080, 860)      # le righe della lista
+TESTO = (1090, 104, 1300, 140)    # la prima riga del testo nell'anteprima (zz.txt)
+PAROLA = (1110, 115)              # un punto sulla sua prima parola, «alfa»
 Y_CAMPO = 879
 VUOTO = (700, 879)                # barra di stato tra filtro e contatori: niente da cliccare, la casella perde la tastiera
 LETTI = 0.15                      # quanto si dà alla finestra, dall'ultimo messaggio in coda, per averlo letto
@@ -227,6 +229,8 @@ def cartelle():
     os.makedirs(os.path.join(radice, "sotto"))
     for n in ("ab.txt", "abc.txt", "ab cd.txt", "cab.txt", "cxab.txt", "xab.txt", "yx.txt", "zz.txt"):
         open(os.path.join(radice, n), "w").close()
+    with open(os.path.join(radice, "zz.txt"), "w") as t:  # con del testo: l'anteprima lo mostra
+        t.write("alfa beta gamma\n")
     for i in range(1, 13):
         open(os.path.join(radice, "file-%02d.txt" % i), "w").close()
     for n in ("uno.txt", "due.txt", "yx.txt", "abx.txt"):
@@ -731,11 +735,12 @@ def main():
     # o nella casella del nome, mai in tutti e due
     @blocco
     def cursore_rinomina_rimasta():
-        anteprima(); pv_yx = dalla_pv(w, "yx"); w.tasto(APPS); pv_senza = w.vedi(CAMPO_PV); w.tasto(ESC)
+        anteprima(); dalla_pv(w, "yx"); w.lontano(); w.clic(1145, Y_CAMPO); pv_box = w.vedi(CAMPO_PV); w.tasto(ESC)
+        anteprima(); dalla_pv(w, "yx"); w.tasto(APPS); pv_senza = w.vedi(CAMPO_PV); w.tasto(ESC)
         anteprima(); rinomina_rimasta(); con, senza = casella_nome()
         w.lontano(); w.clic(1145, Y_CAMPO); w.testo("yx")
         ok("rinomina rimasta aperta, si scrive nel filtro dell'anteprima: il cursore è nel filtro",
-           disegnato(pv_yx) and w.vedi(CAMPO_PV) == pv_yx)
+           disegnato(pv_box) and pv_box != pv_senza and w.vedi(CAMPO_PV) == pv_box)
         ok("...e la casella del nome non ce l'ha", w.resta(NOME) == senza)
         fuori()
         ok("i tasti tornati alla lista: il cursore torna nella casella del nome", w.vedi(NOME) == con)
@@ -770,7 +775,83 @@ def main():
         ok("menu di [z]f: la casella del nome non ha il cursore", w.vedi(NOME) == senza)
         w.tasto(ESC)
         ok("menu di [z]f chiuso: il cursore torna nella casella del nome", w.vedi(NOME) == con)
+        w.post(0x8, 0, 0); time.sleep(0.3)  # WM_KILLFOCUS: un'altra applicazione davanti
+        ok("con un'altra applicazione davanti la casella del nome non ha il cursore", w.vedi(NOME) == senza)
+        w.post(0x7, 0, 0)  # WM_SETFOCUS
+        ok("tornando nella finestra il cursore torna nella casella del nome", w.vedi(NOME) == con)
         w.tasto(ESC)
+
+    # con la rinomina rimasta aperta il clic nella casella del nome ridà i tasti alla sua lista (prompt 195)
+    @blocco
+    def clic_nella_casella_del_nome():
+        anteprima(); rinomina_rimasta(); con, senza = casella_nome()
+        w.lontano(); w.clic(1145, Y_CAMPO); w.testo("yx"); w.aspetta_letti()
+        w.lontano(); w.clic(370, 111)  # nella casella, dopo il testo: il cursore va in fondo, com'era
+        ok("clic nella casella del nome dopo il filtro dell'anteprima: il cursore torna lì", w.vedi(NOME) == con)
+        pv = w.resta(CAMPO_PV); w.testo("z")
+        ok("...e ciò che si scrive va nel nome, non nel filtro dell'anteprima",
+           w.vedi(NOME) != con and w.resta(CAMPO_PV) == pv)
+        w.tasto(ESC)
+
+    @blocco
+    def clic_nella_casella_del_nome_anteprima():
+        anteprima(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta(); con, senza = casella_nome(NOME_PV)
+        campo(); w.testo("o"); w.aspetta_letti()  # "o" lascia "sotto": l'anteprima resta
+        w.lontano(); w.clic(1160, 111); w.tasto(HOME); w.tasto(RIGHT)  # il cursore dopo "<", com'era
+        ok("con le liste scambiate: il clic nella casella del nome nell'anteprima le ridà i tasti", w.vedi(NOME_PV) == con)
+        lista = w.resta(CAMPO); w.testo("z")
+        ok("...e ciò che si scrive va nel nome, non nel filtro della lista",
+           w.vedi(NOME_PV) != con and w.resta(CAMPO) == lista)
+        w.tasto(ESC)
+
+    # durante una rinomina niente menu, nemmeno dal tasto Menu nell'altra lista
+    @blocco
+    def tasto_menu_con_rinomina():
+        anteprima(); rinomina_rimasta()
+        w.lontano(); w.clic(1145, Y_CAMPO); box = w.vedi(CAMPO_PV); lista = w.resta(LISTA)
+        w.tasto(APPS)  # un menu aperto toglierebbe il cursore dal campo, o coprirebbe la lista
+        ok("rinomina aperta nella lista, tasto Menu nell'anteprima: nessun menu",
+           w.resta(CAMPO_PV) == box and w.resta(LISTA) == lista)
+        w.tasto(ESC); fuori(); w.tasto(ESC)
+
+    # Ctrl+A ed Esc restano della rinomina anche dopo un clic nel testo dell'anteprima (DESIGN §8, prompt 195)
+    @blocco
+    def ctrl_a_nel_testo_con_rinomina():
+        vuota(); w.testo("zz"); time.sleep(1.0)  # resta zz.txt, e l'anteprima ne mostra il testo
+        w.tasto(F2); w.con([CTRL], ord("A")); w.testo("<"); w.tasto(ENTER); time.sleep(0.5)
+        solo = w.resta(NOME); w.tasto(ESC)  # la casella col solo "<"
+        rinomina_rimasta()  # "<.txt"
+        w.lontano(); w.clic(*PAROLA); t0 = w.resta(TESTO)
+        w.con([CTRL], ord("A")); w.testo("<")
+        ok("clic nel testo dell'anteprima, Ctrl+A è della casella del nome", w.vedi(NOME) == solo)
+        ok("...e il testo dell'anteprima non si seleziona", disegnato(t0) and w.resta(TESTO) == t0)
+        w.tasto(ESC)
+
+    @blocco
+    def esc_nel_testo_con_rinomina():
+        vuota(); w.testo("zz"); time.sleep(1.0); rinomina_rimasta()
+        w.lontano(); w.clic(*PAROLA); w.tasto(ESC); w.testo("q")
+        ok("clic nel testo dell'anteprima, Esc annulla la rinomina (q va nel filtro: zzq)", w.vedi(CAMPO) == rif["zzq"])
+
+    if finti:
+        @blocco
+        def copia_nel_testo_con_rinomina():
+            vuota(); w.testo("zz"); time.sleep(1.0); rinomina_rimasta()
+            w.lontano(); w.doppio(*PAROLA); w.aspetta_letti()
+            if os.path.exists(registro):
+                os.remove(registro)
+            w.con([CTRL], ord("C")); time.sleep(1.0)
+            scritto = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
+            ok("finti: con la rinomina aperta Ctrl+C copia la parola scelta nel testo", "testo alfa" in scritto)
+            w.tasto(ESC)
+
+        @blocco
+        def incolla_nel_filtro_con_rinomina():
+            anteprima(); dalla_pv(w, "cab"); w.tasto(APPS); senza = w.vedi(CAMPO_PV); w.tasto(ESC)
+            anteprima(); dalla_pv(w, ""); anteprima(); rinomina_rimasta()
+            w.lontano(); w.clic(1145, Y_CAMPO); w.con([CTRL], ord("V")); time.sleep(3.0); fuori()
+            ok("finti: rinomina aperta nella lista, Ctrl+V incolla nel filtro dell'anteprima", w.vedi(CAMPO_PV) == senza)
+            w.tasto(ESC); anteprima(); dalla_pv(w, ""); w.con([], TAB)  # il filtro dell'anteprima vuoto, per chi viene dopo
 
     if finti:
         @blocco
@@ -885,15 +966,34 @@ def main():
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.con([], TAB); w.con([], TAB); w.testo("q")
         ok("Tab toglie la casella dell'anteprima: q va in fondo", disegnato(r_q) and w.vedi(CAMPO_PV) == r_q)
 
-    # una rinomina rimasta aperta nella lista (nome non valido) toglie la casella anche all'anteprima
+    # una rinomina rimasta aperta (nome non valido) non toglie la casella al filtro dell'altra lista (prompt 195)
     @blocco
     def rinomina_e_anteprima():
-        anteprima(); r_z = dalla_pv(w, "yxz")  # scritto dalla sua lista, col cursore dopo il testo
+        anteprima(); dalla_pv(w, "zyx"); w.tasto(APPS); zyx = w.vedi(CAMPO_PV); w.tasto(ESC)  # senza cursore
         anteprima(); dalla_pv(w, "yx"); w.con([], TAB)
         rinomina_rimasta()
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.testo("z")
-        ok("con una rinomina aperta nella lista l'anteprima non ha la casella (yxz)", disegnato(r_z) and w.vedi(CAMPO_PV) == r_z)
-        fuori(); w.tasto(ESC)  # la tastiera alla lista (Tab qui andrebbe alla casella del nome), e la rinomina si annulla
+        fuori()
+        ok("con una rinomina aperta nella lista il filtro dell'anteprima è una casella (zyx)",
+           disegnato(zyx) and w.vedi(CAMPO_PV) == zyx)
+        w.tasto(ESC)  # la tastiera è tornata alla lista (Tab qui andrebbe alla casella del nome): la rinomina si annulla
+
+    @blocco
+    def rinomina_e_filtro_vuoto():
+        anteprima(); dalla_pv(w, ""); w.lontano(); w.clic(1145, Y_CAMPO); box = w.vedi(CAMPO_PV)
+        fuori(); spento = w.resta(CAMPO_PV)
+        anteprima(); rinomina_rimasta()
+        w.lontano(); w.clic(1145, Y_CAMPO)
+        ok("rinomina aperta, clic sul filtro vuoto dell'altra lista: si vede il cursore",
+           box != spento and w.vedi(CAMPO_PV) == box)
+        fuori(); w.tasto(ESC)
+
+    @blocco
+    def rinomina_anteprima_e_filtro_lista():
+        anteprima(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
+        campo(); w.testo("o"); w.tasto(HOME); w.testo("s"); fuori()  # "so" lascia "sotto"
+        ok("con le liste scambiate il filtro della lista è una casella (so)", w.vedi(CAMPO) == rif["so"])
+        w.con([], TAB); w.tasto(ESC)
 
     # 12. cambio di riquadro con F6. Ultimo: lascia due riquadri
     @blocco

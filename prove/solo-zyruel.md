@@ -141,6 +141,12 @@ cartella e quello di una scheda, solo cartelle in «Vai a», Alt+L che non fa ni
   0. Se i picchi tornano, `prove\memoria.ps1 -Ids <pid> -Every 1 -For 600 -Csv <file>` dice quando
   e il numero di handle.
 
+## La rinomina rimasta aperta con un'altra applicazione davanti (prompt 195, z-f-dev, dicembre 2026)
+
+- [ ] (Zyruel) F2 su un file, un nome con `<` e Invio (la casella resta aperta), poi Alt+Tab vero verso un'altra
+  applicazione: la casella del nome non ha il cursore; tornando nella finestra ricompare e si scrive lì. (Claude: a
+  messaggi, `WM_KILLFOCUS` e `WM_SETFOCUS` mandati a una finestra disabilitata: passa.)
+
 ## Da guardare dopo il push e al prossimo rilascio (dicembre 2026)
 
 - [ ] (Zyruel) Dopo il push: il `README.md` di suite su GitHub si legge bene (impaginazione, link, immagini).

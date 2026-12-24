@@ -1374,9 +1374,15 @@ pool e della shell, non un difetto.
       stesso indirizzo (`&A.fltField`): un risultato degli appunti va a quello con la tastiera
       (`filterPane`, `input.cpp`).
     - **In [z]f la tastiera si toglie** con il clic fuori dal campo (`appInput`), il cambio di
-      scheda o di riquadro (`filterBlur`), i tasti passati altrove o una rinomina
+      scheda o di riquadro (`filterBlur`), i tasti passati altrove o la rinomina della stessa lista
       (`filterFocusKeep`, anche a ogni frame), la lista dell'anteprima che sparisce (`pvPaneClear`)
       e il suo campo non disegnato (`drawPreview`).
+    - **La casella del nome riprende i tasti col clic** (`fieldMouseDown` chiama `previewKeysFor` per
+      la lista di quella casella): rimasta aperta con un nome non valido, la tastiera può essere
+      andata nell'altra lista. Con la rinomina aperta nella lista principale `previewTextKey` tiene solo
+      Ctrl+C: Ctrl+A ed Esc arrivano a `A.renaming`. Non serve guardare `PV.pane`: col testo mostrato la
+      lista dell'anteprima non c'è (`pvPaneClear`). `onContextMenu` invece guarda `A` e `PV.pane`,
+      perché il tasto Menu lo chiama anche dentro il `PaneScope` dell'anteprima.
     - Il testo di Ctrl+V arriva da un thread, e con gli appunti lenti anche tardi: vale solo se
       intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
     - **In [z]f un testo degli appunti arrivato a menu aperto si scarta:** `onClipText` lo ignora per la
@@ -1411,16 +1417,16 @@ pool e della shell, non un difetto.
       la rinomina di quella lista, i cui caratteri vanno alla casella del nome.
     - La casella del nome fa la stessa domanda (`drawRenameField`, `render.cpp`, per le tre viste):
       con la rinomina rimasta aperta per un nome non valido, il cursore va nel filtro dell'altra
-      lista quando si scrive lì. Con la finestra senza tastiera invece lo tiene (`da-sistemare.md`,
-      «Da decidere»).
+      lista quando si scrive lì.
     - Il menu di sistema ha un ciclo suo: `WM_ENTERMENULOOP` e `WM_EXITMENULOOP` chiamano
       `render()`. Il menu completo di Windows e quello del launcher stanno su un thread senza lo
       stato della finestra: `menuOutside` (`shell.cpp`) conta i menu aperti e manda `WM_APP_MENUS` a
       ogni finestra del processo, che si ridisegna. Lo prova `filtro-casella-prova.py` (i due menu di
       Windows con `--finti`, dove invece di comparire restano «aperti» 4 secondi).
     - La finestra senza tastiera la segue il motore, senza richiami: `UI.keysAway`, che `uiWndProc`
-      mette con `WM_KILLFOCUS` e toglie con `WM_SETFOCUS`; il campo tiene la tastiera, sparisce solo
-      il cursore. Ogni app lascia `WM_ACTIVATE` a `DefWindowProc`, che ridà il fuoco.
+      mette con `WM_KILLFOCUS` e toglie con `WM_SETFOCUS`. Vale per ogni casella (`drawField`: il
+      filtro, la rinomina, «Vai a», la ricerca delle opzioni, i nomi dei profili): la casella tiene la
+      tastiera, sparisce solo il cursore. Ogni app lascia `WM_ACTIVATE` a `DefWindowProc`, che ridà il fuoco.
       *Perché dai messaggi di fuoco e non da `GetForegroundWindow`:* le prove lavorano su finestre mai
       attivate, che così nascono «con la tastiera».
     - I due messaggi sono mandati, non in coda: `GetMessageW` li esegue senza ritornare. `uiWndProc`

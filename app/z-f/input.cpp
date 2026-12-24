@@ -75,10 +75,13 @@ static bool dragHoldHover(bool cancelled) {
 }
 
 // Pressione nella casella (dbl: secondo clic di un doppio clic, la parola): il cursore va lì e,
-// trascinando, si seleziona. La tastiera resta a chi l'aveva: la casella è già quella che scrive
+// trascinando, si seleziona. Le caselle dei pannelli scrivono già; quella di una rinomina, rimasta aperta con un
+// nome non valido, ridà la tastiera alla sua lista (chi ci clicca vuole scriverci), come il campo del filtro
 static bool fieldMouseDown(int x, int y, bool shift, bool dbl) {
     TextField* f = fieldAt(x, y);
     if (!f) return false;
+    if (f == &A.renameField) previewKeysFor(false);
+    else if (f == &PV.pane.renameField) previewKeysFor(true);
     f->press(x, shift, dbl);
     if (!dbl) {
         g_fieldDrag = f;

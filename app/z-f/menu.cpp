@@ -798,8 +798,9 @@ static void appMenuExec(int i) {
 // Con Shift si va dritti al menu completo della shell, come in Windows 11. Con l'opzione "Menu
 // completo di Windows" è il contrario: il tasto destro apre quello della shell, Shift il nostro.
 static void onContextMenu(POINT pt) {
-    if (A.renaming) return;
-    if (ListPane* p = pvPane(); p && p->renaming) return; // come nella lista: durante la rinomina niente menu
+    // Durante una rinomina niente menu, di nessuna delle due liste: PV.pane è l'altra anche dentro un PaneScope (il
+    // tasto Menu con i tasti nell'anteprima), dove A è l'anteprima
+    if (A.renaming || PV.pane.renaming) return;
     if (pt.x != -1 || pt.y != -1) { // schede e barra laterale hanno i loro menu
         POINT c = pt;
         ScreenToClient(A.hwnd, &c);

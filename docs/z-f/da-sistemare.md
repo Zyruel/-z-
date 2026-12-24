@@ -40,30 +40,56 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   cursore mosso, e la lista segue la voce; (c) resta così. Consigliata da Claude: (a), poche righe, niente diventa
   selezionato e Canc agisce su ciò che si vede.
 
+- [ ] **[z]f: rinomina rimasta aperta nell'anteprima e tasti nella lista: i comandi della finestra passano**
+  (controllo del 195; `app/z-f/input.cpp`, `onKey`; c'era già prima). Dal codice, non provato. Anteprima di una
+  cartella, F2, nome con `<`, Invio, poi clic nella lista o nel suo filtro e Ctrl+W, Ctrl+T, F6 o Alt+←: il comando
+  parte e il nome scritto si perde. DESIGN §8 dice che la rinomina rimasta aperta ferma i comandi («anche con i tasti
+  nell'anteprima»: il nome non si perde per un tasto), e non nomina la rinomina dell'anteprima. Opzioni: (a) gli stessi
+  comandi fermi anche per lei; (b) resta così. Consigliata da Claude: (a), la regola è la stessa con le due liste
+  scambiate.
+
+- [ ] **[z]f: la rinomina rimasta aperta nell'anteprima sparisce se la lista principale cambia voce** (controllo del
+  195; `app/z-f/preview.cpp`, `onPreviewResult`; c'era già prima). Dal codice, non provato. Con la rinomina aperta
+  nell'anteprima si scrive nel filtro della lista (ora una casella) e quella cartella sparisce: l'anteprima cambia e
+  casella e nome se ne vanno senza avviso. Opzioni: (a) l'anteprima resta sulla sua cartella finché la rinomina è
+  aperta; (b) sparisce come oggi, con un avviso; (c) resta così. Consigliata da Claude: (b), poche righe e nessuna
+  anteprima diversa dal cursore.
+
+- [ ] **[z]f: con la rinomina aperta e niente di selezionato nel testo dell'anteprima, Ctrl+C non copia dal nome**
+  (prompt 195; `app/z-f/preview.cpp`, `previewTextKey`). Dal codice, non provato. Dopo un clic nel testo il cursore è
+  nella casella del nome, Ctrl+A, Ctrl+X e Ctrl+V sono suoi, ma Ctrl+C avvisa «Nessun testo selezionato». Opzioni:
+  (a) senza testo selezionato Ctrl+C è della casella; (b) resta così (DESIGN §8: Ctrl+C copia il testo selezionato).
+  Consigliata da Claude: (a).
+
+- [ ] **[z]f: ordine per Destinazione, una rilettura entro il tempo di un doppio clic lascia la riga del cursore fuori
+  vista** (controllo del 195 sulle righe del 194; `app/z-f/app.cpp`, `onListing`, `rowsHeld`). Dal codice, non
+  provato. Clic su una riga e subito una rilettura con un collegamento nuovo che la sposta fuori vista: `ensureVisible`
+  si salta (le righe non si muovono sotto il mouse) e non si recupera; in Questo PC invece il `resort` di
+  `linksDrivesFill` scorre senza guardare `rowsHeld`. Opzioni: (a) resta così; (b) si ricorda e si applica quando
+  `rowsHeld` torna falso. Consigliata da Claude: (a), un caso stretto.
+
+- [ ] **[z]f: ordine per Destinazione, un collegamento solo rinominato conta come destinazione nuova** (controllo del
+  195 sulle righe del 194; `app/z-f/links.cpp`, `linksKnown`, che mette nome e destinazione). Dal codice, non provato.
+  Col cursore mai mosso e la lista scorsa, un `.lnk` rinominato da fuori porta cursore e selezione alla prima voce in
+  vista, mentre il commento di `onListing` dice che una rilettura di sole voci non li sposta. Opzioni: (a) si
+  confrontano solo le destinazioni; (b) resta così. Consigliata da Claude: (a).
+
 ## Da correggere
 
-- [ ] **Con un'altra applicazione davanti il cursore sparisce in ogni casella** (rinomina, ricerca delle opzioni,
-  «Vai a»; revisione del 189; `dev-core`, `core/draw.cpp`, `drawField` guarda `UI.keysAway`; in [z]f `render.cpp`,
-  `options.cpp`, `goto.cpp`). Oggi il 189 lo toglie solo dal campo del filtro: F2 e poi Alt+Tab lascia il cursore
-  nella rinomina (per le altre due caselle dal codice, non provato). DESIGN comune §7 lo dirà per tutte le caselle.
-  Deciso da Zyruel il 24/12/2026, motivo: il cursore dice dove va ciò che si scrive, la stessa regola del filtro.
+- [ ] **[z]f: ordine per Destinazione, la rilettura che porta destinazioni nuove non riporta in vista la riga del nome
+  in rinomina** (controllo del 195 sulle righe del 194; `app/z-f/app.cpp`, `onListing`). `resort` ha `A.renaming ||`
+  davanti alla condizione di `ensureVisible`, `onListing` no, benché DESIGN §7 (colonna Destinazione) dica che la riga
+  del nome resta in vista comunque. Dal codice, non provato: controllare se `listReload` la riporta già. Non corretta
+  nel 195, che non tocca l'ordine per Destinazione; così anche la voce qui sotto.
 
-- [ ] **[z]f: con la rinomina rimasta aperta, il clic nella casella del nome ridà i tasti alla sua lista**, come fa
-  il campo del filtro (prompt 192; `app/z-f/input.cpp`, `fieldMouseDown`). Provato a messaggi: rinomina con un nome
-  non valido, clic nel filtro dell'anteprima, clic nella casella del nome: il cursore si sposta nel testo ma non si
-  vede, e ciò che si scrive va nel filtro. Lo stesso con le due liste scambiate, dal codice.
-  Deciso da Zyruel il 24/12/2026, motivo: chi clicca in una casella vuole scriverci.
+- [ ] **[z]f: `gestureBusy(true)` in `onListing` usa il parametro della rotellina per dire «solo il rettangolo»**
+  (controllo del 195, nit; `app/z-f/app.cpp`). `!gestureBusy() || gestureBusy(true)` si legge male: una funzione col
+  nome di ciò che chiede (il rettangolo premuto) in `input.cpp`.
 
-- [ ] **[z]f: con una rinomina aperta il filtro dell'altra lista diventa una casella** (prompt 192;
-  `app/z-f/preview.cpp`, `filterFocusKeep`; DESIGN §7, «Barra di stato»). La casella si perde solo con la rinomina
-  della stessa lista. Oggi, a filtro vuoto, dopo il clic sul campo non si vede nessun cursore, e frecce, Home e
-  appunti non lavorano nel testo. Deciso da Zyruel il 24/12/2026, motivo: l'altra lista non c'entra con quella
-  rinomina, il suo filtro funziona come sempre.
-
-- [ ] **[z]f: con la rinomina rimasta aperta, Ctrl+A ed Esc restano della casella anche dopo un clic nel testo
-  dell'anteprima** (revisione del 192; `app/z-f/preview.cpp`, `previewTextKey`; c'era già prima). Ctrl+C copia ancora
-  il testo selezionato col mouse. Provato a messaggi Ctrl+A, il resto dal codice. Deciso da Zyruel il 24/12/2026,
-  motivo: è ciò che dice DESIGN §8, e si può copiare dall'anteprima per incollare nel nome.
+- [ ] **Motore: DESIGN comune §7 non dice che il clic nella casella di una rinomina le ridà i tasti** (controllo del
+  195; `dev-core`, `docs/core/DESIGN.md`, «Casella di testo», «Col mouse»). Dice che la tastiera resta a chi l'aveva,
+  con la sola eccezione del campo del filtro; [z]f dal 195 la sposta anche con la casella del nome rimasta aperta
+  (DESIGN di [z]f §7).
 
 - [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
   usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`. Dal codice, due cause possibili,
@@ -126,7 +152,9 @@ Dalla catena 171-176:
   25,81 ms alle 21:28:06; `oggetto della shell lento 0x0001` 27,16 ms alle 21:28:10 (queste prima o durante il primo avvio di
   `motore-minimo.exe`: da attribuire); alle 21:48:21 la riga F12 «messaggio più lento 0x8034 21,15 ms, 1 sopra 8 ms» (z-f-dev ridotto a icona).
   Nessun `0x0201` né «frame lento» / «Present lento» in quel periodo. Da fare: dire da quale processo vengono (il PID nel registro?)
-  e se `0x0020` da 45 ms ricorre col mouse sulle liste di z-f-dev.
+  e se `0x0020` da 45 ms ricorre col mouse sulle liste di z-f-dev. Nel 195 (24/12), durante le prove a messaggi: quattro
+  «Present lento» di 42–47 ms, circa 60 ms dopo un «finestra chiusa: liberata» (16:34, 16:52, 17:07, 17:49; i primi tre
+  prima delle modifiche del 195), causa non cercata.
 
 Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte consigliate le ha confermate senza un motivo suo, le altre le ha scelte lui):
 
