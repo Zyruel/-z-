@@ -26,7 +26,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ### Ottimizzazioni
 
-- **Ordine per Destinazione, cursore:** se la voce col cursore era in vista, resta in vista mentre arrivano le destinazioni.
+- **Ordine per Destinazione, cursore:** la voce su cui stavi resta in vista; col cursore mai mosso la cartella resta in cima.
 - **Colonne in poco spazio:** quella con un filtro si nasconde per ultima; nel menu, quelle senza spazio dicono «non ci sta».
 
 ### Correzioni

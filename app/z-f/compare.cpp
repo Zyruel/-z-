@@ -782,6 +782,7 @@ static void cmpCursorFollow(int from) {
     // estende dall'ultima voce cliccata (deciso il 20/12/2026, DESIGN §7, "Riquadro attivo")
     if (vi != A.sel && !g_activateByMouse) A.anchor = (int)A.view[(size_t)vi];
     A.sel = vi;
+    A.cursorMoved = A.cursorMoved || o.cursorMoved; // il cursore dell'altro, mosso, lo è anche qui
     ensureVisible();
     A.dirty = true;
 }

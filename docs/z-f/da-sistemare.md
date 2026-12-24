@@ -20,14 +20,23 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   la ricerca delle opzioni e «Vai a» lo stesso, dal codice (non provato). Da scegliere: sparisce in ogni casella
   (`drawField` guarda `UI.keysAway`, e DESIGN comune §7 lo dice per le caselle) o solo nel filtro, com'è adesso.
 
-## Da correggere
+- [ ] **[z]f: ordine per Destinazione, il cursore mai mosso resta selezionato in fondo, fuori vista** (controllo del
+  191; `app/z-f/app.cpp`, `resort`, `rebuildView`; `thumbs.cpp`, `viewRelayout`). Dal codice, non provato. La
+  cartella si apre in cima, la prima voce finisce in fondo e resta quella selezionata: Canc la manda nel Cestino e
+  Ctrl+C la copia senza che la si veda, ↓ salta in fondo. Anche zoom, cambio di vista o di gruppi, filtri, Esc sul
+  filtro e il clic sull'intestazione portano la lista da lei (un cambio chiesto dall'utente tiene in vista il
+  cursore). Da scegliere: a) col cursore mai mosso e solo la voce nata selezionata, dopo il riordino cursore e
+  selezione passano alla prima voce in vista (risolve tutto); b) il cursore resta sulla voce e solo quei cambi non
+  portano più la lista da lei (Canc agisce ancora su una voce non vista); c) com'è.
 
-- [ ] **[z]f: ordine per Destinazione, il cursore mai mosso porta la lista lontano dalla cima** (prompt 186; deciso da
-  Zyruel il 24/12/2026: la lista segue il cursore solo dopo che lo si è mosso in quella cartella; motivo: la regola
-  serve a non perdere una voce su cui si stava, e lì non si stava su nessuna; precisa la scelta del 23/12). Dal codice
-  e da `destinazione-vaia-prova.py`. In una cartella ordinata per Destinazione senza sottocartelle il cursore nasce
-  sulla prima voce; all'arrivo delle destinazioni quella voce può finire in fondo e la lista la segue: la cartella si
-  apre lontano dalla cima. DESIGN di [z]f §7 si precisa con la correzione.
+- [ ] **[z]f: ordine per Destinazione, usare la voce senza muovere il cursore conta come mosso?** (controllo del 191;
+  `input.cpp`, Ctrl+Spazio e tasto Menu; `shell.cpp`, `beginRename`; `app.cpp`, il filtro). Dal codice, non provato.
+  Mentre arrivano le destinazioni si preme Ctrl+Spazio sulla prima voce, o F2 e poi Esc, o il tasto Menu, o si scrive
+  un filtro che porta il cursore sulla prima corrispondenza: la riga può finire in fondo senza che la lista la segua,
+  e Indietro non la ritrova (aprirla con Invio invece conta, *Proposta* di DESIGN §7). Da scegliere: contano (ci si
+  stava sopra) o conta solo muovere il cursore e aprire, com'è adesso.
+
+## Da correggere
 
 - [ ] **[z]f: con una rinomina rimasta aperta, ciò che si scrive nell'altra lista non ha il cursore** (revisione del
   186; deciso da Zyruel il 24/12/2026: il cursore va dove vanno i caratteri; motivo: un solo cursore, dove va ciò che

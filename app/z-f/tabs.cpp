@@ -239,6 +239,7 @@ static void selectByName(const std::wstring& name) {
         if (_wcsicmp(A.cur->name(A.cur->e[A.view[i]]), name.c_str()) == 0) {
             selOnly(i);
             A.sel = i;
+            A.cursorMoved = true; // messo su una voce precisa
             ensureVisible();
             A.dirty = true;
             return;
@@ -349,23 +350,18 @@ ZF_WORK(WM_APP_START, StartTabs)
 // Cartella e voce selezionata della scheda i del riquadro s, come le ritroverebbe chi la riapre.
 // La scheda attiva di un riquadro vive nei suoi campi (quello attivo, quelli di App)
 static bool tabPlace(const PaneState& s, int i, std::wstring& path, std::wstring& select) {
-    auto selName = [](const Listing* l, const std::vector<uint32_t>& view, int sel) {
-        if (!l || sel < 0 || sel >= (int)view.size() || view[sel] >= l->e.size()) return std::wstring();
-        const Entry& e = l->e[view[sel]];
-        return std::wstring(l->name(e), e.nameLen);
-    };
     if (i == s.tab) {
         if (s.loading) { path = s.loadPath; select = s.pendingSelect; return true; }
         if (!s.cur) return false;
         path = s.cur->path;
-        select = selName(s.cur, s.view, s.sel);
+        select = cursorName(s);
         return true;
     }
     const TabState& t = s.tabs[i];
     if (t.pending) { path = t.pendingPath; select = t.pendingSelect; return true; }
     if (!t.cur) return false;
     path = t.cur->path;
-    select = selName(t.cur, t.view, t.sel);
+    select = cursorName(t);
     return true;
 }
 

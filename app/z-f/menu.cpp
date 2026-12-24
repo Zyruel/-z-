@@ -858,7 +858,7 @@ static void onContextMenu(POINT pt) {
         background = r < 0;
         if (!background) {
             if (!isSel(A.view[r])) moveCursorTo(r, false, false); // fuori dalla selezione: seleziona quella voce
-            else A.sel = r;
+            else { A.sel = r; A.cursorMoved = true; }
         }
     }
     if (shift != A.shellMenu && !A.cur->zipLen) { menuClose(); showContextMenu(pt, background); } // l'opzione inverte il ruolo di Shift; dentro uno zip c'è solo il nostro

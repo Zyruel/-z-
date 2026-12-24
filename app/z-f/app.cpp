@@ -80,6 +80,21 @@ static bool cursorInView(float s, bool whole);
 static void ensureVisible();
 static void groupsPlace();
 
+// Si sta davvero sulla voce del cursore. Conta solo nell'ordine per Destinazione: lì quello mai mosso, nato sulla
+// prima voce, non trattiene la lista quando le destinazioni la portano altrove (DESIGN §7, colonna Destinazione)
+static bool cursorHeld(const TabList& l) { return l.cursorMoved || l.sortCol != COL_LINK; }
+// La voce da ritrovare tornando dove si è (Indietro, schede salvate, Dividi): "" (la prima) se non ci si sta sopra,
+// e anche per quello mai mosso e ancora sulla prima, in ogni ordine: l'ordine della scheda può cambiare prima di
+// tornare, e il nome lo porterebbe lontano dalla cima. Con un filtro o un gruppo chiuso la prima in vista non è la
+// prima della cartella: lì il nome resta
+static std::wstring cursorName(const TabList& l) {
+    bool atStart = !l.cursorMoved && l.sel == 0 && l.filter.empty() && !l.colFilter.any() && l.groupClosed.empty();
+    if (!cursorHeld(l) || atStart || !l.cur || l.sel < 0 || l.sel >= (int)l.view.size() || l.view[l.sel] >= l.cur->e.size())
+        return std::wstring();
+    const Entry& e = l.cur->e[l.view[l.sel]];
+    return std::wstring(l.cur->name(e), e.nameLen);
+}
+
 // La geometria di prima, presa prima di cambiare i bordi: il cursore che si vedeva resta in vista
 // anche con quella nuova (l'anteprima che si apre stringe Elenco e la colonna del cursore uscirebbe
 // a destra). Se l'utente ha scorso lontano dal cursore la lista non si muove.
@@ -612,12 +627,12 @@ static void groupToggle(int g) {
     refilterQuiet(g);
 }
 
-// Il posto del cursore se si vede, anche in parte; -1 se no
-static int cursorSeenAt() { return cursorInView(A.scrollTarget, false) ? A.sel : -1; }
+// Il posto del cursore su cui si sta (cursorHeld) se si vede, anche in parte; -1 se no
+static int cursorSeenAt() { return cursorHeld(A) && cursorInView(A.scrollTarget, false) ? A.sel : -1; }
 
-// quiet: per valori arrivati da soli (le destinazioni). Lo scorrimento segue la riga del cursore solo se era in vista
-// (non si perde la voce su cui si stava; DESIGN §7, "Lista", colonna Destinazione), se no resta dov'è, e nel
-// confronto resta sempre; un ordine chiesto dall'utente tiene in vista il cursore comunque. seenBefore: per la
+// quiet: per valori arrivati da soli (le destinazioni). Lo scorrimento segue la riga del cursore solo se ci si stava
+// sopra ed era in vista (non si perde la voce su cui si stava; DESIGN §7, "Lista", colonna Destinazione), se no resta
+// dov'è, e nel confronto resta sempre; un ordine chiesto dall'utente tiene in vista il cursore comunque. seenBefore: per la
 // stessa cartella riletta, il posto visto prima della rilettura, perché l'ordine senza destinazioni che questa ha in
 // mezzo non si è mai disegnato
 static void resort(bool quiet = false, const int* seenBefore = nullptr) {
@@ -874,6 +889,7 @@ static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::
             found = true;
             if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
             A.sel = i;
+            A.cursorMoved = true; // messo su una voce precisa
             selOnly(i);
             ensureVisible();
             if (renameAfter) { renameAfter = false; beginRename(true); }
@@ -1073,8 +1089,7 @@ static void onListing(Listing* l) {
     }
     if (A.cur) {
         // Spostata durante il caricamento (onDirMoved): Indietro porta dove è andata
-        HistStep from{ A.movedTo.empty() ? A.cur->path : A.movedTo, L"" };
-        if (A.sel >= 0 && A.sel < (int)A.view.size()) from.sel = A.cur->name(A.cur->e[A.view[A.sel]]);
+        HistStep from{ A.movedTo.empty() ? A.cur->path : A.movedTo, cursorName(A) };
         if (A.pendingHistory == 1) { A.back.push_back(std::move(from)); A.fwd.clear(); }
         else if (A.pendingHistory == 2) { A.fwd.push_back(std::move(from)); }
         else if (A.pendingHistory == 3) { A.back.push_back(std::move(from)); }
@@ -1106,10 +1121,11 @@ static void onListing(Listing* l) {
     A.groupClosed.clear(); // i gruppi chiusi sono della scheda finché resta nella cartella
     applyFilter();
     A.sel = 0;
+    A.cursorMoved = false; // cartella nuova: il cursore nasce sulla prima voce, salvo una chiesta per nome
     A.scrollY = A.scrollTarget = 0;
     if (!A.pendingSelect.empty()) {
         for (int i = 0; i < (int)A.view.size(); i++)
-            if (_wcsicmp(l->name(l->e[A.view[i]]), A.pendingSelect.c_str()) == 0) { A.sel = i; break; }
+            if (_wcsicmp(l->name(l->e[A.view[i]]), A.pendingSelect.c_str()) == 0) { A.sel = i; A.cursorMoved = true; break; }
     }
     selReset();
     selOnly(A.sel);
@@ -1239,6 +1255,7 @@ static void goForward() {
 
 static void openSelected() {
     if (!A.cur || A.sel < 0 || A.sel >= (int)A.view.size()) return;
+    A.cursorMoved = true; // chi apre una voce ci stava sopra, anche se ce l'ha portato il filtro: Indietro la ritrova
     const Entry& e = A.cur->e[A.view[A.sel]];
     std::wstring full = joinPath(A.cur->path, A.cur->name(e));
     if (e.attr & FILE_ATTRIBUTE_DIRECTORY) {
@@ -1315,6 +1332,7 @@ static void moveCursorTo(int vi, bool shift, bool ctrl) {
         selOnly(vi);
     }
     A.sel = vi;
+    A.cursorMoved = true;
     ensureVisible();
     A.dirty = true;
 }

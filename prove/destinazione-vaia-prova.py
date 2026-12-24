@@ -1,7 +1,9 @@
 # [z]f — due scelte del prompt 186, a soli messaggi (niente mouse né tastiera veri, niente appunti, nessun file
 # aperto col suo programma):
 # - ordine per Destinazione: con le destinazioni che arrivano una alla volta (ZF_LNK_LENTO), la riga col cursore
-#   che era in vista resta in vista; se non lo era, lo scorrimento non si muove (DESIGN §7, "Ordinare");
+#   che era in vista resta in vista; se non lo era, lo scorrimento non si muove (DESIGN §7, colonna Destinazione).
+#   Il cursore mai mosso, nato sulla prima voce, non trattiene la lista, che resta in cima: anche tornandoci con
+#   Indietro, e dopo una pressione annullata con Esc; aprire una voce o tornarci conta come averlo mosso (191);
 # - «Vai a»: uno zip ha la sua icona, non quella di una cartella (percorso scritto, preferito, recente);
 # - avviata ridotta a icona e poi mostrata, la lista non è scorsa di una riga e il file di /select è in vista.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
@@ -17,11 +19,14 @@ import os, runpy, shutil, subprocess, sys, time
 QUI = os.path.dirname(os.path.abspath(__file__))
 P = runpy.run_path(os.path.join(QUI, "filtro-casella-prova.py"), run_name="filtro")
 U, lp = P["U"], P["lp"]
-ENTER, DOWN, HOME, ESC = (P[n] for n in ("ENTER", "DOWN", "HOME", "ESC"))
+ENTER, DOWN, HOME, ESC, LEFT = (P[n] for n in ("ENTER", "DOWN", "HOME", "ESC", "LEFT"))
+UP = 38
 RADICE = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "destinazione")
 LINK = 60                         # collegamenti nella cartella "zzlk": il doppio di quelli che si vedono
 LENTO = 150                       # ms in più per leggere ogni collegamento
 FILA = (258, 98, 262, 860)        # il bordo sinistro delle righe: lì si vede lo sfondo della riga col cursore
+RIGHE = (258, 98, 1376, 860)      # le righe intere (senza anteprima)
+FUORI = (700, 879)                # la barra di stato: col mouse lì nessuna riga è sotto il mouse
 TESTA = (258, 72, 1376, 96)       # le intestazioni delle colonne
 TESTA_DESTINAZIONE = (730, 84)    # quella di Destinazione
 ICONA_VAI_A = (404, 122, 424, 141)  # l'icona della prima riga di «Vai a»
@@ -37,7 +42,7 @@ Crea (Join-Path $r 'zzlk') 'l00' (Join-Path $r 't\zz.txt')
 
 def prepara():
     shutil.rmtree(RADICE, ignore_errors=True)
-    for d in ("primi", "zzlk", "t", "cartella"):
+    for d in ("primi", os.path.join("primi", "sotto1"), os.path.join("primi", "sotto2"), "zzlk", "t", "cartella"):
         os.makedirs(os.path.join(RADICE, d))
     for n in ["zz.txt"] + ["a%02d.txt" % i for i in range(1, LINK)]:
         open(os.path.join(RADICE, "t", n), "w").close()
@@ -96,10 +101,45 @@ def main():
             w.post(0x20A, ((120 if scatti > 0 else -120) & 0xFFFF) << 16, lp(r.x, r.y))
         time.sleep(0.3)
 
+    def riga_cursore():
+        """La prima riga di pixel della riga col cursore, -1 se non si vede."""
+        righe = righe_della_fila()
+        return righe.index(colore) if righe.count(colore) >= 10 else -1
+
+    def in_cima():
+        """La lista è all'inizio: la rotellina all'indietro non la muove."""
+        def foto_righe():
+            w.post(0x200, 0, lp(*FUORI))
+            return w.resta(RIGHE)
+        prima = foto_righe()
+        rotella(40)
+        return foto_righe() == prima
+
+    def indietro():
+        w.con([P["ALT"]], LEFT)  # Alt+←
+        time.sleep(0.8)
+
+    def rileggi():
+        """Le destinazioni di zzlk si rileggono alla prossima apertura: il file riscritto ha un'altra data."""
+        for n in os.listdir(os.path.join(RADICE, "zzlk")):
+            os.utime(os.path.join(RADICE, "zzlk", n))
+
+    def arrivate():
+        time.sleep(LINK * LENTO / 1000 + 2.0)
+
     def entra(nome):
         """Dalla cartella di prova nella sottocartella: il filtro lascia solo lei, Invio la apre."""
         w.testo(nome)
         w.tasto(ENTER)
+
+    def apri_zzlk():
+        """entra("zzlk"), e torna appena la sua lista è a schermo (in quella di partenza la colonna Destinazione
+        non c'è): i tasti e il mouse mandati dopo trovano lei, con quasi tutte le destinazioni ancora da leggere."""
+        entra("zzlk")
+        for _ in range(200):
+            if P["ritaglio"](P["F"]["cattura"](w.h, False, 10), TESTA) == testa_zzlk:
+                return
+        sys.exit("zzlk non si è aperta")
 
     def su():
         w.con([P["ALT"]], 0x26)  # Alt+↑: la cartella sopra
@@ -113,27 +153,71 @@ def main():
         senza = w.resta(TESTA)
         w.clic(*TESTA_DESTINAZIONE)
         ok("l'ordine per Destinazione si chiede dall'intestazione", w.vedi(TESTA) != senza)
-        w.tasto(HOME)
+        w.post(0x200, 0, lp(*FUORI))  # via il mouse dall'intestazione
         colore = righe_della_fila()[13]  # lo sfondo della riga col cursore (la prima)
+        prima_riga = riga_cursore()
+        entra("sotto2")  # il filtro porta il cursore lì senza muoverlo: l'apertura conta
+        time.sleep(0.8)
+        indietro()
+        ok("Indietro dopo aver aperto una cartella trovata col filtro: il cursore è su di lei",
+           riga_cursore() > prima_riga + 15)
+        w.tasto(HOME)
         su()
         entra("zzlk")
         ok("all'arrivo nella cartella il cursore è in vista", cursore_in_vista(colore))
-        time.sleep(LINK * LENTO / 1000 + 2.0)
-        ok("destinazioni arrivate: la riga col cursore, che era in vista, resta in vista", cursore_in_vista(colore))
-        w.tasto(HOME)
+        testa_zzlk = w.resta(TESTA)
+        arrivate()
+        ok("cursore mai mosso: arrivate le destinazioni la lista resta in cima",
+           not cursore_in_vista(colore) and in_cima())
         su()
-        # di nuovo, con le destinazioni da rileggere (il file riscritto ha un'altra data)
-        for n in os.listdir(os.path.join(RADICE, "zzlk")):
-            os.utime(os.path.join(RADICE, "zzlk", n))
-        entra("zzlk")
-        time.sleep(0.25)  # la cartella letta, o i tasti muovono il cursore nella lista di prima
+        indietro()  # le destinazioni sono in memoria: la lista nasce già in ordine
+        ok("Indietro su un cursore mai mosso: la cartella riparte dalla cima",
+           riga_cursore() == prima_riga and in_cima())
+        su()
+        rileggi()
+        apri_zzlk()      # il primo collegamento è ancora in cima
+        w.tasto(DOWN)    # una voce giù e di nuovo su: il cursore è quello di prima, ma mosso
+        w.tasto(UP)
+        arrivate()
+        # in fondo alla vista: con una voce diversa dalla prima il cursore sarebbe rimasto in cima
+        ok("cursore mosso: la riga col cursore, che era in vista, resta in vista", riga_cursore() > 300)
+        su()
+        rileggi()
+        indietro()  # il cursore torna sulla voce lasciata, ora di nuovo in cima: conta come mosso
+        arrivate()
+        ok("Indietro su una voce su cui si stava: il cursore la ritrova e la lista la segue", riga_cursore() > 300)
+        su()
+        rileggi()
+        apri_zzlk()
+        w.post(0x200, 0, lp(900, 180))  # premuto su una riga lontano dal nome, annullato con Esc: il cursore torna
+        w.post(0x201, 1, lp(900, 180))
+        w.tasto(ESC)
+        w.post(0x202, 0, lp(900, 180))
+        w.post(0x200, 0, lp(*FUORI))
+        arrivate()
+        ok("pressione annullata con Esc: il cursore resta mai mosso e la lista in cima",
+           not cursore_in_vista(colore) and in_cima())
+        su()
+        rileggi()
+        apri_zzlk()
+        w.post(0x200, 0, lp(300, 111))  # sul nome della prima voce, già selezionata (l'altra pressione che Esc annulla)
+        w.post(0x201, 1, lp(300, 111))
+        w.tasto(ESC)
+        w.post(0x202, 0, lp(300, 111))
+        w.post(0x200, 0, lp(*FUORI))
+        arrivate()
+        ok("pressione sul nome annullata con Esc: il cursore resta mai mosso e la lista in cima",
+           not cursore_in_vista(colore) and in_cima())
+        su()
+        rileggi()
+        apri_zzlk()
         # il cursore sul 21° collegamento, non ancora letto: quando arriva la sua destinazione sale di una riga. Una
         # riga che non cambia posto non direbbe niente: lo scorrimento non la seguirebbe nemmeno se la si vedesse
         w.tasto(HOME)
         for _ in range(20):
             w.tasto(DOWN)
         rotella(-40)  # in fondo, lontano dal cursore
-        time.sleep(LINK * LENTO / 1000 + 2.0)
+        arrivate()
         ok("il cursore non era in vista: lo scorrimento non va da lui", not cursore_in_vista(colore))
         w.tasto(ESC)
         su()
@@ -160,6 +244,33 @@ def main():
         su()
         ok("«Vai a», recente: lo zip ha la sua icona",
            P["disegnato"](pref_cartella) and icona("recente") != pref_cartella)
+
+        # aperta per nome e lasciata senza muovere il cursore, poi l'ordine passa a Destinazione: Indietro non
+        # porta la lista dalla vecchia prima voce
+        w.chiudi()
+        w = P["Finestra"]()
+        w.apri(os.path.abspath(exe), os.path.join(RADICE, "zzlk"))
+        arrivate()
+        su()
+        entra("primi")
+        time.sleep(0.8)
+        w.clic(*TESTA_DESTINAZIONE)
+        time.sleep(0.5)
+        indietro()
+        indietro()
+        ok("Indietro su un cursore mai mosso in un altro ordine, passati a Destinazione: dalla cima", in_cima())
+
+        # in ordine per nome il filtro lascia in cima una voce che non è la prima della cartella: è lei che si ritrova
+        w.chiudi()
+        w = P["Finestra"]()
+        w.apri(os.path.abspath(exe), os.path.join(RADICE, "t"))
+        time.sleep(0.8)
+        w.testo("a2")  # in vista a20…a29, col cursore su a20 senza muoverlo
+        time.sleep(0.5)
+        su()
+        indietro()
+        ok("Indietro su un cursore non mosso, con un filtro: la voce che il filtro mostrava per prima",
+           riga_cursore() > prima_riga + 15)
 
         # avviata ridotta a icona, la lista si legge con la finestra senza altezza: mostrata, parte dalla prima
         # voce, e con /select il file scelto è in vista (il 20° di 60: né in cima né in fondo)

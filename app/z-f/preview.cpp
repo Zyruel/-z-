@@ -2217,6 +2217,7 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     p.counts.dirty = true; // l può stare all'indirizzo del Listing di prima
     p.selFlags.assign(l->e.size(), 0);
     p.sel = 0;
+    p.cursorMoved = false;
     p.anchor = -1;
     p.renaming = false;
     pvThumbDragStop();

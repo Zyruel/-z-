@@ -555,7 +555,7 @@ static Pane paneNewFrom(int k) {
 }
 
 // Dividi a destra, Dividi in basso (DESIGN §7): il riquadro attivo lascia metà del suo spazio a uno
-// nuovo, che apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e diventa
+// nuovo, che apre la stessa cartella con la stessa voce (cursorName), eredita le scelte dell'anteprima e diventa
 // attivo. Se una delle due metà scenderebbe sotto la misura minima non si divide, e lo si dice
 static void paneSplit(bool down) {
     if (g_inPane) { g_paneAfter.push_back([down] { paneSplit(down); }); return; }
@@ -569,10 +569,7 @@ static void paneSplit(bool down) {
     std::wstring path = A.loading ? A.loadPath : A.cur ? A.cur->path : std::wstring(), sel;
     const bool ask = A.loading && A.loadAsk; // un file di rete da fuori ancora in lettura: il riquadro nuovo lo chiede a sua volta
     if (A.loading) sel = A.pendingSelect;
-    else if (A.cur && A.sel >= 0 && A.sel < (int)A.view.size()) {
-        const Entry& e = A.cur->e[A.view[(size_t)A.sel]];
-        sel.assign(A.cur->name(e), e.nameLen);
-    }
+    else sel = cursorName(A);
     paneTreeSplit(id, false, down, paneNewFrom(A.pane));
     paneActivate((int)A.panes.size() - 1);
     if (ask) A.askPath = path;

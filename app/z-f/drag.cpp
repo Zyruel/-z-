@@ -70,6 +70,7 @@ struct DragState {
     // uno zip, da pressCancel). -1: non c'era, o la pressione non l'ha mosso
     int curBefore = -1;
     uint64_t curBeforeList = 0;
+    bool movedBefore = false;   // …e se era mosso (TabList::cursorMoved): Esc rimette anche questo
     uint64_t zipWait = 0;       // trascinamento da uno zip: estrazione in corso col tasto premuto (zipout.cpp)
 };
 static thread_local DragState* t_dd = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
@@ -815,7 +816,9 @@ static void dragCursorTo(int r) {
     bool had = A.sel >= 0 && A.sel < (int)A.view.size();
     DD.curBefore = had ? (int)A.view[A.sel] : -1;
     DD.curBeforeList = A.cur ? A.cur->id : 0;
+    DD.movedBefore = A.cursorMoved;
     A.sel = r;
+    A.cursorMoved = true;
 }
 
 // Tasto sinistro premuto su una riga (dopo aver aggiornato la selezione)
@@ -902,7 +905,7 @@ static void dragCursorRestore() {
     if (DD.curBefore >= 0 && !dragPaneGone()) {
         PaneScope ps(DD.preview ? pvPane() : nullptr);
         int vi = A.cur && A.cur->id == DD.curBeforeList ? viewIndexOf(DD.curBefore) : -1;
-        if (vi >= 0) { A.sel = vi; A.dirty = true; }
+        if (vi >= 0) { A.sel = vi; A.cursorMoved = DD.movedBefore; A.dirty = true; }
     }
     DD.curBefore = -1;
 }
@@ -931,6 +934,7 @@ static void dragRelease() {
         A.selFlags[ei] = 0;
         A.anchor = (int)ei;
         A.sel = r;
+        A.cursorMoved = true;
         A.dirty = true;
     } else {
         moveCursorTo(r, false, false);

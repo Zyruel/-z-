@@ -35,6 +35,7 @@ struct Marquee {
     bool preview = false;       // partito nell'anteprima: si aggiorna nel suo PaneScope (mqScope)
     std::vector<uint8_t> base;  // selezione prima del clic (per indice di voce)
     int sel = 0, anchor = -1;   // cursore e ancora prima del clic
+    bool moved = false;         // …e se il cursore era mosso (TabList::cursorMoved): torna con lui
     bool lost = false;          // chiuso col tasto ancora premuto (un'altra cartella, Esc): fino al rilascio niente hover né tooltip
 };
 static thread_local Marquee* t_mq = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
@@ -153,6 +154,7 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl, bool blank) {
     MQ.base = A.selFlags;
     MQ.sel = A.sel;
     MQ.anchor = A.anchor;
+    MQ.moved = A.cursorMoved;
     MQ.cur = A.cur ? A.cur->id : 0;
     MQ.preview = g_inPane > 0;
     MQ.armed = true;
@@ -166,6 +168,7 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl, bool blank) {
             A.selFlags[ei] = !A.selFlags[ei];
             A.anchor = (int)ei;
             A.sel = r;
+            A.cursorMoved = true;
         } else {
             moveCursorTo(r, shift, ctrl);
         }
@@ -216,6 +219,7 @@ static void mqUpdate() {
     if (any) { // ancora dove è partito, cursore dove è il mouse: Shift+frecce continua da qui
         A.anchor = (int)A.view[cellAt(MQ.x0, MQ.y0)];
         A.sel = std::min(std::max(i0, cellAt(xc, yc)), i1 - 1);
+        A.cursorMoved = true;
     }
     A.dirty = true;
     A.mqMs = nowMs() - t0;
@@ -229,6 +233,7 @@ static void mqStart() {
     A.selFlags = MQ.base; // si riparte dalla selezione di prima del clic
     A.sel = MQ.sel;
     A.anchor = MQ.anchor;
+    A.cursorMoved = MQ.moved;
     A.hover = A.linkHover = A.groupHover = -1;
     tipHide();
     SetTimer(A.hwnd, 10, ui::DRAG_TICK, nullptr); // scorrimento vicino ai bordi
@@ -326,6 +331,7 @@ static bool mqCancel() {
         A.selFlags = MQ.base;
         A.sel = MQ.sel;
         A.anchor = MQ.anchor;
+        A.cursorMoved = MQ.moved;
     }
     mqEnd();
     return true;

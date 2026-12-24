@@ -61,7 +61,7 @@ enum { SIDEGRP_FAV, SIDEGRP_PC }; // i gruppi della barra laterale: Preferiti, Q
 enum { CONFIRM_FAV = 0, CONFIRM_PROFILE = 1 << 20 };
 
 // Un passo della cronologia: la cartella e la voce che era sotto il cursore lasciandola, che
-// Indietro e Avanti ritrovano per nome ("" = la prima)
+// Indietro e Avanti ritrovano per nome ("" = la prima, anche se sul cursore non ci si stava: cursorName)
 struct HistStep { std::wstring path, sel; };
 
 // La parte di una lista che è anche di una scheda: cartella, voci, e la tabella del motore
@@ -74,6 +74,9 @@ struct HistStep { std::wstring path, sel; };
 struct TabList : TableState {
     Listing* cur = nullptr;
     int zoom = 0;        // vista della cartella (thumbs.cpp, ZOOM_*)
+    // Il cursore è stato mosso, o messo su una voce precisa, da quando si è entrati in questa cartella:
+    // quello mai mosso è nato sulla prima voce (cursorHeld, app.cpp)
+    bool cursorMoved = false;
 };
 
 // Stato di una scheda. Quello della scheda attiva vive direttamente in App (il codice della vista

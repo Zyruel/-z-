@@ -1751,8 +1751,9 @@ pool e della shell, non un difetto.
 
 - Ogni scheda conserva cartella, selezione, scroll, filtro, ordinamento e cronologia avanti e
   indietro. Un passo della cronologia (`HistStep`) è la cartella e il nome della voce sotto il
-  cursore lasciandola (`onListing`); Indietro e Avanti lo passano a `navigate` come voce da
-  ritrovare per nome, come la sottocartella da cui si sale. Lo stato della scheda attiva vive nei campi di sempre, quindi il resto del codice non
+  cursore lasciandola (`onListing`, `cursorName`: vuoto se non ci si stava sopra); Indietro e
+  Avanti lo passano a `navigate` come voce da ritrovare per nome, come la sottocartella da cui si
+  sale. Lo stato della scheda attiva vive nei campi di sempre, quindi il resto del codice non
   sa nulla delle schede: cambiare scheda scambia quei campi con quelli salvati (O(1), nessuna
   copia).
 - I 16 campi della lista che sono anche della scheda (cartella, voci, selezione, scorrimento,
@@ -4505,6 +4506,16 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     (`cursorSeenAt`, anche in parte): se sì e ha cambiato posto lo tiene in vista
     (`ensureVisible`), se no lo scorrimento resta; nel confronto resta sempre; una rinomina lo tiene
     in vista comunque. Nella rilettura di Questo PC il posto si prende prima di `applyRefresh`.
+  - **Cursore mai mosso:** `TabList::cursorMoved` (della scheda, del riquadro e dell'anteprima) è
+    falso entrando in una cartella, vero se la navigazione chiede una voce per nome che c'è. Lo
+    diventa da tastiera, mouse (anche il destro), rettangolo, trascinamento, apertura di una voce,
+    voce attesa o chiesta da fuori (`selectAfterApply`, `selectByName`, la rinomina dal menu di
+    Windows) e col cursore mosso che arriva dall'altro lato del confronto; Esc su una pressione
+    rimette anche lui.
+  - `cursorHeld` (mosso, o un ordine che non è Destinazione) decide `cursorSeenAt` e il primo
+    riordino di Questo PC. `cursorName` dà a Indietro, schede salvate e Dividi il nome sotto il
+    cursore, o niente (la prima voce) se non ci si sta sopra o se è mai mosso e ancora sulla prima
+    voce della cartella (senza filtri né gruppi chiusi).
   - Solo z-f-dev: `ZF_LNK_LENTO=<ms>` allunga la lettura di ogni collegamento, per le prove
     (`destinazione-vaia-prova.py`).
 - **Questo PC** usa la stessa colonna: il thread di lettura (`listRun`) dà il posto della

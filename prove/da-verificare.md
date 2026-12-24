@@ -33,9 +33,11 @@ rilascio del tasto Menu lo manda la prova. Resta, con lo schermo:
 
 Provato a messaggi: la riga dello zip (nome, percorso, tra virgolette), «Esegui» coi parametri, Invio anche prima
 dell'esito, clic centrale, Tab; le righe ferme con il tasto premuto (lista, finestra del confronto), lo scorrimento
-che resta col cursore fuori vista (anche con la barra trascinata; dal 186, se si vedeva lo segue:
-`destinazione-vaia-prova.py`) e il cambio di scheda mentre il riordino aspetta. Resta, con lo schermo:
+che resta col cursore fuori vista (anche con la barra trascinata; dal 186, se si vedeva lo segue, dal 191 solo se
+il cursore è stato mosso: `destinazione-vaia-prova.py`) e il cambio di scheda mentre il riordino aspetta. Resta, con lo schermo:
 - in «Vai a», Ctrl+Invio sulla riga di uno zip: si apre in una nuova scheda.
+- (191) con almeno un'unità o un percorso di rete, Questo PC ordinato per Destinazione in una finestra bassa: aperto,
+  la lista resta in cima (il cursore mai mosso non la porta in fondo).
 
 ## La casella del filtro in [z]f (prompt 177, z-f-dev, dicembre 2026)
 
