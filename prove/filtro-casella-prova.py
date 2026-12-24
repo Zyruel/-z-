@@ -10,15 +10,18 @@
 #   bash prove/dati-dev.sh salva casella
 #   python -I -X utf8 prove/filtro-casella-prova.py [--exe <file> | --finti] [--caso <testo>]… [--foto]
 #   bash prove/dati-dev.sh rimetti casella
-# Esce con 1 se un caso non torna; con --foto salva le foto dei casi falliti in build\casella-<numero>.png.
+# Esce con 1 se un caso non torna; con --foto salva le foto dei casi falliti in build\casella-<numero>.png (e in
+# build\casella-cursore.png quella di quando il cursore del campo non si trova, che ferma il lancio).
 # --caso <testo> (ripetibile, mentre si corregge) fa girare solo i blocchi che hanno un caso il cui nome
 # contiene il testo (maiuscole e minuscole uguali): pochi secondi, e il riepilogo dice «N casi su M».
 # Un blocco è un pezzo che riparte da vuota(), con uno o più casi che si passano lo stato. Una foto, in un
 # caso, si prende in due modi: vedi() per ciò che deve cambiare e per i testi di riferimento (appena due di
 # fila sono uguali), resta() per ciò che non deve cambiare e per ogni «prima» di un confronto (l'attesa intera).
 # Tra un messaggio in coda e il seguente non si aspetta: arrivano in ordine. Si aspetta (aspetta_letti) prima di
-# una foto di vedi() e prima di premere i modificatori, perché lì i messaggi devono essere già stati letti; e
-# anche prima di un clic il cui bersaglio è cambiato coi messaggi di prima (l'app disegna solo a coda vuota).
+# una foto di vedi() e prima di premere i modificatori, perché lì i messaggi devono essere già stati letti.
+# L'app disegna solo a coda vuota, quindi tra due messaggi di fila può non esserci un frame: ciò che un caso vuole
+# disegnato nel mezzo (il bersaglio di un clic che cambia coi messaggi di prima, un difetto che nasce disegnando)
+# chiede una foto o un'attesa lì.
 # Con --finti compila (MSVC) una copia temporanea di app\ e core\ con gli appunti finti e aggiunge i casi
 # di Ctrl+V e Ctrl+X che arrivano a menu aperto. Gli appunti veri non si leggono né si scrivono: il testo da
 # incollare è "cab" e arriva tardi, il taglio non riesce; nella copia non si apre nessun file e "Sposta nel
@@ -487,12 +490,12 @@ def main():
 
     @blocco
     def frecce_nel_testo():
-        vuota(); w.testo("cab"); campo(); w.tasto(LEFT); w.tasto(LEFT); w.testo("x"); fuori()
+        vuota(); w.testo("cab"); campo(); w.tasto(LEFT); w.tasto(LEFT); w.aspetta_letti(); w.testo("x"); fuori()
         ok("casella: le frecce muovono il cursore (cxab)", w.vedi(CAMPO) == rif["cxab"])
 
     @blocco
     def canc_e_backspace():
-        vuota(); w.testo("abc"); campo(); w.tasto(HOME); w.tasto(DEL); w.tasto(END); w.tasto(BACK)
+        vuota(); w.testo("abc"); campo(); w.tasto(HOME); w.aspetta_letti(); w.tasto(DEL); w.tasto(END); w.tasto(BACK)
         w.testo("c"); fuori()
         ok("casella: Canc e Backspace (abc, via a e c, poi c = bc)", w.vedi(CAMPO) == dalla_lista("bc"))
 
@@ -530,13 +533,14 @@ def main():
     def la_x():
         vuota(); w.testo("ab"); campo(); campo(540)  # la × è alla fine del campo
         c0 = w.resta(CAMPO)
-        w.testo("c"); w.tasto(LEFT); w.testo("a"); fuori()
+        w.testo("c"); w.tasto(LEFT); w.aspetta_letti(); w.testo("a"); fuori()
         ok("la × vuota e la casella resta (ac)", c0 != rif[""] and w.vedi(CAMPO) == rif["ac"])
 
     # 7. selezione: doppio clic, Maiusc+clic, trascinamento, Ctrl+A
     @blocco
     def doppio_clic():
-        vuota(); w.testo("abc"); w.lontano(); campo(); w.lontano(); w.doppio(293, Y_CAMPO); w.testo("z"); fuori()
+        vuota(); w.testo("abc"); w.lontano(); campo(); w.lontano(); w.doppio(293, Y_CAMPO); w.aspetta_letti()
+        w.testo("z"); fuori()
         ok("doppio clic: la parola (z)", w.vedi(CAMPO) == rif["z"])
 
     @blocco
@@ -548,15 +552,18 @@ def main():
     def trascinamento():
         vuota(); w.testo("abc"); w.lontano()
         w.post(0x201, 1, lp(289, Y_CAMPO)); w.post(0x200, 1, lp(520, Y_CAMPO - 200)); w.post(0x202, 0, lp(520, Y_CAMPO - 200))
-        w.testo("q"); fuori()
+        w.aspetta_letti(); w.testo("q"); fuori()
         ok("trascinamento anche fuori dal campo: seleziona (q)", w.vedi(CAMPO) == rif["q"])
 
     @blocco
     def esc_nel_trascinamento():
         vuota(); w.testo("ab"); w.lontano()
-        w.post(0x201, 1, lp(289, Y_CAMPO)); w.post(0x200, 1, lp(520, Y_CAMPO)); w.tasto(ESC); w.post(0x202, 0, lp(520, Y_CAMPO))
-        fuori()
-        ok("Esc durante il trascinamento: finisce il gesto, il filtro resta", w.resta(CAMPO) == rif["ab"])
+        w.post(0x201, 1, lp(289, Y_CAMPO)); w.post(0x200, 1, lp(520, Y_CAMPO)); w.tasto(ESC)
+        # il mouse torna indietro a tasto ancora premuto. A gesto finito la selezione resta tutta: → va in fondo e q
+        # segue (abq). Con Esc ignorato la selezione seguirebbe il mouse (aqb), col filtro vuotato resterebbe q
+        w.post(0x200, 1, lp(289, Y_CAMPO)); w.post(0x202, 0, lp(289, Y_CAMPO))
+        w.tasto(RIGHT); w.testo("q"); fuori()
+        ok("Esc durante il trascinamento: finisce il gesto, il filtro resta", w.vedi(CAMPO) == rif["abq"])
 
     @blocco
     def ctrl_a():
@@ -567,12 +574,12 @@ def main():
 
     @blocco
     def ctrl_sinistra():
-        vuota(); w.testo("ab cd"); campo(); w.con([CTRL], LEFT); w.testo("x"); fuori()
+        vuota(); w.testo("ab cd"); campo(); w.con([CTRL], LEFT); w.aspetta_letti(); w.testo("x"); fuori()
         ok("Ctrl+←: la parola (ab xcd)", w.vedi(CAMPO) == rif["ab xcd"])
 
     @blocco
     def maiusc_sinistra():
-        vuota(); w.testo("abc"); campo(); w.con([SHIFT], LEFT); w.testo("z"); fuori()
+        vuota(); w.testo("abc"); campo(); w.con([SHIFT], LEFT); w.aspetta_letti(); w.testo("z"); fuori()
         ok("Maiusc+←: seleziona (abz)", w.vedi(CAMPO) == rif["abz"])
 
     # il destro fuori da un menu aperto ne apre un altro: è un clic altrove
@@ -747,7 +754,7 @@ def main():
         w.tasto(APPS); senza = w.vedi(CAMPO_PV); w.tasto(ESC); w.tasto(ESC); w.con([], TAB)
         w.lontano(); w.clic(1145, Y_CAMPO)
         l0 = w.resta(LISTA)  # dopo il clic: coi tasti all'anteprima il cursore della lista si disegna diverso
-        w.testo("x"); w.tasto(LEFT); w.testo("y")
+        w.testo("x"); w.tasto(LEFT); w.aspetta_letti(); w.testo("y")
         ok("anteprima: la casella, la lista principale ferma", w.resta(LISTA) == l0 and w.resta(CAMPO) == rif[""])
         fuori()
         ok("anteprima: la sinistra scrive prima della x (yx)", w.vedi(CAMPO_PV) == senza and senza != pv0 and senza != rpv)
@@ -796,7 +803,7 @@ def main():
         ok("cambio di riquadro: il campo lasciato non ha la casella", w.vedi(meta) == r_fermo)
         w.lontano(); w.clic(340, Y_CAMPO); w.tasto(HOME); w.testo("c")
         ok("primo clic sul campo di un riquadro non attivo: lo attiva e basta (abc)", w.vedi(meta) == r_abc)
-        w.lontano(); w.clic(340, Y_CAMPO); w.tasto(HOME); w.testo("x")
+        w.lontano(); w.clic(340, Y_CAMPO); w.tasto(HOME); w.aspetta_letti(); w.testo("x")
         fuori()
         ok("il secondo clic dà la casella: Home poi x va all'inizio (xabc)", r_xabc != r_abc and w.vedi(meta) == r_xabc)
         vuota(); w.testo("ab"); c = dove_cursore(meta); w.tasto(F6); time.sleep(0.5)

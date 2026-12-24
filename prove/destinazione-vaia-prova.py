@@ -17,7 +17,7 @@ import os, runpy, shutil, subprocess, sys, time
 QUI = os.path.dirname(os.path.abspath(__file__))
 P = runpy.run_path(os.path.join(QUI, "filtro-casella-prova.py"), run_name="filtro")
 U, lp = P["U"], P["lp"]
-ENTER, END, HOME, ESC = (P[n] for n in ("ENTER", "END", "HOME", "ESC"))
+ENTER, DOWN, HOME, ESC = (P[n] for n in ("ENTER", "DOWN", "HOME", "ESC"))
 RADICE = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "destinazione")
 LINK = 60                         # collegamenti nella cartella "zzlk": il doppio di quelli che si vedono
 LENTO = 150                       # ms in più per leggere ogni collegamento
@@ -126,9 +126,13 @@ def main():
         for n in os.listdir(os.path.join(RADICE, "zzlk")):
             os.utime(os.path.join(RADICE, "zzlk", n))
         entra("zzlk")
-        time.sleep(0.25)  # la cartella letta, o Fine muove il cursore nella lista di prima
-        w.tasto(END)  # "normale.txt", senza destinazione: in fondo prima e dopo
-        rotella(40)   # in cima, lontano dal cursore
+        time.sleep(0.25)  # la cartella letta, o i tasti muovono il cursore nella lista di prima
+        # il cursore sul 21° collegamento, non ancora letto: quando arriva la sua destinazione sale di una riga. Una
+        # riga che non cambia posto non direbbe niente: lo scorrimento non la seguirebbe nemmeno se la si vedesse
+        w.tasto(HOME)
+        for _ in range(20):
+            w.tasto(DOWN)
+        rotella(-40)  # in fondo, lontano dal cursore
         time.sleep(LINK * LENTO / 1000 + 2.0)
         ok("il cursore non era in vista: lo scorrimento non va da lui", not cursore_in_vista(colore))
         w.tasto(ESC)

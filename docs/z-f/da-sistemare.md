@@ -38,15 +38,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   DESIGN comune §7 («durante una rinomina», su `dev-core`) si precisa con la correzione.
 
 - [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
-  usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`: dal codice, lì il filtro era
-  rimasto vuoto, cioè la "o" mandata non è arrivata (non provato). Non si è ripetuta nei 12 lanci interi dopo, a PC fermo.
-  Da fare: se ricapita, guardare `build\casella-cursore.png` (`--foto`) e capire perché i caratteri si perdono.
+  usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`. Dal codice, due cause possibili,
+  non provate: il filtro rimasto vuoto (la "o" mandata non è arrivata), o la finestra senza il fuoco, che non disegna il
+  cursore (la finestra ora è disabilitata e non lo prende più). Non si è ripetuta nei 12 lanci interi dopo, a PC fermo.
+  Da fare: se ricapita, guardare `build\casella-cursore.png` (`--foto`): dice quale delle due.
 
-- [ ] **[z]f: le altre prove a messaggi prendono la tastiera di chi usa il PC** (prompt 190). L'app chiama `SetFocus`
+- [ ] **[z]f: le altre prove a messaggi possono prendere la tastiera di chi usa il PC** (prompt 190). L'app chiama `SetFocus`
   a ogni clic: una finestra di prova può andare in primo piano, ricevere ciò che si scrive e perdere il cursore del
   filtro a metà di un caso. `filtro-casella-prova.py` ora la disabilita (`EnableWindow`), e con lei le prove che
   usano la sua `Finestra`; restano la finestra del confronto di `menu-lista-prova.py` e le prove su
-  `finestra-prova.py`, `finestre-prova.py` (non provate). Da fare: disabilitare anche quelle che non ne hanno bisogno.
+  `finestra-prova.py`, `finestre-prova.py` (non provate). Da fare: disabilitare anche le loro finestre, dove il caso
+  non ha bisogno del fuoco.
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la
