@@ -78,6 +78,10 @@ struct TabList : TableState {
     // Il cursore è stato mosso, o messo su una voce precisa, da quando si è entrati in questa cartella:
     // quello mai mosso è nato sulla prima voce (cursorHeld, app.cpp)
     bool cursorMoved = false;
+    // Quanti gesti, in questa cartella, hanno cambiato la selezione senza muovere il cursore (clic nel vuoto, un
+    // rettangolo che non tocca niente, Esc, Ctrl+A): li guarda selMark, perché col cursore mai mosso la selezione la
+    // toglie e la rimette anche il programma
+    uint32_t selGestures = 0;
 };
 
 // Stato di una scheda. Quello della scheda attiva vive direttamente in App (il codice della vista

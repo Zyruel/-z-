@@ -1107,12 +1107,13 @@ static std::wstring selMark(const std::wstring& dir) {
     PaneScope ps(pp);
     if (!A.cur || !samePath(dir, A.cur->path)) return L"";
     // Per Destinazione il cursore mai mosso e la voce selezionata (anche su un'altra riga) l'utente non li ha scelti, e
-    // cursorToView li sposta da sé: di suo ci sono solo il filtro per nome, ciò che ha eliminato (la selezione passata
-    // alla voce dopo, con Canc, è sua) e l'avere tolto la selezione con un clic nel vuoto (il numero delle voci). Con
-    // un filtro di colonna o un gruppo chiuso, e negli altri ordini, vale l'impronta intera
+    // cursorToView li sposta, li toglie e li rimette da sé: di suo ci sono solo il filtro per nome, ciò che ha eliminato
+    // (la selezione passata alla voce dopo, con Canc, è sua) e i gesti che cambiano la selezione lasciando fermo il
+    // cursore (TabList::selGestures). Quante voci sono selezionate quindi non conta. Con un filtro di colonna o un
+    // gruppo chiuso, e negli altri ordini, vale l'impronta intera
     const bool untouched = !cursorHeld(A) && cursorUntouched() && !A.colFilter.any() && A.groupClosed.empty();
     return std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" +
-           (untouched ? L"nato|" + std::to_wstring(selCount(nullptr)) + L"|" + std::to_wstring(g_deleteAsks) + L"|" + A.filter
+           (untouched ? L"nato|" + std::to_wstring(A.selGestures) + L"|" + std::to_wstring(g_deleteAsks) + L"|" + A.filter
                       : selPrint(false));
 }
 
@@ -1179,6 +1180,8 @@ static void pasteFiles(const std::wstring& dest) {
 // definitivo e lo chiede lei.
 static void deleteSelected(bool permanent) {
     if (!A.cur || zipReadOnly()) return;
+    // Niente da eliminare (selectedEntries vuoto): non conta come eliminazione per selMark
+    if (selCount(nullptr) == 0 && !cursorActs()) return;
     g_deleteAsks++;
     if (A.cur->isDrives || permanent || !oleReady()) { shellVerb("delete", permanent); return; }
     std::vector<std::wstring> src;

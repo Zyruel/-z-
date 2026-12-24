@@ -444,10 +444,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       e a lista scorsa. Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza nessuna
       voce in vista (righe vuote, intestazioni di gruppi chiusi) niente resta selezionato. Resta mai
       mosso. Con più voci selezionate la selezione non si tocca;
-    - finché il cursore è mai mosso e la sua voce non si vede né è selezionata, quella voce non vale
-      da sola: Canc, Ctrl+C e Invio non agiscono su di lei, e allo stesso modo Ctrl+X, Maiusc+Canc e
-      le altre azioni senza selezione; Esc non la seleziona e Ctrl+Spazio la porta in vista prima di
-      selezionarla (per queste altre azioni, Esc e Ctrl+Spazio: *Proposta*);
+    - ordinando per Destinazione, finché il cursore è mai mosso e la sua voce non si vede né è
+      selezionata, quella voce non vale da sola: Canc, Ctrl+C e Invio non agiscono su di lei, e allo
+      stesso modo Ctrl+X, Maiusc+Canc e le altre azioni senza selezione; Esc non la seleziona e
+      Ctrl+Spazio la porta in vista prima di selezionarla (per queste altre azioni, Esc e
+      Ctrl+Spazio: *Proposta*);
     - conta come mosso anche il cursore messo su una voce precisa (tornando indietro,
       `/select`, «Apri percorso file»), su una voce aperta, e quello su cui si preme Ctrl+Spazio,
       il tasto Menu (o Maiusc+F10) o F2, anche se poi Esc: con quei tre gesti si è agito sulla voce.
@@ -524,7 +525,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     «Uguali», «In calcolo»: l'ordine dell'ordinamento per Stato, anche nel menu del filtro; le
     cartelle «con differenze» stanno con «Diversi»). «Solo a sinistra» e «Solo a destra» sono due
     valori, ognuno col suo conteggio: filtri e gruppi sono della coppia, e «Solo qui» non diceva da
-    che parte (*Deciso*, Zyruel, 21/12/2026).
+    che parte (*Deciso*).
     - in Questo PC solo Tipo (i tipi di unità);
     - Attributi non c'è: una voce ha più attributi, e in un gruppo deve starci una volta sola;
     - il raggruppamento è della cartella, come la vista: si ricorda per cartella (`viste.txt`), le

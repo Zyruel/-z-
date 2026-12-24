@@ -31,15 +31,16 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z]f: confronto per Destinazione ridotto a icona mentre arrivano le destinazioni: può restare selezionata una
-  voce fuori vista** (controllo del 196; `app/z-f/app.cpp`, `firstShownItem`; c'era già prima). Dal codice, non provato.
-  Senza spazio si prende la voce più vicina allo scorrimento: se quel tratto del lato ha solo righe vuote, riaprendo la
-  finestra la voce selezionata non si vede. Da fare: nel confronto, senza spazio, spostare il solo cursore.
+- [ ] **[z]f: Questo PC riletto per Destinazione può scorrere sotto un gesto** (revisione del 196; `app/z-f/app.cpp`,
+  `resort`; c'era già prima). Dal codice, non provato. `linksDrivesFill` riordina subito anche con un gesto in corso, e
+  `resort` chiama `ensureVisible` senza guardare `rowsHeld()`, che `onListing` invece rispetta: con più unità di quante
+  se ne vedono, inserita una chiavetta mentre si trascina un file, la lista può scorrere sotto il mouse. Da fare: per la
+  cartella riletta (`seenBefore`) non scorrere se `rowsHeld()`, salvo rinomina.
 
-- [ ] **[z]f: la selezione tolta da `cursorToView` conta come gesto dell'utente per la copia nella stessa cartella**
-  (controllo del 196; `app/z-f/fileops.cpp`, `selMark`). Dal codice, non provato. Confronto per Destinazione, Ctrl+V
-  mentre le destinazioni arrivano e il lato resta senza voci in vista: il cursore poi non va sulla copia. Da fare: nel
-  segno distinguere la selezione tolta dal programma da quella tolta con un clic nel vuoto.
+- [ ] **[z]f: la rilettura per Destinazione non ha una misura** (revisione del 196; `app/z-f/app.cpp`, `onListing`,
+  `app/z-f/links.cpp`, `linksKnown`; c'era già prima). `linksKnown` compone una stringa per ogni collegamento, due volte
+  a rilettura, sul thread UI, e F12 misura solo l'ordinamento (CLAUDE.md, principio 2). Da fare: misurare la rilettura
+  di una cartella con migliaia di `.lnk` e scrivere la riga «Misurato» in ARCHITETTURA, «Collegamenti».
 
 - [ ] **[z]f: rinomina rimasta aperta nell'anteprima e tasti nella lista: i comandi della finestra passano**
   (controllo del 195; `app/z-f/input.cpp`, `onKey`, `historyCmd`; c'era già prima). Dal codice, non provato. Anteprima

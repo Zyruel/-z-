@@ -1194,6 +1194,7 @@ static void onListing(Listing* l) {
     applyFilter();
     A.sel = 0;
     A.cursorMoved = false; // cartella nuova: il cursore nasce sulla prima voce, salvo una chiesta per nome
+    A.selGestures = 0;     // i gesti di un'altra cartella non contano qui (selMark)
     A.scrollY = A.scrollTarget = 0;
     if (!A.pendingSelect.empty()) {
         for (int i = 0; i < (int)A.view.size(); i++)

@@ -36,6 +36,7 @@ struct Marquee {
     std::vector<uint8_t> base;  // selezione prima del clic (per indice di voce)
     int sel = 0, anchor = -1;   // cursore e ancora prima del clic
     bool moved = false;         // …e se il cursore era mosso (TabList::cursorMoved): torna con lui
+    uint32_t selGestures = 0;   // …e TabList::selGestures: Esc annulla anche il gesto contato
     bool lost = false;          // chiuso col tasto ancora premuto (un'altra cartella, Esc): fino al rilascio niente hover né tooltip
 };
 static thread_local Marquee* t_mq = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
@@ -158,6 +159,7 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl, bool blank) {
     MQ.sel = A.sel;
     MQ.anchor = A.anchor;
     MQ.moved = A.cursorMoved;
+    MQ.selGestures = A.selGestures;
     MQ.cur = A.cur ? A.cur->id : 0;
     MQ.preview = g_inPane > 0;
     MQ.armed = true;
@@ -176,6 +178,7 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl, bool blank) {
             moveCursorTo(r, shift, ctrl);
         }
     } else if (!shift && !ctrl && !blank && groupHeadAt(x, y) < 0) {
+        if (selCount(nullptr)) A.selGestures++;
         selClear(); // clic sullo spazio vuoto: toglie la selezione, il cursore resta (come Explorer). Sull'intestazione di un gruppo il clic chiude o apre e basta
     }
     SetCapture(A.hwnd);
@@ -223,6 +226,10 @@ static void mqUpdate() {
         A.anchor = (int)A.view[cellAt(MQ.x0, MQ.y0)];
         A.sel = std::min(std::max(i0, cellAt(xc, yc)), i1 - 1);
         A.cursorMoved = true;
+    } else if (MQ.mode == MQ_REPLACE && std::find(MQ.base.begin(), MQ.base.end(), 1) != MQ.base.end()) {
+        // Partito dove il clic non toglie la selezione (un'intestazione di gruppo, una riga vuota del confronto), il
+        // rettangolo che non tocca niente la toglie lo stesso
+        A.selGestures = MQ.selGestures + 1;
     }
     A.dirty = true;
     A.mqMs = nowMs() - t0;
@@ -335,6 +342,7 @@ static bool mqCancel() {
         A.sel = MQ.sel;
         A.anchor = MQ.anchor;
         A.cursorMoved = MQ.moved;
+        A.selGestures = MQ.selGestures;
     }
     mqEnd();
     return true;

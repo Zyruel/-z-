@@ -469,8 +469,12 @@ static void onKey(WPARAM vk, bool alt) {
         if (!A.filter.empty()) { A.filter.clear(); rebuildView(true); }
         else if (A.colFilter.any()) { A.colFilter.clear(); rebuildView(true); }
         else if (g_inPane && selCount(nullptr) <= 1) PV.keys = false; // nell'anteprima, poi la tastiera torna alla lista
-        else if (cursorActs()) selOnly(A.sel);
-        else selClear(); // il cursore non scelto e fuori vista non diventa una selezione (DESIGN §7, colonna Destinazione)
+        else {
+            const std::vector<uint8_t> was = A.selFlags;
+            if (cursorActs()) selOnly(A.sel);
+            else selClear(); // il cursore non scelto e fuori vista non diventa una selezione (DESIGN §7, colonna Destinazione)
+            if (A.selFlags != was) A.selGestures++;
+        }
         A.dirty = true;
         break;
     case VK_SPACE:
@@ -488,7 +492,11 @@ static void onKey(WPARAM vk, bool alt) {
         break;
     default:
         if (ctrl && vk >= '1' && vk <= '9') tabActivate(vk == '9' ? (int)A.tabs.size() - 1 : (int)(vk - '1'));
-        else if (ctrl && vk == 'A') { for (uint32_t ei : A.view) A.selFlags[ei] = 1; A.dirty = true; }
+        else if (ctrl && vk == 'A') {
+            if (selCount(nullptr) < (int)A.view.size()) A.selGestures++;
+            for (uint32_t ei : A.view) A.selFlags[ei] = 1;
+            A.dirty = true;
+        }
         else if (ctrl && vk == 'V') smartPaste();
         break;
     }
@@ -541,7 +549,9 @@ static bool windowButtonAt(int x, int y) {
     return ch == CH_SIDEBAR || ch == CH_PROFILE || ch == CH_GROUP_FAV || ch == CH_GROUP_PC || cmpSwitchAt(x, y); // anche l'interruttore «Per contenuto»: è della finestra
 }
 
-// Un clic o un tasto (non un modificatore tenuto premuto) mentre il menu della shell si costruisce
+// Ciò che un clic o un tasto fa prima del suo messaggio: segna l'ora del clic, annulla il menu della shell che si
+// sta costruendo (un modificatore tenuto premuto no), ridà la tastiera dalla casella del filtro alla lista e, sulla
+// fila di schede di un riquadro non attivo, lo attiva
 static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK) g_clickAt = nowMs();
     if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_NCLBUTTONDOWN ||

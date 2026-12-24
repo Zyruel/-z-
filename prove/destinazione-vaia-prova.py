@@ -15,7 +15,11 @@
 #   del confronto senza voci in vista, cursore e selezione su due righe dopo F6, il clic nel vuoto. Invio agisce
 #   invece sulla voce selezionata anche scorsa fuori vista. Usa la
 #   copia con appunti e Cestino finti di filtro-casella-prova.py, che qui scrive anche i comandi della shell (e non
-#   elimina niente); con --exe questi casi non girano, perché la build data agirebbe sul Cestino vero.
+#   elimina niente); con --exe questi casi non girano, perché la build data agirebbe sul Cestino vero;
+# - la copia nella stessa cartella prende il cursore mai mosso anche se intanto l'ordine ha tolto la selezione o si è
+#   premuto Canc senza niente da eliminare o si sono fatti gesti sulla selezione in un'altra cartella, non dopo un
+#   clic nel vuoto o un rettangolo su righe vuote. Nella copia finta Incolla copia il file scritto in
+#   incolla-finto.txt, dopo 6 s.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
 # ridotta, va sotto le altre senza attivarsi e si chiude per PID. In «Vai a» non si preme mai Invio. Scrive
 # impostazioni.txt e preferiti.txt di z-f-dev e li rimette; il resto (recenti) con dati-dev.sh:
@@ -58,6 +62,19 @@ FINTI_DI_QUI = (
      '    for (uint32_t ei : items) fintiScrivi(L"shell", std::wstring(verb, verb + strlen(verb)) + L" " + A.cur->name(A.cur->e[ei]));\n'
      '    if (!strcmp(verb, "delete")) return;\n'
      '    bool cut = !strcmp(verb, "cut");\n'),
+    # Incolla (Ctrl+V) senza gli appunti veri: il file il cui percorso sta nel file di ZF_FINTI_INCOLLA
+    ("app/z-f/shell.cpp", "static bool clipHasFiles() {\n    return false;\n",
+     'static bool clipHasFiles() {\n    return GetEnvironmentVariableW(L"ZF_FINTI_INCOLLA", nullptr, 0) != 0;\n'),
+    ("app/z-f/fileops.cpp", '    if (FAILED(OleGetClipboard(&d)) || !d) return;\n    hdropPaths(d, j->src);\n',
+     '    wchar_t fp[MAX_PATH], s[MAX_PATH] = {};\n'
+     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_INCOLLA", fp, MAX_PATH)) return;\n'
+     '    if (FILE* f = _wfsopen(fp, L"r, ccs=UTF-8", 0x40)) { fgetws(s, MAX_PATH, f); fclose(f); }\n'
+     '    if (!s[0]) return;\n'
+     '    Sleep(6000);\n'
+     '    j->src = { s };\n'
+     '    runTransfer(j, false);\n'
+     '    return;\n'
+     '    hdropPaths(d, j->src);\n'),
 )
 DEL = 46
 
@@ -84,6 +101,9 @@ def main():
     exe = P["compila_finti"](FINTI_DI_QUI) if finti else a[a.index("--exe") + 1]
     registro = os.path.join(os.path.dirname(os.path.abspath(exe)), "appunti-finti.txt")
     os.environ["ZF_FINTI_LOG"] = registro  # lo eredita la finestra di prova
+    incolla = os.path.join(os.path.dirname(os.path.abspath(exe)), "incolla-finto.txt")
+    if finti:
+        os.environ["ZF_FINTI_INCOLLA"] = incolla
     foto = "--foto" in a
     prepara()
     dati = os.path.join(os.environ["APPDATA"], "z-f-dev")
@@ -169,6 +189,11 @@ def main():
     AZIONI = (("Canc", lambda: w.tasto(DEL)), ("Ctrl+C", lambda: w.con([P["CTRL"]], ord("C"))),
               ("Ctrl+X", lambda: w.con([P["CTRL"]], ord("X"))), ("Maiusc+Canc", lambda: w.con([P["SHIFT"]], DEL)),
               ("Invio", lambda: w.tasto(ENTER)))
+
+    def da_incollare(cartella, nome):
+        """Il file che il prossimo Ctrl+V della copia finta incolla."""
+        with open(incolla, "w", encoding="utf-8") as f:
+            f.write(os.path.join(RADICE, cartella, nome))
 
     def arrivate():
         time.sleep(LINK * LENTO / 1000 + 2.0)
@@ -305,6 +330,61 @@ def main():
             if fatto != ["apre l01.lnk"]:
                 print("      ", fatto)
             su()
+
+            # la copia nella stessa cartella di l05 (non la prima voce) con un clic nel vuoto intanto: non prende il
+            # cursore. Annullato con Esc il clic, sì
+            for annullato in (False, True):
+                rileggi()
+                apri_zzlk()
+                w.testo("l0")
+                arrivate()
+                da_incollare("zzlk", "l05.lnk")
+                w.con([P["CTRL"]], ord("V"))
+                if annullato:
+                    w.post(0x200, 0, lp(700, 700))
+                    w.post(0x201, 1, lp(700, 700))
+                    w.tasto(ESC)
+                    w.post(0x202, 0, lp(700, 700))
+                else:
+                    w.clic(700, 700)
+                w.post(0x200, 0, lp(*FUORI))
+                time.sleep(8.0)  # la copia dura 6 s, poi la rilettura e la sua destinazione
+                copiato = os.path.exists(os.path.join(RADICE, "zzlk", "l05 (2).lnk"))
+                if annullato:
+                    fatto = agisce(lambda: w.tasto(DEL))
+                    ok("copia nella stessa cartella, clic nel vuoto annullato con Esc: il cursore va sulla copia",
+                       copiato and fatto == ["cestino l05 (2).lnk"])
+                    if fatto != ["cestino l05 (2).lnk"]:
+                        print("      ", copiato, fatto)
+                else:
+                    ok("copia nella stessa cartella con un clic nel vuoto: la copia non prende il cursore",
+                       copiato and fondo_righe().count(selezionata) == 0)
+                w.tasto(ESC)  # il filtro
+                su()
+                if copiato:
+                    os.remove(os.path.join(RADICE, "zzlk", "l05 (2).lnk"))
+                time.sleep(0.8)
+
+            # i gesti sulla selezione fatti intanto in un'altra cartella non contano: tornati, la copia prende il cursore
+            rileggi()
+            apri_zzlk()
+            arrivate()
+            da_incollare("zzlk", "l05.lnk")
+            w.con([P["CTRL"]], ord("V"))
+            su()
+            w.con([P["CTRL"]], ord("A"))
+            indietro()
+            time.sleep(8.0)
+            copiato = os.path.exists(os.path.join(RADICE, "zzlk", "l05 (2).lnk"))
+            fatto = agisce(lambda: w.tasto(DEL))
+            ok("copia nella stessa cartella, Ctrl+A intanto in un'altra: tornati, il cursore va sulla copia",
+               copiato and fatto == ["cestino l05 (2).lnk"])
+            if fatto != ["cestino l05 (2).lnk"]:
+                print("      ", copiato, fatto)
+            su()
+            if copiato:
+                os.remove(os.path.join(RADICE, "zzlk", "l05 (2).lnk"))
+            time.sleep(0.8)
 
         rileggi()
         apri_zzlk()
@@ -647,6 +727,75 @@ def main():
                fatto == ["cestino l01.lnk"])
             if fatto != ["cestino l01.lnk"]:
                 print("      ", fatto)
+
+            # la copia nella stessa cartella chiesta con una voce selezionata, mentre l'ordine lascia il lato senza voci
+            # in vista e la selezione si toglie da sé: il cursore va lo stesso sulla copia, anche se intanto si è
+            # premuto Canc, che lì non elimina niente
+            copia = os.path.join(RADICE, "corta", "l05 (2).lnk")
+            for canc in (False, True):
+                w.chiudi()
+                if os.path.exists(copia):
+                    os.remove(copia)
+                confronta("corta", "zzlk")
+                rileggi("corta")
+                w.tasto(0x74)
+                time.sleep(0.3)
+                w.clic(385, 84)
+                da_incollare("corta", "l05.lnk")
+                w.con([P["CTRL"]], ord("V"))
+                rotella(-40)
+                time.sleep(3.0)  # le destinazioni di «corta» sono arrivate, la copia (6 s) è in corso
+                a_vuoto = agisce(lambda: w.tasto(DEL)) if canc else []
+                arrivate()
+                fatto = agisce(lambda: w.tasto(DEL))
+                nome = "confronto, copia mentre il lato resta senza voci in vista%s: il cursore va sulla copia" % (
+                    " e Canc a vuoto" if canc else "")
+                ok(nome, a_vuoto == [] and fatto == ["cestino l05 (2).lnk"])
+                if a_vuoto != [] or fatto != ["cestino l05 (2).lnk"]:
+                    print("      ", a_vuoto, fatto)
+
+            # un rettangolo sulle righe vuote del lato non tocca niente e toglie la selezione: la copia non prende il cursore
+            w.chiudi()
+            if os.path.exists(copia):
+                os.remove(copia)
+            confronta("corta", "zzlk")
+            w.clic(385, 84)  # per Destinazione, già lette
+            time.sleep(0.5)
+            da_incollare("corta", "l05.lnk")
+            w.con([P["CTRL"]], ord("V"))
+            w.post(0x201, 1, lp(300, 500))
+            w.post(0x200, 1, lp(320, 640))
+            w.post(0x202, 0, lp(320, 640))
+            w.post(0x200, 0, lp(*FUORI))
+            time.sleep(8.0)
+            copiato = os.path.exists(copia)
+            fatto = agisce(lambda: w.tasto(DEL))
+            ok("confronto, rettangolo sulle righe vuote durante la copia: la copia non prende il cursore",
+               copiato and fatto == ["cestino l01.lnk"])
+            if fatto != ["cestino l01.lnk"]:
+                print("      ", copiato, fatto)
+
+            # confronto ridotto a icona mentre arrivano le destinazioni, col lato scorso dove non ha voci: mostrata, niente
+            # è selezionato fuori vista
+            w.chiudi()
+            if os.path.exists(copia):
+                os.remove(copia)
+            confronta("corta", "zzlk")
+            rileggi("corta")
+            w.tasto(0x74)
+            time.sleep(0.3)
+            w.clic(385, 84)
+            rotella(-40)
+            U.ShowWindow(w.h, 7)  # SW_SHOWMINNOACTIVE
+            arrivate()
+            ridotta = bool(U.IsIconic(w.h))
+            U.ShowWindow(w.h, 4)  # SW_SHOWNOACTIVATE
+            time.sleep(1.0)
+            fatto = agisce(lambda: w.tasto(DEL))
+            ok("confronto ridotto a icona mentre arrivano le destinazioni: Canc non agisce su voci fuori vista",
+               ridotta and fatto == [])
+            if not ridotta or fatto:
+                print("      ", ridotta, fatto)
     finally:
         w.chiudi()
         for f, testo in prima.items():

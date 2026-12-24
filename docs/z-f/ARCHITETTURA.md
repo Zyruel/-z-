@@ -4562,8 +4562,12 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   - Per il cursore dopo una copia nella stessa cartella (`selMark`, `fileops.cpp`), per
     Destinazione un cursore `cursorUntouched` (mai mosso, con al più una voce selezionata, dovunque)
     senza filtri di colonna né gruppi chiusi non conta come scelta dell'utente (il riordino lo sposta
-    da sé): nel segno restano quante voci sono selezionate, il filtro per nome e le eliminazioni
-    chieste (`g_deleteAsks`: la selezione passata alla voce dopo, con Canc).
+    da sé).
+  - Nel segno di quel cursore restano il filtro per nome, le eliminazioni chieste (`g_deleteAsks`:
+    la selezione passata alla voce dopo, con Canc; un Canc senza niente da eliminare non conta) e i
+    gesti che cambiano la selezione lasciando fermo il cursore (`TabList::selGestures`, da zero in
+    ogni cartella: clic nel vuoto, rettangolo che non tocca niente, Esc, Ctrl+A). Quante voci sono
+    selezionate non entra: il programma la toglie da sé.
   - `cursorHeld` (mosso, o un ordine che non è Destinazione) decide `cursorSeenAt`, il primo
     riordino di Questo PC e `cursorName`: schede salvate e Dividi hanno il nome sotto il cursore, o
     niente (la prima voce) se non ci si sta sopra.
