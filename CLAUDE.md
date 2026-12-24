@@ -238,7 +238,7 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`:
     la voce di un posto, i posti tra due posizioni, la posizione lungo l'asse; la usa il confronto di
     due cartelle), il disegno
-    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con
+    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, col richiamo `appKeysElsewhere` e con
     `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista
     (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla);
   - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con

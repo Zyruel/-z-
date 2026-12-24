@@ -59,7 +59,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     seconda finestra dà 2), e alla fine lo scambio non è più in corso (0). `motore-minimo` esce 0 anche
     con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
     del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
-    `--prova-filtro` (dal 174) dà 59 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
+    `--prova-filtro` (dal 174) dà 66 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
     dà 36 righe «prova colonne», tutte a 1 (tutte e due aspettano che la finestra non sia più ridotta a
     icona: `finestra-prova.py <pid> dietro`); `--colonne-nascoste` accende `TableCols::hideUnfit`
     per le prove a schermo. Il registro si accumula tra i
@@ -227,11 +227,17 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - `menu-lista-prova.py`: il menu della lista si chiude se cambia ciò su cui agirebbe; a soli messaggi, con Cestino e
   appunti finti (compila la sua copia);
 - `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,
-  riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce);
-  Ctrl, Maiusc e AltGr con lo stato dei tasti della sola finestra di prova, niente appunti;
+  riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce).
+  Mentre si corregge: `--caso <testo>` (ripetibile) fa solo i blocchi con un caso che lo contiene (4–15 s
+  invece di 107); `--finti` (compila una copia) aggiunge incolla e taglio a menu aperto. Ctrl, Maiusc e AltGr
+  con lo stato dei tasti della sola finestra di prova, niente appunti veri;
+- `destinazione-vaia-prova.py` (186): l'ordine per Destinazione e l'icona dello zip in «Vai a», a soli messaggi
+  (`--exe <file>`, `--foto`); con `prove/dati-dev.sh salva|rimetti` intorno;
 - `zt-filtro-casella-prova.py` (178): la stessa casella in [z]t, a soli messaggi (`--exe <file>`, `--foto` salva
-  `build\casella-zt-N.png`); vuole `build\processo-prova.exe` (`build.bat prova prove\processo-prova.cpp
-  user32.lib advapi32.lib`), usa chiavi finte in `HKCU\Software\z-t-prova` e rimette `impostazioni.txt` di `z-t-dev`;
+  `build\casella-zt-N.png`; `--caso <testo>`, ripetibile, mentre si corregge: solo i blocchi con un caso che lo
+  contiene nel nome, in 3–15 s invece di circa 2 minuti); vuole `build\processo-prova.exe` (`build.bat prova
+  prove\processo-prova.cpp user32.lib advapi32.lib`), usa chiavi finte in `HKCU\Software\z-t-prova` e rimette
+  `impostazioni.txt` di `z-t-dev`;
 - `clic-rimandato-prova.py` (155): il clic rimandato su una voce già selezionata con la cartella che
   cambia a tasto premuto (messaggi alla finestra, foto in `build\clic-rimandato-N.png`);
 - `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
@@ -472,7 +478,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   a fine riga nei file finti si scrivono `\x20`: lo strumento Edit li toglie (nel 004 i "due
   spazi che vanno a capo" erano spariti);
 - misure e confronti a parte, senza interfaccia: `zip-prova.cpp`, `collegamenti-prova.cpp`,
-  `dialoghi-prova.cpp`, `shell-verbi.cpp`, `vai-a-misura.cpp`, `vai-a-esegue-prova.cpp` (`app\z-f\runcmd.cpp` incluso com'è: file e comandi di "Vai a", 28 casi e il tempo; `build.bat prova prove\vai-a-esegue-prova.cpp user32.lib advapi32.lib`), `costi-frame.cpp`,
+  `dialoghi-prova.cpp`, `shell-verbi.cpp`, `colonne-nascoste-prova.cpp` (le colonne nascoste per spazio e «non ci sta», senza finestra), `vai-a-misura.cpp`, `vai-a-esegue-prova.cpp` (`app\z-f\runcmd.cpp` incluso com'è: file e comandi di "Vai a", 28 casi e il tempo; `build.bat prova prove\vai-a-esegue-prova.cpp user32.lib advapi32.lib`), `costi-frame.cpp`,
   `ime-avvio.cpp`, `coda-miniature-misura.cpp` (`thQueuesTakeBack` con code miste, com'era e
   com'è), `processi-prova.cpp` (per [z]t: cosa si legge dei processi senza diritti e quanto costa,
   per sezioni; il comando di compilazione in cima al file, i numeri in `docs/z-t/ARCHITETTURA.md`), `icona-grande-prova.cpp`, `icona-misure.cpp` (l'icona di [z]f a ogni misura

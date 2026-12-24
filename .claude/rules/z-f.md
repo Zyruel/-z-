@@ -65,7 +65,7 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     cartelle, con `drawBarCount` del motore) e `drawBarFilter` (`render.cpp`, con
     `tableFilterBarDraw` del motore);
   - le colonne di Dettagli (`columns.cpp`): `kCols` (le colonne dei file per le funzioni
-    `tableCol*` del motore, `core/table-cols.cpp`), `kColOrder`, `colWanted`, `colStart`/
+    `tableCol*` del motore, `core/table-cols.cpp`), `kColOrder`, `colApplies`/`colWanted`, `colStart`/
     `colEnd`, `colText`, `colTitle`, dove sta l'intestazione (`colHead`); i bordi di [z]f per il
     trascinamento del motore (`FileEdges`, `listmouse.cpp`); il nome come si mostra, con le
     estensioni nascoste: `shownLen`;
