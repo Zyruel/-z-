@@ -11,7 +11,8 @@
 #   python -I -X utf8 prove/filtro-casella-prova.py [--exe <file> | --finti] [--caso <testo>]… [--foto]
 #   bash prove/dati-dev.sh rimetti casella
 # Esce con 1 se un caso non torna; con --foto salva le foto dei casi falliti in build\casella-<numero>.png (e in
-# build\casella-cursore.png quella di quando il cursore del campo non si trova, che ferma il lancio).
+# build\casella-cursore.png quella di quando il cursore del campo o della casella del nome non si trova, che ferma
+# il lancio).
 # --caso <testo> (ripetibile, mentre si corregge) fa girare solo i blocchi che hanno un caso il cui nome
 # contiene il testo (maiuscole e minuscole uguali): pochi secondi, e il riepilogo dice «N casi su M».
 # Un blocco è un pezzo che riparte da vuota(), con uno o più casi che si passano lo stato. Una foto, in un
@@ -51,6 +52,8 @@ PREMUTI = (0x201, 0x203, 0x204, 0x207)  # i messaggi di un tasto del mouse premu
 MISURA = (1400, 900)
 CAMPO = (256, 866, 556, 892)      # il campo del filtro della lista
 CAMPO_PV = (1088, 866, 1204, 892) # quello dell'anteprima di una cartella
+NOME = (288, 103, 386, 119)       # dentro la casella del nome sulla prima riga della lista (anche col riquadro diviso)
+NOME_PV = (1119, 103, 1165, 119)  # e su quella dell'anteprima
 LISTA = (256, 98, 1080, 860)      # le righe della lista
 Y_CAMPO = 879
 VUOTO = (700, 879)                # barra di stato tra filtro e contatori: niente da cliccare, la casella perde la tastiera
@@ -658,6 +661,37 @@ def main():
         fondo = col[c[-1] + 4]
         return all(col[x] == fondo for x in c) and any(col[x] != fondo for x in range(2, c[0]))
 
+    def anteprima():
+        """La lista non filtrata, col cursore su "sotto" e la sua anteprima riletta."""
+        vuota()
+        time.sleep(1.0)
+
+    def rinomina_rimasta():
+        """F2 sulla voce del cursore e un nome non valido: la casella resta aperta."""
+        w.tasto(F2); w.testo("<"); w.tasto(ENTER); time.sleep(0.5)
+
+    def casella_nome(zona=NOME):
+        """La casella di rinomina_rimasta com'è col cursore (i tasti sono suoi) e senza (sono altrove). Senza è la
+        stessa foto con la colonna del cursore presa da quella col cursore un posto più indietro."""
+        con = w.resta(zona)
+        w.tasto(LEFT)
+        dietro = w.resta(zona)
+        w.tasto(RIGHT)
+        larga = zona[2] - zona[0]
+        a, b = colonne(con, zona), colonne(dietro, zona)
+        diverse = [x for x in range(larga) if a[x] != b[x]]
+        qui = [x for x in diverse if x > (diverse[0] + diverse[-1]) / 2]
+        if not qui or qui[-1] - qui[0] > 1:
+            if foto:  # il lancio si ferma qui, senza un caso fallito da fotografare
+                w.foto(os.path.join(QUI, "..", "build", "casella-cursore.png"))
+            raise SystemExit("il cursore della casella del nome non si trova: colonne %r" % diverse)
+        senza = bytearray(con)
+        for x in qui:
+            for y in range(zona[3] - zona[1]):
+                i = (y * larga + x) * 4
+                senza[i:i + 4] = dietro[i:i + 4]
+        return con, bytes(senza)
+
     @blocco
     def cursore_pannelli():
         vuota(); w.testo("ab"); c = dove_cursore()
@@ -693,7 +727,62 @@ def main():
         w.post(0x212, 0, 0)
         ok("menu di sistema chiuso: il cursore torna", w.vedi(CAMPO) == rif["ab"])
 
+    # con una rinomina rimasta aperta il cursore va dove vanno i caratteri (prompt 192): nel filtro dell'altra lista
+    # o nella casella del nome, mai in tutti e due
+    @blocco
+    def cursore_rinomina_rimasta():
+        anteprima(); pv_yx = dalla_pv(w, "yx"); w.tasto(APPS); pv_senza = w.vedi(CAMPO_PV); w.tasto(ESC)
+        anteprima(); rinomina_rimasta(); con, senza = casella_nome()
+        w.lontano(); w.clic(1145, Y_CAMPO); w.testo("yx")
+        ok("rinomina rimasta aperta, si scrive nel filtro dell'anteprima: il cursore è nel filtro",
+           disegnato(pv_yx) and w.vedi(CAMPO_PV) == pv_yx)
+        ok("...e la casella del nome non ce l'ha", w.resta(NOME) == senza)
+        fuori()
+        ok("i tasti tornati alla lista: il cursore torna nella casella del nome", w.vedi(NOME) == con)
+        ok("...e il filtro dell'anteprima non ce l'ha", w.resta(CAMPO_PV) == pv_senza)
+        w.tasto(ESC)
+
+    @blocco
+    def cursore_rinomina_rimasta_anteprima():
+        vuota(); w.testo("o"); w.tasto(APPS); o_senza = w.vedi(CAMPO); w.tasto(ESC)
+        anteprima(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta(); con, senza = casella_nome(NOME_PV)
+        fuori(); w.testo("o")
+        ok("rinomina rimasta aperta nell'anteprima, si scrive nella lista: il cursore è nel suo filtro",
+           w.vedi(CAMPO) == rif["o"])
+        ok("...e la casella del nome nell'anteprima non ce l'ha", w.resta(NOME_PV) == senza)
+        w.con([], TAB)
+        ok("i tasti tornati all'anteprima: il cursore torna nella sua casella", w.vedi(NOME_PV) == con)
+        ok("...e il filtro della lista non ce l'ha", w.resta(CAMPO) == o_senza)
+        w.tasto(ESC)
+
+    @blocco
+    def cursore_rinomina_rimasta_pannelli():
+        anteprima(); rinomina_rimasta(); con, senza = casella_nome()
+        w.lontano(); w.clic(1100, 53); time.sleep(0.5)  # lo spazio vuoto del percorso: «Vai a», la rinomina resta
+        ok("rinomina rimasta aperta, «Vai a»: la casella del nome non ha il cursore", w.vedi(NOME) == senza)
+        w.tasto(ESC); w.tasto(ESC)  # il primo svuota il percorso scritto, il secondo chiude
+        ok("«Vai a» chiuso: il cursore torna nella casella del nome", w.vedi(NOME) == con)
+        w.post(0x211, 0, 0); time.sleep(0.3)  # WM_ENTERMENULOOP, come in cursore_menu_di_windows
+        ok("menu di sistema: la casella del nome non ha il cursore", w.vedi(NOME) == senza)
+        w.post(0x212, 0, 0)
+        ok("menu di sistema chiuso: il cursore torna nella casella del nome", w.vedi(NOME) == con)
+        w.lontano(); w.clic(1040, Y_CAMPO)  # il controllo della vista: un menu di [z]f, la rinomina resta
+        ok("menu di [z]f: la casella del nome non ha il cursore", w.vedi(NOME) == senza)
+        w.tasto(ESC)
+        ok("menu di [z]f chiuso: il cursore torna nella casella del nome", w.vedi(NOME) == con)
+        w.tasto(ESC)
+
     if finti:
+        @blocco
+        def cursore_rinomina_menu_a_comparsa():
+            anteprima(); rinomina_rimasta(); con, senza = casella_nome()
+            w.post(U.RegisterWindowMessageW("z-f-dev.menu"), 0, lp(100, 100)); time.sleep(0.8)
+            ok("finti: rinomina rimasta aperta, menu a comparsa: la casella del nome non ha il cursore",
+               w.vedi(NOME) == senza)
+            time.sleep(4.0)
+            ok("finti: menu a comparsa chiuso: il cursore torna nella casella del nome", w.vedi(NOME) == con)
+            w.tasto(ESC)
+
         @blocco
         def cursore_menu_a_comparsa():
             vuota(); w.testo("ab"); c = dove_cursore()
@@ -762,11 +851,6 @@ def main():
         w.testo("ab"); fuori()
         ok("dall'anteprima al campo della lista: ab va nella lista", w.vedi(CAMPO) == rif["ab"])
 
-    def anteprima():
-        """La lista non filtrata, col cursore su "sotto" e la sua anteprima riletta."""
-        vuota()
-        time.sleep(1.0)
-
     @blocco
     def tab_toglie_la_casella():
         anteprima(); r_q = dalla_pv(w, "yxq")
@@ -777,13 +861,12 @@ def main():
     # una rinomina rimasta aperta nella lista (nome non valido) toglie la casella anche all'anteprima
     @blocco
     def rinomina_e_anteprima():
-        anteprima(); dalla_pv(w, "yxz")
-        w.tasto(APPS); r_z = w.vedi(CAMPO_PV); w.tasto(ESC)  # senza cursore, come durante una rinomina
+        anteprima(); r_z = dalla_pv(w, "yxz")  # scritto dalla sua lista, col cursore dopo il testo
         anteprima(); dalla_pv(w, "yx"); w.con([], TAB)
-        w.tasto(F2); w.testo("<"); w.tasto(ENTER)
+        rinomina_rimasta()
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.testo("z")
         ok("con una rinomina aperta nella lista l'anteprima non ha la casella (yxz)", disegnato(r_z) and w.vedi(CAMPO_PV) == r_z)
-        w.con([], TAB); w.tasto(ESC)  # la tastiera alla lista, e la rinomina si annulla
+        fuori(); w.tasto(ESC)  # la tastiera alla lista (Tab qui andrebbe alla casella del nome), e la rinomina si annulla
 
     # 12. cambio di riquadro con F6. Ultimo: lascia due riquadri
     @blocco
@@ -808,6 +891,17 @@ def main():
         ok("il secondo clic dà la casella: Home poi x va all'inizio (xabc)", r_xabc != r_abc and w.vedi(meta) == r_xabc)
         vuota(); w.testo("ab"); c = dove_cursore(meta); w.tasto(F6); time.sleep(0.5)
         ok("riquadro non attivo: il suo campo non ha il cursore", senza_cursore(c, meta))
+        # una rinomina rimasta aperta in un riquadro lasciato: F6 andrebbe alla casella e i clic la tengono lì, ci
+        # arriva solo il clic sullo spazio vuoto delle schede dell'altro (WM_NCLBUTTONDOWN su HTCAPTION; il rilascio
+        # in coda chiude subito il ciclo di spostamento di Windows)
+        w.tasto(F6); time.sleep(0.5); vuota(); rinomina_rimasta(); con, senza = casella_nome()
+        p = W.POINT(1150, 19)
+        U.ClientToScreen(w.h, ctypes.byref(p))
+        w.lontano(); w.post(0xA1, 2, lp(p.x, p.y)); w.post(0x202, 0, lp(1150, 19)); time.sleep(0.8)
+        ok("rinomina rimasta aperta nel riquadro non attivo: la sua casella non ha il cursore", w.vedi(NOME) == senza)
+        campo(340)  # il primo clic nel riquadro non attivo lo attiva e basta
+        ok("riquadro di nuovo attivo: il cursore torna nella casella del nome", w.vedi(NOME) == con)
+        w.tasto(ESC)
 
     scelti = [b for b in blocchi if not voluti or any(v in n.casefold() for v in voluti for n in b[1])]
     if not scelti:

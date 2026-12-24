@@ -677,6 +677,7 @@ static float paneMinW(int n);             // panes.cpp: la larghezza minima del 
 static void panesFit();                   // panes.cpp: la finestra si allarga ai minimi dei riquadri (e della barra laterale)
 static void hoverClear();                 // input.cpp: niente più sotto il mouse
 static void renameCommitAll();            // input.cpp: le rinomine aperte si confermano
+static bool listHasKeys();                // input.cpp: i tasti sono della lista di App che si disegna (il cursore del suo campo e della sua casella)
 static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
 static void dragDisarm();                 // drag.cpp: una pressione che poteva diventare trascinamento non vale più
 static int dragDeferEntry(const Listing* l); // drag.cpp: la voce del clic rimandato in l (-1 se il clic premuto non è su quella lista)

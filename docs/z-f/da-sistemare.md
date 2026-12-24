@@ -36,15 +36,27 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   e Indietro non la ritrova (aprirla con Invio invece conta, *Proposta* di DESIGN §7). Da scegliere: contano (ci si
   stava sopra) o conta solo muovere il cursore e aprire, com'è adesso.
 
-## Da correggere
+- [ ] **[z]f: con la rinomina rimasta aperta, il clic nella casella del nome non le ridà i tasti** (prompt 192;
+  `app/z-f/input.cpp`, `fieldMouseDown`). Provato a messaggi. Rinomina nella lista con un nome non valido, clic nel
+  filtro dell'anteprima, poi clic nella casella del nome: il cursore si sposta nel testo ma non si vede, e ciò che si
+  scrive va ancora nel filtro dell'anteprima. Oggi li riporta un clic su una riga o sullo spazio vuoto della lista.
+  Lo stesso con le due liste scambiate, dal codice. Da scegliere: il clic nella casella del nome ridà i tasti alla sua
+  lista (come fa il campo del filtro) o com'è.
 
-- [ ] **[z]f: con una rinomina rimasta aperta, ciò che si scrive nell'altra lista non ha il cursore** (revisione del
-  186; deciso da Zyruel il 24/12/2026: il cursore va dove vanno i caratteri; motivo: un solo cursore, dove va ciò che
-  si scrive). Dal codice e da `filtro-casella-prova.py`. Si rinomina nella lista con un nome non valido (la casella
-  resta aperta), poi si clicca il filtro dell'anteprima di una cartella: i caratteri vanno in quel filtro, che non
-  mostra il cursore (`appKeysElsewhere` risponde sì per qualsiasi rinomina), e la casella del nome ha ancora il suo.
-  Da fare: il cursore si vede nel filtro e si toglie dalla casella del nome finché i tasti sono altrove; la frase di
-  DESIGN comune §7 («durante una rinomina», su `dev-core`) si precisa con la correzione.
+- [ ] **[z]f: con la rinomina rimasta aperta, Tab non riporta i tasti alla sua lista** (prompt 192; `input.cpp`,
+  `onKey`). Tab provato a messaggi, il resto dal codice. Con i tasti nell'anteprima e la casella aperta nella lista, i
+  comandi della finestra vanno alla casella: Tab, F6, Ctrl+T e Ctrl+W non fanno niente, e quelli con ← → (Alt,
+  Alt+Maiusc, Ctrl+Alt: indietro, avanti, dividi, copia del confronto) muovono o selezionano nel nome, senza cursore
+  in vista. Con la casella aperta nell'anteprima e i tasti nella lista, i comandi passano. Da scegliere: con i tasti
+  altrove i comandi della finestra fanno il loro lavoro o la rinomina aperta continua a fermarli.
+
+- [ ] **[z]f: con una rinomina aperta il filtro dell'altra lista non diventa una casella** (prompt 192;
+  `app/z-f/preview.cpp`, `filterFocusKeep`; DESIGN §7, «Barra di stato»). I tasti ci vanno e il cursore si vede dopo
+  il testo, ma a filtro vuoto, dopo il clic sul campo, non si vede nessun cursore finché non si scrive, e frecce, Home e
+  appunti non lavorano nel testo del filtro. Da scegliere: la casella si perde solo con la rinomina della stessa lista
+  o con qualsiasi rinomina, com'è adesso.
+
+## Da correggere
 
 - [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
   usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`. Dal codice, due cause possibili,

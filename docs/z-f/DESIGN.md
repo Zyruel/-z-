@@ -1254,9 +1254,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       cambiando cartella resta, col filtro vuoto. Il primo clic in un riquadro non attivo lo attiva
       soltanto;
     - il cursore del campo si disegna solo dove va ciò che si scrive (comune: `docs/core/DESIGN.md`
-      §7, "La tabella"): non con le opzioni, «Vai a», una rinomina, il menu del launcher, il menu
-      completo o quello di sistema di Windows, né nel campo dell'altra lista o dell'altro riquadro;
-      con un pannello la casella non perde la tastiera;
+      §7, "La tabella"): non con le opzioni, «Vai a», una rinomina (se i tasti sono suoi), il menu
+      del launcher, il menu completo o quello di sistema di Windows, né nel campo dell'altra lista o
+      dell'altro riquadro; con un pannello la casella non perde la tastiera. **La casella del nome
+      segue la stessa regola:** con la rinomina rimasta aperta (nome non valido) il suo cursore non
+      si disegna finché ciò che si scrive va altrove (un menu, un pannello, l'altra lista o l'altro
+      riquadro);
     - dalla casella Ctrl+Shift+V non incolla file; dove il campo finisce sotto la fascia di un
       bordo, vince il bordo;
     - con un menu di [z]f aperto un testo incollato che arriva in ritardo, nella casella o nella lista,

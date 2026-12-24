@@ -1403,10 +1403,16 @@ pool e della shell, non un difetto.
       *Perché un richiamo e non un campo da impostare:* l'app lo sa dallo stato che ha già
       (pannelli, rinomina, menu a comparsa, lista con i tasti), senza tenerne in pari una copia.
       Quando la risposta cambia l'app mette `UI.dirty`.
-    - **La risposta di [z]f** (`input.cpp`): `true` con il riquadro non attivo (`g_paneOther`),
+    - **La risposta di [z]f** (`input.cpp`): una domanda sola, `listHasKeys()` (i tasti sono della
+      lista che si disegna). È `false` con il riquadro non attivo (`g_paneOther`), un menu di [z]f,
       opzioni o «Vai a», il menu di sistema (`g_sysMenu`), un menu su un altro thread
-      (`g_menusOutside`) o una rinomina di una delle due liste; poi, per lista o anteprima
-      (`g_inPane`), `!PV.keys` dentro lo scope e `previewHasKeys()` fuori (dentro è sempre `false`).
+      (`g_menusOutside`); poi, per lista o anteprima (`g_inPane`), è `PV.keys` dentro lo scope e
+      `!previewHasKeys()` fuori (dentro è sempre `false`). `appKeysElsewhere` risponde sì anche con
+      la rinomina di quella lista, i cui caratteri vanno alla casella del nome.
+    - La casella del nome fa la stessa domanda (`drawRenameField`, `render.cpp`, per le tre viste):
+      con la rinomina rimasta aperta per un nome non valido, il cursore va nel filtro dell'altra
+      lista quando si scrive lì. Con la finestra senza tastiera invece lo tiene (`da-sistemare.md`,
+      «Da decidere»).
     - Il menu di sistema ha un ciclo suo: `WM_ENTERMENULOOP` e `WM_EXITMENULOOP` chiamano
       `render()`. Il menu completo di Windows e quello del launcher stanno su un thread senza lo
       stato della finestra: `menuOutside` (`shell.cpp`) conta i menu aperti e manda `WM_APP_MENUS` a
@@ -4386,7 +4392,9 @@ misura del costo normale, solo il registro oltre `LOG_FS`.
   percorso: cursore, selezione, Ctrl+frecce, appunti), con il nome preselezionato senza
   estensione; lo spostamento avviene su un thread (`fsStart`). La tastiera resta alla lista che
   rinomina (`beginRename`, `previewKeysFor`; DESIGN §8, "Tastiera"): il tasto destro non apre menu
-  (`onContextMenu`) e non la passa al testo o all'anteprima (`WM_RBUTTONDOWN`).
+  (`onContextMenu`) e non la passa al testo o all'anteprima (`WM_RBUTTONDOWN`). Con un nome non
+  valido la casella resta aperta e un clic può portare i tasti altrove: il cursore li segue
+  (`drawRenameField`, "La tabella").
 - **Il mouse nelle caselle** (`TextField`): `drawField` lascia nella casella dove l'ha disegnata e
   in che frame (`g_frame`, contato da `render`); `fieldAt` (`input.cpp`) trova la casella sotto il
   mouse solo tra quelle dell'ultimo frame, con un pannello aperto solo la sua, e la rinomina solo

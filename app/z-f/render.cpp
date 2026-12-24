@@ -161,6 +161,12 @@ static void drawGroupHeads(float s0, float ox, float oy) {
     tableGroupHeadsDraw(A, lines(), s0, ox, oy, g_paneOther ? -1 : A.groupHover, [gc](const Group& g) { return colValueLabel(gc, g.v); });
 }
 
+// La casella del nome, al posto del nome della voce in rinomina. Rimasta aperta con un nome non valido, mentre si
+// scrive altrove resta senza cursore
+static void drawRenameField(float x, float y, float w, float h) {
+    drawField(A.renameField, x, y, w, h, nullptr, 1.0f, listHasKeys());
+}
+
 // Voci della lista di App (virtualizzate: solo quelle visibili), cursore, rettangolo e barra di
 // scorrimento: la lista principale e, nel suo PaneScope, l'anteprima di una cartella (preview:
 // niente copertura a destra in Elenco, il ritaglio lo fa chi chiama; le colonne le decide
@@ -207,7 +213,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             float dy = A.listTop - oy;
             drawThumb(i, Box{ p.thumb.x, p.thumb.y + dy, p.thumb.w, p.thumb.h }, hidden, now, preview);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
-                drawField(A.renameField, p.name.x, p.name.y + dy, p.name.w, A.rowH);
+                drawRenameField(p.name.x, p.name.y + dy, p.name.w, A.rowH);
             else {
                 int n;
                 const wchar_t* nm = shownName(A.cur, e, n);
@@ -229,7 +235,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             float nx = p.nameX - ox, ne = p.nameEnd - ox;
             drawRowIcon(e, p.iconX - ox, y + floorf((A.rowH - iconS) * 0.5f), now);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
-                drawField(A.renameField, nx - px(ui::FIELD_PAD), y + 1, ne + px(ui::GAP_S) - nx, A.rowH - 2);
+                drawRenameField(nx - px(ui::FIELD_PAD), y + 1, ne + px(ui::GAP_S) - nx, A.rowH - 2);
             else {
                 int n, keep;
                 const wchar_t* nm = shownName(A.cur, e, n, &keep);
@@ -250,7 +256,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             bool hidden = (e.attr & FILE_ATTRIBUTE_HIDDEN) != 0;
             uint32_t dimC = isSel(A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
             if (A.renaming && (int)A.view[i] == A.renameEntry)
-                drawField(A.renameField, nameX - px(ui::FIELD_PAD), y + 1, A.nameEnd + A.padX - nameX, A.rowH - 2);
+                drawRenameField(nameX - px(ui::FIELD_PAD), y + 1, A.nameEnd + A.padX - nameX, A.rowH - 2);
             else {
                 int n, keep;
                 const wchar_t* nm = shownName(A.cur, e, n, &keep);

@@ -231,16 +231,19 @@ static bool sideHoverAt(int x, int y) {
     return changed;
 }
 
-// Il cursore del filtro si disegna solo dove va ciò che si scrive (DESIGN comune §7, "campo del filtro"): non con un
-// pannello, una rinomina, un menu a comparsa o di Windows, né nel campo dell'altra lista o dell'altro riquadro. Qui
-// si guarda e basta: la casella non perde la tastiera (quella è filterFocusKeep). Quale lista si disegna lo dicono
-// g_paneOther e g_inPane, non l'indirizzo del campo
+// Un solo cursore, dove va ciò che si scrive (DESIGN comune §7, "campo del filtro"): vero se i tasti sono della lista
+// che si disegna, non di un pannello, di un menu (nostro, a comparsa o di Windows), dell'altra lista o dell'altro
+// riquadro. Lo chiedono il suo campo del filtro e la sua casella del nome. Qui si guarda e basta: nessuna casella
+// perde la tastiera (per il filtro quella è filterFocusKeep). Quale lista si disegna lo dicono g_paneOther e
+// g_inPane, non l'indirizzo dei suoi campi
 static thread_local bool g_sysMenu = false; // il menu di sistema di Windows è aperto (WM_ENTERMENULOOP)
-static bool appKeysElsewhere(const TableFilterBar&) {
-    if (g_paneOther || OP.open || gotoIsOpen() || g_sysMenu || g_menusOutside) return true;
-    if (A.renaming || PV.pane.renaming) return true; // di una delle due liste (dentro lo scope sono scambiate)
-    return g_inPane ? !PV.keys : previewHasKeys();   // previewHasKeys è sempre false dentro lo scope
+static bool listHasKeys() {
+    if (g_paneOther || A.menu.open || OP.open || gotoIsOpen() || g_sysMenu || g_menusOutside) return false;
+    return g_inPane ? PV.keys : !previewHasKeys(); // previewHasKeys è sempre false dentro lo scope
 }
+// Con la rinomina di questa lista i caratteri vanno alla casella del nome, non al filtro; quella dell'altra lista,
+// rimasta aperta con un nome non valido, non li prende
+static bool appKeysElsewhere(const TableFilterBar&) { return !listHasKeys() || A.renaming; }
 
 // Il punto è nel pannello F12 (all'ultimo frame, drawStats in core/stats.cpp): come negli altri pannelli sovrapposti,
 // a ciò che sta sotto non arrivano né hover, né manina, né clic, né rotellina (DESIGN comune §7, "Pannello F12").

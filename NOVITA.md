@@ -40,6 +40,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Nel campo del filtro strettissimo la × non c'è** e resta spazio per il testo scritto; Esc toglie il filtro.
 - **Cursore del filtro:** si vede solo dove va ciò che scrivi, non con menu, pannelli, rinomina o nell'altra lista.
 - **Con un'altra applicazione davanti il campo del filtro non mostra il cursore:** ricompare quando torni nella finestra.
+- **Rinomina rimasta aperta:** se scrivi altrove, il cursore è dove scrivi e non nella casella del nome.
 - **Il menu si chiude se cambiano i suoi file** (rinominati da fuori, nascosti da un filtro): nessuna voce colpisce un file che non avevi davanti.
 - **Menu chiuso da sé:** per un attimo Invio e Canc non fanno niente, così non colpiscono un altro file.
 - **Incolla in ritardo:** con un menu di [z]f aperto non cambia più il filtro.
