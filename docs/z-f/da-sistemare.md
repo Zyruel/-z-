@@ -14,40 +14,37 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **La prova della casella del filtro dura ancora più di un minuto** (23/12/2026, prompt 183). Da 183 s a 107 s
-  (5 lanci di fila, 37 casi). Il resto sono quasi solo attese fisse: 29 s dopo i tasti, 14 s dopo i clic, 12 s
-  intorno ai tasti con i modificatori, 10 s dopo il testo, 10 s nelle foto con l'attesa intera (i casi «non
-  deve cambiare» e i «prima» di un confronto).
-  Due strade, più quella di non fare niente. (a) Un segnale «ho finito di disegnare» dell'app nella build di
-  prova, che la prova aspetta al posto delle pause: tocca il motore, vale per le due app, guadagno non misurato.
-  (b) Solo nella prova, niente pausa tra un messaggio in coda e il seguente (arrivano comunque in ordine) e
-  attesa solo prima di una foto o di un tasto con i modificatori: il motore resta com'è, ma va misurato quali
-  casi contano su quelle pause. (c) Lasciarla così: mentre si corregge c'è `--caso`. Proposta di Claude: (c),
-  e (a) solo se la prova intera pesa ancora.
-- [ ] **Motore: con un'altra applicazione davanti il cursore del filtro resta** (prompt 185, 23/12/2026; dal codice,
-  non provato; `core/table-rows.cpp`, `tableFilterBarDraw`). Filtro scritto in [z]f, poi si passa a un'altra app: il
-  cursore del campo si vede ancora, ma ciò che si scrive va altrove. La scelta di Zyruel elenca pannelli, rinomina,
-  menu a comparsa e altro riquadro o lista, non questo. (a) Resta così: la regola vale dentro la finestra; (b) anche
-  con la finestra senza tastiera il cursore se ne va, come nelle caselle di Windows: il motore può farlo da sé, senza
-  le app. Proposta di Claude: (b), per lo stesso motivo (un solo cursore dice dove finisce quello che scrivi).
+## Da correggere
 
-- [ ] **[z]f: ordine per Destinazione, il cursore mai mosso porta la lista lontano dalla cima** (prompt 186,
-  23/12/2026; dal codice e da `destinazione-vaia-prova.py`). In una cartella ordinata per Destinazione senza
-  sottocartelle il cursore nasce sulla prima voce; all'arrivo delle destinazioni quella voce può finire in fondo e,
-  siccome si vedeva, la lista la segue: la cartella si apre lontano dalla cima. (a) Resta così, come dice la regola
-  («se si vedeva resta in vista»); (b) la lista segue il cursore solo dopo che lo si è mosso in quella cartella.
-  Proposta di Claude: (b), perché il motivo della regola è non perdere una voce su cui si stava, e lì non si stava
-  su nessuna.
+- [ ] **Motore: con un'altra applicazione davanti il cursore del filtro resta** (prompt 185; deciso da Zyruel il
+  24/12/2026: sparisce; motivo: un solo cursore dice dove finisce quello che scrivi, come nelle caselle di Windows).
+  Dal codice, non provato: `core/table-rows.cpp`, `tableFilterBarDraw`. Filtro scritto in [z]f, poi si passa a
+  un'altra app: il cursore del campo si vede ancora, ma ciò che si scrive va altrove. Da fare nel solo motore, senza
+  le app: con la finestra senza tastiera il cursore non si disegna, e torna quando torna; la regola va in DESIGN
+  comune §7.
+
+- [ ] **[z]f: la prova della casella del filtro dura ancora più di un minuto** (prompt 183; deciso da Zyruel il
+  24/12/2026: meno pause nella prova; motivo: si accorcia senza toccare il motore). Da 183 s a 107 s (5 lanci di
+  fila, 37 casi), quasi solo attese fisse: 29 s dopo i tasti, 14 s dopo i clic, 12 s intorno ai tasti con i
+  modificatori, 10 s dopo il testo, 10 s nelle foto con l'attesa intera. Da fare, solo in
+  `prove/filtro-casella-prova.py`: niente pausa tra un messaggio in coda e il seguente (arrivano comunque in ordine) e
+  attesa solo prima di una foto o di un tasto con i modificatori. Prima si misura quali casi contano su quelle pause;
+  alla fine 5 lanci di fila senza un caso fallito, come nel 183.
+
+- [ ] **[z]f: ordine per Destinazione, il cursore mai mosso porta la lista lontano dalla cima** (prompt 186; deciso da
+  Zyruel il 24/12/2026: la lista segue il cursore solo dopo che lo si è mosso in quella cartella; motivo: la regola
+  serve a non perdere una voce su cui si stava, e lì non si stava su nessuna; precisa la scelta del 23/12). Dal codice
+  e da `destinazione-vaia-prova.py`. In una cartella ordinata per Destinazione senza sottocartelle il cursore nasce
+  sulla prima voce; all'arrivo delle destinazioni quella voce può finire in fondo e la lista la segue: la cartella si
+  apre lontano dalla cima. DESIGN di [z]f §7 si precisa con la correzione.
 
 - [ ] **[z]f: con una rinomina rimasta aperta, ciò che si scrive nell'altra lista non ha il cursore** (revisione del
-  186, 23/12/2026; dal codice e da `filtro-casella-prova.py`). Si rinomina nella lista con un nome non valido (la
-  casella resta aperta), poi si clicca il filtro dell'anteprima di una cartella: i caratteri vanno in quel filtro, che
-  non mostra il cursore (`appKeysElsewhere` risponde sì per qualsiasi rinomina), e la casella del nome ha ancora il
-  suo. (a) Resta così, come dice DESIGN («non con […] una rinomina»); (b) il cursore va dove vanno i caratteri: si
-  vede nel filtro e si toglie dalla casella del nome finché i tasti sono altrove. Proposta di Claude: (b), per la
-  scelta del 23/12 («solo dove va ciò che scrivi»); il caso è raro.
-
-## Da correggere
+  186; deciso da Zyruel il 24/12/2026: il cursore va dove vanno i caratteri; motivo: un solo cursore, dove va ciò che
+  si scrive). Dal codice e da `filtro-casella-prova.py`. Si rinomina nella lista con un nome non valido (la casella
+  resta aperta), poi si clicca il filtro dell'anteprima di una cartella: i caratteri vanno in quel filtro, che non
+  mostra il cursore (`appKeysElsewhere` risponde sì per qualsiasi rinomina), e la casella del nome ha ancora il suo.
+  Da fare: il cursore si vede nel filtro e si toglie dalla casella del nome finché i tasti sono altrove; la frase di
+  DESIGN comune §7 («durante una rinomina», su `dev-core`) si precisa con la correzione.
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la
