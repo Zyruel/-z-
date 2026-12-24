@@ -12,8 +12,7 @@
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
 | [181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete](181-zf-confronto-contenuto-veloce.md) | pronto | 180 | — |
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
-| [189 · Motore: con un'altra applicazione davanti il cursore del filtro sparisce](189-motore-cursore-altra-app.md) | in corso | — | — |
-| [190 · [z]f: la prova della casella del filtro dura meno, con meno pause](190-zf-prova-casella-meno-pause.md) | pronto | 189 | — |
+| [190 · [z]f: la prova della casella del filtro dura meno, con meno pause](190-zf-prova-casella-meno-pause.md) | in corso | 189 | — |
 | [191 · [z]f: con l'ordine per Destinazione la lista segue il cursore solo se lo hai mosso](191-zf-destinazione-cursore-mai-mosso.md) | pronto | 190 | — |
 | [192 · [z]f: con una rinomina rimasta aperta il cursore va dove vanno i caratteri](192-zf-cursore-con-rinomina-aperta.md) | pronto | 191 | — |
 

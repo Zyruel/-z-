@@ -1,5 +1,5 @@
 # 190 · [z]f: la prova della casella del filtro dura meno, con meno pause
-Stato: pronto · Dopo: 189 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in corso · Dopo: 189 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 `prove/filtro-casella-prova.py` intera dura meno di oggi, con gli stessi casi e senza diventare instabile.
