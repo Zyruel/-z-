@@ -438,10 +438,16 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       mosso in quella cartella (tastiera, mouse, rettangolo, trascinamento): quello mai mosso è nato
       sulla prima voce e non porta la lista via dalla cima. Nel confronto lo scorrimento non si
       muove; durante una rinomina la riga del nome resta in vista comunque;
+    - il cursore mai mosso, se la sua voce è la sola selezionata, con le destinazioni arrivate passa
+      con la selezione alla prima voce in vista (la prima che si vede per intero), anche nel
+      confronto e a lista scorsa: Canc e Ctrl+C agiscono solo su ciò che si vede. Resta mai mosso.
+      Con più voci selezionate la selezione non si tocca;
     - conta come mosso anche il cursore messo su una voce precisa (tornando indietro,
-      `/select`, «Apri percorso file») o su una voce aperta. Col cursore mai mosso ripartono dalla
-      prima voce Indietro e Avanti, se si torna in ordine per Destinazione, le schede salvate e
-      Dividi, se la scheda è in quell'ordine; negli altri ordini ritrovano la voce;
+      `/select`, «Apri percorso file»), su una voce aperta, e quello su cui si preme Ctrl+Spazio,
+      il tasto Menu (o Maiusc+F10) o F2, anche se poi Esc: con quei tre gesti si è agito sulla voce.
+      Il solo filtro no: la voce non la si è scelta. Col cursore mai mosso ripartono dalla prima
+      voce Indietro e Avanti, se si torna in ordine per Destinazione, le schede salvate e Dividi,
+      se la scheda è in quell'ordine; negli altri ordini ritrovano la voce;
     - in Questo PC porta dove vanno le unità e i percorsi di rete (`\\server\condivisione`), con lo
       stesso controllo; lì il clic apre la destinazione stessa e il tooltip dice "Clic: apri · clic
       centrale: nuova scheda";

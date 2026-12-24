@@ -130,6 +130,17 @@ static const LinkTarget* linkOf(const Listing* l, uint32_t ei) {
     return s >= 0 && !l->lnkTo[s].path.empty() ? &l->lnkTo[s] : nullptr;
 }
 
+// Le destinazioni note di una lista, un numero per collegamento (nome e dove porta), in ordine di numero: per sapere
+// se una rilettura ne porta di nuove (onListing)
+static std::vector<size_t> linksKnown(const Listing* l) {
+    std::vector<size_t> v;
+    for (size_t k = 0; l && k < l->lnk.size(); k++)
+        if (!l->lnkTo[k].path.empty())
+            v.push_back(std::hash<std::wstring>{}(std::wstring(l->lowerName(l->e[l->lnk[k]])) + L'|' + l->lnkTo[k].path));
+    std::sort(v.begin(), v.end());
+    return v;
+}
+
 // Ordinata per destinazione, quelle che arrivano spostano le righe: non sotto il mouse (rowsHeld, come la
 // vista del confronto; DESIGN §7). Sono già nella Listing e la colonna le mostra; l'ordine si rifà col
 // timer 27, in ogni riquadro che lo aspetta (il segno lo toglie resort). Dentro un PaneOn si aspetta
@@ -157,8 +168,8 @@ static void linksResortDue() {
 // thread della lista. Si rimette all'arrivo della lista e di ogni voce della barra.
 // arrived: la lista è appena arrivata o riletta e non è ancora stata disegnata, quindi si ordina subito, anche
 // col gesto che l'ha chiesta ancora in corso (se no comparirebbe in un ordine e salterebbe in un altro). reread: è
-// la stessa lista riletta (dove il cursore si vedeva prima, resort); l'ordine non seleziona. Col cursore mai mosso
-// la lista appena arrivata non lo segue (cursorHeld)
+// la stessa lista riletta (dove il cursore si vedeva prima, resort). Col cursore mai mosso la lista appena arrivata
+// non lo segue (cursorHeld): è lui ad andare alla prima voce in vista (cursorToView)
 static void linksDrivesFill(bool arrived, const int* reread) {
     if (!A.cur || !A.cur->isDrives) return;
     bool any = false;

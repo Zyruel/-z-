@@ -627,6 +627,30 @@ static void groupToggle(int g) {
 // Il posto del cursore su cui si sta (cursorHeld) se si vede, anche in parte; -1 se no
 static int cursorSeenAt() { return cursorHeld(A) && cursorInView(A.scrollTarget, false) ? A.sel : -1; }
 
+// La prima voce che si vede per intero con lo scorrimento di adesso; se nessuna, quella che spunta in cima
+static int firstWholeItem() {
+    int first, last;
+    itemsInSpan(A.scrollTarget, A.scrollTarget + viewLen(), first, last);
+    for (int i = first; i < last; i++)
+        if (itemAlong(i) >= A.scrollTarget) return i;
+    return std::min(first, (int)A.view.size() - 1);
+}
+
+// Il cursore mai mosso, con la sua voce sola selezionata: l'utente non ha scelto né l'uno né l'altra
+static bool cursorUntouched() {
+    return !A.cursorMoved && A.sel >= 0 && A.sel < (int)A.view.size() && selCount(nullptr) == 1 && isSel(A.view[A.sel]);
+}
+
+// Arrivate le destinazioni (resort, o una rilettura che le porta): il cursore mai mosso non resta dove l'ordine l'ha
+// portato, forse fuori vista: passa con la selezione alla prima voce in vista, perché Canc e Ctrl+C agiscano solo su
+// ciò che si vede (DESIGN §7, colonna Destinazione). Resta mai mosso
+static void cursorToView() {
+    if (cursorHeld(A) || !cursorUntouched()) return;
+    cmpScrollFollow(); // nel confronto, il riquadro che non comanda ha lo scorrimento dell'altro solo al frame dopo
+    A.sel = firstWholeItem();
+    selOnly(A.sel);
+}
+
 // quiet: per valori arrivati da soli (le destinazioni). Lo scorrimento segue la riga del cursore solo se ci si stava
 // sopra ed era in vista (non si perde la voce su cui si stava; DESIGN §7, "Lista", colonna Destinazione), se no resta
 // dov'è, e nel confronto resta sempre; un ordine chiesto dall'utente tiene in vista il cursore comunque. seenBefore: per la
@@ -645,6 +669,10 @@ static void resort(bool quiet = false, const int* seenBefore = nullptr) {
     // Una riga che non ha cambiato posto non si sposta per finire di comparire; una rinomina la tiene in vista
     // comunque (si sta scrivendo il suo nome)
     if (A.renaming || (at >= 0 && A.sel != at && !cursorInView(A.scrollTarget, true))) ensureVisible();
+    if (!seenBefore) { // la stessa cartella riletta la guarda onListing, che sa se ha portato destinazioni nuove
+        cursorToView();
+        cmpOtherCursorToView();
+    }
 }
 
 // Il clic sul titolo di una colonna: ordina per lei, o inverte il verso se è già quella (date e dimensioni
@@ -958,11 +986,23 @@ static void onListing(Listing* l) {
         sideNetResult(l->path, 0); // riletta (F5 dopo un errore di rete): la sua voce di rete è tornata
         std::wstring oldPath = A.cur ? A.cur->path : L"";
         const int seenAt = cursorSeenAt(); // con la lista a schermo, per l'ordine per Destinazione di Questo PC
+        // Le destinazioni lette a scheda non attiva arrivano con la rilettura, già in ordine e senza resort
+        const bool byLink = A.sortCol == COL_LINK;
+        const std::vector<size_t> had = byLink ? linksKnown(A.cur) : std::vector<size_t>();
         applyRefresh(l);
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
         // Le sottocartelle già contate restano com'erano, anche scadute (F5 le fa scadere comunque)
         dirSizeQueueCurrent(true);
         linksDrivesFill(true, &seenAt); // riletta: la selezione resta, lo scorrimento segue il cursore solo se si vedeva
+        if (byLink) {
+            const std::vector<size_t> has = linksKnown(A.cur);
+            // Solo se ha portato destinazioni che la lista di prima non aveva: una rilettura di sole voci non
+            // sposta il cursore mai mosso
+            if (!std::includes(had.begin(), had.end(), has.begin(), has.end())) {
+                cursorToView();
+                cmpOtherCursorToView();
+            }
+        }
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)
         // L'osservatore partito senza una lettura (cambio di scheda, F5 dopo un osservatore perso,
         // cartella seguita dopo uno spostamento: onDirMoved) confronta la data con questa, senza

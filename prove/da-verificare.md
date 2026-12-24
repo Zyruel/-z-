@@ -38,8 +38,11 @@ il cursore è stato mosso: `destinazione-vaia-prova.py`) e il cambio di scheda m
 - in «Vai a», Ctrl+Invio sulla riga di uno zip: si apre in una nuova scheda.
 - (191) con un'unità di rete (`prove\rete.ps1`, il consenso lo accetta Zyruel; un percorso di rete non basta: la
   sua destinazione c'è già quando la lista arriva), Questo PC ordinato per Destinazione in una finestra bassa:
-  entrandoci con un clic la lista resta in cima anche se la voce su cui nasce il cursore, mai mosso, finisce più in
-  basso fuori vista; lo stesso dopo F5.
+  entrandoci con un clic la lista resta in cima e la voce selezionata è la prima in vista, anche se quella su cui
+  nasce il cursore, mai mosso, finisce più in basso (194); lo stesso dopo F5.
+- (194) con gli appunti veri: copiato un file grande, rientrare nella sua cartella ordinata per Destinazione (cursore
+  mai mosso) e Ctrl+V senza toccare altro. Anche se il riordino o una rilettura spostano la selezione a copia in
+  corso, alla fine il cursore va sulla copia «nome (2)».
 
 ## La casella del filtro in [z]f (prompt 177, z-f-dev, dicembre 2026)
 

@@ -4521,10 +4521,21 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     in vista comunque. Nella rilettura di Questo PC il posto si prende prima di `applyRefresh`.
   - **Cursore mai mosso:** `TabList::cursorMoved` (della scheda, del riquadro e dell'anteprima) è
     falso entrando in una cartella, vero se la navigazione chiede una voce per nome che c'è. Lo
-    diventa da tastiera, mouse (anche il destro), rettangolo, trascinamento, apertura di una voce,
+    diventa da tastiera (anche Ctrl+Spazio, il menu del tasto Menu o di Maiusc+F10 e
+    `beginRename`), mouse (anche il destro), rettangolo, trascinamento, apertura di una voce,
     voce attesa o chiesta da fuori (`selectAfterApply`, `selectByName`, la rinomina dal menu di
     Windows) e col cursore mosso che arriva dall'altro lato del confronto; Esc su una pressione
-    rimette anche lui.
+    rimette anche lui. Il filtro non lo cambia.
+  - **Alla prima voce in vista** (`cursorToView`): col cursore non tenuto e la sua voce sola
+    selezionata (`cursorUntouched`), cursore e selezione passano a `firstWholeItem` (la prima
+    voce intera allo scorrimento di adesso). Sta in coda a `resort(true)`; la stessa cartella
+    riletta invece la guarda `onListing`, che lo chiama solo se la rilettura porta destinazioni
+    che la lista di prima non aveva (`linksKnown`), per esempio lette a scheda non attiva. Nel
+    confronto lo stesso nell'altro lato (`cmpOtherCursorToView`), con lo scorrimento di chi
+    comanda.
+  - Per il cursore dopo una copia nella stessa cartella (`selMark`, `fileops.cpp`), un cursore
+    `cursorUntouched` senza filtri di colonna né gruppi chiusi non conta come scelta
+    dell'utente, solo il filtro per nome: il riordino per Destinazione lo sposta da sé.
   - `cursorHeld` (mosso, o un ordine che non è Destinazione) decide `cursorSeenAt`, il primo
     riordino di Questo PC e `cursorName`: schede salvate e Dividi hanno il nome sotto il cursore, o
     niente (la prima voce) se non ci si sta sopra.

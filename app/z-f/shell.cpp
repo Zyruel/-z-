@@ -725,6 +725,7 @@ static void beginRename(bool afterNew) {
     }
     A.renameField.set(n, 0, stop);
     A.renaming = true;
+    A.cursorMoved = true; // anche se poi Esc la lascia com'è: si è agito sulla voce
     // Non se intanto si è passati a un'altra app (la voce arriva solo con la rilettura): lì la voce
     // può essere stata scritta, come con la casella aperta (WM_ACTIVATEAPP)
     A.renameMerge = afterNew && GetForegroundWindow() == A.hwnd;

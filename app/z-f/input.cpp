@@ -463,6 +463,7 @@ static void onKey(WPARAM vk, bool alt) {
             uint32_t ei = A.view[A.sel];
             A.selFlags[ei] = !A.selFlags[ei];
             A.anchor = (int)ei;
+            A.cursorMoved = true; // si è agito sulla voce (DESIGN §7, colonna Destinazione)
             A.dirty = true;
         }
         break;

@@ -738,6 +738,7 @@ static void cmpLeadChanged();             // compare.cpp: il riquadro attivo è 
 static void cmpCursorFollow(int from);    // compare.cpp: dopo paneActivate, dal riquadro from all'altro dei due: il cursore va alla voce dello stesso posto
 static PaneState* cmpScrollLead();        // compare.cpp: col confronto, in un riquadro che non comanda: lo stato di quello che comanda (lo scorrimento è suo); altrimenti nullptr
 static bool cmpScrollFollow();            // compare.cpp: il riquadro di App prende lo scorrimento di chi comanda (true se lo ha preso)
+static void cmpOtherCursorToView();       // compare.cpp: arrivate le destinazioni, il cursore mai mosso dell'altro lato (cursorToView)
 static bool cmpMenuFilter(int c, float x, double t0); // compare.cpp: il menu del filtro di una colonna con i conteggi delle righe unite (menuOpenFilter); false: il menu di sempre
 #ifdef ZF_DEV
 static void cmpFrameCheck();              // compare.cpp (solo build di prova): il registro dice un fotogramma disegnato con le righe unite cadute (prove\confronto-prova.py rilettura)
@@ -853,6 +854,7 @@ static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale 
 static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
 static void linksQueueCurrent(bool onlyNew = false); // links.cpp: destinazioni dei collegamenti della cartella aperta (onlyNew: dopo la notifica dell'altro lato)
+static std::vector<size_t> linksKnown(const Listing* l); // links.cpp: le destinazioni note, per sapere se una rilettura ne porta di nuove
 static void linksResortDue();             // links.cpp: l'ordine per Destinazione rimandato da un gesto, appena rowsHeld è falso (timer 27)
 static void linksDrivesFill(bool arrived = false, const int* reread = nullptr); // links.cpp: Questo PC, \\server\condivisione delle unità di rete (arrived: lista appena arrivata o, con reread, riletta)
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L"", bool ask = false); // tabs.cpp (ask: ListRequest::ask)

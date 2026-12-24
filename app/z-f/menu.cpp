@@ -838,7 +838,10 @@ static void onContextMenu(POINT pt) {
     bool background;
     if (keyboard) {
         background = A.view.empty();
-        if (!background) ensureVisible();
+        if (!background) {
+            ensureVisible();
+            A.cursorMoved = true; // il menu è della voce del cursore: si è agito su di lei (tasto Menu, Maiusc+F10)
+        }
         Box b = background ? Box{ A.listX, 0, 0, A.rowH } : itemRect(A.sel);
         float ox, oy;
         scrollOffset(ox, oy);

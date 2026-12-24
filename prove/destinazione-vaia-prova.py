@@ -4,7 +4,9 @@
 #   che era in vista resta in vista; se non lo era, lo scorrimento non si muove (DESIGN §7, colonna Destinazione).
 #   Il cursore mai mosso, nato sulla prima voce, non trattiene la lista, che resta in cima: anche tornandoci con
 #   Indietro, e dopo una pressione annullata con Esc; aprire una voce o tornarci conta come averlo mosso, e tornando
-#   in un altro ordine la voce si ritrova comunque (191);
+#   in un altro ordine la voce si ritrova comunque (191). Il cursore mai mosso, con la sola voce selezionata, passa
+#   alla prima voce in vista, anche a lista scorsa e dopo il solo filtro, non con più voci selezionate; Ctrl+Spazio,
+#   F2, il tasto Menu e Maiusc+F10 contano come cursore mosso (194);
 # - «Vai a»: uno zip ha la sua icona, non quella di una cartella (percorso scritto, preferito, recente);
 # - avviata ridotta a icona e poi mostrata, la lista non è scorsa di una riga e il file di /select è in vista.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
@@ -27,6 +29,7 @@ LINK = 60                         # collegamenti nella cartella "zzlk": il doppi
 LENTO = 150                       # ms in più per leggere ogni collegamento
 FILA = (258, 98, 262, 860)        # il bordo sinistro delle righe: lì si vede lo sfondo della riga col cursore
 RIGHE = (258, 98, 1376, 860)      # le righe intere (senza anteprima)
+FONDO = (260, 98, 261, 860)       # accanto alla pillola: il fondo delle righe selezionate
 FUORI = (700, 879)                # la barra di stato: col mouse lì nessuna riga è sotto il mouse
 TESTA = (258, 72, 1376, 96)       # le intestazioni delle colonne
 TESTA_DESTINAZIONE = (730, 84)    # quella di Destinazione
@@ -96,6 +99,11 @@ def main():
     def cursore_in_vista(colore):
         return righe_della_fila().count(colore) >= 10
 
+    def fondo_righe():
+        """Il colore del fondo delle righe, riga di pixel per riga di pixel."""
+        pix = w.resta(FONDO)
+        return [pix[y * 4:(y + 1) * 4] for y in range(FONDO[3] - FONDO[1])]
+
     def rotella(scatti):
         r = P["W"].POINT(600, 400)
         U.ClientToScreen(w.h, P["ctypes"].byref(r))
@@ -158,6 +166,7 @@ def main():
         w.post(0x200, 0, lp(*FUORI))  # via il mouse dall'intestazione
         colore = righe_della_fila()[13]  # lo sfondo della riga col cursore (la prima)
         prima_riga = riga_cursore()
+        selezionata = fondo_righe()[13]  # e il suo fondo di riga selezionata
         entra("sotto2")  # il filtro porta il cursore lì senza muoverlo: l'apertura conta
         time.sleep(0.8)
         indietro()
@@ -169,8 +178,8 @@ def main():
         ok("all'arrivo nella cartella il cursore è in vista", cursore_in_vista(colore))
         testa_zzlk = w.resta(TESTA)
         arrivate()
-        ok("cursore mai mosso: arrivate le destinazioni la lista resta in cima",
-           not cursore_in_vista(colore) and in_cima())
+        ok("cursore mai mosso: arrivate le destinazioni la riga selezionata è la prima in vista, la lista resta in cima",
+           riga_cursore() == prima_riga and in_cima())
         su()
         indietro()  # le destinazioni sono in memoria: la lista nasce già in ordine
         ok("Indietro su un cursore mai mosso: la cartella riparte dalla cima",
@@ -197,8 +206,8 @@ def main():
         w.post(0x202, 0, lp(900, 180))
         w.post(0x200, 0, lp(*FUORI))
         arrivate()
-        ok("pressione annullata con Esc: il cursore resta mai mosso e la lista in cima",
-           not cursore_in_vista(colore) and in_cima())
+        ok("pressione annullata con Esc: il cursore resta mai mosso, sulla prima voce in vista, e la lista in cima",
+           riga_cursore() == prima_riga and in_cima())
         su()
         rileggi()
         apri_zzlk()
@@ -208,8 +217,90 @@ def main():
         w.post(0x202, 0, lp(300, 111))
         w.post(0x200, 0, lp(*FUORI))
         arrivate()
-        ok("pressione sul nome annullata con Esc: il cursore resta mai mosso e la lista in cima",
-           not cursore_in_vista(colore) and in_cima())
+        ok("pressione sul nome annullata con Esc: il cursore resta mai mosso, sulla prima voce in vista, e la lista in cima",
+           riga_cursore() == prima_riga and in_cima())
+        su()
+        rileggi()
+        apri_zzlk()
+        rotella(-3)  # la lista scorre e lascia indietro il cursore mai mosso, sulla prima voce
+        arrivate()
+        ok("cursore mai mosso, lista scorsa: la riga selezionata è la prima in vista e la lista non torna in cima",
+           riga_cursore() == prima_riga and not in_cima())
+        su()
+        rileggi()
+        apri_zzlk()
+        w.testo("l")  # il filtro lascia tutti i collegamenti: non conta come cursore mosso
+        arrivate()
+        ok("dopo il solo filtro il cursore resta mai mosso: selezionata la prima voce in vista, la lista in cima",
+           riga_cursore() == prima_riga and in_cima())
+        w.tasto(ESC)
+        su()
+        rileggi()
+        apri_zzlk()
+        w.ultimo_post = 0  # subito: il primo collegamento si legge in LENTO ms
+        w.con([P["CTRL"]], ord("A"))
+        arrivate()
+        ok("cursore mai mosso con più voci selezionate: la selezione non si tocca",
+           fondo_righe().count(selezionata) > 300)
+
+        # le destinazioni lette mentre la scheda non è attiva arrivano con la sua rilettura, già in ordine
+        su()
+        rileggi()
+        apri_zzlk()
+        w.ultimo_post = 0  # subito, prima che il primo collegamento sia letto
+        w.con([P["CTRL"]], ord("T"))  # la stessa cartella in una scheda nuova: le destinazioni le legge lei
+        arrivate()
+        w.con([P["CTRL"]], ord("1"))
+        time.sleep(1.0)
+        ok("cursore mai mosso, destinazioni arrivate con la rilettura: selezionata la prima voce in vista",
+           riga_cursore() == prima_riga and in_cima())
+        w.con([P["CTRL"]], ord("2"))
+        w.con([P["CTRL"]], ord("W"))
+        time.sleep(0.8)
+
+        # una rilettura che non porta destinazioni non sposta la selezione: la cartella nuova va prima della voce
+        su()
+        rileggi()
+        apri_zzlk()
+        arrivate()
+        nuova = os.path.join(RADICE, "zzlk", "000")
+        os.mkdir(nuova)
+        time.sleep(1.5)
+        ok("cartella nuova da fuori a destinazioni lette: la selezione resta sulla sua voce, ora seconda",
+           riga_cursore() > prima_riga + 15)
+        os.rmdir(nuova)
+        time.sleep(1.0)
+
+        def ctrl_spazio():
+            for _ in range(2):  # toglie la voce dalla selezione e la rimette
+                w.ultimo_post = 0  # subito: il primo collegamento si legge in LENTO ms
+                w.con([P["CTRL"]], 0x20)
+
+        def f2():
+            w.tasto(P["F2"])
+            w.tasto(ESC)
+
+        def menu():
+            w.tasto(P["APPS"])
+            w.tasto(ESC)
+
+        def maiusc_f10():
+            w.ultimo_post = 0
+            with w.premuti([P["SHIFT"]]):
+                U.SendMessageTimeoutW(w.h, 0x104, 0x79, 1, 2, 3000, P["ctypes"].byref(P["ctypes"].c_size_t()))
+            w.tasto(ESC)
+
+        for nome, gesto in (("Ctrl+Spazio", ctrl_spazio), ("F2 ed Esc", f2), ("il tasto Menu", menu),
+                            ("Maiusc+F10", maiusc_f10)):
+            su()
+            rileggi()
+            apri_zzlk()  # il cursore è sul primo collegamento, ancora da leggere: finirà in fondo
+            gesto()
+            arrivate()
+            ok("dopo %s sulla prima voce la lista la segue" % nome, riga_cursore() > 300)
+            su()
+            indietro()  # le destinazioni sono in memoria: la lista nasce già in ordine
+            ok("dopo %s Indietro ritrova la voce" % nome, riga_cursore() > 300)
         su()
         rileggi()
         apri_zzlk()

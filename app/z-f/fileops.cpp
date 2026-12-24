@@ -1103,7 +1103,11 @@ static std::wstring selMark(const std::wstring& dir) {
     if (!pane && (!A.cur || A.loading)) return L"";
     PaneScope ps(pp);
     if (!A.cur || !samePath(dir, A.cur->path)) return L"";
-    return std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" + selPrint(false);
+    // Il cursore mai mosso e la sua selezione l'utente non li ha scelti, e per Destinazione cursorToView li sposta da
+    // sé: di suo c'è solo il filtro per nome. Con un filtro di colonna o un gruppo chiuso vale l'impronta intera
+    const bool untouched = cursorUntouched() && !A.colFilter.any() && A.groupClosed.empty();
+    return std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" +
+           (untouched ? L"nato|" + A.filter : selPrint(false));
 }
 
 // Stessa lista e stessa scheda, il resto del segno a parte: l'utente lì ha cambiato solo cursore o

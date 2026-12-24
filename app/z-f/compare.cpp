@@ -787,6 +787,14 @@ static void cmpCursorFollow(int from) {
     A.dirty = true;
 }
 
+// Le destinazioni arrivate (resort, o una rilettura) hanno rifatto anche la vista dell'altro lato: lì il cursore mai
+// mosso segue la stessa regola (cursorToView, app.cpp)
+static void cmpOtherCursorToView() {
+    if (!cmpHere() || !cmpRowsValidHere()) return;
+    PaneOn on(paneIndex(A.pair.pane[1 - pairSideOf(pairHereId())]));
+    cursorToView();
+}
+
 // Le righe unite di prima per la lista riletta l (cmpCarry), finché non arriva il risultato nuovo: ogni voce di
 // prima passa alla sua nuova posizione (nm: indice di prima → indice nuovo, CMP_NOENT se non l'ha trovata), una
 // voce sparita lascia la riga all'altro lato (solo qui), una voce nuova ha una riga sua in fondo. Così la vista dei

@@ -14,7 +14,22 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Niente in attesa.
+- [ ] **[z]f: confronto per Destinazione, un lato senza voci in vista** (prompt 194; `app/z-f/app.cpp`, `cursorToView`,
+  `firstWholeItem`). Dal codice, non provato. Se in vista di un lato ci sono solo righe vuote (le voci sono tutte
+  dell'altro lato) o intestazioni di gruppi chiusi, il cursore mai mosso va alla voce più vicina, fuori vista, e Canc o
+  Ctrl+C agiscono su di lei. Per gli altri ordini succede già quando il confronto allinea le righe. Opzioni: (a) resta
+  così; (b) la lista scorre fino a quella voce (nel confronto muove anche l'altro lato); (c) nessuna voce
+  selezionata, e Canc, Ctrl+C e Invio non agiscono su quella del cursore (oggi senza selezione agiscono su di lei:
+  `selectedEntries`, `shell.cpp`). Consigliata da Claude: (c), la sola che rispetta «solo su ciò che si vede» senza
+  muovere le liste.
+
+- [ ] **[z]f: confronto per Destinazione, dopo F6 cursore e selezione sono su due voci** (prompt 194;
+  `app/z-f/compare.cpp`, `cmpCursorFollow`). Dal codice, non provato. F6, Tab o un clic portano il cursore mai mosso al
+  posto di quello dell'altro lato; la selezione resta sulla voce nata selezionata. La regola del 194 vale solo se la
+  sola selezionata è quella del cursore, quindi quella voce può finire fuori vista, ancora selezionata. Opzioni:
+  (a) la regola vale per la sola voce selezionata, anche se il cursore è altrove; (b) la selezione segue il cursore al
+  cambio di lato quando nessuno dei due è mosso (oggi DESIGN §7: si sposta solo il cursore); (c) resta così.
+  Consigliata da Claude: (a), poche righe e il cambio di lato resta com'è.
 
 ## Da correggere
 
@@ -23,18 +38,6 @@ Niente in attesa.
   `options.cpp`, `goto.cpp`). Oggi il 189 lo toglie solo dal campo del filtro: F2 e poi Alt+Tab lascia il cursore
   nella rinomina (per le altre due caselle dal codice, non provato). DESIGN comune §7 lo dirà per tutte le caselle.
   Deciso da Zyruel il 24/12/2026, motivo: il cursore dice dove va ciò che si scrive, la stessa regola del filtro.
-
-- [ ] **[z]f: ordine per Destinazione, col cursore mai mosso cursore e selezione passano alla prima voce in vista**
-  (controllo del 191; `app/z-f/app.cpp`, `resort`, `rebuildView`; `thumbs.cpp`, `viewRelayout`). Dal codice, non
-  provato. Oggi la prima voce può finire in fondo restando selezionata: Canc la manda nel Cestino e Ctrl+C la copia
-  senza che si veda. Vale col cursore mai mosso e solo la voce nata selezionata, dopo il riordino.
-  Deciso da Zyruel il 24/12/2026, motivo: Canc e Ctrl+C agiscono solo su ciò che si vede.
-
-- [ ] **[z]f: ordine per Destinazione, Ctrl+Spazio, tasto Menu e F2 contano come cursore mosso; il filtro no**
-  (controllo del 191; `input.cpp`, Ctrl+Spazio e tasto Menu; `shell.cpp`, `beginRename`). Dal codice, non provato.
-  Anche F2 seguito da Esc: la lista segue la voce quando arrivano le destinazioni e Indietro la ritrova. DESIGN [z]f
-  §7 va aggiornato. Deciso da Zyruel il 24/12/2026, motivo: con quei tre si è agito sulla voce, con il filtro non la
-  si è scelta.
 
 - [ ] **[z]f: con la rinomina rimasta aperta, il clic nella casella del nome ridà i tasti alla sua lista**, come fa
   il campo del filtro (prompt 192; `app/z-f/input.cpp`, `fieldMouseDown`). Provato a messaggi: rinomina con un nome
