@@ -565,7 +565,7 @@ Zyruel tra le ragioni offerte (nessuno scritto con parole sue). Qui le strade la
 ### Voci di da-sistemare decise il 24/12/2026: le strade non prese (Zyruel)
 
 Le scelte sono in `da-sistemare.md`, «Da correggere», e in `DESIGN.md`; ogni motivo è stato proposto da Claude e
-scelto da Zyruel tra le ragioni offerte. Qui le strade lasciate, dalla catena dei prompt 189–192.
+scelto da Zyruel tra le ragioni offerte. Qui le strade lasciate, dalle catene dei prompt 189–192 e 193–195.
 
 - **Cursore nelle altre caselle con un'altra applicazione davanti: toglierlo solo dal filtro.** Nessun giro sul
   motore; due comportamenti diversi tra caselle.
@@ -585,6 +585,27 @@ scelto da Zyruel tra le ragioni offerte. Qui le strade lasciate, dalla catena de
   il filtro resta senza cursore né frecce finché la rinomina è aperta.
 - **Clic nel testo dell'anteprima durante la rinomina.** Anche Ctrl+C resta al nome (dall'anteprima non si copia più
   da tastiera); o Ctrl+A ed Esc vanno al testo, e il DESIGN §8 lo dice.
+
+Dalla catena dei prompt 193–195:
+
+- **Confronto per Destinazione, un lato senza voci in vista.** La lista scorre fino alla voce del cursore (nel confronto
+  muove anche l'altro lato); o lasciare che Canc e Ctrl+C agiscano sulla voce fuori vista.
+- **Confronto, dopo F6 cursore e selezione separati.** La selezione segue il cursore al cambio di lato (cambia una
+  regola di DESIGN §7); o lasciare com'è.
+- **Per Destinazione, clic nel vuoto.** Il clic conta come cursore mosso e la lista segue la voce; o lasciare com'è.
+- **Per Destinazione, collegamento solo rinominato o riscritto uguale: il cursore mai mosso torna in cima.** Resta così
+  (scelto: caso raro, la regola parla delle destinazioni arrivate). Lasciata: una destinazione riletta che non cambia
+  l'ordine non lo sposta.
+- **Per Destinazione, rilettura entro il tempo di un doppio clic: la riga del cursore resta fuori vista.** Resta così
+  (scelto: caso stretto, le righe non si muovono sotto il mouse). Lasciata: scorrere quando il tempo è passato.
+- **Rinomina rimasta aperta nell'anteprima: i comandi della finestra passano.** Il nome scritto si perde.
+- **Indietro e Avanti con la rinomina aperta cambiano cartella subito.** Il nome scritto si perde.
+- **Rinomina dell'anteprima quando la lista cambia voce.** L'anteprima resta sulla sua cartella finché la rinomina è
+  aperta; o sparisce in silenzio.
+- **Due rinomine aperte, clic nella casella dell'anteprima: non conferma quella della lista.** Resta così (scelto:
+  confermare cambierebbe l'anteprima sotto il clic). Lasciata: confermare comunque, con l'anteprima ferma.
+- **Ctrl+C con la rinomina aperta copia solo il testo selezionato dell'anteprima.** Dal nome non si copia da tastiera
+  dopo un clic nel testo.
 
 ## Operazioni sui file
 

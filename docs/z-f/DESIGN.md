@@ -1617,8 +1617,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   (non il contrario: l'anteprima cambierebbe sotto la casella cliccata).
 - **Rinomina rimasta aperta** con un nome non valido: ferma i comandi della finestra (Tab, F6,
   Ctrl+T, Ctrl+W, le frecce con Alt, Indietro e Avanti) anche con i tasti nell'anteprima. Il nome
-  non si perde per un tasto. *Proposta:* Indietro e Avanti, qui e nella voce sopra (estesi per
-  analogia dalla revisione del 195, non ancora decisi).
+  non si perde per un tasto.
 
 ---
 

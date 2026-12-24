@@ -14,78 +14,42 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+## Da correggere
+
 - [ ] **[z]f: confronto per Destinazione, un lato senza voci in vista** (prompt 194; `app/z-f/app.cpp`, `cursorToView`,
-  `firstWholeItem`). Dal codice, non provato. Se in vista di un lato ci sono solo righe vuote (le voci sono tutte
-  dell'altro lato) o intestazioni di gruppi chiusi, il cursore mai mosso va alla voce più vicina, fuori vista, e Canc o
-  Ctrl+C agiscono su di lei. Per gli altri ordini succede già quando il confronto allinea le righe. Opzioni: (a) resta
-  così; (b) la lista scorre fino a quella voce (nel confronto muove anche l'altro lato); (c) nessuna voce
-  selezionata, e Canc, Ctrl+C e Invio non agiscono su quella del cursore (oggi senza selezione agiscono su di lei:
-  `selectedEntries`, `shell.cpp`). Consigliata da Claude: (c), la sola che rispetta «solo su ciò che si vede» senza
-  muovere le liste.
+  `firstWholeItem`; `shell.cpp`, `selectedEntries`). Dal codice, non provato. Se in vista di un lato ci sono solo righe
+  vuote o intestazioni di gruppi chiusi, il cursore mai mosso va alla voce più vicina, fuori vista, e Canc o Ctrl+C
+  agiscono su di lei. **Deciso** (Zyruel, 24/12/2026): nessuna voce selezionata, e Canc, Ctrl+C e Invio non agiscono su
+  quella del cursore.
 
 - [ ] **[z]f: confronto per Destinazione, dopo F6 cursore e selezione sono su due voci** (prompt 194;
-  `app/z-f/compare.cpp`, `cmpCursorFollow`). Dal codice, non provato. F6, Tab o un clic portano il cursore mai mosso al
-  posto di quello dell'altro lato; la selezione resta sulla voce nata selezionata. La regola del 194 vale solo se la
-  sola selezionata è quella del cursore, quindi quella voce può finire fuori vista, ancora selezionata. Opzioni:
-  (a) la regola vale per la sola voce selezionata, anche se il cursore è altrove; (b) la selezione segue il cursore al
-  cambio di lato quando nessuno dei due è mosso (oggi DESIGN §7: si sposta solo il cursore); (c) resta così.
-  Consigliata da Claude: (a), poche righe e il cambio di lato resta com'è.
+  `app/z-f/compare.cpp`, `cmpCursorFollow`; `app.cpp`, `cursorToView`). Dal codice, non provato. F6, Tab o un clic
+  spostano il cursore mai mosso e la selezione resta sulla voce di prima, che può finire fuori vista ancora
+  selezionata. **Deciso** (Zyruel, 24/12/2026): la regola «prima voce in vista» vale per la sola voce selezionata anche
+  se il cursore è altrove; il cambio di lato resta com'è.
 
 - [ ] **[z]f: per Destinazione, tolta la selezione con un clic nel vuoto, Canc agisce sulla voce del cursore fuori
   vista** (revisione del 194; `app/z-f/app.cpp`, `cursorToView`; `listmouse.cpp`, `mqPress`; `shell.cpp`,
-  `selectedEntries`). Dal codice, non provato. Col cursore mai mosso, un clic nello spazio vuoto (o tra due gruppi)
-  mentre le destinazioni arrivano toglie la selezione senza muovere il cursore. La regola del 194 vale con la sua voce
-  sola selezionata: la voce va dove la porta l'ordine, e Canc o Ctrl+C agiscono su di lei senza che si veda.
-  Opzioni: (a) senza nessuna selezione il solo cursore passa alla prima voce in vista; (b) il clic nel vuoto conta come
-  cursore mosso, e la lista segue la voce; (c) resta così. Consigliata da Claude: (a), poche righe, niente diventa
-  selezionato e Canc agisce su ciò che si vede.
+  `selectedEntries`). Dal codice, non provato. Col cursore mai mosso, un clic nello spazio vuoto mentre le destinazioni
+  arrivano toglie la selezione, la voce del cursore va dove la porta l'ordine e Canc o Ctrl+C agiscono su di lei.
+  **Deciso** (Zyruel, 24/12/2026): senza nessuna selezione il solo cursore passa alla prima voce in vista, e niente
+  diventa selezionato.
 
 - [ ] **[z]f: rinomina rimasta aperta nell'anteprima e tasti nella lista: i comandi della finestra passano**
-  (controllo del 195; `app/z-f/input.cpp`, `onKey`; c'era già prima). Dal codice, non provato. Anteprima di una
-  cartella, F2, nome con `<`, Invio, poi clic nella lista o nel suo filtro e Ctrl+W, Ctrl+T, F6 o Alt+← (anche
-  Indietro di mouse e tastiera, `historyCmd`): il comando parte e il nome scritto si perde. DESIGN §8 dice che la
-  rinomina rimasta aperta ferma i comandi («anche con i tasti nell'anteprima»: il nome non si perde per un tasto), e
-  non nomina la rinomina dell'anteprima. Opzioni: (a) gli stessi comandi fermi anche per lei; (b) resta così.
-  Consigliata da Claude: (a), la regola è la stessa con le due liste scambiate.
+  (controllo del 195; `app/z-f/input.cpp`, `onKey`, `historyCmd`; c'era già prima). Dal codice, non provato. Anteprima
+  di una cartella, F2, nome con `<`, Invio, poi clic nella lista o nel suo filtro e Ctrl+W, Ctrl+T, F6, Alt+← o
+  Indietro: il comando parte e il nome scritto si perde. **Deciso** (Zyruel, 24/12/2026): gli stessi comandi fermi
+  anche per la rinomina dell'anteprima (DESIGN §8).
 
 - [ ] **[z]f: la rinomina rimasta aperta nell'anteprima sparisce se la lista principale cambia voce** (controllo del
-  195; `app/z-f/preview.cpp`, `onPreviewResult`; c'era già prima). Dal codice, non provato. Con la rinomina aperta
-  nell'anteprima si scrive nel filtro della lista (ora una casella) e quella cartella sparisce: l'anteprima cambia e
-  casella e nome se ne vanno senza avviso. Opzioni: (a) l'anteprima resta sulla sua cartella finché la rinomina è
-  aperta; (b) sparisce come oggi, con un avviso; (c) resta così. Consigliata da Claude: (b), poche righe e nessuna
-  anteprima diversa dal cursore.
-
-- [ ] **[z]f: con due rinomine aperte, il clic nella casella del nome dell'anteprima non conferma quella della lista**
-  (revisione del 195; `app/z-f/input.cpp`, `fieldMouseDown`). DESIGN §8 dice che il clic altrove conferma, ma
-  confermare quella della lista porta il cursore sulla voce rinominata (`onFsDone`): l'anteprima cambia e la casella
-  appena cliccata sparisce col nome. Opzioni: (a) resta così, il nome della lista non si perde e si conferma al clic
-  seguente sulle righe; (b) si conferma, con l'anteprima ferma sulla sua cartella finché la rinomina è aperta (l'opzione
-  (a) della voce sopra). Consigliata da Claude: (a).
+  195; `app/z-f/preview.cpp`, `onPreviewResult`; c'era già prima). Dal codice, non provato. Si scrive nel filtro della
+  lista, quella cartella sparisce, l'anteprima cambia e casella e nome se ne vanno. **Deciso** (Zyruel, 24/12/2026):
+  l'anteprima segue il cursore come oggi, e un avviso dice che il nome non è stato applicato.
 
 - [ ] **[z]f: con la rinomina aperta e niente di selezionato nel testo dell'anteprima, Ctrl+C non copia dal nome**
   (prompt 195; `app/z-f/preview.cpp`, `previewTextKey`). Dal codice, non provato. Dopo un clic nel testo il cursore è
-  nella casella del nome, Ctrl+A, Ctrl+X e Ctrl+V sono suoi, ma Ctrl+C avvisa «Nessun testo selezionato». Opzioni:
-  (a) senza testo selezionato Ctrl+C è della casella; (b) resta così (DESIGN §8: Ctrl+C copia il testo selezionato).
-  Consigliata da Claude: (a).
-
-- [ ] **[z]f: ordine per Destinazione, una rilettura entro il tempo di un doppio clic lascia la riga del cursore fuori
-  vista** (controllo del 195 sulle righe del 194; `app/z-f/app.cpp`, `onListing`, `rowsHeld`). Dal codice, non
-  provato. Clic su una riga e subito una rilettura che porta con sé l'ordine (destinazioni già in memoria, o che
-  aspettavano ancora il riordino) e sposta la riga fuori vista: `ensureVisible` si salta (le righe non si muovono sotto
-  il mouse) e non si recupera. Con un collegamento mai letto non succede: la destinazione arriva dopo, e il riordino
-  aspetta `rowsHeld` (timer 27). In Questo PC invece il `resort` di `linksDrivesFill` scorre senza guardarlo.
-  Opzioni: (a) resta così; (b) si ricorda e si applica quando `rowsHeld` torna falso. Consigliata da Claude: (a), un
-  caso stretto.
-
-- [ ] **[z]f: ordine per Destinazione, un collegamento solo rinominato da fuori sposta il cursore mai mosso**
-  (controllo del 195 sulle righe del 194; `app/z-f/links.cpp`, `linksFind` e `linksApplyHere`). Dal codice, non
-  provato. Le destinazioni in memoria sono per percorso: il collegamento col nome nuovo si rilegge e, quando arriva,
-  `resort` porta cursore e selezione alla prima voce in vista, anche se porta dove portava prima (il commento di
-  `onListing` dice che una rilettura di sole voci non li sposta, e vale solo per la rilettura). Lo stesso un `.lnk`
-  riscritto con la stessa destinazione. Opzioni: (a) una destinazione riletta che non cambia l'ordine non sposta il
-  cursore; (b) resta così. Consigliata da Claude: (b), la regola del DESIGN parla delle destinazioni arrivate.
-
-## Da correggere
+  nella casella del nome, Ctrl+A, Ctrl+X e Ctrl+V sono suoi, ma Ctrl+C avvisa «Nessun testo selezionato». **Deciso**
+  (Zyruel, 24/12/2026): senza testo selezionato Ctrl+C è della casella.
 
 - [ ] **Motore: DESIGN comune §7 non dice che il clic nella casella di una rinomina le ridà i tasti** (controllo del
   195; `dev-core`, `docs/core/DESIGN.md`, «Casella di testo», «Col mouse»). Dice che la tastiera resta a chi l'aveva,
