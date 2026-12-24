@@ -1,5 +1,5 @@
 # 191 · [z]f: con l'ordine per Destinazione la lista segue il cursore solo se lo hai mosso
-Stato: pronto · Dopo: 190 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in corso · Dopo: 190 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Una cartella senza sottocartelle, ordinata per Destinazione, si apre in cima anche se la prima voce finisce in fondo.
