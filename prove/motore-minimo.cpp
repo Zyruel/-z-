@@ -96,16 +96,18 @@
 //     tastiera del thread, i casi del campo del filtro (lista, casella, appunti finti, clic altrove, ×,
 //     filtro cambiato dall'app, trascinamento, doppio clic, pannello F12, emoji, incolla che arriva tardi);
 //     il campo strettissimo senza ×, il cursore che manca con un menu aperto, con i tasti altrove (prompt
-//     185) e con la finestra senza tastiera (189, col ciclo che si sveglia), e il tooltip senza ×;
+//     185) e con la finestra senza tastiera (189, col ciclo che si sveglia; dal 193 in ogni casella,
+//     drawField), e il tooltip senza ×;
 //     «prova filtro: …» nel registro, 1 se va come deve; poi chiude
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
 //   - --prova-popup: dopo i primi frame sul renderer definitivo apre più volte il menu a comparsa in (120, 120)
 //     e un thread manda tasti alla sua finestra (aperto dalla tastiera Invio sceglie la prima voce, dal mouse
-//     no; con la ricerca Alt+lettera, F10 e Alt+F4 lo chiudono, Alt e Alt+Maiusc e una lettera no), poi
-//     chiude la finestra: nel registro «prova popup: …», 1 se va come deve, e per ogni apertura «menu a
-//     comparsa: primo frame», col codice 1 e i millisecondi dalla richiesta (processo acceso)
+//     no; con la ricerca Alt+lettera, F10 e Alt+F4 lo chiudono, Alt e Alt+Maiusc e una lettera no; la
+//     casella di ricerca ha il cursore, dal 193), poi chiude la finestra: nel registro «prova popup: …», 1 se
+//     va come deve, e per ogni apertura «menu a comparsa: primo frame», col codice 1 e i millisecondi dalla
+//     richiesta (processo acceso)
 //   - --prova-avviso (prompt 126): sul renderer definitivo mostra l'avviso a comparsa e un thread lo guarda:
 //     «prova avviso: …» nel registro (il fuoco non cambia, WS_EX_NOACTIVATE, la distanza dal bordo destro e
 //     basso dell'area di lavoro, l'altezza con uno e con due avvisi e il bordo in basso fermo, quando sparisce;
@@ -1072,15 +1074,38 @@ static void trayClickSend(HWND w, int x, int y, UINT ev) {
 
 // --- --prova-popup: i tasti del menu a comparsa -----------------------------------------------------
 // Un caso: il menu aperto (POPTEST_*), i tasti mandati alla sua finestra (PostMessage, come finestra-prova.py:
-// GetKeyState non cambia), poi o si chiude con la scelta attesa, o resta aperto (chosen -1) e lo chiude la prova
+// GetKeyState non cambia), poi o si chiude con la scelta attesa, o resta aperto (chosen -1) e lo chiude la prova.
+// caret (solo con chosen -1): prima di chiuderlo si guarda anche il cursore della casella di ricerca
 struct PopKey { UINT msg; WPARAM vk; LPARAM lp = 1; }; // lp: quello del messaggio; PK_MOUSE per WM_MOUSEMOVE nel punto dove sta il mouse
 constexpr LPARAM PK_MOUSE = -1;
 constexpr LPARAM PK_REPEAT = 1 | (1 << 30); // un tasto ripetuto (tenuto premuto)
 constexpr LPARAM PK_PAD = 1;                // un tasto del tastierino: senza il bit esteso
 constexpr LPARAM PK_EXT = 1 | (1 << 24);    // lo stesso tasto fuori dal tastierino (le frecce vere)
 constexpr LPARAM PK_OUT = -2;               // WM_MOUSEMOVE fuori dal menu, lontano dal mouse vero
-struct PopCase { const char* name; WPARAM flags; PopKey keys[2]; int nkeys; int chosen; };
+struct PopCase { const char* name; WPARAM flags; PopKey keys[2]; int nkeys; int chosen; bool caret = false; };
 static HWND g_popupProbeMain = nullptr;
+// La casella di ricerca del menu a comparsa ha il cursore finché la sua finestra ha la tastiera. UI è del thread
+// del menu: si guarda da lì, con una procedura messa davanti alla sua, contando i quad di due frame (il
+// secondo come senza tastiera, in meno solo il cursore)
+constexpr UINT WM_TEST_CARET = WM_USER + 1;
+static WNDPROC g_popupProbeProc = nullptr;
+static LRESULT CALLBACK popupCaretProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg != WM_TEST_CARET) return CallWindowProcW(g_popupProbeProc, hwnd, msg, wp, lp);
+    auto frame = [] { UI.dirty = true; render(); return (int)G.base; };
+    bool has = UI.menu.searching && !UI.keysAway;
+    int with = frame();
+    UI.keysAway = true;
+    int without = frame();
+    UI.keysAway = false;
+    UI.dirty = true;
+    return has && with == without + 1;
+}
+static bool popupCaretCheck(HWND p) {
+    g_popupProbeProc = (WNDPROC)GetWindowLongPtrW(p, GWLP_WNDPROC);
+    SetWindowLongPtrW(p, GWLP_WNDPROC, (LONG_PTR)popupCaretProc);
+    DWORD_PTR r = 0;
+    return SendMessageTimeoutW(p, WM_TEST_CARET, 0, 0, SMTO_ABORTIFHUNG, TP_MENU_MS, &r) && r == 1;
+}
 static bool popupLiveWait(int ms) { // il menu chiuso e la scelta arrivata alla finestra (onPopup)
     for (int i = 0; i * TP_POLL < ms; i++) { if (!g_popupLive) return true; Sleep(TP_POLL); }
     return false;
@@ -1104,6 +1129,7 @@ static DWORD WINAPI popupKeysProbe(void*) {
         { "prova popup: ricerca, Alt+tastierino (codice Alt) resta aperto", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_NUMPAD0 }, { WM_SYSKEYDOWN, VK_LEFT, PK_PAD } }, 2, -1 },
         { "prova popup: ricerca, Alt+freccia (non del tastierino) chiude", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_LEFT, PK_EXT } }, 1, 0 },
         { "prova popup: senza ricerca, Alt+Invio chiude", POPTEST_KEY, { { WM_SYSKEYDOWN, VK_RETURN } }, 1, 0 },
+        { "prova popup: ricerca, la casella ha il cursore", POPTEST_SEARCH, {}, 0, -1, true },
     };
     // La finestra della prova si attiva dopo il suo primo frame (startShow): se lo fa a menu aperto gli
     // toglie il primo piano, e il menu si chiude. Prima del primo caso deve essere già davanti
@@ -1148,6 +1174,7 @@ static DWORD WINAPI popupKeysProbe(void*) {
             } else {
                 Sleep(TP_SETTLE_MS);
                 ok = g_popupLive && IsWindowVisible(p); // ancora aperto
+                if (c.caret) ok = popupCaretCheck(p) && ok;
                 PostMessageW(p, WM_CLOSE, 0, 0);
                 ok = popupLiveWait(TP_MENU_MS) && ok && g_popupChosenLast == 0;
             }
@@ -2358,19 +2385,30 @@ static void filterDrawProbe() {
         InterlockedExchange(&g_popupLive, 0);
         ok("prova filtro: col menu a comparsa aperto niente cursore", away == plain - 1);
     }
+    // Le altre caselle (rinomina, ricerca, «Vai a», nome del profilo, menu) passano da drawField col cursore
+    // predefinito
+    auto boxQuads = [&] {
+        TextField t;
+        t.set(L"abc", 3, 3);
+        uint32_t q = G.base + G.nq;
+        drawField(t, M.fltX, y0, px(ui::FILTER_W), fh);
+        return (int)(G.base + G.nq - q);
+    };
     { // un'altra applicazione davanti: la finestra ha perso la tastiera
         int field = quads(true, L"abc", false), list = quads(false, L"abc", false), empty = quads(false, L"", false);
+        int box = boxQuads();
         UI.dirty = false;
         focus(WM_KILLFOCUS);
         ok("prova filtro: persa la tastiera della finestra, si ridisegna", UI.dirty);
         ok("prova filtro: finestra senza tastiera, la casella non ha il cursore", quads(true, L"abc", false) == field - 1);
         ok("prova filtro: finestra senza tastiera, senza fuoco niente linea dopo il testo", quads(false, L"abc", false) == list - 1);
         ok("prova filtro: finestra senza tastiera, senza filtro tutto uguale", quads(false, L"", false) == empty);
+        ok("prova filtro: finestra senza tastiera, nemmeno le altre caselle hanno il cursore", boxQuads() == box - 1);
         UI.dirty = false;
         focus(WM_SETFOCUS);
         ok("prova filtro: tornata la tastiera, si ridisegna", UI.dirty);
         ok("prova filtro: tornata la tastiera, il cursore torna",
-           quads(true, L"abc", false) == field && quads(false, L"abc", false) == list);
+           quads(true, L"abc", false) == field && quads(false, L"abc", false) == list && boxQuads() == box);
     }
 
     // Il tooltip nomina la × solo se il campo la mostra

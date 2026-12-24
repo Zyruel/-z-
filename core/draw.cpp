@@ -102,7 +102,9 @@ static void drawPanelScrollH(float trackX, float trackW, float above, float firs
 // hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore, che sta
 // all'inizio; alpha: dissolvenza del pannello che contiene il campo, su tutta la casella (fondo, testo,
 // selezione, cursore), che compare e sparisce con il pannello; caret false: niente cursore (i tasti
-// vanno altrove: un menu, un pannello…)
+// vanno altrove: un menu, un pannello…). Con la finestra senza tastiera (UI.keysAway) non c'è comunque,
+// per ogni casella: la regola è qui, così chi chiama non la ripete (il campo del filtro la ripete solo
+// per la linea dopo il testo, che non passa di qui)
 static void drawField(TextField& f, float x, float y, float w, float h, const wchar_t* hint = nullptr,
                       float alpha = 1.0f, bool caret = true) {
     float pad = px(ui::FIELD_PAD), line = std::max(1.0f, floorf(UI.scale));
@@ -130,7 +132,7 @@ static void drawField(TextField& f, float x, float y, float w, float h, const wc
     drawTextClipped(ox, ty, f.text.c_str(), (int)f.text.size(), fadeA(C_TEXT, alpha), l, r);
     if (hint && f.text.empty())
         drawTextClipped(l + px(ui::GAP_S), ty, hint, (int)wcslen(hint), fadeA(C_FAINT, alpha), l, r);
-    if (caret) rect(floorf(ox + cx), ty, line, (float)F.lineH, accent); // cursore
+    if (caret && !UI.keysAway) rect(floorf(ox + cx), ty, line, (float)F.lineH, accent); // cursore
 }
 
 // Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi

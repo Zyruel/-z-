@@ -506,6 +506,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   ogni campo futuro. Il suggerimento a casella vuota è in `C_FAINT`, `GAP_S` dopo il cursore.
   In un pannello compare e sparisce con lui: la dissolvenza (`drawField`, `alpha`) vale per fondo,
   testo, selezione e cursore.
+  - **Senza la tastiera della finestra** (davanti c'è altro: un'applicazione, un dialogo, un menu a
+    comparsa) nessuna casella disegna il cursore: rinomina, ricerca, "Vai a", nome del profilo, ricerca
+    dei menu, campo del filtro. Il cursore dice dove va ciò che si scrive; testo e selezione restano, e
+    torna con la tastiera (`drawField`, `UI.keysAway`).
   - **Col mouse** come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic
     mette il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
     seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
