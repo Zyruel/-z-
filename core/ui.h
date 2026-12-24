@@ -114,8 +114,9 @@ struct UiState {
     bool firstFrameDone = false;
     bool trackingMouse = false;
     bool inSizeMove = false;  // la finestra si sta spostando o ridimensionando
-    // La finestra ha perso la tastiera (WM_KILLFOCUS, fino a WM_SETFOCUS: uiWndProc): il campo del filtro non
-    // disegna il cursore. Nasce false e cambia solo con i messaggi: una finestra mai attivata non ne riceve
+    // La finestra ha perso la tastiera (WM_KILLFOCUS, fino a WM_SETFOCUS: uiWndProc): nessuna casella di testo
+    // (drawField, campo del filtro) disegna il cursore. Nasce false e cambia solo con i messaggi: una finestra
+    // mai attivata non ne riceve
     bool keysAway = false;
     double lastInputAt = 0;
 
