@@ -2104,10 +2104,14 @@ static void pvPump() {
     }
     std::unique_ptr<PvReq> r(PV.pending);
     PV.pending = nullptr;
+    // Prima di workStart (workStartFailed legge subito il suo codice). Con una rinomina aperta il pannello che si
+    // svuota la toglie: l'avviso lo dice insieme al motivo
+    const wchar_t* fail = PV.pane.renaming ? L"Nome non applicato: impossibile aprire l'anteprima"
+                                           : L"Impossibile aprire l'anteprima";
     if (!workStart<pvRun>(r)) {
         // Senza thread nessun risultato arriverà: «caricamento…» non finirebbe mai. Si dice perché e il
         // pannello torna vuoto; il prossimo cambio di voce riprova
-        workStartFailed(L"Impossibile aprire l'anteprima");
+        workStartFailed(fail);
         pvClear();
         return;
     }
@@ -2170,6 +2174,13 @@ static void previewZoom(int zoom) {
 // catturato alla pressione, torna libero
 static void pvThumbDragStop() {
     tableScrollBarEnd(PV.pane, PV.pane, true);
+}
+
+// La casella di rinomina dell'anteprima sta per sparire perché la voce della lista è cambiata (un'altra cartella,
+// un file, o niente da mostrare) o la cartella non si legge più: il nome scritto non si applica, e un avviso lo
+// dice (DESIGN §8). Non per la stessa cartella riletta: lì la casella resta, se la voce c'è ancora
+static void pvRenameLost() {
+    if (PV.pane.renaming) notice(L"Nome non applicato: l'anteprima è cambiata", false);
 }
 
 // La cartella non è più mostrata: via la sua lista (e la tastiera torna alla lista principale)
@@ -2266,7 +2277,7 @@ static void previewSync() {
         PV.keyGen = l ? l->gen : 0;
         PV.keyEntry = ei;
         if (ei < 0) {
-            if (PV.want) pvClear();
+            if (PV.want) { pvRenameLost(); pvClear(); }
         } else {
             const Entry& e = l->e[ei];
             PvItem it;
@@ -2319,7 +2330,9 @@ static void onPreviewResult(PvRes* o) {
     }
     PV.shown = PV.item;
     // Una cartella: il suo Listing passa alla lista dell'anteprima (PvRes resta per contatori ed errore)
-    if (o->kind == PV_DIR && o->dir && !o->err) { pvPaneSet(o->dir, same, o->more); o->dir = nullptr; }
+    const bool folder = o->kind == PV_DIR && o->dir && !o->err;
+    if (!folder || !same) pvRenameLost();
+    if (folder) { pvPaneSet(o->dir, same, o->more); o->dir = nullptr; }
     else pvPaneClear();
     // Lo stesso file riletto (un log che cresce, l'anteprima formattata accesa): i nodi chiusi restano,
     // per la riga dove cominciano. Un altro file si mostra tutto aperto
@@ -3097,10 +3110,15 @@ static void previewTextAll() {
 
 // Tasti con la tastiera nel testo dell'anteprima: Ctrl+C copia la selezione, Ctrl+A prende tutto,
 // Esc toglie la selezione e poi ridà la tastiera alla lista. Gli altri tasti restano della lista. Con una
-// rinomina aperta Ctrl+A ed Esc sono della casella del nome (DESIGN §8): solo Ctrl+C resta del testo
+// rinomina aperta Ctrl+A ed Esc sono della casella del nome (DESIGN §8), e anche Ctrl+C se nel testo non
+// c'è niente di selezionato
 static bool previewTextKey(WPARAM vk, bool ctrl, bool shift, bool alt) {
     if (!previewTextHasKeys() || alt || shift) return false;
-    if (ctrl && vk == 'C') { previewTextCopy(); return true; }
+    if (ctrl && vk == 'C') {
+        if (A.renaming && !pvTextHasSel()) return false;
+        previewTextCopy();
+        return true;
+    }
     if (A.renaming) return false; // col testo la lista dell'anteprima non c'è (pvPaneClear): l'unica rinomina è la principale
     if (ctrl && vk == 'A') { previewTextAll(); return true; }
     if (!ctrl && vk == VK_ESCAPE) {

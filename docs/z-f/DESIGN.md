@@ -1617,14 +1617,21 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   e Ctrl+C copia di nuovo i file.
 - **Durante una rinomina la tastiera resta alla casella:** il tasto destro, che lì non apre menu,
   non la passa al testo o all'anteprima; Invio, Esc e Ctrl+A restano della rinomina, anche dopo un
-  clic nel testo dell'anteprima (lì Ctrl+C copia ancora il testo selezionato). Passati i tasti
-  all'altra lista (un clic su una sua riga o sul suo filtro), valgono lì.
+  clic nel testo dell'anteprima. Lì Ctrl+C copia il testo selezionato; senza testo selezionato è
+  della casella del nome. Passati i tasti all'altra lista (un clic su una sua riga o sul suo
+  filtro), valgono lì.
 - **Confermare la rinomina:** il clic altrove la conferma, e così Indietro e Avanti del mouse e
   delle tastiere. Il clic nella casella del nome della lista conferma anche quella dell'anteprima
   (non il contrario: l'anteprima cambierebbe sotto la casella cliccata).
-- **Rinomina rimasta aperta** con un nome non valido: ferma i comandi della finestra (Tab, F6,
-  Ctrl+T, Ctrl+W, le frecce con Alt, Indietro e Avanti) anche con i tasti nell'anteprima. Il nome
-  non si perde per un tasto.
+- **Rinomina rimasta aperta** con un nome non valido, nella lista o nell'anteprima: ferma i comandi
+  della finestra (Tab, F6, Ctrl+T, Ctrl+W, le frecce con Alt, Indietro e Avanti) ovunque siano i
+  tasti, anche nell'altra lista o nel suo filtro. Frecce e altri tasti della lista restano della
+  lista; alla casella si torna col clic. Nessun tasto della finestra, né Indietro e Avanti, perde
+  il nome; se un tasto della lista cambia la voce, vale l'avviso qui sotto.
+- **L'anteprima cambia con la rinomina aperta** (la voce della lista è un'altra o nessuna, o la
+  cartella non si legge più): cambia come sempre, e un avviso dice che il nome non è stato
+  applicato («Nome non applicato: l'anteprima è cambiata», errore; testo e colore: *Proposta*). La
+  stessa cartella riletta non avvisa, e la casella resta se la voce c'è ancora.
 
 ---
 

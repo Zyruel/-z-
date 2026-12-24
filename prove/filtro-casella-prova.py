@@ -45,7 +45,7 @@ lp = F["lp"]
 CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
 ALTGR = 0xA5  # VK_RMENU: AltGr è Ctrl più l'Alt destro, e arriva come WM_KEYDOWN
 ENTER = 13
-BACK, TAB, ESC, END, HOME, LEFT, RIGHT, DOWN, DEL, F2, F6 = 8, 9, 27, 35, 36, 37, 39, 40, 46, 113, 117
+BACK, TAB, ESC, END, HOME, LEFT, UP, RIGHT, DOWN, DEL, F2, F6 = 8, 9, 27, 35, 36, 37, 38, 39, 40, 46, 113, 117
 APPS = 93  # il tasto del menu
 PREMUTI = (0x201, 0x203, 0x204, 0x207)  # i messaggi di un tasto del mouse premuto: da lì conta il doppio clic
 # Coordinate dell'area interna 1384 x 892 a 96 DPI, con le impostazioni scritte qui sotto
@@ -55,6 +55,8 @@ CAMPO_PV = (1088, 866, 1204, 892) # quello dell'anteprima di una cartella
 NOME = (288, 103, 386, 119)       # dentro la casella del nome sulla prima riga della lista (anche col riquadro diviso)
 NOME_PV = (1119, 103, 1165, 119)  # e su quella dell'anteprima
 LISTA = (256, 98, 1080, 860)      # le righe della lista
+SCHEDE = (256, 4, 760, 36)        # la fila delle schede, con una, due o tre
+ANTEPRIMA = (1088, 98, 1384, 860) # le righe della cartella nell'anteprima
 TESTO = (1090, 104, 1300, 140)    # la prima riga del testo nell'anteprima (zz.txt)
 PAROLA = (1110, 115)              # un punto sulla sua prima parola, «alfa»
 Y_CAMPO = 879
@@ -298,6 +300,14 @@ FINTI = (
      '    return;\n'),
 )
 
+# Solo per questa prova: nel registro l'avviso della rinomina dell'anteprima che non è stata applicata. Non in FINTI:
+# menu-lista-prova.py conta tutte le righe del registro
+AVVISI = (
+    ("app/z-f/shell.cpp", "static void notice(const std::wstring& text, bool info, uint32_t icon) {\n",
+     'static void notice(const std::wstring& text, bool info, uint32_t icon) {\n'
+     '    if (text.find(L"Nome non applicato") == 0) fintiScrivi(L"avviso", text);\n'),
+)
+
 
 def compila_finti(altri=()):
     """altri: cambi in più, come quelli di FINTI, di chi li chiede (destinazione-vaia-prova.py)."""
@@ -323,7 +333,7 @@ def compila_finti(altri=()):
 
 def appunti(w, blocco, ok, vuota, campo, fuori, rif, registro):
     """I blocchi di Ctrl+V e Ctrl+X il cui esito arriva a menu aperto. Solo sulla copia di --finti."""
-    V, X, UP = ord("V"), ord("X"), 38
+    V, X = ord("V"), ord("X")
     # la finestra senza la barra in fondo: lì l'avviso del taglio di prima scade da sé, e «è cambiato» passerebbe a torto
     SOPRA = (0, 0, 1384, 860)
 
@@ -748,6 +758,10 @@ def main():
         ok("...e il filtro dell'anteprima non ce l'ha", w.resta(CAMPO_PV) == pv_senza)
         w.tasto(ESC)
 
+    def torna_nella_casella_dell_anteprima():
+        """Il clic nella casella del nome dell'anteprima le ridà i tasti, col cursore dopo "<"."""
+        w.lontano(); w.clic(1160, 111); w.tasto(HOME); w.tasto(RIGHT)
+
     @blocco
     def cursore_rinomina_rimasta_anteprima():
         vuota(); w.testo("o"); w.tasto(APPS); o_senza = w.vedi(CAMPO); w.tasto(ESC)
@@ -756,7 +770,7 @@ def main():
         ok("rinomina rimasta aperta nell'anteprima, si scrive nella lista: il cursore è nel suo filtro",
            w.vedi(CAMPO) == rif["o"])
         ok("...e la casella del nome nell'anteprima non ce l'ha", w.resta(NOME_PV) == senza)
-        w.con([], TAB)
+        torna_nella_casella_dell_anteprima()  # Tab è fermo (prompt 197): ci si torna col clic
         ok("i tasti tornati all'anteprima: il cursore torna nella sua casella", w.vedi(NOME_PV) == con)
         ok("...e il filtro della lista non ce l'ha", w.resta(CAMPO) == o_senza)
         w.tasto(ESC)
@@ -882,6 +896,141 @@ def main():
         ok("rinomina aperta nella lista, tasto Menu nell'anteprima: nessun menu",
            w.resta(CAMPO_PV) == box and w.resta(LISTA) == lista)
         w.tasto(ESC); fuori(); w.tasto(ESC)
+
+    # con la rinomina rimasta aperta nell'anteprima e i tasti nella lista (o nel suo filtro) i comandi della finestra
+    # sono fermi, come con quella della lista (prompt 197). Ogni confronto è con lo stato di partenza
+    def rinomina_nell_anteprima():
+        """F2 e un nome non valido nell'anteprima di "sotto", poi i tasti di nuovo alla lista."""
+        w.con([], TAB); w.tasto(HOME); rinomina_rimasta(); fuori()
+
+    def chiudi_la_rinomina_nell_anteprima():
+        torna_nella_casella_dell_anteprima(); w.tasto(ESC)
+
+    @blocco
+    def comandi_fermi_schede():
+        anteprima(); una = w.resta(SCHEDE)
+        w.con([CTRL], ord("T")); time.sleep(0.8); rinomina_nell_anteprima()
+        casella = w.resta(NOME_PV)
+        def fermo(mods, vk):  # le schede com'erano subito prima: un cambio e il suo contrario non si compensano
+            prima = w.resta(SCHEDE)
+            w.con(mods, vk); time.sleep(0.8)
+            return disegnato(casella) and w.resta(SCHEDE) == prima and w.resta(NOME_PV) == casella
+        ok("rinomina aperta nell'anteprima, tasti nella lista: Ctrl+1 non cambia scheda", fermo([CTRL], ord("1")))
+        ok("...Ctrl+Tab nemmeno", fermo([CTRL], TAB))
+        ok("...Ctrl+T non ne apre un'altra", fermo([CTRL], ord("T")))
+        ok("...Ctrl+W non la chiude", fermo([CTRL], ord("W")))
+        campo()
+        ok("...anche coi tasti nel filtro della lista: Ctrl+T", fermo([CTRL], ord("T")))
+        fuori(); chiudi_la_rinomina_nell_anteprima()
+        for _ in range(3):
+            if w.resta(SCHEDE) != una:
+                w.con([CTRL], ord("W")); time.sleep(0.8)
+
+    def comando_fermo_in_cartella(manda, annulla):
+        """Con la cronologia piena (in "sotto" e di nuovo su), la rinomina nell'anteprima e i tasti nella lista:
+        vero se il comando non cambia né la lista né la casella. annulla rimette a posto se è passato."""
+        anteprima(); w.tasto(ENTER); time.sleep(0.8); w.con([ALT], UP); time.sleep(0.8)
+        rinomina_nell_anteprima()
+        lista, casella = w.resta(LISTA), w.resta(NOME_PV)
+        manda(); time.sleep(1.0)
+        fermo = disegnato(casella) and w.resta(LISTA) == lista and w.resta(NOME_PV) == casella
+        if fermo:
+            chiudi_la_rinomina_nell_anteprima()
+        else:
+            annulla(); time.sleep(1.0)
+        return fermo
+
+    @blocco
+    def comando_fermo_alt_su():
+        ok("...Alt+↑ non sale", comando_fermo_in_cartella(lambda: w.con([ALT], UP), lambda: w.con([ALT], LEFT)))
+
+    @blocco
+    def comando_fermo_alt_sinistra():
+        ok("...Alt+← non torna indietro",
+           comando_fermo_in_cartella(lambda: w.con([ALT], LEFT), lambda: w.con([ALT], UP)))
+
+    @blocco
+    def comando_fermo_tasto_indietro():
+        ok("...il tasto Indietro della tastiera nemmeno",
+           comando_fermo_in_cartella(lambda: w.post(0x319, w.h, 1 << 16), lambda: w.con([ALT], UP)))
+
+    @blocco
+    def comando_fermo_tasto_laterale():
+        ok("...né il tasto laterale del mouse",
+           comando_fermo_in_cartella(lambda: w.post(0x20B, 1 << 16 | 0x20, lp(600, 400)), lambda: w.con([ALT], UP)))
+
+    @blocco
+    def comando_fermo_alt_p():
+        ok("...Alt+P non chiude l'anteprima",
+           comando_fermo_in_cartella(lambda: w.con([ALT], ord("P")), lambda: w.con([ALT], ord("P"))))
+
+    @blocco
+    def comando_fermo_divisione():
+        ok("...Alt+Shift+→ non divide il riquadro",
+           comando_fermo_in_cartella(lambda: w.con([ALT, SHIFT], RIGHT), lambda: w.con([CTRL], ord("W"))))
+
+    if finti:
+        # la casella dell'anteprima sparisce perché l'anteprima passa a un'altra voce: un avviso dice che il nome
+        # non è stato applicato (prompt 197). La stessa cartella riletta non avvisa e la casella resta
+        def avvisi():
+            t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
+            return t.count("avviso Nome non applicato: l'anteprima è cambiata")
+
+        def azzera_registro():
+            if os.path.exists(registro):
+                os.remove(registro)
+
+        def avviso_dopo(manda):
+            anteprima(); rinomina_nell_anteprima(); azzera_registro()
+            prima = avvisi()
+            manda(); time.sleep(1.5)
+            return prima == 0 and avvisi() == 1
+
+        @blocco
+        def avviso_la_cartella_sparisce():
+            ok("finti: scritto nel filtro della lista, la cartella sparisce: un avviso dice che il nome non è applicato",
+               avviso_dopo(lambda: w.testo("cab")))
+            w.tasto(ESC)
+
+        @blocco
+        def avviso_lista_vuota():
+            ok("finti: il filtro non lascia niente, l'anteprima si svuota: l'avviso",
+               avviso_dopo(lambda: w.testo("q")))
+            w.tasto(ESC)
+
+        @blocco
+        def avviso_un_altra_cartella():
+            os.makedirs(sul_disco("tre"), exist_ok=True); time.sleep(1.0)
+            ok("finti: Giù su un'altra cartella: l'avviso", avviso_dopo(lambda: w.tasto(DOWN)))
+            vuota(); os.rmdir(sul_disco("tre")); time.sleep(1.0)
+
+        @blocco
+        def riletta_senza_avviso():
+            anteprima(); rinomina_nell_anteprima(); azzera_registro()
+            casella, righe = w.resta(NOME_PV), w.resta(ANTEPRIMA)
+            nuovo = sul_disco("sotto", "zzz-nuovo.txt")
+            open(nuovo, "w").close(); time.sleep(1.5)
+            ok("finti: la cartella dell'anteprima riletta: la casella resta, senza avviso",
+               w.resta(ANTEPRIMA) != righe and w.resta(NOME_PV) == casella and avvisi() == 0)
+            chiudi_la_rinomina_nell_anteprima(); os.remove(nuovo); time.sleep(1.0)
+
+        @blocco
+        def confermata_senza_avviso():
+            anteprima(); w.con([], TAB); w.tasto(HOME); w.tasto(F2); w.testo("nuovo"); w.aspetta_letti(); azzera_registro()
+            w.lontano(); w.clic(600, 137); time.sleep(1.5)  # la seconda riga della lista: il clic conferma
+            nuovo = sul_disco("sotto", "nuovo.txt")
+            ok("finti: un nome valido confermato col clic nella lista: nessun avviso", arriva(nuovo) and avvisi() == 0)
+            rimetti(nuovo, sul_disco("sotto", "abx.txt"))
+
+        # senza testo selezionato nell'anteprima Ctrl+C è della casella del nome (prompt 197)
+        @blocco
+        def copia_dal_nome_con_rinomina():
+            vuota(); w.testo("zz"); time.sleep(1.0); rinomina_rimasta()  # "<.txt"
+            w.lontano(); w.clic(*PAROLA); w.aspetta_letti(); azzera_registro()
+            w.con([CTRL], ord("A")); w.con([CTRL], ord("C")); time.sleep(3.5)
+            scritto = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
+            ok("finti: con la rinomina aperta e niente scelto nel testo Ctrl+C copia dal nome", "testo <.txt" in scritto)
+            w.tasto(ESC)
 
     # Ctrl+A ed Esc restano della rinomina anche dopo un clic nel testo dell'anteprima (DESIGN §8, prompt 195)
     @blocco
@@ -1062,7 +1211,7 @@ def main():
         anteprima(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
         campo(); w.testo("o"); w.tasto(HOME); w.testo("s"); fuori()  # "so" lascia "sotto"
         ok("con le liste scambiate il filtro della lista è una casella (so)", w.vedi(CAMPO) == rif["so"])
-        w.con([], TAB); w.tasto(ESC)
+        torna_nella_casella_dell_anteprima(); w.tasto(ESC)
 
     # 12. cambio di riquadro con F6. Ultimo: lascia due riquadri
     @blocco
@@ -1104,7 +1253,7 @@ def main():
         nomi = "\n  ".join(n.replace(" (%s)", "") for n in tutti)  # il %s è il posto di ciò che il caso ha visto
         sys.exit("nessun caso contiene %s. I casi:\n  %s" % (" né ".join('"%s"' % v for v in voluti), nomi))
     if finti:
-        exe = compila_finti()  # dopo la scelta: un --caso scritto male non aspetta la compilazione
+        exe = compila_finti(AVVISI)  # dopo la scelta: un --caso scritto male non aspetta la compilazione
 
     imp = os.path.join(os.environ["APPDATA"], "z-f-dev", "impostazioni.txt")
     os.makedirs(os.path.dirname(imp), exist_ok=True)

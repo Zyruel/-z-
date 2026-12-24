@@ -42,7 +42,9 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Cursore del filtro:** si vede solo dove va ciò che scrivi, non con menu, pannelli o nell'altra lista.
 - **Cursore con altre app:** con un'altra applicazione davanti nessuna casella mostra il cursore; ricompare quando torni.
 - **Rinomina rimasta aperta:** il cursore è dove scrivi, anche nell'altro filtro; un clic nella casella del nome le ridà i tasti.
-- **Rinomina e testo dell'anteprima:** dopo un clic nel testo, Ctrl+A ed Esc restano della rinomina; Ctrl+C copia ancora il testo scelto.
+- **Rinomina e testo dell'anteprima:** dopo un clic nel testo, Ctrl+A ed Esc restano della rinomina; anche Ctrl+C, senza testo scelto.
+- **Rinomina nell'anteprima, comandi:** con un nome non valido, i tasti di schede, riquadri e Indietro non fanno niente.
+- **Rinomina nell'anteprima, avviso:** se l'anteprima passa a un'altra voce, un avviso dice che il nome non è applicato.
 - **Rinomina e tasto Menu:** durante una rinomina non si apre più il menu nell'anteprima di una cartella.
 - **Due rinomine aperte:** Ctrl+V incolla nella casella dove l'hai premuto, non nell'altra; il clic in quella della lista conferma l'altra.
 - **Indietro e Avanti durante una rinomina:** i tasti del mouse e della tastiera confermano il nome invece di perderlo.

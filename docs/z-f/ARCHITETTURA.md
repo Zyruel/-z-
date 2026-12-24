@@ -1383,10 +1383,22 @@ pool e della shell, non un difetto.
       dell'anteprima (`endRename` nel suo `PaneScope`). Il contrario no: il cursore andrebbe sulla voce
       rinominata (`onFsDone`) e l'anteprima cambierebbe sotto la casella cliccata.
     - **Testo dell'anteprima e menu durante una rinomina:** con la casella aperta nella lista
-      principale `previewTextKey` tiene solo Ctrl+C: Ctrl+A ed Esc arrivano a `A.renaming`. Non serve
+      principale `previewTextKey` tiene solo Ctrl+C, e solo con del testo selezionato
+      (`pvTextHasSel`): Ctrl+A, Esc e Ctrl+C senza selezione arrivano a `A.renaming`. Non serve
       guardare `PV.pane`: col testo mostrato la lista dell'anteprima non c'è (`pvPaneClear`).
       `onContextMenu` invece guarda `A` e `PV.pane`, perché il tasto Menu lo chiama anche dentro il
       `PaneScope` dell'anteprima.
+    - **Comandi fermi con la rinomina dell'anteprima:** `onKey`, dopo il ramo della casella, esce per
+      i tasti di finestra se `PV.pane.renaming`, letta prima del `PaneScope` (dentro, `PV.pane` è la
+      lista principale); `historyCmd` la guarda senza chiedere dove sono i tasti. Tab è tra quei
+      tasti: alla casella si torna col clic.
+    - **Avviso quando la casella sparisce** (`pvRenameLost`, `preview.cpp`): in `onPreviewResult`
+      quando il risultato non è la stessa cartella riletta (un file, un errore, un'altra cartella) e
+      in `previewSync` quando la lista non ha più una voce. Non in `pvClear`: di lì passano anche
+      l'anteprima chiusa o senza spazio e il riquadro chiuso, che non sono un cambio di voce
+      (`da-sistemare.md`). Se il thread dell'anteprima non parte (`pvPump`) l'avviso è quello
+      dell'errore, con «Nome non applicato» davanti. La prova `--finti` di
+      `filtro-casella-prova.py` lo legge dal registro (`AVVISI`, solo per lei).
     - Il testo di Ctrl+V arriva da un thread, e con gli appunti lenti anche tardi: vale solo se
       intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
     - **In [z]f un testo degli appunti arrivato a menu aperto si scarta:** `onClipText` lo ignora per la
@@ -3976,8 +3988,8 @@ F12):
   ferma, altrimenti `DefWindowProc` manderebbe un secondo `WM_APPCOMMAND` e il tasto laterale
   navigherebbe due volte.
   - Prima di Indietro e Avanti `historyCmd` conferma le rinomine (`renameCommitAll`): la
-    navigazione le chiuderebbe senza farle. Con un nome non valido non naviga, se la casella è della
-    lista principale o dell'anteprima con i tasti.
+    navigazione le chiuderebbe senza farle. Con un nome non valido non naviga, nella lista
+    principale o nell'anteprima, ovunque siano i tasti.
 - **Menu completo della shell** ("Altre opzioni…"; `shell.cpp`): lo costruisce e lo mostra un
   thread suo, con una finestra nascosta sua, mentre l'interfaccia continua a disegnare. Elimina,
   Incolla, Rinomina, Copia e Taglia tornano a [z]f con i percorsi del momento del clic, quindi

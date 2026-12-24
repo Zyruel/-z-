@@ -190,10 +190,10 @@ static void onClipSet(ClipSet* c) {
 static void historyCmd(int id) {
     if (OP.open || gotoIsOpen()) return;
     // Indietro e Avanti confermano le rinomine come il clic su ← →, o il nome scritto si perderebbe cambiando
-    // cartella. Con un nome non valido la casella resta e non si naviga, negli stessi casi di Alt+frecce (DESIGN §8)
+    // cartella. Con un nome non valido la casella resta e non si naviga, ovunque siano i tasti (DESIGN §8)
     if (id == M_BACK || id == M_FWD) {
         renameCommitAll();
-        if (A.renaming || (previewHasKeys() && PV.pane.renaming)) return;
+        if (A.renaming || PV.pane.renaming) return;
     }
     menuClose();
     CmdCtx c;
@@ -403,6 +403,7 @@ static void onKey(WPARAM vk, bool alt) {
     const int lookMods = (tv == VK_OEM_PLUS || tv == VK_OEM_MINUS || tv == '0') && mods == (KC | KS) ? KC : mods;
     int cmd = shortcutCmd(tv, lookMods);
     ListPane* kp = previewHasKeys() ? pvPane() : nullptr;
+    const bool pvRenaming = PV.pane.renaming; // prima del PaneScope: dentro, PV.pane è la lista principale
     bool window = false;
     switch (cmd) {
     case M_BACK: case M_FWD: case M_UP: case M_EDIT_PATH: case M_GOTO: case M_PREVIEW: case M_PREVIEW_SWAP: case M_SIDEBAR: case M_OPTIONS:
@@ -427,6 +428,9 @@ static void onKey(WPARAM vk, bool alt) {
         A.dirty = true;
         return;
     }
+    // La rinomina rimasta aperta nell'anteprima, coi tasti nella lista o nel suo filtro: i comandi della finestra sono
+    // fermi come per quella della lista, e il nome non si perde per un tasto (DESIGN §8)
+    if (window && pvRenaming) return;
     // I tasti che eseguono solo un comando vengono dalla tabella delle scorciatoie (kShortcuts), con
     // esattamente quei modificatori, ed eseguono lo stesso codice della voce di menu; qui sotto
     // restano quelli che dipendono dal contesto
