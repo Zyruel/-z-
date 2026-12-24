@@ -144,9 +144,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Dividere:** "Dividi a destra" (Alt+Shift+→) e "Dividi in basso" (Alt+Shift+↓: la freccia dice da
   che parte nasce il riquadro nuovo), anche nel menu delle schede, dividono a metà il riquadro
   attivo. Si divide finché serve, senza un numero fisso né disposizioni prefissate: un albero di
-  divisioni. Il nuovo apre la stessa cartella con la stessa voce (la prima, se sul cursore non ci si
-  stava: colonna Destinazione), eredita le scelte dell'anteprima e diventa attivo. Se una metà
-  scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un avviso (informazione) lo dice.
+  divisioni. Il nuovo apre la stessa cartella con la stessa voce (*Proposta:* la prima, se sul
+  cursore non ci si stava; §7, colonna Destinazione), eredita le scelte dell'anteprima e diventa
+  attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un avviso
+  (informazione) lo dice.
 - **Confrontare:** il confronto di due cartelle è una finestra a sé, con le due liste una accanto
   all'altra e una colonna di glifi in mezzo; chiuderla chiude il confronto. I riquadri di una
   finestra normale non si collegano tra loro.
@@ -1578,8 +1579,9 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     aspetta l'esito della verifica si annulla prima di tutto, e basta.
 - **Indietro e Avanti ritrovano la voce:** ogni passo della cronologia ricorda la voce sotto il
   cursore lasciando la cartella, e tornandoci il cursore è lì (e la lista scorre fino a lei), da
-  qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, o
-  sul cursore non ci si era mai stati (§7, colonna Destinazione), il cursore è sulla prima.
+  qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, il
+  cursore è sulla prima; *Proposta:* anche se lasciandola non ci si era mai stati sopra (§7, colonna
+  Destinazione).
 - **Digitare filtra** la lista che ha la tastiera:
   la lista principale o l'anteprima di una cartella, ognuna col suo campo. Dopo un clic sul campo le
   lettere vanno al cursore della casella (§7, "Barra di stato").
