@@ -351,8 +351,11 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - Il `MessageBox` se Direct3D non parte all'avvio (`main.cpp`; DESIGN §1.7).
 - Il `MessageBox` di `winStateMissing` (`base.h`, solo `ZF_DEV`), senza `MB_SYSTEMMODAL`: stato
   di una finestra usato da un thread di lavoro (DESIGN §1.7).
-- L'attesa del vsync nel `render()` chiamato da `WM_SIZE` (ridimensionamento fluido, al massimo
-  `VSYNC_WAIT`): ARCHITETTURA, "Attese sul thread UI".
+- L'attesa del vsync nel `render()` chiamato da `WM_SIZE` (ridimensionamento fluido) e, in [z]f, da
+  `WM_ENTERMENULOOP`/`WM_EXITMENULOOP` (menu di sistema), al massimo `VSYNC_WAIT`: ARCHITETTURA,
+  "Attese sul thread UI".
+- L'attesa del vsync nel `render()` chiamato da `WM_ENTERMENULOOP` in [z]t (il frame senza il cursore del filtro,
+  una volta a menu, al massimo `VSYNC_WAIT`): ARCHITETTURA di [z]t.
 - `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto
   (ARCHITETTURA, "Regole comuni del codice").
 - L'attesa del contesto Direct3D preso da un'altra finestra (`CtxLock` in `render`, un suo frame
