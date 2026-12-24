@@ -1,6 +1,6 @@
 # 197 · [z]f: con la rinomina nell'anteprima il nome non si perde in silenzio, e Ctrl+C copia dal nome
 
-Stato: pronto · Dopo: 196 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 La rinomina rimasta aperta nell'anteprima ferma i comandi della finestra come quella della lista; se la sua lista cambia
