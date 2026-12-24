@@ -40,10 +40,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **[z]f: con la rinomina rimasta aperta nella lista, i clic su ← → ↑ cambiano cartella e il nome si perde**
   (prompt 197; `app/z-f/input.cpp`, `WM_LBUTTONDOWN`, `chromeExec` dopo `renameCommitAll`; c'era già prima). F2, nome
   con `<`, Invio, clic su ↑: si sale e il nome se ne va senza avviso (visto il 24/12). Dal codice, non provato: lo
-  stesso col percorso e la barra laterale. I tasti e i tasti Indietro di mouse e tastiera invece sono fermi (DESIGN
-  §8). Strade: (a) anche questi clic fermi, con l'avviso del nome non valido (consigliata da Claude: come Indietro del
-  mouse); (b) si cambia cartella e un avviso dice che il nome non è stato applicato, come per l'anteprima; (c) resta
-  così.
+  stesso col percorso e la barra laterale, e con ⚙ (`optionsOpen`, `options.cpp`, chiude la casella della lista). I
+  tasti della finestra e i tasti Indietro di mouse e tastiera invece sono fermi (DESIGN §8). Strade: (a) anche questi
+  clic fermi, con l'avviso del nome non valido (consigliata da Claude: come Indietro del mouse); (b) si agisce e un
+  avviso dice che il nome non è stato applicato, come per l'anteprima; (c) resta così.
 
 - [ ] **[z]f: la voce in rinomina cambia nome o sparisce da fuori e la casella se ne va senza dirlo** (prompt 197;
   `app/z-f/app.cpp`, `listReload`, `renameEntry` non ritrovata; c'era già prima; lista e anteprima). F2, si scrive,
