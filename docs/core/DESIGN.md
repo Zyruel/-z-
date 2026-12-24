@@ -543,7 +543,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       invece di restare troncate; lo spazio che lasciano torna alle altre; la prima non si nasconde
       mai. Senza, ogni colonna resta, troncata.
       - Una colonna con un filtro cede per ultima, perché il suo filtro resti in vista: si nasconde
-        solo quando non ce ne sono altre da nascondere.
+        solo quando non ce ne sono altre da nascondere. Tolto il filtro (anche con «Tutti», a menu
+        aperto) la colonna cede subito come le altre, e se non ci sta sparisce.
       - Le colonne nascoste restano spuntate nel menu delle colonne: la scelta non cambia e tornano
         da sole, nell'ordine inverso, quando lo spazio c'è.
       - Finché non si vedono non hanno bordo né imbuto e la freccia dell'ordine, se era la loro, sta
@@ -666,7 +667,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       né quello dopo il testo scritto dalla lista: con un menu o un menu a comparsa aperto, con un
       pannello (le opzioni, «Vai a»), durante una rinomina, e nel campo dell'altro riquadro o
       dell'altra lista. Un solo cursore dice dove finisce quello che scrivi. Se ne va solo il cursore:
-      per questa regola il campo non perde la tastiera, e il cursore torna quando tornano i tasti;
+      per questa regola il campo non perde la tastiera, e il cursore torna quando tornano i tasti.
+      Durante un gesto del mouse (un bordo, una barra di scorrimento) e con «Sposta» e «Ridimensiona»
+      del menu di sistema il cursore resta, anche se ciò che si scrive si scarta;
   - **tooltip del campo:** "Filtro" ("Filtro: …" con il filtro scritto), come si filtra, "Togli il
     filtro" con i tasti e la ×, salvo quando il campo è troppo stretto per averla.
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto

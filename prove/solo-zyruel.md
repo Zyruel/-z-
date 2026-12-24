@@ -29,6 +29,14 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## [z]t: un file trascinato e la tastiera (prompt 187, z-t-dev, dicembre 2026)
+
+- [ ] (Zyruel) In `build\z-t-dev.exe`, con `build\processo-prova.exe dorme` avviato (un file che nessuno tiene aperto
+  non dà righe), un clic nel campo del filtro, poi `build\processo-prova.exe` trascinato davvero da Esplora file sulla
+  finestra: la casella non c'è più e Canc chiede «Terminare?». **Prima di premerlo** guarda se dopo il rilascio [z]t è
+  la finestra con la tastiera: se non lo è, Canc andrebbe a Esplora file e lì eliminerebbe il file trascinato (non
+  premerlo). Deciso il 24/12/2026: se succede, [z]t viene in primo piano al rilascio (`da-sistemare.md`).
+
 ## [z]t: l'icona "[t]" (prompt 105, z-t-dev, dicembre 2026)
 
 Claude ha letto l'icona dal `.exe` (`PrivateExtractIcons`) a 28, 32 e 56 px: "[t]" in blu su
