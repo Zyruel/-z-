@@ -1,6 +1,6 @@
 # 196 · [z]f: per Destinazione nessuna azione su una voce che non si vede
 
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Con l'ordine per Destinazione e il cursore mai mosso, Canc e Ctrl+C agiscono solo su ciò che si vede anche nei tre casi
