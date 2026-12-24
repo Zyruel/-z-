@@ -22,10 +22,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   com'è.
 
 - [ ] **[z]f: confronto per Destinazione, destinazioni arrivate a lotti: la selezione tolta non torna** (controllo del
-  196; `app/z-f/app.cpp`, `cursorToView`). Dal codice, non provato. Un ordine intermedio lascia un lato senza voci in
-  vista e la selezione si toglie; ai lotti dopo le voci tornano in vista e si sposta il solo cursore. Strade: (a) resta
-  senza selezione (com'è; consigliata da Claude: «niente selezionato» è la scelta già fatta, e il caso è raro); (b) la
-  selezione torna quando torna una voce in vista.
+  196; `app/z-f/app.cpp`, `cursorToView`). Un ordine intermedio lascia un lato senza voci in vista e la selezione si
+  toglie; ai lotti dopo le voci tornano in vista e si sposta il solo cursore (dal codice, non provato). Allo stesso
+  modo, se il lato finisce senza voci in vista, il cursore resta sulla voce presa da un ordine intermedio, non sulla
+  prima, e Ctrl+Spazio porta in vista quella (visto nella prova del 196: l'ultima di dodici). Strade: (a) resta così
+  (consigliata da Claude: «niente selezionato» è la scelta già fatta, il caso è raro e la voce si vede prima di agirci);
+  (b) la selezione torna quando torna una voce in vista.
 
 ## Da correggere
 
