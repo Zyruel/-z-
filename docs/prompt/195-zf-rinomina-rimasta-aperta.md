@@ -31,7 +31,9 @@ Tre voci di `docs/z-f/da-sistemare.md`, «Da correggere» (dal 192 e dalla sua r
 7. I comandi della finestra (Tab, F6, Ctrl+T, Ctrl+W, Alt+frecce) **restano fermi** con la rinomina aperta: è deciso
    (DESIGN §8), non si cambia.
 8. DESIGN §7 e §8, ARCHITETTURA e NOVITA; togli le quattro voci da `da-sistemare.md`; in `prove\solo-zyruel.md` la
-   rinomina con Alt+Tab vero.
+   rinomina con Alt+Tab vero. Dalla revisione del 193: la riga di NOVITA «Con un'altra applicazione davanti il campo
+   del filtro non mostra il cursore» deve dire «nessuna casella» (filtro, rinomina, «Vai a», ricerca), e la frase
+   di ARCHITETTURA su `WM_KILLFOCUS` che vale per ogni casella (`drawField`), non solo per il filtro.
 9. Compila e prova: `cmd //c '.\build.bat z-f dev'` e `cmd //c '.\build_zig.bat z-f verifica'` senza avvisi, poi
    `filtro-casella-prova.py` e `destinazione-vaia-prova.py` (la seconda con `dati-dev.sh salva|rimetti`).
 
