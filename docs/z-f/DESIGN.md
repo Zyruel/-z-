@@ -144,10 +144,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Dividere:** "Dividi a destra" (Alt+Shift+→) e "Dividi in basso" (Alt+Shift+↓: la freccia dice da
   che parte nasce il riquadro nuovo), anche nel menu delle schede, dividono a metà il riquadro
   attivo. Si divide finché serve, senza un numero fisso né disposizioni prefissate: un albero di
-  divisioni. Il nuovo apre la stessa cartella con la stessa voce (*Proposta:* la prima, se sul
-  cursore non ci si stava; §7, colonna Destinazione), eredita le scelte dell'anteprima e diventa
-  attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un avviso
-  (informazione) lo dice.
+  divisioni. Il nuovo apre la stessa cartella con la stessa voce (*Proposta:* in ordine per
+  Destinazione la prima, se il cursore non era mai stato mosso; §7, colonna Destinazione), eredita le
+  scelte dell'anteprima e diventa attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`,
+  non si divide e un avviso (informazione) lo dice.
 - **Confrontare:** il confronto di due cartelle è una finestra a sé, con le due liste una accanto
   all'altra e una colonna di glifi in mezzo; chiuderla chiude il confronto. I riquadri di una
   finestra normale non si collegano tra loro.
@@ -434,13 +434,14 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       compaiono mentre si leggono, e durante un gesto le righe non cambiano posto, in nessuna lista
       (*Durante un gesto*, in questa sezione);
     - mentre arrivano le destinazioni, la riga col cursore che era in vista resta in vista (non si
-      perde la voce su cui si stava), se no lo scorrimento non si muove; nel confronto non si
-      muove; durante una rinomina la riga del nome resta in vista comunque. Vale solo per un cursore
+      perde la voce su cui si stava), se no lo scorrimento non si muove. Vale solo per un cursore
       mosso in quella cartella (tastiera, mouse, rettangolo, trascinamento): quello mai mosso è nato
-      sulla prima voce e non porta la lista via dalla cima;
+      sulla prima voce e non porta la lista via dalla cima. Nel confronto lo scorrimento non si
+      muove; durante una rinomina la riga del nome resta in vista comunque;
     - *Proposta:* conta come mosso anche il cursore messo su una voce precisa (tornando indietro,
-      `/select`, «Apri percorso file») o su una voce aperta. Lasciata una cartella col cursore mai
-      mosso, Indietro, le schede salvate e Dividi ripartono dalla prima voce;
+      `/select`, «Apri percorso file») o su una voce aperta. Col cursore mai mosso ripartono dalla
+      prima voce Indietro e Avanti, se si torna in ordine per Destinazione, le schede salvate e
+      Dividi, se la scheda è in quell'ordine; negli altri ordini ritrovano la voce;
     - in Questo PC porta dove vanno le unità e i percorsi di rete (`\\server\condivisione`), con lo
       stesso controllo; lì il clic apre la destinazione stessa e il tooltip dice "Clic: apri · clic
       centrale: nuova scheda";
@@ -1580,8 +1581,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 - **Indietro e Avanti ritrovano la voce:** ogni passo della cronologia ricorda la voce sotto il
   cursore lasciando la cartella, e tornandoci il cursore è lì (e la lista scorre fino a lei), da
   qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, il
-  cursore è sulla prima; *Proposta:* anche se lasciandola non ci si era mai stati sopra (§7, colonna
-  Destinazione).
+  cursore è sulla prima; *Proposta:* in ordine per Destinazione è sulla prima anche se non era mai
+  stato mosso (§7, colonna Destinazione).
 - **Digitare filtra** la lista che ha la tastiera:
   la lista principale o l'anteprima di una cartella, ognuna col suo campo. Dopo un clic sul campo le
   lettere vanno al cursore della casella (§7, "Barra di stato").

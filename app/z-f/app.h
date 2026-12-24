@@ -61,8 +61,9 @@ enum { SIDEGRP_FAV, SIDEGRP_PC }; // i gruppi della barra laterale: Preferiti, Q
 enum { CONFIRM_FAV = 0, CONFIRM_PROFILE = 1 << 20 };
 
 // Un passo della cronologia: la cartella e la voce che era sotto il cursore lasciandola, che
-// Indietro e Avanti ritrovano per nome ("" = la prima, anche se sul cursore non ci si stava: cursorName)
-struct HistStep { std::wstring path, sel; };
+// Indietro e Avanti ritrovano per nome ("" = la prima); untouched: il cursore non era mai stato mosso,
+// e in ordine per Destinazione la voce non si chiede (stepName)
+struct HistStep { std::wstring path, sel; bool untouched = false; };
 
 // La parte di una lista che è anche di una scheda: cartella, voci, e la tabella del motore
 // (core/table.h: ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento). Base di

@@ -36,8 +36,10 @@ dell'esito, clic centrale, Tab; le righe ferme con il tasto premuto (lista, fine
 che resta col cursore fuori vista (anche con la barra trascinata; dal 186, se si vedeva lo segue, dal 191 solo se
 il cursore è stato mosso: `destinazione-vaia-prova.py`) e il cambio di scheda mentre il riordino aspetta. Resta, con lo schermo:
 - in «Vai a», Ctrl+Invio sulla riga di uno zip: si apre in una nuova scheda.
-- (191) con almeno un'unità o un percorso di rete, Questo PC ordinato per Destinazione in una finestra bassa: aperto,
-  la lista resta in cima (il cursore mai mosso non la porta in fondo).
+- (191) con un'unità di rete (`prove\rete.ps1`, il consenso lo accetta Zyruel; un percorso di rete non basta: la
+  sua destinazione c'è già quando la lista arriva), Questo PC ordinato per Destinazione in una finestra bassa:
+  entrandoci con un clic la lista resta in cima anche se la voce su cui nasce il cursore, mai mosso, finisce più in
+  basso fuori vista; lo stesso dopo F5.
 
 ## La casella del filtro in [z]f (prompt 177, z-f-dev, dicembre 2026)
 

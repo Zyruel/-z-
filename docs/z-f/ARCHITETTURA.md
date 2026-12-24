@@ -1750,16 +1750,18 @@ pool e della shell, non un difetto.
 **Come funziona** (`tabs.cpp`).
 
 - Ogni scheda conserva cartella, selezione, scroll, filtro, ordinamento e cronologia avanti e
-  indietro. Un passo della cronologia (`HistStep`) è la cartella e il nome della voce sotto il
-  cursore lasciandola (`onListing`, `cursorName`: vuoto se non ci si stava sopra); Indietro e
-  Avanti lo passano a `navigate` come voce da ritrovare per nome, come la sottocartella da cui si
-  sale. Lo stato della scheda attiva vive nei campi di sempre, quindi il resto del codice non
+  indietro. Lo stato della scheda attiva vive nei campi di sempre, quindi il resto del codice non
   sa nulla delle schede: cambiare scheda scambia quei campi con quelli salvati (O(1), nessuna
   copia).
-- I 16 campi della lista che sono anche della scheda (cartella, voci, selezione, scorrimento,
-  filtri, gruppi, ordinamento, vista) stanno in una base comune, `TabList`, di `ListPane` e di
-  `TabState`: `tabSwap` scambia la base in una riga, più la cronologia (`back`, `fwd`), che in `App`
-  è della navigazione (`ListNav`). Un campo nuovo della scheda va in `TabList` e si scambia da solo.
+- Un passo della cronologia (`HistStep`) è la cartella, il nome della voce sotto il cursore
+  lasciandola (`onListing`, `cursorEntry`) e se il cursore non era mai stato mosso. Indietro e
+  Avanti passano il nome a `navigate` come voce da ritrovare, come la sottocartella da cui si sale;
+  di un cursore mai mosso non lo passano se la scheda ora è ordinata per Destinazione (`stepName`).
+- I campi della lista che sono anche della scheda (cartella, voci, selezione, scorrimento,
+  filtri, gruppi, ordinamento, vista, cursore mosso) stanno in una base comune, `TabList`, di
+  `ListPane` e di `TabState`: `tabSwap` scambia la base in una riga, più la cronologia (`back`,
+  `fwd`), che in `App` è della navigazione (`ListNav`). Un campo nuovo della scheda va in `TabList`
+  e si scambia da solo.
 - Solo la scheda attiva di ogni riquadro è osservata dal suo watcher; quando una scheda torna attiva
   si ricarica in background, e una scheda lasciata a metà caricamento riprende quando ci si torna.
   Le schede aperte in background dalla stessa scheda si accodano in ordine, come nei browser.
@@ -4512,10 +4514,9 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     voce attesa o chiesta da fuori (`selectAfterApply`, `selectByName`, la rinomina dal menu di
     Windows) e col cursore mosso che arriva dall'altro lato del confronto; Esc su una pressione
     rimette anche lui.
-  - `cursorHeld` (mosso, o un ordine che non è Destinazione) decide `cursorSeenAt` e il primo
-    riordino di Questo PC. `cursorName` dà a Indietro, schede salvate e Dividi il nome sotto il
-    cursore, o niente (la prima voce) se non ci si sta sopra o se è mai mosso e ancora sulla prima
-    voce della cartella (senza filtri né gruppi chiusi).
+  - `cursorHeld` (mosso, o un ordine che non è Destinazione) decide `cursorSeenAt`, il primo
+    riordino di Questo PC e `cursorName`: schede salvate e Dividi hanno il nome sotto il cursore, o
+    niente (la prima voce) se non ci si sta sopra.
   - Solo z-f-dev: `ZF_LNK_LENTO=<ms>` allunga la lettura di ogni collegamento, per le prove
     (`destinazione-vaia-prova.py`).
 - **Questo PC** usa la stessa colonna: il thread di lettura (`listRun`) dà il posto della

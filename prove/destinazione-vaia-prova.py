@@ -3,7 +3,8 @@
 # - ordine per Destinazione: con le destinazioni che arrivano una alla volta (ZF_LNK_LENTO), la riga col cursore
 #   che era in vista resta in vista; se non lo era, lo scorrimento non si muove (DESIGN §7, colonna Destinazione).
 #   Il cursore mai mosso, nato sulla prima voce, non trattiene la lista, che resta in cima: anche tornandoci con
-#   Indietro, e dopo una pressione annullata con Esc; aprire una voce o tornarci conta come averlo mosso (191);
+#   Indietro, e dopo una pressione annullata con Esc; aprire una voce o tornarci conta come averlo mosso, e tornando
+#   in un altro ordine la voce si ritrova comunque (191);
 # - «Vai a»: uno zip ha la sua icona, non quella di una cartella (percorso scritto, preferito, recente);
 # - avviata ridotta a icona e poi mostrata, la lista non è scorsa di una riga e il file di /select è in vista.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
@@ -29,6 +30,7 @@ RIGHE = (258, 98, 1376, 860)      # le righe intere (senza anteprima)
 FUORI = (700, 879)                # la barra di stato: col mouse lì nessuna riga è sotto il mouse
 TESTA = (258, 72, 1376, 96)       # le intestazioni delle colonne
 TESTA_DESTINAZIONE = (730, 84)    # quella di Destinazione
+TESTA_NOME = (300, 84)            # quella di Nome
 ICONA_VAI_A = (404, 122, 424, 141)  # l'icona della prima riga di «Vai a»
 # Il collegamento "l00" punta al file che va per ultimo: è il primo a essere letto e finisce in fondo
 PS_LINK = r"""
@@ -260,17 +262,28 @@ def main():
         indietro()
         ok("Indietro su un cursore mai mosso in un altro ordine, passati a Destinazione: dalla cima", in_cima())
 
-        # in ordine per nome il filtro lascia in cima una voce che non è la prima della cartella: è lei che si ritrova
+        # il contrario: lasciata in ordine per Destinazione (il cursore nato su l01, la prima) e ripresa per nome,
+        # la voce è quella di prima, ora seconda
+        su()
+        w.clic(*TESTA_NOME)
+        time.sleep(0.5)
+        indietro()
+        ok("Indietro in ordine per nome su un cursore mai mosso lasciato per Destinazione: la stessa voce",
+           riga_cursore() > prima_riga + 15)
+
+        # negli altri ordini niente cambia: Indietro ritrova la voce lasciata anche col cursore mai mosso, e anche
+        # se intanto ne è arrivata una che la precede
         w.chiudi()
         w = P["Finestra"]()
         w.apri(os.path.abspath(exe), os.path.join(RADICE, "t"))
         time.sleep(0.8)
-        w.testo("a2")  # in vista a20…a29, col cursore su a20 senza muoverlo
-        time.sleep(0.5)
         su()
+        nuovo = os.path.join(RADICE, "t", "a00.txt")
+        open(nuovo, "w").close()
         indietro()
-        ok("Indietro su un cursore non mosso, con un filtro: la voce che il filtro mostrava per prima",
+        ok("Indietro in ordine per nome su un cursore mai mosso: la voce lasciata, non quella arrivata prima",
            riga_cursore() > prima_riga + 15)
+        os.remove(nuovo)
 
         # avviata ridotta a icona, la lista si legge con la finestra senza altezza: mostrata, parte dalla prima
         # voce, e con /select il file scelto è in vista (il 20° di 60: né in cima né in fondo)

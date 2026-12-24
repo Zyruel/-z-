@@ -83,17 +83,14 @@ static void groupsPlace();
 // Si sta davvero sulla voce del cursore. Conta solo nell'ordine per Destinazione: lì quello mai mosso, nato sulla
 // prima voce, non trattiene la lista quando le destinazioni la portano altrove (DESIGN §7, colonna Destinazione)
 static bool cursorHeld(const TabList& l) { return l.cursorMoved || l.sortCol != COL_LINK; }
-// La voce da ritrovare tornando dove si è (Indietro, schede salvate, Dividi): "" (la prima) se non ci si sta sopra,
-// e anche per quello mai mosso e ancora sulla prima, in ogni ordine: l'ordine della scheda può cambiare prima di
-// tornare, e il nome lo porterebbe lontano dalla cima. Con un filtro o un gruppo chiuso la prima in vista non è la
-// prima della cartella: lì il nome resta
-static std::wstring cursorName(const TabList& l) {
-    bool atStart = !l.cursorMoved && l.sel == 0 && l.filter.empty() && !l.colFilter.any() && l.groupClosed.empty();
-    if (!cursorHeld(l) || atStart || !l.cur || l.sel < 0 || l.sel >= (int)l.view.size() || l.view[l.sel] >= l.cur->e.size())
-        return std::wstring();
+// Il nome della voce sotto il cursore, "" se non ce n'è
+static std::wstring cursorEntry(const TabList& l) {
+    if (!l.cur || l.sel < 0 || l.sel >= (int)l.view.size() || l.view[l.sel] >= l.cur->e.size()) return std::wstring();
     const Entry& e = l.cur->e[l.view[l.sel]];
     return std::wstring(l.cur->name(e), e.nameLen);
 }
+// La voce che le schede salvate e Dividi ritrovano: "" (la prima) se non ci si sta sopra
+static std::wstring cursorName(const TabList& l) { return cursorHeld(l) ? cursorEntry(l) : std::wstring(); }
 
 // La geometria di prima, presa prima di cambiare i bordi: il cursore che si vedeva resta in vista
 // anche con quella nuova (l'anteprima che si apre stringe Elenco e la colonna del cursore uscirebbe
@@ -1089,7 +1086,7 @@ static void onListing(Listing* l) {
     }
     if (A.cur) {
         // Spostata durante il caricamento (onDirMoved): Indietro porta dove è andata
-        HistStep from{ A.movedTo.empty() ? A.cur->path : A.movedTo, cursorName(A) };
+        HistStep from{ A.movedTo.empty() ? A.cur->path : A.movedTo, cursorEntry(A), !A.cursorMoved };
         if (A.pendingHistory == 1) { A.back.push_back(std::move(from)); A.fwd.clear(); }
         else if (A.pendingHistory == 2) { A.fwd.push_back(std::move(from)); }
         else if (A.pendingHistory == 3) { A.back.push_back(std::move(from)); }
@@ -1241,16 +1238,20 @@ static void goUp() {
     navigate(parent, 1, child);
 }
 
+// La voce che Indietro e Avanti chiedono. Di un cursore mai mosso, in ordine per Destinazione nessuna: l'ordine della
+// scheda può essere cambiato da quando si è lasciata la cartella, e il nome porterebbe la lista via dalla cima
+static std::wstring stepName(const HistStep& s) { return s.untouched && A.sortCol == COL_LINK ? std::wstring() : s.sel; }
+
 static void goBack() {
     if (A.back.empty()) return;
     HistStep s = std::move(A.back.back()); A.back.pop_back();
-    navigate(s.path, 2, s.sel);
+    navigate(s.path, 2, stepName(s));
 }
 
 static void goForward() {
     if (A.fwd.empty()) return;
     HistStep s = std::move(A.fwd.back()); A.fwd.pop_back();
-    navigate(s.path, 3, s.sel);
+    navigate(s.path, 3, stepName(s));
 }
 
 static void openSelected() {
