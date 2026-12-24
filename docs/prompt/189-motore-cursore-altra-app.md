@@ -1,5 +1,5 @@
 # 189 · Motore: con un'altra applicazione davanti il cursore del filtro sparisce
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `.claude/worktrees/core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `.claude/worktrees/core`
 
 ## Obiettivo
 Quando la finestra non ha la tastiera, il campo del filtro non disegna il cursore; tornando, ricompare.
