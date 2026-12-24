@@ -1379,10 +1379,14 @@ pool e della shell, non un difetto.
       e il suo campo non disegnato (`drawPreview`).
     - **La casella del nome riprende i tasti col clic** (`fieldMouseDown` chiama `previewKeysFor` per
       la lista di quella casella): rimasta aperta con un nome non valido, la tastiera può essere
-      andata nell'altra lista. Con la rinomina aperta nella lista principale `previewTextKey` tiene solo
-      Ctrl+C: Ctrl+A ed Esc arrivano a `A.renaming`. Non serve guardare `PV.pane`: col testo mostrato la
-      lista dell'anteprima non c'è (`pvPaneClear`). `onContextMenu` invece guarda `A` e `PV.pane`,
-      perché il tasto Menu lo chiama anche dentro il `PaneScope` dell'anteprima.
+      andata nell'altra lista. Il clic nella casella della lista conferma anche la rinomina
+      dell'anteprima (`endRename` nel suo `PaneScope`). Il contrario no: il cursore andrebbe sulla voce
+      rinominata (`onFsDone`) e l'anteprima cambierebbe sotto la casella cliccata.
+    - **Testo dell'anteprima e menu durante una rinomina:** con la casella aperta nella lista
+      principale `previewTextKey` tiene solo Ctrl+C: Ctrl+A ed Esc arrivano a `A.renaming`. Non serve
+      guardare `PV.pane`: col testo mostrato la lista dell'anteprima non c'è (`pvPaneClear`).
+      `onContextMenu` invece guarda `A` e `PV.pane`, perché il tasto Menu lo chiama anche dentro il
+      `PaneScope` dell'anteprima.
     - Il testo di Ctrl+V arriva da un thread, e con gli appunti lenti anche tardi: vale solo se
       intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
     - **In [z]f un testo degli appunti arrivato a menu aperto si scarta:** `onClipText` lo ignora per la
@@ -3971,6 +3975,9 @@ F12):
   non succede, nemmeno in una finestra qualsiasi: serve il tasto vero. `WM_XBUTTONUP` invece si
   ferma, altrimenti `DefWindowProc` manderebbe un secondo `WM_APPCOMMAND` e il tasto laterale
   navigherebbe due volte.
+  - Prima di Indietro e Avanti `historyCmd` conferma le rinomine (`renameCommitAll`): la
+    navigazione le chiuderebbe senza farle. Con un nome non valido non naviga, se la casella è della
+    lista principale o dell'anteprima con i tasti.
 - **Menu completo della shell** ("Altre opzioni…"; `shell.cpp`): lo costruisce e lo mostra un
   thread suo, con una finestra nascosta sua, mentre l'interfaccia continua a disegnare. Elimina,
   Incolla, Rinomina, Copia e Taglia tornano a [z]f con i percorsi del momento del clic, quindi
@@ -4539,10 +4546,11 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   - **La stessa cartella riletta** la guarda `onListing`: agisce solo se la rilettura porta un
     ordine che a schermo non c'era, cioè destinazioni che la lista di prima non aveva
     (`linksKnown`), per esempio lette a scheda non attiva, o che aspettavano ancora il riordino
-    (`lnkResort`, dopo un gesto). Allora la riga di un cursore mosso che era in vista resta in
-    vista, come in `resort` (non se `rowsHeld`), e il cursore mai mosso va in vista (col
-    rettangolo in corso no). Con un gesto in mano la scelta si rifà col timer 27: Esc può ancora
-    rimetterlo mai mosso.
+    (`lnkResort`, dopo un gesto).
+  - **Che cosa sposta:** la riga di un cursore mosso che era in vista resta in vista, e con una
+    rinomina aperta lo si tiene in vista comunque, come in `resort` (non se `rowsHeld`). Il cursore
+    mai mosso va in vista (col rettangolo in corso, `mqHeld`, no). Con un gesto in mano la scelta si
+    rifà col timer 27: Esc può ancora rimetterlo mai mosso.
   - Per il cursore dopo una copia nella stessa cartella (`selMark`, `fileops.cpp`), per
     Destinazione un cursore `cursorUntouched` senza filtri di colonna né gruppi chiusi non conta
     come scelta dell'utente (il riordino lo sposta da sé): nel segno restano il filtro per nome e

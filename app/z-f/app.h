@@ -877,6 +877,7 @@ static bool listThumbEnd(bool keep);               // input.cpp: fine del trasci
 static void drawMarquee(bool preview);            // listmouse.cpp: il rettangolo, se è di questa lista
 static void mqReload(const Listing* o, const Listing* l); // listmouse.cpp: ricarica della cartella del rettangolo, che continua
 static void mqFollow(bool viewChanged); // listmouse.cpp: vista o geometria rifatte, l'inizio del rettangolo segue la sua voce
+static bool mqHeld();                    // listmouse.cpp: il rettangolo è premuto o in corso
 static void drawChromeTitle(double dt);           // chrome.cpp
 static void drawChromeBg(float x, float y, float w, float h, uint32_t col, float a); // chrome.cpp: fondo dei pulsanti della barra
 static void drawChromeToolbar();                  // chrome.cpp

@@ -134,8 +134,11 @@ static void mqAnchor(int r) {
     }
 }
 
+// Il rettangolo premuto o in corso (una rilettura con l'ordine per Destinazione: onListing)
+static bool mqHeld() { return MQ.armed || MQ.active; }
+
 static void mqEnd() {
-    bool was = MQ.armed || MQ.active;
+    bool was = mqHeld();
     MQ.armed = MQ.active = false;
     if (!was) return;
     // Col tasto ancora premuto il WM_MOUSEMOVE che segue ReleaseCapture rimetterebbe hover e tooltip

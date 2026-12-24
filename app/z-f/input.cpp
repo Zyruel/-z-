@@ -80,8 +80,13 @@ static bool dragHoldHover(bool cancelled) {
 static bool fieldMouseDown(int x, int y, bool shift, bool dbl) {
     TextField* f = fieldAt(x, y);
     if (!f) return false;
-    if (f == &A.renameField) previewKeysFor(false);
-    else if (f == &PV.pane.renameField) previewKeysFor(true);
+    // Per la rinomina dell'anteprima il clic nella casella della lista è «altrove», e la conferma (DESIGN §8): senza i
+    // tasti resterebbe aperta col nome scritto, che si perde quando l'anteprima cambia. Non il contrario: confermare
+    // quella della lista porta il cursore sulla voce rinominata, e l'anteprima cambia sotto la casella cliccata
+    if (f == &A.renameField) {
+        if (ListPane* p = pvPane(); p && p->renaming) { PaneScope ps(p); endRename(true); }
+        previewKeysFor(false);
+    } else if (f == &PV.pane.renameField) previewKeysFor(true);
     f->press(x, shift, dbl);
     if (!dbl) {
         g_fieldDrag = f;
@@ -184,6 +189,12 @@ static void onClipSet(ClipSet* c) {
 // browser delle tastiere multimediali, gesti del touchpad. Sotto le opzioni e "Vai a" non si naviga
 static void historyCmd(int id) {
     if (OP.open || gotoIsOpen()) return;
+    // Indietro e Avanti confermano le rinomine come il clic su ← →, o il nome scritto si perderebbe cambiando
+    // cartella. Con un nome non valido la casella resta e non si naviga, negli stessi casi di Alt+frecce (DESIGN §8)
+    if (id == M_BACK || id == M_FWD) {
+        renameCommitAll();
+        if (A.renaming || (previewHasKeys() && PV.pane.renaming)) return;
+    }
     menuClose();
     CmdCtx c;
     c.target = A.tab;

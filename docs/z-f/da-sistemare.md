@@ -42,11 +42,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **[z]f: rinomina rimasta aperta nell'anteprima e tasti nella lista: i comandi della finestra passano**
   (controllo del 195; `app/z-f/input.cpp`, `onKey`; c'era già prima). Dal codice, non provato. Anteprima di una
-  cartella, F2, nome con `<`, Invio, poi clic nella lista o nel suo filtro e Ctrl+W, Ctrl+T, F6 o Alt+←: il comando
-  parte e il nome scritto si perde. DESIGN §8 dice che la rinomina rimasta aperta ferma i comandi («anche con i tasti
-  nell'anteprima»: il nome non si perde per un tasto), e non nomina la rinomina dell'anteprima. Opzioni: (a) gli stessi
-  comandi fermi anche per lei; (b) resta così. Consigliata da Claude: (a), la regola è la stessa con le due liste
-  scambiate.
+  cartella, F2, nome con `<`, Invio, poi clic nella lista o nel suo filtro e Ctrl+W, Ctrl+T, F6 o Alt+← (anche
+  Indietro di mouse e tastiera, `historyCmd`): il comando parte e il nome scritto si perde. DESIGN §8 dice che la
+  rinomina rimasta aperta ferma i comandi («anche con i tasti nell'anteprima»: il nome non si perde per un tasto), e
+  non nomina la rinomina dell'anteprima. Opzioni: (a) gli stessi comandi fermi anche per lei; (b) resta così.
+  Consigliata da Claude: (a), la regola è la stessa con le due liste scambiate.
 
 - [ ] **[z]f: la rinomina rimasta aperta nell'anteprima sparisce se la lista principale cambia voce** (controllo del
   195; `app/z-f/preview.cpp`, `onPreviewResult`; c'era già prima). Dal codice, non provato. Con la rinomina aperta
@@ -54,6 +54,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   casella e nome se ne vanno senza avviso. Opzioni: (a) l'anteprima resta sulla sua cartella finché la rinomina è
   aperta; (b) sparisce come oggi, con un avviso; (c) resta così. Consigliata da Claude: (b), poche righe e nessuna
   anteprima diversa dal cursore.
+
+- [ ] **[z]f: con due rinomine aperte, il clic nella casella del nome dell'anteprima non conferma quella della lista**
+  (revisione del 195; `app/z-f/input.cpp`, `fieldMouseDown`). DESIGN §8 dice che il clic altrove conferma, ma
+  confermare quella della lista porta il cursore sulla voce rinominata (`onFsDone`): l'anteprima cambia e la casella
+  appena cliccata sparisce col nome. Opzioni: (a) resta così, il nome della lista non si perde e si conferma al clic
+  seguente sulle righe; (b) si conferma, con l'anteprima ferma sulla sua cartella finché la rinomina è aperta (l'opzione
+  (a) della voce sopra). Consigliata da Claude: (a).
 
 - [ ] **[z]f: con la rinomina aperta e niente di selezionato nel testo dell'anteprima, Ctrl+C non copia dal nome**
   (prompt 195; `app/z-f/preview.cpp`, `previewTextKey`). Dal codice, non provato. Dopo un clic nel testo il cursore è
@@ -63,28 +70,22 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **[z]f: ordine per Destinazione, una rilettura entro il tempo di un doppio clic lascia la riga del cursore fuori
   vista** (controllo del 195 sulle righe del 194; `app/z-f/app.cpp`, `onListing`, `rowsHeld`). Dal codice, non
-  provato. Clic su una riga e subito una rilettura con un collegamento nuovo che la sposta fuori vista: `ensureVisible`
-  si salta (le righe non si muovono sotto il mouse) e non si recupera; in Questo PC invece il `resort` di
-  `linksDrivesFill` scorre senza guardare `rowsHeld`. Opzioni: (a) resta così; (b) si ricorda e si applica quando
-  `rowsHeld` torna falso. Consigliata da Claude: (a), un caso stretto.
+  provato. Clic su una riga e subito una rilettura che porta con sé l'ordine (destinazioni già in memoria, o che
+  aspettavano ancora il riordino) e sposta la riga fuori vista: `ensureVisible` si salta (le righe non si muovono sotto
+  il mouse) e non si recupera. Con un collegamento mai letto non succede: la destinazione arriva dopo, e il riordino
+  aspetta `rowsHeld` (timer 27). In Questo PC invece il `resort` di `linksDrivesFill` scorre senza guardarlo.
+  Opzioni: (a) resta così; (b) si ricorda e si applica quando `rowsHeld` torna falso. Consigliata da Claude: (a), un
+  caso stretto.
 
-- [ ] **[z]f: ordine per Destinazione, un collegamento solo rinominato conta come destinazione nuova** (controllo del
-  195 sulle righe del 194; `app/z-f/links.cpp`, `linksKnown`, che mette nome e destinazione). Dal codice, non provato.
-  Col cursore mai mosso e la lista scorsa, un `.lnk` rinominato da fuori porta cursore e selezione alla prima voce in
-  vista, mentre il commento di `onListing` dice che una rilettura di sole voci non li sposta. Opzioni: (a) si
-  confrontano solo le destinazioni; (b) resta così. Consigliata da Claude: (a).
+- [ ] **[z]f: ordine per Destinazione, un collegamento solo rinominato da fuori sposta il cursore mai mosso**
+  (controllo del 195 sulle righe del 194; `app/z-f/links.cpp`, `linksFind` e `linksApplyHere`). Dal codice, non
+  provato. Le destinazioni in memoria sono per percorso: il collegamento col nome nuovo si rilegge e, quando arriva,
+  `resort` porta cursore e selezione alla prima voce in vista, anche se porta dove portava prima (il commento di
+  `onListing` dice che una rilettura di sole voci non li sposta, e vale solo per la rilettura). Lo stesso un `.lnk`
+  riscritto con la stessa destinazione. Opzioni: (a) una destinazione riletta che non cambia l'ordine non sposta il
+  cursore; (b) resta così. Consigliata da Claude: (b), la regola del DESIGN parla delle destinazioni arrivate.
 
 ## Da correggere
-
-- [ ] **[z]f: ordine per Destinazione, la rilettura che porta destinazioni nuove non riporta in vista la riga del nome
-  in rinomina** (controllo del 195 sulle righe del 194; `app/z-f/app.cpp`, `onListing`). `resort` ha `A.renaming ||`
-  davanti alla condizione di `ensureVisible`, `onListing` no, benché DESIGN §7 (colonna Destinazione) dica che la riga
-  del nome resta in vista comunque. Dal codice, non provato: controllare se `listReload` la riporta già. Non corretta
-  nel 195, che non tocca l'ordine per Destinazione; così anche la voce qui sotto.
-
-- [ ] **[z]f: `gestureBusy(true)` in `onListing` usa il parametro della rotellina per dire «solo il rettangolo»**
-  (controllo del 195, nit; `app/z-f/app.cpp`). `!gestureBusy() || gestureBusy(true)` si legge male: una funzione col
-  nome di ciò che chiede (il rettangolo premuto) in `input.cpp`.
 
 - [ ] **Motore: DESIGN comune §7 non dice che il clic nella casella di una rinomina le ridà i tasti** (controllo del
   195; `dev-core`, `docs/core/DESIGN.md`, «Casella di testo», «Col mouse»). Dice che la tastiera resta a chi l'aveva,

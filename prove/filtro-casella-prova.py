@@ -804,6 +804,74 @@ def main():
            w.vedi(NOME_PV) != con and w.resta(CAMPO) == lista)
         w.tasto(ESC)
 
+    # con due rinomine aperte il clic nella casella di una conferma quella dell'altra, come ogni clic altrove
+    # (revisione del 195). Si guarda il disco della cartella di prova
+    def sul_disco(*nome):
+        return os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "casella", *nome)
+
+    def arriva(f):
+        """Il file o la cartella compare entro 3 s: la rinomina la fa un thread."""
+        for _ in range(30):
+            if os.path.exists(f):
+                return True
+            time.sleep(0.1)
+        return False
+
+    def rimetti(nuovo, vecchio):
+        if os.path.exists(nuovo):
+            os.rename(nuovo, vecchio)
+            time.sleep(1.0)
+
+    @blocco
+    def clic_nella_casella_conferma_l_altra():
+        anteprima(); rinomina_rimasta()
+        w.lontano(); w.clic(1110, 111); w.tasto(F2); w.testo("nuovo"); w.aspetta_letti()  # abx.txt nell'anteprima
+        w.lontano(); w.clic(370, 111)  # nella casella del nome della lista
+        nuovo = sul_disco("sotto", "nuovo.txt")
+        ok("il clic nella casella del nome della lista conferma la rinomina nell'anteprima", arriva(nuovo))
+        w.tasto(ESC); rimetti(nuovo, sul_disco("sotto", "abx.txt"))
+
+    # il contrario no: confermare quella della lista cambierebbe l'anteprima, e la casella cliccata sparirebbe
+    @blocco
+    def clic_nella_casella_dell_anteprima_non_la_toglie():
+        anteprima(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
+        w.lontano(); w.clic(300, 111); w.tasto(F2); w.testo("sotto2"); w.aspetta_letti()  # "sotto" nella lista
+        w.lontano(); w.clic(1160, 111); time.sleep(1.5)  # nella casella del nome dell'anteprima
+        w.con([CTRL], ord("A")); w.testo("nuovo.txt"); w.tasto(ENTER)
+        nuovo, altro = sul_disco("sotto", "nuovo.txt"), sul_disco("sotto2")
+        ok("il clic nella casella del nome nell'anteprima la lascia scrivere: quella della lista resta aperta",
+           arriva(nuovo) and not os.path.exists(altro))
+        w.tasto(ESC); rimetti(nuovo, sul_disco("sotto", "abx.txt")); rimetti(altro, sul_disco("sotto"))
+
+    # Indietro di mouse e tastiere multimediali con una rinomina aperta: come il clic su ← la conferma; con un
+    # nome non valido non cambia cartella, come Alt+← (revisione del 195)
+    def indietro_con_rinomina(manda):
+        anteprima(); w.tasto(ENTER); time.sleep(0.8)  # in "sotto", col cursore su abx.txt
+        w.tasto(F2); w.testo("<"); w.tasto(ENTER); time.sleep(0.5); casella = w.resta(NOME)
+        manda(); time.sleep(0.8)
+        restata = disegnato(casella) and w.resta(NOME) == casella
+        w.tasto(ESC); w.tasto(F2); w.testo("nuovo"); w.aspetta_letti()
+        manda()
+        nuovo = sul_disco("sotto", "nuovo.txt")
+        fatta = arriva(nuovo)
+        time.sleep(0.8)
+        rimetti(nuovo, sul_disco("sotto", "abx.txt"))
+        return restata, fatta
+
+    @blocco
+    def tasto_indietro_con_rinomina():
+        # WM_APPCOMMAND, APPCOMMAND_BROWSER_BACKWARD (1)
+        restata, fatta = indietro_con_rinomina(lambda: w.post(0x319, w.h, 1 << 16))
+        ok("tasto Indietro della tastiera, nome non valido: la cartella non cambia", restata)
+        ok("tasto Indietro della tastiera: il nome scritto si conferma", fatta)
+
+    @blocco
+    def tasto_laterale_con_rinomina():
+        # WM_XBUTTONDOWN, XBUTTON1, sulla lista
+        restata, fatta = indietro_con_rinomina(lambda: w.post(0x20B, 1 << 16 | 0x20, lp(600, 400)))
+        ok("tasto laterale Indietro, nome non valido: la cartella non cambia", restata)
+        ok("tasto laterale Indietro: il nome scritto si conferma", fatta)
+
     # durante una rinomina niente menu, nemmeno dal tasto Menu nell'altra lista
     @blocco
     def tasto_menu_con_rinomina():

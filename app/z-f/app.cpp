@@ -1002,13 +1002,13 @@ static void onListing(Listing* l) {
             // Solo se ha portato un ordine che a schermo non c'era (destinazioni che la lista di prima non aveva, o
             // non ancora ordinate): una rilettura di sole voci non sposta né la lista né il cursore mai mosso
             if (due || !std::includes(had.begin(), had.end(), has.begin(), has.end())) {
-                // Come in resort: la riga del cursore mosso, se era in vista, resta in vista (non se le righe non si
-                // devono muovere: un gesto, un file trascinato)
-                if (!rowsHeld() && !cmpHere() && seenAt >= 0 && A.sel != seenAt && !cursorInView(A.scrollTarget, true))
+                // Come in resort: la riga del cursore mosso, se era in vista, resta in vista, e con una rinomina aperta
+                // comunque, anche nel confronto (non se le righe non si devono muovere: un gesto, un file trascinato)
+                if (!rowsHeld() && (A.renaming || (!cmpHere() && seenAt >= 0 && A.sel != seenAt && !cursorInView(A.scrollTarget, true))))
                     ensureVisible();
-                // Subito, anche col tasto giù: Canc deve trovarlo in vista appena si rilascia. Non col rettangolo
-                // (gestureBusy(true) lo esclude), che rimette la selezione di prima lasciando il cursore altrove
-                if (!gestureBusy() || gestureBusy(true)) {
+                // Subito, anche col tasto giù: Canc deve trovarlo in vista appena si rilascia. Non col rettangolo,
+                // che rimette la selezione di prima lasciando il cursore altrove
+                if (!mqHeld()) {
                     cursorToView();
                     cmpOtherCursorToView();
                 }

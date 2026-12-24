@@ -43,7 +43,8 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Rinomina rimasta aperta:** il cursore è dove scrivi, anche nell'altro filtro; un clic nella casella del nome le ridà i tasti.
 - **Rinomina e testo dell'anteprima:** dopo un clic nel testo, Ctrl+A ed Esc restano della rinomina; Ctrl+C copia ancora il testo scelto.
 - **Rinomina e tasto Menu:** durante una rinomina non si apre più il menu nell'anteprima di una cartella.
-- **Due rinomine aperte:** Ctrl+V incolla nella casella dove l'hai premuto, non nell'altra.
+- **Due rinomine aperte:** Ctrl+V incolla nella casella dove l'hai premuto, non nell'altra; il clic in quella della lista conferma l'altra.
+- **Indietro e Avanti durante una rinomina:** i tasti del mouse e della tastiera confermano il nome invece di perderlo.
 - **Il menu si chiude se cambiano i suoi file** (rinominati da fuori, nascosti da un filtro): nessuna voce colpisce un file che non avevi davanti.
 - **Menu chiuso da sé:** per un attimo Invio e Canc non fanno niente, così non colpiscono un altro file.
 - **Incolla in ritardo:** con un menu di [z]f aperto non cambia più il filtro.

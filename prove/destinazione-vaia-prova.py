@@ -373,6 +373,24 @@ def main():
         w.tasto(ESC)
         su()
 
+        # con una rinomina aperta la riga del nome resta in vista anche se l'ha lasciata indietro la rotellina e la
+        # rilettura porta una destinazione (l30, già in memoria: tolta e rimessa nella cartella). Revisione del 195
+        rileggi()
+        apri_zzlk()
+        arrivate()
+        via = os.path.join(RADICE, "l30.lnk")
+        os.rename(os.path.join(RADICE, "zzlk", "l30.lnk"), via)
+        time.sleep(1.5)
+        w.tasto(P["F2"])
+        rotella(-40)
+        lontana = riga_cursore() == -1
+        os.rename(via, os.path.join(RADICE, "zzlk", "l30.lnk"))
+        time.sleep(1.5)
+        ok("rinomina aperta e riga fuori vista, riletta con una destinazione in più: la riga del nome torna in vista",
+           lontana and riga_cursore() >= 0)
+        w.tasto(ESC)
+        su()
+
         # «Vai a»: la prima riga per un testo scritto. Niente Invio
         def icona(testo):
             w.con([P["CTRL"]], ord("P"))
