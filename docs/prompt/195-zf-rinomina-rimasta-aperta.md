@@ -1,6 +1,6 @@
 # 195 · [z]f: con la rinomina rimasta aperta tasti, filtro e cursore vanno dove ci si aspetta
 
-Stato: pronto · Dopo: 193, 194 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: 193, 194 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Con la casella del nome rimasta aperta (nome non valido): il clic nella casella le ridà i tasti, il filtro dell'altra
@@ -35,7 +35,9 @@ Tre voci di `docs/z-f/da-sistemare.md`, «Da correggere» (dal 192 e dalla sua r
    del filtro non mostra il cursore» deve dire «nessuna casella» (filtro, rinomina, «Vai a», ricerca), e la frase
    di ARCHITETTURA su `WM_KILLFOCUS` che vale per ogni casella (`drawField`), non solo per il filtro.
 9. Compila e prova: `cmd //c '.\build.bat z-f dev'` e `cmd //c '.\build_zig.bat z-f verifica'` senza avvisi, poi
-   `filtro-casella-prova.py` e `destinazione-vaia-prova.py` (la seconda con `dati-dev.sh salva|rimetti`).
+   `filtro-casella-prova.py` e `destinazione-vaia-prova.py` (la seconda con `dati-dev.sh salva|rimetti`; dopo il 194
+   ha 35 casi). `/controllo` anche sulle righe di `onListing` in `app.cpp` cambiate per ultime dalla revisione del 194
+   (`0bdfb88`): sono provate ma non ricontrollate.
 
 ## Fuori dal compito
 `core/` (se serve una modifica al motore, nasce su `dev-core`: fermati e dillo); l'ordine per Destinazione (194);
