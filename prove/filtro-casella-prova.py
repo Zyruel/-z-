@@ -24,8 +24,8 @@
 # disegnato nel mezzo (il bersaglio di un clic che cambia coi messaggi di prima, un difetto che nasce disegnando)
 # chiede una foto o un'attesa lì.
 # Con --finti compila (MSVC) una copia temporanea di app\ e core\ con gli appunti finti e aggiunge i casi
-# di Ctrl+V e Ctrl+X che arrivano a menu aperto. Gli appunti veri non si leggono né si scrivono: il testo da
-# incollare è "cab" e arriva tardi, il taglio non riesce; nella copia non si apre nessun file e "Sposta nel
+# di Ctrl+V e Ctrl+X che arrivano a menu aperto o con due rinomine aperte. Gli appunti veri non si leggono né si
+# scrivono: il testo da incollare è "cab" e arriva tardi, il taglio non riesce; nella copia non si apre nessun file e "Sposta nel
 # Cestino" scrive solo i nomi in un registro. Ctrl+V e Ctrl+X si mandano solo a quella copia. Lì anche i due
 # menu di Windows (il completo e quello del launcher) non compaiono, restano «aperti» 4 secondi, e il registro
 # segna ogni menu nostro chiuso da sé (lo aspetta menu-lista-prova.py).
@@ -782,6 +782,33 @@ def main():
             time.sleep(4.0)
             ok("finti: menu a comparsa chiuso: il cursore torna nella casella del nome", w.vedi(NOME) == con)
             w.tasto(ESC)
+
+        # la rinomina della lista rimasta aperta, poi F2 nell'anteprima: dentro il suo PaneScope le due caselle hanno
+        # lo stesso indirizzo, e il testo incollato (che arriva tardi) va a quella che l'ha chiesto
+        @blocco
+        def incolla_con_due_rinomine():
+            anteprima(); rinomina_rimasta()
+            w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(F2); w.testo("cab"); fatta = w.vedi(NOME_PV)
+            w.tasto(ESC); w.tasto(F2); w.aspetta_letti(); lista = w.resta(NOME)
+            w.con([CTRL], ord("V")); time.sleep(3.0)
+            ok("finti: con due rinomine aperte Ctrl+V va nella casella dell'anteprima (cab)", w.vedi(NOME_PV) == fatta)
+            ok("finti: ...e la casella della lista non cambia", w.resta(NOME) == lista)
+            # i tasti tornati alla lista prima che il testo arrivi (i due nomi non validi: le caselle restano)
+            w.tasto(ESC); w.tasto(F2); w.testo("<cab"); fuori(); fatta = w.vedi(NOME_PV); lista = w.resta(NOME)
+            campo(1145); w.tasto(ESC); w.tasto(F2); w.testo("<"); w.aspetta_letti()
+            w.con([CTRL], ord("V")); fuori(); time.sleep(3.0)
+            ok("finti: Ctrl+V e subito la lista: il testo arriva nella casella che l'ha chiesto", w.vedi(NOME_PV) == fatta)
+            ok("finti: ...e non in quella della lista", w.resta(NOME) == lista)
+            # un Taglia che non riesce, i tasti già alla lista, e lì un Ctrl+V nella sua casella: il testo tagliato
+            # torna dove è stato tagliato
+            w.tasto(ESC); campo(1145); w.tasto(ESC); fuori(); w.tasto(HOME); rinomina_rimasta()
+            campo(1145); w.tasto(F2); w.testo("<cab"); w.aspetta_letti()
+            for _ in range(3):  # solo "cab": col "<" che resta, il clic nella lista non chiude la casella
+                w.con([SHIFT], LEFT)
+            fuori(); fatta = w.vedi(NOME_PV)
+            campo(1145); w.con([CTRL], ord("X")); fuori(); w.con([CTRL], ord("V")); time.sleep(3.5)
+            ok("finti: Ctrl+X non riuscito, poi la lista e Ctrl+V: il testo torna nella sua casella", w.vedi(NOME_PV) == fatta)
+            w.tasto(ESC); campo(1145); w.tasto(ESC); fuori()
 
         @blocco
         def cursore_menu_a_comparsa():

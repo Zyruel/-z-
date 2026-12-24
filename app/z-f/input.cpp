@@ -1,10 +1,18 @@
 // [z]f — tastiera, mouse e messaggi della finestra.
 
-// La casella a cui torna un risultato degli appunti, se è ancora aperta
-static TextField* clipField(void* target) {
-    if (target == &A.renameField && A.renaming) return &A.renameField;
-    // La rinomina nell'anteprima ha chiesto gli appunti nel suo PaneScope: la casella era nei campi di App
-    if (ListPane* p = pvPane(); target == &A.renameField && p && p->renaming) return &p->renameField;
+// Se la rinomina che ha chiesto gli appunti (Ctrl+V o Ctrl+X in onKey) è quella dell'anteprima. L'indirizzo non
+// lo dice (nel PaneScope la sua casella sta nei campi di App) e le due possono essere aperte insieme (una rimasta
+// aperta con un nome non valido, poi F2 nell'altra lista); il risultato arriva dopo, a tasti magari passati
+// altrove. Uno per tasto: un Ctrl+V nell'altra casella non dirotta un Taglia ancora in attesa
+static thread_local bool g_renamePastePreview = false, g_renameCutPreview = false;
+
+// La casella a cui torna un risultato degli appunti, se è ancora aperta (cut: l'esito di un Taglia)
+static TextField* clipField(void* target, bool cut = false) {
+    if (target == &A.renameField) {
+        if (!(cut ? g_renameCutPreview : g_renamePastePreview)) return A.renaming ? &A.renameField : nullptr;
+        ListPane* p = pvPane();
+        return p && p->renaming ? &p->renameField : nullptr;
+    }
     if (target == &GT.field && gotoIsOpen()) return &GT.field;
     if (target == &OP.search && OP.open) return &OP.search;
     if (target == &PM.field && profNaming()) return &PM.field;
@@ -160,7 +168,7 @@ static void onClipSet(ClipSet* c) {
         PaneScope ps(filterPane());
         if (tableFilterClipRestore(A, A, *c)) rebuildView(true);
     } else if (!c->skipped && !c->ok) { // skipped: una copia più recente l'ha sostituita prima di provarci
-        TextField* f = clipField(c->target);
+        TextField* f = clipField(c->target, true);
         if (f && f->text == c->after && c->at <= (int)f->text.size()) {
             f->restoreCut(c->at, c->text);
             clipFieldChanged(f);
@@ -397,7 +405,11 @@ static void onKey(WPARAM vk, bool alt) {
     if (A.renaming) {
         if (vk == VK_RETURN) endRename(true);
         else if (vk == VK_ESCAPE) endRename(false);
-        else A.renameField.key(A.hwnd, vk, ctrl, shift);
+        else {
+            if (ctrl && vk == 'V') g_renamePastePreview = g_inPane > 0; // il risultato torna a lei (clipField)
+            if (ctrl && vk == 'X') g_renameCutPreview = g_inPane > 0;
+            A.renameField.key(A.hwnd, vk, ctrl, shift);
+        }
         A.dirty = true;
         return;
     }

@@ -39,9 +39,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **[z]f: con la rinomina rimasta aperta, il clic nella casella del nome non le ridà i tasti** (prompt 192;
   `app/z-f/input.cpp`, `fieldMouseDown`). Provato a messaggi. Rinomina nella lista con un nome non valido, clic nel
   filtro dell'anteprima, poi clic nella casella del nome: il cursore si sposta nel testo ma non si vede, e ciò che si
-  scrive va ancora nel filtro dell'anteprima. Oggi li riporta un clic su una riga o sullo spazio vuoto della lista.
-  Lo stesso con le due liste scambiate, dal codice. Da scegliere: il clic nella casella del nome ridà i tasti alla sua
-  lista (come fa il campo del filtro) o com'è.
+  scrive va ancora nel filtro dell'anteprima. Oggi li riportano un clic su una riga o sullo spazio vuoto della lista, o
+  Esc (con del testo nel filtro il primo lo svuota). Lo stesso con le due liste scambiate, dal codice (lì Esc non li
+  riporta). Da scegliere: il clic nella casella del nome ridà i tasti alla sua lista (come fa il campo del filtro) o
+  com'è.
 
 - [ ] **[z]f: con la rinomina rimasta aperta, Tab non riporta i tasti alla sua lista** (prompt 192; `input.cpp`,
   `onKey`). Tab provato a messaggi, il resto dal codice. Con i tasti nell'anteprima e la casella aperta nella lista, i
@@ -55,6 +56,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   il testo, ma a filtro vuoto, dopo il clic sul campo, non si vede nessun cursore finché non si scrive, e frecce, Home e
   appunti non lavorano nel testo del filtro. Da scegliere: la casella si perde solo con la rinomina della stessa lista
   o con qualsiasi rinomina, com'è adesso.
+
+- [ ] **[z]f: con la rinomina rimasta aperta, un clic nel testo dell'anteprima gli dà Ctrl+A, Ctrl+C ed Esc**
+  (revisione del 192; `app/z-f/preview.cpp`, `previewTextKey`; c'era già prima). Provato a messaggi Ctrl+A, il resto
+  dal codice. Nome non valido, clic nel testo dell'anteprima: lettere, frecce e Invio vanno ancora alla casella del
+  nome, che ha il cursore; Ctrl+A seleziona il testo dell'anteprima ed Esc non annulla la rinomina. DESIGN §8 dice
+  «Invio, Esc e Ctrl+A restano della rinomina». Da scegliere: a) Ctrl+A ed Esc restano della casella, e Ctrl+C copia
+  ancora il testo selezionato col mouse (per incollarlo nel nome); b) anche Ctrl+C resta alla casella; c) com'è.
 
 ## Da correggere
 

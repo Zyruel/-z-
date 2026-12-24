@@ -4395,6 +4395,9 @@ misura del costo normale, solo il registro oltre `LOG_FS`.
   (`onContextMenu`) e non la passa al testo o all'anteprima (`WM_RBUTTONDOWN`). Con un nome non
   valido la casella resta aperta e un clic può portare i tasti altrove: il cursore li segue
   (`drawRenameField`, "La tabella").
+  - Con F2 nell'altra lista le caselle aperte sono due, e nel `PaneScope` hanno lo stesso indirizzo:
+    il risultato di Ctrl+V e Ctrl+X torna a quella che l'ha chiesto (`g_renamePastePreview`,
+    `g_renameCutPreview`, `clipField`).
 - **Il mouse nelle caselle** (`TextField`): `drawField` lascia nella casella dove l'ha disegnata e
   in che frame (`g_frame`, contato da `render`); `fieldAt` (`input.cpp`) trova la casella sotto il
   mouse solo tra quelle dell'ultimo frame, con un pannello aperto solo la sua, e la rinomina solo
