@@ -1092,7 +1092,7 @@ static WNDPROC g_popupProbeProc = nullptr;
 static LRESULT CALLBACK popupCaretProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg != WM_TEST_CARET) return CallWindowProcW(g_popupProbeProc, hwnd, msg, wp, lp);
     auto frame = [] { UI.dirty = true; render(); return (int)G.base; };
-    bool has = UI.menu.searching && !UI.keysAway;
+    bool has = UI.menu.searching && GetFocus() == hwnd; // la tastiera è davvero sua
     int with = frame();
     UI.keysAway = true;
     int without = frame();
@@ -1995,6 +1995,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             menuClose();
+            mouseHover(pt.x, pt.y); // ciò che stava sotto il menu torna sotto il mouse (DESIGN §6)
         }
         if (!statsCovers(pt.x, pt.y) && sidebarWheel(pt.x, pt.y, (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA, sideContentH())) {
             sideMouse(pt.x, pt.y); // l'hover va alla voce che ora sta sotto il mouse
@@ -2012,6 +2013,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (UI.menu.open) {
             if (menuInside(x, y)) return 0;
             menuClose();
+            mouseHover(x, y); // come col clic
         }
         if (inHead(x, y)) { // le colonne da mostrare; quelle nascoste per lo spazio restano spuntate
             M.colHover = -1; // col menu aperto il mouse è suo: niente linea del bordo né cursore ↔
