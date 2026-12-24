@@ -4528,14 +4528,19 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     rimette anche lui. Il filtro non lo cambia.
   - **Alla prima voce in vista** (`cursorToView`): col cursore non tenuto e la sua voce sola
     selezionata (`cursorUntouched`), cursore e selezione passano a `firstWholeItem` (la prima
-    voce intera allo scorrimento di adesso). Sta in coda a `resort(true)`; la stessa cartella
-    riletta invece la guarda `onListing`, che lo chiama solo se la rilettura porta destinazioni
-    che la lista di prima non aveva (`linksKnown`), per esempio lette a scheda non attiva. Nel
-    confronto lo stesso nell'altro lato (`cmpOtherCursorToView`), con lo scorrimento di chi
-    comanda.
-  - Per il cursore dopo una copia nella stessa cartella (`selMark`, `fileops.cpp`), un cursore
-    `cursorUntouched` senza filtri di colonna né gruppi chiusi non conta come scelta
-    dell'utente, solo il filtro per nome: il riordino per Destinazione lo sposta da sé.
+    voce intera allo scorrimento di adesso). Sta in coda a `resort(true)`; nel confronto lo stesso
+    nell'altro lato (`cmpOtherCursorToView`), con lo scorrimento di chi comanda.
+  - **La stessa cartella riletta** la guarda `onListing`: agisce solo se la rilettura porta un
+    ordine che a schermo non c'era, cioè destinazioni che la lista di prima non aveva
+    (`linksKnown`), per esempio lette a scheda non attiva, o che aspettavano ancora il riordino
+    (`lnkResort`, dopo un gesto). Allora la riga di un cursore mosso che era in vista resta in
+    vista, come in `resort` (non se `rowsHeld`), e il cursore mai mosso va in vista (col
+    rettangolo in corso no). Con un gesto in mano la scelta si rifà col timer 27: Esc può ancora
+    rimetterlo mai mosso.
+  - Per il cursore dopo una copia nella stessa cartella (`selMark`, `fileops.cpp`), per
+    Destinazione un cursore `cursorUntouched` senza filtri di colonna né gruppi chiusi non conta
+    come scelta dell'utente (il riordino lo sposta da sé): nel segno restano il filtro per nome e
+    le eliminazioni chieste (`g_deleteAsks`: la selezione passata alla voce dopo, con Canc).
   - `cursorHeld` (mosso, o un ordine che non è Destinazione) decide `cursorSeenAt`, il primo
     riordino di Questo PC e `cursorName`: schede salvate e Dividi hanno il nome sotto il cursore, o
     niente (la prima voce) se non ci si sta sopra.

@@ -43,6 +43,8 @@ il cursore è stato mosso: `destinazione-vaia-prova.py`) e il cambio di scheda m
 - (194) con gli appunti veri: copiato un file grande, rientrare nella sua cartella ordinata per Destinazione (cursore
   mai mosso) e Ctrl+V senza toccare altro. Anche se il riordino o una rilettura spostano la selezione a copia in
   corso, alla fine il cursore va sulla copia «nome (2)».
+- (revisione 194) lo stesso, ma durante la copia Canc sulla voce selezionata (un file di prova): alla fine il cursore
+  resta dov'è e l'avviso dice «Copia creata». In ordine per nome, lo stesso con Canc: resta dov'è anche lì.
 
 ## La casella del filtro in [z]f (prompt 177, z-f-dev, dicembre 2026)
 

@@ -333,7 +333,7 @@ static void hoverFollowList() {
 // non nei punti che lo guardano. Eccezione scritta in DESIGN §7 ("Rettangolo", scelta del 10/12):
 // rotellina e Ctrl+rotellina durante il rettangolo di selezione servono ad allungarlo oltre la parte
 // visibile, quindi per loro (wheel) il rettangolo non conta
-static bool gestureBusy(bool wheel = false) {
+static bool gestureBusy(bool wheel) {
     return A.tdrag.busy() || (!wheel && (MQ.armed || MQ.active)) || A.paneDrag >= 0 || A.colDrag >= 0 ||
            A.favPress >= 0 || DD.armed || DD.zipWait || A.thumbDrag || PV.pane.thumbDrag || PV.selDrag || PV.barDrag >= 0 || g_fieldDrag ||
            A.fltDrag || PV.pane.fltDrag;

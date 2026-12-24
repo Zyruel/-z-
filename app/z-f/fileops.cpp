@@ -1090,6 +1090,9 @@ static std::wstring selPrint(bool kinds) {
     }
     return m;
 }
+// Le eliminazioni chieste dall'utente in questa finestra (deleteSelected, recyclePaths), per selMark
+static thread_local uint32_t g_deleteAsks = 0;
+
 // Dove guarda l'utente nella cartella dir, nella lista o nell'anteprima che la mostra: scheda e selPrint
 // (una selezione cambiata e riportata allo stesso numero non passa per uguale). Se è uguale alla partenza e all'esito di una copia, lì
 // l'utente non ha fatto niente e il cursore può andare sulla copia. Vuoto se dir non si vede.
@@ -1103,11 +1106,12 @@ static std::wstring selMark(const std::wstring& dir) {
     if (!pane && (!A.cur || A.loading)) return L"";
     PaneScope ps(pp);
     if (!A.cur || !samePath(dir, A.cur->path)) return L"";
-    // Il cursore mai mosso e la sua selezione l'utente non li ha scelti, e per Destinazione cursorToView li sposta da
-    // sé: di suo c'è solo il filtro per nome. Con un filtro di colonna o un gruppo chiuso vale l'impronta intera
-    const bool untouched = cursorUntouched() && !A.colFilter.any() && A.groupClosed.empty();
+    // Per Destinazione il cursore mai mosso e la sua selezione l'utente non li ha scelti, e cursorToView li sposta da
+    // sé: di suo ci sono solo il filtro per nome e ciò che ha eliminato (la selezione passata alla voce dopo, con
+    // Canc, è sua). Con un filtro di colonna o un gruppo chiuso, e negli altri ordini, vale l'impronta intera
+    const bool untouched = !cursorHeld(A) && cursorUntouched() && !A.colFilter.any() && A.groupClosed.empty();
     return std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" +
-           (untouched ? L"nato|" + A.filter : selPrint(false));
+           (untouched ? L"nato|" + std::to_wstring(g_deleteAsks) + L"|" + A.filter : selPrint(false));
 }
 
 // Stessa lista e stessa scheda, il resto del segno a parte: l'utente lì ha cambiato solo cursore o
@@ -1173,6 +1177,7 @@ static void pasteFiles(const std::wstring& dest) {
 // definitivo e lo chiede lei.
 static void deleteSelected(bool permanent) {
     if (!A.cur || zipReadOnly()) return;
+    g_deleteAsks++;
     if (A.cur->isDrives || permanent || !oleReady()) { shellVerb("delete", permanent); return; }
     std::vector<std::wstring> src;
     for (uint32_t ei : selectedEntries()) src.push_back(joinPath(A.cur->path, A.cur->name(A.cur->e[ei])));
@@ -1182,6 +1187,7 @@ static void deleteSelected(bool permanent) {
 // Questi percorsi nel Cestino (anche "Elimina" del menu completo della shell, col suo thread)
 static void recyclePaths(std::vector<std::wstring> src) {
     if (src.empty() || !oleReady()) return;
+    g_deleteAsks++; // anche "Elimina" del menu completo, che non passa da deleteSelected
     auto j = std::make_unique<FileJob>();
     j->kind = J_RECYCLE;
     j->src = std::move(src);

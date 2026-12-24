@@ -1301,6 +1301,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       (`selMark`), e la cartella riaperta durante la copia (un clic sul suo preferito) conta come
       cursore cambiato: la copia non lo prende (il cursore è dell'utente, e dopo una navigazione una
       copia non lo porta via);
+    - in ordine per Destinazione il cursore mai mosso non è una scelta (colonna Destinazione):
+      finché resta tale, senza filtri di colonna né gruppi chiusi, la copia lo prende anche se
+      l'ordine l'ha spostato o la cartella è stata riaperta, non se intanto si è eliminato
+      qualcosa;
     - se la copia c'è ma un filtro o un gruppo chiuso la nasconde, un avviso col suo nome e il
       motivo ("Copia creata: note (6).txt, nascosta dal filtro", "…, in un gruppo chiuso"), anche
       quando il cursore non ci va perché nella stessa lista si è cambiata selezione: si sa sempre

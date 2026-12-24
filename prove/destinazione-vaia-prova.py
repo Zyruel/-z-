@@ -6,7 +6,9 @@
 #   Indietro, e dopo una pressione annullata con Esc; aprire una voce o tornarci conta come averlo mosso, e tornando
 #   in un altro ordine la voce si ritrova comunque (191). Il cursore mai mosso, con la sola voce selezionata, passa
 #   alla prima voce in vista, anche a lista scorsa e dopo il solo filtro, non con più voci selezionate; Ctrl+Spazio,
-#   F2, il tasto Menu e Maiusc+F10 contano come cursore mosso (194);
+#   F2, il tasto Menu e Maiusc+F10 contano come cursore mosso (194); lo stesso con una rilettura arrivata mentre
+#   l'ordine aspettava un gesto, e col cursore mosso la rilettura che porta destinazioni non perde la sua riga; nella
+#   finestra del confronto la regola vale nei due lati;
 # - «Vai a»: uno zip ha la sua icona, non quella di una cartella (percorso scritto, preferito, recente);
 # - avviata ridotta a icona e poi mostrata, la lista non è scorsa di una riga e il file di /select è in vista.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
@@ -34,6 +36,7 @@ FUORI = (700, 879)                # la barra di stato: col mouse lì nessuna rig
 TESTA = (258, 72, 1376, 96)       # le intestazioni delle colonne
 TESTA_DESTINAZIONE = (730, 84)    # quella di Destinazione
 TESTA_NOME = (300, 84)            # quella di Nome
+BARRA = (1379, 150)               # il cursore della barra di scorrimento, con la lista in cima
 ICONA_VAI_A = (404, 122, 424, 141)  # l'icona della prima riga di «Vai a»
 # Il collegamento "l00" punta al file che va per ultimo: è il primo a essere letto e finisce in fondo
 PS_LINK = r"""
@@ -271,6 +274,61 @@ def main():
         os.rmdir(nuova)
         time.sleep(1.0)
 
+        # le destinazioni arrivano con la barra di scorrimento in mano: l'ordine aspetta, e una cartella nuova da fuori
+        # fa rileggere prima. La lista riletta nasce già in ordine, senza destinazioni che quella di prima non avesse
+        su()
+        rileggi()
+        apri_zzlk()
+        w.post(0x200, 0, lp(*BARRA))
+        w.post(0x201, 1, lp(*BARRA))
+        arrivate()
+        os.mkdir(nuova)
+        time.sleep(1.5)
+        col_tasto_giu = riga_cursore()  # già all'arrivo della rilettura: al rilascio Canc vale subito
+        w.post(0x202, 0, lp(*BARRA))
+        w.post(0x200, 0, lp(*FUORI))
+        time.sleep(0.8)
+        ok("cursore mai mosso, riletta con l'ordine ancora rimandato: selezionata la prima voce in vista",
+           col_tasto_giu == prima_riga and riga_cursore() == prima_riga and in_cima())
+        os.rmdir(nuova)
+        time.sleep(1.0)
+
+        # lo stesso con un file premuto: la rilettura porta l'ordine, Esc rimette il cursore mai mosso, e dove va si
+        # decide a gesto finito
+        su()
+        rileggi()
+        apri_zzlk()
+        w.post(0x200, 0, lp(300, 111))
+        w.post(0x201, 1, lp(300, 111))
+        arrivate()
+        os.mkdir(nuova)
+        time.sleep(1.5)
+        w.tasto(ESC)
+        w.post(0x202, 0, lp(300, 111))
+        w.post(0x200, 0, lp(*FUORI))
+        time.sleep(0.8)
+        ok("file premuto, cartella riletta, Esc: selezionata la prima voce in vista",
+           riga_cursore() == prima_riga and in_cima())
+        os.rmdir(nuova)
+        time.sleep(1.0)
+
+        # e col cursore mosso, con le destinazioni arrivate con la rilettura, la lista segue la sua riga
+        su()
+        rileggi()
+        apri_zzlk()
+        w.tasto(DOWN)
+        w.tasto(UP)
+        w.ultimo_post = 0
+        w.con([P["CTRL"]], ord("T"))
+        arrivate()
+        w.con([P["CTRL"]], ord("1"))
+        time.sleep(1.0)
+        ok("cursore mosso, destinazioni arrivate con la rilettura: la riga col cursore resta in vista",
+           riga_cursore() > 300)
+        w.con([P["CTRL"]], ord("2"))
+        w.con([P["CTRL"]], ord("W"))
+        time.sleep(0.8)
+
         def ctrl_spazio():
             for _ in range(2):  # toglie la voce dalla selezione e la rimette
                 w.ultimo_post = 0  # subito: il primo collegamento si legge in LENTO ms
@@ -388,6 +446,59 @@ def main():
         w = P["Finestra"]()
         w.apri(os.path.abspath(exe), "/select," + os.path.join(RADICE, "t", "a20.txt"))
         ok("avviata ridotta a icona con /select: il file è in vista", cursore_in_vista(colore))
+
+        # nel confronto, rilette le destinazioni del solo lato attivo: anche l'altro, col cursore mai mosso, seleziona
+        # la prima voce in vista. Senza barra laterale e con la sola Destinazione, per le coordinate
+        w.chiudi()
+        f = os.path.join(dati, "impostazioni.txt")
+        open(f, "w", encoding="utf-8", newline="\r\n").write(
+            nuovi["impostazioni.txt"].replace("colonne=destinazione,tipo,data,dimensione", "colonne=destinazione")
+                                     .replace("barra_laterale=1", "barra_laterale=0"))
+        gemella = os.path.join(RADICE, "zzlk2")
+        shutil.copytree(os.path.join(RADICE, "zzlk"), gemella)
+        w = P["Finestra"]()
+        w.apri(os.path.abspath(exe), os.path.join(RADICE, "zzlk"))
+        viste = {t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid}
+        w.con([P["ALT"]], ord("C"))  # «Confronta con…»
+        time.sleep(0.8)
+        w.testo(gemella)
+        time.sleep(1.0)
+        w.tasto(ENTER)
+        for _ in range(60):
+            time.sleep(0.1)
+            nuove = [t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid and t[0] not in viste]
+            if nuove:
+                break
+        else:
+            sys.exit("la finestra del confronto non si è aperta")
+        origine, w.h = w.h, nuove[0]
+        U.SetWindowPos(w.h, P["W"].HWND(1), 60, 60, P["MISURA"][0], P["MISURA"][1], 0x0010)  # in fondo, senza attivarsi
+        U.EnableWindow(w.h, False)
+        # La finestra di partenza si chiude: finché la coda delle destinazioni è sua, quella del confronto, che qui non
+        # si attiva, non le legge (linksQueueCurrent)
+        U.PostMessageW(origine, 0x10, 0, 0)
+        time.sleep(1.0)
+        w.tasto(0x74)  # F5: la coda passa a questa
+        arrivate()
+        arrivate()  # i due lati
+
+        def punto(x, y):
+            return w.resta((x, y, x + 1, y + 1))
+
+        def primi_nomi():
+            return w.resta((36, 100, 110, 122)), w.resta((750, 100, 824, 122))
+
+        nomi = primi_nomi()  # per nome: l00 in cima
+        rileggi()  # solo zzlk: le destinazioni dell'altro lato restano quelle lette
+        w.tasto(0x74)  # F5
+        time.sleep(0.3)
+        w.clic(385, 84)  # l'intestazione di Destinazione del lato sinistro
+        arrivate()
+        w.post(0x200, 0, lp(*FUORI))
+        # l00 porta a zz.txt, che va in fondo: se in cima è rimasto, le destinazioni non sono arrivate e non si è provato niente
+        ok("confronto, rilette le destinazioni di un lato: nei due la prima riga è selezionata",
+           all(a != b for a, b in zip(nomi, primi_nomi()))
+           and punto(300, 111) != punto(300, 163) and punto(1360, 111) != punto(1360, 163))
     finally:
         w.chiudi()
         for f, testo in prima.items():

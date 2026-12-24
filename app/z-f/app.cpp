@@ -986,8 +986,11 @@ static void onListing(Listing* l) {
         sideNetResult(l->path, 0); // riletta (F5 dopo un errore di rete): la sua voce di rete è tornata
         std::wstring oldPath = A.cur ? A.cur->path : L"";
         const int seenAt = cursorSeenAt(); // con la lista a schermo, per l'ordine per Destinazione di Questo PC
-        // Le destinazioni lette a scheda non attiva arrivano con la rilettura, già in ordine e senza resort
+        // Le destinazioni lette a scheda non attiva arrivano con la rilettura, già in ordine e senza resort. Lo
+        // stesso quelle arrivate con un gesto in corso, se l'ordine le aspettava ancora (lnkResort, linksResort): la
+        // lista di prima le ha già, ma non in ordine
         const bool byLink = A.sortCol == COL_LINK;
+        const bool due = byLink && A.cur && A.cur->lnkResort;
         const std::vector<size_t> had = byLink ? linksKnown(A.cur) : std::vector<size_t>();
         applyRefresh(l);
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
@@ -996,11 +999,21 @@ static void onListing(Listing* l) {
         linksDrivesFill(true, &seenAt); // riletta: la selezione resta, lo scorrimento segue il cursore solo se si vedeva
         if (byLink) {
             const std::vector<size_t> has = linksKnown(A.cur);
-            // Solo se ha portato destinazioni che la lista di prima non aveva: una rilettura di sole voci non
-            // sposta il cursore mai mosso
-            if (!std::includes(had.begin(), had.end(), has.begin(), has.end())) {
-                cursorToView();
-                cmpOtherCursorToView();
+            // Solo se ha portato un ordine che a schermo non c'era (destinazioni che la lista di prima non aveva, o
+            // non ancora ordinate): una rilettura di sole voci non sposta né la lista né il cursore mai mosso
+            if (due || !std::includes(had.begin(), had.end(), has.begin(), has.end())) {
+                // Come in resort: la riga del cursore mosso, se era in vista, resta in vista (non se le righe non si
+                // devono muovere: un gesto, un file trascinato)
+                if (!rowsHeld() && !cmpHere() && seenAt >= 0 && A.sel != seenAt && !cursorInView(A.scrollTarget, true))
+                    ensureVisible();
+                // Subito, anche col tasto giù: Canc deve trovarlo in vista appena si rilascia. Non col rettangolo
+                // (gestureBusy(true) lo esclude), che rimette la selezione di prima lasciando il cursore altrove
+                if (!gestureBusy() || gestureBusy(true)) {
+                    cursorToView();
+                    cmpOtherCursorToView();
+                }
+                // E a gesto finito si rifà (timer 27): la pressione lo tiene mosso, ma Esc lo rimette mai mosso
+                if (gestureBusy()) linksResort();
             }
         }
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)

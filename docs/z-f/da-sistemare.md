@@ -31,6 +31,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   cambio di lato quando nessuno dei due è mosso (oggi DESIGN §7: si sposta solo il cursore); (c) resta così.
   Consigliata da Claude: (a), poche righe e il cambio di lato resta com'è.
 
+- [ ] **[z]f: per Destinazione, tolta la selezione con un clic nel vuoto, Canc agisce sulla voce del cursore fuori
+  vista** (revisione del 194; `app/z-f/app.cpp`, `cursorToView`; `listmouse.cpp`, `mqPress`; `shell.cpp`,
+  `selectedEntries`). Dal codice, non provato. Col cursore mai mosso, un clic nello spazio vuoto (o tra due gruppi)
+  mentre le destinazioni arrivano toglie la selezione senza muovere il cursore. La regola del 194 vale con la sua voce
+  sola selezionata: la voce va dove la porta l'ordine, e Canc o Ctrl+C agiscono su di lei senza che si veda.
+  Opzioni: (a) senza nessuna selezione il solo cursore passa alla prima voce in vista; (b) il clic nel vuoto conta come
+  cursore mosso, e la lista segue la voce; (c) resta così. Consigliata da Claude: (a), poche righe, niente diventa
+  selezionato e Canc agisce su ciò che si vede.
+
 ## Da correggere
 
 - [ ] **Con un'altra applicazione davanti il cursore sparisce in ogni casella** (rinomina, ricerca delle opzioni,
