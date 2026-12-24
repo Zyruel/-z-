@@ -14,14 +14,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-## Da correggere
+- [ ] **Con un'altra applicazione davanti le altre caselle tengono il cursore** (revisione del 189; `core/draw.cpp`,
+  `drawField`; in [z]f `render.cpp`, `options.cpp`, `goto.cpp`). Il 189 toglie solo quello del campo del filtro. In
+  [z]f F2 e poi Alt+Tab: la rinomina resta aperta e il suo cursore si vede, mentre ciò che si scrive va altrove; per
+  la ricerca delle opzioni e «Vai a» lo stesso, dal codice (non provato). Da scegliere: sparisce in ogni casella
+  (`drawField` guarda `UI.keysAway`, e DESIGN comune §7 lo dice per le caselle) o solo nel filtro, com'è adesso.
 
-- [ ] **Motore: con un'altra applicazione davanti il cursore del filtro resta** (prompt 185; deciso da Zyruel il
-  24/12/2026: sparisce; motivo: un solo cursore dice dove finisce quello che scrivi, come nelle caselle di Windows).
-  Dal codice, non provato: `core/table-rows.cpp`, `tableFilterBarDraw`. Filtro scritto in [z]f, poi si passa a
-  un'altra app: il cursore del campo si vede ancora, ma ciò che si scrive va altrove. Da fare nel solo motore, senza
-  le app: con la finestra senza tastiera il cursore non si disegna, e torna quando torna; la regola va in DESIGN
-  comune §7.
+## Da correggere
 
 - [ ] **[z]f: la prova della casella del filtro dura ancora più di un minuto** (prompt 183; deciso da Zyruel il
   24/12/2026: meno pause nella prova; motivo: si accorcia senza toccare il motore). Da 183 s a 107 s (5 lanci di

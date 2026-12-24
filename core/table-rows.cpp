@@ -530,9 +530,10 @@ static void tableFilterSync(TableFilterBar& b, const TableState& st) {
 // quella dei nomi: il campo, che comincia come lo sfondo delle righe, si legge allineato alla lista.
 // Senza filtro dice quante voci si filtrano; con il fuoco è la casella. Con un filtro c'è la × che lo
 // toglie, ma non se lascerebbe al testo meno di un'altezza di testo (il testo conta più di lei: Esc
-// toglie il filtro). Col menu aperto, o se l'app dice che i tasti vanno altrove (appKeysElsewhere), niente
-// cursore, né nella casella né dopo il testo: il resto, fuoco compreso, resta com'è. loaded: la lista ha
-// delle righe da mostrare (in [z]f una cartella aperta); more: righe lette in parte, il numero è un minimo
+// toglie il filtro). Col menu aperto, con la finestra senza tastiera (UI.keysAway), o se l'app dice che i
+// tasti vanno altrove (appKeysElsewhere), niente cursore, né nella casella né dopo il testo: il resto,
+// fuoco compreso, resta com'è. loaded: la lista ha delle righe da mostrare (in [z]f una cartella aperta);
+// more: righe lette in parte, il numero è un minimo
 static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const TableLines& ln, float right, float y0,
                                double dt, bool loaded, bool more) {
     wchar_t buf[96];
@@ -551,7 +552,7 @@ static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const Ta
     b.fltClearW = filtering && b.fltClearFits ? fh : 0;
     hoverFadeUpdate(b.fltFade, b.fltClearW > 0 && b.fltClearHover ? 0 : -1, dt); // × in dissolvenza come ogni hover
     if (b.fltW <= 0) return;
-    bool caret = !UI.menu.open && !appKeysElsewhere(b); // un solo cursore dice dove finisce ciò che si scrive
+    bool caret = !UI.menu.open && !UI.keysAway && !appKeysElsewhere(b); // un solo cursore dice dove finisce ciò che si scrive
     float textR = fx + b.fltW - (b.fltClearW > 0 ? b.fltClearW : px(ui::GAP_S)); // il filtro scritto finisce qui
     rrect(fx, fy, b.fltW, fh, px(ui::R_S), C_INPUT);
     drawUiIcon(ln.iconX, fy, (float)I.size, fh, IC_FILTER, filtering ? C_ACCENT : C_FAINT);

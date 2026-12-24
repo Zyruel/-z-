@@ -1395,7 +1395,8 @@ pool e della shell, non un difetto.
       testo: `fltClearW`, che legge il clic. `fltClearFits` dice lo stesso anche a filtro vuoto, per il
       tooltip (`tableTipFilter` con `cross`).
     - Il cursore, nella casella (`drawField` con `caret`) o dopo il testo scritto dalla lista, non
-      si disegna con un menu aperto, né quando l'app dice che i tasti vanno altrove.
+      si disegna con un menu aperto, con la finestra senza tastiera, né quando l'app dice che i tasti
+      vanno altrove.
     - L'app lo dice con il richiamo `appKeysElsewhere`, chiamato mentre si disegna il campo e con
       quel campo, così un'app con due liste risponde per quello. In [z]f l'indirizzo non le
       distingue (`PaneScope` e `PaneOn` scambiano il contenuto): lo dice lo stato dello scambio.
@@ -1411,6 +1412,13 @@ pool e della shell, non un difetto.
       stato della finestra: `menuOutside` (`shell.cpp`) conta i menu aperti e manda `WM_APP_MENUS` a
       ogni finestra del processo, che si ridisegna. Lo prova `filtro-casella-prova.py` (i due menu di
       Windows con `--finti`, dove invece di comparire restano «aperti» 4 secondi).
+    - La finestra senza tastiera la segue il motore, senza richiami: `UI.keysAway`, che `uiWndProc`
+      mette con `WM_KILLFOCUS` e toglie con `WM_SETFOCUS`; il campo tiene la tastiera, sparisce solo
+      il cursore. Ogni app lascia `WM_ACTIVATE` a `DefWindowProc`, che ridà il fuoco.
+      *Perché dai messaggi di fuoco e non da `GetForegroundWindow`:* le prove lavorano su finestre mai
+      attivate, che così nascono «con la tastiera».
+    - I due messaggi sono mandati, non in coda: `GetMessageW` li esegue senza ritornare. `uiWndProc`
+      si mette in coda un `WM_NULL` (`PostMessageW`), così il ciclo esce dall'attesa e disegna.
   - **Colonne che non ci stanno (`TableCols::hideUnfit`, DESIGN comune §7):** `tableColsPlace`
     prima conta le colonne volute a `COL_MIN` e toglie quelle in più (`tableColsUnfit`) nell'ordine
     di `yield`, quelle con un filtro (il parametro `flt`, di `TableState::colFilter`) solo dopo tutte

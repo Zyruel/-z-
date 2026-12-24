@@ -95,8 +95,9 @@
 //   - --prova-filtro (prompt 174): un passo per frame, con i messaggi alla finestra e Ctrl/Maiusc nella
 //     tastiera del thread, i casi del campo del filtro (lista, casella, appunti finti, clic altrove, ×,
 //     filtro cambiato dall'app, trascinamento, doppio clic, pannello F12, emoji, incolla che arriva tardi);
-//     il campo strettissimo senza ×, il cursore che manca con un menu aperto e con i tasti altrove (prompt
-//     185) e il tooltip senza ×; «prova filtro: …» nel registro, 1 se va come deve; poi chiude
+//     il campo strettissimo senza ×, il cursore che manca con un menu aperto, con i tasti altrove (prompt
+//     185) e con la finestra senza tastiera (189, col ciclo che si sveglia), e il tooltip senza ×;
+//     «prova filtro: …» nel registro, 1 se va come deve; poi chiude
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
@@ -2324,9 +2325,15 @@ static void filterDrawProbe() {
     TableFilterBar f = draw(need - 1, true);
     ok("prova filtro: senza × la casella arriva in fondo al campo", fabsf(f.fltField.bx + f.fltField.bw - (f.fltX + f.fltW)) < 0.5f);
 
-    // I quad di un disegno: con il menu aperto, o con i tasti altrove, in meno solo il cursore (la casella, o la
-    // linea dopo il testo). «Senza filtro tutto uguale» e «per un altro campo» sono guardie: passano anche senza
-    // la regola, e falliscono se toglie più del cursore o lo toglie al campo sbagliato
+    // I messaggi di fuoco al motore, come quelli veri. La finestra delle prove non è mai stata attivata; una
+    // lanciata in primo piano può aver perso la tastiera: qui si parte sempre con la tastiera
+    auto focus = [](UINT m) { LRESULT r; uiWndProc(UI.hwnd, m, 0, 0, &r); };
+    focus(WM_SETFOCUS);
+
+    // I quad di un disegno: con il menu aperto, con i tasti altrove o con la finestra senza tastiera, in meno
+    // solo il cursore (la casella, o la linea dopo il testo). «Senza filtro tutto uguale» e «per un altro campo»
+    // sono guardie: passano anche senza la regola, e falliscono se toglie più del cursore o lo toglie al campo
+    // sbagliato. Guardia anche «tornata la tastiera, il cursore torna»: fallisce se WM_SETFOCUS non lo ridà
     auto quads = [&](bool focus, const std::wstring& text, bool menu, int away = 0) {
         st.filter = text;
         bool was = UI.menu.open;
@@ -2350,6 +2357,20 @@ static void filterDrawProbe() {
         int away = quads(true, L"abc", false);
         InterlockedExchange(&g_popupLive, 0);
         ok("prova filtro: col menu a comparsa aperto niente cursore", away == plain - 1);
+    }
+    { // un'altra applicazione davanti: la finestra ha perso la tastiera
+        int field = quads(true, L"abc", false), list = quads(false, L"abc", false), empty = quads(false, L"", false);
+        UI.dirty = false;
+        focus(WM_KILLFOCUS);
+        ok("prova filtro: persa la tastiera della finestra, si ridisegna", UI.dirty);
+        ok("prova filtro: finestra senza tastiera, la casella non ha il cursore", quads(true, L"abc", false) == field - 1);
+        ok("prova filtro: finestra senza tastiera, senza fuoco niente linea dopo il testo", quads(false, L"abc", false) == list - 1);
+        ok("prova filtro: finestra senza tastiera, senza filtro tutto uguale", quads(false, L"", false) == empty);
+        UI.dirty = false;
+        focus(WM_SETFOCUS);
+        ok("prova filtro: tornata la tastiera, si ridisegna", UI.dirty);
+        ok("prova filtro: tornata la tastiera, il cursore torna",
+           quads(true, L"abc", false) == field && quads(false, L"abc", false) == list);
     }
 
     // Il tooltip nomina la × solo se il campo la mostra
@@ -2629,6 +2650,29 @@ static bool filterProbeStep() {
         g_fltAway = nullptr;
         tableFilterBlur(M);
         break;
+    case 23: { // persa e ripresa la tastiera della finestra, con i messaggi veri (anche all'app)
+        M.filter.clear(); viewRebuild();
+        tableFilterFocus(M, M);
+        // I messaggi di fuoco sono mandati, non in coda: col ciclo fermo in GetMessageW il frame si disegna
+        // solo se resta un messaggio che lo sveglia. La coda si svuota prima, eseguendo ciò che c'è
+        auto wakes = [](UINT m) {
+            MSG q;
+            while (PeekMessageW(&q, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&q);
+            SendMessageW(UI.hwnd, m, 0, 0);
+            bool found = false;
+            while (PeekMessageW(&q, nullptr, 0, 0, PM_REMOVE)) {
+                if (q.hwnd == UI.hwnd && q.message == WM_NULL) found = true;
+                DispatchMessageW(&q);
+            }
+            return found;
+        };
+        ok("prova filtro: persa la tastiera della finestra, il ciclo si sveglia", wakes(WM_KILLFOCUS));
+        ok("prova filtro: tornata la tastiera della finestra, il ciclo si sveglia", wakes(WM_SETFOCUS));
+        probeChars(L"3");
+        ok("prova filtro: tornata la tastiera della finestra, i tasti vanno al campo", M.fltFocus && M.filter == L"3"); // guardia
+        tableFilterBlur(M);
+        break;
+    }
     default:
         ok("prova filtro: finita", true);
         return false;

@@ -266,6 +266,12 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     case WM_ACTIVATE:
         if (LOWORD(wp) == WA_INACTIVE) tipPressClear();
         break;
+    case WM_SETFOCUS: case WM_KILLFOCUS: // la tastiera va e viene con un'altra applicazione, un dialogo, un menu a comparsa
+        UI.keysAway = msg == WM_KILLFOCUS;
+        UI.dirty = true;
+        // Sono messaggi mandati: GetMessageW li esegue senza ritornare, e il frame aspetterebbe il prossimo in coda
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+        break;
     }
     if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
         msg == WM_NCLBUTTONDOWN) {
