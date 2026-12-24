@@ -1,5 +1,5 @@
 # 192 · [z]f: con una rinomina rimasta aperta il cursore va dove vanno i caratteri
-Stato: pronto · Dopo: 191 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in corso · Dopo: 191 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Con la casella del nome aperta e i tasti nel filtro di un'altra lista, il cursore si vede nel filtro e non nel nome.
