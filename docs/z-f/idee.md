@@ -562,6 +562,30 @@ Zyruel tra le ragioni offerte (nessuno scritto con parole sue). Qui le strade la
   per i file di rete restati «in lettura»; la domanda alla lettura per ogni percorso che non è una lettera fissa conosciuta
   (giunzioni verso la rete); due testi di `iconStop` col valore di `trayQuit` (`dev-core`).
 
+### Voci di da-sistemare decise il 24/12/2026: le strade non prese (Zyruel)
+
+Le scelte sono in `da-sistemare.md`, «Da correggere», e in `DESIGN.md`; ogni motivo è stato proposto da Claude e
+scelto da Zyruel tra le ragioni offerte. Qui le strade lasciate, dalla catena dei prompt 189–192.
+
+- **Cursore nelle altre caselle con un'altra applicazione davanti: toglierlo solo dal filtro.** Nessun giro sul
+  motore; due comportamenti diversi tra caselle.
+- **Per Destinazione, cursore mai mosso finito fuori vista.** Il cursore resta sulla voce e zoom, vista, filtri e
+  intestazione non portano più la lista da lei (la lista non salta mai da sola, ma Canc agisce ancora su una voce non
+  vista); o lasciare com'è.
+- **Per Destinazione, che cosa conta come «mosso».** Indietro, Avanti, schede salvate e Dividi che ritrovano la voce
+  anche se mai mossa (la lista può saltare in fondo su una voce mai scelta); o contare solo tasti e mouse, non
+  `/select` né «Apri percorso file» (la voce richiesta può finire fuori vista).
+- **Per Destinazione, usare la voce senza muovere il cursore.** Contare anche il filtro (dopo un filtro la lista può
+  saltare in fondo); o contare solo muovere e aprire, come prima.
+- **Con la rinomina rimasta aperta, il clic nella casella del nome non ridà i tasti.** Tornano con un clic sulla
+  lista o con Esc; il clic nella casella sembra non fare niente.
+- **Con i tasti nell'anteprima, i comandi della finestra lavorano anche con la rinomina aperta nella lista.**
+  Frena: un comando può chiudere la casella e perdere il nome che si stava correggendo.
+- **Il filtro dell'altra lista perde la casella con qualsiasi rinomina.** Una sola casella alla volta nella finestra;
+  il filtro resta senza cursore né frecce finché la rinomina è aperta.
+- **Clic nel testo dell'anteprima durante la rinomina.** Anche Ctrl+C resta al nome (dall'anteprima non si copia più
+  da tastiera); o Ctrl+A ed Esc vanno al testo, e il DESIGN §8 lo dice.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)

@@ -14,57 +14,44 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Con un'altra applicazione davanti le altre caselle tengono il cursore** (revisione del 189; `core/draw.cpp`,
-  `drawField`; in [z]f `render.cpp`, `options.cpp`, `goto.cpp`). Il 189 toglie solo quello del campo del filtro. In
-  [z]f F2 e poi Alt+Tab: la rinomina resta aperta e il suo cursore si vede, mentre ciò che si scrive va altrove; per
-  la ricerca delle opzioni e «Vai a» lo stesso, dal codice (non provato). Da scegliere: sparisce in ogni casella
-  (`drawField` guarda `UI.keysAway`, e DESIGN comune §7 lo dice per le caselle) o solo nel filtro, com'è adesso.
-
-- [ ] **[z]f: ordine per Destinazione, il cursore mai mosso resta selezionato in fondo, fuori vista** (controllo del
-  191; `app/z-f/app.cpp`, `resort`, `rebuildView`; `thumbs.cpp`, `viewRelayout`). Dal codice, non provato. La
-  cartella si apre in cima, la prima voce finisce in fondo e resta quella selezionata: Canc la manda nel Cestino e
-  Ctrl+C la copia senza che la si veda, ↓ salta in fondo. Anche zoom, cambio di vista o di gruppi, filtri, Esc sul
-  filtro e il clic sull'intestazione portano la lista da lei (un cambio chiesto dall'utente tiene in vista il
-  cursore). Da scegliere: a) col cursore mai mosso e solo la voce nata selezionata, dopo il riordino cursore e
-  selezione passano alla prima voce in vista (risolve tutto); b) il cursore resta sulla voce e solo quei cambi non
-  portano più la lista da lei (Canc agisce ancora su una voce non vista); c) com'è.
-
-- [ ] **[z]f: ordine per Destinazione, usare la voce senza muovere il cursore conta come mosso?** (controllo del 191;
-  `input.cpp`, Ctrl+Spazio e tasto Menu; `shell.cpp`, `beginRename`; `app.cpp`, il filtro). Dal codice, non provato.
-  Mentre arrivano le destinazioni si preme Ctrl+Spazio sulla prima voce, o F2 e poi Esc, o il tasto Menu, o si scrive
-  un filtro che porta il cursore sulla prima corrispondenza: la riga può finire in fondo senza che la lista la segua,
-  e Indietro non la ritrova (aprirla con Invio invece conta, *Proposta* di DESIGN §7). Da scegliere: contano (ci si
-  stava sopra) o conta solo muovere il cursore e aprire, com'è adesso.
-
-- [ ] **[z]f: con la rinomina rimasta aperta, il clic nella casella del nome non le ridà i tasti** (prompt 192;
-  `app/z-f/input.cpp`, `fieldMouseDown`). Provato a messaggi. Rinomina nella lista con un nome non valido, clic nel
-  filtro dell'anteprima, poi clic nella casella del nome: il cursore si sposta nel testo ma non si vede, e ciò che si
-  scrive va ancora nel filtro dell'anteprima. Oggi li riportano un clic su una riga o sullo spazio vuoto della lista, o
-  Esc (con del testo nel filtro il primo lo svuota). Lo stesso con le due liste scambiate, dal codice (lì Esc non li
-  riporta). Da scegliere: il clic nella casella del nome ridà i tasti alla sua lista (come fa il campo del filtro) o
-  com'è.
-
-- [ ] **[z]f: con la rinomina rimasta aperta, Tab non riporta i tasti alla sua lista** (prompt 192; `input.cpp`,
-  `onKey`). Tab provato a messaggi, il resto dal codice. Con i tasti nell'anteprima e la casella aperta nella lista, i
-  comandi della finestra vanno alla casella: Tab, F6, Ctrl+T e Ctrl+W non fanno niente, e quelli con ← → (Alt,
-  Alt+Maiusc, Ctrl+Alt: indietro, avanti, dividi, copia del confronto) muovono o selezionano nel nome, senza cursore
-  in vista. Con la casella aperta nell'anteprima e i tasti nella lista, i comandi passano. Da scegliere: con i tasti
-  altrove i comandi della finestra fanno il loro lavoro o la rinomina aperta continua a fermarli.
-
-- [ ] **[z]f: con una rinomina aperta il filtro dell'altra lista non diventa una casella** (prompt 192;
-  `app/z-f/preview.cpp`, `filterFocusKeep`; DESIGN §7, «Barra di stato»). I tasti ci vanno e il cursore si vede dopo
-  il testo, ma a filtro vuoto, dopo il clic sul campo, non si vede nessun cursore finché non si scrive, e frecce, Home e
-  appunti non lavorano nel testo del filtro. Da scegliere: la casella si perde solo con la rinomina della stessa lista
-  o con qualsiasi rinomina, com'è adesso.
-
-- [ ] **[z]f: con la rinomina rimasta aperta, un clic nel testo dell'anteprima gli dà Ctrl+A, Ctrl+C ed Esc**
-  (revisione del 192; `app/z-f/preview.cpp`, `previewTextKey`; c'era già prima). Provato a messaggi Ctrl+A, il resto
-  dal codice. Nome non valido, clic nel testo dell'anteprima: lettere, frecce e Invio vanno ancora alla casella del
-  nome, che ha il cursore; Ctrl+A seleziona il testo dell'anteprima ed Esc non annulla la rinomina. DESIGN §8 dice
-  «Invio, Esc e Ctrl+A restano della rinomina». Da scegliere: a) Ctrl+A ed Esc restano della casella, e Ctrl+C copia
-  ancora il testo selezionato col mouse (per incollarlo nel nome); b) anche Ctrl+C resta alla casella; c) com'è.
+Niente in attesa.
 
 ## Da correggere
+
+- [ ] **Con un'altra applicazione davanti il cursore sparisce in ogni casella** (rinomina, ricerca delle opzioni,
+  «Vai a»; revisione del 189; `dev-core`, `core/draw.cpp`, `drawField` guarda `UI.keysAway`; in [z]f `render.cpp`,
+  `options.cpp`, `goto.cpp`). Oggi il 189 lo toglie solo dal campo del filtro: F2 e poi Alt+Tab lascia il cursore
+  nella rinomina (per le altre due caselle dal codice, non provato). DESIGN comune §7 lo dirà per tutte le caselle.
+  Deciso da Zyruel il 24/12/2026, motivo: il cursore dice dove va ciò che si scrive, la stessa regola del filtro.
+
+- [ ] **[z]f: ordine per Destinazione, col cursore mai mosso cursore e selezione passano alla prima voce in vista**
+  (controllo del 191; `app/z-f/app.cpp`, `resort`, `rebuildView`; `thumbs.cpp`, `viewRelayout`). Dal codice, non
+  provato. Oggi la prima voce può finire in fondo restando selezionata: Canc la manda nel Cestino e Ctrl+C la copia
+  senza che si veda. Vale col cursore mai mosso e solo la voce nata selezionata, dopo il riordino.
+  Deciso da Zyruel il 24/12/2026, motivo: Canc e Ctrl+C agiscono solo su ciò che si vede.
+
+- [ ] **[z]f: ordine per Destinazione, Ctrl+Spazio, tasto Menu e F2 contano come cursore mosso; il filtro no**
+  (controllo del 191; `input.cpp`, Ctrl+Spazio e tasto Menu; `shell.cpp`, `beginRename`). Dal codice, non provato.
+  Anche F2 seguito da Esc: la lista segue la voce quando arrivano le destinazioni e Indietro la ritrova. DESIGN [z]f
+  §7 va aggiornato. Deciso da Zyruel il 24/12/2026, motivo: con quei tre si è agito sulla voce, con il filtro non la
+  si è scelta.
+
+- [ ] **[z]f: con la rinomina rimasta aperta, il clic nella casella del nome ridà i tasti alla sua lista**, come fa
+  il campo del filtro (prompt 192; `app/z-f/input.cpp`, `fieldMouseDown`). Provato a messaggi: rinomina con un nome
+  non valido, clic nel filtro dell'anteprima, clic nella casella del nome: il cursore si sposta nel testo ma non si
+  vede, e ciò che si scrive va nel filtro. Lo stesso con le due liste scambiate, dal codice.
+  Deciso da Zyruel il 24/12/2026, motivo: chi clicca in una casella vuole scriverci.
+
+- [ ] **[z]f: con una rinomina aperta il filtro dell'altra lista diventa una casella** (prompt 192;
+  `app/z-f/preview.cpp`, `filterFocusKeep`; DESIGN §7, «Barra di stato»). La casella si perde solo con la rinomina
+  della stessa lista. Oggi, a filtro vuoto, dopo il clic sul campo non si vede nessun cursore, e frecce, Home e
+  appunti non lavorano nel testo. Deciso da Zyruel il 24/12/2026, motivo: l'altra lista non c'entra con quella
+  rinomina, il suo filtro funziona come sempre.
+
+- [ ] **[z]f: con la rinomina rimasta aperta, Ctrl+A ed Esc restano della casella anche dopo un clic nel testo
+  dell'anteprima** (revisione del 192; `app/z-f/preview.cpp`, `previewTextKey`; c'era già prima). Ctrl+C copia ancora
+  il testo selezionato col mouse. Provato a messaggi Ctrl+A, il resto dal codice. Deciso da Zyruel il 24/12/2026,
+  motivo: è ciò che dice DESIGN §8, e si può copiare dall'anteprima per incollare nel nome.
 
 - [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
   usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`. Dal codice, due cause possibili,

@@ -144,7 +144,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Dividere:** "Dividi a destra" (Alt+Shift+→) e "Dividi in basso" (Alt+Shift+↓: la freccia dice da
   che parte nasce il riquadro nuovo), anche nel menu delle schede, dividono a metà il riquadro
   attivo. Si divide finché serve, senza un numero fisso né disposizioni prefissate: un albero di
-  divisioni. Il nuovo apre la stessa cartella con la stessa voce (*Proposta:* in ordine per
+  divisioni. Il nuovo apre la stessa cartella con la stessa voce (in ordine per
   Destinazione la prima, se il cursore non era mai stato mosso; §7, colonna Destinazione), eredita le
   scelte dell'anteprima e diventa attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`,
   non si divide e un avviso (informazione) lo dice.
@@ -438,7 +438,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       mosso in quella cartella (tastiera, mouse, rettangolo, trascinamento): quello mai mosso è nato
       sulla prima voce e non porta la lista via dalla cima. Nel confronto lo scorrimento non si
       muove; durante una rinomina la riga del nome resta in vista comunque;
-    - *Proposta:* conta come mosso anche il cursore messo su una voce precisa (tornando indietro,
+    - conta come mosso anche il cursore messo su una voce precisa (tornando indietro,
       `/select`, «Apri percorso file») o su una voce aperta. Col cursore mai mosso ripartono dalla
       prima voce Indietro e Avanti, se si torna in ordine per Destinazione, le schede salvate e
       Dividi, se la scheda è in quell'ordine; negli altri ordini ritrovano la voce;
@@ -1584,7 +1584,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 - **Indietro e Avanti ritrovano la voce:** ogni passo della cronologia ricorda la voce sotto il
   cursore lasciando la cartella, e tornandoci il cursore è lì (e la lista scorre fino a lei), da
   qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, il
-  cursore è sulla prima; *Proposta:* in ordine per Destinazione è sulla prima anche se non era mai
+  cursore è sulla prima; in ordine per Destinazione è sulla prima anche se non era mai
   stato mosso (§7, colonna Destinazione).
 - **Digitare filtra** la lista che ha la tastiera:
   la lista principale o l'anteprima di una cartella, ognuna col suo campo. Dopo un clic sul campo le
@@ -1599,7 +1599,9 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   e Ctrl+C copia di nuovo i file.
 - **Durante una rinomina la tastiera resta alla casella:** il tasto destro, che lì non apre menu,
   non la passa al testo o all'anteprima; Invio, Esc e Ctrl+A restano della rinomina. Il clic
-  altrove la conferma.
+  altrove la conferma. Rimasta aperta con un nome non valido, ferma i comandi della finestra (Tab,
+  F6, Ctrl+T, Ctrl+W, le frecce con Alt) anche con i tasti nell'anteprima: il nome non si perde per
+  un tasto.
 
 ---
 
