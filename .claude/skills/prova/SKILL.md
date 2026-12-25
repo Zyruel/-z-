@@ -230,9 +230,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce).
   Mentre si corregge: `--caso <testo>` (ripetibile) fa solo i blocchi con un caso che lo contiene (4–15 s
   invece di 107); `--finti` (compila una copia) aggiunge incolla e taglio a menu aperto. Ctrl, Maiusc e AltGr
-  con lo stato dei tasti della sola finestra di prova, niente appunti veri;
+  con lo stato dei tasti della sola finestra di prova, niente appunti veri. La suite intera dura circa 12 minuti:
+  **una volta per prompt, alla fine** (`CLAUDE.md`, "Provare");
 - `destinazione-vaia-prova.py` (186): l'ordine per Destinazione e l'icona dello zip in «Vai a», a soli messaggi
-  (`--exe <file>`, `--foto`); con `prove/dati-dev.sh salva|rimetti` intorno;
+  (`--exe <file>`, `--foto`); con `prove/dati-dev.sh salva|rimetti` intorno. Circa 12 minuti e senza `--caso`:
+  **si lancia solo alla fine del prompt** (`CLAUDE.md`, "Provare");
 - `zt-filtro-casella-prova.py` (178): la stessa casella in [z]t, a soli messaggi (`--exe <file>`, `--foto` salva
   `build\casella-zt-N.png`; `--caso <testo>`, ripetibile, mentre si corregge: solo i blocchi con un caso che lo
   contiene nel nome, in 3–15 s invece di circa 2 minuti); vuole `build\processo-prova.exe` (`build.bat prova
