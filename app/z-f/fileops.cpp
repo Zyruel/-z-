@@ -1685,16 +1685,70 @@ static std::wstring fsFailText(const FsJob* j) {
                                     L" in " + tabTitleFor(parentPath(j->a));
 }
 
+// Le rinomine chieste e non ancora finite, e l'ultima chiesta: ciò che si sta rinominando non si apre col nome di
+// prima (DESIGN §8). Un nome che cambia solo le maiuscole non sposta niente
+struct RenamePaths { std::wstring from, to; };
+static thread_local std::vector<RenamePaths> g_renames;
+static thread_local RenamePaths g_renameLast;
+
+static bool pathIsOrInside(const std::wstring& p, const std::wstring& of) { return samePath(p, of) || insidePath(p, of); }
+
+static bool renameInFlight(const std::wstring& p) {
+    for (const RenamePaths& r : g_renames)
+        if (pathIsOrInside(p, r.from)) return true;
+    return false;
+}
+
+// Il clic in corso ha confermato un nome (lo accende appInput, lo spegne la pressione o il tasto dopo)
+static thread_local bool g_renameClicked = false;
+
+// Ciò che si apre col gesto (un preferito, un collegamento, ← →): anche a rinomina già finita, se il nome lo ha
+// confermato questo clic, perché agiscono al rilascio
+static bool renameBlocks(const std::wstring& p) {
+    return renameInFlight(p) || (g_renameClicked && pathIsOrInside(p, g_renameLast.from));
+}
+
+// La voce che il clic in corso ha appena rinominato, o dentro di lei, col nome di prima o col nuovo: il secondo clic
+// di un doppio clic non la apre, e il destro non apre il suo menu
+static bool renameClicked(const std::wstring& p) {
+    return g_renameClicked && (pathIsOrInside(p, g_renameLast.from) || pathIsOrInside(p, g_renameLast.to));
+}
+
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge) {
     std::unique_ptr<FsJob> j(new FsJob{ A.hwnd, op, a, b, name, merge });
     j->pane = paneActiveId();
     const std::wstring failText = fsFailText(j.get()); // prima di workStart: dopo, GetLastError deve restare quello
-    if (workStart<fsRun>(j)) UH.running++;
-    else workStartFailed(failText.c_str());
+    if (!workStart<fsRun>(j)) { workStartFailed(failText.c_str()); return; }
+    UH.running++;
+    if (op == FS_RENAME && !samePath(a, b)) g_renames.push_back(g_renameLast = { a, b });
+}
+
+// false: il clic che ha confermato il nome ha portato il cursore su un'altra voce, o ha tolto la selezione: resta così.
+// Con la rilettura già arrivata il nome di prima non c'è più e il cursore sta su una voce non selezionata: la segue
+static bool renameFollows(const TabList& l, const std::wstring& from, const std::wstring& to) {
+    const std::wstring n = cursorEntry(l);
+    if (n.empty()) return true;
+    const bool same = !_wcsicmp(n.c_str(), leafOf(from)) || !_wcsicmp(n.c_str(), to.c_str());
+    return same == tableIsSel(l, l.view[l.sel]);
 }
 
 static void onFsDone(DWORD err, FsJob* j) {
     UH.running--;
+    if (j->op == FS_RENAME) {
+        for (size_t i = 0; i < g_renames.size(); i++)
+            if (g_renames[i].from == j->a) { g_renames.erase(g_renames.begin() + (ptrdiff_t)i); break; }
+        // Una scheda che aspettava questa rinomina (tabActivate), o una lettura partita prima di lei: si apre col nome
+        // che la cartella ha adesso
+        for (int k = 0; k < (int)A.panes.size(); k++) {
+            PaneOn other(k);
+            if (!err) // anche quella che intanto si è lasciata, e ogni scheda non ancora letta lì sotto
+                for (TabState& t : A.tabs)
+                    if (t.pending && pathIsOrInside(t.pendingPath, j->a)) t.pendingPath = j->b + t.pendingPath.substr(j->a.size());
+            if (!A.loading || !pathIsOrInside(A.loadPath, j->a)) continue;
+            const std::wstring p = err ? A.loadPath : j->b + A.loadPath.substr(j->a.size()), sel = A.pendingSelect;
+            navigate(p, A.pendingHistory, sel);
+        }
+    }
     PaneOn on(paneIndex(j->pane)); // l'esito è del riquadro che ha chiesto l'operazione
     if (err) {
         notice(fsFailText(j) + L": " + errWhy(err) + L" (codice " + std::to_wstring(err) + L")", false);
@@ -1725,14 +1779,20 @@ static void onFsDone(DWORD err, FsJob* j) {
         // l'osservatore l'ha già portata, se no con la sua rilettura (listSelectNow, pvSelectNow)
         std::wstring dir = parentPath(j->op == FS_RENAME ? j->b : j->a);
         if (ListPane* pp = previewPaneFor(dir)) {
-            PV.selectAfter = j->name;
-            PV.renameAfter = j->op != FS_RENAME;
-            PV.selectNote.clear();
+            bool follow = true;
+            if (j->op == FS_RENAME) { PaneScope ps(pp); follow = renameFollows(A, j->a, j->name); }
+            if (follow) {
+                PV.selectAfter = j->name;
+                PV.renameAfter = j->op != FS_RENAME;
+                PV.selectNote.clear();
+            }
             if (pvSelectNow(pp)) previewRefresh();
         } else if (A.cur && samePath(dir, A.cur->path)) {
-            A.selectAfterRefresh = j->name;
-            A.renameAfterRefresh = j->op != FS_RENAME;
-            A.selectAfterNote.clear();
+            if (j->op != FS_RENAME || renameFollows(A, j->a, j->name)) {
+                A.selectAfterRefresh = j->name;
+                A.renameAfterRefresh = j->op != FS_RENAME;
+                A.selectAfterNote.clear();
+            }
             if (listSelectNow()) {
                 A.changeAt = nowMs();
                 requestRefresh();

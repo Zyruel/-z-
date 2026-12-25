@@ -197,7 +197,7 @@ static void optionsOpen() {
     OP.monoFaces = installedFaces(kMonoChoices, FM.face);
     menuClose();
     tipHide();
-    A.renaming = false;
+    renameCommitAll();
     A.dirty = true;
 }
 

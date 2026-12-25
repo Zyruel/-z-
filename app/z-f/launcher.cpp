@@ -237,6 +237,7 @@ static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
 // finestre di schede.txt
 static void winOpenMenu(int x, int y, bool byKey) {
     if (InterlockedCompareExchange(&g_menuBusy, 1, 0)) return; // ce n'è già uno
+    renameCommitAll(); // un menu è «fare altro»
     std::unique_ptr<LauncherAt> r(new LauncherAt{ x, y, nowMs(), { F.px, F.face, UI.animations, UI.theme }, byKey });
     InterlockedIncrement(&g_winCount);
     if (workStart<launcherAtRun>(r)) return;

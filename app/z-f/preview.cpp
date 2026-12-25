@@ -3080,8 +3080,8 @@ static void filterBlur() {
     tableFilterBlur(PV.pane);
 }
 // La casella è della lista che ha i tasti: passati all'altra o al testo dell'anteprima, o con la rinomina di
-// quella lista, la perde; la rinomina dell'altra, rimasta aperta, non la tocca. Prima di tasti, caratteri e
-// appunti e a ogni frame, così non resta un secondo cursore. Fuori da un PaneScope
+// quella lista, la perde. Prima di tasti, caratteri e appunti e a ogni frame, così non resta un secondo cursore.
+// Fuori da un PaneScope
 static void filterFocusKeep() {
     if (g_inPane) return;
     const bool pv = previewHasKeys();
@@ -3112,17 +3112,10 @@ static void previewTextAll() {
 }
 
 // Tasti con la tastiera nel testo dell'anteprima: Ctrl+C copia la selezione, Ctrl+A prende tutto,
-// Esc toglie la selezione e poi ridà la tastiera alla lista. Gli altri tasti restano della lista. Con una
-// rinomina aperta Ctrl+A ed Esc sono della casella del nome (DESIGN §8), e anche Ctrl+C se nel testo non
-// c'è niente di selezionato
+// Esc toglie la selezione e poi ridà la tastiera alla lista. Gli altri tasti restano della lista
 static bool previewTextKey(WPARAM vk, bool ctrl, bool shift, bool alt) {
     if (!previewTextHasKeys() || alt || shift) return false;
-    if (ctrl && vk == 'C') {
-        if (A.renaming && !pvTextHasSel()) return false;
-        previewTextCopy();
-        return true;
-    }
-    if (A.renaming) return false; // col testo la lista dell'anteprima non c'è (pvPaneClear): l'unica rinomina è la principale
+    if (ctrl && vk == 'C') { previewTextCopy(); return true; }
     if (ctrl && vk == 'A') { previewTextAll(); return true; }
     if (!ctrl && vk == VK_ESCAPE) {
         pvSelDragStop();

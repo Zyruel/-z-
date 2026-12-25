@@ -733,9 +733,14 @@ static void smartPasteText(const std::wstring& t) {
 
 // La rinomina avviene su un thread (fsStart, fileops.cpp): il thread UI non tocca mai il disco
 
+static thread_local bool g_renameDropped = false; // endRename ha perso un nome: lo spegne il tasto o la pressione dopo
+static bool renameDroppedShowing() { return g_renameDropped && A.note.text == kRenameBad; }
+
 // L'avviso è del riquadro di App: dentro un PaneOn (osservatore, lettura di un riquadro non attivo)
 // quello da cui viene, che lo mostra nella sua barra (DESIGN §7, "Avvisi dei riquadri")
 static void notice(const std::wstring& text, bool info, uint32_t icon) {
+    // Il nome appena perso per «fare altro»: la conferma di ciò che si è chiesto non copre il suo avviso
+    if (info && renameDroppedShowing()) return;
     noticeSet(A.note, text, info, icon);
     // Arrivato durante un caricamento: dice qualcosa di nuovo (l'esito di un lavoro partito prima),
     // non della cartella che si lascia, e resta quando quel caricamento finisce (onListing)
@@ -746,6 +751,9 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
 
 static void beginRename(bool afterNew) {
     if (!A.cur || A.cur->isDrives || A.sel < 0 || A.sel >= (int)A.view.size() || zipReadOnly()) return;
+    // La casella c'è solo se ha i tasti (DESIGN §8): partita da sola, dopo Nuova cartella o Nuovo file, con un menu
+    // o un pannello aperto, nell'altro riquadro o con un'altra casella, non si apre e la voce resta selezionata
+    if (afterNew && renameNoKeys()) return;
     uint32_t ei = A.view[A.sel];
     const Entry& e = A.cur->e[ei];
     std::wstring n(A.cur->name(e), e.nameLen);
@@ -768,12 +776,10 @@ static void beginRename(bool afterNew) {
 }
 
 // La cartella della lista è cambiata senza un clic con la casella del nome ancora aperta: il nome è perso, e lo si
-// dice (DESIGN §8). Si chiama a cambio fatto, dopo gli altri avvisi della stessa occasione, che così copre. Con la
-// cartella nuova ancora in lettura l'avviso resta al suo arrivo, anche se la lettura ne chiede un'altra (un file da
-// fuori: onListing, startFile), dove noticeGen non basterebbe
+// dice (DESIGN §8). Si chiama a cambio fatto (in coda a onListing), dopo gli altri avvisi della stessa occasione,
+// che così copre
 static void renameLostNotice() {
     notice(L"Nome non applicato: la cartella è cambiata", false);
-    if (A.loading) A.noticeKeep = true;
 }
 
 // Il nome che la casella darebbe alla voce: senza gli spazi e i punti in fondo, che Windows toglierebbe in silenzio
@@ -783,33 +789,24 @@ static std::wstring renameTyped(const TextField& f) {
     return n;
 }
 
-static bool renameBadName(const std::wstring& n) { return n.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos; }
-
-// Confermando il nome scritto in l (la lista o l'anteprima) il percorso p smetterebbe di esserci: p è la voce che si
-// rinomina, o sta dentro di lei. Un nome uguale (anche solo di maiuscole), vuoto o non valido non cambia il percorso
-static bool renameWouldMove(const ListPane& l, const std::wstring& p) {
-    if (p.empty() || !l.renaming || !l.cur || l.renameEntry < 0 || l.renameEntry >= (int)l.cur->e.size()) return false;
-    const wchar_t* oldName = l.cur->name(l.cur->e[l.renameEntry]);
-    const std::wstring nn = renameTyped(l.renameField);
-    if (nn.empty() || !_wcsicmp(nn.c_str(), oldName) || renameBadName(nn)) return false;
-    const std::wstring was = joinPath(l.cur->path, oldName);
-    return samePath(p, was) || insidePath(p, was);
-}
-
-static void endRename(bool commit) {
-    if (!A.renaming) return;
+// L'unica uscita dalla casella del nome (DESIGN §8): il nome valido si applica, quello non valido si perde con un
+// avviso. enter: con Invio i tasti restano suoi, e con un nome non valido resta anche la casella. false: nome perso
+static bool endRename(bool commit, bool enter = false) {
+    if (!A.renaming) return true;
     A.renaming = false;
     A.dirty = true;
-    if (!commit || !A.cur || A.renameEntry < 0 || A.renameEntry >= (int)A.cur->e.size()) return;
+    if (!commit || !A.cur || A.renameEntry < 0 || A.renameEntry >= (int)A.cur->e.size()) return true;
     std::wstring oldName = A.cur->name(A.cur->e[A.renameEntry]);
     std::wstring nn = renameTyped(A.renameField);
-    if (nn.empty() || nn == oldName) return;
-    if (renameBadName(nn)) {
-        notice(L"Un nome non può contenere \\ / : * ? \" < > |", false);
-        A.renaming = true; // si resta nella casella per correggere
-        return;
+    if (nn.empty() || nn == oldName) return true;
+    if (nn.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos) {
+        A.renaming = enter; // si resta nella casella per correggere
+        notice(enter ? L"Un nome non può contenere \\ / : * ? \" < > |" : kRenameBad, false);
+        g_renameDropped = !enter;
+        return enter;
     }
     fsStart(FS_RENAME, joinPath(A.cur->path, oldName.c_str()), joinPath(A.cur->path, nn.c_str()), nn, A.renameMerge);
+    return true;
 }
 
 // Apre con la shell, dal thread che la chiama (mai il thread UI): un file con la sua app, un indirizzo.

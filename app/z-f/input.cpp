@@ -1,15 +1,10 @@
 // [z]f — tastiera, mouse e messaggi della finestra.
 
-// Se la rinomina che ha chiesto gli appunti (Ctrl+V o Ctrl+X in onKey) è quella dell'anteprima. L'indirizzo non
-// lo dice (nel PaneScope la sua casella sta nei campi di App) e le due possono essere aperte insieme (una rimasta
-// aperta con un nome non valido, poi F2 nell'altra lista); il risultato arriva dopo, a tasti magari passati
-// altrove. Uno per tasto: un Ctrl+V nell'altra casella non dirotta un Taglia ancora in attesa
-static thread_local bool g_renamePastePreview = false, g_renameCutPreview = false;
-
-// La casella a cui torna un risultato degli appunti, se è ancora aperta (cut: l'esito di un Taglia)
-static TextField* clipField(void* target, bool cut = false) {
+// La casella a cui torna un risultato degli appunti, se è ancora aperta. Quella del nome è una sola, della lista o
+// dell'anteprima (nel PaneScope sta nei campi di App: stesso indirizzo)
+static TextField* clipField(void* target) {
     if (target == &A.renameField) {
-        if (!(cut ? g_renameCutPreview : g_renamePastePreview)) return A.renaming ? &A.renameField : nullptr;
+        if (A.renaming) return &A.renameField;
         ListPane* p = pvPane();
         return p && p->renaming ? &p->renameField : nullptr;
     }
@@ -75,18 +70,10 @@ static bool dragHoldHover(bool cancelled) {
 }
 
 // Pressione nella casella (dbl: secondo clic di un doppio clic, la parola): il cursore va lì e,
-// trascinando, si seleziona. Le caselle dei pannelli scrivono già; quella di una rinomina, rimasta aperta con un
-// nome non valido, ridà la tastiera alla sua lista (chi ci clicca vuole scriverci), come il campo del filtro
+// trascinando, si seleziona. Tutte le caselle che si vedono hanno già la tastiera
 static bool fieldMouseDown(int x, int y, bool shift, bool dbl) {
     TextField* f = fieldAt(x, y);
     if (!f) return false;
-    // Per la rinomina dell'anteprima il clic nella casella della lista è «altrove», e la conferma (DESIGN §8): senza i
-    // tasti resterebbe aperta col nome scritto, che si perde quando l'anteprima cambia. Non il contrario: confermare
-    // quella della lista porta il cursore sulla voce rinominata, e l'anteprima cambia sotto la casella cliccata
-    if (f == &A.renameField) {
-        if (ListPane* p = pvPane(); p && p->renaming) { PaneScope ps(p); endRename(true); }
-        previewKeysFor(false);
-    } else if (f == &PV.pane.renameField) previewKeysFor(true);
     f->press(x, shift, dbl);
     if (!dbl) {
         g_fieldDrag = f;
@@ -176,7 +163,7 @@ static void onClipSet(ClipSet* c) {
         PaneScope ps(filterPane());
         if (tableFilterClipRestore(A, A, *c)) rebuildView(true);
     } else if (!c->skipped && !c->ok) { // skipped: una copia più recente l'ha sostituita prima di provarci
-        TextField* f = clipField(c->target, true);
+        TextField* f = clipField(c->target);
         if (f && f->text == c->after && c->at <= (int)f->text.size()) {
             f->restoreCut(c->at, c->text);
             clipFieldChanged(f);
@@ -189,12 +176,6 @@ static void onClipSet(ClipSet* c) {
 // browser delle tastiere multimediali, gesti del touchpad. Sotto le opzioni e "Vai a" non si naviga
 static void historyCmd(int id) {
     if (OP.open || gotoIsOpen()) return;
-    // Indietro e Avanti confermano le rinomine come il clic su ← →, o il nome scritto si perderebbe cambiando
-    // cartella. Con un nome non valido la casella resta e non si naviga, ovunque siano i tasti (DESIGN §8)
-    if (id == M_BACK || id == M_FWD) {
-        renameCommitAll();
-        if (A.renaming || PV.pane.renaming) return;
-    }
     menuClose();
     CmdCtx c;
     c.target = A.tab;
@@ -259,12 +240,17 @@ static bool sideHoverAt(int x, int y) {
 // perde la tastiera (per il filtro quella è filterFocusKeep). Quale lista si disegna lo dicono g_paneOther e
 // g_inPane, non l'indirizzo dei suoi campi
 static thread_local bool g_sysMenu = false; // il menu di sistema di Windows è aperto (WM_ENTERMENULOOP)
+static bool keysOutsideLists() { return g_paneOther || A.menu.open || OP.open || gotoIsOpen() || g_sysMenu || g_menusOutside; }
+// Nuova cartella e Nuovo file aprono la casella quando arriva la lettura: intanto i tasti possono essere di un
+// pannello, di un menu (anche quello di «›» ancora in arrivo), dell'altro riquadro o di un'altra casella
+static bool renameNoKeys() {
+    return keysOutsideLists() || A.renaming || PV.pane.renaming || A.fltFocus || PV.pane.fltFocus || CB.pendingSeg >= 0;
+}
 static bool listHasKeys() {
-    if (g_paneOther || A.menu.open || OP.open || gotoIsOpen() || g_sysMenu || g_menusOutside) return false;
+    if (keysOutsideLists()) return false;
     return g_inPane ? PV.keys : !previewHasKeys(); // previewHasKeys è sempre false dentro lo scope
 }
-// Con la rinomina di questa lista i caratteri vanno alla casella del nome, non al filtro; quella dell'altra lista,
-// rimasta aperta con un nome non valido, non li prende
+// Con la rinomina di questa lista i caratteri vanno alla casella del nome, non al filtro
 static bool appKeysElsewhere(const TableFilterBar&) { return !listHasKeys() || A.renaming; }
 
 // Il punto è nel pannello F12 (all'ultimo frame, drawStats in core/stats.cpp): come negli altri pannelli sovrapposti,
@@ -372,10 +358,9 @@ static void onKey(WPARAM vk, bool alt) {
     bool profKeys = A.menu.open && A.menu.kind == MENU_PROFILE && !keyIsModifier(vk);
     // Canc con "Togli?" acceso toglie solo la domanda: chi lo preme per confermare, come nella tendina
     // dei profili, manderebbe nel Cestino i file selezionati nella lista (scelta di Zyruel); nemmeno
-    // le sue ripetizioni ci arrivano (g_delHeld). Nella casella di rinomina che ha i tasti (quella
-    // dell'anteprima se la tastiera è lì, come più sotto) Canc resta della casella; un menu aperto
-    // sopra la domanda si chiude, come con ogni altro tasto (menuKey)
-    bool renameKeys = previewHasKeys() ? PV.pane.renaming : A.renaming;
+    // le sue ripetizioni ci arrivano (g_delHeld). Nella casella di rinomina Canc resta della casella; un menu
+    // aperto sopra la domanda si chiude, come con ogni altro tasto (menuKey)
+    const bool renameKeys = A.renaming || PV.pane.renaming;
     if (vk == VK_DELETE && !profKeys && !renameKeys && favArmed() >= 0) {
         if (!g_keyRepeat) { confirmCancel(); g_delHeld = true; if (A.menu.open) menuClose(); }
         return;
@@ -403,7 +388,6 @@ static void onKey(WPARAM vk, bool alt) {
     const int lookMods = (tv == VK_OEM_PLUS || tv == VK_OEM_MINUS || tv == '0') && mods == (KC | KS) ? KC : mods;
     int cmd = shortcutCmd(tv, lookMods);
     ListPane* kp = previewHasKeys() ? pvPane() : nullptr;
-    const bool pvRenaming = PV.pane.renaming; // prima del PaneScope: dentro, PV.pane è la lista principale
     bool window = false;
     switch (cmd) {
     case M_BACK: case M_FWD: case M_UP: case M_EDIT_PATH: case M_GOTO: case M_PREVIEW: case M_PREVIEW_SWAP: case M_SIDEBAR: case M_OPTIONS:
@@ -418,19 +402,12 @@ static void onKey(WPARAM vk, bool alt) {
     }
     PaneScope ps(kp && (!window || kp->renaming) ? kp : nullptr); // mentre si rinomina, tutti i tasti alla casella
     if (A.renaming) {
-        if (vk == VK_RETURN) endRename(true);
+        if (vk == VK_RETURN) endRename(true, true);
         else if (vk == VK_ESCAPE) endRename(false);
-        else {
-            if (ctrl && vk == 'V') g_renamePastePreview = g_inPane > 0; // il risultato torna a lei (clipField)
-            if (ctrl && vk == 'X') g_renameCutPreview = g_inPane > 0;
-            A.renameField.key(A.hwnd, vk, ctrl, shift);
-        }
+        else A.renameField.key(A.hwnd, vk, ctrl, shift);
         A.dirty = true;
         return;
     }
-    // La rinomina rimasta aperta nell'anteprima, coi tasti nella lista o nel suo filtro: i comandi della finestra sono
-    // fermi come per quella della lista, e il nome non si perde per un tasto (DESIGN §8)
-    if (window && pvRenaming) return;
     // I tasti che eseguono solo un comando vengono dalla tabella delle scorciatoie (kShortcuts), con
     // esattamente quei modificatori, ed eseguono lo stesso codice della voce di menu; qui sotto
     // restano quelli che dipendono dal contesto
@@ -561,6 +538,23 @@ static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_NCLBUTTONDOWN ||
         (msg == WM_KEYDOWN && !(lp & (1 << 30)) && !keyIsModifier(wp)))
         shellMenuCancel();
+    // Si fa altro (DESIGN §8): un tasto del mouse premuto fuori dalla casella del nome, anche sulla barra del titolo,
+    // la chiude prima che il clic agisca; un tasto laterale, che è un comando, ovunque. Non il secondo clic di un doppio
+    // clic su una voce di menu, che non va a ciò che c'è sotto ("Rinomina")
+    const bool second = msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDBLCLK || msg == WM_MBUTTONDBLCLK;
+    const bool side = msg == WM_XBUTTONDOWN || msg == WM_XBUTTONDBLCLK;
+    const bool nc = msg == WM_NCLBUTTONDOWN || msg == WM_NCMBUTTONDOWN || msg == WM_NCRBUTTONDOWN;
+    const bool press = nc || side || second || msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_MBUTTONDOWN;
+    if (!second && (press || msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)) g_renameClicked = g_renameDropped = false;
+    if (press && !gestureBusy() && !(msg == WM_LBUTTONDBLCLK && nowMs() - g_menuClickAt < GetDoubleClickTime())) {
+        const int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        const TextField* f = nc || side || statsAt(x, y) ? nullptr : fieldAt(x, y);
+        if (f != &A.renameField && f != &PV.pane.renameField) {
+            const size_t before = g_renames.size();
+            renameCommitAll();
+            if (g_renames.size() > before) g_renameClicked = true;
+        }
+    }
     // La casella del filtro: un clic fuori dal suo campo, sinistro, destro o centrale, ridà la tastiera alla lista
     // (anche sul pannello F12, che copre il campo; i tasti laterali sono comandi, come Alt+←). Non durante un gesto
     // né col menu aperto, che il clic chiude e basta; il destro fuori dal menu invece ne apre un altro su ciò che
@@ -573,15 +567,14 @@ static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
         if (!(open && tableFilterFieldAt(A, x, y))) tableFilterBlur(A);
         if (!(open && tableFilterFieldAt(PV.pane, x, y))) tableFilterBlur(PV.pane);
     }
-    // Un clic sullo spazio vuoto della fila di schede di un riquadro non attivo lo attiva, e la
-    // finestra si trascina lo stesso (HTCAPTION): DESIGN §7 dice "si attiva con un clic in qualunque
-    // punto". Con una rinomina rimasta aperta no, con l'avviso del nome, come il clic sinistro
-    // nell'altro riquadro (DESIGN §8). Fuori dai gesti e dai pannelli aperti, come il clic nella lista
-    if (msg == WM_NCLBUTTONDOWN && wp == HTCAPTION && A.panes.size() > 1 && !A.menu.open && !OP.open && !gotoIsOpen() &&
-        !gestureBusy()) {
+    // Un clic, sinistro o centrale, sullo spazio vuoto della fila di schede di un riquadro non attivo lo attiva, e la
+    // finestra si trascina lo stesso (HTCAPTION): DESIGN §7 dice "si attiva con un clic in qualunque punto". Fuori
+    // dai gesti e dai pannelli aperti, come il clic nella lista
+    if ((msg == WM_NCLBUTTONDOWN || msg == WM_NCMBUTTONDOWN) && wp == HTCAPTION && A.panes.size() > 1 && !A.menu.open &&
+        !OP.open && !gotoIsOpen() && !gestureBusy()) {
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
         ScreenToClient(A.hwnd, &c);
-        if (!anyEdgeAt(c.x, c.y) && !paneRenameHolds(c.x, c.y)) paneClickActivate(c.x, c.y);
+        if (!anyEdgeAt(c.x, c.y)) paneClickActivate(c.x, c.y);
     }
 }
 
@@ -596,26 +589,11 @@ static bool listThumbEnd(bool keep) {
     return tableScrollBarEnd(A, lines(), keep);
 }
 
-// Un clic altrove conferma la rinomina in corso, nella lista o nell'anteprima
-static void renameCommitAll() {
-    if (A.renaming) endRename(true);
-    if (ListPane* p = pvPane(); p && p->renaming) { PaneScope ps(p); endRename(true); }
-}
-
-// Un clic che lascia la cartella, o apre e chiude una scheda, con la rinomina della lista aperta: la conferma,
-// come ogni clic altrove; con un nome non valido la casella resta, con l'avviso, e il clic non fa niente
-// (DESIGN §8). Quella dell'anteprima non ferma i clic. Fuori da un PaneScope: lì A è l'anteprima
-static bool listRenameHolds() {
-    if (A.renaming) endRename(true);
-    return A.renaming;
-}
-
-// Un clic su un altro riquadro durante una rinomina la conferma; con un nome non valido la casella
-// resta aperta (endRename, con l'avviso) e il riquadro resta quello: true, il clic non fa altro
-static bool paneRenameHolds(int x, int y) {
-    if (!paneOutside(x, y)) return false;
-    renameCommitAll();
-    return A.renaming || PV.pane.renaming;
+// Si fa altro: la casella del nome, della lista o dell'anteprima, si chiude (endRename). false: il nome è perso
+static bool renameCommitAll() {
+    bool ok = endRename(true);
+    if (ListPane* p = pvPane(); p && p->renaming) { PaneScope ps(p); ok = endRename(true) && ok; }
+    return ok;
 }
 
 // I tempi delle parti di WM_DESTROY, per WM_CLOSE che li scrive nel registro se la chiusura è lenta
@@ -629,6 +607,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == g_msgMenu && msg) { winOpenMenu((int)(short)LOWORD(lp), (int)(short)HIWORD(lp), wp == 1); return 0; } // il menu del launcher (l'icona, --menu; wp 1: dalla tastiera)
     if (msg == g_msgLaunch && msg) { launcherCommand((int)wp); return 0; } // una voce fissa del menu del launcher: Nuova finestra, Opzioni…
     switch (msg) {
+    case WM_NCRBUTTONDOWN: case WM_NCMBUTTONDOWN: // il motore dà ad appInput solo il sinistro dell'area non client
+        appInput(msg, wp, lp);
+        break;
     case WM_COPYDATA: // cartella aperta da una seconda istanza di [z]f
         return onCopyData((const COPYDATASTRUCT*)lp);
     case WM_SETCURSOR: // manina sulla versione e sulle destinazioni, ↔ sui bordi (la finestra figlia è trasparente al mouse)
@@ -1183,11 +1164,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         SetFocus(hwnd);
         if (gotoMouseDown(x, y, false, (wp & MK_CONTROL) != 0)) return 0;
         if (optionsMouseDown(x, y)) return 0;
-        renameCommitAll();
-        if (paneRenameHolds(x, y)) return 0;
-        // La rinomina della lista rimasta aperta (nome non valido, con l'avviso di renameCommitAll): ciò che qui sotto
-        // lascerebbe la cartella, o aprirebbe e chiuderebbe una scheda, non fa niente (DESIGN §8)
-        const bool held = A.renaming;
         if (cmpColDown(x, y)) return 0; // intestazione della colonna di mezzo del confronto: ordina, o l'imbuto apre il filtro
         if (paneEdgeDown(x, y, false)) return 0; // bordo tra due riquadri: le loro misure
         // Il primo clic sinistro in un riquadro non attivo lo rende attivo e basta, ovunque cada (voce, segno di
@@ -1221,11 +1197,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
         }
         bool onPath = onPathBar(x, y);
-        if (chId != CH_NONE) { // ▯, profili, ← → ↑, ☆, ◨, ˅
-            if (!(held && chromeLeaves(chId))) chromeExec(chId);
-            return 0;
-        }
-        if (sidebarOptionsAt(x, y)) { if (!held) optionsOpen(); return 0; } // ⚙ in fondo alla barra laterale o nella banda: prima del suo ramo (x < w)
+        if (chId != CH_NONE) { chromeExec(chId); return 0; } // ▯, profili, ← → ↑, ☆, ◨, ˅
+        if (sidebarOptionsAt(x, y)) { optionsOpen(); return 0; } // ⚙ in fondo alla barra laterale o nella banda: prima del suo ramo (x < w)
         if (tableFilterClearAt(A, x, y)) {
             A.filter.clear(); // × del filtro
             rebuildView(true);
@@ -1247,28 +1220,25 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (viewCtlAt(x, y)) { menuOpenView(A.viewX + A.viewW, barTop()); return 0; } // vista: menu sopra il controllo
         if (pvViewAt(x, y)) { PaneScope ps(pvPane()); menuOpenView(PV.viewX + PV.viewW, barTop()); return 0; } // vista dell'anteprima
         if (y >= A.tabY && y < A.pathY && x >= A.rowX0 && x < A.rowX1) { // fila delle schede
-            if (held) return 0;
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
             if (plusHit) tabNew(A.cur ? A.cur->path : L"", true);
             else if (t >= 0 && closeHit) tabClickClose(t);
-            else if (t >= 0) { tabActivate(t); tabDragArm(x, y, t); } // si attiva subito; oltre la soglia si trascina
+            else if (t >= 0 && !renameBlocks(tabPath(t))) { tabActivate(t); tabDragArm(x, y, t); } // si attiva subito; oltre la soglia si trascina
             return 0;
         }
         if (onPath) { // segmento → ci va; "›" → sottocartelle; spazio vuoto → "Vai a" dalla cartella aperta
-            if (!held && !crumbClick(x, y)) gotoOpenHere();
+            if (!crumbClick(x, y)) gotoOpenHere();
             return 0;
         }
         if (int pe = panelEdgeAt(x, y); pe >= 0) { colDragStart(pe, x, y); return 0; } // bordo di un pannello: larghezza (altezza)
-        if (x < A.sidebar.w) { // voce non raggiungibile: il suo glifo chiede se ricollegare o togliere
-            // Con la rinomina rimasta aperta no: "Ricollega…" poi apre la voce
-            if (sideOffHit >= 0) { if (!held) { tipHide(); menuOpenSideOff(sideOffHit, sideOffX); } return 0; }
-        }
+        // voce non raggiungibile: il suo glifo chiede se ricollegare o togliere
+        if (x < A.sidebar.w && sideOffHit >= 0) { tipHide(); menuOpenSideOff(sideOffHit, sideOffX); return 0; }
         if (x < A.sidebar.w && favMouseDown(x, y)) return 0; // preferito: cestino, o clic che vale al rilascio (si può trascinare)
         if (x < A.sidebar.w) { // barra laterale
             int si = sideHit(x, y);
             if (si == -2 || si == -3) sideToggleSection(si);
-            else if (const SideItem* it = sideItem(si); it && !held) sideOpen(SideItem(*it), (wp & MK_CONTROL) != 0); // unità, percorsi di rete, Questo PC
+            else if (const SideItem* it = sideItem(si)) sideOpen(SideItem(*it), (wp & MK_CONTROL) != 0); // unità, percorsi di rete, Questo PC
             return 0;
         }
         // Le voci dell'anteprima di una cartella si usano come quelle della lista: lo stesso codice qui
@@ -1309,7 +1279,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         // Destinazione di un collegamento: il clic seleziona la riga come sempre e, se al rilascio non
         // è partito il rettangolo, apre la cartella della destinazione (WM_LBUTTONUP)
-        A.linkPress = shift || ctrl || held ? -1 : linkHit(x, y);
+        A.linkPress = shift || ctrl ? -1 : linkHit(x, y);
         A.linkPressFor = A.cur ? A.cur->id : 0;
         // Intestazione di un gruppo: chiude o apre al rilascio, se non è partito il rettangolo
         // (che da lì parte come dallo spazio vuoto)
@@ -1331,30 +1301,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (gotoMouseDown(x, y, true, false)) return 0;
         if (OP.open || statsAt(x, y)) return 0;
         if (fieldAt(x, y)) return 0; // la casella della rinomina copre la voce: niente scheda su un nome che sta cambiando
-        if (paneRenameHolds(x, y)) return 0;
         if (anyEdgeAt(x, y)) return 0; // la presa di un bordo: col clic centrale non succede niente (DESIGN §7, "Bordi")
         if (windowButtonAt(x, y)) return 0; // pulsanti della finestra
         if (paneClickActivate(x, y)) tabBarRestart(y); // in un riquadro non attivo: la scheda nuova o chiusa è sua
-        // Da qui il clic chiude o apre una scheda, o non fa niente: solo quando agisce conferma la rinomina della
-        // lista, e con un nome non valido non agisce (listRenameHolds, sempre fuori da un PaneScope). Nel confronto,
-        // senza schede, non conferma: tabNew dà solo il suo avviso
-        const auto holds = [] { return !A.cmpWin && listRenameHolds(); };
-        // Niente scheda su un percorso che una rinomina, della lista o dell'anteprima, sta cambiando: nascerebbe col
-        // nome di prima, e il nome non si conferma (come sulla casella)
-        const auto moving = [](const std::wstring& p) { return renameWouldMove(A, p) || renameWouldMove(PV.pane, p); };
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
-        if (t >= 0) { if (!holds()) tabClickClose(t); return 0; }
-        if (int seg = crumbSegAt(x, y); seg >= 0) { if (!holds()) tabNew(CB.segs[seg].path, false); return 0; }
-        if (const SideItem* it = sideItem(sideHit(x, y))) {
-            if (!moving(it->path) && !holds()) sideOpen(SideItem(*it), true);
-            return 0;
-        }
-        if (int lh = linkHit(x, y); lh >= 0) { // destinazione di un collegamento
-            const LinkTarget* to = linkOf(A.cur, A.view[(size_t)lh]);
-            if (!(to && moving(to->path)) && !holds()) linkOpen(lh, true);
-            return 0;
-        }
+        if (t >= 0) { tabClickClose(t); return 0; }
+        if (int seg = crumbSegAt(x, y); seg >= 0) { tabNew(CB.segs[seg].path, false); return 0; }
+        if (const SideItem* it = sideItem(sideHit(x, y))) { sideOpen(SideItem(*it), true); return 0; }
+        if (int lh = linkHit(x, y); lh >= 0) { linkOpen(lh, true); return 0; } // destinazione di un collegamento
         std::wstring folder; // una cartella, anche dell'anteprima: in una nuova scheda
         {
             PaneScope ps(pvPaneAt(x, y));
@@ -1362,7 +1317,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (r >= 0 && A.cur && (A.cur->e[A.view[r]].attr & FILE_ATTRIBUTE_DIRECTORY))
                 folder = joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[r]]));
         }
-        if (!folder.empty() && !moving(folder) && !holds()) tabNew(folder, false);
+        if (!folder.empty()) tabNew(folder, false);
         return 0;
     }
     case WM_MBUTTONDBLCLK: { // clic centrali in fretta sulle schede: chiude anche quella arrivata sotto il mouse
@@ -1376,7 +1331,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int t = tabHit(x, y, &closeHit, &plusHit);
             double now = nowMs();
             if (t >= 0 && !gotoIsOpen() && now - GT.closedAt >= GetDoubleClickTime() &&
-                now - g_menuClickAt >= GetDoubleClickTime() && !listRenameHolds())
+                now - g_menuClickAt >= GetDoubleClickTime())
                 tabClickClose(t);
             return 0;
         }
@@ -1395,7 +1350,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (A.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {
             menuClose(); // poi WM_CONTEXTMENU lo riapre qui, nel riquadro toccato
-            if (!A.renaming && !PV.pane.renaming && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) && !windowButtonAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)))
+            if (!statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) && !windowButtonAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)))
                 paneClickActivate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         } else if (OP.open || gotoIsOpen() || statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {} // sotto il pannello niente menu (WM_CONTEXTMENU) né tastiera che passa alla lista
         else {
@@ -1403,11 +1358,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             // Il menu che segue è del riquadro toccato; non su un menu aperto che sporge in un altro
             // riquadro (attivarlo lo chiuderebbe, e si aprirebbe quello di ciò che sta sotto), né sui
             // pulsanti della finestra, come il sinistro
-            if (!A.renaming && !PV.pane.renaming && !A.menu.open && !windowButtonAt(x, y)) paneClickActivate(x, y);
+            if (!A.menu.open && !windowButtonAt(x, y)) paneClickActivate(x, y);
             ListPane* pp = pvPaneAt(x, y);
-            // Sopra un menu aperto la tastiera resta dov'è; durante una rinomina anche (il tasto destro lì
-            // non apre menu, onContextMenu): Invio, Esc e Ctrl+A restano della casella
-            if (A.menu.open || A.renaming || PV.pane.renaming) {}
+            // Sopra un menu aperto la tastiera resta dov'è (una rinomina qui c'è solo col destro nella sua casella,
+            // che ha già i tasti)
+            if (A.menu.open) {}
             else if (pp || pvTextAt(x, y)) previewKeysFor(true); // come il clic: la tastiera a chi si è toccato (la selezione del testo resta)
             else if (x >= A.listX && x < A.listR && y >= A.listTop && y < A.listTop + A.listH) previewKeysFor(false);
             PaneScope ps(pp);
@@ -1430,6 +1385,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ENTERMENULOOP:
     case WM_EXITMENULOOP:
         g_sysMenu = msg == WM_ENTERMENULOOP;
+        if (g_sysMenu) renameCommitAll();
         A.dirty = true;
         render();
         break;
@@ -1505,13 +1461,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if ((chId != CH_NONE && !nav) || sidebarOptionsAt(x, y)) return 0;
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
         if (filterFieldPress(x, y, (wp & MK_SHIFT) != 0, true)) return 0; // casella del filtro: la parola
-        if (nav) { if (!listRenameHolds()) chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
+        if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
         if (cmpColAt(x, y) == CMC_HEAD) return 0; // intestazione di mezzo: il secondo clic non ordina di nuovo né riapre il filtro (come nelle altre colonne)
         if (paneEdgeDown(x, y, true)) return 0; // bordo tra due riquadri: i due lati uguali
         if (y >= A.tabY && y < A.tabY + A.tabH && A.tabHoldW > 0) { // × cliccate in fretta: sotto il mouse c'è già la × della scheda dopo
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
-            if (t >= 0 && closeHit && !listRenameHolds()) tabClickClose(t); // l'ultima solo con un clic non in fretta
+            if (t >= 0 && closeHit) tabClickClose(t); // l'ultima solo con un clic non in fretta
             return 0;
         }
         if (y >= A.tabY && y < A.pathY && x >= A.rowX0 && x < A.rowX1) return 0;
@@ -1530,7 +1486,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Nell'anteprima: un file si apre; una cartella (o uno zip) in una nuova scheda in background
         // (navigate, dal PaneScope)
         if (previewTextDblClk(x, y)) return 0; // nel testo dell'anteprima: la parola
-        const bool held = listRenameHolds(); // della lista, anche per le voci dell'anteprima
         PaneScope ps(pvPaneAt(x, y));
         int r = itemAt(x, y);
         // Il primo clic ha solo attivato il riquadro: apre la voce che ha cliccato, non quella che dopo uno spostamento
@@ -1542,8 +1497,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!A.cur || A.cur->id != g_actClick.listId || g_actClick.entry == UINT32_MAX) return 0;
             r = viewIndexOf((int)g_actClick.entry);
         }
-        // Con la rinomina rimasta aperta una cartella non si apre; un file sì, la cartella resta quella
-        if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !(held && opensAsFolder(A.cur, A.cur->e[A.view[(size_t)r]]))) {
+        // Se il primo clic ha confermato un nome, il secondo non apre la voce rinominata, né ciò che ha dentro
+        if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !renameClicked(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[(size_t)r]])))) {
             // Il primo clic non l'ha selezionata (era solo attivazione): come un clic, la voce diventa la sola selezionata
             if (afterActivation || !isSel(A.view[(size_t)r])) moveCursorTo(r, false, false);
             A.sel = r;
@@ -1553,7 +1508,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_XBUTTONDOWN:
         if (gestureBusy()) return TRUE; // Indietro e Avanti non cambiano cartella sotto la scheda in mano
-        if (paneRenameHolds(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) return TRUE;
         if (!OP.open && !gotoIsOpen() && !A.menu.open && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) && !anyEdgeAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) && !windowButtonAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) paneClickActivate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); // Indietro e Avanti del riquadro sotto il mouse
         historyCmd(GET_XBUTTON_WPARAM(wp) == XBUTTON1 ? M_BACK : M_FWD);
         return TRUE;
@@ -1565,13 +1519,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                : c == APPCOMMAND_BROWSER_REFRESH ? M_REFRESH : 0;
         if (!id) break; // volume, musica…: a Windows, anche con la scheda in mano
         if (gestureBusy()) return TRUE; // la cartella non cambia sotto la scheda in mano
+        renameCommitAll(); // un tasto del browser è un comando, e non passa da appInput
         // Un tasto laterale sopra la barra del titolo arriva qui (DefWindowProc lo trasforma): come sulla
         // lista (WM_XBUTTONDOWN) vale per il riquadro sotto il mouse, non per quello attivo
         if (GET_DEVICE_LPARAM(lp) == FAPPCOMMAND_MOUSE && !OP.open && !gotoIsOpen() && !A.menu.open) {
             POINT c;
             GetCursorPos(&c);
             ScreenToClient(hwnd, &c);
-            if (paneRenameHolds(c.x, c.y)) return TRUE; // sull'altro riquadro con la rinomina rimasta aperta: niente
             if (!statsAt(c.x, c.y) && !anyEdgeAt(c.x, c.y) && !windowButtonAt(c.x, c.y)) paneClickActivate(c.x, c.y);
         }
         PaneScope ps(id == M_REFRESH && previewHasKeys() ? pvPane() : nullptr); // Aggiorna come F5: con la tastiera nell'anteprima rilegge quella
@@ -1579,6 +1533,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     }
     case WM_CLOSE: {
+        // Anche chiudere è «fare altro»: un nome valido parte, e closeDeferred lo aspetta; uno non valido si perde, e
+        // lo dice un avviso a comparsa (che resta se il processo ha altre finestre)
+        // Anche quando il nome è caduto sul clic che ha chiuso (la ×, il menu di sistema), con l'avviso ancora nella barra
+        if (!renameCommitAll() || renameDroppedShowing()) popupError(kRenameBad);
         if (closeDeferred()) return 0; // operazioni sui file in corso: si chiude quando finiscono
         // Come DefWindowProc, ma misurata: la chiusura di una finestra costava 30–55 ms senza che
         // WM_DESTROY risultasse lento (da-sistemare, 3–4/12). Se lo è, il registro divide in parti

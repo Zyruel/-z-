@@ -690,9 +690,13 @@ static bool paneClickActivate(int x, int y); // panes.cpp: un clic in un riquadr
 static float paneMinW(int n);             // panes.cpp: la larghezza minima del nodo n dell'albero
 static void panesFit();                   // panes.cpp: la finestra si allarga ai minimi dei riquadri (e della barra laterale)
 static void hoverClear();                 // input.cpp: niente più sotto il mouse
-static void renameCommitAll();            // input.cpp: le rinomine aperte si confermano
-static bool paneRenameHolds(int x, int y); // input.cpp: il punto è in un altro riquadro e la rinomina resta aperta: il clic lì non fa niente
+static bool renameCommitAll();            // input.cpp: si fa altro, la casella del nome si chiude (false: il nome non era valido ed è perso)
+static const wchar_t* const kRenameBad = L"Nome non applicato: non può contenere \\ / : * ? \" < > |"; // il suo avviso
+static bool renameDroppedShowing();                // shell.cpp: quell'avviso è del gesto in corso ed è ancora nella barra
+static bool renameBlocks(const std::wstring& p);   // fileops.cpp: un gesto non apre p (rinominato o dentro) col nome di prima
+static bool renameInFlight(const std::wstring& p); // fileops.cpp: p, o una cartella sopra, si sta rinominando adesso
 static void renameLostNotice();           // shell.cpp: la cartella è cambiata con la casella aperta, il nome è perso
+static bool renameNoKeys();               // input.cpp: una casella del nome nata da sola ora non avrebbe i tasti
 static bool listHasKeys();                // input.cpp: i tasti sono della lista di App che si disegna (il cursore del suo campo e della sua casella)
 static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
 static void dragDisarm();                 // drag.cpp: una pressione che poteva diventare trascinamento non vale più
@@ -827,6 +831,7 @@ static bool watchingPath(const std::wstring& path);                             
 static void watchCheck(const struct Listing* l);                                       // watch.cpp
 static bool insidePath(const std::wstring& child, const std::wstring& dir);            // fileops.cpp
 static const wchar_t* leafOf(const std::wstring& p);                                   // fileops.cpp: l'ultimo nome del percorso
+static std::wstring joinPath(const std::wstring& dir, const wchar_t* name);             // app.cpp
 static void requestRefresh();                     // watch.cpp
 static void watchTimerStop();                     // watch.cpp
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp

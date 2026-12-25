@@ -888,7 +888,7 @@ static void gotoStart(const std::wstring& text) {
         menuClose();
         optionsClose();
         tipHide();
-        if (A.renaming) endRename(true); // come un clic fuori dalla casella
+        renameCommitAll();
         GT.open = true;
         GT.openedAt = nowMs();
         GT.fade = HoverFade();

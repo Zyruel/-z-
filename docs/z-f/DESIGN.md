@@ -352,8 +352,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale, e
   sullo spazio vuoto della sua fila di schede), tranne i pulsanti ▯, profili e gruppi (nella banda) e la presa di un
   bordo (tra due riquadri, della barra laterale, dell'anteprima, e tra due colonne nell'intestazione: il gesto
-  vale subito anche in un riquadro non attivo, che si attiva per prenderlo). Con una rinomina rimasta
-  aperta nessun clic attiva un altro riquadro (§8).
+  vale subito anche in un riquadro non attivo, che si attiva per prenderlo).
   - Sullo spazio vuoto della fila di schede il destro non attiva: apre il menu della finestra.
   - I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
   - F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
@@ -1267,17 +1266,14 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     quando la cartella dell'anteprima è letta in parte; in una cartella vuota niente suggerimento;
     - un clic sul campo ne fa la casella (comune: `docs/core/DESIGN.md` §7, "campo come casella"),
       della lista o dell'anteprima, e la tastiera va con lei. La perde anche quando i tasti passano
-      all'altra lista o al testo dell'anteprima, con la rinomina della stessa lista (quella rimasta
-      aperta nell'altra non la tocca) e cambiando scheda o riquadro; cambiando cartella resta, col
+      all'altra lista o al testo dell'anteprima, con una rinomina e cambiando scheda o riquadro;
+      cambiando cartella resta, col
       filtro vuoto. Il primo clic in un riquadro non attivo lo attiva soltanto;
     - il cursore del campo si disegna solo dove va ciò che si scrive (comune: `docs/core/DESIGN.md`
       §7, "La tabella"): non con le opzioni, «Vai a», una rinomina (se i tasti sono suoi), il menu
       del launcher, il menu completo o quello di sistema di Windows, né nel campo dell'altra lista o
-      dell'altro riquadro; con un pannello la casella non perde la tastiera. **La casella del nome
-      segue la stessa regola:** con la rinomina rimasta aperta (nome non valido) il suo cursore non
-      si disegna finché ciò che si scrive va altrove (un menu, un pannello, l'altra lista o l'altro
-      riquadro);
-    - un clic nella casella del nome le ridà i tasti, come quello sul campo del filtro;
+      dell'altro riquadro; con un pannello la casella non perde la tastiera. La casella del nome
+      invece si chiude quando si fa altro (§8);
     - dalla casella Ctrl+Shift+V non incolla file; dove il campo finisce sotto la fascia di un
       bordo, vince il bordo;
     - con un menu di [z]f aperto un testo incollato che arriva in ritardo, nella casella o nella lista,
@@ -1620,53 +1616,41 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   file: tabulazioni e a capo compresi; del Markdown letto il testo che si vede), Ctrl+A seleziona tutto il testo letto; gli altri tasti
   restano della lista (le frecce cambiano voce). Un clic nella lista ridà la tastiera alla lista
   e Ctrl+C copia di nuovo i file.
-- **Durante una rinomina la tastiera resta alla casella:** il tasto destro, che lì non apre menu,
-  non la passa al testo o all'anteprima; Invio, Esc e Ctrl+A restano della rinomina, anche dopo un
-  clic nel testo dell'anteprima. Lì Ctrl+C copia il testo selezionato; senza testo selezionato è
-  della casella del nome. Passati i tasti all'altra lista (un clic su una sua riga o sul suo
-  filtro), valgono lì.
-- **Confermare la rinomina:** il clic altrove la conferma (quella della lista anche col clic
-  centrale che apre o chiude una scheda), e così Indietro e Avanti del mouse e delle tastiere. Il
-  clic nella casella del nome della lista conferma anche quella dell'anteprima (non il contrario:
-  l'anteprima cambierebbe sotto la casella cliccata).
-  - Se il nome scritto è valido e diverso, il clic centrale che aprirebbe una scheda sulla voce
-    che si sta rinominando, o dentro di lei (dalla sua riga, da un preferito, dalla destinazione di
-    un collegamento), non apre niente e non conferma.
-- **Rinomina rimasta aperta** con un nome non valido, nella lista o nell'anteprima: ferma i comandi
-  della finestra (Tab, F6, Ctrl+T, Ctrl+W, le frecce con Alt, Indietro e Avanti) ovunque siano i
-  tasti, anche nell'altra lista o nel suo filtro. Frecce e altri tasti della lista restano della
-  lista; alla casella si torna col clic. Nessun tasto della finestra, né Indietro e Avanti, perde
-  il nome; se un tasto della lista cambia la voce, vale l'avviso qui sotto.
-  - **Nella lista ferma anche i clic** che lascerebbero la cartella, o aprirebbero o chiuderebbero
-    una scheda: ← → ↑, il percorso (anche «›» e «Vai a»), le voci della barra laterale (a barra
-    chiusa i menu dei gruppi; anche il glifo di una voce non raggiungibile), ⚙, i profili, le
-    schede con + e ×, il clic centrale, il doppio clic su una cartella, la destinazione di un
-    collegamento. Non fanno niente, con l'avviso del nome.
-  - **Gli altri clic restano com'erano:** ▯, ☆, ◨, ˅, intestazioni, gruppi, vista, pulsanti della
-    finestra e, nella barra laterale, titoli, cestino e trascinamento dei preferiti. La rinomina
-    nell'anteprima non ferma i clic nel suo riquadro. Un clic in un altro riquadro non fa niente,
-    con l'una o l'altra rinomina rimasta aperta. Col sinistro, il centrale e i tasti laterali dà
-    l'avviso del nome; sullo spazio vuoto della sua fila di schede e sopra la barra del titolo lo
-    danno il sinistro (la finestra si trascina lo stesso) e i tasti laterali. Il destro non dà
-    avvisi.
-- **L'anteprima cambia o si chiude con la rinomina aperta:** cambia o si chiude come sempre, e un
-  avviso (errore) dice che il nome non è stato applicato. «Nome non applicato: l'anteprima è
-  cambiata» se la voce della lista è un'altra o nessuna, o la cartella non si legge più; la stessa
-  cartella riletta non avvisa, e la casella resta se la voce c'è ancora. «Nome non applicato:
-  l'anteprima è chiusa» se il pannello si chiude (◨, opzioni, un profilo), non ci sta più (finestra
-  o riquadro stretti) o si chiude il suo riquadro; l'avviso è in un riquadro che resta.
-- **La voce in rinomina sparisce** (eliminata o rinominata da fuori), nella lista o
-  nell'anteprima: la casella se ne va, con l'avviso «Nome non applicato: la voce non c'è più»
-  (errore). Confermare o annullare non avvisa. *Proposta:* se l'anteprima ha riletto la cartella
-  solo in parte, l'avviso è quello dell'anteprima cambiata, perché la voce può esserci ancora.
-- **La cartella della lista cambia senza un clic con la casella aperta** (sparisce; arriva l'esito in
-  ritardo di «Vai a», di un preferito-file o di «Ricollega…»; una cartella aperta da fuori, un
-  profilo o un file trascinato fermo su una scheda cambiano scheda):
-  «Nome non applicato: la cartella è cambiata» (errore). Non avvisano un nome
-  valido che quella strada conferma da sé, né la cartella solo spostata, dove la casella resta.
-  Copre gli altri avvisi («Cartella spostata in…») e resta quando la nuova arriva. Vale anche se si
-  riapre la stessa cartella.
-- **Chiudendo la finestra** con la rinomina aperta il nome si perde, senza avviso.
+- **La casella del nome è aperta solo finché ha i tasti** (rinomina nella riga, lista o anteprima).
+  Finché c'è, i tasti sono suoi (nessuna scorciatoia agisce) e il tasto destro dentro di lei non apre menu.
+  - **Si fa altro** (un clic fuori dalla casella, anche sulla barra del titolo o nell'anteprima; un
+    comando; una scheda; un riquadro; un pannello o un menu; chiudere la finestra): il nome valido si
+    applica, quello non valido si annulla con l'avviso (errore) «Nome non applicato: non può contenere
+    \ / : * ? " < > |». L'azione chiesta avviene, e la sua conferma non copre quell'avviso.
+    - Vale anche per ciò che arriva da fuori: una scheda attivata o una voce mostrata da un'altra
+      finestra, un profilo, un file trascinato su una scheda o rilasciato col destro.
+    - Il cursore segue la voce rinominata solo se è ancora su di lei: dopo un clic su un'altra voce, o nel
+      vuoto, resta dov'è.
+    - Un'altra applicazione davanti non è fare altro: la casella resta, senza cursore.
+    - *Proposta:* un nome vuoto o uguale a prima non cambia niente e non avvisa.
+  - **Invio** con un nome non valido lascia la casella, con «Un nome non può contenere…»: i tasti sono
+    ancora suoi. **Esc** annulla.
+  - **Ciò che si sta rinominando non si apre col nome di prima**, né ciò che ha dentro (dalla riga, da
+    un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale): il clic conferma il
+    nome e basta. Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu.
+    Una scheda che deve per forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
+  - **Cambio venuto da fuori:** il nome si scarta con un avviso (errore).
+    - La voce eliminata o rinominata: «Nome non applicato: la voce non c'è più». *Proposta:* se
+      l'anteprima ha riletto la cartella solo in parte, l'avviso è quello dell'anteprima cambiata, perché
+      la voce può esserci ancora.
+    - L'anteprima passa ad altro, o la sua cartella non si legge più: «Nome non applicato: l'anteprima è
+      cambiata»; non ci sta più (finestra o riquadro stretti): «… l'anteprima è chiusa». La stessa
+      cartella riletta non avvisa, e la casella resta se la voce c'è ancora.
+    - La cartella della lista cambia senza un gesto (sparisce; arriva l'esito in ritardo di «Vai a», di
+      un preferito-file o di «Ricollega…»): «Nome non applicato: la cartella è cambiata». Copre gli altri
+      avvisi («Cartella spostata in…») e resta quando la nuova arriva, anche se è la stessa. La cartella
+      solo spostata tiene la casella.
+  - *Proposta:* la rinomina che parte da sola dopo Nuova cartella o Nuovo file, se intanto i tasti sono
+    altrove (un menu, un pannello, l'altro riquadro, un'altra casella), non apre la casella: la voce
+    resta selezionata.
+  - **Chiudendo la finestra** il nome valido si applica prima che il processo esca (la finestra aspetta
+    le operazioni sui file in corso). L'avviso di quello non valido, a comparsa, si vede se restano
+    altre finestre: con l'ultima sparisce col processo. Allo spegnimento di Windows il nome si perde.
 
 ---
 

@@ -25,8 +25,8 @@
 # chiede una foto o un'attesa lì.
 # Scrive impostazioni.txt, preferiti.txt e profili.txt di z-f-dev e li rimette.
 # Con --finti compila (MSVC) una copia temporanea di app\ e core\ con gli appunti finti e aggiunge i casi
-# di Ctrl+V e Ctrl+X che arrivano a menu aperto o con due rinomine aperte, e quelli che leggono gli avvisi della
-# rinomina. Gli appunti veri non si leggono né si
+# di Ctrl+V e Ctrl+X che arrivano a menu aperto, quelli che leggono gli avvisi della rinomina e quelli della sua
+# regola (prompt 202: la casella del nome è aperta solo finché ha i tasti). Gli appunti veri non si leggono né si
 # scrivono: il testo da incollare è "cab" e arriva tardi, il taglio non riesce; nella copia non si apre nessun file e "Sposta nel
 # Cestino" scrive solo i nomi in un registro. Ctrl+V e Ctrl+X si mandano solo a quella copia. Lì anche i due
 # menu di Windows (il completo e quello del launcher) non compaiono, restano «aperti» 4 secondi, e il registro
@@ -320,9 +320,26 @@ AVVISI = (
      "            c = POINT{ (short)LOWORD(wp), (short)HIWORD(wp) };\n"),
     ("app/z-f/tabs.cpp", "        SetForegroundWindow(A.hwnd);\n    }\n    if (path.empty()",
      "    }\n    if (path.empty()"),
+    # con «tardi» nel nome l'esito di una rinomina arriva 3 s dopo lo spostamento: la rilettura lo precede
+    ("app/z-f/fileops.cpp", "        err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();\n",
+     "        err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();\n"
+     '        if (j->b.find(L"tardi") != std::wstring::npos) Sleep(3000);\n'),
+    # quante caselle del nome sono aperte, in tutti i riquadri (WM_USER + 77)
+    ("app/z-f/input.cpp", "    if (msg == g_msgSeparate && msg) {",
+     "    if (msg == WM_USER + 77) {\n"
+     "        int n = A.renaming + PV.pane.renaming;\n"
+     "        for (int k = 0; k < (int)A.panes.size(); k++)\n"
+     "            if (k != A.pane) n += A.panes[(size_t)k].st.renaming + (A.panes[(size_t)k].pv && A.panes[(size_t)k].pv->pane.renaming);\n"
+     "        return n;\n"
+     "    }\n"
+     "    if (msg == g_msgSeparate && msg) {"),
+    ("core/popup.cpp", "[[maybe_unused]] static bool popupNoticeShow(PopupNoticeReq req) {\n",
+     '[[maybe_unused]] static bool popupNoticeShow(PopupNoticeReq req) {\n'
+     '    fintiScrivi(L"avviso", req.text);\n'
+     '    return true;\n'),
 )
 
-# Le zone e i punti dei casi «clic fermi» (con la barra laterale aperta e, in preferiti.txt, la sola «sotto»)
+# Le zone e i punti dei casi della rinomina (con la barra laterale aperta e, in preferiti.txt, la sola «sotto»)
 PERCORSO = (256, 40, 1290, 66)   # la riga del percorso, fino a ☆
 LATO = (0, 40, 250, 860)         # la barra laterale
 FRECCIA_INDIETRO, FRECCIA_AVANTI, FRECCIA_SU = (271, 52), (303, 52), (335, 52)
@@ -718,11 +735,11 @@ def main():
         time.sleep(1.0)
 
     def rinomina_rimasta():
-        """F2 sulla voce del cursore e un nome non valido: la casella resta aperta."""
+        """F2 sulla voce del cursore, un nome non valido e Invio: la casella resta aperta."""
         w.tasto(F2); w.testo("<"); w.tasto(ENTER); time.sleep(0.5)
 
     def casella_nome(zona=NOME):
-        """La casella di rinomina_rimasta com'è col cursore (i tasti sono suoi) e senza (sono altrove). Senza è la
+        """La casella del nome com'è col cursore e senza (la finestra non ha la tastiera). Senza è la
         stessa foto con la colonna del cursore presa da quella col cursore un posto più indietro."""
         con = w.resta(zona)
         w.tasto(LEFT)
@@ -770,6 +787,16 @@ def main():
         w.tasto(ESC)
         ok("finita la rinomina il cursore torna", w.vedi(CAMPO) == rif["ab"])
 
+    # la finestra che perde la tastiera (Alt+Tab) non è «fare altro»: la casella resta, senza cursore
+    @blocco
+    def cursore_altra_applicazione_con_rinomina():
+        vuota(); w.tasto(F2); w.testo("x"); con, senza = casella_nome()
+        w.post(0x8, 0, 0); time.sleep(0.3)  # WM_KILLFOCUS: un'altra applicazione davanti
+        ok("con un'altra applicazione davanti la casella del nome resta, senza cursore", w.vedi(NOME) == senza)
+        w.post(0x7, 0, 0)  # WM_SETFOCUS
+        ok("tornando nella finestra il cursore torna nella casella del nome", w.vedi(NOME) == con)
+        w.tasto(ESC)
+
     @blocco
     def cursore_menu_di_windows():
         vuota(); w.testo("ab"); c = dove_cursore()
@@ -778,81 +805,7 @@ def main():
         w.post(0x212, 0, 0)
         ok("menu di sistema chiuso: il cursore torna", w.vedi(CAMPO) == rif["ab"])
 
-    # con una rinomina rimasta aperta il cursore va dove vanno i caratteri (prompt 192): nel filtro dell'altra lista
-    # o nella casella del nome, mai in tutti e due
-    @blocco
-    def cursore_rinomina_rimasta():
-        anteprima(); dalla_pv(w, "yx"); w.lontano(); w.clic(1145, Y_CAMPO); pv_box = w.vedi(CAMPO_PV); w.tasto(ESC)
-        anteprima(); dalla_pv(w, "yx"); w.tasto(APPS); pv_senza = w.vedi(CAMPO_PV); w.tasto(ESC)
-        anteprima(); rinomina_rimasta(); con, senza = casella_nome()
-        w.lontano(); w.clic(1145, Y_CAMPO); w.testo("yx")
-        ok("rinomina rimasta aperta, si scrive nel filtro dell'anteprima: il cursore è nel filtro",
-           disegnato(pv_box) and pv_box != pv_senza and w.vedi(CAMPO_PV) == pv_box)
-        ok("...e la casella del nome non ce l'ha", w.resta(NOME) == senza)
-        fuori()
-        ok("i tasti tornati alla lista: il cursore torna nella casella del nome", w.vedi(NOME) == con)
-        ok("...e il filtro dell'anteprima non ce l'ha", w.resta(CAMPO_PV) == pv_senza)
-        w.tasto(ESC)
-
-    def torna_nella_casella_dell_anteprima():
-        """Il clic nella casella del nome dell'anteprima le ridà i tasti, col cursore dopo "<"."""
-        w.lontano(); w.clic(1160, 111); w.tasto(HOME); w.tasto(RIGHT)
-
-    @blocco
-    def cursore_rinomina_rimasta_anteprima():
-        vuota(); w.testo("o"); w.tasto(APPS); o_senza = w.vedi(CAMPO); w.tasto(ESC)
-        anteprima(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta(); con, senza = casella_nome(NOME_PV)
-        fuori(); w.testo("o")
-        ok("rinomina rimasta aperta nell'anteprima, si scrive nella lista: il cursore è nel suo filtro",
-           w.vedi(CAMPO) == rif["o"])
-        ok("...e la casella del nome nell'anteprima non ce l'ha", w.resta(NOME_PV) == senza)
-        torna_nella_casella_dell_anteprima()  # Tab è fermo (prompt 197): ci si torna col clic
-        ok("i tasti tornati all'anteprima: il cursore torna nella sua casella", w.vedi(NOME_PV) == con)
-        ok("...e il filtro della lista non ce l'ha", w.resta(CAMPO) == o_senza)
-        w.tasto(ESC)
-
-    @blocco
-    def cursore_rinomina_rimasta_pannelli():
-        anteprima(); rinomina_rimasta(); con, senza = casella_nome()
-        w.post(0x211, 0, 0); time.sleep(0.3)  # WM_ENTERMENULOOP, come in cursore_menu_di_windows
-        ok("menu di sistema: la casella del nome non ha il cursore", w.vedi(NOME) == senza)
-        w.post(0x212, 0, 0)
-        ok("menu di sistema chiuso: il cursore torna nella casella del nome", w.vedi(NOME) == con)
-        w.lontano(); w.clic(1040, Y_CAMPO)  # il controllo della vista: un menu di [z]f, la rinomina resta
-        ok("menu di [z]f: la casella del nome non ha il cursore", w.vedi(NOME) == senza)
-        w.tasto(ESC)
-        ok("menu di [z]f chiuso: il cursore torna nella casella del nome", w.vedi(NOME) == con)
-        w.post(0x8, 0, 0); time.sleep(0.3)  # WM_KILLFOCUS: un'altra applicazione davanti
-        ok("con un'altra applicazione davanti la casella del nome non ha il cursore", w.vedi(NOME) == senza)
-        w.post(0x7, 0, 0)  # WM_SETFOCUS
-        ok("tornando nella finestra il cursore torna nella casella del nome", w.vedi(NOME) == con)
-        w.tasto(ESC)
-
-    # con la rinomina rimasta aperta il clic nella casella del nome ridà i tasti alla sua lista (prompt 195)
-    @blocco
-    def clic_nella_casella_del_nome():
-        anteprima(); rinomina_rimasta(); con, senza = casella_nome()
-        w.lontano(); w.clic(1145, Y_CAMPO); w.testo("yx"); w.aspetta_letti()
-        w.lontano(); w.clic(370, 111)  # nella casella, dopo il testo: il cursore va in fondo, com'era
-        ok("clic nella casella del nome dopo il filtro dell'anteprima: il cursore torna lì", w.vedi(NOME) == con)
-        pv = w.resta(CAMPO_PV); w.testo("z")
-        ok("...e ciò che si scrive va nel nome, non nel filtro dell'anteprima",
-           w.vedi(NOME) != con and w.resta(CAMPO_PV) == pv)
-        w.tasto(ESC)
-
-    @blocco
-    def clic_nella_casella_del_nome_anteprima():
-        anteprima(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta(); con, senza = casella_nome(NOME_PV)
-        campo(); w.testo("o"); w.aspetta_letti()  # "o" lascia "sotto": l'anteprima resta
-        w.lontano(); w.clic(1160, 111); w.tasto(HOME); w.tasto(RIGHT)  # il cursore dopo "<", com'era
-        ok("con le liste scambiate: il clic nella casella del nome nell'anteprima le ridà i tasti", w.vedi(NOME_PV) == con)
-        lista = w.resta(CAMPO); w.testo("z")
-        ok("...e ciò che si scrive va nel nome, non nel filtro della lista",
-           w.vedi(NOME_PV) != con and w.resta(CAMPO) == lista)
-        w.tasto(ESC)
-
-    # con due rinomine aperte il clic nella casella di una conferma quella dell'altra, come ogni clic altrove
-    # (revisione del 195). Si guarda il disco della cartella di prova
+    # la cartella di prova sul disco
     def sul_disco(*nome):
         return os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "casella", *nome)
 
@@ -869,145 +822,7 @@ def main():
             os.rename(nuovo, vecchio)
             time.sleep(1.0)
 
-    @blocco
-    def clic_nella_casella_conferma_l_altra():
-        anteprima(); rinomina_rimasta()
-        w.lontano(); w.clic(1110, 111); w.tasto(F2); w.testo("nuovo"); w.aspetta_letti()  # abx.txt nell'anteprima
-        w.lontano(); w.clic(370, 111)  # nella casella del nome della lista
-        nuovo = sul_disco("sotto", "nuovo.txt")
-        ok("il clic nella casella del nome della lista conferma la rinomina nell'anteprima", arriva(nuovo))
-        w.tasto(ESC); rimetti(nuovo, sul_disco("sotto", "abx.txt"))
-
-    # il contrario no: confermare quella della lista cambierebbe l'anteprima, e la casella cliccata sparirebbe
-    @blocco
-    def clic_nella_casella_dell_anteprima_non_la_toglie():
-        anteprima(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
-        w.lontano(); w.clic(300, 111); w.tasto(F2); w.testo("sotto2"); w.aspetta_letti()  # "sotto" nella lista
-        w.lontano(); w.clic(1160, 111); time.sleep(1.5)  # nella casella del nome dell'anteprima
-        w.con([CTRL], ord("A")); w.testo("nuovo.txt"); w.tasto(ENTER)
-        nuovo, altro = sul_disco("sotto", "nuovo.txt"), sul_disco("sotto2")
-        ok("il clic nella casella del nome nell'anteprima la lascia scrivere: quella della lista resta aperta",
-           arriva(nuovo) and not os.path.exists(altro))
-        w.tasto(ESC); rimetti(nuovo, sul_disco("sotto", "abx.txt")); rimetti(altro, sul_disco("sotto"))
-
-    # Indietro di mouse e tastiere multimediali con una rinomina aperta: come il clic su ← la conferma; con un
-    # nome non valido non cambia cartella, come Alt+← (revisione del 195)
-    def indietro_con_rinomina(manda):
-        anteprima(); w.tasto(ENTER); time.sleep(0.8)  # in "sotto", col cursore su abx.txt
-        w.tasto(F2); w.testo("<"); w.tasto(ENTER); time.sleep(0.5); casella = w.resta(NOME)
-        manda(); time.sleep(0.8)
-        restata = disegnato(casella) and w.resta(NOME) == casella
-        w.tasto(ESC); w.tasto(F2); w.testo("nuovo"); w.aspetta_letti()
-        manda()
-        nuovo = sul_disco("sotto", "nuovo.txt")
-        fatta = arriva(nuovo)
-        time.sleep(0.8)
-        rimetti(nuovo, sul_disco("sotto", "abx.txt"))
-        return restata, fatta
-
-    @blocco
-    def tasto_indietro_con_rinomina():
-        # WM_APPCOMMAND, APPCOMMAND_BROWSER_BACKWARD (1)
-        restata, fatta = indietro_con_rinomina(lambda: w.post(0x319, w.h, 1 << 16))
-        ok("tasto Indietro della tastiera, nome non valido: la cartella non cambia", restata)
-        ok("tasto Indietro della tastiera: il nome scritto si conferma", fatta)
-
-    @blocco
-    def tasto_laterale_con_rinomina():
-        # WM_XBUTTONDOWN, XBUTTON1, sulla lista
-        restata, fatta = indietro_con_rinomina(lambda: w.post(0x20B, 1 << 16 | 0x20, lp(600, 400)))
-        ok("tasto laterale Indietro, nome non valido: la cartella non cambia", restata)
-        ok("tasto laterale Indietro: il nome scritto si conferma", fatta)
-
-    # durante una rinomina niente menu, nemmeno dal tasto Menu nell'altra lista
-    @blocco
-    def tasto_menu_con_rinomina():
-        anteprima(); rinomina_rimasta()
-        w.lontano(); w.clic(1145, Y_CAMPO); box = w.vedi(CAMPO_PV); lista = w.resta(LISTA)
-        w.tasto(APPS)  # un menu aperto toglierebbe il cursore dal campo, o coprirebbe la lista
-        ok("rinomina aperta nella lista, tasto Menu nell'anteprima: nessun menu",
-           w.resta(CAMPO_PV) == box and w.resta(LISTA) == lista)
-        w.tasto(ESC); fuori(); w.tasto(ESC)
-
-    # con la rinomina rimasta aperta nell'anteprima e i tasti nella lista (o nel suo filtro) i comandi della finestra
-    # sono fermi, come con quella della lista (prompt 197). Ogni confronto è con lo stato di partenza
-    def rinomina_nell_anteprima():
-        """F2 e un nome non valido nell'anteprima di "sotto", poi i tasti di nuovo alla lista."""
-        w.con([], TAB); w.tasto(HOME); rinomina_rimasta(); fuori()
-
-    def chiudi_la_rinomina_nell_anteprima():
-        torna_nella_casella_dell_anteprima(); w.tasto(ESC)
-
-    @blocco
-    def comandi_fermi_schede():
-        anteprima(); una = w.resta(SCHEDE)
-        w.con([CTRL], ord("T")); time.sleep(0.8); rinomina_nell_anteprima()
-        casella = w.resta(NOME_PV)
-        def fermo(mods, vk):  # le schede com'erano subito prima: un cambio e il suo contrario non si compensano
-            prima = w.resta(SCHEDE)
-            w.con(mods, vk); time.sleep(0.8)
-            return disegnato(casella) and w.resta(SCHEDE) == prima and w.resta(NOME_PV) == casella
-        ok("rinomina aperta nell'anteprima, tasti nella lista: Ctrl+1 non cambia scheda", fermo([CTRL], ord("1")))
-        ok("...Ctrl+Tab nemmeno", fermo([CTRL], TAB))
-        ok("...Ctrl+T non ne apre un'altra", fermo([CTRL], ord("T")))
-        ok("...Ctrl+W non la chiude", fermo([CTRL], ord("W")))
-        campo()
-        ok("...anche coi tasti nel filtro della lista: Ctrl+T", fermo([CTRL], ord("T")))
-        fuori(); chiudi_la_rinomina_nell_anteprima()
-        for _ in range(3):
-            if w.resta(SCHEDE) != una:
-                w.con([CTRL], ord("W")); time.sleep(0.8)
-
-    def comando_fermo_in_cartella(manda, annulla):
-        """Con la cronologia piena (in "sotto" e di nuovo su), la rinomina nell'anteprima e i tasti nella lista:
-        vero se il comando non cambia né la lista né la casella. annulla rimette a posto se è passato."""
-        anteprima(); w.tasto(ENTER); time.sleep(0.8); w.con([ALT], UP); time.sleep(0.8)
-        rinomina_nell_anteprima()
-        lista, casella = w.resta(LISTA), w.resta(NOME_PV)
-        manda(); time.sleep(1.0)
-        fermo = disegnato(casella) and w.resta(LISTA) == lista and w.resta(NOME_PV) == casella
-        if fermo:
-            chiudi_la_rinomina_nell_anteprima()
-        else:
-            annulla(); time.sleep(1.0)
-        return fermo
-
-    @blocco
-    def comando_fermo_alt_su():
-        ok("...Alt+↑ non sale", comando_fermo_in_cartella(lambda: w.con([ALT], UP), lambda: w.con([ALT], LEFT)))
-
-    @blocco
-    def comando_fermo_alt_sinistra():
-        ok("...Alt+← non torna indietro",
-           comando_fermo_in_cartella(lambda: w.con([ALT], LEFT), lambda: w.con([ALT], UP)))
-
-    @blocco
-    def comando_fermo_tasto_indietro():
-        ok("...il tasto Indietro della tastiera nemmeno",
-           comando_fermo_in_cartella(lambda: w.post(0x319, w.h, 1 << 16), lambda: w.con([ALT], UP)))
-
-    @blocco
-    def comando_fermo_tasto_laterale():
-        ok("...né il tasto laterale del mouse",
-           comando_fermo_in_cartella(lambda: w.post(0x20B, 1 << 16 | 0x20, lp(600, 400)), lambda: w.con([ALT], UP)))
-
-    @blocco
-    def comando_fermo_alt_p():
-        ok("...Alt+P non chiude l'anteprima",
-           comando_fermo_in_cartella(lambda: w.con([ALT], ord("P")), lambda: w.con([ALT], ord("P"))))
-
-    @blocco
-    def comando_fermo_divisione():
-        ok("...Alt+Shift+→ non divide il riquadro",
-           comando_fermo_in_cartella(lambda: w.con([ALT, SHIFT], RIGHT), lambda: w.con([CTRL], ord("W"))))
-
     if finti:
-        # la casella dell'anteprima sparisce perché l'anteprima passa a un'altra voce: un avviso dice che il nome
-        # non è stato applicato (prompt 197). La stessa cartella riletta non avvisa e la casella resta
-        def avvisi():
-            t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
-            return t.count("avviso Nome non applicato: l'anteprima è cambiata")
-
         def azzera_registro():
             for _ in range(50):  # l'app può star scrivendo la sua riga, e Windows non toglie un file aperto
                 try:
@@ -1018,135 +833,7 @@ def main():
                     time.sleep(0.1)
             sys.exit("il registro finto resta occupato: " + registro)
 
-        def avviso_dopo(manda):
-            anteprima(); rinomina_nell_anteprima(); azzera_registro()
-            prima = avvisi()
-            manda(); time.sleep(1.5)
-            return prima == 0 and avvisi() == 1
-
-        @blocco
-        def avviso_la_cartella_sparisce():
-            ok("finti: scritto nel filtro della lista, la cartella sparisce: un avviso dice che il nome non è applicato",
-               avviso_dopo(lambda: w.testo("cab")))
-            w.tasto(ESC)
-
-        @blocco
-        def avviso_lista_vuota():
-            ok("finti: il filtro non lascia niente, l'anteprima si svuota: l'avviso",
-               avviso_dopo(lambda: w.testo("q")))
-            w.tasto(ESC)
-
-        @blocco
-        def avviso_un_altra_cartella():
-            os.makedirs(sul_disco("tre"), exist_ok=True); time.sleep(1.0)
-            ok("finti: Giù su un'altra cartella: l'avviso", avviso_dopo(lambda: w.tasto(DOWN)))
-            vuota(); os.rmdir(sul_disco("tre")); time.sleep(1.0)
-
-        @blocco
-        def riletta_senza_avviso():
-            anteprima(); rinomina_nell_anteprima(); azzera_registro()
-            casella, righe = w.resta(NOME_PV), w.resta(ANTEPRIMA)
-            nuovo = sul_disco("sotto", "zzz-nuovo.txt")
-            open(nuovo, "w").close(); time.sleep(1.5)
-            ok("finti: la cartella dell'anteprima riletta: la casella resta, senza avviso",
-               w.resta(ANTEPRIMA) != righe and w.resta(NOME_PV) == casella and avvisi() == 0)
-            chiudi_la_rinomina_nell_anteprima(); os.remove(nuovo); time.sleep(1.0)
-
-        @blocco
-        def confermata_senza_avviso():
-            anteprima(); w.con([], TAB); w.tasto(HOME); w.tasto(F2); w.testo("nuovo"); w.aspetta_letti(); azzera_registro()
-            w.lontano(); w.clic(600, 137); time.sleep(1.5)  # la seconda riga della lista: il clic conferma
-            nuovo = sul_disco("sotto", "nuovo.txt")
-            ok("finti: un nome valido confermato col clic nella lista: nessun avviso", arriva(nuovo) and avvisi() == 0)
-            rimetti(nuovo, sul_disco("sotto", "abx.txt"))
-
-        # senza testo selezionato nell'anteprima Ctrl+C è della casella del nome (prompt 197)
-        @blocco
-        def copia_dal_nome_con_rinomina():
-            vuota(); w.testo("zz"); time.sleep(1.0); rinomina_rimasta()  # "<.txt"
-            w.lontano(); w.clic(*PAROLA); w.aspetta_letti(); azzera_registro()
-            w.con([CTRL], ord("A")); w.con([CTRL], ord("C")); time.sleep(3.5)
-            scritto = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
-            ok("finti: con la rinomina aperta e niente scelto nel testo Ctrl+C copia dal nome", "testo <.txt" in scritto)
-            w.tasto(ESC)
-
-    # Ctrl+A ed Esc restano della rinomina anche dopo un clic nel testo dell'anteprima (DESIGN §8, prompt 195)
-    @blocco
-    def ctrl_a_nel_testo_con_rinomina():
-        vuota(); w.testo("zz"); time.sleep(1.0)  # resta zz.txt, e l'anteprima ne mostra il testo
-        w.tasto(F2); w.con([CTRL], ord("A")); w.testo("<"); w.tasto(ENTER); time.sleep(0.5)
-        solo = w.resta(NOME); w.tasto(ESC)  # la casella col solo "<"
-        rinomina_rimasta()  # "<.txt"
-        w.lontano(); w.clic(*PAROLA); t0 = w.resta(TESTO)
-        w.con([CTRL], ord("A")); w.testo("<")
-        ok("clic nel testo dell'anteprima, Ctrl+A è della casella del nome", w.vedi(NOME) == solo)
-        ok("...e il testo dell'anteprima non si seleziona", disegnato(t0) and w.resta(TESTO) == t0)
-        w.tasto(ESC)
-
-    @blocco
-    def esc_nel_testo_con_rinomina():
-        vuota(); w.testo("zz"); time.sleep(1.0); rinomina_rimasta()
-        w.lontano(); w.clic(*PAROLA); w.tasto(ESC); w.testo("q")
-        ok("clic nel testo dell'anteprima, Esc annulla la rinomina (q va nel filtro: zzq)", w.vedi(CAMPO) == rif["zzq"])
-
     if finti:
-        @blocco
-        def copia_nel_testo_con_rinomina():
-            vuota(); w.testo("zz"); time.sleep(1.0); rinomina_rimasta()
-            w.lontano(); w.doppio(*PAROLA); w.aspetta_letti()
-            if os.path.exists(registro):
-                os.remove(registro)
-            w.con([CTRL], ord("C")); time.sleep(1.0)
-            scritto = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
-            ok("finti: con la rinomina aperta Ctrl+C copia la parola scelta nel testo", "testo alfa" in scritto)
-            w.tasto(ESC)
-
-        @blocco
-        def incolla_nel_filtro_con_rinomina():
-            anteprima(); dalla_pv(w, "cab"); w.tasto(APPS); senza = w.vedi(CAMPO_PV); w.tasto(ESC)
-            anteprima(); dalla_pv(w, ""); anteprima(); rinomina_rimasta()
-            w.lontano(); w.clic(1145, Y_CAMPO); w.con([CTRL], ord("V")); time.sleep(3.0); fuori()
-            ok("finti: rinomina aperta nella lista, Ctrl+V incolla nel filtro dell'anteprima", w.vedi(CAMPO_PV) == senza)
-            w.tasto(ESC); anteprima(); dalla_pv(w, ""); w.con([], TAB)  # il filtro dell'anteprima vuoto, per chi viene dopo
-
-    if finti:
-        @blocco
-        def cursore_rinomina_menu_a_comparsa():
-            anteprima(); rinomina_rimasta(); con, senza = casella_nome()
-            w.post(U.RegisterWindowMessageW("z-f-dev.menu"), 0, lp(100, 100)); time.sleep(0.8)
-            ok("finti: rinomina rimasta aperta, menu a comparsa: la casella del nome non ha il cursore",
-               w.vedi(NOME) == senza)
-            time.sleep(4.0)
-            ok("finti: menu a comparsa chiuso: il cursore torna nella casella del nome", w.vedi(NOME) == con)
-            w.tasto(ESC)
-
-        # la rinomina della lista rimasta aperta, poi F2 nell'anteprima: dentro il suo PaneScope le due caselle hanno
-        # lo stesso indirizzo, e il testo incollato (che arriva tardi) va a quella che l'ha chiesto
-        @blocco
-        def incolla_con_due_rinomine():
-            anteprima(); rinomina_rimasta()
-            w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(F2); w.testo("cab"); fatta = w.vedi(NOME_PV)
-            w.tasto(ESC); w.tasto(F2); w.aspetta_letti(); lista = w.resta(NOME)
-            w.con([CTRL], ord("V")); time.sleep(3.0)
-            ok("finti: con due rinomine aperte Ctrl+V va nella casella dell'anteprima (cab)", w.vedi(NOME_PV) == fatta)
-            ok("finti: ...e la casella della lista non cambia", w.resta(NOME) == lista)
-            # i tasti tornati alla lista prima che il testo arrivi (i due nomi non validi: le caselle restano)
-            w.tasto(ESC); w.tasto(F2); w.testo("<cab"); fuori(); fatta = w.vedi(NOME_PV); lista = w.resta(NOME)
-            campo(1145); w.tasto(ESC); w.tasto(F2); w.testo("<"); w.aspetta_letti()
-            w.con([CTRL], ord("V")); fuori(); time.sleep(3.0)
-            ok("finti: Ctrl+V e subito la lista: il testo arriva nella casella che l'ha chiesto", w.vedi(NOME_PV) == fatta)
-            ok("finti: ...e non in quella della lista", w.resta(NOME) == lista)
-            # un Taglia che non riesce, i tasti già alla lista, e lì un Ctrl+V nella sua casella: il testo tagliato
-            # torna dove è stato tagliato
-            w.tasto(ESC); campo(1145); w.tasto(ESC); fuori(); w.tasto(HOME); rinomina_rimasta()
-            campo(1145); w.tasto(F2); w.testo("<cab"); w.aspetta_letti()
-            for _ in range(3):  # solo "cab": col "<" che resta, il clic nella lista non chiude la casella
-                w.con([SHIFT], LEFT)
-            fuori(); fatta = w.vedi(NOME_PV)
-            campo(1145); w.con([CTRL], ord("X")); fuori(); w.con([CTRL], ord("V")); time.sleep(3.5)
-            ok("finti: Ctrl+X non riuscito, poi la lista e Ctrl+V: il testo torna nella sua casella", w.vedi(NOME_PV) == fatta)
-            w.tasto(ESC); campo(1145); w.tasto(ESC); fuori()
-
         @blocco
         def cursore_menu_a_comparsa():
             vuota(); w.testo("ab"); c = dove_cursore()
@@ -1222,37 +909,6 @@ def main():
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.con([], TAB); w.con([], TAB); w.testo("q")
         ok("Tab toglie la casella dell'anteprima: q va in fondo", disegnato(r_q) and w.vedi(CAMPO_PV) == r_q)
 
-    # una rinomina rimasta aperta (nome non valido) non toglie la casella al filtro dell'altra lista (prompt 195)
-    @blocco
-    def rinomina_e_anteprima():
-        anteprima(); dalla_pv(w, "zyx"); w.tasto(APPS); zyx = w.vedi(CAMPO_PV); w.tasto(ESC)  # senza cursore
-        anteprima(); dalla_pv(w, "yx"); w.con([], TAB)
-        rinomina_rimasta()
-        w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.testo("z")
-        fuori()
-        ok("con una rinomina aperta nella lista il filtro dell'anteprima è una casella (zyx)",
-           disegnato(zyx) and w.vedi(CAMPO_PV) == zyx)
-        w.tasto(ESC)  # la tastiera è tornata alla lista (Tab qui andrebbe alla casella del nome): la rinomina si annulla
-
-    @blocco
-    def rinomina_e_filtro_vuoto():
-        anteprima(); dalla_pv(w, ""); w.lontano(); w.clic(1145, Y_CAMPO); box = w.vedi(CAMPO_PV)
-        fuori(); spento = w.resta(CAMPO_PV)
-        anteprima(); rinomina_rimasta()
-        w.lontano(); w.clic(1145, Y_CAMPO)
-        ok("rinomina aperta, clic sul filtro vuoto dell'altra lista: si vede il cursore",
-           box != spento and w.vedi(CAMPO_PV) == box)
-        fuori(); w.tasto(ESC)
-
-    @blocco
-    def rinomina_anteprima_e_filtro_lista():
-        anteprima(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
-        campo(); w.testo("o"); w.tasto(HOME); w.testo("s"); fuori()  # "so" lascia "sotto"
-        ok("con le liste scambiate il filtro della lista è una casella (so)", w.vedi(CAMPO) == rif["so"])
-        torna_nella_casella_dell_anteprima(); w.tasto(ESC)
-
-    # con la rinomina della lista rimasta aperta nessun clic lascia la cartella, né apre una scheda (prompt 198).
-    # Ogni caso confronta lista, schede, percorso e barra laterale prima e dopo il gesto, col mouse nel vuoto
     def riapri():
         """La finestra da capo nella cartella di prova, con le impostazioni di partenza: dopo un gesto che è passato."""
         w.chiudi()
@@ -1292,128 +948,15 @@ def main():
         anteprima(); w.con([CTRL], ord("T")); time.sleep(0.8); sulla_riga_due()
         return lambda: (w.con([CTRL], ord("W")), time.sleep(0.8))
 
-    def resta_fermo(gesto, da=None, zona=None):
-        """La rinomina rimasta aperta sulla voce del cursore (da: come ci si arriva, e ciò che torna come si
-        torna indietro), poi il gesto: vero se la casella c'è ancora e né la lista, né le schede, né il percorso,
-        né la barra laterale sono cambiati. zona: dove sta la casella, per un gesto che come ogni clic sceglie anche
-        una riga: la lista allora cambia, e di lei conta la casella. Se è cambiato altro la finestra riparte da capo."""
-        torna = (da or sulla_riga_due)()
-        w.post(0x200, 0, lp(*VUOTO)); senza = w.resta(LISTA)
-        rinomina_rimasta()
-        prima = stato()
-        com_era = casella_nome(zona) if zona else None
-        w.lontano(); gesto(); time.sleep(1.0)
-        if zona:
-            fermo = stato()[1:] == prima[1:] and w.resta(zona) in com_era
-        else:
-            fermo = stato() == prima
-        fermo = fermo and prima[0] != senza
-        if fermo:
-            w.tasto(ESC)
-            if torna:
-                torna()
-        else:
-            riapri()
-        return fermo
-
-    @blocco
-    def fermo_sulle_frecce():
-        ok("clic fermi: ↑ non sale", resta_fermo(lambda: w.clic(*FRECCIA_SU), in_sotto))
-        ok("clic fermi: ← non torna indietro", resta_fermo(lambda: w.clic(*FRECCIA_INDIETRO), in_sotto))
-        ok("clic fermi: → non va avanti", resta_fermo(lambda: w.clic(*FRECCIA_AVANTI), con_avanti))
-        ok("clic fermi: un doppio clic su ↑ nemmeno", resta_fermo(lambda: w.doppio(*FRECCIA_SU), in_sotto))
-
-    @blocco
-    def fermo_sul_percorso():
-        ok("clic fermi: un segmento del percorso non ci va", resta_fermo(lambda: w.clic(*SEGMENTO)))
-        ok("clic fermi: lo spazio vuoto del percorso non apre «Vai a»", resta_fermo(lambda: w.clic(*VUOTO_PERCORSO)))
-        ok("clic fermi: la «›» del percorso non apre il menu", resta_fermo(lambda: w.clic(*CHEVRON)))
-        ok("clic fermi: il clic centrale sul percorso non apre una scheda", resta_fermo(lambda: centrale(*SEGMENTO)))
-
-    @blocco
-    def fermo_sulla_barra_laterale():
-        ok("clic fermi: un preferito della barra laterale non si apre", resta_fermo(lambda: w.clic(*PREFERITO), anteprima))
-        ok("clic fermi: Ctrl+clic su un preferito non apre una scheda",
-           resta_fermo(lambda: ctrl_clic(*PREFERITO), anteprima))
-        ok("clic fermi: il clic centrale su un preferito nemmeno", resta_fermo(lambda: centrale(*PREFERITO), anteprima))
-        ok("clic fermi: un'unità della barra laterale non si apre", resta_fermo(lambda: w.clic(*UNITA)))
-        ok("clic fermi: ⚙ non apre le opzioni", resta_fermo(lambda: w.clic(*OPZIONI_BTN)))
-        ok("clic fermi: il pulsante dei profili non apre la tendina", resta_fermo(lambda: w.clic(*PROFILI)))
-
-    @blocco
-    def fermo_sulle_voci():
-        ok("clic fermi: doppio clic su una cartella non la apre", resta_fermo(lambda: w.doppio(*SOTTO_ICONA), zona=NOME2))
-        ok("clic fermi: il clic centrale su una cartella non apre una scheda",
-           resta_fermo(lambda: centrale(*SOTTO_ICONA)))
-        dentro = sul_disco("sotto", "dentro")
-        os.makedirs(dentro, exist_ok=True)
-        time.sleep(1.0)
-        ok("clic fermi: doppio clic su una cartella dell'anteprima non apre una scheda",
-           resta_fermo(lambda: w.doppio(*RIGA_PV), anteprima, zona=NOME))
-        os.rmdir(dentro)
-        time.sleep(1.0)
-
-    @blocco
-    def fermo_sulle_schede():
-        ok("clic fermi: un'altra scheda non si attiva", resta_fermo(lambda: w.clic(*SCHEDA_1), due_schede))
-        ok("clic fermi: la × non chiude la scheda", resta_fermo(lambda: w.clic(*CHIUDI_2), due_schede))
-        ok("clic fermi: un doppio clic sulla × nemmeno", resta_fermo(lambda: w.doppio(*CHIUDI_2), due_schede))
-        ok("clic fermi: il + non ne apre una", resta_fermo(lambda: w.clic(*PIU), due_schede))
-        ok("clic fermi: il clic centrale non chiude una scheda", resta_fermo(lambda: centrale(*SCHEDA_1), due_schede))
-
-    @blocco
-    def fermo_a_barra_chiusa():
-        sulla_riga_due(); rinomina_rimasta(); prima = stato()
-        w.lontano(); w.clic(*BARRA_BTN); time.sleep(0.8); chiusa = stato()
-        w.lontano(); w.clic(*BARRA_BTN); time.sleep(0.8)
-        ok("▯ resta com'è: chiude e riapre la barra, la casella resta", chiusa[3] != prima[3] and stato() == prima)
-        w.tasto(ESC)
-
-        def barra_chiusa():
-            sulla_riga_due(); w.lontano(); w.clic(*BARRA_BTN); time.sleep(0.8)
-            return lambda: (w.lontano(), w.clic(*BARRA_BTN), time.sleep(0.8))
-
-        ok("clic fermi: a barra chiusa il gruppo dei preferiti non apre il menu",
-           resta_fermo(lambda: w.clic(*GRUPPO_PREFERITI), barra_chiusa))
-
-    @blocco
-    def intestazione_con_rinomina():
-        sulla_riga_due(); rinomina_rimasta(); prima = stato()
-        w.lontano(); w.clic(310, 85); time.sleep(0.8); ordinata = stato()
-        w.lontano(); w.clic(310, 85); time.sleep(0.8)
-        ok("l'intestazione ordina come prima, la casella resta", ordinata[0] != prima[0] and stato() == prima)
-        w.tasto(ESC)
-
-    # un nome valido: il clic conferma e agisce, come oggi
-    @blocco
-    def valido_su():
-        in_sotto(); w.tasto(F2); w.testo("nuovo"); w.aspetta_letti()
-        percorso = w.resta(PERCORSO)
-        w.lontano(); w.clic(*FRECCIA_SU)
-        nuovo = sul_disco("sotto", "nuovo.txt")
-        ok("un nome valido: il clic su ↑ conferma e sale", arriva(nuovo) and w.resta(PERCORSO) != percorso)
-        rimetti(nuovo, sul_disco("sotto", "abx.txt"))
-
-    @blocco
-    def valido_centrale():
-        sulla_riga_due(); schede = w.resta(SCHEDE); w.tasto(F2); w.testo("nuovo2"); w.aspetta_letti()
-        w.lontano(); centrale(*SOTTO_ICONA)
-        nuovo = sul_disco("nuovo2.txt")
-        ok("un nome valido: il clic centrale su una cartella conferma e apre la scheda",
-           arriva(nuovo) and w.resta(SCHEDE) != schede)
-        rimetti(nuovo, sul_disco("ab cd.txt"))
-        riapri()
-
     @blocco
     def centrale_sulla_voce_in_rinomina():
         anteprima(); schede = w.resta(SCHEDE); w.tasto(F2); w.testo("nuovo4"); w.aspetta_letti()
         w.lontano(); centrale(*RIGA_SOTTO_TIPO); time.sleep(1.0)
         nuovo = sul_disco("nuovo4")
         ok("un nome valido: il clic centrale sulla riga della cartella che si rinomina non apre una scheda col nome di prima",
-           not os.path.exists(nuovo) and w.resta(SCHEDE) == schede)
-        w.tasto(ESC)
-        rimetti(nuovo, sul_disco("sotto"))
+           arriva(nuovo) and w.resta(SCHEDE) == schede)
         riapri()
+        rimetti(nuovo, sul_disco("sotto"))
 
     # su ciò che si sta rinominando (o dentro) una scheda nascerebbe col nome di prima, da qualunque parte la si
     # chieda (revisione del 198)
@@ -1423,10 +966,9 @@ def main():
         w.lontano(); centrale(*PREFERITO); time.sleep(1.0)
         nuovo = sul_disco("nuovo5")
         ok("un nome valido: il clic centrale sul preferito della cartella che si rinomina non apre una scheda",
-           not os.path.exists(nuovo) and w.resta(SCHEDE) == schede)
-        w.tasto(ESC)
-        rimetti(nuovo, sul_disco("sotto"))
+           arriva(nuovo) and w.resta(SCHEDE) == schede)
         riapri()
+        rimetti(nuovo, sul_disco("sotto"))
 
     @blocco
     def centrale_col_nome_non_cambiato():
@@ -1444,13 +986,13 @@ def main():
         w.con([], TAB); w.tasto(HOME); w.tasto(F2); w.testo("nuovo7"); w.aspetta_letti()
         w.lontano(); centrale(*RIGA_PV_TIPO); time.sleep(1.0)
         ok("nell'anteprima, un nome valido: il clic centrale sulla riga della cartella che si rinomina non apre una scheda",
-           w.resta(SCHEDE) == schede)
-        w.tasto(ESC)
+           arriva(sul_disco("sotto", "nuovo7")) and w.resta(SCHEDE) == schede)
         riapri()
+        rimetti(sul_disco("sotto", "nuovo7"), dentro)
         anteprima(); schede = w.resta(SCHEDE)
         w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
         w.lontano(); centrale(*RIGA_PV_TIPO); time.sleep(1.0)
-        ok("nell'anteprima, un nome non valido non ferma il clic centrale: la scheda si apre", w.resta(SCHEDE) != schede)
+        ok("nell'anteprima, un nome non valido: il clic centrale lo annulla e apre la scheda", w.resta(SCHEDE) != schede)
         riapri()
         os.rmdir(dentro)
         time.sleep(1.0)
@@ -1468,16 +1010,7 @@ def main():
         w.lontano(); centrale(*DESTINAZIONE); time.sleep(1.0)
         nuovo = os.path.join(link, "nuovo6")
         ok("un nome valido: il clic centrale su una destinazione dentro la cartella che si rinomina non apre una scheda",
-           not os.path.exists(nuovo) and w.resta(SCHEDE) == schede)
-        w.tasto(ESC)
-        riapri()
-
-    # quella rimasta aperta nell'anteprima non ferma i clic: la cartella cambia, e con lei l'anteprima
-    @blocco
-    def anteprima_non_ferma():
-        anteprima(); rinomina_nell_anteprima(); percorso = w.resta(PERCORSO)
-        w.lontano(); w.clic(*FRECCIA_SU); time.sleep(1.0)
-        ok("rinomina rimasta aperta nell'anteprima: il clic su ↑ sale, come prima", w.resta(PERCORSO) != percorso)
+           arriva(nuovo) and w.resta(SCHEDE) == schede)
         riapri()
 
     if finti:
@@ -1487,86 +1020,8 @@ def main():
 
         azzera = azzera_registro
 
-        @blocco
-        def avviso_nome_non_valido_col_clic():
-            in_sotto(); rinomina_rimasta(); azzera()
-            w.lontano(); w.clic(*FRECCIA_SU); time.sleep(1.0)
-            ok("finti: il clic su ↑ che non agisce ridà l'avviso del nome non valido", quanti("Un nome non pu") == 1)
-            riapri()
-            sulla_riga_due(); rinomina_rimasta(); azzera()
-            w.lontano(); centrale(*SOTTO_ICONA); time.sleep(1.0)
-            ok("finti: anche il clic centrale che non agisce", quanti("Un nome non pu") == 1)
-            riapri()
-            anteprima(); rinomina_rimasta(); azzera(); schede = w.resta(SCHEDE)
-            w.lontano(); centrale(*RIGA_SOTTO_TIPO); time.sleep(1.0)
-            ok("finti: anche il clic centrale sulla riga della cartella in rinomina, che resta senza scheda",
-               quanti("Un nome non pu") == 1 and w.resta(SCHEDE) == schede)
-            riapri()
-
         # l'anteprima chiusa col mouse con la sua rinomina aperta: un avviso dice che il nome non è applicato
         CHIUSA = "Nome non applicato: l'anteprima è chiusa"
-
-        def chiusa_dopo(gesto):
-            """Vero se il gesto, con la rinomina rimasta aperta nell'anteprima, dà un solo avviso."""
-            anteprima(); rinomina_nell_anteprima(); azzera()
-            w.lontano(); gesto(); time.sleep(1.5)
-            return quanti(CHIUSA) == 1
-
-        @blocco
-        def avviso_anteprima_dal_pulsante():
-            ok("finti: ◨ chiude l'anteprima con la sua rinomina aperta: l'avviso", chiusa_dopo(lambda: w.clic(*ANTEPRIMA_BTN)))
-            riapri()
-
-        @blocco
-        def avviso_anteprima_dalle_opzioni():
-            def opzioni():
-                w.clic(*OPZIONI_BTN); time.sleep(0.8); w.clic(*OPZIONI_ANTEPRIMA); time.sleep(0.5)
-
-            ok("finti: l'interruttore nelle opzioni: l'avviso", chiusa_dopo(opzioni))
-            riapri()
-
-        @blocco
-        def avviso_anteprima_dal_profilo():
-            with open(os.path.join(os.path.dirname(imp), "profili.txt"), "w", encoding="utf-8", newline="\r\n") as f:
-                f.write("profilo=prova\nanteprima=0\nattiva=0\nscheda=%s|\n" % sul_disco("sotto"))
-
-            def applica():
-                """Il profilo dalla tendina, poi la barra in fondo com'è: l'avviso, se c'è ancora, è lì."""
-                w.clic(*PROFILI); time.sleep(1.0); w.lontano(); w.clic(*PROFILO); time.sleep(1.5)
-                w.post(0x200, 0, lp(*VUOTO))
-                return w.resta(BARRA)
-
-            anteprima(); pulita = applica(); riapri()
-            anteprima(); rinomina_nell_anteprima(); azzera()
-            barra = applica()
-            ok("finti: un profilo che chiude l'anteprima: l'avviso resta anche dopo il cambio di cartella",
-               barra != pulita and quanti(CHIUSA) == 1)
-            riapri()
-
-        @blocco
-        def avviso_finestra_ristretta():
-            def stringi():
-                U.SetWindowPos(w.h, W.HWND(1), 60, 60, 620, MISURA[1], 0x0010)
-
-            ok("finti: la finestra ristretta finché l'anteprima non ci sta: l'avviso", chiusa_dopo(stringi))
-            riapri()
-
-        @blocco
-        def avviso_riquadro_chiuso():
-            anteprima(); w.con([ALT, SHIFT], RIGHT); time.sleep(1.5)
-            w.con([], TAB); w.tasto(HOME); rinomina_rimasta(); azzera()
-            w.lontano(); w.clic(*CHIUDI_DESTRA); time.sleep(1.5)
-            ok("finti: il riquadro chiuso con la × con la rinomina nella sua anteprima: l'avviso", quanti(CHIUSA) == 1)
-            riapri()
-
-        @blocco
-        def confermata_dal_pulsante_senza_avviso():
-            anteprima(); w.con([], TAB); w.tasto(HOME); w.tasto(F2); w.testo("nuovo"); w.aspetta_letti(); azzera()
-            w.lontano(); w.clic(*ANTEPRIMA_BTN); time.sleep(1.5)
-            nuovo = sul_disco("sotto", "nuovo.txt")
-            ok("finti: un nome valido e ◨: si conferma, nessun avviso", arriva(nuovo) and quanti(CHIUSA) == 0)
-            rimetti(nuovo, sul_disco("sotto", "abx.txt"))
-            riapri()
 
         # la voce in rinomina rinominata o eliminata da fuori
         SPARITA = "Nome non applicato: la voce non c'è più"
@@ -1629,6 +1084,32 @@ def main():
             rimetti(sul_disco("ab cd-fuori.txt"), sul_disco("ab cd.txt"))
             os.remove(sul_disco("zzz-nuovo.txt")); time.sleep(1.0)
 
+        # la casella nell'anteprima e un cambio da fuori: la stessa cartella riletta non avvisa e la casella resta;
+        # l'anteprima che passa ad altro, o si chiude, la toglie con un avviso
+        @blocco
+        def anteprima_cambiata_da_fuori():
+            anteprima(); w.con([], TAB); w.tasto(HOME); w.tasto(F2); w.testo("x"); w.aspetta_letti()
+            casella, righe = w.resta(NOME_PV), w.resta(ANTEPRIMA); azzera()
+            nuovo = sul_disco("sotto", "zzz-nuovo.txt")
+            open(nuovo, "w").close(); time.sleep(1.5)
+            ok("finti: la cartella dell'anteprima riletta: la casella resta, senza avviso",
+               w.resta(ANTEPRIMA) != righe and w.resta(NOME_PV) == casella and quanti("Nome non") == 0)
+            w.tasto(ESC); os.remove(nuovo); time.sleep(1.0)
+            anteprima(); w.con([], TAB); w.tasto(HOME); w.tasto(F2); w.testo("x"); w.aspetta_letti(); azzera()
+            os.rename(sul_disco("sotto"), sul_disco("sotto-mossa")); time.sleep(1.5)
+            ok("finti: la cartella dell'anteprima cambiata da fuori: la casella va via con un avviso",
+               aperte() == 0 and quanti("Nome non applicato") == 1)
+            riapri()
+            os.rename(sul_disco("sotto-mossa"), sul_disco("sotto"))
+
+        @blocco
+        def anteprima_senza_spazio():
+            anteprima(); w.con([], TAB); w.tasto(HOME); w.tasto(F2); w.testo("x"); w.aspetta_letti(); azzera()
+            U.SetWindowPos(w.h, W.HWND(1), 60, 60, 620, MISURA[1], 0x0010); time.sleep(1.5)
+            ok("finti: la finestra ristretta da fuori finché l'anteprima non ci sta: un avviso",
+               aperte() == 0 and quanti("Nome non applicato: l'anteprima è chiusa") == 1)
+            riapri()
+
         @blocco
         def confermata_dall_utente_senza_avviso():
             sulla_riga_due(); w.tasto(F2); w.testo("nuovo3"); azzera(); w.tasto(ENTER)
@@ -1647,9 +1128,9 @@ def main():
             righe = [r[7:] for r in t.split("\n") if r.startswith("avviso ")]
             return righe[-1] if righe else ""
 
-        def detto():
+        def detto(avviso=CAMBIATA):
             """L'avviso del nome perso, una volta sola e sopra ogni altro della stessa occasione."""
-            return quanti(CAMBIATA) == 1 and ultimo_avviso() == CAMBIATA
+            return quanti(avviso) == 1 and ultimo_avviso().startswith(avviso)
 
         def barra_avviso():
             w.post(0x200, 0, lp(*VUOTO))
@@ -1727,7 +1208,7 @@ def main():
             sulla_riga_due(); rinomina_rimasta(); azzera()
             apri_da_fuori(sul_disco("sotto"))
             ok("finti: una cartella da fuori, in una scheda nuova: l'avviso del nome, che resta quando arriva (%s)",
-               detto() and barra_avviso() != pulita, ultimo_avviso())
+               detto(NONVALIDO) and barra_avviso() != pulita, ultimo_avviso())
             riapri()
 
         @blocco
@@ -1738,14 +1219,14 @@ def main():
             sulla_riga_due(); rinomina_rimasta(); azzera()
             apri_da_fuori(file)
             ok("finti: un file da fuori: l'avviso del nome resta anche dopo la seconda lettura (%s)",
-               detto() and barra_avviso() != pulita, ultimo_avviso())
+               detto(NONVALIDO) and barra_avviso() != pulita, ultimo_avviso())
             riapri()
 
         @blocco
         def scheda_gia_aperta_col_nome_aperto():
             due_schede(); rinomina_rimasta(); azzera()
             apri_da_fuori(sul_disco())
-            ok("finti: una cartella da fuori già aperta in un'altra scheda: l'avviso del nome (%s)", detto(), ultimo_avviso())
+            ok("finti: una cartella da fuori già aperta in un'altra scheda: l'avviso del nome (%s)", detto(NONVALIDO), ultimo_avviso())
             riapri()
 
         @blocco
@@ -1778,7 +1259,7 @@ def main():
             prima_scheda()
             con = altro_avviso_poi_dentro()
             ok("finti: la scheda lasciata prima che arrivi non tiene l'avviso per la cartella dopo",
-               quanti(CAMBIATA) == 1 and quanti("Un riquadro solo") == 1 and con == pulita)
+               quanti(NONVALIDO) == 1 and quanti("Un riquadro solo") == 1 and con == pulita)
             riapri()
             os.rmdir(sul_disco("sotto", "lento"))
 
@@ -1799,45 +1280,6 @@ def main():
             anteprima(); w.con([ALT, SHIFT], RIGHT); time.sleep(1.5); w.tasto(F6); time.sleep(0.5)
             vuota(); w.tasto(DOWN); time.sleep(0.3)
 
-        def altro_fermo(gesto):
-            due_riquadri(); rinomina_rimasta(); con, _ = casella_nome(NOME2)
-            w.post(0x200, 0, lp(*VUOTO)); striscia = w.resta(STRISCIA); azzera()
-            w.lontano(); gesto(1150, 19); time.sleep(0.8)
-            fermo = w.resta(STRISCIA) == striscia and w.vedi(NOME2) == con and quanti("Un nome non pu") == 1
-            riapri()
-            return fermo
-
-        def altro_attivato(gesto):
-            due_riquadri(); w.tasto(F2); w.testo("nuovo9"); w.aspetta_letti()
-            w.post(0x200, 0, lp(*VUOTO)); striscia = w.resta(STRISCIA)
-            w.lontano(); gesto(1150, 19)
-            nuovo = sul_disco("nuovo9.txt")
-            fatto = arriva(nuovo) and (time.sleep(0.8) or w.resta(STRISCIA) != striscia)
-            rimetti(nuovo, sul_disco("ab cd.txt"))
-            riapri()
-            return fatto
-
-        @blocco
-        def vuoto_delle_schede_dell_altro():
-            ok("finti: nome non valido, clic sul vuoto delle schede dell'altro: non lo attiva, avviso del nome",
-               altro_fermo(nc_clic))
-            ok("finti: nome valido, lo stesso clic: conferma e attiva", altro_attivato(nc_clic))
-
-        @blocco
-        def tasto_laterale_sulle_schede_dell_altro():
-            ok("finti: nome non valido, tasto laterale sopra le schede dell'altro: non lo attiva, avviso del nome",
-               altro_fermo(laterale))
-            ok("finti: nome valido, lo stesso tasto: conferma e attiva", altro_attivato(laterale))
-
-        @blocco
-        def vuoto_delle_schede_con_rinomina_nell_anteprima():
-            due_riquadri(); vuota(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
-            w.post(0x200, 0, lp(*VUOTO)); striscia = w.resta(STRISCIA); azzera()
-            w.lontano(); nc_clic(1150, 19); time.sleep(0.8)
-            ok("finti: rinomina rimasta aperta nell'anteprima: lo stesso clic non attiva l'altro",
-               w.resta(STRISCIA) == striscia and quanti("Un nome non pu") == 1)
-            riapri()
-
     def nc_clic(x, y):
         """Il clic sullo spazio vuoto della barra del titolo (WM_NCLBUTTONDOWN su HTCAPTION). Il rilascio in coda
         chiude subito il ciclo di spostamento di Windows."""
@@ -1846,12 +1288,349 @@ def main():
         w.post(0xA1, 2, lp(p.x, p.y))
         w.post(0x202, 0, lp(x, y))
 
+    # La regola (prompt 202): la casella del nome è aperta solo finché ha i tasti. Ogni strada che li porta via, con un
+    # nome valido e uno no: la casella si chiude, l'azione avviene, il nome si applica o si annulla con un avviso
+    if finti:
+        NONVALIDO = "Nome non applicato: non può contenere"
+        TESTATA = (256, 70, 1080, 96)        # l'intestazione della lista
+        RIGHE_VUOTE = (890, 660, 1080, 860)  # sotto le voci: lì compare il menu del destro
+        RIGA2_TIPO, RIGA3_TIPO = (720, 137), (720, 163)
+
+        def aperte():
+            """Quante caselle del nome sono aperte (lo dice la copia)."""
+            r = ctypes.c_size_t()
+            w.aspetta_letti(LETTI_PRIMA_DI_MANDARE)
+            U.SendMessageTimeoutW(w.h, 0x400 + 77, 0, 0, 2, 3000, ctypes.byref(r))
+            return r.value
+
+        def aperti_col_programma():
+            t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
+            return t.count("apre ")
+
+        def voce(*vecchio):
+            """La voce in rinomina e il suo nome nuovo (F2 lascia l'estensione)."""
+            f = sul_disco(*vecchio)
+            return f, os.path.join(os.path.dirname(f), "r-nuovo" + os.path.splitext(f)[1])
+
+        def riga_due():
+            sulla_riga_due()
+            return voce("ab cd.txt")
+
+        def dentro_sotto():
+            in_sotto()
+            return voce("sotto", "abx.txt")
+
+        def con_due_schede():
+            due_schede()
+            return voce("ab cd.txt")
+
+        def con_due_riquadri():
+            due_riquadri()
+            return voce("ab cd.txt")
+
+        def sul_testo():
+            anteprima(); w.tasto(END); time.sleep(0.8)
+            return voce("zz.txt")
+
+        def nella_cartella_dell_anteprima():
+            anteprima(); w.con([], TAB); w.tasto(HOME)
+            return voce("sotto", "abx.txt")
+
+        def strada(gesto, zona=None, da=riga_due, attesa=1.0):
+            """Con un nome valido e uno no: "" se la casella si chiude, l'azione cambia la zona e il nome è a posto;
+            altrimenti che cosa non va, e con quale nome."""
+            male = []
+            for valido in (True, False):
+                vecchio, nuovo = da()
+                w.tasto(F2); w.testo("r-nuovo" if valido else "<"); w.aspetta_letti(); azzera()
+                w.post(0x200, 0, lp(*VUOTO)); prima = w.resta(zona) if zona else None
+                w.lontano(); gesto(); time.sleep(attesa)
+                quale = "valido" if valido else "non valido"
+                if aperte():
+                    male.append(quale + ": casella aperta")
+                w.post(0x200, 0, lp(*VUOTO))
+                if zona and w.resta(zona) == prima:
+                    male.append(quale + ": niente azione")
+                if valido:
+                    a_posto = arriva(nuovo) and quanti(NONVALIDO) == 0
+                else:
+                    a_posto = quanti(NONVALIDO) == 1 and os.path.exists(vecchio)
+                if not a_posto:
+                    male.append(quale + ": nome")
+                riapri()
+                rimetti(nuovo, vecchio)
+            return ", ".join(male)
+
+        def nc_centrale(x, y):
+            p = W.POINT(x, y)
+            U.ClientToScreen(w.h, ctypes.byref(p))
+            w.post(0xA7, 2, lp(p.x, p.y))  # WM_NCMBUTTONDOWN su HTCAPTION
+            w.post(0xA8, 2, lp(p.x, p.y))
+
+        @blocco
+        def regola_clic_nella_lista():
+            male = strada(lambda: w.clic(700, 750))
+            ok("regola: clic nel vuoto della lista (%s)", not male, male)
+            male = strada(lambda: w.clic(*RIGA3_TIPO))
+            ok("regola: clic su un'altra riga (%s)", not male, male)
+            male = strada(lambda: w.clic(310, 85), TESTATA)
+            ok("regola: clic sull'intestazione, e ordina (%s)", not male, male)
+            male = strada(lambda: w.doppio(*RIGA_SOTTO_TIPO), PERCORSO)
+            ok("regola: doppio clic su un'altra cartella, e ci entra (%s)", not male, male)
+            male = strada(lambda: centrale(*SOTTO_ICONA), SCHEDE)
+            ok("regola: clic centrale su un'altra cartella, e apre la scheda (%s)", not male, male)
+            male = strada(lambda: w.destro(900, 700), RIGHE_VUOTE)
+            ok("regola: clic destro altrove, e apre il menu (%s)", not male, male)
+
+        @blocco
+        def regola_filtro_e_anteprima():
+            male = strada(lambda: (w.clic(500, Y_CAMPO), w.testo("ab")), CAMPO)
+            ok("regola: clic sul campo del filtro, e ciò che si scrive va lì (%s)", not male, male)
+            male = strada(lambda: w.clic(*PAROLA), da=sul_testo)
+            ok("regola: clic nel testo dell'anteprima (%s)", not male, male)
+            male = strada(lambda: w.clic(*RIGA2_TIPO), da=nella_cartella_dell_anteprima)
+            ok("regola: casella nell'anteprima, clic nella lista (%s)", not male, male)
+            male = strada(lambda: w.clic(*ANTEPRIMA_BTN), ANTEPRIMA)
+            ok("regola: ◨, e l'anteprima si chiude (%s)", not male, male)
+
+        @blocco
+        def regola_dove_si_va():
+            male = strada(lambda: w.clic(*FRECCIA_SU), PERCORSO, dentro_sotto)
+            ok("regola: ↑ sale (%s)", not male, male)
+            male = strada(lambda: w.clic(*FRECCIA_INDIETRO), PERCORSO, dentro_sotto)
+            ok("regola: ← torna indietro (%s)", not male, male)
+            male = strada(lambda: w.post(0x319, w.h, 1 << 16), PERCORSO, dentro_sotto)
+            ok("regola: il tasto Indietro della tastiera (%s)", not male, male)
+            male = strada(lambda: w.post(0x20B, 1 << 16 | 0x20, lp(600, 400)), PERCORSO, dentro_sotto)
+            ok("regola: il tasto laterale Indietro (%s)", not male, male)
+            male = strada(lambda: w.clic(*PREFERITO), PERCORSO)
+            ok("regola: un preferito si apre (%s)", not male, male)
+            male = strada(lambda: ctrl_clic(*PREFERITO), SCHEDE)
+            ok("regola: Ctrl+clic su un preferito apre la scheda (%s)", not male, male)
+            male = strada(lambda: w.clic(*SEGMENTO), PERCORSO)
+            ok("regola: un segmento del percorso ci va (%s)", not male, male)
+
+        @blocco
+        def regola_pannelli_e_menu():
+            male = strada(lambda: w.clic(*VUOTO_PERCORSO), LISTA)  # il suo pannello copre le prime righe
+            ok("regola: «Vai a» si apre (%s)", not male, male)
+            male = strada(lambda: w.clic(*OPZIONI_BTN), LATO)
+            ok("regola: ⚙ apre le opzioni (%s)", not male, male)
+            male = strada(lambda: w.clic(*PROFILI), LATO)
+            ok("regola: il pulsante dei profili apre la tendina (%s)", not male, male)
+            male = strada(lambda: w.clic(*BARRA_BTN), LATO)
+            ok("regola: ▯ chiude la barra laterale (%s)", not male, male)
+            male = strada(lambda: (w.post(0x211, 0, 0), w.post(0x212, 0, 0)))
+            ok("regola: il menu di sistema (%s)", not male, male)
+            male = strada(lambda: w.post(U.RegisterWindowMessageW("z-f-dev.menu"), 0, lp(100, 100)), attesa=4.5)
+            ok("regola: il menu del launcher (%s)", not male, male)
+
+        @blocco
+        def regola_schede():
+            male = strada(lambda: w.clic(*PIU), SCHEDE, con_due_schede)
+            ok("regola: il + apre una scheda (%s)", not male, male)
+            male = strada(lambda: w.clic(*SCHEDA_1), SCHEDE, con_due_schede)
+            ok("regola: un'altra scheda si attiva (%s)", not male, male)
+            male = strada(lambda: w.clic(*CHIUDI_2), SCHEDE, con_due_schede)
+            ok("regola: la × chiude la scheda (%s)", not male, male)
+            male = strada(lambda: apri_da_fuori(sul_disco("sotto")), PERCORSO)
+            ok("regola: una cartella aperta da fuori (%s)", not male, male)
+
+        @blocco
+        def regola_riquadri():
+            male = strada(lambda: w.clic(1150, 500), STRISCIA, con_due_riquadri)
+            ok("regola: clic nell'altro riquadro, e lo attiva (%s)", not male, male)
+            male = strada(lambda: nc_clic(1150, 19), STRISCIA, con_due_riquadri)
+            ok("regola: clic sul vuoto delle schede dell'altro, e lo attiva (%s)", not male, male)
+            male = strada(lambda: nc_centrale(1150, 19), STRISCIA, con_due_riquadri)
+            ok("regola: clic centrale sul vuoto delle schede dell'altro, e lo attiva (%s)", not male, male)
+            male = strada(lambda: laterale(1150, 19), STRISCIA, con_due_riquadri)
+            ok("regola: tasto laterale sopra le schede dell'altro, e lo attiva (%s)", not male, male)
+            male = strada(lambda: w.clic(*CHIUDI_DESTRA), STRISCIA, con_due_riquadri)
+            ok("regola: la × chiude l'altro riquadro (%s)", not male, male)
+
+        @blocco
+        def regola_chiusura():
+            # con «lento» nel nome la rinomina della copia dura 3 s: la finestra deve aspettarla prima di uscire
+            vecchio, nuovo = sul_disco("ab cd.txt"), sul_disco("r-lento.txt")
+            sulla_riga_due(); w.tasto(F2); w.testo("r-lento"); w.aspetta_letti(); azzera()
+            w.post(0x10, 0, 0)
+            try:
+                w.p.wait(15)
+            except subprocess.TimeoutExpired:
+                pass
+            ok("regola: chiudendo la finestra un nome valido si applica prima che il processo esca",
+               w.p.poll() is not None and os.path.exists(nuovo) and quanti(NONVALIDO) == 0)
+            riapri()
+            rimetti(nuovo, vecchio)
+            sulla_riga_due(); w.tasto(F2); w.testo("<"); w.aspetta_letti(); azzera()
+            w.post(0x10, 0, 0)
+            try:
+                w.p.wait(15)
+            except subprocess.TimeoutExpired:
+                pass
+            ok("regola: chiudendo la finestra un nome non valido si annulla, con l'avviso a comparsa",
+               w.p.poll() is not None and os.path.exists(vecchio) and quanti(NONVALIDO) == 2)  # nella barra e a comparsa
+            riapri()
+
+        @blocco
+        def regola_invio_ed_esc():
+            sulla_riga_due(); w.tasto(F2); w.testo("<"); w.aspetta_letti(); azzera(); w.tasto(ENTER); time.sleep(0.5)
+            ok("regola: Invio con un nome non valido lascia la casella", aperte() == 1 and quanti("Un nome non pu") == 1)
+            w.tasto(ESC); time.sleep(0.3)
+            ok("regola: ...ed Esc la annulla",
+               aperte() == 0 and os.path.exists(sul_disco("ab cd.txt")) and quanti(NONVALIDO) == 0)
+
+        # ciò che si sta rinominando, o dentro di lei, non si apre col nome di prima: il clic conferma il nome e basta.
+        # Con «lento» nel nome la rinomina è ancora in corso quando arriva il gesto
+        def non_apre(gesto, da=anteprima, vecchio=("sotto",), nome="r-lento", zone=(PERCORSO, SCHEDE)):
+            """F2 sulla voce, un nome valido e il gesto che l'aprirebbe: "" se il nome si applica e basta."""
+            f = sul_disco(*vecchio)
+            nuovo = os.path.join(os.path.dirname(f), nome + os.path.splitext(f)[1])
+            da(); w.tasto(F2); w.testo(nome); w.aspetta_letti(); azzera()
+            w.post(0x200, 0, lp(*VUOTO)); prima = [w.resta(z) for z in zone]
+            w.lontano(); gesto(); time.sleep(4.0)
+            male = []
+            if aperte():
+                male.append("casella aperta")
+            w.post(0x200, 0, lp(*VUOTO))
+            if [w.resta(z) for z in zone] != prima:
+                male.append("si è aperto")
+            if quanti("") or aperti_col_programma():  # nemmeno un tentativo finito in un avviso
+                male.append("tentato di aprire")
+            if not arriva(nuovo):
+                male.append("nome")
+            riapri()
+            rimetti(nuovo, f)
+            return ", ".join(male)
+
+        def doppio_dopo_il_nome():
+            w.clic(*RIGA_SOTTO_TIPO); time.sleep(0.3)  # il nome è già applicato e la cartella riletta
+            w.post(0x203, 1, lp(*RIGA_SOTTO_TIPO)); w.post(0x202, 0, lp(*RIGA_SOTTO_TIPO))
+
+        def scheda_dentro():
+            """Due schede: la prima in «sotto», la seconda attiva sopra, col cursore su di lei."""
+            anteprima(); w.tasto(ENTER); time.sleep(0.8)
+            w.con([CTRL], ord("T")); time.sleep(0.8); w.con([ALT], UP); time.sleep(0.8)
+
+        @blocco
+        def non_apre_la_voce_in_rinomina():
+            male = non_apre(lambda: w.doppio(*RIGA_SOTTO_TIPO))
+            ok("regola: doppio clic sulla cartella in rinomina, non ci entra (%s)", not male, male)
+            male = non_apre(doppio_dopo_il_nome, nome="r-nuovo", zone=(PERCORSO,))
+            ok("regola: ...anche col secondo clic a nome già cambiato (%s)", not male, male)
+            male = non_apre(lambda: w.clic(*PREFERITO))
+            ok("regola: il preferito della cartella in rinomina non si apre (%s)", not male, male)
+            male = non_apre(lambda: w.clic(*SCHEDA_1), scheda_dentro)
+            ok("regola: una scheda dentro la cartella in rinomina non si attiva (%s)", not male, male)
+            male = non_apre(lambda: w.destro(*RIGA_SOTTO_TIPO), zone=((720, 140, 900, 400),))
+            ok("regola: il destro sulla cartella in rinomina non apre il suo menu (%s)", not male, male)
+            male = non_apre(lambda: w.doppio(*RIGA_PV_TIPO))
+            ok("regola: un file dentro di lei, dall'anteprima, non si apre (%s)", not male, male)
+            male = non_apre(lambda: w.doppio(*RIGA2_TIPO), sulla_riga_due, ("ab cd.txt",))
+            ok("regola: doppio clic sul file in rinomina, non si apre (%s)", not male, male)
+
+        @blocco
+        def non_apre_con_avanti():
+            con_avanti(); w.tasto(F2); w.testo("r-lento"); w.aspetta_letti(); azzera()
+            w.post(0x200, 0, lp(*VUOTO)); percorso = w.resta(PERCORSO)
+            w.lontano(); w.clic(*FRECCIA_AVANTI); time.sleep(4.0)
+            w.post(0x200, 0, lp(*VUOTO))
+            fermo = aperte() == 0 and w.resta(PERCORSO) == percorso and quanti("") == 0
+            ok("regola: → verso la cartella in rinomina non ci va", fermo and arriva(sul_disco("r-lento")))
+            rimetti(sul_disco("r-lento"), sul_disco("sotto"))
+            w.lontano(); w.clic(*FRECCIA_AVANTI); time.sleep(1.0)
+            w.post(0x200, 0, lp(*VUOTO))
+            ok("regola: ...e la cronologia resta: a nome tornato → ci va", w.resta(PERCORSO) != percorso)
+            riapri()
+
+        @blocco
+        def non_apre_la_destinazione():
+            link = sul_disco() + "-link"
+            shutil.rmtree(link, ignore_errors=True)
+            os.makedirs(os.path.join(link, "dentro"))
+            open(os.path.join(link, "dentro", "uno.txt"), "w").close()
+            collega(os.path.join(link, "z.lnk"), os.path.join(link, "dentro", "uno.txt"))
+            apri_con_destinazione(link)
+            w.post(0x200, 0, lp(*VUOTO)); percorso = w.resta(PERCORSO)
+            w.tasto(F2); w.testo("r-lento"); w.aspetta_letti(); azzera()
+            w.lontano(); w.clic(*DESTINAZIONE); time.sleep(4.0)
+            w.post(0x200, 0, lp(*VUOTO))
+            ok("regola: la destinazione dentro la cartella in rinomina non si apre",
+               aperte() == 0 and w.resta(PERCORSO) == percorso and quanti("") == 0
+               and arriva(os.path.join(link, "r-lento")))
+            riapri()
+
+        def titolo():
+            t = ctypes.create_unicode_buffer(600)
+            U.GetWindowTextW(w.h, t, 600)
+            return t.value
+
+        @blocco
+        def regola_scheda_in_attesa():
+            # una scheda di sfondo mai attivata sulla cartella che si rinomina, portata davanti dallo stesso clic
+            anteprima(); w.lontano(); centrale(*SOTTO_ICONA); time.sleep(0.8)
+            w.tasto(F2); w.testo("r-lento"); w.aspetta_letti(); azzera()
+            w.lontano(); w.clic(459, 19); time.sleep(7.0)  # la × della prima scheda; con «lento» anche la lettura tarda
+            visto = titolo()
+            ok("regola: la scheda in attesa sulla cartella rinominata si apre col nome nuovo (%s)",
+               aperte() == 0 and visto.endswith("r-lento") and quanti("") == 0, "%s; avvisi: %d" % (visto, quanti("")))
+            riapri()
+            rimetti(sul_disco("r-lento"), sul_disco("sotto"))
+
+        @blocco
+        def regola_rilascio_dopo_il_nome():
+            anteprima(); w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); azzera()
+            prima = titolo()
+            w.lontano(); w.post(0x200, 0, lp(*PREFERITO)); w.post(0x201, 1, lp(*PREFERITO)); time.sleep(0.8)
+            w.post(0x202, 0, lp(*PREFERITO)); time.sleep(1.0)
+            ok("regola: il preferito rilasciato a nome già cambiato non si apre",
+               titolo() == prima and quanti("") == 0 and arriva(sul_disco("r-nuovo")), titolo())
+            riapri()
+            rimetti(sul_disco("r-nuovo"), sul_disco("sotto"))
+
+        @blocco
+        def regola_il_cursore_resta_sul_clic():
+            sulla_riga_due(); w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); azzera()
+            w.lontano(); w.clic(*RIGA3_TIPO); time.sleep(1.5)  # la terza riga è ab.txt
+            w.tasto(F2); w.testo("scelto"); w.tasto(ENTER)
+            ok("regola: il clic su un'altra riga resta, a nome applicato il cursore non torna indietro",
+               arriva(sul_disco("scelto.txt")) and os.path.exists(sul_disco("r-nuovo.txt"))
+               and not os.path.exists(sul_disco("ab.txt")))
+            riapri()
+            rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt"))
+            rimetti(sul_disco("scelto.txt"), sul_disco("ab.txt"))
+
+        @blocco
+        def regola_il_cursore_segue_con_invio():
+            # la rilettura arriva prima dell'esito: il nome di prima non c'è più, e la selezione non va alla vicina
+            sulla_riga_due(); w.tasto(F2); w.testo("r-tardi"); w.tasto(ENTER); time.sleep(4.5)
+            w.tasto(F2); w.testo("scelto"); w.tasto(ENTER)
+            ok("regola: con Invio il cursore segue la voce anche se la rilettura arriva prima dell'esito",
+               arriva(sul_disco("scelto.txt")) and not os.path.exists(sul_disco("r-tardi.txt")))
+            riapri()
+            rimetti(sul_disco("scelto.txt"), sul_disco("ab cd.txt"))
+
+        @blocco
+        def regola_chiusura_col_clic():
+            sulla_riga_due(); w.tasto(F2); w.testo("<"); w.aspetta_letti(); azzera()
+            p = W.POINT(1360, 17)
+            U.ClientToScreen(w.h, ctypes.byref(p))
+            w.lontano(); w.post(0xA1, 20, lp(p.x, p.y)); w.post(0xA2, 20, lp(p.x, p.y))  # la × della finestra
+            try:
+                w.p.wait(15)
+            except subprocess.TimeoutExpired:
+                pass
+            ok("regola: chiudendo con la × un nome non valido, l'avviso a comparsa c'è",
+               w.p.poll() is not None and quanti(NONVALIDO) == 2)  # quello del riquadro e quello a comparsa
+            riapri()
+
     # 12. cambio di riquadro con F6. Lascia due riquadri
     @blocco
     def riquadri():
         vuota(); w.con([ALT, SHIFT], RIGHT); time.sleep(1.5)
         # il campo del riquadro di sinistra, anche stretto, e niente a destra: lì compare l'avviso del riquadro,
-        # che può venire dal blocco di prima (la rinomina col nome non valido) e scadere in mezzo al caso
+        # che può venire dal blocco di prima e scadere in mezzo al caso
         meta = (256, 866, 386, 892)
         w.tasto(F6); time.sleep(0.5)
         vuota(); w.testo("abc"); r_abc = w.vedi(meta)
@@ -1869,12 +1648,6 @@ def main():
         ok("il secondo clic dà la casella: Home poi x va all'inizio (xabc)", r_xabc != r_abc and w.vedi(meta) == r_xabc)
         vuota(); w.testo("ab"); c = dove_cursore(meta); w.tasto(F6); time.sleep(0.5)
         ok("riquadro non attivo: il suo campo non ha il cursore", senza_cursore(c, meta))
-        # con una rinomina rimasta aperta neanche il clic sullo spazio vuoto delle schede dell'altro lo attiva (prompt
-        # 200): la casella resta col suo cursore
-        w.tasto(F6); time.sleep(0.5); vuota(); rinomina_rimasta(); con, _ = casella_nome()
-        w.lontano(); nc_clic(1150, 19); time.sleep(0.8)
-        ok("rinomina rimasta aperta: il clic sul vuoto delle schede dell'altro riquadro non lo attiva", w.vedi(NOME) == con)
-        w.tasto(ESC)
 
     def collega(lnk, destinazione):
         subprocess.run(["powershell", "-NoProfile", "-Command",
@@ -1891,25 +1664,6 @@ def main():
         time.sleep(1.0)
         w.tasto(HOME)
 
-    # Ultimo: la finestra riparte in un'altra cartella, con un collegamento e la colonna Destinazione
-    @blocco
-    def fermo_sulla_destinazione():
-        link = sul_disco() + "-link"
-        shutil.rmtree(link, ignore_errors=True)
-        os.makedirs(link)
-        open(os.path.join(link, "a.txt"), "w").close()
-        collega(os.path.join(link, "z.lnk"), sul_disco("sotto", "uno.txt"))
-        for nome, gesto in (("clic", lambda: w.clic(*DESTINAZIONE)), ("clic centrale", lambda: centrale(*DESTINAZIONE))):
-            apri_con_destinazione(link)  # da capo ogni volta: un caso passato lascia la finestra in un'altra cartella
-            w.post(0x200, 0, lp(*VUOTO)); senza = w.resta(NOME)
-            rinomina_rimasta()
-            prima, casella = stato(), w.resta(NOME)
-            w.lontano(); gesto(); time.sleep(1.0)
-            dopo = stato()
-            # il clic seleziona la riga come sempre (non lascia la cartella): conta che la casella resti e il resto non cambi
-            fermo = dopo[1:] == prima[1:] and w.resta(NOME) == casella and (nome == "clic" or dopo == prima)
-            ok("clic fermi: %s sulla destinazione di un collegamento", casella != senza and fermo, nome)
-
     scelti = [b for b in blocchi if not voluti or any(v in n.casefold() for v in voluti for n in b[1])]
     if not scelti:
         nomi = "\n  ".join(n.replace(" (%s)", "") for n in tutti)  # il %s è il posto di ciò che il caso ha visto
@@ -1925,7 +1679,7 @@ def main():
     open(imp, "w", encoding="utf-8", newline="\r\n").write(IMPOSTAZIONI)
     try:
         radice = cartelle()
-        with open(pref, "w", encoding="utf-8", newline="\r\n") as f:  # i punti dei casi «clic fermi»
+        with open(pref, "w", encoding="utf-8", newline="\r\n") as f:  # i punti dei casi della rinomina
             f.write(os.path.join(radice, "sotto") + "\n")
         w.apri(os.path.abspath(exe), radice)
         serve = set().union(*(testi for _, _, testi in scelti))  # solo i riferimenti dei blocchi scelti

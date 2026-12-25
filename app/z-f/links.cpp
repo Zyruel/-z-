@@ -334,7 +334,7 @@ static void linkReveal(const std::wstring& target, bool newTab) {
 static void linkOpen(int vi, bool newTab) {
     if (!A.cur || vi < 0 || vi >= (int)A.view.size()) return;
     const LinkTarget* t = linkOf(A.cur, A.view[vi]);
-    if (!t) return;
+    if (!t || renameBlocks(t->path)) return; // qui, con la destinazione: linkReveal apre la cartella che la contiene
     if (!A.cur->isDrives) { linkReveal(t->path, newTab); return; }
     // Questo PC: la destinazione di un'unità o di un percorso di rete (listing.cpp) si apre
     std::wstring to = t->path; // navigate cambia A.cur

@@ -80,11 +80,8 @@ static void updateTitle() {
 static void tabActivate(int i) {
     if (g_inPane) { g_paneAfter.push_back([i] { tabActivate(i); }); return; } // App è l'anteprima (PaneScope): all'uscita
     if (i < 0 || i >= (int)A.tabs.size() || i == A.tab) return;
-    renameCommitAll(); // la rinomina in corso si conferma come con un clic altrove (paneActivate), non si perde
-    // Un nome non valido ha lasciato la casella aperta: la scheda cambia lo stesso, e in fondo si dice che il nome è perso
-    const bool renameLost = A.renaming;
-    A.renaming = false;
-    filterBlur();       // la casella del filtro è della scheda che si lascia: un Ctrl+V in ritardo non va all'altra
+    renameCommitAll(); // si fa altro (un tasto della finestra non ci arriva: è della casella; un'apertura da fuori sì)
+    filterBlur();      // la casella del filtro è della scheda che si lascia: un Ctrl+V in ritardo non va all'altra
     menuClose();
     A.hover = A.groupHover = -1;
     TabState& old = A.tabs[A.tab];
@@ -126,7 +123,16 @@ static void tabActivate(int i) {
         A.movedTo.swap(shell.pendingMoved);
         if (A.cur) startWatch(A.movedTo.empty() ? A.cur->path : A.movedTo);
         else stopWatch();
-        navigate(p, shell.pendingHistory, sel);
+        if (renameInFlight(p)) { // il clic che porta qui l'ha appena confermata: si apre a rinomina finita (onFsDone)
+            A.loading = true;
+            A.loadStart = nowMs();
+            A.loadPath = p;
+            A.pendingSelect = sel;
+            A.pendingHistory = shell.pendingHistory;
+            SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr);
+        } else {
+            navigate(p, shell.pendingHistory, sel);
+        }
         // Se la cartella non si apre si resta in quella di prima, non osservata mentre la scheda
         // non era attiva: va riletta (onListing, ramo d'errore)
         if (A.cur) A.refreshAgain = true;
@@ -151,13 +157,13 @@ static void tabActivate(int i) {
     // La lettura della scheda lasciata non arriva più qui: se la nuova non ne aspetta una, un avviso da tenere (cartella
     // sparita, nome perso) resterebbe per la prossima cartella
     if (!A.loading) A.noticeKeep = false;
-    if (renameLost) renameLostNotice(); // dopo navigate: resta anche quando arriva la cartella della scheda
 }
 
 // Nuova scheda accanto a quella corrente
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select, bool ask) {
     // Una finestra del confronto è un confronto, non ha schede (DESIGN §10): un altro confronto apre un'altra finestra
     if (A.cmpWin) { notice(L"La finestra del confronto non ha schede", true); return; }
+    if (renameBlocks(path)) return; // nascerebbe col nome di prima
     TabState t;
     t.pending = true;
     t.pendingPath = path;
@@ -285,6 +291,7 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
             return;
         }
         tabActivate(i);
+        if (!select.empty()) renameCommitAll(); // si va su un'altra voce, anche nella scheda che c'è già
         // La voce da mostrare può essere nascosta dai filtri o in un gruppo chiuso: si tolgono i
         // filtri e si riaprono i gruppi, se no selectByName non la trova
         if ((!A.filter.empty() || A.colFilter.any() || !A.groupClosed.empty()) && !select.empty()) {

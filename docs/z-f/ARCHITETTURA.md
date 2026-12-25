@@ -1374,50 +1374,55 @@ pool e della shell, non un difetto.
       stesso indirizzo (`&A.fltField`): un risultato degli appunti va a quello con la tastiera
       (`filterPane`, `input.cpp`).
     - **In [z]f la tastiera si toglie** con il clic fuori dal campo (`appInput`), il cambio di
-      scheda o di riquadro (`filterBlur`), i tasti passati altrove o la rinomina della stessa lista
+      scheda o di riquadro (`filterBlur`), i tasti passati altrove o una rinomina
       (`filterFocusKeep`, anche a ogni frame), la lista dell'anteprima che sparisce (`pvPaneClear`)
       e il suo campo non disegnato (`drawPreview`).
-    - **La casella del nome riprende i tasti col clic** (`fieldMouseDown` chiama `previewKeysFor` per
-      la lista di quella casella): rimasta aperta con un nome non valido, la tastiera può essere
-      andata nell'altra lista. Il clic nella casella della lista conferma anche la rinomina
-      dell'anteprima (`endRename` nel suo `PaneScope`). Il contrario no: il cursore andrebbe sulla voce
-      rinominata (`onFsDone`) e l'anteprima cambierebbe sotto la casella cliccata.
-    - **Testo dell'anteprima e menu durante una rinomina:** con la casella aperta nella lista
-      principale `previewTextKey` tiene solo Ctrl+C, e solo con del testo selezionato
-      (`pvTextHasSel`): Ctrl+A, Esc e Ctrl+C senza selezione arrivano a `A.renaming`. Non serve
-      guardare `PV.pane`: col testo mostrato la lista dell'anteprima non c'è (`pvPaneClear`).
-      `onContextMenu` invece guarda `A` e `PV.pane`, perché il tasto Menu lo chiama anche dentro il
-      `PaneScope` dell'anteprima.
-    - **Comandi fermi con la rinomina dell'anteprima:** `onKey`, dopo il ramo della casella, esce per
-      i tasti di finestra se `PV.pane.renaming`, letta prima del `PaneScope` (dentro, `PV.pane` è la
-      lista principale); `historyCmd` la guarda senza chiedere dove sono i tasti. Tab è tra quei
-      tasti: alla casella si torna col clic.
-    - **Clic fermi con la rinomina della lista** rimasta aperta (`input.cpp`): in `WM_LBUTTONDOWN`,
-      dopo `renameCommitAll`, `A.renaming` ferma ciò che lascerebbe la cartella (`chromeLeaves`, ⚙,
-      schede, percorso, barra laterale, destinazione di un collegamento); il preferito si apre al
-      rilascio (`favMouseUp`). Clic centrale e doppio clic passano da `listRenameHolds`,
-      fuori dal `PaneScope` (dentro, `A` è l'anteprima); il doppio clic apre un file ma non ciò che
-      `opensAsFolder` dice cartella. Il clic centrale conferma solo dove apre o chiude una scheda, e
-      non ne apre una dove `renameWouldMove` (`shell.cpp`, per la lista e per l'anteprima) dice che
-      il percorso sta per cambiare.
-    - **Avviso quando la casella sparisce** (`pvRenameLost`, `preview.cpp`): in `onPreviewResult`
-      quando il risultato non è la stessa cartella riletta (un file, un errore, un'altra cartella) e
-      in `previewSync` quando la lista non ha più una voce; con «l'anteprima è chiusa» in
-      `previewToggle`, in `previewSync` senza spazio e in `paneClose` (nel riquadro che resta). Non
-      in `pvClear`: di lì passa anche l'errore di `pvPump`, che ha il suo («Nome non applicato»
-      davanti).
+    - **La casella del nome è aperta solo finché ha i tasti** (DESIGN §8). L'uscita è una,
+      `endRename` (`shell.cpp`), e per le due liste `renameCommitAll` (`input.cpp`): applica il nome o
+      lo perde con `kRenameBad`. Solo Invio (`enter`) lascia la casella col nome non valido.
+    - **Chi la chiama:** `appInput` a ogni tasto del mouse premuto fuori dalla casella (anche
+      nell'area non client: il destro e il centrale lì arrivano ad `appWndProc`, che glieli passa);
+      dove il clic non c'è, `tabActivate`, `paneActivate`, `openFromOutside`, `gotoStart`, `optionsOpen`,
+      `winOpenMenu`, il menu del rilascio (`dropAsk`), `WM_ENTERMENULOOP`, `WM_APPCOMMAND` e `WM_CLOSE`.
+      I tasti no: finché la casella c'è sono suoi. *Perché in `appInput`:* corre prima di ogni gestore,
+      che così non deve sapere della rinomina.
+    - **Ciò che si sta rinominando** (`fileops.cpp`): dalla richiesta a `onFsDone` (`renameInFlight`)
+      `navigate` non apre il percorso di prima, né ciò che ha dentro. I gesti chiedono `renameBlocks`,
+      che vale anche a rinomina finita finché `g_renameClicked` è acceso (dalla conferma alla pressione
+      o al tasto dopo): `tabNew`, `sideOpen`, `linkOpen`, `openSelected`, `goBack` e `goForward` (prima
+      di togliere la voce dalla cronologia) e il clic su una scheda. *Perché:* un preferito e un
+      collegamento agiscono al rilascio, quando la rinomina può essere già finita.
+    - **La scheda che aspetta:** `tabActivate` su una scheda non ancora letta, sotto ciò che si
+      rinomina, la lascia «in caricamento», e `onFsDone` naviga col nome che la cartella ha ora (quello
+      di prima se la rinomina è fallita). Lo stesso per una lettura partita prima della richiesta, e le
+      schede non ancora lette lì sotto prendono il percorso nuovo.
+    - **Il secondo clic e il menu** (`renameClicked`): con `g_renameClicked` il doppio clic e il destro
+      non agiscono sulla voce, col nome di prima o col nuovo.
+    - **Il cursore dopo la rinomina** (`renameFollows`): `onFsDone` chiede la voce nuova solo se il
+      cursore è ancora sua (nome di prima o nuovo, selezionata), o se la rilettura è già arrivata
+      (un'altra voce, non selezionata: `listReload` non seleziona la vicina di una voce che si sta
+      rinominando).
+    - **La casella di una creazione** (`beginRename(true)`) non si apre se `renameNoKeys`: anche con la
+      casella del filtro o con il menu di «›» ancora in arrivo.
+    - **L'avviso del nome non valido** è del riquadro. Finché è del gesto in corso
+      (`renameDroppedShowing`: fino al tasto o alla pressione dopo) `notice` non lo copre con
+      un'informazione, `navigate` lo tiene con `noticeKeep` fino alla cartella nuova, `paneClose` lo
+      passa a un riquadro che resta, e `WM_CLOSE` lo dà anche a comparsa (`popupError`, `pair.cpp`),
+      pure se il nome è caduto sul clic della ×.
+    - **L'anteprima che cambia** la dice `pvRenameLost` (`preview.cpp`): in `onPreviewResult` quando
+      il risultato non è la stessa cartella riletta (un file, un errore, un'altra cartella) e in
+      `previewSync` quando la lista non ha più una voce; con «l'anteprima è chiusa» in
+      `previewToggle` e in `previewSync` senza spazio. Non in `pvClear`: di lì passa anche l'errore di
+      `pvPump`, che ha il suo («Nome non applicato» davanti).
     - **La voce sparita da fuori** la dice `listReload`, per lista e anteprima; di una rilettura
       dell'anteprima fermata prima del fondo dice «l'anteprima è cambiata».
-    - **La cartella che cambia senza un clic** la dice `renameLostNotice` (`shell.cpp`), in coda a
-      `onListing` e a `tabActivate`, se la casella era ancora aperta (in `tabActivate` dopo
-      `renameCommitAll`): a cambio fatto, così copre gli avvisi della stessa occasione, e con
-      `noticeKeep` se la cartella è ancora in lettura (`noticeGen` non basta: un file da fuori ne
-      chiede un'altra). La casella della cartella solo spostata resta (`onDirMoved`), senza avviso.
-      `noticeKeep` è del riquadro: `tabActivate`, se la scheda nuova non aspetta una lettura, lo
-      spegne, o resterebbe per la prossima cartella.
-    - **L'altro riquadro** con una rinomina rimasta aperta non si attiva: `paneRenameHolds` anche in
-      `WM_NCLBUTTONDOWN` su `HTCAPTION` (lo spazio vuoto delle schede, che trascina la finestra
-      come sempre) e nel ramo del mouse di `WM_APPCOMMAND` (tasti laterali sopra il titolo).
+    - **La cartella che cambia senza un gesto** la dice `renameLostNotice` (`shell.cpp`), in coda a
+      `onListing`, se la casella era ancora aperta: a cambio fatto, così copre gli avvisi della stessa
+      occasione. La casella della cartella solo spostata resta (`onDirMoved`), senza avviso.
+      `noticeKeep` è del riquadro: `tabActivate`, se la scheda nuova non aspetta una lettura, lo spegne,
+      o resterebbe per la prossima cartella.
+    - **Alla chiusura** `WM_CLOSE` conferma il nome e `closeDeferred` aspetta il thread della rinomina
+      (`UH.running`) a finestra nascosta: il processo esce dopo.
     - **In un profilo applicato** l'avviso nasce prima della cartella nuova, che lo cancellerebbe:
       `profileApply` lo tiene con `noticeKeep`. La prova `--finti` di `filtro-casella-prova.py`
       legge gli avvisi dal registro (`AVVISI`, solo per lei).
@@ -1453,9 +1458,7 @@ pool e della shell, non un difetto.
       (`g_menusOutside`); poi, per lista o anteprima (`g_inPane`), è `PV.keys` dentro lo scope e
       `!previewHasKeys()` fuori (dentro è sempre `false`). `appKeysElsewhere` risponde sì anche con
       la rinomina di quella lista, i cui caratteri vanno alla casella del nome.
-    - La casella del nome fa la stessa domanda (`drawRenameField`, `render.cpp`, per le tre viste):
-      con la rinomina rimasta aperta per un nome non valido, il cursore va nel filtro dell'altra
-      lista quando si scrive lì.
+    - La casella del nome fa la stessa domanda (`drawRenameField`, `render.cpp`, per le tre viste).
     - Il menu di sistema ha un ciclo suo: `WM_ENTERMENULOOP` e `WM_EXITMENULOOP` chiamano
       `render()`. Il menu completo di Windows e quello del launcher stanno su un thread senza lo
       stato della finestra: `menuOutside` (`shell.cpp`) conta i menu aperti e manda `WM_APP_MENUS` a
@@ -4024,9 +4027,8 @@ F12):
   non succede, nemmeno in una finestra qualsiasi: serve il tasto vero. `WM_XBUTTONUP` invece si
   ferma, altrimenti `DefWindowProc` manderebbe un secondo `WM_APPCOMMAND` e il tasto laterale
   navigherebbe due volte.
-  - Prima di Indietro e Avanti `historyCmd` conferma le rinomine (`renameCommitAll`): la
-    navigazione le chiuderebbe senza farle. Con un nome non valido non naviga, nella lista
-    principale o nell'anteprima, ovunque siano i tasti.
+  - `WM_APPCOMMAND` chiude prima la casella del nome (`renameCommitAll`): non passa da `appInput`,
+    che per i tasti laterali lo fa già.
 - **Menu completo della shell** ("Altre opzioni…"; `shell.cpp`): lo costruisce e lo mostra un
   thread suo, con una finestra nascosta sua, mentre l'interfaccia continua a disegnare. Elimina,
   Incolla, Rinomina, Copia e Taglia tornano a [z]f con i percorsi del momento del clic, quindi
@@ -4425,7 +4427,7 @@ misura del costo normale, solo il registro oltre `LOG_FS`.
     - vale solo per un clic che arriva prima che la voce sia applicata (in locale la rinomina di una
       Nuova cartella si apre circa 60 ms dopo Ctrl+Shift+N, misurato il 2/12 con una copia
       strumentata): un clic più tardo trova la rinomina aperta, la conferma (`renameCommitAll`,
-      DESIGN §7) e la voce attesa non c'è più; la cartella riaperta parte dalla prima voce, e se la
+      DESIGN §8) e la voce attesa non c'è più; la cartella riaperta parte dalla prima voce, e se la
       cartella nuova non si apre si resta sulla cartella creata, selezionata, senza rinomina;
   - **una rilettura sola dopo l'operazione:** all'esito (`onFileJob`, `onFsDone`) la voce attesa
     vale subito se la lettura che la lista ha già la contiene (la rilettura dell'osservatore è
@@ -4452,14 +4454,11 @@ misura del costo normale, solo il registro oltre `LOG_FS`.
   il testo nella casella, selezionato.
 - **Rinomina nella riga:** una casella di testo vera (`TextField`, la stessa della barra del
   percorso: cursore, selezione, Ctrl+frecce, appunti), con il nome preselezionato senza
-  estensione; lo spostamento avviene su un thread (`fsStart`). La tastiera resta alla lista che
-  rinomina (`beginRename`, `previewKeysFor`; DESIGN §8, "Tastiera"): il tasto destro non apre menu
-  (`onContextMenu`) e non la passa al testo o all'anteprima (`WM_RBUTTONDOWN`). Con un nome non
-  valido la casella resta aperta e un clic può portare i tasti altrove: il cursore li segue
-  (`drawRenameField`, "La tabella").
-  - Con F2 nell'altra lista le caselle aperte sono due, e nel `PaneScope` hanno lo stesso indirizzo:
-    il risultato di Ctrl+V e Ctrl+X torna a quella che l'ha chiesto (`g_renamePastePreview`,
-    `g_renameCutPreview`, `clipField`).
+  estensione; lo spostamento avviene su un thread (`fsStart`). La tastiera va alla lista che
+  rinomina (`beginRename`, `previewKeysFor`) e la casella c'è finché ci resta (DESIGN §8): il tasto
+  destro nella casella non apre menu (`onContextMenu`). La casella è una sola, della lista o
+  dell'anteprima (guardano tutte e due anche `PV.pane`, perché nel `PaneScope` `A` è l'anteprima): il
+  risultato di Ctrl+V e Ctrl+X va a quella aperta (`clipField`).
 - **Il mouse nelle caselle** (`TextField`): `drawField` lascia nella casella dove l'ha disegnata e
   in che frame (`g_frame`, contato da `render`); `fieldAt` (`input.cpp`) trova la casella sotto il
   mouse solo tra quelle dell'ultimo frame, con un pannello aperto solo la sua, e la rinomina solo

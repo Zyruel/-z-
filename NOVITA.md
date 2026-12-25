@@ -29,6 +29,8 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Ordine per Destinazione, cursore:** la voce su cui stavi resta in vista; se non l'avevi toccata, è selezionata la prima visibile.
 - **Ordine per Destinazione, tasti:** senza selezione, Canc, Ctrl+C e Invio non colpiscono una voce che non vedi.
 - **Colonne in poco spazio:** quella con un filtro si nasconde per ultima; nel menu, quelle senza spazio dicono «non ci sta».
+- **Rinomina, fare altro:** un clic fuori, una scheda, un riquadro, un pannello o la chiusura applicano il nome e chiudono la casella.
+- **Rinomina, nome non valido:** facendo altro si annulla con un avviso e l'azione avviene; Invio lascia la casella.
 
 ### Correzioni
 
@@ -44,19 +46,13 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Filtro strettissimo:** la × non c'è e resta spazio per il testo scritto; Esc toglie il filtro.
 - **Cursore del filtro:** si vede solo dove va ciò che scrivi, non con menu, pannelli o nell'altra lista.
 - **Cursore con altre app:** con un'altra applicazione davanti nessuna casella mostra il cursore; ricompare quando torni.
-- **Rinomina rimasta aperta:** il cursore è dove scrivi, anche nell'altro filtro; un clic nella casella del nome le ridà i tasti.
-- **Rinomina e testo dell'anteprima:** dopo un clic nel testo, Ctrl+A ed Esc restano della rinomina; anche Ctrl+C, senza testo scelto.
-- **Rinomina nell'anteprima, comandi:** con un nome non valido, schede, riquadri e Indietro fermi anche dalla lista.
-- **Rinomina nell'anteprima, avviso:** se l'anteprima passa a un'altra voce, un avviso dice che il nome non è applicato.
-- **Rinomina rimasta aperta, clic:** con un nome non valido, frecce, percorso, barra laterale, schede e cartelle non fanno niente.
-- **Clic centrale durante una rinomina:** non apre più una scheda col nome di prima della cartella che stai rinominando.
-- **Anteprima chiusa durante una rinomina:** chiudendo l'anteprima o il suo riquadro, un avviso dice che il nome non è applicato.
+- **Cartella che stai rinominando:** non si apre col nome di prima: il primo clic conferma il nome e basta.
+- **Rinomina confermata con un clic:** il cursore resta dove hai cliccato, non torna sulla voce rinominata.
+- **Clic centrale sulle schede:** sullo spazio vuoto di un riquadro non attivo ora lo attiva.
+- **Anteprima cambiata durante una rinomina:** se passa ad altro o non ci sta più, un avviso dice che il nome non è applicato.
 - **Voce in rinomina sparita:** rinominata o eliminata da fuori, un avviso dice perché la casella non c'è più.
 - **Cartella cambiata durante una rinomina:** se cambia senza un clic, un avviso dice che il nome non è applicato.
-- **Rinomina rimasta aperta, altro riquadro:** nemmeno lo spazio vuoto delle sue schede lo attiva più.
 - **Rinomina e tasto Menu:** durante una rinomina non si apre più il menu nell'anteprima di una cartella.
-- **Due rinomine aperte:** Ctrl+V incolla nella casella dove l'hai premuto, non nell'altra; il clic in quella della lista conferma l'altra.
-- **Indietro e Avanti durante una rinomina:** i tasti del mouse e della tastiera confermano il nome invece di perderlo.
 - **Il menu si chiude se cambiano i suoi file** (rinominati da fuori, nascosti da un filtro): nessuna voce colpisce un file che non avevi davanti.
 - **Menu chiuso da sé:** per un attimo Invio e Canc non fanno niente, così non colpiscono un altro file.
 - **Incolla in ritardo:** con un menu di [z]f aperto non cambia più il filtro.

@@ -161,8 +161,7 @@ static void drawGroupHeads(float s0, float ox, float oy) {
     tableGroupHeadsDraw(A, lines(), s0, ox, oy, g_paneOther ? -1 : A.groupHover, [gc](const Group& g) { return colValueLabel(gc, g.v); });
 }
 
-// La casella del nome, al posto del nome della voce in rinomina. Rimasta aperta con un nome non valido, mentre si
-// scrive altrove resta senza cursore
+// La casella del nome, al posto del nome della voce in rinomina
 static void drawRenameField(float x, float y, float w, float h) {
     drawField(A.renameField, x, y, w, h, nullptr, 1.0f, listHasKeys());
 }

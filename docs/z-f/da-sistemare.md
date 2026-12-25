@@ -16,30 +16,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z]f: il clic centrale sullo spazio vuoto delle schede di un riquadro non attivo non lo attiva** (prompt
-  200; `app/z-f/input.cpp`, il blocco di `WM_NCLBUTTONDOWN` su `HTCAPTION`; c'era già prima; dal codice, non provato).
-  Deciso da Zyruel il 25/12/2026, motivo: il DESIGN §7 lo dice già e il centrale lì non fa altro. Da fare: attivare
-  anche con `WM_NCMBUTTONDOWN`, con la stessa regola della rinomina aperta (avviso del nome); il destro resta al menu
-  della finestra, senza attivare.
-
-- [ ] **[z]f: chiudere senza un clic il riquadro con la casella del nome della lista aperta perde il nome senza
-  avviso** (controllo del 200; `app/z-f/panes.cpp`, `paneClose`; c'era già prima; dal codice, non provato). `paneClose`
-  avvisa solo per la rinomina dell'anteprima. Scenario: una scheda trascinata divide il riquadro mentre la casella,
-  con un nome non valido, resta in quello lasciato; un profilo applicato da un'altra finestra lo chiude. Da fare: in
-  `paneClose` guardare anche `A.renaming` del riquadro chiuso e dare l'avviso in quello che resta.
-
-- [ ] **[z]f: confermando col clic il nome di una cartella, ciò che si apre subito dopo usa ancora il nome di prima**
-  (prompt 198; `app/z-f/input.cpp`, `WM_LBUTTONDBLCLK`; `sidebar.cpp`, `sideOpen`; c'era già prima). Dal codice, non
-  provato. F2 su una cartella, nome nuovo valido, doppio clic sulla sua riga fuori dalla casella (o clic sul suo
-  preferito, su una scheda dentro di lei, su ← → che ci tornano): il primo clic conferma, la rinomina va su un thread e
-  l'apertura parte sul percorso vecchio, che può non esserci più. Col clic centrale non succede (lì niente scheda).
-  Deciso da Zyruel il 25/12/2026, motivo: la regola del clic centrale, niente si apre su un nome che sta cambiando.
-  Da fare: il clic conferma e basta, col sinistro e col doppio clic; si riclicca a nome cambiato.
-
-- [ ] **Motore: DESIGN comune §7 non dice che il clic nella casella di una rinomina le ridà i tasti** (controllo del
-  195; `dev-core`, `docs/core/DESIGN.md`, «Casella di testo», «Col mouse»). Dice che la tastiera resta a chi l'aveva,
-  con la sola eccezione del campo del filtro; [z]f dal 195 la sposta anche con la casella del nome rimasta aperta
-  (DESIGN di [z]f §7).
+- [ ] **[z]f: rilascio col destro sulla cartella che si sta rinominando** (controllo del 202; `app/z-f/drag.cpp`, `Drop` e
+  `dropAsk`; dal codice, non provato). Casella aperta su una cartella, da un'altra app si trascina col destro un file
+  su di lei: il menu conferma il nome, ma il rilascio tiene il percorso di prima e la copia scelta finisce in un errore
+  di Windows. Da fare: la regola del nome che cambia anche qui (la destinazione col nome di prima non si usa).
 
 - [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
   usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`. Dal codice, due cause possibili,

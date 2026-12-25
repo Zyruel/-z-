@@ -439,7 +439,7 @@ static void paneActivate(int i) {
     hoverClear(); // l'hover del riquadro che si lascia non resta acceso
     titleHoldRelease(); // la tenuta delle schede chiuse col mouse è della sua fila
     if (A.menu.open) menuClose();
-    renameCommitAll(); // come un clic altrove: la rinomina si conferma, non si perde
+    renameCommitAll(); // si fa altro: la casella del nome si chiude
     filterBlur();      // prima di paneEnter: un Ctrl+V in ritardo non va al filtro dell'altro riquadro
     // Un gesto in corso finisce dov'è. Oggi non dovrebbe essercene: col tasto premuto gestureBusy
     // (input.cpp) blocca F6 e i clic che attivano un riquadro, rightGesture il sinistro durante un file
@@ -619,6 +619,8 @@ static bool paneClose(uint32_t id) {
     int sib = A.paneTree[(size_t)parent].a == leaf ? A.paneTree[(size_t)parent].b : A.paneTree[(size_t)parent].a;
     std::vector<uint32_t> ids;
     paneLeaves(sib, ids);
+    // Il nome appena perso nel riquadro che si chiude (il clic sulla sua ×): l'avviso va in uno che resta
+    const bool lost = A.panes[(size_t)A.pane].id == id && renameDroppedShowing();
     if (A.panes[(size_t)A.pane].id == id) paneActivate(paneIndex(ids[0]));
     // Il padre prende il posto del fratello (la frazione e i figli sono i suoi); poi l'albero compatto
     A.paneTree[(size_t)parent] = A.paneTree[(size_t)sib];
@@ -627,12 +629,10 @@ static bool paneClose(uint32_t id) {
     if (t.size() == 1) t.clear(); // un riquadro solo: com'era prima di dividere
     A.paneTree.swap(t);
     int k = paneIndex(id);
-    bool renameLost = false; // la rinomina rimasta aperta nella sua anteprima: l'avviso va in un riquadro che resta
     if (k >= 0) {
         { // osservatori, immagine, richiesta in corso e cartella dell'anteprima: i suoi
             PaneOn on(k);
             stopWatch();
-            renameLost = PV.pane.renaming;
             pvClear(); // ferma anche l'osservatore dell'anteprima (pvPaneClear)
         }
         thPaneClosed(id); // i suoi client di miniature (lista e anteprima) con le richieste non partite
@@ -646,7 +646,7 @@ static bool paneClose(uint32_t id) {
         if (A.pane > k) A.pane--;
     }
     layout();
-    if (renameLost) notice(kPvRenameClosed, false);
+    if (lost) notice(kRenameBad, false);
     sessionTouch();
     A.dirty = true;
     return true;

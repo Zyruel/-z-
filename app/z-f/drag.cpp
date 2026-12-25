@@ -391,6 +391,7 @@ static DWORD dropAsk(POINT screen, DWORD allowed, DWORD preferred) {
     ScreenToClient(A.hwnd, &c);
     SetForegroundWindow(A.hwnd); // per Esc e per i clic, se il trascinamento veniva da un'altra app
     g_dropChoice = 0;
+    renameCommitAll(); // un menu è «fare altro», e da un'altra app non c'è nessuna pressione che lo faccia
     menuOpenDrop((float)c.x, (float)c.y, allowed, preferred);
     while (A.menu.open && A.menu.kind == MENU_DROP) {
         if ((A.dirty || animating())) render();

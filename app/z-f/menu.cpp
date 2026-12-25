@@ -861,6 +861,7 @@ static void onContextMenu(POINT pt) {
         int r = itemAt(c.x, c.y);
         background = r < 0;
         if (!background) {
+            if (renameClicked(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[r]])))) return; // il clic ha confermato il nome, e basta
             if (!isSel(A.view[r])) moveCursorTo(r, false, false); // fuori dalla selezione: seleziona quella voce
             else { A.sel = r; A.cursorMoved = true; }
         }
