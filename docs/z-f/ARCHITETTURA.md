@@ -1413,6 +1413,8 @@ pool e della shell, non un difetto.
       `renameCommitAll`): a cambio fatto, così copre gli avvisi della stessa occasione, e con
       `noticeKeep` se la cartella è ancora in lettura (`noticeGen` non basta: un file da fuori ne
       chiede un'altra). La casella della cartella solo spostata resta (`onDirMoved`), senza avviso.
+      `noticeKeep` è del riquadro: `tabActivate`, se la scheda nuova non aspetta una lettura, lo
+      spegne, o resterebbe per la prossima cartella.
     - **L'altro riquadro** con una rinomina rimasta aperta non si attiva: `paneRenameHolds` anche in
       `WM_NCLBUTTONDOWN` su `HTCAPTION` (lo spazio vuoto delle schede, che trascina la finestra
       come sempre) e nel ramo del mouse di `WM_APPCOMMAND` (tasti laterali sopra il titolo).

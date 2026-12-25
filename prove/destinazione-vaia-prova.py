@@ -561,6 +561,9 @@ def main():
             if os.path.exists(viste):
                 os.remove(viste)  # i gruppi per Stato del caso di prima restano alla cartella
             apri_confronto(os.path.join(d, "a"), os.path.join(d, "b"))
+            # F5: la coda delle destinazioni passa a questa finestra, che qui può non attivarsi mai. Lette più tardi,
+            # alla rilettura di un caso, sposterebbero il cursore mai mosso e il caso non proverebbe il confronto
+            w.tasto(0x74)
             aperta = time.monotonic()
             time.sleep(0.6)
             w.clic(385, 84)  # ordine per Destinazione
@@ -633,6 +636,21 @@ def main():
         finito()
         fatto = agisce(lambda: w.tasto(DEL))
         ok("più voci selezionate: a calcolo finito la selezione non si tocca", len(fatto) > 40 and "cestino c00" in fatto)
+        apri200()
+        per_stato()
+        rotella(-40)  # in fondo: c00, mai scelta, resta selezionata in cima
+        via = os.path.join(RADICE, "via-b")
+        os.makedirs(via)
+        for i in range(60):  # a destra non resta niente da calcolare: il primo calcolo finisce col confronto rifatto
+            os.rename(os.path.join(calcolo, "b", "c%02d" % i), os.path.join(via, "c%02d" % i))
+        time.sleep(3.0)
+        fatto = agisce(lambda: w.tasto(DEL))
+        ok("riletta senza più niente da calcolare: la regola vale all'arrivo delle righe",
+           len(fatto) == 1 and fatto != ["cestino c00"])
+        if len(fatto) != 1 or fatto == ["cestino c00"]:
+            print("      ", fatto[:4])
+        for i in range(60):
+            os.rename(os.path.join(via, "c%02d" % i), os.path.join(calcolo, "b", "c%02d" % i))
         apri200("contenuto")
         per_stato()
         w.clic(1280, 879)  # l'interruttore «Per contenuto», a calcolo delle cartelle in corso

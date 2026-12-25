@@ -764,7 +764,7 @@ static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) 
 static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
 static bool gestureBusy(bool wheel = false); // input.cpp: un gesto col mouse in corso (wheel: senza il rettangolo, che la rotellina non ferma)
 static bool rowsHeld();                   // input.cpp: le righe non si devono muovere (gesto in corso, destro tenuto, file trascinato sopra la finestra, o il tempo di un doppio clic dall'ultima pressione del sinistro o del destro)
-static void cmpViewWhenIdle();            // compare.cpp: la vista allineata si rifà per gli esiti arrivati, e a calcolo finito la prima voce in vista (cmpCursorDue), appena rowsHeld è falso (timer 26)
+static void cmpViewWhenIdle(bool viewDone = false); // compare.cpp: la vista allineata si rifà per gli esiti arrivati, e a calcolo finito la prima voce in vista (cmpCursorDue), appena rowsHeld è falso (timer 26)
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static void onCmpDeep(struct CmpDeepRes* r, bool viewNow = true); // compare.cpp: gli esiti del lavoro lungo (contenuto, cartelle), a lotti (WM_APP_CMPDEEP)

@@ -148,6 +148,9 @@ static void tabActivate(int i) {
     clampScroll();
     updateTitle();
     A.dirty = true;
+    // La lettura della scheda lasciata non arriva più qui: se la nuova non ne aspetta una, un avviso da tenere (cartella
+    // sparita, nome perso) resterebbe per la prossima cartella
+    if (!A.loading) A.noticeKeep = false;
     if (renameLost) renameLostNotice(); // dopo navigate: resta anche quando arriva la cartella della scheda
 }
 
@@ -310,7 +313,6 @@ static bool openedElsewhere(const std::wstring& parent, const std::wstring& sele
     tabActivate(found);
     tabClose(born);
     openFromOutside(parent, select, false);
-    if (!A.loading) A.noticeKeep = false; // nessuna cartella in arrivo: l'avviso da tenere resterebbe per la prossima
     return true;
 }
 

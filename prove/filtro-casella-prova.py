@@ -1757,6 +1757,31 @@ def main():
             rimetti(nuovo, sul_disco("ab cd.txt"))
             riapri()
 
+        @blocco
+        def lettura_lasciata_col_nome_perso():
+            # la scheda nuova si lascia prima che la sua cartella arrivi: l'avviso da tenere era per quella, non per la
+            # prossima che si apre in questa
+            os.makedirs(sul_disco("sotto", "lento"), exist_ok=True)
+            time.sleep(1.0)
+
+            def altro_avviso_poi_dentro():
+                """Un avviso qualunque (F6 con un riquadro solo), poi in «sotto»: la barra a cartella arrivata."""
+                w.tasto(F6); w.tasto(ENTER); time.sleep(0.8)
+                return barra_avviso()
+
+            def prima_scheda():
+                w.con([CTRL], ord("1")); time.sleep(0.5)
+
+            due_schede(); prima_scheda(); pulita = altro_avviso_poi_dentro(); riapri()
+            due_schede(); rinomina_rimasta(); azzera()
+            apri_da_fuori(sul_disco("sotto", "lento"))
+            prima_scheda()
+            con = altro_avviso_poi_dentro()
+            ok("finti: la scheda lasciata prima che arrivi non tiene l'avviso per la cartella dopo",
+               quanti(CAMBIATA) == 1 and quanti("Un riquadro solo") == 1 and con == pulita)
+            riapri()
+            os.rmdir(sul_disco("sotto", "lento"))
+
         # il clic sullo spazio vuoto delle schede dell'altro riquadro, e il tasto laterale lì sopra (prompt 200)
         STRISCIA = (256, 4, 1384, 36)  # le schede dei due riquadri: quello attivo si riconosce
 

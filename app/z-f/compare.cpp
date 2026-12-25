@@ -787,8 +787,8 @@ static void cmpCursorFollow(int from) {
     A.dirty = true;
 }
 
-// Le destinazioni arrivate (resort, o una rilettura) o le prime righe unite hanno rifatto anche la vista dell'altro
-// lato: lì il cursore mai mosso segue la stessa regola (cursorToView, app.cpp)
+// Le destinazioni arrivate (resort, o una rilettura), le prime righe unite o la fine del primo calcolo lungo hanno
+// rifatto anche la vista dell'altro lato: lì il cursore mai mosso segue la stessa regola (cursorToView, app.cpp)
 static void cmpOtherCursorToView() {
     if (!cmpHere() || !cmpRowsValidHere()) return;
     PaneOn on(paneIndex(A.pair.pane[1 - pairSideOf(pairHereId())]));
@@ -796,7 +796,7 @@ static void cmpOtherCursorToView() {
 }
 
 // Il primo arrivo delle righe di due liste mette righe vuote tra le voci, e la fine del primo calcolo lungo sposta
-// quelle decise (gruppi, ordine o filtro per Stato): la voce selezionata può finire fuori vista. Il cursore mai mosso
+// quelle decise (gruppi o filtro per Stato): la voce selezionata può finire fuori vista. Il cursore mai mosso
 // va alla prima voce in vista nei due lati, come all'arrivo delle destinazioni (cursorToView: solo per Destinazione).
 // Una volta ciascuno (Listing::cmpPlaced e cmpDone): un riconfronto non sposta niente
 static void cmpRowsCursorToView() {
@@ -1207,11 +1207,12 @@ static void onCmpDeep(CmpDeepRes* raw, bool viewNow) {
 // La vista rifatta per i lotti di esiti, ma non sotto un gesto: le righe si muoverebbero sotto il mouse (rettangolo, file
 // premuto o trascinato, barra di scorrimento, secondo clic di un doppio clic…). Lo stato è già nelle righe e la colonna di
 // mezzo lo mostra; il timer 26 aspetta che rowsHeld sia falso, comunque finisca il gesto (rilascio, Esc, cattura persa).
-// A calcolo finito, con la vista rifatta, il cursore mai mosso torna in vista (cmpRowsCursorToView), anche lui non sotto un gesto
-static void cmpViewWhenIdle() {
+// A calcolo finito, con la vista rifatta, il cursore mai mosso torna in vista (cmpRowsCursorToView), anche lui non sotto un
+// gesto. viewDone: chi chiama ha appena rifatto la vista (onCompare), non la si ordina una seconda volta
+static void cmpViewWhenIdle(bool viewDone) {
     const bool on = A.pair.on && A.pair.compare;
     // Non su liste di cartelle nuove, ancora senza righe (cmpDone falso): le loro le sistema il primo arrivo (onCompare)
-    const bool due = on && cmpViewUsesState(), cursor = on && A.pair.cmpCursorDue && A.cur && A.cur->cmpDone;
+    const bool due = !viewDone && on && cmpViewUsesState(), cursor = on && A.pair.cmpCursorDue && A.cur && A.cur->cmpDone;
     if ((due || cursor) && rowsHeld()) { SetTimer(A.hwnd, 26, ui::DRAG_TICK, nullptr); return; }
     KillTimer(A.hwnd, 26);
     if (due) cmpViewApply();
@@ -1243,7 +1244,7 @@ static void onCompare(CmpRes* raw) {
     cmpDeepEnded(l); // niente da calcolare (o tutto deciso subito): il primo calcolo è già finito
     cmpViewApply(); // la vista dei due, dal riquadro di App (con le righe che cmpDeepStart ha deciso subito)
     if (first) { A.pair.cmpCursorDue = false; cmpRowsCursorToView(); }
-    else if (A.pair.cmpCursorDue) cmpViewWhenIdle(); // la regola di fine calcolo non passa sotto un gesto
+    else if (A.pair.cmpCursorDue) cmpViewWhenIdle(true); // la regola di fine calcolo non passa sotto un gesto
 }
 
 // Il conto delle finestre col confronto acceso (g_cmpOnWins, comparefs.cpp): gli esiti ricordati (g_cmpV) si liberano

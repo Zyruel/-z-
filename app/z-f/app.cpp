@@ -656,10 +656,11 @@ static int firstShownItem() {
 // cursore né la voce li ha scelti l'utente (selMark e cursorToView)
 static bool cursorUntouched() { return !A.cursorMoved && selCount(nullptr) <= 1; }
 
-// Arrivate le destinazioni (resort, o una rilettura che le porta) o le prime righe del confronto: il cursore mai mosso
-// non resta dove l'ordine l'ha portato, forse fuori vista: passa alla prima voce in vista, con la selezione se è di una
-// voce sola, perché Canc e Ctrl+C agiscano solo su ciò che si vede (DESIGN §7, colonna Destinazione). Senza selezione
-// (un clic nel vuoto) si sposta il solo cursore; senza voci in vista niente resta selezionato. Resta mai mosso
+// Arrivate le destinazioni (resort, o una rilettura che le porta), le prime righe del confronto o la fine del suo primo
+// calcolo lungo: il cursore mai mosso non resta dove l'ordine l'ha portato, forse fuori vista: passa alla prima voce in
+// vista, con la selezione se è di una voce sola, perché Canc e Ctrl+C agiscano solo su ciò che si vede (DESIGN §7,
+// colonna Destinazione). Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza voci in vista niente
+// resta selezionato. Resta mai mosso
 static void cursorToView() {
     if (cursorHeld(A) || !cursorUntouched()) return;
     const bool selected = selCount(nullptr) > 0;

@@ -446,8 +446,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       in vista (righe vuote, intestazioni di gruppi chiusi) niente resta selezionato. Resta mai
       mosso. Con più voci selezionate la selezione non si tocca;
     - lo stesso al primo arrivo delle righe del confronto per una cartella, e di nuovo quando il suo
-      primo calcolo lungo ha finito (gruppi, ordine o filtro per Stato spostano le righe decise), a
-      gesto finito; non ai riconfronti dopo. Un calcolo ripartito prima della fine è ancora il primo;
+      primo calcolo lungo ha finito (gruppi o filtro per Stato spostano le righe decise), a gesto
+      finito; non ai riconfronti dopo. Un calcolo ripartito prima della fine è ancora il primo;
     - ordinando per Destinazione, finché il cursore è mai mosso e la sua voce non si vede né è
       selezionata, quella voce non vale da sola: Canc, Ctrl+C e Invio non agiscono su di lei, e allo
       stesso modo Ctrl+X, Maiusc+Canc e le altre azioni senza selezione; Esc non la seleziona e
@@ -1660,10 +1660,11 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   solo in parte, l'avviso è quello dell'anteprima cambiata, perché la voce può esserci ancora.
 - **La cartella della lista cambia senza un clic con la casella aperta** (sparisce; arriva l'esito in
   ritardo di «Vai a», di un preferito-file o di «Ricollega…»; una cartella aperta da fuori, un
-  profilo o un file trascinato fermo su una scheda cambiano scheda): «Nome non applicato: la
-  cartella è cambiata» (errore). Non avvisano un nome valido che quella strada conferma da sé, né la
-  cartella solo spostata, dove la casella resta. *Proposta:* copre gli avvisi della stessa occasione
-  («Cartella spostata in…») e resta quando la cartella nuova arriva.
+  profilo, una scheda trascinata qui da un'altra finestra o un file trascinato fermo su una scheda
+  cambiano scheda): «Nome non applicato: la cartella è cambiata» (errore). Non avvisano un nome
+  valido che quella strada conferma da sé, né la cartella solo spostata, dove la casella resta.
+  *Proposta:* copre gli avvisi della stessa occasione («Cartella spostata in…») e resta quando la
+  cartella nuova arriva.
 - **Chiudendo la finestra** con la rinomina aperta il nome si perde, senza avviso.
 
 ---

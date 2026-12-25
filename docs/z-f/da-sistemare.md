@@ -67,6 +67,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `finestra-prova.py`, `finestre-prova.py` (non provate). Da fare: disabilitare anche le loro finestre, dove il caso
   non ha bisogno del fuoco.
 
+- [ ] **[z]f: la prova dell'ordine per Destinazione si ferma a volte su «zzlk non si è aperta», causa non trovata**
+  (revisione del 200, mentre si usava il PC). `destinazione-vaia-prova.py` intera: 3 lanci su 4 fermi in tre punti
+  diversi, il quarto senza falliti. In uno l'intestazione era ordinata per Nome invece che per Destinazione, al caso
+  dopo Ctrl+1, Ctrl+2 e Ctrl+W: forse un tasto con Ctrl letto dopo che `con` ha già rimesso la tastiera (non
+  provato). Da fare: se ricapita, far salvare la foto ad `apri_zzlk` prima di uscire, e negli altri due casi
+  guardare che cosa distingue l'intestazione. Stesso giro: `filtro-casella-prova.py --finti` intera ha dato un
+  fallito su 189 («il clic sul vuoto delle schede dell'altro riquadro non lo attiva»), passato 3 volte su 3 da solo;
+  la foto del fallimento mostra il riquadro giusto attivo e la casella aperta.
+
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la
   trova e non fa niente, senza avviso. Le altre voci usano i nomi presi all'apertura: non colpiscono un altro file.
