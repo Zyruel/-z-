@@ -1,6 +1,6 @@
 # 198 · [z]f: con la rinomina aperta il nome non si perde col mouse, e se si perde lo si sa
 
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Con la rinomina della lista rimasta aperta (nome non valido) nessun clic lascia la cartella; chiudendo l'anteprima, o
