@@ -12,7 +12,7 @@
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
 | [181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete](181-zf-confronto-contenuto-veloce.md) | pronto | 180 | — |
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
-| [200 · [z]f: le tre correzioni decise, sul nome perso e sul confronto](200-zf-nome-perso-altri-casi-e-confronto.md) | pronto | — | — |
+| [200 · [z]f: le tre correzioni decise, sul nome perso e sul confronto](200-zf-nome-perso-altri-casi-e-confronto.md) | in corso | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 

@@ -1,6 +1,6 @@
 # 200 · [z]f: la cartella cambiata da fuori avvisa del nome perso, l'altro riquadro resta fermo, il confronto ripassa a calcolo finito
 
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Il nome di una rinomina non si perde più in silenzio quando la cartella cambia senza un clic, né per un clic sulle schede
