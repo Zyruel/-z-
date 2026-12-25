@@ -1625,6 +1625,15 @@ def main():
                w.p.poll() is not None and quanti(NONVALIDO) == 2)  # quello del riquadro e quello a comparsa
             riapri()
 
+        @blocco
+        def regola_fine_della_sessione():
+            sulla_riga_due(); w.tasto(F2); w.testo("r-spegni"); w.aspetta_letti(); azzera()
+            w.post(0x16, 1, 0)  # WM_ENDSESSION: Windows si spegne (la finestra di prova resta viva, qui)
+            ok("regola: allo spegnimento di Windows un nome valido si applica",
+               arriva(sul_disco("r-spegni.txt")))
+            riapri()
+            rimetti(sul_disco("r-spegni.txt"), sul_disco("ab cd.txt"))
+
     # 12. cambio di riquadro con F6. Lascia due riquadri
     @blocco
     def riquadri():

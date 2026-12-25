@@ -1559,8 +1559,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_ENDSESSION:
         // Windows si spegne o l'utente esce: dopo questo messaggio il processo può finire senza
-        // WM_DESTROY. Le schede e i salvataggi in coda si scrivono adesso: nessuno sta aspettando
-        if (wp) { InterlockedExchange(&WIN_LIVE->profClosing, 1); sessionEnd(); saveFlush(); logFlush(); }
+        // WM_DESTROY. Le schede e i salvataggi in coda si scrivono adesso: nessuno sta aspettando.
+        // È una chiusura anche per la casella del nome: la rinomina parte, senza aspettarne l'esito
+        if (wp) { renameCommitAll(); InterlockedExchange(&WIN_LIVE->profClosing, 1); sessionEnd(); saveFlush(); logFlush(); }
         return 0;
     case WM_DESTROY: {
         DestroyParts& dp = t_destroy;

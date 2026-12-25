@@ -1619,7 +1619,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 - **La casella del nome è aperta solo finché ha i tasti** (rinomina nella riga, lista o anteprima).
   Finché c'è, i tasti sono suoi (nessuna scorciatoia agisce) e il tasto destro dentro di lei non apre menu.
   - **Si fa altro** (un clic fuori dalla casella, anche sulla barra del titolo o nell'anteprima; un
-    comando; una scheda; un riquadro; un pannello o un menu; chiudere la finestra): il nome valido si
+    comando; una scheda; un riquadro; un pannello o un menu; chiudere la finestra o spegnere Windows): il nome valido si
     applica, quello non valido si annulla con l'avviso (errore) «Nome non applicato: non può contenere
     \ / : * ? " < > |». L'azione chiesta avviene, e la sua conferma non copre quell'avviso.
     - Vale anche per ciò che arriva da fuori: una scheda attivata o una voce mostrata da un'altra

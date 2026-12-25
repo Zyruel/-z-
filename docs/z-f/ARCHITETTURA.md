@@ -1384,7 +1384,8 @@ pool e della shell, non un difetto.
       nell'area non client: il destro e il centrale lì arrivano ad `appWndProc`, che glieli passa);
       dove il clic non c'è, `tabActivate`, `paneActivate`, `openFromOutside`, `gotoStart`, `optionsOpen`,
       `winOpenMenu`, il rilascio col destro (`Drop`, prima del menu; una destinazione che si sta
-      rinominando non riceve niente), `WM_ENTERMENULOOP`, `WM_APPCOMMAND` e `WM_CLOSE`.
+      rinominando non riceve niente), `WM_ENTERMENULOOP`, `WM_APPCOMMAND`, `WM_CLOSE` e
+      `WM_ENDSESSION` (allo spegnimento la rinomina parte e non si aspetta).
       I tasti no: finché la casella c'è sono suoi. *Perché in `appInput`:* corre prima di ogni gestore,
       che così non deve sapere della rinomina.
     - **Ciò che si sta rinominando** (`fileops.cpp`): dalla richiesta a `onFsDone` (`renameInFlight`)
