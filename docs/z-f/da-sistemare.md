@@ -48,6 +48,8 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   provato. F2 su una cartella, nome nuovo valido, doppio clic sulla sua riga fuori dalla casella (o clic sul suo
   preferito, su una scheda dentro di lei, su ← → che ci tornano): il primo clic conferma, la rinomina va su un thread e
   l'apertura parte sul percorso vecchio, che può non esserci più. Col clic centrale non succede (lì niente scheda).
+  Deciso da Zyruel il 25/12/2026, motivo: la regola del clic centrale, niente si apre su un nome che sta cambiando.
+  Da fare: il clic conferma e basta, col sinistro e col doppio clic; si riclicca a nome cambiato.
 
 - [ ] **Motore: DESIGN comune §7 non dice che il clic nella casella di una rinomina le ridà i tasti** (controllo del
   195; `dev-core`, `docs/core/DESIGN.md`, «Casella di testo», «Col mouse»). Dice che la tastiera resta a chi l'aveva,

@@ -655,6 +655,8 @@ Ogni motivo è stato proposto da Claude e scelto da Zyruel tra le ragioni offert
   menu della finestra; col solo sinistro si andava contro «un clic in qualunque punto».
 - **Due avvisi nella stessa occasione: vince l'altro, o uno solo con i due testi.** Il nome perso non si capisce
   guardando lo schermo, la cartella nuova sì; l'avviso doppio è più lungo.
+- **Clic che confermando un nome porta dentro la cartella rinominata: aprire col nome nuovo.** Il clic farebbe ciò che
+  si è chiesto, ma deve aspettare l'esito della rinomina. Resta: conferma e basta, come il clic centrale.
 
 ## Operazioni sui file
 
