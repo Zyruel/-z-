@@ -1664,8 +1664,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   profilo o un file trascinato fermo su una scheda cambiano scheda):
   «Nome non applicato: la cartella è cambiata» (errore). Non avvisano un nome
   valido che quella strada conferma da sé, né la cartella solo spostata, dove la casella resta.
-  Copre gli avvisi della stessa occasione («Cartella spostata in…») e resta quando la cartella nuova
-  arriva. Vale anche quando si riapre la cartella in cui si è già (un esito in ritardo).
+  Copre gli altri avvisi («Cartella spostata in…») e resta quando la nuova arriva. Vale anche se si
+  riapre la stessa cartella.
 - **Chiudendo la finestra** con la rinomina aperta il nome si perde, senza avviso.
 
 ---
