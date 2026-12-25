@@ -381,8 +381,6 @@ def main():
         ok("confronto, lo stesso nel lato che non comanda: a destra niente resta selezionato fuori vista",
            len(ultime_tre(1360)) == 1)
         w.chiudi()
-        if not finti:
-            return
 
         # --- la copia nella stessa cartella: contano le eliminazioni avvenute nella sua lista ------------------------
         scrivi_impostazioni(nuovi["impostazioni.txt"])
@@ -761,10 +759,11 @@ def main():
         su()
         rileggi()
         apri_zzlk()
-        w.tasto(DOWN)
-        w.tasto(UP)
-        w.ultimo_post = 0
-        w.con([P["CTRL"]], ord("T"))
+        # Mandati anche loro, come Ctrl+T: messi in coda, lui li scavalcava e andavano alla scheda nuova. Senza
+        # l'attesa di premuti: la scheda va cambiata prima che le destinazioni arrivino
+        for mods, vk in (([], DOWN), ([], UP), ([P["CTRL"]], ord("T"))):
+            w.ultimo_post = 0
+            w.con(mods, vk)
         arrivate()
         w.con([P["CTRL"]], ord("1"))
         time.sleep(1.0)

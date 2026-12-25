@@ -441,11 +441,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     - il cursore mai mosso, con al più una voce selezionata (sua o di un'altra riga, dopo F6 nel
       confronto), con le destinazioni arrivate passa alla prima voce in vista (la prima che si vede
       per intero; se nessuna, quella che spunta), con la selezione se c'era, anche nel confronto e a
-      lista scorsa. Resta mai mosso. Con più voci selezionate la selezione non si tocca;
+      lista scorsa. Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza nessuna voce
+      in vista (righe vuote, intestazioni di gruppi chiusi) niente resta selezionato. Resta mai
+      mosso. Con più voci selezionate la selezione non si tocca;
     - lo stesso al primo arrivo delle righe del confronto per una cartella, non ai riconfronti dopo
-      (*Proposta:* neanche quando i totali e i contenuti calcolati dopo spostano le righe).
-      Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza nessuna voce in vista
-      (righe vuote, intestazioni di gruppi chiusi) niente resta selezionato;
+      (*Proposta:* neanche quando i totali e i contenuti calcolati dopo spostano le righe);
     - ordinando per Destinazione, finché il cursore è mai mosso e la sua voce non si vede né è
       selezionata, quella voce non vale da sola: Canc, Ctrl+C e Invio non agiscono su di lei, e allo
       stesso modo Ctrl+X, Maiusc+Canc e le altre azioni senza selezione; Esc non la seleziona e

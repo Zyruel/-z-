@@ -39,7 +39,6 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **«Vai a» e gli zip:** il percorso di uno zip si apre come cartella (con i parametri si esegue) e ha la sua icona.
 - **Ordine per Destinazione:** le destinazioni che arrivano non spostano le righe durante un clic o un trascinamento.
 - **Confronto per Destinazione:** entrando in una cartella, una voce finita fuori vista tra le righe vuote non resta selezionata.
-- **Copia nella stessa cartella, per Destinazione:** un Maiusc+Canc annullato o un Canc altrove non fermano il cursore.
 - **Questo PC per Destinazione:** quando si rilegge, la lista non scorre durante un clic o un trascinamento.
 - **Filtro strettissimo:** la × non c'è e resta spazio per il testo scritto; Esc toglie il filtro.
 - **Cursore del filtro:** si vede solo dove va ciò che scrivi, non con menu, pannelli o nell'altra lista.

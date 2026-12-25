@@ -4603,7 +4603,8 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     - Avvenuta vuol dire: per il Cestino `done > 0` in `onFileJob`; per «delete» della shell
       (Maiusc+Canc, e Maiusc+Elimina del menu completo) che dopo `InvokeCommand` una delle prime
       64 voci non c'è più (`smGone`, sul thread del menu: la shell non dà l'esito, e alla sua
-      conferma si può dire no).
+      conferma si può dire no). Misurato (25/12, disco locale): 64 voci tutte al loro posto,
+      1,3 ms.
   - `cursorHeld` (mosso, o un ordine che non è Destinazione) decide `cursorSeenAt`, il primo
     riordino di Questo PC e `cursorName`: schede salvate e Dividi hanno il nome sotto il cursore, o
     niente (la prima voce) se non ci si sta sopra.
