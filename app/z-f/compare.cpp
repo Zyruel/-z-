@@ -1160,7 +1160,7 @@ static void cmpDeepStart() {
     res->id[0] = r->id[0];
     res->id[1] = r->id[1];
     for (const CmpJob& j : r->jobs) res->upd.emplace_back(j.row, (uint8_t)CMP_OVER);
-    onCmpDeep(res.release());
+    onCmpDeep(res.release(), false); // la vista la rifà onCompare, che chiama: la regola di fine calcolo viene dopo
 }
 
 // Nessuna riga è più "in calcolo" per la prima volta in queste due cartelle (un calcolo ripartito da una rilettura
