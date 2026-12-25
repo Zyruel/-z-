@@ -391,7 +391,6 @@ static DWORD dropAsk(POINT screen, DWORD allowed, DWORD preferred) {
     ScreenToClient(A.hwnd, &c);
     SetForegroundWindow(A.hwnd); // per Esc e per i clic, se il trascinamento veniva da un'altra app
     g_dropChoice = 0;
-    renameCommitAll(); // un menu è «fare altro», e da un'altra app non c'è nessuna pressione che lo faccia
     menuOpenDrop((float)c.x, (float)c.y, allowed, preferred);
     while (A.menu.open && A.menu.kind == MENU_DROP) {
         if ((A.dirty || animating())) render();
@@ -681,6 +680,8 @@ struct DropTarget : IDropTarget {
             else workStartFailed(L"Impossibile aggiungere ai preferiti");
             return S_OK;
         }
+        if (right) renameCommitAll(); // un menu è «fare altro», e da un'altra app non c'è nessuna pressione che lo faccia
+        if (renameInFlight(path)) return S_OK; // la destinazione si sta rinominando: il nome di prima non si usa
         if (right) {
             fx = dropAsk(sp, allowed, fx);
             if (!fx) return S_OK;

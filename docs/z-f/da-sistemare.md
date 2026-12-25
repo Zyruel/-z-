@@ -16,11 +16,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z]f: rilascio col destro sulla cartella che si sta rinominando** (controllo del 202; `app/z-f/drag.cpp`, `Drop` e
-  `dropAsk`; dal codice, non provato). Casella aperta su una cartella, da un'altra app si trascina col destro un file
-  su di lei: il menu conferma il nome, ma il rilascio tiene il percorso di prima e la copia scelta finisce in un errore
-  di Windows. Da fare: la regola del nome che cambia anche qui (la destinazione col nome di prima non si usa).
-
 - [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
   usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`. Dal codice, due cause possibili,
   non provate: il filtro rimasto vuoto (la "o" mandata non è arrivata), o la finestra senza il fuoco, che non disegna il

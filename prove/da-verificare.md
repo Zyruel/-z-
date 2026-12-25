@@ -11,6 +11,12 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Rilascio sulla cartella che si sta rinominando (prompt 202, z-f-dev, dicembre 2026)
+
+Non provato: i messaggi non fanno un trascinamento. Con `Prova.trascina` e `Prova.explorer`, a PC libero:
+- F2 su una cartella di prova, scrivi un nome nuovo, poi da una finestra di Explorer aperta dalla prova trascina col
+  destro un file finto sulla sua riga: il nome si applica, nessun menu, il file non si copia e non c'è errore di Windows.
+
 ## Maiusc+Canc vero durante una copia nella stessa cartella (prompt 199, z-f-dev, dicembre 2026)
 
 Provato a messaggi con la shell finta (`destinazione-vaia-prova.py`). Resta, con lo schermo:

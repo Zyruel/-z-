@@ -1632,7 +1632,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     ancora suoi. **Esc** annulla.
   - **Ciò che si sta rinominando non si apre col nome di prima**, né ciò che ha dentro (dalla riga, da
     un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale): il clic conferma il
-    nome e basta. Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu.
+    nome e basta. Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu,
+    né quello di un file rilasciato col destro.
     Una scheda che deve per forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
   - **Cambio venuto da fuori:** il nome si scarta con un avviso (errore).
     - La voce eliminata o rinominata: «Nome non applicato: la voce non c'è più». *Proposta:* se
