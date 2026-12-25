@@ -384,6 +384,12 @@ struct PairState {
     double cmpDeepMs = 0, cmpDeepPrepMs = 0; // il thread; e la preparazione dei lavori sul thread UI (cmpDeepStart)
 };
 
+// Un'eliminazione chiesta (delAsk, fileops.cpp): la lista che la chiede e il suo numero, per selMark
+struct DelAsk {
+    std::wstring key; // "" se la cartella non si vede
+    uint32_t n = 0;
+};
+
 // Lo stato di una finestra. Lo stato dell'interfaccia (finestra, scala, tema, frame, GPU, F12, menu…)
 // è nella base UiState (core/ui.h), che il motore legge con UI; il riquadro attivo (lista principale,
 // navigazione, schede, anteprima) nella base PaneState; le colonne della finestra nella base TableWin
@@ -534,6 +540,9 @@ struct App : UiState, PaneState, TableWin {
     double fileOpMs = 0;              // F12: ultima copia, spostamento o eliminazione (sul thread)
     double syncMs[4] = {};            // F12: l'ultima Copia → o ←: il ricontrollo del disco, la copia accanto, il Cestino della vecchia, la rinomina (thread)
     int syncReplaced = 0;             // …e quante sostituzioni
+    uint32_t delAsks = 0;             // le eliminazioni chieste: il numero di ognuna (delAsk)
+    // Per lista e cartella (DelAsk::key), il numero dell'ultima eliminazione avvenuta: selMark
+    std::unordered_map<std::wstring, uint32_t> deletes;
     double copyNamesMs = 0;           // F12: nomi liberi dell'ultima copia nella stessa cartella (thread)…
     int copyNamesN = 0;               // …e quanti
     double undoRecMs = 0, undoMs = 0; // F12: registrazione nella cronologia (UI), ultimo annulla o ripeti (thread)
@@ -742,7 +751,7 @@ static void cmpLeadChanged();             // compare.cpp: il riquadro attivo è 
 static void cmpCursorFollow(int from);    // compare.cpp: dopo paneActivate, dal riquadro from all'altro dei due: il cursore va alla voce dello stesso posto
 static PaneState* cmpScrollLead();        // compare.cpp: col confronto, in un riquadro che non comanda: lo stato di quello che comanda (lo scorrimento è suo); altrimenti nullptr
 static bool cmpScrollFollow();            // compare.cpp: il riquadro di App prende lo scorrimento di chi comanda (true se lo ha preso)
-static void cmpOtherCursorToView();       // compare.cpp: arrivate le destinazioni, il cursore mai mosso dell'altro lato (cursorToView)
+static void cmpOtherCursorToView();       // compare.cpp: arrivate le destinazioni o le prime righe, il cursore mai mosso dell'altro lato (cursorToView)
 static bool cmpMenuFilter(int c, float x, double t0); // compare.cpp: il menu del filtro di una colonna con i conteggi delle righe unite (menuOpenFilter); false: il menu di sempre
 #ifdef ZF_DEV
 static void cmpFrameCheck();              // compare.cpp (solo build di prova): il registro dice un fotogramma disegnato con le righe unite cadute (prove\confronto-prova.py rilettura)
@@ -827,6 +836,8 @@ static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path
 static const wchar_t* errWhy(DWORD err);          // fileops.cpp: perché un elemento non si è potuto usare, per gli avvisi
 static void deleteSelected(bool permanent);       // fileops.cpp: selezione nel Cestino (permanent: Shift+Canc, alla shell)
 static void recyclePaths(std::vector<std::wstring> src); // fileops.cpp: questi percorsi nel Cestino
+static DelAsk delAsk(const std::wstring& dir);    // fileops.cpp: un'eliminazione chiesta nella lista di A che mostra dir
+static void delDone(const DelAsk& ask);           // fileops.cpp: avvenuta: per la copia in corso conta (selMark)
 static bool closeDeferred();                      // fileops.cpp: WM_CLOSE con operazioni sui file in corso o lo scambio dell'exe in corso (l'ultima finestra)
 static bool winsLeaveClaim();                     // main.cpp: questa finestra può uscire senza lasciare il processo senza finestre (una nascosta in attesa conta); prenota l'uscita, con un conto solo
 static void winsLeft();                           // main.cpp: WM_DESTROY, dopo winsClosingState: la prenotazione di winsLeaveClaim finisce

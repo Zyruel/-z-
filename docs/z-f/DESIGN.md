@@ -275,7 +275,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     trascinato sopra la finestra, o per il tempo di un doppio clic dopo un clic (col sinistro o col
     destro). Lo stato, il totale e la destinazione compaiono sul posto, e le righe si riordinano
     dopo. Per le destinazioni vale in ogni lista. Una cartella riletta perché è cambiata le sposta
-    anche allora.
+    anche allora, ma non fa scorrere la lista.
   - *Il riordino a ogni filtro:* un filtro o un gruppo nuovo rifà l'ordine di tutte le righe (circa
     10 ms a 100.000 voci per Data, Dimensione e Tipo): si tiene così.
   - *Filtri e gruppi per riga:* un filtro (testo, colonna, Stato) passa o no per la riga intera, e
@@ -439,11 +439,13 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       sulla prima voce e non porta la lista via dalla cima. Nel confronto lo scorrimento non si
       muove; durante una rinomina la riga del nome resta in vista comunque;
     - il cursore mai mosso, con al più una voce selezionata (sua o di un'altra riga, dopo F6 nel
-      confronto), con le destinazioni arrivate passa alla prima voce in vista (la prima che si
-      vede per intero; se nessuna, quella che spunta), con la selezione se c'era, anche nel confronto
-      e a lista scorsa. Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza nessuna
-      voce in vista (righe vuote, intestazioni di gruppi chiusi) niente resta selezionato. Resta mai
-      mosso. Con più voci selezionate la selezione non si tocca;
+      confronto), con le destinazioni arrivate passa alla prima voce in vista (la prima che si vede
+      per intero; se nessuna, quella che spunta), con la selezione se c'era, anche nel confronto e a
+      lista scorsa. Resta mai mosso. Con più voci selezionate la selezione non si tocca;
+    - lo stesso al primo arrivo delle righe del confronto per una cartella, non ai riconfronti dopo
+      (*Proposta:* neanche quando i totali e i contenuti calcolati dopo spostano le righe).
+      Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza nessuna voce in vista
+      (righe vuote, intestazioni di gruppi chiusi) niente resta selezionato;
     - ordinando per Destinazione, finché il cursore è mai mosso e la sua voce non si vede né è
       selezionata, quella voce non vale da sola: Canc, Ctrl+C e Invio non agiscono su di lei, e allo
       stesso modo Ctrl+X, Maiusc+Canc e le altre azioni senza selezione; Esc non la seleziona e
@@ -1310,8 +1312,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       copia non lo porta via);
     - in ordine per Destinazione il cursore mai mosso non è una scelta (colonna Destinazione):
       finché resta tale, senza filtri di colonna né gruppi chiusi, la copia lo prende anche se
-      l'ordine l'ha spostato o la cartella è stata riaperta, non se intanto si è eliminato
-      qualcosa;
+      l'ordine l'ha spostato o la cartella è stata riaperta, non se intanto in quella lista si è
+      eliminato qualcosa (un Maiusc+Canc annullato o un Canc nell'altro riquadro non contano).
+      *Proposta:* non conta neanche un'eliminazione ancora in corso quando la copia finisce;
     - se la copia c'è ma un filtro o un gruppo chiuso la nasconde, un avviso col suo nome e il
       motivo ("Copia creata: note (6).txt, nascosta dal filtro", "…, in un gruppo chiuso"), anche
       quando il cursore non ci va perché nella stessa lista si è cambiata selezione: si sa sempre

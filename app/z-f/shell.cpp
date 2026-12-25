@@ -227,6 +227,7 @@ struct SmReq {
     bool background = false, drives = false, shift = false, pasteOk = false;
     POINT pt = {};
     std::wstring pasteLabel, refreshLabel, pasteDest;
+    DelAsk del;                                  // «delete»: chi elimina (delAsk), per selMark
 };
 struct SmRes {
     int slot, cmd = SM_NONE, items = 0;
@@ -237,6 +238,8 @@ struct SmRes {
     double buildMs = -1;                         // menu: costruzione; comando: tutto prima di InvokeCommand
     std::wstring folder, cursorName, pasteDest, what;
     std::vector<std::wstring> names;
+    DelAsk del;
+    bool removed = false;                        // «delete»: qualcosa è stato eliminato davvero (smGone)
 };
 ZF_WORK(WM_APP_SHELLMENU, SmRes)
 struct SmCtx { IContextMenu2* cm2 = nullptr; IContextMenu3* cm3 = nullptr; }; // sottomenu delle estensioni
@@ -355,6 +358,24 @@ static void smInvoke(IContextMenu* cm, const SmReq* r, LPCSTR verbA, LPCWSTR ver
     if (owner && GetWindowThreadProcessId(owner, nullptr) == GetCurrentThreadId()) OleFlushClipboard();
 }
 
+// Dopo «delete» la shell non dice se ha eliminato (alla sua conferma si può dire no): lo dice il disco. Sul thread
+// del menu, dopo InvokeCommand, che elimina lì dentro; basta una voce che non c'è più. Se ne guardano al più 64:
+// dire no a migliaia di voci in rete non tiene occupato il menu
+static bool smGone(const SmReq* r) {
+    if (r->drives) return false;
+    const double t0 = nowMs();
+    const size_t n = std::min<size_t>(r->names.size(), 64);
+    bool gone = false;
+    for (size_t i = 0; i < n && !gone; i++) {
+        if (GetFileAttributesW(longPath(joinPath(r->folder, r->names[i].c_str())).c_str()) != INVALID_FILE_ATTRIBUTES) continue;
+        const DWORD e = GetLastError();
+        gone = e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
+    }
+    const double ms = nowMs() - t0;
+    if (ms > ui::LOG_MENU) hitchLog("controllo dopo l'eliminazione lento", (unsigned)n, ms);
+    return gone;
+}
+
 // Comando senza menu (shellVerb, shellVerbPath). Si esegue anche se nel frattempo l'utente ha
 // cliccato altrove: lo ha chiesto lui, e le finestre che apre (conferma, Proprietà, Apri con) sono
 // quelle che aspetta. Il tempo si misura anche se la shell non trova il percorso (rete che non
@@ -377,6 +398,7 @@ static void smRunVerb(HWND w, const SmReq* r, SmRes* res) {
     std::wstring verbW(r->verb.begin(), r->verb.end()); // ASCII
     smInvoke(cm, r, r->verb.c_str(), verbW.c_str(), r->shift, false, false);
     res->invoked = true;
+    if (r->verb == "delete") res->removed = smGone(r);
     DestroyMenu(m);
     cm->Release();
 }
@@ -389,6 +411,7 @@ static void smRun(HWND w, SmCtx& ctx, SmReq* r) {
     res->cursorName = r->cursorName;
     res->pasteDest = r->pasteDest;
     res->names = r->names;
+    res->del = r->del;
     if (!r->verb.empty()) {
         smRunVerb(w, r, res);
         if (!PostMessageW(r->main, WM_APP_SHELLMENU, 0, (LPARAM)res)) delete res;
@@ -441,7 +464,11 @@ static void smRun(HWND w, SmCtx& ctx, SmReq* r) {
         else if (!_wcsicmp(verb, L"paste") && (r->background || !r->pasteDest.empty())) res->cmd = SM_PASTE_INTO;
         else if (!_wcsicmp(verb, L"copy") && files) res->cmd = SM_COPY;
         else if (!_wcsicmp(verb, L"cut") && files) res->cmd = SM_CUT;
-        else { smInvoke(cm, r, MAKEINTRESOURCEA(cmd - 1), MAKEINTRESOURCEW(cmd - 1), shift, GetKeyState(VK_CONTROL) < 0, true); res->invoked = true; }
+        else {
+            smInvoke(cm, r, MAKEINTRESOURCEA(cmd - 1), MAKEINTRESOURCEW(cmd - 1), shift, GetKeyState(VK_CONTROL) < 0, true);
+            res->invoked = true;
+            if (!_wcsicmp(verb, L"delete")) res->removed = smGone(r); // Maiusc+Elimina del menu completo
+        }
     }
     if (m) DestroyMenu(m);
     if (cm) cm->Release();
@@ -559,6 +586,7 @@ static void showContextMenu(POINT screenPt, bool background) {
     r->refreshLabel = std::wstring(L"Aggiorna\t") + shortcutFor(M_REFRESH);
     if (items.size() == 1 && (A.cur->e[items[0]].attr & FILE_ATTRIBUTE_DIRECTORY) && !A.cur->isDrives)
         r->pasteDest = joinPath(A.cur->path, A.cur->name(A.cur->e[items[0]])); // "Incolla" su una cartella
+    r->del = delAsk(A.cur->path); // per Maiusc+Elimina dal menu
     smSend(r, L"Il menu di Windows è ancora occupato");
 }
 
@@ -589,6 +617,7 @@ static void shellVerb(const char* verb, bool shift = false) {
     for (uint32_t ei : items) r->names.emplace_back(A.cur->name(A.cur->e[ei]), A.cur->e[ei].nameLen);
     r->drives = A.cur->isDrives;
     r->shift = shift;
+    if (!strcmp(verb, "delete")) r->del = delAsk(A.cur->path);
     r->what = items.size() == 1 ? r->names[0] : std::to_wstring(items.size()) + L" elementi";
     smSend(r, L"Windows è ancora occupato con un altro comando");
 }
@@ -640,6 +669,7 @@ static void onShellMenu(SmRes* r) {
     if (r->buildMs >= 0 && r->verb) { A.verbMs = r->buildMs; A.verbItems = r->items; }
     else if (r->buildMs >= 0) { A.menuMs = r->buildMs; A.menuItems = r->items; }
     if (r->verb && FAILED(r->verbErr)) smVerbFailed(r);
+    if (r->removed) delDone(r->del); // Maiusc+Canc annullato non conta
     bool here = A.cur && !_wcsicmp(A.cur->path.c_str(), r->folder.c_str());
     // Un menu aperto nell'anteprima: Aggiorna e Rinomina valgono per la sua lista, se mostra ancora quella cartella
     ListPane* pv = here ? nullptr : previewPaneFor(r->folder);

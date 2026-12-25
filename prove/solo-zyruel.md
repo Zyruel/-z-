@@ -29,6 +29,13 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## Questo PC riletto sotto un gesto (prompt 199, z-f-dev, dicembre 2026)
+
+- (Zyruel) con una chiavetta e almeno un'unità di rete collegata: Questo PC ordinato per Destinazione in una finestra
+  così bassa da non mostrare tutte le unità, un clic su un'unità in vista e la barra di scorrimento tenuta col mouse (o
+  un file trascinato sopra la lista) mentre si inserisce la chiavetta: la lista non scorre, anche se la riga del
+  cursore si sposta fuori vista.
+
 ## Appunti in ritardo sotto un menu (z-f-dev, dicembre 2026)
 
 - (Zyruel) con gli appunti tenuti aperti da un altro programma: clic nel campo del filtro con del testo, Ctrl+A,

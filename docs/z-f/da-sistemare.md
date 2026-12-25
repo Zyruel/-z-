@@ -40,6 +40,18 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   una scheda trascinata. Strade: (a) resta così, «un clic in qualunque punto attiva il riquadro» (DESIGN §7); (b) anche
   lì il riquadro resta quello, come col clic nella lista, e la prova cambia strada.
 
+- [ ] **[z]f: la copia nella stessa cartella che finisce mentre si elimina va lo stesso sul cursore** (prompt 199;
+  `app/z-f/fileops.cpp`, `delDone`; *Proposta* in DESIGN §7). Dal codice, non provato. Per Destinazione, cursore mai
+  mosso: durante la copia Canc su molte voci; se la copia finisce prima dell'eliminazione, o con la conferma di
+  Maiusc+Canc ancora aperta, il cursore va sulla copia. Strade: (a) resta così, conta solo ciò che è avvenuto; (b)
+  conta anche quella in corso, e allora un Maiusc+Canc annullato dopo la fine della copia l'avrebbe fermata lo stesso.
+
+- [ ] **[z]f: nel confronto per Destinazione i lotti del primo calcolo possono riportare fuori vista la selezione**
+  (controllo del 199; `app/z-f/compare.cpp`, `onCompare`, `onCmpDeep`; *Proposta* in DESIGN §7). Dal codice, non
+  provato. La «prima voce in vista» scatta al primo arrivo delle righe; con i gruppi o il filtro per Stato, una riga
+  «in calcolo» poi decisa cambia posto, resta selezionata e Canc agisce su di lei. Strade: (a) resta così, come detto
+  («al primo arrivo delle righe»); (b) si rifà anche quando il primo calcolo ha finito.
+
 ## Da correggere
 
 - [ ] **[z]f: confermando col clic il nome di una cartella, ciò che si apre subito dopo usa ancora il nome di prima**
@@ -47,29 +59,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   provato. F2 su una cartella, nome nuovo valido, doppio clic sulla sua riga fuori dalla casella (o clic sul suo
   preferito, su una scheda dentro di lei, su ← → che ci tornano): il primo clic conferma, la rinomina va su un thread e
   l'apertura parte sul percorso vecchio, che può non esserci più. Col clic centrale non succede (lì niente scheda).
-
-- [ ] **[z]f: accendendo il confronto per Destinazione la voce selezionata può scivolare fuori vista** (controllo del
-  196; `app/z-f/compare.cpp`, `cmpViewApply`; c'era già prima). Dal codice, non provato. Destinazioni già lette,
-  cursore mai mosso, F5: arrivano le righe, le righe vuote spingono giù la voce selezionata, la lista non la segue e
-  Canc agisce su di lei. **Deciso** (Zyruel, 25/12/2026): al primo arrivo delle righe vale la regola «prima voce in
-  vista», come all'arrivo delle destinazioni, così non si agisce su ciò che non si vede.
-
-- [ ] **[z]f: per la copia nella stessa cartella contano come eliminazione anche quelle non avvenute lì** (revisione
-  del 196; `app/z-f/fileops.cpp`, `g_deleteAsks`; c'era già prima). Dal codice, non provato. Il contatore è della
-  finestra e conta le richieste: con la copia in corso, un Maiusc+Canc poi annullato o un Canc nell'altro riquadro
-  lasciano il cursore dov'è invece di portarlo sulla copia. Da fare: contare per lista e solo le eliminazioni avvenute
-  (di quella della shell con Maiusc+Canc oggi l'esito non torna).
-
-- [ ] **[z]f: Questo PC riletto per Destinazione può scorrere sotto un gesto** (revisione del 196; `app/z-f/app.cpp`,
-  `resort`; c'era già prima). Dal codice, non provato. `linksDrivesFill` riordina subito anche con un gesto in corso, e
-  `resort` chiama `ensureVisible` senza guardare `rowsHeld()`, che `onListing` invece rispetta: con più unità di quante
-  se ne vedono, inserita una chiavetta mentre si trascina un file, la lista può scorrere sotto il mouse. Da fare: per la
-  cartella riletta (`seenBefore`) non scorrere se `rowsHeld()`, salvo rinomina.
-
-- [ ] **[z]f: la rilettura per Destinazione non ha una misura** (revisione del 196; `app/z-f/app.cpp`, `onListing`,
-  `app/z-f/links.cpp`, `linksKnown`; c'era già prima). `linksKnown` compone una stringa per ogni collegamento, due volte
-  a rilettura, sul thread UI, e F12 misura solo l'ordinamento (CLAUDE.md, principio 2). Da fare: misurare la rilettura
-  di una cartella con migliaia di `.lnk` e scrivere la riga «Misurato» in ARCHITETTURA, «Collegamenti».
 
 - [ ] **Motore: DESIGN comune §7 non dice che il clic nella casella di una rinomina le ridà i tasti** (controllo del
   195; `dev-core`, `docs/core/DESIGN.md`, «Casella di testo», «Col mouse»). Dice che la tastiera resta a chi l'aveva,

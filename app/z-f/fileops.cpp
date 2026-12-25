@@ -452,6 +452,8 @@ struct FileJob {
     std::wstring copyHere;          // la prima copia fatta nella cartella dell'originale ("nome (2)")…
     int copiesHere = 0;             // …e quante (in un Incolla misto le altre arrivano col loro nome)
     std::wstring selMark;           // copia: dove guardava l'utente alla partenza (selMark), per il cursore
+    DelAsk del;                     // J_RECYCLE: chi elimina (delAsk), per selMark
+    uint32_t delSince = 0;          // copia: A.delAsks alla partenza
     double namesMs = 0;             // copia nella stessa cartella: tempo dei nomi liberi (copyFreeName)
     int named = 0;                  // e quanti
     uint32_t pushMark = 0;          // J_INVERT: UH.pushes alla partenza
@@ -1090,8 +1092,35 @@ static std::wstring selPrint(bool kinds) {
     }
     return m;
 }
-// Le eliminazioni chieste dall'utente in questa finestra (deleteSelected, recyclePaths), per selMark
-static thread_local uint32_t g_deleteAsks = 0;
+
+// La lista che mostra dir, per selMark e delAsk: l'anteprima da scambiare con PaneScope, o nullptr se A va già bene
+// (preview: è un'anteprima)
+static ListPane* selPane(const std::wstring& dir, bool& preview) {
+    ListPane* pp = g_inPane ? nullptr : previewPaneFor(dir);
+    preview = g_inPane || pp;
+    return pp;
+}
+
+// La lista di A (lista o anteprima, e scheda) e la sua cartella
+static std::wstring selListId(bool preview) { return (preview ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|"; }
+static std::wstring selDirKey(bool preview) { return selListId(preview) + dirKey(A.cur->path); }
+
+// Le eliminazioni contano per la lista che le chiede, e per la cartella: quelle di un'altra lista (l'altro riquadro) o
+// di un'altra cartella non toccano il segno di quella della copia
+static DelAsk delAsk(const std::wstring& dir) {
+    bool preview;
+    PaneScope ps(selPane(dir, preview));
+    DelAsk ask;
+    ask.n = ++A.delAsks;
+    if (A.cur && samePath(dir, A.cur->path)) ask.key = selDirKey(preview);
+    return ask;
+}
+
+static void delDone(const DelAsk& ask) {
+    if (ask.key.empty()) return;
+    uint32_t& last = A.deletes[ask.key];
+    if (ask.n > last) last = ask.n;
+}
 
 // Dove guarda l'utente nella cartella dir, nella lista o nell'anteprima che la mostra: scheda e selPrint
 // (una selezione cambiata e riportata allo stesso numero non passa per uguale). Se è uguale alla partenza e all'esito di una copia, lì
@@ -1099,22 +1128,25 @@ static thread_local uint32_t g_deleteAsks = 0;
 // Con la tastiera nell'anteprima (Ctrl+V lì) A è già l'anteprima (PaneScope). Il segno dice anche
 // quale lista: la principale e l'anteprima possono mostrare la stessa cartella una dopo l'altra, e
 // due segni uguali per caso porterebbero il cursore in quella che l'utente non usava.
-// A.loading (ListNav) non si scambia col PaneScope: è della principale, e conta solo per lei
-static std::wstring selMark(const std::wstring& dir) {
-    ListPane* pp = g_inPane ? nullptr : previewPaneFor(dir);
-    bool pane = g_inPane || pp;
+// A.loading (ListNav) non si scambia col PaneScope: è della principale, e conta solo per lei.
+// since: A.delAsks alla partenza della copia; contano le eliminazioni chieste dopo e avvenute
+static std::wstring selMark(const std::wstring& dir, uint32_t since) {
+    bool pane;
+    ListPane* pp = selPane(dir, pane);
     if (!pane && (!A.cur || A.loading)) return L"";
     PaneScope ps(pp);
     if (!A.cur || !samePath(dir, A.cur->path)) return L"";
     // Per Destinazione il cursore mai mosso e la voce selezionata (anche su un'altra riga) l'utente non li ha scelti, e
     // cursorToView li sposta, li toglie e li rimette da sé: di suo ci sono solo il filtro per nome, ciò che ha eliminato
-    // (la selezione passata alla voce dopo, con Canc, è sua) e i gesti che cambiano la selezione lasciando fermo il
+    // qui (la selezione passata alla voce dopo, con Canc, è sua) e i gesti che cambiano la selezione lasciando fermo il
     // cursore (TabList::selGestures). Quante voci sono selezionate quindi non conta. Con un filtro di colonna o un
     // gruppo chiuso, e negli altri ordini, vale l'impronta intera
     const bool untouched = !cursorHeld(A) && cursorUntouched() && !A.colFilter.any() && A.groupClosed.empty();
-    return std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" +
-           (untouched ? L"nato|" + std::to_wstring(A.selGestures) + L"|" + std::to_wstring(g_deleteAsks) + L"|" + A.filter
-                      : selPrint(false));
+    const std::wstring id = selListId(pane);
+    if (!untouched) return id + selPrint(false);
+    const auto d = A.deletes.find(selDirKey(pane));
+    const bool deleted = d != A.deletes.end() && d->second > since;
+    return id + L"nato|" + std::to_wstring(A.selGestures) + (deleted ? L"|eliminato|" : L"||") + A.filter;
 }
 
 // Stessa lista e stessa scheda, il resto del segno a parte: l'utente lì ha cambiato solo cursore o
@@ -1135,7 +1167,8 @@ static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const 
     j->dest = dest;
     j->destName = destName;
     j->notify = notify;
-    if (!move) j->selMark = selMark(dest);
+    j->delSince = A.delAsks;
+    if (!move) j->selMark = selMark(dest, j->delSince);
     return fileJobStart(j);
 }
 
@@ -1172,7 +1205,8 @@ static void pasteFiles(const std::wstring& dest) {
     j->kind = J_PASTE;
     j->dest = dest.empty() ? A.cur->path : dest;
     j->destName = tabTitleFor(j->dest);
-    j->selMark = selMark(j->dest); // Taglia o Copia si sa solo sul thread: serve solo a una copia
+    j->delSince = A.delAsks;
+    j->selMark = selMark(j->dest, j->delSince); // Taglia o Copia si sa solo sul thread: serve solo a una copia
     fileJobStart(j);
 }
 
@@ -1180,9 +1214,7 @@ static void pasteFiles(const std::wstring& dest) {
 // definitivo e lo chiede lei.
 static void deleteSelected(bool permanent) {
     if (!A.cur || zipReadOnly()) return;
-    // Niente da eliminare (selectedEntries vuoto): non conta come eliminazione per selMark
     if (selCount(nullptr) == 0 && !cursorActs()) return;
-    g_deleteAsks++;
     if (A.cur->isDrives || permanent || !oleReady()) { shellVerb("delete", permanent); return; }
     std::vector<std::wstring> src;
     for (uint32_t ei : selectedEntries()) src.push_back(joinPath(A.cur->path, A.cur->name(A.cur->e[ei])));
@@ -1192,9 +1224,9 @@ static void deleteSelected(bool permanent) {
 // Questi percorsi nel Cestino (anche "Elimina" del menu completo della shell, col suo thread)
 static void recyclePaths(std::vector<std::wstring> src) {
     if (src.empty() || !oleReady()) return;
-    g_deleteAsks++; // anche "Elimina" del menu completo, che non passa da deleteSelected
     auto j = std::make_unique<FileJob>();
     j->kind = J_RECYCLE;
+    j->del = delAsk(parentPath(src[0])); // si conta se avviene (onFileJob)
     j->src = std::move(src);
     fileJobStart(j);
 }
@@ -1465,6 +1497,7 @@ static void onFileJob(FileJob* j) {
     // §7, "Avvisi dei riquadri"); se è stato chiuso resta il riquadro attivo
     PaneOn on(paneIndex(j->pane));
     A.changeAt = nowMs();
+    if (j->kind == J_RECYCLE && j->done) delDone(j->del); // annullata o non riuscita non conta
     // Le dimensioni delle cartelle toccate (e di quelle che le contengono) vanno ricontate. Con
     // migliaia di voci, una per una costava 76 ms sul thread UI (20.000 file spostati): si dimentica
     // tutto, e i totali si rifanno in background
@@ -1513,7 +1546,7 @@ static void onFileJob(FileJob* j) {
         std::wstring dir = parentPath(j->copyHere);
         ListPane* cp = previewPaneFor(dir);
         bool renamePending = cp ? PV.renameAfter : A.renameAfterRefresh;
-        std::wstring markNow = renamePending || j->selMark.empty() ? L"" : selMark(dir);
+        std::wstring markNow = renamePending || j->selMark.empty() ? L"" : selMark(dir, j->delSince);
         bool same = !markNow.empty() && markNow == j->selMark;
         if (same || (!markNow.empty() && selMarkSameList(markNow, j->selMark))) {
             std::wstring leaf = leafOf(j->copyHere);

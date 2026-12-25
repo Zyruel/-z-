@@ -11,6 +11,13 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Maiusc+Canc vero durante una copia nella stessa cartella (prompt 199, z-f-dev, dicembre 2026)
+
+Provato a messaggi con la shell finta (`destinazione-vaia-prova.py`). Resta, con lo schermo:
+- un file grande di prova copiato da un'altra finestra, in una cartella di prova ordinata per Destinazione: Ctrl+V senza
+  cliccare e, durante la copia, Maiusc+Canc (agisce sulla voce già selezionata, un file finto), **No** alla conferma di
+  Windows: alla fine il cursore va sulla copia; con **Sì** resta dov'è.
+
 ## Il menu si chiude se cambiano i suoi file (z-f-dev, dicembre 2026)
 
 Provato a messaggi (`menu-lista-prova.py`, con Cestino e appunti finti): rinomina da fuori, file diventato cartella,

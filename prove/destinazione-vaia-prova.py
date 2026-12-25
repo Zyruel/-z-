@@ -15,19 +15,27 @@
 #   del confronto senza voci in vista, cursore e selezione su due righe dopo F6, il clic nel vuoto. Invio agisce
 #   invece sulla voce selezionata anche scorsa fuori vista. Usa la
 #   copia con appunti e Cestino finti di filtro-casella-prova.py, che qui scrive anche i comandi della shell (e non
-#   elimina niente); con --exe questi casi non girano, perché la build data agirebbe sul Cestino vero;
+#   elimina niente); con --exe questi casi e quelli del 199 non girano, perché la build data agirebbe sul Cestino
+#   vero;
 # - la copia nella stessa cartella prende il cursore mai mosso anche se intanto l'ordine ha tolto la selezione o si è
 #   premuto Canc senza niente da eliminare o si sono fatti gesti sulla selezione in un'altra cartella, non dopo un
 #   clic nel vuoto o un rettangolo su righe vuote. Nella copia finta Incolla copia il file scritto in
-#   incolla-finto.txt, dopo 6 s.
+#   incolla-finto.txt, dopo 6 s;
+# - prompt 199: al primo arrivo delle righe del confronto la voce spinta fuori vista dalle righe vuote non resta
+#   selezionata (nei due lati); per la copia nella stessa cartella contano solo le eliminazioni avvenute nella sua
+#   lista (non un Maiusc+Canc annullato né un Canc nell'altro riquadro); Questo PC riletto non scorre sotto un
+#   gesto. Nella copia finta, con il file di ZF_FINTI_ELIMINA presente, Cestino e «delete» eliminano davvero i
+#   file della cartella di prova (senza Cestino né shell), e con ZF_FINTI_UNITA Questo PC ha 23 unità di rete
+#   finte.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
 # ridotta, va sotto le altre senza attivarsi e si chiude per PID. In «Vai a» non si preme mai Invio. Scrive
-# impostazioni.txt e preferiti.txt di z-f-dev e li rimette; il resto (recenti) con dati-dev.sh:
+# impostazioni.txt, preferiti.txt e viste.txt di z-f-dev e li rimette; il resto (recenti) con dati-dev.sh:
 #
 #   bash prove/dati-dev.sh salva destinazione
-#   python -I -X utf8 prove/destinazione-vaia-prova.py [--exe <file>] [--foto]
+#   python -I -X utf8 prove/destinazione-vaia-prova.py [--exe <file>] [--foto] [--nuovi]
 #   bash prove/dati-dev.sh rimetti destinazione
-# Con --foto salva le foto dei casi falliti in build\destinazione-<numero>.png. Esce con 1 se un caso non torna.
+# Con --foto salva le foto dei casi falliti in build\destinazione-<numero>.png. Con --nuovi solo i casi del
+# prompt 199. Esce con 1 se un caso non torna.
 import os, runpy, shutil, subprocess, sys, time
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -55,13 +63,63 @@ Crea (Join-Path $r 'primi') 'uno' (Join-Path $r 't\a01.txt')
 Crea (Join-Path $r 'zzlk') 'l00' (Join-Path $r 't\zz.txt')
 1..%d | ForEach-Object { Crea (Join-Path $r 'zzlk') ('l{0:d2}' -f $_) (Join-Path $r ('t\a{0:d2}.txt' -f $_)) }
 """
+# Il confronto del 199: in «sotto» un lato ha 3 collegamenti con le destinazioni per ultime, l'altro 40 con quelle
+# prima: unite per Destinazione, le righe vuote spingono i 3 fuori vista
+PS_CONFRONTO = r"""
+'a', 'b' | ForEach-Object { Crea (Join-Path $r "conf\$_") 'radice' (Join-Path $r 't\a01.txt') }
+1..3 | ForEach-Object { Crea (Join-Path $r 'conf\a\sotto') ('m{0}' -f $_) (Join-Path $r ('t\a{0:d2}.txt' -f (49 + $_))) }
+1..40 | ForEach-Object { Crea (Join-Path $r 'conf\b\sotto') ('d{0:d2}' -f $_) (Join-Path $r ('t\a{0:d2}.txt' -f $_)) }
+"""
 # Nella copia finta, oltre a quelli di filtro-casella-prova.py: Copia, Taglia ed Elimina scrivono nel registro, e
 # Elimina (Maiusc+Canc) si ferma lì, senza la shell che chiederebbe conferma ed eliminerebbe davvero
 FINTI_DI_QUI = (
     ("app/z-f/shell.cpp", '    bool cut = !strcmp(verb, "cut");\n',
      '    for (uint32_t ei : items) fintiScrivi(L"shell", std::wstring(verb, verb + strlen(verb)) + L" " + A.cur->name(A.cur->e[ei]));\n'
-     '    if (!strcmp(verb, "delete")) return;\n'
      '    bool cut = !strcmp(verb, "cut");\n'),
+    # «delete» arriva fino al thread della shell, ma la shell non si chiama mai: con il file di ZF_FINTI_ELIMINA i
+    # file della cartella di prova si eliminano (confermato), senza il file restano (annullato)
+    ("app/z-f/shell.cpp", "    smInvoke(cm, r, r->verb.c_str(), verbW.c_str(), r->shift, false, false);\n",
+     '    if (r->verb != "delete") smInvoke(cm, r, r->verb.c_str(), verbW.c_str(), r->shift, false, false);\n'
+     '    else if (wchar_t m[MAX_PATH]; GetEnvironmentVariableW(L"ZF_FINTI_ELIMINA", m, MAX_PATH) && GetFileAttributesW(m) != INVALID_FILE_ATTRIBUTES)\n'
+     '        for (const std::wstring& n : r->names)\n'
+     '            if (std::wstring p = r->folder + L"\\\\" + n; p.find(L"\\\\z-f-prova\\\\") != std::wstring::npos) DeleteFileW(p.c_str());\n'),
+    # lo stesso per il Cestino: con il file, il lavoro parte davvero (sulla copia finta) e toglie i file; senza, si
+    # ferma lì come nella prova della casella
+    ("app/z-f/fileops.cpp", '    for (const std::wstring& s : src) fintiScrivi(L"cestino", s.substr(s.find_last_of(L\'\\\\\') + 1));\n    return;\n',
+     '    for (const std::wstring& s : src) fintiScrivi(L"cestino", s.substr(s.find_last_of(L\'\\\\\') + 1));\n'
+     '    if (wchar_t m[MAX_PATH]; !GetEnvironmentVariableW(L"ZF_FINTI_ELIMINA", m, MAX_PATH) || GetFileAttributesW(m) == INVALID_FILE_ATTRIBUTES) return;\n'),
+    ("app/z-f/fileops.cpp", "    std::vector<FoOut> out = foRun(j->hwnd, FK_RECYCLE, items, j->hr, j->aborted);\n",
+     "    std::vector<FoOut> out(items.size());\n"
+     '    for (size_t i = 0; i < items.size(); i++)\n'
+     '        out[i].done = items[i].path.find(L"\\\\z-f-prova\\\\") != std::wstring::npos && DeleteFileW(items[i].path.c_str());\n'),
+    # Questo PC con 23 unità di rete finte (D: … Z:), senza i percorsi di rete veri: la destinazione segue il
+    # nome, e a ogni rilettura l'ordine si inverte
+    ("app/z-f/listing.cpp", "static void listRun(std::unique_ptr<ListRequest> r) {\n",
+     "static volatile LONG g_fintoGiro = 0;\n"
+     "static void listRun(std::unique_ptr<ListRequest> r) {\n"),
+    ("app/z-f/listing.cpp", "        DWORD n = GetLogicalDriveStringsW(511, buf);\n",
+     "        DWORD n = GetLogicalDriveStringsW(511, buf);\n"
+     '        const bool finte = GetEnvironmentVariableW(L"ZF_FINTI_UNITA", nullptr, 0) != 0;\n'
+     "        if (finte) {\n"
+     "            InterlockedIncrement(&g_fintoGiro);\n"
+     "            n = 0;\n"
+     "            for (wchar_t c = L'D'; c <= L'Z'; c++) { buf[n++] = c; buf[n++] = L':'; buf[n++] = L'\\\\'; buf[n++] = 0; }\n"
+     "            buf[n] = 0;\n"
+     "        }\n"),
+    ("app/z-f/listing.cpp", "            UINT t = GetDriveTypeW(d);\n", "            UINT t = finte ? DRIVE_REMOTE : GetDriveTypeW(d);\n"),
+    ("app/z-f/listing.cpp", "        for (const NetPlace& np : netPlacesRead()) {",
+     "        for (const NetPlace& np : finte ? std::vector<NetPlace>() : netPlacesRead()) {"),
+    ("app/z-f/links.cpp", '        std::wstring to = d ? d->unc : L"";\n',
+     '        std::wstring to = d ? d->unc : L"";\n'
+     '        if (GetEnvironmentVariableW(L"ZF_FINTI_UNITA", nullptr, 0)) {\n'
+     "            const wchar_t c = A.cur->name(e)[0];\n"
+     '            to = L"\\\\\\\\server\\\\";\n'
+     "            to += (wchar_t)((g_fintoGiro & 1) ? L'a' + (c - L'D') : L'z' - (c - L'D'));\n"
+     "        }\n"),
+    # la rilettura di Questo PC, come per un'unità collegata, senza aspettare che ne arrivi una
+    ("app/z-f/input.cpp", "    case WM_DEVICECHANGE: // unità collegata o scollegata, disco inserito o tolto\n",
+     "    case WM_DEVICECHANGE: // unità collegata o scollegata, disco inserito o tolto\n"
+     "        if (wp == 0x7F01) { panesDrivesChanged(); return TRUE; }\n"),
     # Incolla (Ctrl+V) senza gli appunti veri: il file il cui percorso sta nel file di ZF_FINTI_INCOLLA
     ("app/z-f/shell.cpp", "static bool clipHasFiles() {\n    return false;\n",
      'static bool clipHasFiles() {\n    return GetEnvironmentVariableW(L"ZF_FINTI_INCOLLA", nullptr, 0) != 0;\n'),
@@ -79,6 +137,10 @@ FINTI_DI_QUI = (
 DEL = 46
 
 
+class Basta(Exception):
+    """Con --nuovi: i casi di prima non girano."""
+
+
 def prepara():
     shutil.rmtree(RADICE, ignore_errors=True)
     for d in ("primi", os.path.join("primi", "sotto1"), os.path.join("primi", "sotto2"), "zzlk", "t", "cartella", "corta"):
@@ -88,11 +150,16 @@ def prepara():
     open(os.path.join(RADICE, "zzlk", "normale.txt"), "w").close()  # senza destinazione: resta in fondo
     for n in ("archivio.zip", "recente.zip"):
         open(os.path.join(RADICE, n), "wb").write(b"PK\x05\x06" + b"\0" * 18)  # uno zip vuoto
+    for d in ("elim", os.path.join("conf", "a", "sotto"), os.path.join("conf", "b", "sotto")):
+        os.makedirs(os.path.join(RADICE, d))
+    open(os.path.join(RADICE, "altro.txt"), "w").close()  # il file che si elimina nell'altro riquadro
     ps = os.path.join(RADICE, "link.ps1")
-    open(ps, "w", encoding="utf-8-sig").write(PS_LINK % (LINK - 1))
+    open(ps, "w", encoding="utf-8-sig").write(PS_LINK % (LINK - 1) + PS_CONFRONTO)
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps, RADICE], check=True,
                    capture_output=True)
     os.remove(ps)
+    for i in range(1, 7):
+        shutil.copy(os.path.join(RADICE, "zzlk", "l%02d.lnk" % i), os.path.join(RADICE, "elim"))
 
 
 def main():
@@ -104,6 +171,10 @@ def main():
     incolla = os.path.join(os.path.dirname(os.path.abspath(exe)), "incolla-finto.txt")
     if finti:
         os.environ["ZF_FINTI_INCOLLA"] = incolla
+        os.environ["ZF_FINTI_ELIMINA"] = os.path.join(os.path.dirname(os.path.abspath(exe)), "elimina-finto")
+        if os.path.exists(os.environ["ZF_FINTI_ELIMINA"]):
+            os.remove(os.environ["ZF_FINTI_ELIMINA"])
+    solo_nuovi = "--nuovi" in a
     foto = "--foto" in a
     prepara()
     dati = os.path.join(os.environ["APPDATA"], "z-f-dev")
@@ -113,7 +184,8 @@ def main():
                                              .replace("anteprima=1", "anteprima=0"),
         "preferiti.txt": os.path.join(RADICE, "archivio.zip") + "\n" + os.path.join(RADICE, "cartella") + "\n",
     }
-    prima = {}
+    viste = os.path.join(dati, "viste.txt")  # la vista di Questo PC
+    prima = {viste: open(viste, "rb").read() if os.path.exists(viste) else None}
     for n, testo in nuovi.items():
         f = os.path.join(dati, n)
         prima[f] = open(f, "rb").read() if os.path.exists(f) else None
@@ -216,7 +288,232 @@ def main():
         w.con([P["ALT"]], 0x26)  # Alt+↑: la cartella sopra
         time.sleep(0.8)
 
+    def confronta(sinistra, destra):
+        """La finestra del confronto di due cartelle, con le destinazioni dei due lati lette e per nome."""
+        nonlocal w
+        w = P["Finestra"]()
+        w.apri(os.path.abspath(exe), os.path.join(RADICE, sinistra))
+        viste = {t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid}
+        w.con([P["ALT"]], ord("C"))  # «Confronta con…»
+        time.sleep(0.8)
+        w.testo(os.path.join(RADICE, destra))
+        time.sleep(1.0)
+        w.tasto(ENTER)
+        for _ in range(60):
+            time.sleep(0.1)
+            nuove = [t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid and t[0] not in viste]
+            if nuove:
+                break
+        else:
+            sys.exit("la finestra del confronto non si è aperta")
+        origine, w.h = w.h, nuove[0]
+        U.SetWindowPos(w.h, P["W"].HWND(1), 60, 60, P["MISURA"][0], P["MISURA"][1], 0x0010)  # in fondo, senza attivarsi
+        U.EnableWindow(w.h, False)
+        # La finestra di partenza si chiude: finché la coda delle destinazioni è sua, quella del confronto, che qui
+        # non si attiva, non le legge (linksQueueCurrent)
+        U.PostMessageW(origine, 0x10, 0, 0)
+        time.sleep(1.0)
+        w.tasto(0x74)  # F5: la coda passa a questa
+        arrivate()
+        arrivate()  # i due lati
+
+    def punto(x, y):
+        return w.resta((x, y, x + 1, y + 1))
+
+    def ultime_tre(x):
+        """Il fondo delle ultime tre righe del confronto scorso in fondo, dove stanno i tre collegamenti."""
+        return {punto(x, y) for y in (801, 827, 853)}
+
+    def scrivi_impostazioni(testo):
+        with open(os.path.join(dati, "impostazioni.txt"), "w", encoding="utf-8", newline="\r\n") as f:
+            f.write(testo)
+
+    del_confronto = nuovi["impostazioni.txt"].replace("colonne=destinazione,tipo,data,dimensione", "colonne=destinazione")
+    del_confronto = del_confronto.replace("barra_laterale=1", "barra_laterale=0")
+
+    def casi_199():
+        nonlocal w
+        if not finti:
+            return  # premono Canc e riconoscono cosa ha fatto dal registro finto: con --exe toccherebbero il Cestino vero
+        w.chiudi()
+        marca = os.environ.get("ZF_FINTI_ELIMINA", "")
+
+        def elimina_davvero(si):
+            if si:
+                open(marca, "w").close()
+            elif os.path.exists(marca):
+                os.remove(marca)
+
+        # --- confronto: al primo arrivo delle righe la voce spinta fuori vista non resta selezionata ---------------
+        scrivi_impostazioni(del_confronto)
+
+        def in_sotto(sinistra, destra):
+            """Il confronto di conf\\<sinistra> e conf\\<destra> per Destinazione, dentro «sotto» per la seconda
+            volta: le destinazioni sono in memoria, quindi le liste nascono in ordine e poi arrivano le righe."""
+            confronta(os.path.join("conf", sinistra), os.path.join("conf", destra))
+            w.clic(385, 84)
+            time.sleep(0.6)
+            w.post(0x200, 0, lp(*FUORI))
+            w.testo("sotto")
+            w.tasto(ENTER)
+            arrivate()
+            w.con([P["ALT"]], 0x26)
+            time.sleep(1.5)
+            w.tasto(ENTER)
+            time.sleep(2.5)
+
+        in_sotto("a", "b")
+        fatto = agisce(lambda: w.tasto(DEL))
+        ok("confronto entrando in una cartella, a sinistra solo righe vuote in vista: Canc non agisce", fatto == [])
+        if fatto:
+            print("      ", fatto)
+        rotella(-40)
+        time.sleep(0.5)
+        prima = len(ultime_tre(300)) == 1  # i tre collegamenti di sinistra, spinti in fondo
+        w.tasto(0x74)  # F5: un riconfronto non sposta più niente
+        arrivate()
+        ok("confronto, scorso in fondo: nessuno dei tre a sinistra è selezionato, neanche dopo un riconfronto",
+           prima and len(ultime_tre(300)) == 1)
+        w.chiudi()
+        in_sotto("b", "a")  # lo stesso nel lato che non comanda
+        rotella(-40)
+        time.sleep(0.5)
+        ok("confronto, lo stesso nel lato che non comanda: a destra niente resta selezionato fuori vista",
+           len(ultime_tre(1360)) == 1)
+        w.chiudi()
+        if not finti:
+            return
+
+        # --- la copia nella stessa cartella: contano le eliminazioni avvenute nella sua lista ------------------------
+        scrivi_impostazioni(nuovi["impostazioni.txt"])
+        elim = os.path.join(RADICE, "elim")
+        copia = os.path.join(elim, "l05 (2).lnk")
+
+        def rimetti_elim():
+            for i in range(1, 7):
+                n = "l%02d.lnk" % i
+                if not os.path.exists(os.path.join(elim, n)):
+                    shutil.copy(os.path.join(RADICE, "zzlk", n), elim)
+            if os.path.exists(copia):
+                os.remove(copia)
+            time.sleep(1.0)
+
+        def nuova_lista():
+            """Fuori da «elim» e di nuovo dentro: il cursore torna mai mosso."""
+            su()
+            w.testo("elim")
+            w.tasto(ENTER)
+            time.sleep(2.5)
+
+        def incolla_l05():
+            da_incollare("elim", "l05.lnk")
+            w.con([P["CTRL"]], ord("V"))
+
+        def canc_dopo():
+            time.sleep(8.0)  # la copia dura 6 s, poi la rilettura e la sua destinazione
+            return agisce(lambda: w.tasto(DEL))
+
+        elimina_davvero(False)
+        w = P["Finestra"]()
+        w.apri(os.path.abspath(exe), elim)
+        w.clic(*TESTA_DESTINAZIONE)
+        time.sleep(1.0)
+        nuova_lista()
+        incolla_l05()
+        w.con([P["SHIFT"]], DEL)  # annullato: la shell finta non elimina
+        primo = canc_dopo()
+        ok1 = primo == ["cestino l05 (2).lnk"]
+        rimetti_elim()
+        nuova_lista()
+        incolla_l05()
+        elimina_davvero(True)
+        w.con([P["SHIFT"]], DEL)  # confermato: il file selezionato se ne va
+        time.sleep(1.5)
+        elimina_davvero(False)
+        secondo = canc_dopo()
+        ok2 = len(secondo) == 1 and secondo[0].startswith("cestino l0") and "(2)" not in secondo[0]
+        ok("Maiusc+Canc annullato: il cursore va sulla copia; confermato, no", ok1 and ok2)
+        if not (ok1 and ok2):
+            print("      ", primo, secondo)
+        rimetti_elim()
+
+        nuova_lista()
+        w.con([P["ALT"], P["SHIFT"]], 0x27)  # Alt+Shift+→: un secondo riquadro
+        time.sleep(1.0)
+        w.con([P["ALT"]], 0x26)  # la cartella sopra, a destra
+        time.sleep(1.0)
+        w.testo("altro")
+        time.sleep(0.5)
+        w.tasto(P["F6"])  # a sinistra
+        incolla_l05()
+        w.tasto(P["F6"])  # a destra
+        elimina_davvero(True)
+        w.tasto(DEL)
+        time.sleep(1.5)
+        elimina_davvero(False)
+        tolto = not os.path.exists(os.path.join(RADICE, "altro.txt"))
+        w.tasto(P["F6"])  # a sinistra
+        primo = canc_dopo()
+        ok1 = tolto and primo == ["cestino l05 (2).lnk"]
+        rimetti_elim()
+        nuova_lista()
+        incolla_l05()
+        elimina_davvero(True)
+        w.tasto(DEL)  # nel Cestino, qui: avvenuto
+        time.sleep(1.5)
+        elimina_davvero(False)
+        secondo = canc_dopo()
+        ok2 = len(secondo) == 1 and secondo[0].startswith("cestino l0") and "(2)" not in secondo[0]
+        ok("Canc nell'altro riquadro: il cursore va lo stesso sulla copia; in questo, no", ok1 and ok2)
+        if not (ok1 and ok2):
+            print("      ", tolto, primo, secondo)
+        rimetti_elim()
+        w.chiudi()
+
+        # --- Questo PC riletto sotto un gesto: non scorre ----------------------------------------------------------
+        os.environ["ZF_FINTI_UNITA"] = "1"
+        w = P["Finestra"]()
+        w.apri(os.path.abspath(exe), os.environ["SystemDrive"] + "\\")
+        del os.environ["ZF_FINTI_UNITA"]
+        w.con([P["ALT"]], 0x26)  # Alt+↑: Questo PC
+        U.SetWindowPos(w.h, P["W"].HWND(1), 60, 60, P["MISURA"][0], 500, 0x0010)
+        time.sleep(1.5)
+        w.con([P["CTRL"], P["SHIFT"]], ord("2"))  # Dettagli (viste.txt può avere Questo PC in icone)
+        time.sleep(1.0)
+        w.clic(990, 84)  # Destinazione, che in Questo PC sta più a destra che nelle cartelle
+        time.sleep(1.0)
+        nomi = (258, 98, 560, 440)
+        barra = (1370, 98, 1384, 440)
+
+        def rileggi_unita():
+            w.post(0x219, 0x7F01, 0)
+            time.sleep(1.5)
+
+        w.clic(400, 111)  # la prima unità, D: (porta a \\server\a)
+        time.sleep(1.0)
+        w.post(0x200, 0, lp(*BARRA))
+        w.post(0x201, 1, lp(*BARRA))  # la barra di scorrimento in mano
+        time.sleep(0.5)
+        nomi_prima, barra_prima = w.resta(nomi), w.resta(barra)
+        rileggi_unita()  # l'ordine si inverte: D: va in fondo
+        riletta, ferma = w.resta(nomi) != nomi_prima, w.resta(barra) == barra_prima
+        w.post(0x202, 0, lp(*BARRA))
+        w.post(0x200, 0, lp(*FUORI))
+        time.sleep(1.0)
+        rileggi_unita()  # e torna: D: in cima
+        w.clic(400, 111)
+        time.sleep(1.0)
+        barra_prima = w.resta(barra)
+        rileggi_unita()  # senza gesti la riga col cursore, in vista, resta in vista
+        ok("Questo PC riletto con la barra di scorrimento in mano: non scorre (senza, segue la riga)",
+           riletta and ferma and w.resta(barra) != barra_prima)
+        if not (riletta and ferma):
+            print("      ", riletta, ferma)
+
     try:
+        if solo_nuovi:
+            casi_199()
+            raise Basta
         w.apri(os.path.abspath(exe), os.path.join(RADICE, "primi"))
         time.sleep(1.0)
         # l'ordine per Destinazione si chiede con un clic sulla sua intestazione, in una cartella con un
@@ -623,39 +920,7 @@ def main():
         gemella = os.path.join(RADICE, "zzlk2")
         shutil.copytree(os.path.join(RADICE, "zzlk"), gemella)
 
-        def confronta(sinistra, destra):
-            """La finestra del confronto di due cartelle, con le destinazioni dei due lati lette e per nome."""
-            nonlocal w
-            w = P["Finestra"]()
-            w.apri(os.path.abspath(exe), os.path.join(RADICE, sinistra))
-            viste = {t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid}
-            w.con([P["ALT"]], ord("C"))  # «Confronta con…»
-            time.sleep(0.8)
-            w.testo(os.path.join(RADICE, destra))
-            time.sleep(1.0)
-            w.tasto(ENTER)
-            for _ in range(60):
-                time.sleep(0.1)
-                nuove = [t[0] for t in P["F"]["finestre"](("z-f-dev",)) if t[1] == w.p.pid and t[0] not in viste]
-                if nuove:
-                    break
-            else:
-                sys.exit("la finestra del confronto non si è aperta")
-            origine, w.h = w.h, nuove[0]
-            U.SetWindowPos(w.h, P["W"].HWND(1), 60, 60, P["MISURA"][0], P["MISURA"][1], 0x0010)  # in fondo, senza attivarsi
-            U.EnableWindow(w.h, False)
-            # La finestra di partenza si chiude: finché la coda delle destinazioni è sua, quella del confronto, che qui
-            # non si attiva, non le legge (linksQueueCurrent)
-            U.PostMessageW(origine, 0x10, 0, 0)
-            time.sleep(1.0)
-            w.tasto(0x74)  # F5: la coda passa a questa
-            arrivate()
-            arrivate()  # i due lati
-
         confronta("zzlk", "zzlk2")
-
-        def punto(x, y):
-            return w.resta((x, y, x + 1, y + 1))
 
         def primi_nomi():
             return w.resta((36, 100, 110, 122)), w.resta((750, 100, 824, 122))
@@ -796,13 +1061,19 @@ def main():
                ridotta and fatto == [])
             if not ridotta or fatto:
                 print("      ", ridotta, fatto)
+
+        casi_199()
+    except Basta:
+        pass
     finally:
         w.chiudi()
+        if finti and os.path.exists(os.environ["ZF_FINTI_ELIMINA"]):
+            os.remove(os.environ["ZF_FINTI_ELIMINA"])
         for f, testo in prima.items():
-            if testo is None:
-                os.remove(f)
-            else:
+            if testo is not None:
                 open(f, "wb").write(testo)
+            elif os.path.exists(f):
+                os.remove(f)
     shutil.rmtree(RADICE, ignore_errors=True)
     print("%d casi, %d falliti" % (len(esiti), esiti.count(False)))
     sys.exit(0 if esiti and all(esiti) else 1)

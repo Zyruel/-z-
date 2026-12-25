@@ -787,12 +787,22 @@ static void cmpCursorFollow(int from) {
     A.dirty = true;
 }
 
-// Le destinazioni arrivate (resort, o una rilettura) hanno rifatto anche la vista dell'altro lato: lì il cursore mai
-// mosso segue la stessa regola (cursorToView, app.cpp)
+// Le destinazioni arrivate (resort, o una rilettura) o le prime righe unite hanno rifatto anche la vista dell'altro
+// lato: lì il cursore mai mosso segue la stessa regola (cursorToView, app.cpp)
 static void cmpOtherCursorToView() {
     if (!cmpHere() || !cmpRowsValidHere()) return;
     PaneOn on(paneIndex(A.pair.pane[1 - pairSideOf(pairHereId())]));
     cursorToView();
+}
+
+// Il primo arrivo delle righe di due liste mette righe vuote tra le voci e può spingere fuori vista quella
+// selezionata: il cursore mai mosso va alla prima voce in vista nei due lati, come all'arrivo delle destinazioni
+// (cursorToView: solo per Destinazione). Solo al primo arrivo (Listing::cmpPlaced): un riconfronto non sposta niente
+static void cmpRowsCursorToView() {
+    const int k = paneIndex(A.pair.pane[cmpLead()]);
+    if (k < 0) return;
+    PaneOn on(k);
+    cursorToViewNow();
 }
 
 // Le righe unite di prima per la lista riletta l (cmpCarry), finché non arriva il risultato nuovo: ogni voce di
@@ -880,6 +890,7 @@ static size_t cmpCarryMatch(const Listing* old, Listing* l, std::vector<uint32_t
 // selezione e lo scorrimento; la tinta e la colonna lampeggerebbero a ogni rilettura. Lo stesso per le righe
 // unite (cmpCarryRows), se valevano per le due liste di prima
 static void cmpCarry(const Listing* old, Listing* l) {
+    if (old) l->cmpPlaced = old->cmpPlaced; // anche se le righe cadono: un riconfronto non è un primo arrivo
     if (!old || old->cmp.empty() || !cmpHere()) return;
     const double t0 = nowMs();
     l->cmp.assign(l->e.size(), (uint8_t)CMP_NONE);
@@ -1205,7 +1216,9 @@ static void onCompare(CmpRes* raw) {
         if (!l[s] || l[s]->id != r->id[s]) return; // una riletta nel frattempo: la lista nuova ne ha chiesto un altro
     }
     A.pair.cmpMs = r->ms;
+    const bool first = !l[0]->cmpPlaced || !l[1]->cmpPlaced; // il primo arrivo delle righe per una delle due cartelle
     for (int s = 0; s < 2; s++) {
+        l[s]->cmpPlaced = true;
         l[s]->cmp = std::move(r->st[s]);
         A.pair.cmpId[s] = r->id[s];
         A.pair.cmpLen[s] = r->len[s];
@@ -1214,6 +1227,7 @@ static void onCompare(CmpRes* raw) {
     A.pair.cmpDirs = r->dirs;
     cmpDeepStart(); // le righe "in calcolo" (contenuto, cartelle): il resto lo dice un secondo thread, a lotti
     cmpViewApply(); // la vista dei due, dal riquadro di App (con le righe che cmpDeepStart ha deciso subito)
+    if (first) cmpRowsCursorToView();
 }
 
 // Il conto delle finestre col confronto acceso (g_cmpOnWins, comparefs.cpp): gli esiti ricordati (g_cmpV) si liberano

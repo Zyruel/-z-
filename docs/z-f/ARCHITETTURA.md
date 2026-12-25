@@ -4555,7 +4555,8 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   - **Lo scorrimento:** `resort(true)` guarda con l'ordine di prima se il cursore si vede
     (`cursorSeenAt`, anche in parte): se sì e ha cambiato posto lo tiene in vista
     (`ensureVisible`), se no lo scorrimento resta; nel confronto resta sempre; una rinomina lo tiene
-    in vista comunque. Nella rilettura di Questo PC il posto si prende prima di `applyRefresh`.
+    in vista comunque. Nella rilettura di Questo PC il posto si prende prima di `applyRefresh`, e con
+    `rowsHeld()` la lista non scorre.
   - **Cursore mai mosso:** `TabList::cursorMoved` (della scheda, del riquadro e dell'anteprima) è
     falso entrando in una cartella, vero se la navigazione chiede una voce per nome che c'è. Lo
     diventa da tastiera (anche Ctrl+Spazio, il menu del tasto Menu o di Maiusc+F10 e
@@ -4570,6 +4571,10 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     vede nessuna (righe vuote, intestazioni) la selezione si toglie. Sta in coda a `resort(true)`;
     nel confronto lo stesso nell'altro lato (`cmpOtherCursorToView`), con lo scorrimento di chi
     comanda.
+    - Nel confronto passa di lì anche il primo arrivo delle righe per una cartella
+      (`cmpRowsCursorToView`, da `onCompare`): le righe vuote spingono giù le voci.
+      `Listing::cmpPlaced` dice se è già passata; le riletture lo portano (`cmpCarry`), così un
+      riconfronto non sposta niente, anche se le righe erano cadute.
   - **La voce del cursore da sola** (`cursorActs`): `selectedEntries` senza selezione, `openSelected`,
     Esc, `viewKeepSel` e `listReload` la prendono solo se il cursore è tenuto, se è selezionata o si
     vede, anche in parte; Ctrl+Spazio su una voce che non vale la porta prima in vista.
@@ -4587,11 +4592,18 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     Destinazione un cursore `cursorUntouched` (mai mosso, con al più una voce selezionata, dovunque)
     senza filtri di colonna né gruppi chiusi non conta come scelta dell'utente (il riordino lo sposta
     da sé).
-  - Nel segno di quel cursore restano il filtro per nome, le eliminazioni chieste (`g_deleteAsks`:
-    la selezione passata alla voce dopo, con Canc; un Canc senza niente da eliminare non conta) e i
-    gesti che cambiano la selezione lasciando fermo il cursore (`TabList::selGestures`, da zero in
-    ogni cartella: clic nel vuoto, rettangolo che non tocca niente, Esc, Ctrl+A). Quante voci sono
-    selezionate non entra: il programma la toglie da sé.
+  - Nel segno di quel cursore restano il filtro per nome, le eliminazioni avvenute in quella lista
+    (la selezione passata alla voce dopo, con Canc) e i gesti che cambiano la selezione lasciando
+    fermo il cursore (`TabList::selGestures`, da zero in ogni cartella: clic nel vuoto, rettangolo
+    che non tocca niente, Esc, Ctrl+A). Quante voci sono selezionate non entra: il programma la
+    toglie da sé.
+    - Ogni eliminazione ha un numero e la lista che la chiede (`delAsk`: scheda, principale o
+      anteprima, e cartella); quando avviene, `A.deletes` tiene l'ultimo numero per lista
+      (`delDone`). Per la copia contano solo quelle chieste dopo la sua partenza.
+    - Avvenuta vuol dire: per il Cestino `done > 0` in `onFileJob`; per «delete» della shell
+      (Maiusc+Canc, e Maiusc+Elimina del menu completo) che dopo `InvokeCommand` una delle prime
+      64 voci non c'è più (`smGone`, sul thread del menu: la shell non dà l'esito, e alla sua
+      conferma si può dire no).
   - `cursorHeld` (mosso, o un ordine che non è Destinazione) decide `cursorSeenAt`, il primo
     riordino di Questo PC e `cursorName`: schede salvate e Dividi hanno il nome sotto il cursore, o
     niente (la prima voce) se non ci si sta sopra.
@@ -4621,7 +4633,10 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   radice Rete e l'elemento di rete vero di `SHParseDisplayName` (`\\localhost\C$\…`,
   `\\127.0.0.1\ADMIN$\…`): uguali a Windows; 71 collegamenti del PC tutti uguali, 0,11 ms l'uno;
 - Questo PC con la colonna (2/12, F12, 175%, 7 voci: tre percorsi di rete, un'unità di rete, due
-  dischi, col tooltip aperto): frame 0,14 ms di CPU, il peggiore 0,38.
+  dischi, col tooltip aperto): frame 0,14 ms di CPU, il peggiore 0,38;
+- la rilettura di una cartella (25/12, F5, mediana di 11, sul thread UI, destinazioni già lette):
+  per Destinazione 3,4 ms con 5.000 `.lnk` e 13,7 con 20.000, di cui `linksKnown` (le due chiamate)
+  2,9 e 11,6; per Nome 0,7 e 2,3. Restano sotto un fotogramma: niente ottimizzazione.
 
 ## Dialoghi Apri e Salva
 

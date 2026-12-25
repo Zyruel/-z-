@@ -656,8 +656,8 @@ static int firstShownItem() {
 // cursore né la voce li ha scelti l'utente (selMark e cursorToView)
 static bool cursorUntouched() { return !A.cursorMoved && selCount(nullptr) <= 1; }
 
-// Arrivate le destinazioni (resort, o una rilettura che le porta): il cursore mai mosso non resta dove l'ordine l'ha
-// portato, forse fuori vista: passa alla prima voce in vista, con la selezione se è di una voce sola, perché Canc e
+// Arrivate le destinazioni (resort, o una rilettura che le porta) o le prime righe del confronto: il cursore mai mosso
+// non resta dove l'ordine l'ha portato, forse fuori vista: passa alla prima voce in vista, con la selezione se è di una voce sola, perché Canc e
 // Ctrl+C agiscano solo su ciò che si vede (DESIGN §7, colonna Destinazione). Senza selezione (un clic nel vuoto) si
 // sposta il solo cursore; senza voci in vista niente resta selezionato. Resta mai mosso
 static void cursorToView() {
@@ -670,6 +670,17 @@ static void cursorToView() {
     selClear();
     // Maiusc+freccia parte dal cursore, non dalla voce selezionata prima
     if (A.sel >= 0 && A.sel < (int)A.view.size()) A.anchor = (int)A.view[A.sel];
+}
+
+// cursorToView (nel confronto nei due lati), subito anche col tasto giù: Canc deve trovarlo in vista appena si
+// rilascia. Non col rettangolo, che rimette la selezione di prima lasciando il cursore altrove; con un gesto in mano
+// si rifà a gesto finito (timer 27): la pressione lo tiene mosso, ma Esc lo rimette mai mosso
+static void cursorToViewNow() {
+    if (!mqHeld()) {
+        cursorToView();
+        cmpOtherCursorToView();
+    }
+    if (gestureBusy()) linksResort();
 }
 
 // quiet: per valori arrivati da soli (le destinazioni). Lo scorrimento segue la riga del cursore solo se ci si stava
@@ -688,8 +699,8 @@ static void resort(bool quiet = false, const int* seenBefore = nullptr) {
     if (!quiet) { rebuildView(true); return; }
     refilterQuiet();
     // Una riga che non ha cambiato posto non si sposta per finire di comparire; una rinomina la tiene in vista
-    // comunque (si sta scrivendo il suo nome)
-    if (A.renaming || (at >= 0 && A.sel != at && !cursorInView(A.scrollTarget, true))) ensureVisible();
+    // comunque (si sta scrivendo il suo nome). Riletta (Questo PC), sotto un gesto la lista non scorre
+    if (A.renaming || (at >= 0 && A.sel != at && !cursorInView(A.scrollTarget, true) && !(seenBefore && rowsHeld()))) ensureVisible();
     if (!seenBefore) { // la stessa cartella riletta la guarda onListing, che sa se ha portato destinazioni nuove
         cursorToView();
         cmpOtherCursorToView();
@@ -1033,14 +1044,7 @@ static void onListing(Listing* l) {
                 // comunque, anche nel confronto (non se le righe non si devono muovere: un gesto, un file trascinato)
                 if (!rowsHeld() && (A.renaming || (!cmpHere() && seenAt >= 0 && A.sel != seenAt && !cursorInView(A.scrollTarget, true))))
                     ensureVisible();
-                // Subito, anche col tasto giù: Canc deve trovarlo in vista appena si rilascia. Non col rettangolo,
-                // che rimette la selezione di prima lasciando il cursore altrove
-                if (!mqHeld()) {
-                    cursorToView();
-                    cmpOtherCursorToView();
-                }
-                // E a gesto finito si rifà (timer 27): la pressione lo tiene mosso, ma Esc lo rimette mai mosso
-                if (gestureBusy()) linksResort();
+                cursorToViewNow();
             }
         }
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)

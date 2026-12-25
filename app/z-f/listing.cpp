@@ -54,6 +54,9 @@ struct Listing {
     // Il confronto con la cartella collegata (compare.cpp): lo stato di ogni voce, per indice di e (CMP_*).
     // Vuoto senza confronto o finché non è calcolato; lo scrive solo il thread UI, all'arrivo del risultato
     std::vector<uint8_t>    cmp;
+    // Le righe del confronto sono già arrivate, col cursore mai mosso passato in vista (onCompare): lo portano le
+    // riletture (cmpCarry), non una cartella nuova. Il confronto si accende solo alla nascita della sua finestra
+    bool                    cmpPlaced = false;
     const wchar_t* name(const Entry& x) const { return names.data() + x.nameOff; }
     const wchar_t* lowerName(const Entry& x) const { return lower.data() + x.nameOff; }
 };
