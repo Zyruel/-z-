@@ -1,6 +1,6 @@
 # 202 · [z]f: la casella del nome è aperta solo finché ha i tasti
 
-Stato: pronto · Dopo: 201 (stessi documenti) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: 201 (stessi documenti) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Quando fai altro, la casella del nome si chiude: il nome si applica o, se non è valido, si annulla con un avviso, e

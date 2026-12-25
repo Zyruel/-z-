@@ -105,6 +105,13 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
   in una finestra separata con `prove\dev.bat`; le finestre di prova si chiudono per PID, mai per
   nome); le prove col mouse nella lista in una cartella di prova con file finti
   (`prove/cartella.sh`).
+- **Le suite lunghe una volta per prompt** (D-038). Mentre si corregge si lancia solo il caso toccato
+  (`--caso <testo>`), anche per vedere che fallisce senza la correzione; le suite intere
+  (`prove/filtro-casella-prova.py`, `prove/destinazione-vaia-prova.py`: circa 12 minuti l'una) una
+  volta sola per prompt, alla fine, dopo la revisione se è nella stessa sessione e prima di
+  chiuderlo. Vale anche per `/zw:fix` ("tutti i controlli dell'area") e per i subagenti. Una suite
+  senza `--caso` si lancia solo lì. Il prezzo scelto: un caso rotto altrove si scopre più tardi.
+  Il 25/12/2026 le attese sulle prove erano 7,1 ore contro 3,1 di risposte del modello.
 
 ## Convenzioni del codice
 
