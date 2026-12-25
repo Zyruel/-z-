@@ -601,6 +601,14 @@ static void renameCommitAll() {
     if (ListPane* p = pvPane(); p && p->renaming) { PaneScope ps(p); endRename(true); }
 }
 
+// Un clic che lascia la cartella, o apre e chiude una scheda, con la rinomina della lista aperta: la conferma,
+// come ogni clic altrove; con un nome non valido la casella resta, con l'avviso, e il clic non fa niente
+// (DESIGN §8). Quella dell'anteprima non ferma i clic. Fuori da un PaneScope: lì A è l'anteprima
+static bool listRenameHolds() {
+    if (A.renaming) endRename(true);
+    return A.renaming;
+}
+
 // Un clic su un altro riquadro durante una rinomina la conferma; con un nome non valido la casella
 // resta aperta (endRename, con l'avviso) e il riquadro resta quello: true, il clic non fa altro
 static bool paneRenameHolds(int x, int y) {
@@ -1176,6 +1184,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (optionsMouseDown(x, y)) return 0;
         renameCommitAll();
         if (paneRenameHolds(x, y)) return 0;
+        // La rinomina della lista rimasta aperta (nome non valido, con l'avviso di renameCommitAll): ciò che qui sotto
+        // lascerebbe la cartella, o aprirebbe e chiuderebbe una scheda, non fa niente (DESIGN §8)
+        const bool held = A.renaming;
         if (cmpColDown(x, y)) return 0; // intestazione della colonna di mezzo del confronto: ordina, o l'imbuto apre il filtro
         if (paneEdgeDown(x, y, false)) return 0; // bordo tra due riquadri: le loro misure
         // Il primo clic sinistro in un riquadro non attivo lo rende attivo e basta, ovunque cada (voce, segno di
@@ -1209,8 +1220,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
         }
         bool onPath = onPathBar(x, y);
-        if (chId != CH_NONE) { chromeExec(chId); return 0; } // ▯, profili, ← → ↑, ☆, ◨, ˅
-        if (sidebarOptionsAt(x, y)) { optionsOpen(); return 0; } // ⚙ in fondo alla barra laterale o nella banda: prima del suo ramo (x < w)
+        if (chId != CH_NONE) { // ▯, profili, ← → ↑, ☆, ◨, ˅
+            if (!(held && chromeLeaves(chId))) chromeExec(chId);
+            return 0;
+        }
+        if (sidebarOptionsAt(x, y)) { if (!held) optionsOpen(); return 0; } // ⚙ in fondo alla barra laterale o nella banda: prima del suo ramo (x < w)
         if (tableFilterClearAt(A, x, y)) {
             A.filter.clear(); // × del filtro
             rebuildView(true);
@@ -1232,6 +1246,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (viewCtlAt(x, y)) { menuOpenView(A.viewX + A.viewW, barTop()); return 0; } // vista: menu sopra il controllo
         if (pvViewAt(x, y)) { PaneScope ps(pvPane()); menuOpenView(PV.viewX + PV.viewW, barTop()); return 0; } // vista dell'anteprima
         if (y >= A.tabY && y < A.pathY && x >= A.rowX0 && x < A.rowX1) { // fila delle schede
+            if (held) return 0;
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
             if (plusHit) tabNew(A.cur ? A.cur->path : L"", true);
@@ -1240,18 +1255,19 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (onPath) { // segmento → ci va; "›" → sottocartelle; spazio vuoto → "Vai a" dalla cartella aperta
-            if (!crumbClick(x, y)) gotoOpenHere();
+            if (!held && !crumbClick(x, y)) gotoOpenHere();
             return 0;
         }
         if (int pe = panelEdgeAt(x, y); pe >= 0) { colDragStart(pe, x, y); return 0; } // bordo di un pannello: larghezza (altezza)
         if (x < A.sidebar.w) { // voce non raggiungibile: il suo glifo chiede se ricollegare o togliere
-            if (sideOffHit >= 0) { tipHide(); menuOpenSideOff(sideOffHit, sideOffX); return 0; }
+            // Con la rinomina rimasta aperta no: "Ricollega…" poi apre la voce
+            if (sideOffHit >= 0) { if (!held) { tipHide(); menuOpenSideOff(sideOffHit, sideOffX); } return 0; }
         }
         if (x < A.sidebar.w && favMouseDown(x, y)) return 0; // preferito: cestino, o clic che vale al rilascio (si può trascinare)
         if (x < A.sidebar.w) { // barra laterale
             int si = sideHit(x, y);
             if (si == -2 || si == -3) sideToggleSection(si);
-            else if (const SideItem* it = sideItem(si)) sideOpen(SideItem(*it), (wp & MK_CONTROL) != 0); // unità, percorsi di rete, Questo PC
+            else if (const SideItem* it = sideItem(si); it && !held) sideOpen(SideItem(*it), (wp & MK_CONTROL) != 0); // unità, percorsi di rete, Questo PC
             return 0;
         }
         // Le voci dell'anteprima di una cartella si usano come quelle della lista: lo stesso codice qui
@@ -1292,7 +1308,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         // Destinazione di un collegamento: il clic seleziona la riga come sempre e, se al rilascio non
         // è partito il rettangolo, apre la cartella della destinazione (WM_LBUTTONUP)
-        A.linkPress = shift || ctrl ? -1 : linkHit(x, y);
+        A.linkPress = shift || ctrl || held ? -1 : linkHit(x, y);
         A.linkPressFor = A.cur ? A.cur->id : 0;
         // Intestazione di un gruppo: chiude o apre al rilascio, se non è partito il rettangolo
         // (che da lì parte come dallo spazio vuoto)
@@ -1318,16 +1334,30 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (anyEdgeAt(x, y)) return 0; // la presa di un bordo: col clic centrale non succede niente (DESIGN §7, "Bordi")
         if (windowButtonAt(x, y)) return 0; // pulsanti della finestra
         if (paneClickActivate(x, y)) tabBarRestart(y); // in un riquadro non attivo: la scheda nuova o chiusa è sua
+        // Da qui il clic chiude o apre una scheda, o non fa niente: solo quando agisce conferma la rinomina della
+        // lista, e con un nome non valido non agisce (listRenameHolds, sempre fuori da un PaneScope). Nel confronto,
+        // senza schede, non conferma: tabNew dà solo il suo avviso
+        const auto holds = [] { return !A.cmpWin && listRenameHolds(); };
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
-        if (t >= 0) { tabClickClose(t); return 0; }
-        if (crumbMiddle(x, y)) return 0;
-        if (const SideItem* it = sideItem(sideHit(x, y))) { sideOpen(SideItem(*it), true); return 0; }
-        if (int lh = linkHit(x, y); lh >= 0) { linkOpen(lh, true); return 0; } // destinazione di un collegamento
-        PaneScope ps(pvPaneAt(x, y)); // una cartella dell'anteprima: anche lei in una nuova scheda
-        int r = itemAt(x, y);
-        if (r >= 0 && A.cur && (A.cur->e[A.view[r]].attr & FILE_ATTRIBUTE_DIRECTORY))
-            tabNew(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[r]])), false);
+        if (t >= 0) { if (!holds()) tabClickClose(t); return 0; }
+        if (int seg = crumbSegAt(x, y); seg >= 0) { if (!holds()) tabNew(CB.segs[seg].path, false); return 0; }
+        if (const SideItem* it = sideItem(sideHit(x, y))) { if (!holds()) sideOpen(SideItem(*it), true); return 0; }
+        if (int lh = linkHit(x, y); lh >= 0) { if (!holds()) linkOpen(lh, true); return 0; } // destinazione di un collegamento
+        std::wstring folder; // una cartella, anche dell'anteprima: in una nuova scheda
+        {
+            PaneScope ps(pvPaneAt(x, y));
+            int r = itemAt(x, y);
+            if (r >= 0 && A.cur && (A.cur->e[A.view[r]].attr & FILE_ATTRIBUTE_DIRECTORY))
+                folder = joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[r]]));
+        }
+        // Niente scheda sulla voce che si sta rinominando, né dentro (nell'anteprima): il nome sta cambiando, come
+        // sulla casella
+        if (A.renaming && A.cur && A.renameEntry >= 0 && A.renameEntry < (int)A.cur->e.size()) {
+            const std::wstring renamed = joinPath(A.cur->path, A.cur->name(A.cur->e[A.renameEntry]));
+            if (folder == renamed || insidePath(folder, renamed)) return 0;
+        }
+        if (!folder.empty() && !holds()) tabNew(folder, false);
         return 0;
     }
     case WM_MBUTTONDBLCLK: { // clic centrali in fretta sulle schede: chiude anche quella arrivata sotto il mouse
@@ -1341,7 +1371,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int t = tabHit(x, y, &closeHit, &plusHit);
             double now = nowMs();
             if (t >= 0 && !gotoIsOpen() && now - GT.closedAt >= GetDoubleClickTime() &&
-                now - g_menuClickAt >= GetDoubleClickTime())
+                now - g_menuClickAt >= GetDoubleClickTime() && !listRenameHolds())
                 tabClickClose(t);
             return 0;
         }
@@ -1470,13 +1500,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if ((chId != CH_NONE && !nav) || sidebarOptionsAt(x, y)) return 0;
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
         if (filterFieldPress(x, y, (wp & MK_SHIFT) != 0, true)) return 0; // casella del filtro: la parola
-        if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
+        if (nav) { if (!listRenameHolds()) chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
         if (cmpColAt(x, y) == CMC_HEAD) return 0; // intestazione di mezzo: il secondo clic non ordina di nuovo né riapre il filtro (come nelle altre colonne)
         if (paneEdgeDown(x, y, true)) return 0; // bordo tra due riquadri: i due lati uguali
         if (y >= A.tabY && y < A.tabY + A.tabH && A.tabHoldW > 0) { // × cliccate in fretta: sotto il mouse c'è già la × della scheda dopo
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
-            if (t >= 0 && closeHit) tabClickClose(t); // l'ultima solo con un clic non in fretta
+            if (t >= 0 && closeHit && !listRenameHolds()) tabClickClose(t); // l'ultima solo con un clic non in fretta
             return 0;
         }
         if (y >= A.tabY && y < A.pathY && x >= A.rowX0 && x < A.rowX1) return 0;
@@ -1495,6 +1525,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Nell'anteprima: un file si apre; una cartella (o uno zip) in una nuova scheda in background
         // (navigate, dal PaneScope)
         if (previewTextDblClk(x, y)) return 0; // nel testo dell'anteprima: la parola
+        const bool held = listRenameHolds(); // della lista, anche per le voci dell'anteprima
         PaneScope ps(pvPaneAt(x, y));
         int r = itemAt(x, y);
         // Il primo clic ha solo attivato il riquadro: apre la voce che ha cliccato, non quella che dopo uno spostamento
@@ -1506,7 +1537,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!A.cur || A.cur->id != g_actClick.listId || g_actClick.entry == UINT32_MAX) return 0;
             r = viewIndexOf((int)g_actClick.entry);
         }
-        if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL))) {
+        // Con la rinomina rimasta aperta una cartella non si apre; un file sì, la cartella resta quella
+        if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !(held && opensAsFolder(A.cur, A.cur->e[A.view[(size_t)r]]))) {
             // Il primo clic non l'ha selezionata (era solo attivazione): come un clic, la voce diventa la sola selezionata
             if (afterActivation || !isSel(A.view[(size_t)r])) moveCursorTo(r, false, false);
             A.sel = r;

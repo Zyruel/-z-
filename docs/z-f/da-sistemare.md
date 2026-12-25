@@ -14,35 +14,38 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **[z]f: chiudendo la finestra il nome di una rinomina aperta si perde senza dirlo** (prompt 198; `app/z-f/input.cpp`,
+  `WM_CLOSE`). Con la rinomina rimasta aperta, × della finestra o Alt+F4: si chiude, e un avviso non avrebbe dove stare.
+  Dal codice, non provato. Strade: (a) resta così, chiudere è voluto; (b) la prima chiusura non chiude, con l'avviso del
+  nome, la seconda sì (ferma anche lo spegnimento di Windows se non si distingue).
+
+- [ ] **[z]f: la cartella che cambia senza un clic in questa finestra perde il nome senza dirlo** (prompt 198;
+  `app/z-f/app.cpp`, `onListing`; `tabs.cpp`, `tabActivate`). Dal codice, non provato: una cartella aperta da fuori come
+  scheda (`openFromOutside`: un secondo avvio, il menu dell'icona, con [z]f file manager anche il doppio clic su un
+  collegamento a una cartella), una scheda trascinata qui da un'altra finestra, un file trascinato fermo su una scheda
+  (si apre da sé), l'esito in ritardo di «Ricollega…», di un preferito-file o di «Vai a» chiesti prima, la cartella
+  aperta spostata o eliminata da fuori. Strade: (a) un avviso «Nome non applicato: la cartella è cambiata», come per
+  l'anteprima; (b) la navigazione aspetta (non per la cartella che non c'è più); (c) resta così.
+
+- [ ] **[z]f: con la rinomina rimasta aperta, il clic sullo spazio vuoto delle schede dell'altro riquadro lo attiva**
+  (controllo del 198; `app/z-f/input.cpp`, `appInput`, `HTCAPTION`; c'era già prima). Dal codice, non provato oltre il
+  cursore (`filtro-casella-prova.py`, «riquadro non attivo», ci passa apposta). La rinomina resta nel riquadro non
+  attivo, dove i clic fermi non la vedono: con i riquadri collegati, navigare nell'altro la perde senza avviso, e così
+  una scheda trascinata. Strade: (a) resta così, «un clic in qualunque punto attiva il riquadro» (DESIGN §7); (b) anche
+  lì il riquadro resta quello, come col clic nella lista, e la prova cambia strada.
+
 ## Da correggere
+
+- [ ] **[z]f: clic centrale sulla cartella che si sta rinominando nell'anteprima: si apre una scheda col nome di prima**
+  (controllo del 198; `app/z-f/input.cpp`, `WM_MBUTTONDOWN`; c'era già prima). Dal codice, non provato. F2 su una
+  cartella nell'anteprima, poi clic centrale sulla sua riga fuori dalla casella: si apre una scheda in attesa sul nome
+  che cambierà. Nella lista non succede più (prompt 198). Correzione: la stessa regola anche con `PV.pane.renaming`.
 
 - [ ] **[z]f: accendendo il confronto per Destinazione la voce selezionata può scivolare fuori vista** (controllo del
   196; `app/z-f/compare.cpp`, `cmpViewApply`; c'era già prima). Dal codice, non provato. Destinazioni già lette,
   cursore mai mosso, F5: arrivano le righe, le righe vuote spingono giù la voce selezionata, la lista non la segue e
   Canc agisce su di lei. **Deciso** (Zyruel, 25/12/2026): al primo arrivo delle righe vale la regola «prima voce in
   vista», come all'arrivo delle destinazioni, così non si agisce su ciò che non si vede.
-
-- [ ] **[z]f: col mouse, chiudendo l'anteprima il nome della rinomina rimasta aperta si perde senza avviso** (prompt
-  197; `app/z-f/preview.cpp`, `previewToggle`, `previewSync` con `prevW` a zero; `app/z-f/panes.cpp`, `paneClose`).
-  Anteprima di una cartella, F2, nome con `<`, Invio, clic su ◨: l'anteprima si chiude e il nome se ne va (visto il
-  24/12). Dal codice, non provato: lo stesso con la finestra ristretta finché l'anteprima non ci sta, e chiudendo col
-  mouse il suo riquadro. **Deciso** (Zyruel, 25/12/2026): anche qui un avviso, «Nome non applicato: l'anteprima è
-  chiusa», nella forma di quello dell'anteprima cambiata (errore): stessa perdita, stesso rimedio.
-
-- [ ] **[z]f: con la rinomina rimasta aperta nella lista, i clic su ← → ↑ cambiano cartella e il nome si perde**
-  (prompt 197; `app/z-f/input.cpp`, `WM_LBUTTONDOWN`, `chromeExec` dopo `renameCommitAll`; c'era già prima). F2, nome
-  con `<`, Invio, clic su ↑: si sale e il nome se ne va senza avviso (visto il 24/12). Dal codice, non provato: lo
-  stesso col percorso e la barra laterale, e con ⚙ (`optionsOpen`, `options.cpp`, chiude la casella della lista).
-  **Deciso** (Zyruel, 25/12/2026): anche questi clic (← → ↑, percorso, barra laterale, ⚙) non fanno niente, con
-  l'avviso del nome non valido: come il tasto Indietro del mouse, il nome non si perde. Lo stesso per i clic su una
-  scheda, sul + e sulla × (letti in `tabs.cpp`, `tabActivate`), e per ogni altro clic che lascia la cartella (clic
-  centrale in nuova scheda, profili, collegamenti): stessa regola dei tasti.
-
-- [ ] **[z]f: la voce in rinomina cambia nome o sparisce da fuori e la casella se ne va senza dirlo** (prompt 197;
-  `app/z-f/app.cpp`, `listReload`, `renameEntry` non ritrovata; c'era già prima; lista e anteprima). F2, si scrive,
-  un altro programma rinomina quel file: la casella sparisce col testo scritto (visto il 24/12 nella lista).
-  **Deciso** (Zyruel, 25/12/2026): un avviso, «Nome non applicato: la voce non c'è più» (errore), così si capisce
-  perché la casella è sparita.
 
 - [ ] **[z]f: per la copia nella stessa cartella contano come eliminazione anche quelle non avvenute lì** (revisione
   del 196; `app/z-f/fileops.cpp`, `g_deleteAsks`; c'era già prima). Dal codice, non provato. Il contatore è della

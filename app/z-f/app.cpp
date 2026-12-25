@@ -869,8 +869,9 @@ static bool remapByName(const Listing* o, const Listing* l, std::vector<uint8_t>
 // in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una rinomina, una
 // nuova cartella, Annulla o una copia "nome (2)", la voce su cui mettere il cursore (renameAfter: da
 // rinominare; noteIfHidden: l'avviso se c'è ma non si vede; quiet, con la nota: solo l'avviso, il
-// cursore resta dov'è); se la lettura non la contiene ancora, resta per la prossima
-static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet) {
+// cursore resta dov'è); se la lettura non la contiene ancora, resta per la prossima. partial: la lettura
+// si è fermata prima del fondo (solo l'anteprima)
+static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet, bool partial = false) {
     int oldSel = A.sel;
     Listing* old = A.cur; // vive fino a remapByName e mqReload
     // Cursore (una posizione nella vista) e voce in rinomina come voci, da ritrovare per nome. La voce in
@@ -917,7 +918,11 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     // giusta nella lista nuova, e questo controllo la rimetterebbe su un nome della lista vecchia
     if (A.renaming) { // la voce in rinomina esiste ancora? Il nome che si sta scrivendo resta
         A.renameEntry = renameEntry;
-        if (A.renameEntry < 0) A.renaming = false;
+        if (A.renameEntry < 0) { // eliminata o rinominata da fuori: la casella se ne va, e un avviso dice perché
+            A.renaming = false;
+            // Di una lettura parziale non si può dire che la voce non c'è più: può stare oltre il taglio
+            notice(partial ? L"Nome non applicato: l'anteprima è cambiata" : L"Nome non applicato: la voce non c'è più", false);
+        }
     }
     selectAfterApply(selectAfter, renameAfter, noteIfHidden, quiet);
 }
@@ -1330,19 +1335,22 @@ static void goForward() {
     navigate(s.path, 3, stepName(s));
 }
 
+// La voce si apre come una cartella: una cartella, o uno zip (dentro uno zip, uno zip è un file: si estrae)
+static bool opensAsFolder(const Listing* l, const Entry& e) {
+    if (e.attr & FILE_ATTRIBUTE_DIRECTORY) return true;
+    std::wstring n(l->name(e), e.nameLen);
+    return !l->zipLen && zipNameEnd(n, n.size());
+}
+
 static void openSelected() {
     if (!A.cur || !cursorActs()) return;
     A.cursorMoved = true; // chi apre una voce ci stava sopra, anche se ce l'ha portato il filtro: Indietro la ritrova
     const Entry& e = A.cur->e[A.view[A.sel]];
     std::wstring full = joinPath(A.cur->path, A.cur->name(e));
-    if (e.attr & FILE_ATTRIBUTE_DIRECTORY) {
-        navigate(full, 1, L"");
-    } else if (g_inPane && !A.cur->zipLen && zipNameEnd(full, full.size())) { // uno zip nell'anteprima: in una nuova scheda, come una cartella
-        navigate(full, 1, L""); // (dentro uno zip, uno zip è un file: si estrae, qui sotto)
+    if (opensAsFolder(A.cur, e)) {
+        navigate(full, 1, L""); // nell'anteprima in una nuova scheda (dal PaneScope)
     } else if (A.cur->zipLen) { // un file dentro uno zip: si estrae su un thread, poi si apre (zipout.cpp)
         zipJobStart(ZJ_OPEN, { A.view[A.sel] });
-    } else if (zipNameEnd(full, full.size())) { // uno zip si apre come una cartella
-        navigate(full, 1, L"");
     } else {
         shellOpenStart(full);
     }

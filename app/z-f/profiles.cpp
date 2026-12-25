@@ -623,11 +623,14 @@ static void profilePreview(const std::vector<std::wstring>& prev) {
 static void profileApply(const std::wstring& name, const ProfWin& w, HWND behind) {
     SavedLayout lay;
     if (!layoutParse(w.lines, lay)) return; // una finestra senza schede (scritta a mano) resta com'è
-    if (!w.place.empty()) winPlaceSet(w.place, behind);
+    const double noted = A.note.until;
+    if (!w.place.empty()) winPlaceSet(w.place, behind); // ridimensiona subito: l'anteprima può non starci più
     A.profile = name;
     panesCollapse(); // i riquadri di prima se ne vanno: resta quello attivo, che prende il posto di quello del profilo
     profilePreview(lay.panes[(size_t)lay.active].prev); // prima delle schede: la cartella si dispone già alla misura giusta
     panesRestore(lay, PR_APPLY); // schede del riquadro che c'è, poi gli altri riquadri
+    // Un avviso nato fin qui (la rinomina di un'anteprima chiusa) resta anche quando arriva la cartella del profilo
+    if (A.note.until != noted) A.noticeKeep = true;
 }
 
 // Una parte da applicare in un'altra finestra (WM_APP_PROFAPPLY, lParam ProfApply*); opener resta davanti

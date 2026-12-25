@@ -1392,13 +1392,24 @@ pool e della shell, non un difetto.
       i tasti di finestra se `PV.pane.renaming`, letta prima del `PaneScope` (dentro, `PV.pane` è la
       lista principale); `historyCmd` la guarda senza chiedere dove sono i tasti. Tab è tra quei
       tasti: alla casella si torna col clic.
+    - **Clic fermi con la rinomina della lista** rimasta aperta (`input.cpp`): in `WM_LBUTTONDOWN`,
+      dopo `renameCommitAll`, `A.renaming` ferma ciò che lascerebbe la cartella (`chromeLeaves`, ⚙,
+      schede, percorso, barra laterale, destinazione di un collegamento); il preferito si apre al
+      rilascio, e lo guarda `favMouseUp`. Clic centrale e doppio clic passano da `listRenameHolds`,
+      fuori dal `PaneScope` (dentro, `A` è l'anteprima); il doppio clic apre un file ma non ciò che
+      `opensAsFolder` dice cartella. Il clic centrale conferma solo dove apre o chiude una scheda, e
+      non apre quella della voce che si sta rinominando.
     - **Avviso quando la casella sparisce** (`pvRenameLost`, `preview.cpp`): in `onPreviewResult`
       quando il risultato non è la stessa cartella riletta (un file, un errore, un'altra cartella) e
-      in `previewSync` quando la lista non ha più una voce. Non in `pvClear`: di lì passano anche
-      l'anteprima chiusa o senza spazio e il riquadro chiuso, che non sono un cambio di voce
-      (`da-sistemare.md`). Se il thread dell'anteprima non parte (`pvPump`) l'avviso è quello
-      dell'errore, con «Nome non applicato» davanti. La prova `--finti` di
-      `filtro-casella-prova.py` lo legge dal registro (`AVVISI`, solo per lei).
+      in `previewSync` quando la lista non ha più una voce; con «l'anteprima è chiusa» in
+      `previewToggle`, in `previewSync` senza spazio e in `paneClose` (nel riquadro che resta). Non
+      in `pvClear`: di lì passa anche l'errore di `pvPump`, che ha il suo («Nome non applicato»
+      davanti).
+    - **La voce sparita da fuori** la dice `listReload`, per lista e anteprima; di una rilettura
+      dell'anteprima fermata prima del fondo dice «l'anteprima è cambiata».
+    - **In un profilo applicato** l'avviso nasce prima della cartella nuova, che lo cancellerebbe:
+      `profileApply` lo tiene con `noticeKeep`. La prova `--finti` di `filtro-casella-prova.py`
+      legge gli avvisi dal registro (`AVVISI`, solo per lei).
     - Il testo di Ctrl+V arriva da un thread, e con gli appunti lenti anche tardi: vale solo se
       intanto la tastiera non è andata via e il filtro non è stato cambiato da fuori (`fltPaste`).
     - **In [z]f un testo degli appunti arrivato a menu aperto si scarta:** `onClipText` lo ignora per la

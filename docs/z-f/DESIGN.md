@@ -1619,18 +1619,35 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   clic nel testo dell'anteprima. Lì Ctrl+C copia il testo selezionato; senza testo selezionato è
   della casella del nome. Passati i tasti all'altra lista (un clic su una sua riga o sul suo
   filtro), valgono lì.
-- **Confermare la rinomina:** il clic altrove la conferma, e così Indietro e Avanti del mouse e
-  delle tastiere. Il clic nella casella del nome della lista conferma anche quella dell'anteprima
-  (non il contrario: l'anteprima cambierebbe sotto la casella cliccata).
+- **Confermare la rinomina:** il clic altrove la conferma (quella della lista anche col clic
+  centrale che apre o chiude una scheda), e così Indietro e Avanti del mouse e delle tastiere. Il
+  clic nella casella del nome della lista conferma anche quella dell'anteprima (non il contrario:
+  l'anteprima cambierebbe sotto la casella cliccata).
 - **Rinomina rimasta aperta** con un nome non valido, nella lista o nell'anteprima: ferma i comandi
   della finestra (Tab, F6, Ctrl+T, Ctrl+W, le frecce con Alt, Indietro e Avanti) ovunque siano i
   tasti, anche nell'altra lista o nel suo filtro. Frecce e altri tasti della lista restano della
   lista; alla casella si torna col clic. Nessun tasto della finestra, né Indietro e Avanti, perde
   il nome; se un tasto della lista cambia la voce, vale l'avviso qui sotto.
-- **L'anteprima cambia con la rinomina aperta** (la voce della lista è un'altra o nessuna, o la
-  cartella non si legge più): cambia come sempre, e un avviso dice che il nome non è stato
-  applicato («Nome non applicato: l'anteprima è cambiata», errore). La
-  stessa cartella riletta non avvisa, e la casella resta se la voce c'è ancora.
+  - **Nella lista ferma anche i clic** che lascerebbero la cartella, o aprirebbero o chiuderebbero
+    una scheda: ← → ↑, il percorso (anche «›» e «Vai a»), le voci della barra laterale (a barra
+    chiusa i menu dei gruppi; anche il glifo di una voce non raggiungibile), ⚙, i profili, le
+    schede con + e ×, il clic centrale, il doppio clic su una cartella, la destinazione di un
+    collegamento. Non fanno niente, con l'avviso del nome.
+  - **Gli altri clic restano com'erano:** ▯, ☆, ◨, ˅, intestazioni, gruppi, vista, pulsanti della
+    finestra e, nella barra laterale, titoli, cestino e trascinamento dei preferiti. La rinomina
+    nell'anteprima non ferma i clic nel suo riquadro. Un clic in un altro riquadro non fa niente,
+    con l'una o l'altra rinomina rimasta aperta, tranne sullo spazio vuoto della sua fila di
+    schede, che lo attiva.
+- **L'anteprima cambia o si chiude con la rinomina aperta:** cambia o si chiude come sempre, e un
+  avviso (errore) dice che il nome non è stato applicato. «Nome non applicato: l'anteprima è
+  cambiata» se la voce della lista è un'altra o nessuna, o la cartella non si legge più; la stessa
+  cartella riletta non avvisa, e la casella resta se la voce c'è ancora. «Nome non applicato:
+  l'anteprima è chiusa» se il pannello si chiude (◨, opzioni, un profilo), non ci sta più (finestra
+  o riquadro stretti) o si chiude il suo riquadro; l'avviso è in un riquadro che resta.
+- **La voce in rinomina sparisce** (eliminata o rinominata da fuori), nella lista o
+  nell'anteprima: la casella se ne va, con l'avviso «Nome non applicato: la voce non c'è più»
+  (errore). Confermare o annullare non avvisa. *Proposta:* se l'anteprima ha riletto la cartella
+  solo in parte, l'avviso è quello dell'anteprima cambiata, perché la voce può esserci ancora.
 
 ---
 

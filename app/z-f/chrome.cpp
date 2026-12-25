@@ -99,6 +99,11 @@ static void sidebarToggle() {
     if (A.sidebar.visible && !g_inPane && !g_paneOther) panesFit();
 }
 
+// I pulsanti che portano in un'altra cartella: ← → ↑, i profili e, a barra chiusa, i gruppi (le voci della barra)
+static bool chromeLeaves(int id) {
+    return id == CH_BACK || id == CH_FWD || id == CH_UP || id == CH_PROFILE || id == CH_GROUP_FAV || id == CH_GROUP_PC;
+}
+
 static void chromeExec(int id) {
     if (!chromeEnabled(id)) return;
     switch (id) {

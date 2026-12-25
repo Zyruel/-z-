@@ -2177,10 +2177,12 @@ static void pvThumbDragStop() {
 }
 
 // La casella di rinomina dell'anteprima sta per sparire perché la voce della lista è cambiata (un'altra cartella,
-// un file, o niente da mostrare) o la cartella non si legge più: il nome scritto non si applica, e un avviso lo
-// dice (DESIGN §8). Non per la stessa cartella riletta: lì la casella resta, se la voce c'è ancora
-static void pvRenameLost() {
-    if (PV.pane.renaming) notice(L"Nome non applicato: l'anteprima è cambiata", false);
+// un file, o niente da mostrare), la cartella non si legge più o il pannello si chiude (why): il nome scritto non si
+// applica, e un avviso lo dice (DESIGN §8). Non per la stessa cartella riletta: lì la casella resta, se la voce c'è
+// ancora
+static const wchar_t* const kPvRenameClosed = L"Nome non applicato: l'anteprima è chiusa";
+static void pvRenameLost(const wchar_t* why = L"Nome non applicato: l'anteprima è cambiata") {
+    if (PV.pane.renaming) notice(why, false);
 }
 
 // La cartella non è più mostrata: via la sua lista (e la tastiera torna alla lista principale)
@@ -2211,7 +2213,7 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     p.zoom = A.prevZoom;
     if (same && p.cur) { // la geometria dell'ultimo frame resta: serve a tenere in vista il cursore
         PaneScope ps(&PV.pane);
-        listReload(l, PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet);
+        listReload(l, PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet, partial);
         // La voce nuova o rinominata può stare oltre il punto dove la lettura si è fermata: non la si
         // aspetta, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza motivo
         if (partial) { PV.selectAfter.clear(); PV.renameAfter = false; PV.selectNote.clear(); }
@@ -2267,7 +2269,7 @@ static void pvClear() {
 
 static void previewSync() {
     if (A.prevW <= 0) { // chiuso o senza spazio: niente letture, niente osservatore; torna con lo spazio
-        if (PV.want) { pvClear(); PV.keyList = nullptr; PV.keyEntry = -2; }
+        if (PV.want) { pvRenameLost(kPvRenameClosed); pvClear(); PV.keyList = nullptr; PV.keyEntry = -2; }
         return;
     }
     const Listing* l = A.cur;
@@ -2379,6 +2381,7 @@ static void previewToggle() {
     if (A.cmpWin) { notice(L"La finestra del confronto non ha l'anteprima", true); return; }
     A.prevOpen = !A.prevOpen;
     if (!A.prevOpen) { // niente resta in memoria; riaprendo si rilegge
+        pvRenameLost(kPvRenameClosed);
         pvClear();
         PV.keyList = nullptr;
         PV.keyEntry = -2;

@@ -627,10 +627,12 @@ static bool paneClose(uint32_t id) {
     if (t.size() == 1) t.clear(); // un riquadro solo: com'era prima di dividere
     A.paneTree.swap(t);
     int k = paneIndex(id);
+    bool renameLost = false; // la rinomina rimasta aperta nella sua anteprima: l'avviso va in un riquadro che resta
     if (k >= 0) {
         { // osservatori, immagine, richiesta in corso e cartella dell'anteprima: i suoi
             PaneOn on(k);
             stopWatch();
+            renameLost = PV.pane.renaming;
             pvClear(); // ferma anche l'osservatore dell'anteprima (pvPaneClear)
         }
         thPaneClosed(id); // i suoi client di miniature (lista e anteprima) con le richieste non partite
@@ -644,6 +646,7 @@ static bool paneClose(uint32_t id) {
         if (A.pane > k) A.pane--;
     }
     layout();
+    if (renameLost) notice(kPvRenameClosed, false);
     sessionTouch();
     A.dirty = true;
     return true;

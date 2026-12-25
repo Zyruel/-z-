@@ -977,7 +977,7 @@ static bool favMouseUp(bool keep, bool ctrl) {
     if (at >= 0) {
         favPut(it.path, at);
         if (favIndex(it.path) != i) favSave();
-    } else sideOpen(it, ctrl);
+    } else if (!A.renaming) sideOpen(it, ctrl); // con la rinomina rimasta aperta un preferito non si apre (DESIGN §8)
     return true;
 }
 

@@ -45,6 +45,9 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Rinomina e testo dell'anteprima:** dopo un clic nel testo, Ctrl+A ed Esc restano della rinomina; anche Ctrl+C, senza testo scelto.
 - **Rinomina nell'anteprima, comandi:** con un nome non valido, schede, riquadri e Indietro fermi anche dalla lista.
 - **Rinomina nell'anteprima, avviso:** se l'anteprima passa a un'altra voce, un avviso dice che il nome non è applicato.
+- **Rinomina rimasta aperta, clic:** con un nome non valido, frecce, percorso, barra laterale, schede e cartelle non fanno niente.
+- **Anteprima chiusa durante una rinomina:** chiudendo l'anteprima o il suo riquadro, un avviso dice che il nome non è applicato.
+- **Voce in rinomina sparita:** rinominata o eliminata da fuori, un avviso dice perché la casella non c'è più.
 - **Rinomina e tasto Menu:** durante una rinomina non si apre più il menu nell'anteprima di una cartella.
 - **Due rinomine aperte:** Ctrl+V incolla nella casella dove l'hai premuto, non nell'altra; il clic in quella della lista conferma l'altra.
 - **Indietro e Avanti durante una rinomina:** i tasti del mouse e della tastiera confermano il nome invece di perderlo.
