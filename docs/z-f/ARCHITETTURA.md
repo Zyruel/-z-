@@ -1408,6 +1408,14 @@ pool e della shell, non un difetto.
       davanti).
     - **La voce sparita da fuori** la dice `listReload`, per lista e anteprima; di una rilettura
       dell'anteprima fermata prima del fondo dice «l'anteprima è cambiata».
+    - **La cartella che cambia senza un clic** la dice `renameLostNotice` (`shell.cpp`), in coda a
+      `onListing` e a `tabActivate`, se la casella era ancora aperta (in `tabActivate` dopo
+      `renameCommitAll`): a cambio fatto, così copre gli avvisi della stessa occasione, e con
+      `noticeKeep` se la cartella è ancora in lettura (`noticeGen` non basta: un file da fuori ne
+      chiede un'altra). La casella della cartella solo spostata resta (`onDirMoved`), senza avviso.
+    - **L'altro riquadro** con una rinomina rimasta aperta non si attiva: `paneRenameHolds` anche in
+      `WM_NCLBUTTONDOWN` su `HTCAPTION` (lo spazio vuoto delle schede, che trascina la finestra
+      come sempre) e nel ramo del mouse di `WM_APPCOMMAND` (tasti laterali sopra il titolo).
     - **In un profilo applicato** l'avviso nasce prima della cartella nuova, che lo cancellerebbe:
       `profileApply` lo tiene con `noticeKeep`. La prova `--finti` di `filtro-casella-prova.py`
       legge gli avvisi dal registro (`AVVISI`, solo per lei).
@@ -4575,6 +4583,12 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
       (`cmpRowsCursorToView`, da `onCompare`): le righe vuote spingono giù le voci.
       `Listing::cmpPlaced` dice se è già passata; le riletture lo portano (`cmpCarry`), così un
       riconfronto non sposta niente, anche se le righe erano cadute.
+    - **E di nuovo a fine del primo calcolo lungo** (`cmpDeepEnded`: `cmpBusy` a zero, da
+      `onCmpDeep` o, senza niente da calcolare, da `onCompare`), con `Listing::cmpDone` portato
+      dalle riletture come `cmpPlaced`: un calcolo superato da una rilettura non arriva in fondo e
+      vale il primo che finisce. La regola aspetta la vista rifatta (`PairState::cmpCursorDue`,
+      `cmpViewWhenIdle`, che col gesto in corso si riarma sul timer 26) anche quando le righe non
+      si spostano.
   - **La voce del cursore da sola** (`cursorActs`): `selectedEntries` senza selezione, `openSelected`,
     Esc, `viewKeepSel` e `listReload` la prendono solo se il cursore è tenuto, se è selezionata o si
     vede, anche in parte; Ctrl+Spazio su una voce che non vale la porta prima in vista.

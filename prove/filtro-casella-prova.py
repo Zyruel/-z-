@@ -303,12 +303,23 @@ FINTI = (
      '    return;\n'),
 )
 
-# Solo per questa prova: nel registro gli avvisi della rinomina (nome non applicato, nome non valido). Non in FINTI:
-# menu-lista-prova.py conta tutte le righe del registro
+# Solo per questa prova. Nel registro tutti gli avvisi (si conta quale resta per ultimo). Una cartella col nome
+# «lento» arriva 2,5 s dopo essere stata letta: è l'esito in ritardo di «Vai a», di un preferito o di «Ricollega…».
+# Il tasto laterale sopra la barra del titolo (WM_APPCOMMAND) legge il punto da wParam (coordinate dello schermo) e
+# non dal mouse vero, e una cartella aperta da fuori non porta la finestra davanti. Non in FINTI: menu-lista-prova.py
+# conta tutte le righe del registro
 AVVISI = (
     ("app/z-f/shell.cpp", "static void notice(const std::wstring& text, bool info, uint32_t icon) {\n",
      'static void notice(const std::wstring& text, bool info, uint32_t icon) {\n'
-     '    if (text.find(L"Nome non applicato") == 0 || text.find(L"Un nome non pu") == 0) fintiScrivi(L"avviso", text);\n'),
+     '    fintiScrivi(L"avviso", text);\n'),
+    ("app/z-f/listing.cpp", "    workPost<WM_APP_LISTING>(r->hwnd, l);\n",
+     '    if (!r->refresh && r->path.find(L"lento") != std::wstring::npos) Sleep(2500);\n'
+     '    workPost<WM_APP_LISTING>(r->hwnd, l);\n'),
+    ("app/z-f/input.cpp", "!gotoIsOpen() && !A.menu.open) {\n            POINT c;\n            GetCursorPos(&c);\n",
+     "!gotoIsOpen() && !A.menu.open) {\n            POINT c;\n"
+     "            c = POINT{ (short)LOWORD(wp), (short)HIWORD(wp) };\n"),
+    ("app/z-f/tabs.cpp", "        SetForegroundWindow(A.hwnd);\n    }\n    if (path.empty()",
+     "    }\n    if (path.empty()"),
 )
 
 # Le zone e i punti dei casi «clic fermi» (con la barra laterale aperta e, in preferiti.txt, la sola «sotto»)
@@ -1627,6 +1638,189 @@ def main():
             ok("finti: confermata con Invio: nessun avviso", fatta and quanti(SPARITA) == 0)
             rimetti(nuovo, sul_disco("ab cd.txt"))
 
+        # la cartella cambia senza un clic con la casella della lista aperta (prompt 200)
+        CAMBIATA = "Nome non applicato: la cartella è cambiata"
+        AVV = (256, 866, 600, 892)  # dove la barra in fondo mostra l'avviso
+
+        def ultimo_avviso():
+            t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
+            righe = [r[7:] for r in t.split("\n") if r.startswith("avviso ")]
+            return righe[-1] if righe else ""
+
+        def detto():
+            """L'avviso del nome perso, una volta sola e sopra ogni altro della stessa occasione."""
+            return quanti(CAMBIATA) == 1 and ultimo_avviso() == CAMBIATA
+
+        def barra_avviso():
+            w.post(0x200, 0, lp(*VUOTO))
+            return w.resta(AVV)
+
+        def apri_da_fuori(percorso):
+            """La cartella (o il file di rete) di un secondo avvio: lo stesso WM_COPYDATA che manda lui."""
+            class CDS(ctypes.Structure):
+                _fields_ = [("dwData", ctypes.c_size_t), ("cbData", W.DWORD), ("lpData", ctypes.c_void_p)]
+            buf = ctypes.create_unicode_buffer("|" + percorso)
+            cds = CDS(0x7A66, ctypes.sizeof(buf), ctypes.cast(buf, ctypes.c_void_p))
+            w.aspetta_letti(LETTI_PRIMA_DI_MANDARE)
+            U.SendMessageTimeoutW(w.h, 0x4A, 0, ctypes.addressof(cds), 2, 3000, ctypes.byref(ctypes.c_size_t()))
+            time.sleep(1.5)
+
+        def sparisce():
+            """La cartella aperta, «sotto», finisce in una cartella finta col nome del Cestino (per l'osservatore è
+            eliminata, in un colpo solo); torna la barra dopo l'arrivo di quella sopra, poi rimette a posto."""
+            via = sul_disco() + "-via"
+            shutil.rmtree(via, ignore_errors=True)
+            os.makedirs(os.path.join(via, "$Recycle.Bin"))
+            os.rename(sul_disco("sotto"), os.path.join(via, "$Recycle.Bin", "sotto"))
+            time.sleep(1.5)
+            barra = barra_avviso()
+            os.rename(os.path.join(via, "$Recycle.Bin", "sotto"), sul_disco("sotto"))
+            shutil.rmtree(via, ignore_errors=True)
+            return barra
+
+        @blocco
+        def cartella_sparita_col_nome_aperto():
+            in_sotto(); senza = sparisce(); riapri()
+            in_sotto(); w.tasto(F2); w.testo("x"); w.aspetta_letti(); azzera()
+            con = sparisce()
+            ok("finti: la cartella aperta sparisce con la casella aperta: l'avviso del nome, non quello di lei (%s)",
+               detto() and con != senza, ultimo_avviso())
+            riapri()
+
+        @blocco
+        def cartella_spostata_col_nome_aperto():
+            in_sotto(); w.tasto(F2); w.testo("x"); casella = w.resta(NOME); azzera()
+            os.rename(sul_disco("sotto"), sul_disco("sotto-mossa")); time.sleep(1.5)
+            ok("finti: la cartella aperta solo spostata: la casella resta, senza avviso del nome (%s)",
+               w.resta(NOME) == casella and quanti(CAMBIATA) == 0, ultimo_avviso())
+            w.tasto(ESC)
+            os.rename(sul_disco("sotto-mossa"), sul_disco("sotto")); time.sleep(1.0)
+            riapri()
+
+        def verso_lento():
+            """In «sotto», Invio su una cartella che arriva tardi, poi F2 su un file della lista che si sta lasciando."""
+            os.makedirs(sul_disco("sotto", "lento"), exist_ok=True)
+            time.sleep(1.0)
+            in_sotto(); w.tasto(ENTER); time.sleep(0.3)
+            w.tasto(DOWN); w.tasto(F2); w.testo("x"); w.aspetta_letti(); azzera()
+
+        @blocco
+        def lettura_in_ritardo_col_nome_aperto():
+            verso_lento(); time.sleep(3.5)
+            ok("finti: una cartella che arriva tardi con la casella aperta: l'avviso del nome (%s)", detto(), ultimo_avviso())
+            riapri()
+            os.rmdir(sul_disco("sotto", "lento"))
+
+        @blocco
+        def spostata_mentre_si_apre_col_nome_aperto():
+            verso_lento()
+            os.rename(sul_disco("sotto"), sul_disco("sotto-mossa")); time.sleep(3.5)
+            ok("finti: la cartella spostata mentre se ne apre una: vince l'avviso del nome, non «Cartella spostata» (%s)",
+               detto(), ultimo_avviso())
+            riapri()
+            os.rename(sul_disco("sotto-mossa"), sul_disco("sotto")); time.sleep(1.0)
+            os.rmdir(sul_disco("sotto", "lento"))
+
+        @blocco
+        def aperta_da_fuori_col_nome_aperto():
+            sulla_riga_due(); apri_da_fuori(sul_disco("sotto")); pulita = barra_avviso(); riapri()
+            sulla_riga_due(); rinomina_rimasta(); azzera()
+            apri_da_fuori(sul_disco("sotto"))
+            ok("finti: una cartella da fuori, in una scheda nuova: l'avviso del nome, che resta quando arriva (%s)",
+               detto() and barra_avviso() != pulita, ultimo_avviso())
+            riapri()
+
+        @blocco
+        def file_da_fuori_col_nome_aperto():
+            # come un file di rete: la lettura dice che è un file e la scheda va nella cartella che lo contiene
+            file = sul_disco("sotto", "uno.txt")
+            sulla_riga_due(); apri_da_fuori(file); pulita = barra_avviso(); riapri()
+            sulla_riga_due(); rinomina_rimasta(); azzera()
+            apri_da_fuori(file)
+            ok("finti: un file da fuori: l'avviso del nome resta anche dopo la seconda lettura (%s)",
+               detto() and barra_avviso() != pulita, ultimo_avviso())
+            riapri()
+
+        @blocco
+        def scheda_gia_aperta_col_nome_aperto():
+            due_schede(); rinomina_rimasta(); azzera()
+            apri_da_fuori(sul_disco())
+            ok("finti: una cartella da fuori già aperta in un'altra scheda: l'avviso del nome (%s)", detto(), ultimo_avviso())
+            riapri()
+
+        @blocco
+        def nome_valido_aperta_da_fuori():
+            sulla_riga_due(); w.tasto(F2); w.testo("nuovo8"); w.aspetta_letti(); azzera()
+            apri_da_fuori(sul_disco("sotto"))
+            nuovo = sul_disco("nuovo8.txt")
+            ok("finti: un nome valido si conferma da sé, senza avviso del nome perso", arriva(nuovo) and quanti(CAMBIATA) == 0)
+            rimetti(nuovo, sul_disco("ab cd.txt"))
+            riapri()
+
+        # il clic sullo spazio vuoto delle schede dell'altro riquadro, e il tasto laterale lì sopra (prompt 200)
+        STRISCIA = (256, 4, 1384, 36)  # le schede dei due riquadri: quello attivo si riconosce
+
+        def sullo_schermo(x, y):
+            p = W.POINT(x, y)
+            U.ClientToScreen(w.h, ctypes.byref(p))
+            return lp(p.x, p.y)
+
+        def laterale(x, y):
+            """Il tasto Indietro del mouse sopra la barra del titolo: il punto, nella copia, sta in wParam."""
+            w.post(0x319, sullo_schermo(x, y), 0x8001 << 16)
+
+        def due_riquadri():
+            """Due riquadri, quello di sinistra attivo col cursore sulla seconda riga."""
+            anteprima(); w.con([ALT, SHIFT], RIGHT); time.sleep(1.5); w.tasto(F6); time.sleep(0.5)
+            vuota(); w.tasto(DOWN); time.sleep(0.3)
+
+        def altro_fermo(gesto):
+            due_riquadri(); rinomina_rimasta(); con, _ = casella_nome(NOME2)
+            w.post(0x200, 0, lp(*VUOTO)); striscia = w.resta(STRISCIA); azzera()
+            w.lontano(); gesto(1150, 19); time.sleep(0.8)
+            fermo = w.resta(STRISCIA) == striscia and w.vedi(NOME2) == con and quanti("Un nome non pu") == 1
+            riapri()
+            return fermo
+
+        def altro_attivato(gesto):
+            due_riquadri(); w.tasto(F2); w.testo("nuovo9"); w.aspetta_letti()
+            w.post(0x200, 0, lp(*VUOTO)); striscia = w.resta(STRISCIA)
+            w.lontano(); gesto(1150, 19)
+            nuovo = sul_disco("nuovo9.txt")
+            fatto = arriva(nuovo) and (time.sleep(0.8) or w.resta(STRISCIA) != striscia)
+            rimetti(nuovo, sul_disco("ab cd.txt"))
+            riapri()
+            return fatto
+
+        @blocco
+        def vuoto_delle_schede_dell_altro():
+            ok("finti: nome non valido, clic sul vuoto delle schede dell'altro: non lo attiva, avviso del nome",
+               altro_fermo(nc_clic))
+            ok("finti: nome valido, lo stesso clic: conferma e attiva", altro_attivato(nc_clic))
+
+        @blocco
+        def tasto_laterale_sulle_schede_dell_altro():
+            ok("finti: nome non valido, tasto laterale sopra le schede dell'altro: non lo attiva, avviso del nome",
+               altro_fermo(laterale))
+            ok("finti: nome valido, lo stesso tasto: conferma e attiva", altro_attivato(laterale))
+
+        @blocco
+        def vuoto_delle_schede_con_rinomina_nell_anteprima():
+            due_riquadri(); vuota(); w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
+            w.post(0x200, 0, lp(*VUOTO)); striscia = w.resta(STRISCIA); azzera()
+            w.lontano(); nc_clic(1150, 19); time.sleep(0.8)
+            ok("finti: rinomina rimasta aperta nell'anteprima: lo stesso clic non attiva l'altro",
+               w.resta(STRISCIA) == striscia and quanti("Un nome non pu") == 1)
+            riapri()
+
+    def nc_clic(x, y):
+        """Il clic sullo spazio vuoto della barra del titolo (WM_NCLBUTTONDOWN su HTCAPTION). Il rilascio in coda
+        chiude subito il ciclo di spostamento di Windows."""
+        p = W.POINT(x, y)
+        U.ClientToScreen(w.h, ctypes.byref(p))
+        w.post(0xA1, 2, lp(p.x, p.y))
+        w.post(0x202, 0, lp(x, y))
+
     # 12. cambio di riquadro con F6. Lascia due riquadri
     @blocco
     def riquadri():
@@ -1650,16 +1844,11 @@ def main():
         ok("il secondo clic dà la casella: Home poi x va all'inizio (xabc)", r_xabc != r_abc and w.vedi(meta) == r_xabc)
         vuota(); w.testo("ab"); c = dove_cursore(meta); w.tasto(F6); time.sleep(0.5)
         ok("riquadro non attivo: il suo campo non ha il cursore", senza_cursore(c, meta))
-        # una rinomina rimasta aperta in un riquadro lasciato: F6 andrebbe alla casella e i clic la tengono lì, ci
-        # arriva solo il clic sullo spazio vuoto delle schede dell'altro (WM_NCLBUTTONDOWN su HTCAPTION; il rilascio
-        # in coda chiude subito il ciclo di spostamento di Windows)
-        w.tasto(F6); time.sleep(0.5); vuota(); rinomina_rimasta(); con, senza = casella_nome()
-        p = W.POINT(1150, 19)
-        U.ClientToScreen(w.h, ctypes.byref(p))
-        w.lontano(); w.post(0xA1, 2, lp(p.x, p.y)); w.post(0x202, 0, lp(1150, 19)); time.sleep(0.8)
-        ok("rinomina rimasta aperta nel riquadro non attivo: la sua casella non ha il cursore", w.vedi(NOME) == senza)
-        campo(340)  # il primo clic nel riquadro non attivo lo attiva e basta
-        ok("riquadro di nuovo attivo: il cursore torna nella casella del nome", w.vedi(NOME) == con)
+        # con una rinomina rimasta aperta neanche il clic sullo spazio vuoto delle schede dell'altro lo attiva (prompt
+        # 200): la casella resta col suo cursore
+        w.tasto(F6); time.sleep(0.5); vuota(); rinomina_rimasta(); con, _ = casella_nome()
+        w.lontano(); nc_clic(1150, 19); time.sleep(0.8)
+        ok("rinomina rimasta aperta: il clic sul vuoto delle schede dell'altro riquadro non lo attiva", w.vedi(NOME) == con)
         w.tasto(ESC)
 
     def collega(lnk, destinazione):

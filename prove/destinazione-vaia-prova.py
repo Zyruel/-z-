@@ -21,6 +21,8 @@
 #   premuto Canc senza niente da eliminare o si sono fatti gesti sulla selezione in un'altra cartella, non dopo un
 #   clic nel vuoto o un rettangolo su righe vuote. Nella copia finta Incolla copia il file scritto in
 #   incolla-finto.txt, dopo 6 s;
+# - prompt 200: lo stesso quando il primo calcolo lungo del confronto ha finito (gruppi o filtro per Stato, «Per
+#   contenuto»), una volta sola, e non sotto un gesto;
 # - prompt 199: al primo arrivo delle righe del confronto la voce spinta fuori vista dalle righe vuote non resta
 #   selezionata (nei due lati); per la copia nella stessa cartella contano solo le eliminazioni avvenute nella sua
 #   lista (non un Maiusc+Canc annullato né un Canc nell'altro riquadro); Questo PC riletto non scorre sotto un
@@ -34,8 +36,8 @@
 #   bash prove/dati-dev.sh salva destinazione
 #   python -I -X utf8 prove/destinazione-vaia-prova.py [--exe <file>] [--foto] [--nuovi]
 #   bash prove/dati-dev.sh rimetti destinazione
-# Con --foto salva le foto dei casi falliti in build\destinazione-<numero>.png. Con --nuovi solo i casi del
-# prompt 199. Esce con 1 se un caso non torna.
+# Con --foto salva le foto dei casi falliti in build\destinazione-<numero>.png. Con --nuovi solo i casi dei
+# prompt 199 e 200. Esce con 1 se un caso non torna.
 import os, runpy, shutil, subprocess, sys, time
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -288,8 +290,8 @@ def main():
         w.con([P["ALT"]], 0x26)  # Alt+↑: la cartella sopra
         time.sleep(0.8)
 
-    def confronta(sinistra, destra):
-        """La finestra del confronto di due cartelle, con le destinazioni dei due lati lette e per nome."""
+    def apri_confronto(sinistra, destra):
+        """La finestra del confronto di due cartelle, appena aperta; quella di partenza si chiude."""
         nonlocal w
         w = P["Finestra"]()
         w.apri(os.path.abspath(exe), os.path.join(RADICE, sinistra))
@@ -312,6 +314,10 @@ def main():
         # La finestra di partenza si chiude: finché la coda delle destinazioni è sua, quella del confronto, che qui
         # non si attiva, non le legge (linksQueueCurrent)
         U.PostMessageW(origine, 0x10, 0, 0)
+
+    def confronta(sinistra, destra):
+        """La finestra del confronto di due cartelle, con le destinazioni dei due lati lette e per nome."""
+        apri_confronto(sinistra, destra)
         time.sleep(1.0)
         w.tasto(0x74)  # F5: la coda passa a questa
         arrivate()
@@ -508,9 +514,137 @@ def main():
         if not (riletta and ferma):
             print("      ", riletta, ferma)
 
+    def casi_200():
+        """A calcolo finito del confronto, la voce mai scelta che le righe decise hanno spinto fuori vista non resta
+        selezionata (DESIGN §7, colonna Destinazione). In «calcolo» 60 cartelle per lato, le prime 20 uguali: finché il
+        thread non le ha visitate (200 ms l'una, ZF_CONTENUTO_LENTO) sono «In calcolo»."""
+        nonlocal w
+        if not finti:
+            return  # premono Canc: con --exe toccherebbero il Cestino vero
+        w.chiudi()
+        if os.path.exists(os.environ["ZF_FINTI_ELIMINA"]):
+            os.remove(os.environ["ZF_FINTI_ELIMINA"])
+        calcolo, contenuto = os.path.join(RADICE, "calcolo"), os.path.join(RADICE, "contenuto")
+        ora = time.time() - 3600
+        for lato in ("a", "b"):
+            for i in range(60):
+                d = os.path.join(calcolo, lato, "c%02d" % i)
+                os.makedirs(d)
+                if lato == "a" and i >= 20:
+                    open(os.path.join(d, "x.txt"), "w").close()
+                # l'ora della sottocartella va subito nell'elenco di quella sopra: se no ce la porta NTFS quando il
+                # confronto la apre, la lista si rilegge e il calcolo ricomincia da capo, ogni volta
+                os.utime(d, (ora, ora))
+            for i in range(30):  # le visite che tengono aperto il calcolo mentre si accende «Per contenuto»
+                d = os.path.join(contenuto, lato, "c%02d" % i)
+                os.makedirs(d)
+                os.utime(d, (ora, ora))
+            for i in range(40):  # stessa dimensione, date diverse: per contenuto è uguale il solo f00
+                f = os.path.join(contenuto, lato, "f%02d.bin" % i)
+                with open(f, "wb") as h:
+                    h.write(b"x" * 100 + (b"y" if i and lato == "b" else b"x"))
+                os.utime(f, (ora + (600 if lato == "b" else 0),) * 2)
+        with open(os.path.join(calcolo, "a", "zz.txt"), "w") as f:  # diverso subito, senza calcolo
+            f.write("uno")
+        with open(os.path.join(calcolo, "b", "zz.txt"), "w") as f:
+            f.write("tre volte")
+        for d in (calcolo, contenuto):  # la colonna Destinazione c'è solo dove c'è un collegamento
+            for lato in ("a", "b"):
+                shutil.copy2(os.path.join(RADICE, "conf", "a", "radice.lnk"), os.path.join(d, lato))
+        scrivi_impostazioni(del_confronto)
+        os.environ["ZF_CONTENUTO_LENTO"] = "200"
+        aperta = 0.0
+
+        def apri200(d="calcolo"):
+            nonlocal aperta
+            w.chiudi()
+            if os.path.exists(viste):
+                os.remove(viste)  # i gruppi per Stato del caso di prima restano alla cartella
+            apri_confronto(os.path.join(d, "a"), os.path.join(d, "b"))
+            aperta = time.monotonic()
+            time.sleep(0.6)
+            w.clic(385, 84)  # ordine per Destinazione
+            time.sleep(0.6)
+            w.post(0x200, 0, lp(*FUORI))
+
+        def per_stato():  # «Raggruppa per» Stato, dal menu dell'intestazione della colonna di mezzo
+            w.destro(690, 85)
+            time.sleep(0.5)
+            w.clic(742, 233)
+            time.sleep(0.5)
+            rotella(40)  # in cima: i gruppi tengono ferma la prima voce che si vedeva
+
+        def solo_diversi():  # il filtro della colonna Stato, voce «Diversi»
+            w.clic(705, 85)
+            time.sleep(0.5)
+            w.clic(746, 142)
+            time.sleep(0.5)
+            w.tasto(ESC)
+
+        def finito():
+            time.sleep(max(0, aperta + 60 * 0.2 + 3.0 - time.monotonic()))
+
+        def canc(nome, attesa):
+            fatto = agisce(lambda: w.tasto(DEL))
+            ok(nome, fatto == attesa)
+            if fatto != attesa:
+                print("      ", fatto[:4])
+
+        prima_in_vista = ["cestino c20"]  # la prima riga di «Diversi», in cima alla lista
+        apri200()
+        per_stato()
+        finito()
+        canc("gruppi per Stato, a calcolo finito: Canc agisce sulla prima voce in vista, non su quella finita in fondo",
+             prima_in_vista)
+        apri200()
+        solo_diversi()
+        finito()
+        canc("filtro per Stato, a calcolo finito: Canc agisce sulla prima voce in vista, non su quella spinta in fondo",
+             prima_in_vista)
+        apri200()
+        per_stato()
+        finito()
+        rotella(-40)
+        w.tasto(0x74)  # F5 a primo calcolo finito: la selezione resta, anche fuori vista
+        aperta = time.monotonic()
+        finito()
+        canc("un riconfronto dopo il primo calcolo finito non sposta più la selezione", prima_in_vista)
+        apri200()
+        per_stato()
+        w.tasto(0x74)  # F5 a calcolo in corso: vale il primo che finisce
+        aperta = time.monotonic()
+        finito()
+        canc("riletta a calcolo in corso: la regola vale a fine del calcolo ripartito", prima_in_vista)
+        apri200()
+        per_stato()
+        while time.monotonic() < aperta + 60 * 0.2 + 3.0:  # destro nella barra in fondo, uno entro un doppio clic
+            w.destro(450, 879)                              # dall'altro: le righe non si muovono, e la regola aspetta
+            time.sleep(0.25)
+        time.sleep(1.5)
+        canc("calcolo finito con un gesto in corso: la regola vale quando la vista si rifà", prima_in_vista)
+        apri200()
+        per_stato()
+        w.tasto(DOWN)  # cursore mosso, su c01: resta lì, anche se finisce in fondo
+        finito()
+        canc("cursore mosso durante il calcolo: a calcolo finito la selezione non si tocca", ["cestino c01"])
+        apri200()
+        per_stato()
+        w.con([P["CTRL"]], ord("A"))
+        finito()
+        fatto = agisce(lambda: w.tasto(DEL))
+        ok("più voci selezionate: a calcolo finito la selezione non si tocca", len(fatto) > 40 and "cestino c00" in fatto)
+        apri200("contenuto")
+        per_stato()
+        w.clic(1280, 879)  # l'interruttore «Per contenuto», a calcolo delle cartelle in corso
+        time.sleep(max(0, aperta + 14.0 - time.monotonic()))
+        canc("«Per contenuto» acceso a calcolo in corso: a calcolo finito Canc agisce sulla prima voce in vista",
+             ["cestino f01.bin"])
+        os.environ.pop("ZF_CONTENUTO_LENTO")
+
     try:
         if solo_nuovi:
             casi_199()
+            casi_200()
             raise Basta
         w.apri(os.path.abspath(exe), os.path.join(RADICE, "primi"))
         time.sleep(1.0)
@@ -1062,6 +1196,7 @@ def main():
                 print("      ", ridotta, fatto)
 
         casi_199()
+        casi_200()
     except Basta:
         pass
     finally:

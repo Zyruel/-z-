@@ -575,12 +575,13 @@ static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     }
     // Un clic sullo spazio vuoto della fila di schede di un riquadro non attivo lo attiva, e la
     // finestra si trascina lo stesso (HTCAPTION): DESIGN §7 dice "si attiva con un clic in qualunque
-    // punto". Fuori dai gesti e dai pannelli aperti, come il clic nella lista
+    // punto". Con una rinomina rimasta aperta no, con l'avviso del nome, come il clic sinistro
+    // nell'altro riquadro (DESIGN §8). Fuori dai gesti e dai pannelli aperti, come il clic nella lista
     if (msg == WM_NCLBUTTONDOWN && wp == HTCAPTION && A.panes.size() > 1 && !A.menu.open && !OP.open && !gotoIsOpen() &&
         !gestureBusy()) {
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
         ScreenToClient(A.hwnd, &c);
-        if (!anyEdgeAt(c.x, c.y)) paneClickActivate(c.x, c.y);
+        if (!anyEdgeAt(c.x, c.y) && !paneRenameHolds(c.x, c.y)) paneClickActivate(c.x, c.y);
     }
 }
 
@@ -905,7 +906,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 2) { KillTimer(hwnd, 2); panesLoadingTimer(); } // un altro riquadro che carica: anche il suo "caricamento…"
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
         if (wp == 25) { gotoWaitTimer(); return 0; } // "Vai a": Invio aspetta l'esito della verifica (anello, poi il tetto)
-        if (wp == 26) { cmpViewWhenIdle(); return 0; } // esiti del confronto arrivati durante un gesto: la vista si rifà quando finisce
+        if (wp == 26) { cmpViewWhenIdle(); return 0; } // confronto: vista e prima voce in vista aspettano la fine di un gesto
         if (wp == 27) { linksResortDue(); return 0; }  // lo stesso per l'ordine per Destinazione (links.cpp)
         if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
         if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
@@ -1570,6 +1571,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             POINT c;
             GetCursorPos(&c);
             ScreenToClient(hwnd, &c);
+            if (paneRenameHolds(c.x, c.y)) return TRUE; // sull'altro riquadro con la rinomina rimasta aperta: niente
             if (!statsAt(c.x, c.y) && !anyEdgeAt(c.x, c.y) && !windowButtonAt(c.x, c.y)) paneClickActivate(c.x, c.y);
         }
         PaneScope ps(id == M_REFRESH && previewHasKeys() ? pvPane() : nullptr); // Aggiorna come F5: con la tastiera nell'anteprima rilegge quella

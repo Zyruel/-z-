@@ -14,29 +14,34 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **[z]f: la stessa cartella riaperta senza un clic, con la casella del nome aperta** (controllo del 200;
+  `app/z-f/app.cpp`, `onListing`; dal codice, non provato; finestra di tempo stretta, salvo in rete). Un esito in
+  ritardo di «Vai a» o di un preferito che riapre la cartella in cui si è chiude la casella con «Nome non applicato:
+  la cartella è cambiata», ma la cartella è la stessa. Opzioni: lasciare così (una riga, il nome è perso comunque);
+  un testo diverso per questo caso; la casella resta aperta, come quando la cartella è solo spostata.
+
 ## Da correggere
 
-- [ ] **[z]f: la cartella che cambia per una strada che i clic fermi non vedono perde il nome senza dirlo** (prompt 198;
-  deciso da Zyruel il 25/12/2026, motivo: come per l'anteprima chiusa e la voce sparita, il cambio avviene e si sa che il
-  nome è perso; `app/z-f/app.cpp`, `onListing`; `tabs.cpp`, `tabActivate`). Dal codice, non provato: una cartella aperta
-  da fuori come scheda (`openFromOutside`: un secondo avvio, il menu dell'icona, con [z]f file manager anche il doppio
-  clic su un collegamento a una cartella, che [z]f apre come un file), un profilo applicato da un'altra finestra, una
-  scheda trascinata qui da un'altra finestra, un file trascinato fermo su una scheda (si apre da sé), l'esito in ritardo
-  di «Ricollega…», di un preferito-file o di «Vai a» chiesti prima, la cartella aperta spostata o eliminata da fuori.
-  Da fare: l'avviso (errore) «Nome non applicato: la cartella è cambiata», e il DESIGN di [z]f §8.
+- [ ] **[z]f: chiudere senza un clic il riquadro con la casella del nome della lista aperta perde il nome senza
+  avviso** (controllo del 200; `app/z-f/panes.cpp`, `paneClose`; c'era già prima; dal codice, non provato). `paneClose`
+  avvisa solo per la rinomina dell'anteprima. Scenario: una scheda trascinata divide il riquadro mentre la casella,
+  con un nome non valido, resta in quello lasciato; un profilo applicato da un'altra finestra lo chiude. Da fare: in
+  `paneClose` guardare anche `A.renaming` del riquadro chiuso e dare l'avviso in quello che resta.
 
-- [ ] **[z]f: con la rinomina rimasta aperta, il clic sullo spazio vuoto delle schede dell'altro riquadro lo attiva**
-  (controllo del 198; deciso da Zyruel il 25/12/2026, motivo: una sola regola per tutto l'altro riquadro;
-  `app/z-f/input.cpp`, `appInput`, `HTCAPTION`; c'era già prima). La rinomina resta nel riquadro non attivo, dove i clic
-  fermi non la vedono: con i riquadri collegati, o trascinando una scheda, il nome si perde senza avviso. Da fare: anche
-  quel clic non fa niente, con l'avviso del nome; il caso «riquadro non attivo» di `filtro-casella-prova.py` cambia
-  strada; DESIGN di [z]f §8 (e «Riquadro attivo» in §7).
+- [ ] **[z]f: con «Per contenuto» salvato acceso, la finestra del confronto nasce confrontando per dimensione e data**
+  (prompt 200; `app/z-f/main.cpp`, `cmpWinSetup` prima di `firstWait`; `sidebar.cpp`, `onSideLoaded`; `compare.cpp`,
+  `cmpStart`; c'era già prima). Riprodotto due volte: con `confronto_contenuto=1`, Alt+C, l'interruttore è acceso ma
+  due file di byte uguali e data diversa restano ≠; spento e riacceso diventano uguali. Due file di stessa dimensione
+  e data ma byte diversi, per la stessa strada, risulterebbero uguali (dedotto, non provato). Causa dedotta dal codice:
+  le due liste arrivano prima di `impostazioni.txt` e niente rifà il confronto quando arriva. Da fare:
+  `cmpOptionChanged` quando il file letto cambia l'opzione col confronto acceso.
 
-- [ ] **[z]f: nel confronto per Destinazione i lotti del primo calcolo possono riportare fuori vista la selezione**
-  (controllo del 199; deciso da Zyruel il 25/12/2026, motivo: non si agisce su ciò che non si vede;
-  `app/z-f/compare.cpp`, `onCompare`, `onCmpDeep`). Dal codice, non provato: con i gruppi o il filtro per Stato, una
-  riga «in calcolo» poi decisa cambia posto, resta selezionata e Canc agisce su di lei. Da fare: la regola della «prima
-  voce in vista» si rifà anche quando il primo calcolo ha finito (mentre calcola il caso resta); DESIGN di [z]f §7.
+- [ ] **[z]f: il confronto di cartelle appena cambiate ricomincia da capo a ogni sottocartella che visita** (prompt
+  200; `app/z-f/compare.cpp`, `cmpDeepRun`, `cmpStart`; `watch.cpp`). Visto nelle prove: 50 sottocartelle appena create
+  per lato, col thread rallentato (`ZF_CONTENUTO_LENTO`), dopo 45 s erano tutte ancora «in calcolo»; dato alle cartelle
+  un orario con `os.utime`, finito. Causa dedotta, non misurata: aprendo una sottocartella NTFS ne aggiorna l'orario
+  nell'elenco di quella sopra, l'osservatore rilegge la lista e il calcolo riparte, rivisitando quelle già fatte. Da
+  fare: misurarlo senza rallentamento, poi ricordare l'esito delle cartelle visitate o non ripartire per i soli orari.
 
 - [ ] **[z]f: confermando col clic il nome di una cartella, ciò che si apre subito dopo usa ancora il nome di prima**
   (prompt 198; `app/z-f/input.cpp`, `WM_LBUTTONDBLCLK`; `sidebar.cpp`, `sideOpen`; c'era già prima). Dal codice, non

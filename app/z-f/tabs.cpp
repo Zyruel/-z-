@@ -81,7 +81,9 @@ static void tabActivate(int i) {
     if (g_inPane) { g_paneAfter.push_back([i] { tabActivate(i); }); return; } // App è l'anteprima (PaneScope): all'uscita
     if (i < 0 || i >= (int)A.tabs.size() || i == A.tab) return;
     renameCommitAll(); // la rinomina in corso si conferma come con un clic altrove (paneActivate), non si perde
-    A.renaming = false; // un nome non valido ha lasciato la casella aperta (con l'avviso): la scheda cambia lo stesso
+    // Un nome non valido ha lasciato la casella aperta: la scheda cambia lo stesso, e in fondo si dice che il nome è perso
+    const bool renameLost = A.renaming;
+    A.renaming = false;
     filterBlur();       // la casella del filtro è della scheda che si lascia: un Ctrl+V in ritardo non va all'altra
     menuClose();
     A.hover = A.groupHover = -1;
@@ -146,6 +148,7 @@ static void tabActivate(int i) {
     clampScroll();
     updateTitle();
     A.dirty = true;
+    if (renameLost) renameLostNotice(); // dopo navigate: resta anche quando arriva la cartella della scheda
 }
 
 // Nuova scheda accanto a quella corrente
@@ -307,6 +310,7 @@ static bool openedElsewhere(const std::wstring& parent, const std::wstring& sele
     tabActivate(found);
     tabClose(born);
     openFromOutside(parent, select, false);
+    if (!A.loading) A.noticeKeep = false; // nessuna cartella in arrivo: l'avviso da tenere resterebbe per la prossima
     return true;
 }
 

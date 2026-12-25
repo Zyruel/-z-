@@ -352,7 +352,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale, e
   sullo spazio vuoto della sua fila di schede), tranne i pulsanti ▯, profili e gruppi (nella banda) e la presa di un
   bordo (tra due riquadri, della barra laterale, dell'anteprima, e tra due colonne nell'intestazione: il gesto
-  vale subito anche in un riquadro non attivo, che si attiva per prenderlo).
+  vale subito anche in un riquadro non attivo, che si attiva per prenderlo). Con una rinomina rimasta
+  aperta nessun clic attiva un altro riquadro (§8).
   - I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
   - F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
     cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
@@ -444,7 +445,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       lista scorsa. Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza nessuna voce
       in vista (righe vuote, intestazioni di gruppi chiusi) niente resta selezionato. Resta mai
       mosso. Con più voci selezionate la selezione non si tocca;
-    - lo stesso al primo arrivo delle righe del confronto per una cartella, non ai riconfronti dopo;
+    - lo stesso al primo arrivo delle righe del confronto per una cartella, e di nuovo quando il suo
+      primo calcolo lungo ha finito (gruppi, ordine o filtro per Stato spostano le righe decise), a
+      gesto finito; non ai riconfronti dopo. Un calcolo ripartito prima della fine è ancora il primo;
     - ordinando per Destinazione, finché il cursore è mai mosso e la sua voce non si vede né è
       selezionata, quella voce non vale da sola: Canc, Ctrl+C e Invio non agiscono su di lei, e allo
       stesso modo Ctrl+X, Maiusc+Canc e le altre azioni senza selezione; Esc non la seleziona e
@@ -1641,8 +1644,10 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   - **Gli altri clic restano com'erano:** ▯, ☆, ◨, ˅, intestazioni, gruppi, vista, pulsanti della
     finestra e, nella barra laterale, titoli, cestino e trascinamento dei preferiti. La rinomina
     nell'anteprima non ferma i clic nel suo riquadro. Un clic in un altro riquadro non fa niente,
-    con l'una o l'altra rinomina rimasta aperta, tranne sullo spazio vuoto della sua fila di
-    schede, che lo attiva.
+    con l'una o l'altra rinomina rimasta aperta. Col sinistro, il centrale e i tasti laterali dà
+    l'avviso del nome; sullo spazio vuoto della sua fila di schede e sopra la barra del titolo lo
+    danno il sinistro (la finestra si trascina lo stesso) e i tasti laterali. Il destro non dà
+    avvisi.
 - **L'anteprima cambia o si chiude con la rinomina aperta:** cambia o si chiude come sempre, e un
   avviso (errore) dice che il nome non è stato applicato. «Nome non applicato: l'anteprima è
   cambiata» se la voce della lista è un'altra o nessuna, o la cartella non si legge più; la stessa
@@ -1653,6 +1658,12 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   nell'anteprima: la casella se ne va, con l'avviso «Nome non applicato: la voce non c'è più»
   (errore). Confermare o annullare non avvisa. *Proposta:* se l'anteprima ha riletto la cartella
   solo in parte, l'avviso è quello dell'anteprima cambiata, perché la voce può esserci ancora.
+- **La cartella della lista cambia senza un clic con la casella aperta** (sparisce; arriva l'esito in
+  ritardo di «Vai a», di un preferito-file o di «Ricollega…»; una cartella aperta da fuori, un
+  profilo o un file trascinato fermo su una scheda cambiano scheda): «Nome non applicato: la
+  cartella è cambiata» (errore). Non avvisano un nome valido che quella strada conferma da sé, né la
+  cartella solo spostata, dove la casella resta. *Proposta:* copre gli avvisi della stessa occasione
+  («Cartella spostata in…») e resta quando la cartella nuova arriva.
 - **Chiudendo la finestra** con la rinomina aperta il nome si perde, senza avviso.
 
 ---

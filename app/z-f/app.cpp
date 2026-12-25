@@ -1111,6 +1111,7 @@ static void onListing(Listing* l) {
             std::wstring home = userHome();
             navigate(home.empty() ? L"C:\\" : home, 0, L"");
         }
+        if (!A.loading) A.noticeKeep = false; // si resta dov'era: senza, l'avviso da tenere resterebbe per la prossima cartella
         cmpListingArrived(); // l'altro lato può aver aspettato questo (pairNavigated): senza, la colonna resterebbe vuota
         return;
     }
@@ -1211,6 +1212,7 @@ static void onListing(Listing* l) {
     }
     selReset();
     selOnly(A.sel);
+    const bool renameLost = A.renaming; // la casella era sulla cartella che si lascia: l'avviso in fondo
     A.renaming = false;
     // Un menu aperto sulla lista di prima, mentre questa si leggeva, si chiude da sé, qualunque sia (come in
     // folderGone): un Invio o un Canc mandati per lui andrebbero alla lista nuova. La lettura di un riquadro non
@@ -1247,7 +1249,8 @@ static void onListing(Listing* l) {
     }
     A.dirty = true;
     pairNavigated(pairSel); // l'avviso di uno scioglimento resta, e l'altro riquadro parte da una lista a posto
-    cmpListingArrived();    // l'ultima cosa: il confronto vede l'altro lato già in lettura (pairNavigated), non la cartella di prima
+    cmpListingArrived();    // il confronto vede l'altro lato già in lettura (pairNavigated), non la cartella di prima
+    if (renameLost) renameLostNotice();
 }
 
 static std::wstring joinPath(const std::wstring& dir, const wchar_t* name) {

@@ -382,6 +382,7 @@ struct PairState {
     uint32_t cmpBusy = 0, cmpDeepFiles = 0, cmpDeepDirs = 0;
     uint64_t cmpDeepBytes = 0, cmpDeepEntries = 0;
     double cmpDeepMs = 0, cmpDeepPrepMs = 0; // il thread; e la preparazione dei lavori sul thread UI (cmpDeepStart)
+    bool cmpCursorDue = false; // il primo calcolo è finito: la regola della prima voce in vista si rifà con la vista (cmpViewWhenIdle)
 };
 
 // Un'eliminazione chiesta (delAsk, fileops.cpp): la lista che la chiede e il suo numero, per selMark
@@ -690,6 +691,8 @@ static float paneMinW(int n);             // panes.cpp: la larghezza minima del 
 static void panesFit();                   // panes.cpp: la finestra si allarga ai minimi dei riquadri (e della barra laterale)
 static void hoverClear();                 // input.cpp: niente più sotto il mouse
 static void renameCommitAll();            // input.cpp: le rinomine aperte si confermano
+static bool paneRenameHolds(int x, int y); // input.cpp: il punto è in un altro riquadro e la rinomina resta aperta: il clic lì non fa niente
+static void renameLostNotice();           // shell.cpp: la cartella è cambiata con la casella aperta, il nome è perso
 static bool listHasKeys();                // input.cpp: i tasti sono della lista di App che si disegna (il cursore del suo campo e della sua casella)
 static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
 static void dragDisarm();                 // drag.cpp: una pressione che poteva diventare trascinamento non vale più
@@ -761,7 +764,7 @@ static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) 
 static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
 static bool gestureBusy(bool wheel = false); // input.cpp: un gesto col mouse in corso (wheel: senza il rettangolo, che la rotellina non ferma)
 static bool rowsHeld();                   // input.cpp: le righe non si devono muovere (gesto in corso, destro tenuto, file trascinato sopra la finestra, o il tempo di un doppio clic dall'ultima pressione del sinistro o del destro)
-static void cmpViewWhenIdle();            // compare.cpp: la vista allineata si rifà per gli esiti arrivati, appena rowsHeld è falso (timer 26)
+static void cmpViewWhenIdle();            // compare.cpp: la vista allineata si rifà per gli esiti arrivati, e a calcolo finito la prima voce in vista (cmpCursorDue), appena rowsHeld è falso (timer 26)
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static void onCmpDeep(struct CmpDeepRes* r, bool viewNow = true); // compare.cpp: gli esiti del lavoro lungo (contenuto, cartelle), a lotti (WM_APP_CMPDEEP)

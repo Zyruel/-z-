@@ -767,6 +767,15 @@ static void beginRename(bool afterNew) {
     A.dirty = true;
 }
 
+// La cartella della lista è cambiata senza un clic con la casella del nome ancora aperta: il nome è perso, e lo si
+// dice (DESIGN §8). Si chiama a cambio fatto, dopo gli altri avvisi della stessa occasione, che così copre. Con la
+// cartella nuova ancora in lettura l'avviso resta al suo arrivo, anche se la lettura ne chiede un'altra (un file da
+// fuori: onListing, startFile), dove noticeGen non basterebbe
+static void renameLostNotice() {
+    notice(L"Nome non applicato: la cartella è cambiata", false);
+    if (A.loading) A.noticeKeep = true;
+}
+
 // Il nome che la casella darebbe alla voce: senza gli spazi e i punti in fondo, che Windows toglierebbe in silenzio
 static std::wstring renameTyped(const TextField& f) {
     std::wstring n = f.text;
