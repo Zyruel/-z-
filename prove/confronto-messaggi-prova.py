@@ -28,6 +28,10 @@
 #   lotto-totali          gruppi per Dimensione coi totali delle cartelle in arrivo (rallentati, ZF_TOTALE_LENTO) e un tasto
 #                         tenuto: le righe non si muovono finché è premuto, al rilascio sì
 #   cache-altro-lato      la cache delle dimensioni piena (ZF_CACHE_PIENA): i totali delle cartelle restano nei due lati (foto)
+#   contenuto-salvato [spento]  la finestra aperta con «Per contenuto» salvato acceso (o spento), senza toccare
+#                         l'interruttore: stessi byte e data diversa, stessa dimensione e data e byte diversi (glifi e F12)
+#   ricalcolo [vecchie] [grandi|tante] [contenuto]  quante volte riparte il lavoro lungo su 50 (o 2000) sottocartelle
+#                         appena create o già elencate, senza rallentamento (dal registro di z-f-dev)
 #   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
 import ctypes, os, runpy, shutil, subprocess, sys, time
@@ -654,7 +658,125 @@ def prova_cache_altro_lato(p, args):
     return ok
 
 
-PROVE = {"lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+def prova_contenuto_salvato(p, args):
+    """La finestra del confronto aperta con «Per contenuto» salvato, senza toccare l'interruttore (201): acceso (predefinito),
+    stessi byte e data diversa = uguali, stessa dimensione e data e byte diversi = diversi, e F12 dice che i file sono stati
+    letti; con «spento» il contrario e niente di letto. Il glifo di ogni riga si confronta con quello di due file identici
+    («uguale.txt»): la prima riga (0.txt) è quella del cursore e non si guarda"""
+    spento = "spento" in args
+    base = os.path.join(TEMP, "confronto-salvato-dati")
+    a, b = cartelle_in(base)
+    t = time.time() - 86400 * 3
+    for nome, ya, yb, dt in (("0.txt", b"x", b"x", 0), ("byte.txt", b"x", b"y", 0), ("data.txt", b"x", b"x", 600), ("uguale.txt", b"x", b"x", 0)):
+        A["scrivi"](os.path.join(a, nome), ya, 100, t)
+        A["scrivi"](os.path.join(b, nome), yb, 100, t + dt)
+    Z["imposta_dati"]("confronto_contenuto=%d" % (0 if spento else 1))
+    apri(p, base)
+    time.sleep(1.5)
+    foto(p, "salvato-spento" if spento else "salvato")
+
+    def glifo(nome, y):
+        f = ritaglio(p, "salvato-" + nome, 462, y - 13, 60, 26)
+        w, _, righe, _ = R["png_leggi"](f)
+        return [r[i] + r[i + 1] + r[i + 2] > 330 for r in righe for i in range(0, 3 * w, 3)]
+    byte, data, uguale = glifo("byte", 137), glifo("data", 163), glifo("uguale", 189)
+    diversi = lambda x, y: sum(i != j for i, j in zip(x, y)) > 4
+    stats = fp(p.pid, "statistiche")
+    letti = [r for r in stats.splitlines() if "contenuto e cartelle" in r]
+    print("  F12:", letti or "nessuna riga «contenuto e cartelle»")
+    if spento:
+        ok = esito("spento: stessi byte e data diversa risultano diversi", diversi(data, uguale))
+        ok &= esito("spento: stessa dimensione e data e byte diversi risultano uguali", not diversi(byte, uguale))
+        ok &= esito("spento: nessun file letto", not letti, str(letti))
+    else:
+        ok = esito("salvato acceso: stessi byte e data diversa sono uguali", not diversi(data, uguale))
+        ok &= esito("salvato acceso: stessa dimensione e data e byte diversi sono diversi", diversi(byte, uguale))
+        ok &= esito("salvato acceso: F12 dice i 4 file letti, nessuno in calcolo",
+                    bool(letti) and " 4 file" in letti[0] and " 0 in calcolo" in letti[0], str(letti))
+    return ok
+
+
+def prova_ricalcolo(p, args):
+    """Quante volte il lavoro lungo del confronto riparte (201): su cartelle appena create (predefinito) o su un albero già
+    elencato una volta («vecchie»: NTFS ha già corretto gli orari), 50 sottocartelle per lato (2000 con «tante») con un
+    file, con anche 40 sottocartelle di 5 file dentro ognuna («grandi», con 50), per data o col contenuto («contenuto»).
+    Dal registro (z-f-dev): lavori partiti, superati e finiti, cartelle fatte, tempo dal primo all'ultimo; senza
+    ZF_CONTENUTO_LENTO. Riesce se l'ultimo lavoro finisce e, senza «tante», i lavori partiti sono al più due (il primo e
+    una rilettura per gli orari)"""
+    vecchie, grandi, contenuto = "vecchie" in args, "grandi" in args, "contenuto" in args
+    quante = 2000 if "tante" in args else 50
+    base = os.path.join(TEMP, "confronto-ricalcolo-dati")
+    a, b = cartelle_in(base)
+    t = time.time() - 86400 * 3
+    for lato in (a, b):
+        for i in range(quante):
+            d = os.path.join(lato, "cartella-%02d" % i)
+            if grandi:
+                for j in range(40):
+                    for n in range(5):
+                        A["scrivi"](os.path.join(d, "sub-%02d" % j, "f%d.txt" % n), b"x", 100, t)
+    # Il file di ogni sottocartella per ultimo: l'orario di ognuna è appena cambiato e NTFS non l'ha ancora riportato
+    # nell'elenco di quella sopra (con molti file l'antivirus, intanto, le apre e lo riporta)
+    for lato in (a, b):
+        for i in range(quante):
+            A["scrivi"](os.path.join(lato, "cartella-%02d" % i, "f.txt"), b"x", 100, t)
+    if contenuto:  # anche dei file accanto alle cartelle: il loro contenuto si legge prima della visita
+        for lato in (a, b):
+            for i in range(20):
+                A["scrivi"](os.path.join(lato, "file-%02d.txt" % i), b"x", 100, t)
+    if vecchie:
+        for radice, _, _ in os.walk(base):
+            os.listdir(radice)
+        time.sleep(3.0)
+    Z["imposta_dati"]("confronto_contenuto=%d" % (1 if contenuto else 0))
+    apri(p, base)
+
+    def lavori():
+        return [r for r in p.righe_registro() if "confronto: lavoro " in r]
+
+    def quali(righe, come):
+        return [i for i, r in enumerate(righe) if "lavoro " + come in r]
+    prima, fermo = -1, time.time()
+    fine = time.time() + 90
+    while time.time() < fine:
+        righe = lavori()
+        if len(righe) != prima:
+            prima, fermo = len(righe), time.time()
+        # un lavoro in corso non scrive niente: si aspetta che ognuno dei partiti abbia detto com'è finito
+        elif time.time() - fermo > 4.0 and righe and len(quali(righe, "finito") + quali(righe, "superato")) >= len(quali(righe, "partito")):
+            break
+        time.sleep(0.5)
+    righe = lavori()
+    for r in righe:
+        print("  " + r)
+
+    def secondi(r):
+        h, m, s = r.split()[0].split(":")
+        return int(h) * 3600 + int(m) * 60 + float(s)
+    finiti = [r for r in righe if "lavoro finito" in r]
+    superati = [r for r in righe if "lavoro superato" in r]
+    partiti = [r for r in righe if "lavoro partito" in r]
+    cartelle = sum(int(r.split()[-3]) for r in finiti + superati)
+    durata = (secondi(righe[-1]) - secondi(righe[0])) * 1000 if righe else 0
+    print("  partiti %d · superati %d · finiti %d · cartelle visitate %d · dal primo all'ultimo %.0f ms"
+          % (len(partiti), len(superati), len(finiti), cartelle, durata))
+    for r in p.righe_registro():
+        if "cartelle toccate" in r:
+            print("  " + r)
+    for r in fp(p.pid, "statistiche").splitlines():
+        if any(k in r for k in ("aggiornamento automatico", "contenuto e cartelle", "visita")):
+            print("  " + r)
+    foto(p, "ricalcolo")
+    # il «superato» di un lavoro vecchio può arrivare dopo il «finito» di quello nuovo: conta che dopo l'ultimo
+    # partito ci sia un finito
+    ok = esito("il calcolo finisce (l'ultimo lavoro partito arriva in fondo)",
+               bool(partiti) and bool(finiti) and quali(righe, "finito")[-1] > quali(righe, "partito")[-1], str(righe[-3:]))
+    if quante == 50:
+        ok &= esito("il calcolo non riparte a ogni sottocartella (al più 2 lavori)", 0 < len(partiti) <= 2, "%d partiti" % len(partiti))
+    return ok
+
+
+PROVE = {"contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

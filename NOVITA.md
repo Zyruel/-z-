@@ -63,6 +63,8 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Tasto Menu tenuto premuto:** il menu resta aperto invece di aprirsi e chiudersi di continuo.
 - **Menu e altro riquadro:** il menu non si chiude più perché l'altro riquadro finisce di leggere la sua cartella.
 - **Avvio a finestra ridotta:** la lista non si apre più scorsa di una riga.
+- **Per contenuto all'apertura:** con l'interruttore salvato acceso, la finestra del confronto confronta davvero i contenuti.
+- **Confronto di cartelle appena create:** il calcolo delle sottocartelle non ricomincia più da capo a ogni cartella visitata.
 
 ## 1.0.0-beta.16 (dicembre 2026)
 

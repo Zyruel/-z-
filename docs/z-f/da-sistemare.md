@@ -28,21 +28,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   con un nome non valido, resta in quello lasciato; un profilo applicato da un'altra finestra lo chiude. Da fare: in
   `paneClose` guardare anche `A.renaming` del riquadro chiuso e dare l'avviso in quello che resta.
 
-- [ ] **[z]f: con «Per contenuto» salvato acceso, la finestra del confronto nasce confrontando per dimensione e data**
-  (prompt 200; `app/z-f/main.cpp`, `cmpWinSetup` prima di `firstWait`; `sidebar.cpp`, `onSideLoaded`; `compare.cpp`,
-  `cmpStart`; c'era già prima). Riprodotto due volte: con `confronto_contenuto=1`, Alt+C, l'interruttore è acceso ma
-  due file di byte uguali e data diversa restano ≠; spento e riacceso diventano uguali. Due file di stessa dimensione
-  e data ma byte diversi, per la stessa strada, risulterebbero uguali (dedotto, non provato). Causa dedotta dal codice:
-  le due liste arrivano prima di `impostazioni.txt` e niente rifà il confronto quando arriva. Da fare:
-  `cmpOptionChanged` quando il file letto cambia l'opzione col confronto acceso.
-
-- [ ] **[z]f: il confronto di cartelle appena cambiate ricomincia da capo a ogni sottocartella che visita** (prompt
-  200; `app/z-f/compare.cpp`, `cmpDeepRun`, `cmpStart`; `watch.cpp`). Visto nelle prove: 50 sottocartelle appena create
-  per lato, col thread rallentato (`ZF_CONTENUTO_LENTO`), dopo 45 s erano tutte ancora «in calcolo»; dato alle cartelle
-  un orario con `os.utime`, finito. Causa dedotta, non misurata: aprendo una sottocartella NTFS ne aggiorna l'orario
-  nell'elenco di quella sopra, l'osservatore rilegge la lista e il calcolo riparte, rivisitando quelle già fatte. Da
-  fare: misurarlo senza rallentamento, poi ricordare l'esito delle cartelle visitate o non ripartire per i soli orari.
-
 - [ ] **[z]f: confermando col clic il nome di una cartella, ciò che si apre subito dopo usa ancora il nome di prima**
   (prompt 198; `app/z-f/input.cpp`, `WM_LBUTTONDBLCLK`; `sidebar.cpp`, `sideOpen`; c'era già prima). Dal codice, non
   provato. F2 su una cartella, nome nuovo valido, doppio clic sulla sua riga fuori dalla casella (o clic sul suo
@@ -77,6 +62,18 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   guardare che cosa distingue l'intestazione. Stesso giro: `filtro-casella-prova.py --finti` intera ha dato un
   fallito su 189 («il clic sul vuoto delle schede dell'altro riquadro non lo attiva»), passato 3 volte su 3 da solo;
   la foto del fallimento mostra il riquadro giusto attivo e la casella aperta.
+
+- [ ] **[z]f: nella prova dell'ordine per Destinazione, il caso «un riconfronto dopo il primo calcolo finito» fallisce**
+  (prompt 201; `prove/destinazione-vaia-prova.py`, `casi_200`; `app/z-f/compare.cpp`). Canc agisce su `c30` invece
+  che su `c20`: 2 lanci su 2 col codice del 201 e 1 su 1 con quello di prima. Causa non cercata: non è detto se
+  sbaglia il codice o il caso. Da fare: far salvare la foto prima di F5 e a calcolo ripartito finito. Nello stesso
+  giorno, una volta ciascuno: «cursore mosso, destinazioni arrivate con la rilettura» (codice del 201, giro intero)
+  e «Maiusc+Canc annullato» (codice di prima).
+
+- [ ] **[z]f: la prova `cache-altro-lato` fallisce a volte nel lato destro** (prompt 201;
+  `prove/confronto-messaggi-prova.py`). «I totali delle cartelle restano», 0 punti chiari a destra: 2 lanci su 4 col
+  codice del 201 e 1 su 3 con quello di prima. Causa non cercata. Da fare: guardare la foto di un lancio fallito e
+  capire se il totale manca o non è ancora arrivato quando la prova guarda.
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la

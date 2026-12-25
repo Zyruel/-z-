@@ -769,7 +769,7 @@ static void cmpOff();                     // compare.cpp: il confronto si spegne
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static void onCmpDeep(struct CmpDeepRes* r, bool viewNow = true); // compare.cpp: gli esiti del lavoro lungo (contenuto, cartelle), a lotti (WM_APP_CMPDEEP)
 static void cmpContentCommand();          // compare.cpp: l'interruttore «Per contenuto» della finestra del confronto, acceso o spento
-static void cmpOptionChanged();           // compare.cpp: l'opzione è cambiata (anche in un'altra finestra): il confronto acceso si rifà
+static void cmpOptionChanged();           // compare.cpp: l'opzione è cambiata (anche in un'altra finestra, o con impostazioni.txt): il confronto acceso si rifà
 static void panesCollapse();              // panes.cpp: chiude tutti i riquadri tranne l'attivo (un profilo si apre al posto di quelli di prima)
 static void panesRestore(const SavedLayout& L, int how); // panes.cpp: i riquadri salvati (PR_REPLACE, PR_ADD, PR_APPLY)
 static bool tabDragArm(int x, int y, int tab); // tabdrag.cpp: la scheda tab è stata premuta: oltre la soglia si trascina

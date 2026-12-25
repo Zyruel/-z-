@@ -93,10 +93,14 @@ static void cmpVerdictPut(uint64_t key, uint8_t v) {
 
 // --- due file ---------------------------------------------------------------------------------------------
 
-// I blocchi di lettura di un thread: due, uno per file, allocati una volta e riusati per ogni coppia
+// I blocchi di lettura di un thread: due, uno per file, presi alla prima lettura (un giro di soli attributi non ne
+// ha bisogno) e riusati per ogni coppia
 struct CmpIo {
-    std::unique_ptr<uint8_t[]> buf; // senza azzerarli: le pagine che un file piccolo non tocca non costano memoria
-    CmpIo() : buf(new uint8_t[2 * ui::CMP_READ_BLOCK]) {}
+    std::unique_ptr<uint8_t[]> buf;
+    uint8_t* bytes() {
+        if (!buf) buf.reset(new uint8_t[2 * ui::CMP_READ_BLOCK]); // senza azzerarli: le pagine che un file piccolo non tocca non costano memoria
+        return buf.get();
+    }
 };
 // Quanti file si leggono insieme (cmpParallel): la costante. Solo il programma di misura
 // (prove\confronto-contenuto-misura.cpp, che definisce ZF_MISURA) li prova a uno a uno, con una variabile
@@ -229,7 +233,7 @@ static uint8_t cmpFilesEqual(CmpIo& io, const std::wstring& a, uint64_t sa, uint
     if (ha == INVALID_HANDLE_VALUE) return CMR_FAIL;
     HANDLE hb = cmpOpen(b);
     if (hb == INVALID_HANDLE_VALUE) { CloseHandle(ha); return CMR_FAIL; }
-    uint8_t* pa = io.buf.get();
+    uint8_t* pa = io.bytes();
     uint8_t* pb = pa + ui::CMP_READ_BLOCK;
     uint8_t res = CMR_SAME;
     for (uint64_t left = sa; left > 0;) {
@@ -276,6 +280,13 @@ static bool cmpDirRead(const std::wstring& path, std::vector<CmpDirItem>& out, s
     DWORD err = GetLastError();
     FindClose(h);
     return err == ERROR_NO_MORE_FILES;
+}
+
+// Chiede gli attributi di una cartella: NTFS ne riporta allora l'orario nell'elenco di quella sopra, se è cambiata
+// dall'ultima apertura (cmpDeepRun lo fa per tutte, prima di visitarle)
+static void cmpDirTouch(const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    GetFileAttributesExW(longPath(path).c_str(), GetFileExInfoStandard, &d);
 }
 
 enum : uint8_t { CMT_SAME = 0, CMT_DIFF, CMT_OVER, CMT_STOP }; // esito di una visita: niente di diverso, una differenza, oltre i tetti o illeggibile, interrotta

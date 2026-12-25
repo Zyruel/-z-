@@ -2445,6 +2445,9 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   ogni arrivo di una delle due liste; `cmpStart()` copia sul thread UI le liste dei due riquadri
   (`CmpSide`: `e`, `keys`, `lower`, ordine per nome) e `workStart` le consegna a `cmpRun`. Salta se
   un riquadro sta ancora leggendo, o è su Questo PC.
+- **L'opzione che arriva dopo le liste:** nella finestra del confronto le due cartelle possono essere lette prima di
+  `impostazioni.txt`. `onSideLoaded` guarda se il file ha cambiato `cmpByContent` e allora chiama `cmpOptionChanged`,
+  come per il cambio da un'altra finestra.
 - **Il calcolo:** `cmpMerge` percorre in un passaggio le due liste ordinate per nome (se l'ordine
   del riquadro è un altro, dopo un clic su una colonna, `cmpOrder` ordina sul thread); i nomi con la stessa chiave si abbinano
   per nome minuscolo, così un ordine incoerente tra «Ê» e «é» non fa errori. Una cartella presente
@@ -2474,6 +2477,17 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   (`onlineOnly`) sono «non verificate» subito, senza leggerle; un collegamento (junction) al primo
   livello è «uguale» se c'è da tutte e due le parti, altrimenti «con differenze», senza visita (come
   in `cmpTree`).
+- **Gli orari delle cartelle:** NTFS riporta l'orario di una cartella nell'elenco di quella sopra solo alla sua
+  prima apertura dopo il cambio. L'osservatore lo dice, la lista si rilegge e il lavoro lungo riparte: visitando le
+  cartelle una per volta, di continuo. Per questo `cmpDeepRun`, consegnati gli esiti dei file, chiede prima gli
+  attributi di tutte le cartelle da visitare, nei due lati (`cmpDirTouch`, sui thread di `CmpGroup`): le correzioni
+  arrivano insieme e il lavoro riparte una volta sola. La rilettura resta: porta le date vere, e un cambio da fuori
+  si vede.
+- *Misurato, gli orari* (25/12/2026, z-f-dev MSVC, `prove\confronto-messaggi-prova.py ricalcolo`, cartelle appena
+  create): 2000 sottocartelle per lato, 2 lavori e 231–238 ms dal primo all'ultimo, di cui il tocco 36–51 ms; 50
+  sottocartelle con 40 cartelle ognuna, 2 lavori e 211–255 ms. Senza il tocco, negli stessi casi: 4 lavori e
+  310–318 ms, da 3 a 5 lavori e 262–552 ms. Su cartelle già lette: 1 lavoro. Su una condivisione di rete non è
+  misurato.
 - **La guardia di rete e ottiche** (`slowNoContent` in `cmpDeepStart`): su `slowPath` e senza «per
   contenuto» le cartelle comuni sono «non verificate» subito, senza visita; con «per contenuto» la
   visita parte coi tetti (DESIGN §10).
@@ -2493,14 +2507,14 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
 - **Letture insieme e esiti ricordati:** `CmpGroup` è il gruppo di `CMP_READ_THREADS` thread di
   lettura di un lavoro lungo (`CreateThread`, di sfondo): lo crea `cmpDeepRun` (uno per lavoro, non
   uno per gruppo di file) e i thread nascono alla prima `cmpParallel`, ognuno con i suoi due blocchi
-  `CmpIo` presi una volta, e finiscono con lui. È un'eccezione alla regola di `workStart` perché
+  `CmpIo` presi alla prima lettura, e finiscono con lui. È un'eccezione alla regola di `workStart` perché
   sono thread fork-join di un lavoro già su un thread, e non consegnano niente alla finestra.
 - **`cmpParallel`:** `cmpParallel(grp, n, stop, fn)` dà un giro ai thread (`round`, una condition
   variable) e aspetta la fine (`busy`); chi chiama non legge, quindi ogni lettura è dei thread: ogni
   `CMP_WAIT_MS` guarda `stop()` e, se la generazione è cambiata, `CancelSynchronousIo` su tutti
   (prima la lettura di chi chiama non si annullava). Se nessun thread parte legge chi chiama, come
   ultima risorsa. I thread nascono tutti alla prima chiamata (`CMP_READ_THREADS`, 8), anche per un solo
-  elemento: 8 pile da 2 MB messe in pagina solo quando leggono, una volta per lavoro.
+  elemento; i blocchi di lettura (2 MB) li prende solo chi legge un file, una volta per lavoro.
 - **Letture insieme, misura:** (21/12/2026, z-f-dev MSVC, `prove\confronto-contenuto-misura.cpp`,
   10.000 file da 4 KB per lato in 20 cartelle): per contenuto 1 thread 609 ms, 2 thread 253 ms, 4
   thread 158 ms, 8 thread 179 ms (55.811 file/s), 16 thread 251 ms; la stessa cartella dalla memoria

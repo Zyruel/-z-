@@ -1013,6 +1013,14 @@ ZF_WORK(WM_APP_CMPDEEP, CmpDeepRes)
 static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // I/O e CPU di sfondo: il thread muore con questo modo
     const double t0 = nowMs();
+#ifdef ZF_DEV
+    // Prove (confronto-messaggi-prova.py ricalcolo): quante volte il lavoro riparte, quante cartelle fa e quanto
+    // dura, finito o superato da una richiesta nuova
+    struct DeepLog {
+        double t0; uint32_t dirs = 0; bool done = false;
+        ~DeepLog() { hitchLogCount(done ? "confronto: lavoro finito" : "confronto: lavoro superato", dirs, nowMs() - t0); }
+    } deepLog{ t0 };
+#endif
     CmpGroup grp; // i thread di lettura: quanto il lavoro, non un gruppo di file
     auto stop = [&r] { return workGone(r->latest.get(), r->gen); };
     CmpDeepRes tot; // i totali, copiati in ogni lotto
@@ -1034,8 +1042,30 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
         last = nowMs();
         return ok;
     };
+    size_t dirFrom = 0; // le cartelle sono in coda ai file (cmpDeepStart)
+    while (dirFrom < r->jobs.size() && !r->jobs[dirFrom].dir) dirFrom++;
     for (size_t i = 0; i < r->jobs.size();) {
         if (stop()) return;
+        // Prima della prima cartella, con gli esiti dei file già consegnati. NTFS riporta l'orario di una cartella
+        // nell'elenco di quella sopra solo alla sua prima apertura, e l'osservatore lo dice: visitandole una per volta
+        // arriverebbe una rilettura per cartella, ognuna con il lavoro da capo. Con gli attributi di tutte chiesti
+        // insieme le correzioni arrivano insieme (ARCHITETTURA, «Gli orari delle cartelle»)
+        if (i == dirFrom) {
+            if (!out->upd.empty() && !flush()) return;
+#ifdef ZF_DEV
+            const double touchFrom = nowMs();
+#endif
+            cmpParallel(grp, r->jobs.size() - dirFrom, stop, [&](size_t k, CmpIo&) {
+                if (stop()) return;
+                const CmpJob& j = r->jobs[dirFrom + k];
+                cmpDirTouch(r->pathOf(0, j.na));
+                cmpDirTouch(r->pathOf(1, j.nb));
+            });
+#ifdef ZF_DEV
+            hitchLogCount("confronto: cartelle toccate", (unsigned)(2 * (r->jobs.size() - dirFrom)), nowMs() - touchFrom);
+#endif
+            if (stop()) return;
+        }
         if (r->jobs[i].dir) {
             const CmpJob& j = r->jobs[i++];
             CmpTreeStats ts;
@@ -1045,6 +1075,9 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
             tot.entries += ts.entries;
             tot.bytes += ts.bytes;
             tot.dirs++;
+#ifdef ZF_DEV
+            deepLog.dirs++;
+#endif
         } else {
             // I file a gruppi, letti insieme (cmpParallel): un gruppo alla volta, perché un lotto di esiti non
             // aspetti la fine di tutti e perché fermarsi costi al più un gruppo
@@ -1072,6 +1105,9 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
 #endif
         if ((out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS) && !flush()) return;
     }
+#ifdef ZF_DEV
+    deepLog.done = true;
+#endif
     flush();
 }
 
@@ -1148,6 +1184,9 @@ static void cmpDeepStart() {
     r->id[1] = A.pair.cmpId[1];
     r->latest = A.pair.cmpLatest;
     r->byContent = A.cmpByContent;
+#ifdef ZF_DEV
+    hitchLogCount("confronto: lavoro partito", (unsigned)r->jobs.size(), 0); // confronto-messaggi-prova.py ricalcolo
+#endif
     for (int s = 0; s < 2; s++) { // le liste possono essere liberate dal thread UI mentre il thread lavora: ci vanno una copia dei nomi (una memcpy) e il percorso
         r->path[s] = l[s]->path;
         r->names[s] = l[s]->names;
@@ -1301,9 +1340,9 @@ static void cmpWithCommand(int id, int tab) {
     gotoOpenCompare(from);
 }
 
-// L'opzione "per contenuto" è cambiata (qui, o in un'altra finestra: appSettingsOther): un confronto acceso si
-// rifà da capo, perché lo stato di ogni coppia dipende da lei. Dalla generazione nuova il lavoro lungo di prima
-// smette da solo
+// L'opzione "per contenuto" è cambiata (qui, in un'altra finestra: appSettingsOther, o con impostazioni.txt
+// arrivato dopo le liste: onSideLoaded): un confronto acceso si rifà da capo, perché lo stato di ogni coppia
+// dipende da lei. Dalla generazione nuova il lavoro lungo di prima smette da solo
 static void cmpOptionChanged() {
     if (A.pair.on && A.pair.compare) cmpStart();
 }

@@ -221,7 +221,7 @@ static void grande(const std::wstring& base, int mb) {
         HANDLE f = cmpOpen(k ? pb : pa);
         uint64_t hh = 0;
         DWORD g = 0;
-        while (ReadFile(f, io.buf.get(), (DWORD)ui::CMP_READ_BLOCK, &g, nullptr) && g) hh = hh * 31 + hash64(io.buf.get(), g);
+        while (ReadFile(f, io.bytes(), (DWORD)ui::CMP_READ_BLOCK, &g, nullptr) && g) hh = hh * 31 + hash64(io.bytes(), g);
         CloseHandle(f);
         h[k] = hh;
     }
