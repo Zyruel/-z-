@@ -2486,7 +2486,8 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
 - *Misurato, gli orari* (25/12/2026, z-f-dev MSVC, `prove\confronto-messaggi-prova.py ricalcolo`, cartelle appena
   create): 2000 sottocartelle per lato, 2 lavori e 231–238 ms dal primo all'ultimo, di cui il tocco 36–51 ms; 50
   sottocartelle con 40 cartelle ognuna, 2 lavori e 211–255 ms. Senza il tocco, negli stessi casi: 4 lavori e
-  310–318 ms, da 3 a 5 lavori e 262–552 ms. Su cartelle già lette: 1 lavoro. Su una condivisione di rete non è
+  310–318 ms, da 3 a 5 lavori e 262–552 ms. Su cartelle già lette (`ricalcolo vecchie`): 1 lavoro, 8 ms con 50
+  sottocartelle, 138 ms con le 40 cartelle dentro ognuna, 197 ms con 2000. Su una condivisione di rete non è
   misurato.
 - **La guardia di rete e ottiche** (`slowNoContent` in `cmpDeepStart`): su `slowPath` e senza «per
   contenuto» le cartelle comuni sono «non verificate» subito, senza visita; con «per contenuto» la
