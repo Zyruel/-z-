@@ -324,6 +324,10 @@ AVVISI = (
     ("app/z-f/fileops.cpp", "        err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();\n",
      "        err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();\n"
      '        if (j->b.find(L"tardi") != std::wstring::npos) Sleep(3000);\n'),
+    # con un file «lenta.flag» nella cartella, le sottocartelle di «›» arrivano 2 s dopo
+    ("app/z-f/crumbs.cpp", "    res->ok = readSubfolders(r->path, res->names, res->hidden);\n",
+     '    if (GetFileAttributesW((r->path + L"\\\\lenta.flag").c_str()) != INVALID_FILE_ATTRIBUTES) Sleep(2000);\n'
+     "    res->ok = readSubfolders(r->path, res->names, res->hidden);\n"),
     # quante caselle del nome sono aperte, in tutti i riquadri (WM_USER + 77)
     ("app/z-f/input.cpp", "    if (msg == g_msgSeparate && msg) {",
      "    if (msg == WM_USER + 77) {\n"
@@ -1633,6 +1637,17 @@ def main():
                arriva(sul_disco("r-spegni.txt")))
             riapri()
             rimetti(sul_disco("r-spegni.txt"), sul_disco("ab cd.txt"))
+
+        @blocco
+        def regola_il_menu_del_percorso_che_arriva_dopo():
+            # F2 premuto mentre il menu di «›» aspetta la sua lettura: il menu che arriva prende i tasti
+            flag = sul_disco("lenta.flag")
+            open(flag, "w").close()
+            riapri()
+            w.lontano(); w.clic(*CHEVRON); w.tasto(F2); time.sleep(3.5)
+            ok("regola: il menu di «›» arrivato dopo F2 non lascia la casella aperta senza tasti", aperte() == 0)
+            os.remove(flag)
+            riapri()
 
         def scritto(che):
             """I nomi che la copia ha mandato al programma associato («apre») o al Cestino («cestino»)."""

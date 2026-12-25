@@ -199,6 +199,7 @@ static void crumbRun(std::unique_ptr<CrumbReq> r) {
 // Apre il menu del percorso con le voci date (label, percorso, icona, attenuata)
 static void crumbMenuOpen(int seg, const std::vector<std::wstring>& labels, const std::vector<std::wstring>& paths,
                           const std::vector<uint8_t>& dim, int icon, const std::wstring& hotName, const wchar_t* emptyText) {
+    renameCommitAll(); // un menu è «fare altro», anche quello che arriva dopo la lettura con un F2 nel frattempo
     double t0 = nowMs();
     PopupMenu& m = A.menu;
     m.items.clear();

@@ -1383,13 +1383,14 @@ pool e della shell, non un difetto.
     - **Chi la chiama:** `appInput` a ogni tasto del mouse premuto fuori dalla casella (anche
       nell'area non client: il destro e il centrale lì arrivano ad `appWndProc`, che glieli passa);
       dove il clic non c'è, `tabActivate`, `paneActivate`, `openFromOutside`, `gotoStart`, `optionsOpen`,
-      `winOpenMenu`, il rilascio col destro (`Drop`, prima del menu; una destinazione che si sta
-      rinominando non riceve niente), `WM_ENTERMENULOOP`, `WM_APPCOMMAND`, `WM_CLOSE` e
+      `winOpenMenu`, `crumbMenuOpen` (il menu di «›»), il rilascio col destro (`Drop`, prima del
+      menu), `WM_ENTERMENULOOP`, `WM_APPCOMMAND`, `WM_CLOSE` e
       `WM_ENDSESSION` (allo spegnimento la rinomina parte e non si aspetta).
       I tasti no: finché la casella c'è sono suoi. *Perché in `appInput`:* corre prima di ogni gestore,
       che così non deve sapere della rinomina.
     - **Ciò che si sta rinominando** (`fileops.cpp`): dalla richiesta a `onFsDone` (`renameInFlight`)
-      `navigate` non apre il percorso di prima, né ciò che ha dentro. I gesti chiedono `renameBlocks`,
+      `navigate` non apre il percorso di prima, né ciò che ha dentro, e `Drop` non ci mette niente. I
+      gesti chiedono `renameBlocks`,
       che vale anche a rinomina finita finché `g_renameClicked` è acceso (dalla conferma alla pressione
       o al tasto dopo): `tabNew`, `sideOpen`, `linkOpen`, `openSelected`, `goBack` e `goForward` (prima
       di togliere la voce dalla cronologia) e il clic su una scheda. *Perché:* un preferito e un
