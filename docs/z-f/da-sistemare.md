@@ -36,6 +36,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z]f: confermando col clic il nome di una cartella, ciò che si apre subito dopo usa ancora il nome di prima**
+  (prompt 198; `app/z-f/input.cpp`, `WM_LBUTTONDBLCLK`; `sidebar.cpp`, `sideOpen`; c'era già prima). Dal codice, non
+  provato. F2 su una cartella, nome nuovo valido, doppio clic sulla sua riga fuori dalla casella (o clic sul suo
+  preferito): il primo clic conferma, la rinomina va su un thread e l'apertura parte sul percorso vecchio, che può non
+  esserci più. Col clic centrale non succede (prompt 198: lì niente scheda).
+
 - [ ] **[z]f: clic centrale sulla cartella che si sta rinominando nell'anteprima: si apre una scheda col nome di prima**
   (controllo del 198; `app/z-f/input.cpp`, `WM_MBUTTONDOWN`; c'era già prima). Dal codice, non provato. F2 su una
   cartella nell'anteprima, poi clic centrale sulla sua riga fuori dalla casella: si apre una scheda in attesa sul nome
