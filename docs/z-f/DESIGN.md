@@ -1660,8 +1660,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   solo in parte, l'avviso è quello dell'anteprima cambiata, perché la voce può esserci ancora.
 - **La cartella della lista cambia senza un clic con la casella aperta** (sparisce; arriva l'esito in
   ritardo di «Vai a», di un preferito-file o di «Ricollega…»; una cartella aperta da fuori, un
-  profilo, una scheda trascinata qui da un'altra finestra o un file trascinato fermo su una scheda
-  cambiano scheda): «Nome non applicato: la cartella è cambiata» (errore). Non avvisano un nome
+  profilo o un file trascinato fermo su una scheda cambiano scheda):
+  «Nome non applicato: la cartella è cambiata» (errore). Non avvisano un nome
   valido che quella strada conferma da sé, né la cartella solo spostata, dove la casella resta.
   *Proposta:* copre gli avvisi della stessa occasione («Cartella spostata in…») e resta quando la
   cartella nuova arriva.
