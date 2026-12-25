@@ -1623,6 +1623,9 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   centrale che apre o chiude una scheda), e così Indietro e Avanti del mouse e delle tastiere. Il
   clic nella casella del nome della lista conferma anche quella dell'anteprima (non il contrario:
   l'anteprima cambierebbe sotto la casella cliccata).
+  - *Proposta:* se il nome scritto è valido e diverso, il clic centrale che aprirebbe una scheda
+    sulla voce che si sta rinominando, o dentro di lei (dalla sua riga, da un preferito, dalla
+    destinazione di un collegamento), non apre niente e non conferma.
 - **Rinomina rimasta aperta** con un nome non valido, nella lista o nell'anteprima: ferma i comandi
   della finestra (Tab, F6, Ctrl+T, Ctrl+W, le frecce con Alt, Indietro e Avanti) ovunque siano i
   tasti, anche nell'altra lista o nel suo filtro. Frecce e altri tasti della lista restano della

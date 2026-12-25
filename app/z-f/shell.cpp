@@ -737,16 +737,35 @@ static void beginRename(bool afterNew) {
     A.dirty = true;
 }
 
+// Il nome che la casella darebbe alla voce: senza gli spazi e i punti in fondo, che Windows toglierebbe in silenzio
+static std::wstring renameTyped(const TextField& f) {
+    std::wstring n = f.text;
+    while (!n.empty() && (n.back() == L' ' || n.back() == L'.')) n.pop_back();
+    return n;
+}
+
+static bool renameBadName(const std::wstring& n) { return n.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos; }
+
+// Confermando il nome scritto in l (la lista o l'anteprima) il percorso p smetterebbe di esserci: p è la voce che si
+// rinomina, o sta dentro di lei. Un nome uguale (anche solo di maiuscole), vuoto o non valido non cambia il percorso
+static bool renameWouldMove(const ListPane& l, const std::wstring& p) {
+    if (p.empty() || !l.renaming || !l.cur || l.renameEntry < 0 || l.renameEntry >= (int)l.cur->e.size()) return false;
+    const wchar_t* oldName = l.cur->name(l.cur->e[l.renameEntry]);
+    const std::wstring nn = renameTyped(l.renameField);
+    if (nn.empty() || !_wcsicmp(nn.c_str(), oldName) || renameBadName(nn)) return false;
+    const std::wstring was = joinPath(l.cur->path, oldName);
+    return samePath(p, was) || insidePath(p, was);
+}
+
 static void endRename(bool commit) {
     if (!A.renaming) return;
     A.renaming = false;
     A.dirty = true;
     if (!commit || !A.cur || A.renameEntry < 0 || A.renameEntry >= (int)A.cur->e.size()) return;
     std::wstring oldName = A.cur->name(A.cur->e[A.renameEntry]);
-    std::wstring nn = A.renameField.text;
-    while (!nn.empty() && (nn.back() == L' ' || nn.back() == L'.')) nn.pop_back(); // Windows li toglierebbe in silenzio
+    std::wstring nn = renameTyped(A.renameField);
     if (nn.empty() || nn == oldName) return;
-    if (nn.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos) {
+    if (renameBadName(nn)) {
         notice(L"Un nome non può contenere \\ / : * ? \" < > |", false);
         A.renaming = true; // si resta nella casella per correggere
         return;

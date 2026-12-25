@@ -19,13 +19,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Dal codice, non provato. Strade: (a) resta così, chiudere è voluto; (b) la prima chiusura non chiude, con l'avviso del
   nome, la seconda sì (ferma anche lo spegnimento di Windows se non si distingue).
 
-- [ ] **[z]f: la cartella che cambia senza un clic in questa finestra perde il nome senza dirlo** (prompt 198;
+- [ ] **[z]f: la cartella che cambia per una strada che i clic fermi non vedono perde il nome senza dirlo** (prompt 198;
   `app/z-f/app.cpp`, `onListing`; `tabs.cpp`, `tabActivate`). Dal codice, non provato: una cartella aperta da fuori come
   scheda (`openFromOutside`: un secondo avvio, il menu dell'icona, con [z]f file manager anche il doppio clic su un
-  collegamento a una cartella), una scheda trascinata qui da un'altra finestra, un file trascinato fermo su una scheda
-  (si apre da sé), l'esito in ritardo di «Ricollega…», di un preferito-file o di «Vai a» chiesti prima, la cartella
-  aperta spostata o eliminata da fuori. Strade: (a) un avviso «Nome non applicato: la cartella è cambiata», come per
-  l'anteprima; (b) la navigazione aspetta (non per la cartella che non c'è più); (c) resta così.
+  collegamento a una cartella, che [z]f apre come un file), un profilo applicato da un'altra finestra, una scheda
+  trascinata qui da un'altra finestra, un file trascinato fermo su una scheda (si apre da sé), l'esito in ritardo di
+  «Ricollega…», di un preferito-file o di «Vai a» chiesti prima, la cartella aperta spostata o eliminata da fuori.
+  Strade: (a) un avviso «Nome non applicato: la cartella è cambiata», come per l'anteprima; (b) la navigazione aspetta
+  (non per la cartella che non c'è più); (c) resta così.
+
+- [ ] **[z]f: il clic centrale su ciò che si sta rinominando, col nome valido, non fa niente** (revisione del 198;
+  `app/z-f/input.cpp`, `WM_MBUTTONDOWN`; *Proposta* in DESIGN §8). Il prompt 198 diceva «con un nome valido il clic
+  conferma e agisce», ma la scheda nascerebbe sul percorso di prima. Strade: (a) resta così, la casella resta aperta;
+  (b) il clic conferma e apre la scheda col nome nuovo (se la rinomina poi non riesce, la scheda punta a niente).
 
 - [ ] **[z]f: con la rinomina rimasta aperta, il clic sullo spazio vuoto delle schede dell'altro riquadro lo attiva**
   (controllo del 198; `app/z-f/input.cpp`, `appInput`, `HTCAPTION`; c'era già prima). Dal codice, non provato oltre il
@@ -39,13 +45,8 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **[z]f: confermando col clic il nome di una cartella, ciò che si apre subito dopo usa ancora il nome di prima**
   (prompt 198; `app/z-f/input.cpp`, `WM_LBUTTONDBLCLK`; `sidebar.cpp`, `sideOpen`; c'era già prima). Dal codice, non
   provato. F2 su una cartella, nome nuovo valido, doppio clic sulla sua riga fuori dalla casella (o clic sul suo
-  preferito): il primo clic conferma, la rinomina va su un thread e l'apertura parte sul percorso vecchio, che può non
-  esserci più. Col clic centrale non succede (prompt 198: lì niente scheda).
-
-- [ ] **[z]f: clic centrale sulla cartella che si sta rinominando nell'anteprima: si apre una scheda col nome di prima**
-  (controllo del 198; `app/z-f/input.cpp`, `WM_MBUTTONDOWN`; c'era già prima). Dal codice, non provato. F2 su una
-  cartella nell'anteprima, poi clic centrale sulla sua riga fuori dalla casella: si apre una scheda in attesa sul nome
-  che cambierà. Nella lista non succede più (prompt 198). Correzione: la stessa regola anche con `PV.pane.renaming`.
+  preferito, su una scheda dentro di lei, su ← → che ci tornano): il primo clic conferma, la rinomina va su un thread e
+  l'apertura parte sul percorso vecchio, che può non esserci più. Col clic centrale non succede (lì niente scheda).
 
 - [ ] **[z]f: accendendo il confronto per Destinazione la voce selezionata può scivolare fuori vista** (controllo del
   196; `app/z-f/compare.cpp`, `cmpViewApply`; c'era già prima). Dal codice, non provato. Destinazioni già lette,

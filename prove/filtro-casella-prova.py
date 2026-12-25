@@ -328,6 +328,7 @@ GRUPPO_PREFERITI = (16, 90)      # a barra chiusa, nella banda
 ANTEPRIMA_BTN = (1363, 52)       # ◨
 SOTTO_ICONA = (300, 111)         # la riga di «sotto» nella lista
 RIGA_PV = (1110, 111)            # la prima riga della cartella nell'anteprima
+RIGA_PV_TIPO = (1340, 111)       # e la stessa, fuori dalla casella del nome
 SCHEDA_1, CHIUDI_2, PIU = (350, 19), (682, 19), (711, 19)  # con due schede
 CHIUDI_DESTRA = (1029, 19)       # la × della scheda del riquadro di destra, con due riquadri
 DESTINAZIONE = (1000, 137)       # la destinazione del collegamento, nella sua cartella di prova
@@ -997,8 +998,14 @@ def main():
             return t.count("avviso Nome non applicato: l'anteprima è cambiata")
 
         def azzera_registro():
-            if os.path.exists(registro):
-                os.remove(registro)
+            for _ in range(50):  # l'app può star scrivendo la sua riga, e Windows non toglie un file aperto
+                try:
+                    if os.path.exists(registro):
+                        os.remove(registro)
+                    return
+                except PermissionError:
+                    time.sleep(0.1)
+            sys.exit("il registro finto resta occupato: " + registro)
 
         def avviso_dopo(manda):
             anteprima(); rinomina_nell_anteprima(); azzera_registro()
@@ -1397,6 +1404,63 @@ def main():
         rimetti(nuovo, sul_disco("sotto"))
         riapri()
 
+    # su ciò che si sta rinominando (o dentro) una scheda nascerebbe col nome di prima, da qualunque parte la si
+    # chieda (revisione del 198)
+    @blocco
+    def centrale_sul_preferito_della_voce_in_rinomina():
+        anteprima(); schede = w.resta(SCHEDE); w.tasto(F2); w.testo("nuovo5"); w.aspetta_letti()
+        w.lontano(); centrale(*PREFERITO); time.sleep(1.0)
+        nuovo = sul_disco("nuovo5")
+        ok("un nome valido: il clic centrale sul preferito della cartella che si rinomina non apre una scheda",
+           not os.path.exists(nuovo) and w.resta(SCHEDE) == schede)
+        w.tasto(ESC)
+        rimetti(nuovo, sul_disco("sotto"))
+        riapri()
+
+    @blocco
+    def centrale_col_nome_non_cambiato():
+        anteprima(); schede = w.resta(SCHEDE); w.tasto(F2); w.aspetta_letti()
+        w.lontano(); centrale(*RIGA_SOTTO_TIPO); time.sleep(1.0)
+        ok("F2 senza scrivere: il clic centrale sulla riga della cartella apre la scheda", w.resta(SCHEDE) != schede)
+        riapri()
+
+    @blocco
+    def centrale_sulla_voce_in_rinomina_nell_anteprima():
+        dentro = sul_disco("sotto", "dentro")
+        os.makedirs(dentro, exist_ok=True)
+        time.sleep(1.0)
+        anteprima(); schede = w.resta(SCHEDE)
+        w.con([], TAB); w.tasto(HOME); w.tasto(F2); w.testo("nuovo7"); w.aspetta_letti()
+        w.lontano(); centrale(*RIGA_PV_TIPO); time.sleep(1.0)
+        ok("nell'anteprima, un nome valido: il clic centrale sulla riga della cartella che si rinomina non apre una scheda",
+           w.resta(SCHEDE) == schede)
+        w.tasto(ESC)
+        riapri()
+        anteprima(); schede = w.resta(SCHEDE)
+        w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
+        w.lontano(); centrale(*RIGA_PV_TIPO); time.sleep(1.0)
+        ok("nell'anteprima, un nome non valido non ferma il clic centrale: la scheda si apre", w.resta(SCHEDE) != schede)
+        riapri()
+        os.rmdir(dentro)
+        time.sleep(1.0)
+
+    @blocco
+    def centrale_sulla_destinazione_dentro_la_voce_in_rinomina():
+        link = sul_disco() + "-dentro"
+        shutil.rmtree(link, ignore_errors=True)
+        os.makedirs(os.path.join(link, "dentro"))
+        open(os.path.join(link, "dentro", "uno.txt"), "w").close()
+        collega(os.path.join(link, "z.lnk"), os.path.join(link, "dentro", "uno.txt"))
+        apri_con_destinazione(link)
+        w.post(0x200, 0, lp(*VUOTO)); schede = w.resta(SCHEDE)
+        w.tasto(F2); w.testo("nuovo6"); w.aspetta_letti()
+        w.lontano(); centrale(*DESTINAZIONE); time.sleep(1.0)
+        nuovo = os.path.join(link, "nuovo6")
+        ok("un nome valido: il clic centrale su una destinazione dentro la cartella che si rinomina non apre una scheda",
+           not os.path.exists(nuovo) and w.resta(SCHEDE) == schede)
+        w.tasto(ESC)
+        riapri()
+
     # quella rimasta aperta nell'anteprima non ferma i clic: la cartella cambia, e con lei l'anteprima
     @blocco
     def anteprima_non_ferma():
@@ -1410,9 +1474,7 @@ def main():
             t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
             return t.count("avviso " + testo)
 
-        def azzera():
-            if os.path.exists(registro):
-                os.remove(registro)
+        azzera = azzera_registro
 
         @blocco
         def avviso_nome_non_valido_col_clic():
@@ -1423,6 +1485,11 @@ def main():
             sulla_riga_due(); rinomina_rimasta(); azzera()
             w.lontano(); centrale(*SOTTO_ICONA); time.sleep(1.0)
             ok("finti: anche il clic centrale che non agisce", quanti("Un nome non pu") == 1)
+            riapri()
+            anteprima(); rinomina_rimasta(); azzera(); schede = w.resta(SCHEDE)
+            w.lontano(); centrale(*RIGA_SOTTO_TIPO); time.sleep(1.0)
+            ok("finti: anche il clic centrale sulla riga della cartella in rinomina, che resta senza scheda",
+               quanti("Un nome non pu") == 1 and w.resta(SCHEDE) == schede)
             riapri()
 
         # l'anteprima chiusa col mouse con la sua rinomina aperta: un avviso dice che il nome non è applicato
@@ -1595,6 +1662,21 @@ def main():
         ok("riquadro di nuovo attivo: il cursore torna nella casella del nome", w.vedi(NOME) == con)
         w.tasto(ESC)
 
+    def collega(lnk, destinazione):
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "$l=(New-Object -ComObject WScript.Shell).CreateShortcut($env:ZL); $l.TargetPath=$env:ZT; $l.Save()"],
+                       check=True, capture_output=True, env=dict(os.environ, ZL=lnk, ZT=destinazione))
+
+    def apri_con_destinazione(cartella):
+        """La finestra da capo in cartella, con la colonna Destinazione e senza anteprima, il cursore sulla prima voce."""
+        w.chiudi()
+        w.h = None
+        open(imp, "w", encoding="utf-8", newline="\r\n").write(  # dopo la chiusura, che può salvarle
+            IMPOSTAZIONI.replace("colonne=tipo,data,dimensione", "colonne=destinazione,tipo").replace("anteprima=1", "anteprima=0"))
+        w.apri(os.path.abspath(exe), cartella)
+        time.sleep(1.0)
+        w.tasto(HOME)
+
     # Ultimo: la finestra riparte in un'altra cartella, con un collegamento e la colonna Destinazione
     @blocco
     def fermo_sulla_destinazione():
@@ -1602,18 +1684,9 @@ def main():
         shutil.rmtree(link, ignore_errors=True)
         os.makedirs(link)
         open(os.path.join(link, "a.txt"), "w").close()
-        subprocess.run(["powershell", "-NoProfile", "-Command",
-                        "$l=(New-Object -ComObject WScript.Shell).CreateShortcut($env:ZL); $l.TargetPath=$env:ZT; $l.Save()"],
-                       check=True, capture_output=True,
-                       env=dict(os.environ, ZL=os.path.join(link, "z.lnk"), ZT=sul_disco("sotto", "uno.txt")))
+        collega(os.path.join(link, "z.lnk"), sul_disco("sotto", "uno.txt"))
         for nome, gesto in (("clic", lambda: w.clic(*DESTINAZIONE)), ("clic centrale", lambda: centrale(*DESTINAZIONE))):
-            w.chiudi()  # da capo ogni volta: un caso passato lascia la finestra in un'altra cartella
-            w.h = None
-            open(imp, "w", encoding="utf-8", newline="\r\n").write(  # dopo la chiusura, che può salvarle
-                IMPOSTAZIONI.replace("colonne=tipo,data,dimensione", "colonne=destinazione,tipo").replace("anteprima=1", "anteprima=0"))
-            w.apri(os.path.abspath(exe), link)
-            time.sleep(1.0)
-            w.tasto(HOME)
+            apri_con_destinazione(link)  # da capo ogni volta: un caso passato lascia la finestra in un'altra cartella
             w.post(0x200, 0, lp(*VUOTO)); senza = w.resta(NOME)
             rinomina_rimasta()
             prima, casella = stato(), w.resta(NOME)

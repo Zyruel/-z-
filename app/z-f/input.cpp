@@ -1338,12 +1338,22 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // lista, e con un nome non valido non agisce (listRenameHolds, sempre fuori da un PaneScope). Nel confronto,
         // senza schede, non conferma: tabNew dà solo il suo avviso
         const auto holds = [] { return !A.cmpWin && listRenameHolds(); };
+        // Niente scheda su un percorso che una rinomina, della lista o dell'anteprima, sta cambiando: nascerebbe col
+        // nome di prima, e il nome non si conferma (come sulla casella)
+        const auto moving = [](const std::wstring& p) { return renameWouldMove(A, p) || renameWouldMove(PV.pane, p); };
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
         if (t >= 0) { if (!holds()) tabClickClose(t); return 0; }
         if (int seg = crumbSegAt(x, y); seg >= 0) { if (!holds()) tabNew(CB.segs[seg].path, false); return 0; }
-        if (const SideItem* it = sideItem(sideHit(x, y))) { if (!holds()) sideOpen(SideItem(*it), true); return 0; }
-        if (int lh = linkHit(x, y); lh >= 0) { if (!holds()) linkOpen(lh, true); return 0; } // destinazione di un collegamento
+        if (const SideItem* it = sideItem(sideHit(x, y))) {
+            if (!moving(it->path) && !holds()) sideOpen(SideItem(*it), true);
+            return 0;
+        }
+        if (int lh = linkHit(x, y); lh >= 0) { // destinazione di un collegamento
+            const LinkTarget* to = linkOf(A.cur, A.view[(size_t)lh]);
+            if (!(to && moving(to->path)) && !holds()) linkOpen(lh, true);
+            return 0;
+        }
         std::wstring folder; // una cartella, anche dell'anteprima: in una nuova scheda
         {
             PaneScope ps(pvPaneAt(x, y));
@@ -1351,13 +1361,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (r >= 0 && A.cur && (A.cur->e[A.view[r]].attr & FILE_ATTRIBUTE_DIRECTORY))
                 folder = joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[r]]));
         }
-        // Niente scheda sulla voce che si sta rinominando, né dentro (nell'anteprima): il nome sta cambiando, come
-        // sulla casella
-        if (A.renaming && A.cur && A.renameEntry >= 0 && A.renameEntry < (int)A.cur->e.size()) {
-            const std::wstring renamed = joinPath(A.cur->path, A.cur->name(A.cur->e[A.renameEntry]));
-            if (folder == renamed || insidePath(folder, renamed)) return 0;
-        }
-        if (!folder.empty() && !holds()) tabNew(folder, false);
+        if (!folder.empty() && !moving(folder) && !holds()) tabNew(folder, false);
         return 0;
     }
     case WM_MBUTTONDBLCLK: { // clic centrali in fretta sulle schede: chiude anche quella arrivata sotto il mouse

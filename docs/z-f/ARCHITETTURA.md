@@ -1395,10 +1395,11 @@ pool e della shell, non un difetto.
     - **Clic fermi con la rinomina della lista** rimasta aperta (`input.cpp`): in `WM_LBUTTONDOWN`,
       dopo `renameCommitAll`, `A.renaming` ferma ciò che lascerebbe la cartella (`chromeLeaves`, ⚙,
       schede, percorso, barra laterale, destinazione di un collegamento); il preferito si apre al
-      rilascio, e lo guarda `favMouseUp`. Clic centrale e doppio clic passano da `listRenameHolds`,
+      rilascio (`favMouseUp`). Clic centrale e doppio clic passano da `listRenameHolds`,
       fuori dal `PaneScope` (dentro, `A` è l'anteprima); il doppio clic apre un file ma non ciò che
       `opensAsFolder` dice cartella. Il clic centrale conferma solo dove apre o chiude una scheda, e
-      non apre quella della voce che si sta rinominando.
+      non ne apre una dove `renameWouldMove` (`shell.cpp`, per la lista e per l'anteprima) dice che
+      il percorso sta per cambiare.
     - **Avviso quando la casella sparisce** (`pvRenameLost`, `preview.cpp`): in `onPreviewResult`
       quando il risultato non è la stessa cartella riletta (un file, un errore, un'altra cartella) e
       in `previewSync` quando la lista non ha più una voce; con «l'anteprima è chiusa» in

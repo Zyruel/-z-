@@ -46,6 +46,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Rinomina nell'anteprima, comandi:** con un nome non valido, schede, riquadri e Indietro fermi anche dalla lista.
 - **Rinomina nell'anteprima, avviso:** se l'anteprima passa a un'altra voce, un avviso dice che il nome non è applicato.
 - **Rinomina rimasta aperta, clic:** con un nome non valido, frecce, percorso, barra laterale, schede e cartelle non fanno niente.
+- **Clic centrale durante una rinomina:** non apre più una scheda col nome di prima della cartella che stai rinominando.
 - **Anteprima chiusa durante una rinomina:** chiudendo l'anteprima o il suo riquadro, un avviso dice che il nome non è applicato.
 - **Voce in rinomina sparita:** rinominata o eliminata da fuori, un avviso dice perché la casella non c'è più.
 - **Rinomina e tasto Menu:** durante una rinomina non si apre più il menu nell'anteprima di una cartella.
