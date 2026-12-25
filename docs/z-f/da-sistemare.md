@@ -34,7 +34,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   con `<`, Invio, clic su ↑: si sale e il nome se ne va senza avviso (visto il 24/12). Dal codice, non provato: lo
   stesso col percorso e la barra laterale, e con ⚙ (`optionsOpen`, `options.cpp`, chiude la casella della lista).
   **Deciso** (Zyruel, 25/12/2026): anche questi clic (← → ↑, percorso, barra laterale, ⚙) non fanno niente, con
-  l'avviso del nome non valido: come il tasto Indietro del mouse, il nome non si perde.
+  l'avviso del nome non valido: come il tasto Indietro del mouse, il nome non si perde. Lo stesso per i clic su una
+  scheda, sul + e sulla × (letti in `tabs.cpp`, `tabActivate`), e per ogni altro clic che lascia la cartella (clic
+  centrale in nuova scheda, profili, collegamenti): stessa regola dei tasti.
 
 - [ ] **[z]f: la voce in rinomina cambia nome o sparisce da fuori e la casella se ne va senza dirlo** (prompt 197;
   `app/z-f/app.cpp`, `listReload`, `renameEntry` non ritrovata; c'era già prima; lista e anteprima). F2, si scrive,
