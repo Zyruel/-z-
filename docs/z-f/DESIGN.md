@@ -444,8 +444,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       lista scorsa. Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza nessuna voce
       in vista (righe vuote, intestazioni di gruppi chiusi) niente resta selezionato. Resta mai
       mosso. Con più voci selezionate la selezione non si tocca;
-    - lo stesso al primo arrivo delle righe del confronto per una cartella, non ai riconfronti dopo
-      (*Proposta:* neanche quando i totali e i contenuti calcolati dopo spostano le righe);
+    - lo stesso al primo arrivo delle righe del confronto per una cartella, non ai riconfronti dopo;
     - ordinando per Destinazione, finché il cursore è mai mosso e la sua voce non si vede né è
       selezionata, quella voce non vale da sola: Canc, Ctrl+C e Invio non agiscono su di lei, e allo
       stesso modo Ctrl+X, Maiusc+Canc e le altre azioni senza selezione; Esc non la seleziona e
@@ -1314,7 +1313,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       finché resta tale, senza filtri di colonna né gruppi chiusi, la copia lo prende anche se
       l'ordine l'ha spostato o la cartella è stata riaperta, non se intanto in quella lista si è
       eliminato qualcosa (un Maiusc+Canc annullato o un Canc nell'altro riquadro non contano).
-      *Proposta:* non conta neanche un'eliminazione ancora in corso quando la copia finisce;
+      Non conta neanche un'eliminazione ancora in corso quando la copia finisce;
     - se la copia c'è ma un filtro o un gruppo chiuso la nasconde, un avviso col suo nome e il
       motivo ("Copia creata: note (6).txt, nascosta dal filtro", "…, in un gruppo chiuso"), anche
       quando il cursore non ci va perché nella stessa lista si è cambiata selezione: si sa sempre
@@ -1626,9 +1625,9 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   centrale che apre o chiude una scheda), e così Indietro e Avanti del mouse e delle tastiere. Il
   clic nella casella del nome della lista conferma anche quella dell'anteprima (non il contrario:
   l'anteprima cambierebbe sotto la casella cliccata).
-  - *Proposta:* se il nome scritto è valido e diverso, il clic centrale che aprirebbe una scheda
-    sulla voce che si sta rinominando, o dentro di lei (dalla sua riga, da un preferito, dalla
-    destinazione di un collegamento), non apre niente e non conferma.
+  - Se il nome scritto è valido e diverso, il clic centrale che aprirebbe una scheda sulla voce
+    che si sta rinominando, o dentro di lei (dalla sua riga, da un preferito, dalla destinazione di
+    un collegamento), non apre niente e non conferma.
 - **Rinomina rimasta aperta** con un nome non valido, nella lista o nell'anteprima: ferma i comandi
   della finestra (Tab, F6, Ctrl+T, Ctrl+W, le frecce con Alt, Indietro e Avanti) ovunque siano i
   tasti, anche nell'altra lista o nel suo filtro. Frecce e altri tasti della lista restano della
@@ -1654,6 +1653,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   nell'anteprima: la casella se ne va, con l'avviso «Nome non applicato: la voce non c'è più»
   (errore). Confermare o annullare non avvisa. *Proposta:* se l'anteprima ha riletto la cartella
   solo in parte, l'avviso è quello dell'anteprima cambiata, perché la voce può esserci ancora.
+- **Chiudendo la finestra** con la rinomina aperta il nome si perde, senza avviso.
 
 ---
 

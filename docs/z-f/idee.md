@@ -627,6 +627,24 @@ Zyruel tra le ragioni offerte. Qui le strade lasciate.
   nome si perde. Resta così: la lettura è breve, e tornando in tempo sulla cartella di prima il nome è ancora lì.
 - **Avviso «Nome non applicato» non in rosso.** Non è un errore di chi usa il PC; resta rosso perché il nome è perso.
 
+### Scelte della catena 198–199, decise il 25/12/2026: le strade non prese (Zyruel)
+
+Le scelte da fare sono in `da-sistemare.md`, «Da correggere»; ogni motivo è stato proposto da Claude e scelto da
+Zyruel tra le ragioni offerte. Qui le strade lasciate.
+
+- **Chiusura della finestra con la rinomina aperta: la prima volta avvisa e non chiude.** Non si perde niente per
+  sbaglio, ma rischia di fermare lo spegnimento di Windows. Resta così: chiudere è un gesto voluto.
+- **Cartella cambiata senza un clic con la rinomina aperta: il cambio aspetta, o resta com'è.** Aspettando, una
+  richiesta da fuori sembra non fare niente; com'è, il nome si perde in silenzio.
+- **Clic centrale su ciò che si sta rinominando: conferma e apre col nome nuovo.** Era la lettera del prompt 198; se la
+  rinomina non riesce la scheda punta a niente. Resta: non fa niente.
+- **Spazio vuoto delle schede dell'altro riquadro: lo attiva anche con la rinomina aperta.** «Un clic in qualunque
+  punto attiva il riquadro», ma il nome si può perdere.
+- **Copia nella stessa cartella: contare anche l'eliminazione in corso.** Il cursore resterebbe dov'è, ma un Maiusc+Canc
+  annullato dopo la fine della copia l'avrebbe fermata lo stesso. Resta così: conta solo ciò che è avvenuto.
+- **Confronto per Destinazione: la prima voce in vista solo al primo arrivo delle righe.** La selezione non salta dopo,
+  ma Canc può agire su una voce fuori vista.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)

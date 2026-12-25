@@ -14,45 +14,29 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **[z]f: chiudendo la finestra il nome di una rinomina aperta si perde senza dirlo** (prompt 198; `app/z-f/input.cpp`,
-  `WM_CLOSE`). Con la rinomina rimasta aperta, × della finestra o Alt+F4: si chiude, e un avviso non avrebbe dove stare.
-  Dal codice, non provato. Strade: (a) resta così, chiudere è voluto; (b) la prima chiusura non chiude, con l'avviso del
-  nome, la seconda sì (ferma anche lo spegnimento di Windows se non si distingue).
+## Da correggere
 
 - [ ] **[z]f: la cartella che cambia per una strada che i clic fermi non vedono perde il nome senza dirlo** (prompt 198;
-  `app/z-f/app.cpp`, `onListing`; `tabs.cpp`, `tabActivate`). Dal codice, non provato: una cartella aperta da fuori come
-  scheda (`openFromOutside`: un secondo avvio, il menu dell'icona, con [z]f file manager anche il doppio clic su un
-  collegamento a una cartella, che [z]f apre come un file), un profilo applicato da un'altra finestra, una scheda
-  trascinata qui da un'altra finestra, un file trascinato fermo su una scheda (si apre da sé), l'esito in ritardo di
-  «Ricollega…», di un preferito-file o di «Vai a» chiesti prima, la cartella aperta spostata o eliminata da fuori.
-  Strade: (a) un avviso «Nome non applicato: la cartella è cambiata», come per l'anteprima; (b) la navigazione aspetta
-  (non per la cartella che non c'è più); (c) resta così.
-
-- [ ] **[z]f: il clic centrale su ciò che si sta rinominando, col nome valido, non fa niente** (revisione del 198;
-  `app/z-f/input.cpp`, `WM_MBUTTONDOWN`; *Proposta* in DESIGN §8). Il prompt 198 diceva «con un nome valido il clic
-  conferma e agisce», ma la scheda nascerebbe sul percorso di prima. Strade: (a) resta così, la casella resta aperta;
-  (b) il clic conferma e apre la scheda col nome nuovo (se la rinomina poi non riesce, la scheda punta a niente).
+  deciso da Zyruel il 25/12/2026, motivo: come per l'anteprima chiusa e la voce sparita, il cambio avviene e si sa che il
+  nome è perso; `app/z-f/app.cpp`, `onListing`; `tabs.cpp`, `tabActivate`). Dal codice, non provato: una cartella aperta
+  da fuori come scheda (`openFromOutside`: un secondo avvio, il menu dell'icona, con [z]f file manager anche il doppio
+  clic su un collegamento a una cartella, che [z]f apre come un file), un profilo applicato da un'altra finestra, una
+  scheda trascinata qui da un'altra finestra, un file trascinato fermo su una scheda (si apre da sé), l'esito in ritardo
+  di «Ricollega…», di un preferito-file o di «Vai a» chiesti prima, la cartella aperta spostata o eliminata da fuori.
+  Da fare: l'avviso (errore) «Nome non applicato: la cartella è cambiata», e il DESIGN di [z]f §8.
 
 - [ ] **[z]f: con la rinomina rimasta aperta, il clic sullo spazio vuoto delle schede dell'altro riquadro lo attiva**
-  (controllo del 198; `app/z-f/input.cpp`, `appInput`, `HTCAPTION`; c'era già prima). Dal codice, non provato oltre il
-  cursore (`filtro-casella-prova.py`, «riquadro non attivo», ci passa apposta). La rinomina resta nel riquadro non
-  attivo, dove i clic fermi non la vedono: con i riquadri collegati, navigare nell'altro la perde senza avviso, e così
-  una scheda trascinata. Strade: (a) resta così, «un clic in qualunque punto attiva il riquadro» (DESIGN §7); (b) anche
-  lì il riquadro resta quello, come col clic nella lista, e la prova cambia strada.
-
-- [ ] **[z]f: la copia nella stessa cartella che finisce mentre si elimina va lo stesso sul cursore** (prompt 199;
-  `app/z-f/fileops.cpp`, `delDone`; *Proposta* in DESIGN §7). Dal codice, non provato. Per Destinazione, cursore mai
-  mosso: durante la copia Canc su molte voci; se la copia finisce prima dell'eliminazione, o con la conferma di
-  Maiusc+Canc ancora aperta, il cursore va sulla copia. Strade: (a) resta così, conta solo ciò che è avvenuto; (b)
-  conta anche quella in corso, e allora un Maiusc+Canc annullato dopo la fine della copia l'avrebbe fermata lo stesso.
+  (controllo del 198; deciso da Zyruel il 25/12/2026, motivo: una sola regola per tutto l'altro riquadro;
+  `app/z-f/input.cpp`, `appInput`, `HTCAPTION`; c'era già prima). La rinomina resta nel riquadro non attivo, dove i clic
+  fermi non la vedono: con i riquadri collegati, o trascinando una scheda, il nome si perde senza avviso. Da fare: anche
+  quel clic non fa niente, con l'avviso del nome; il caso «riquadro non attivo» di `filtro-casella-prova.py` cambia
+  strada; DESIGN di [z]f §8 (e «Riquadro attivo» in §7).
 
 - [ ] **[z]f: nel confronto per Destinazione i lotti del primo calcolo possono riportare fuori vista la selezione**
-  (controllo del 199; `app/z-f/compare.cpp`, `onCompare`, `onCmpDeep`; *Proposta* in DESIGN §7). Dal codice, non
-  provato. La «prima voce in vista» scatta al primo arrivo delle righe; con i gruppi o il filtro per Stato, una riga
-  «in calcolo» poi decisa cambia posto, resta selezionata e Canc agisce su di lei. Strade: (a) resta così, come detto
-  («al primo arrivo delle righe»); (b) si rifà anche quando il primo calcolo ha finito.
-
-## Da correggere
+  (controllo del 199; deciso da Zyruel il 25/12/2026, motivo: non si agisce su ciò che non si vede;
+  `app/z-f/compare.cpp`, `onCompare`, `onCmpDeep`). Dal codice, non provato: con i gruppi o il filtro per Stato, una
+  riga «in calcolo» poi decisa cambia posto, resta selezionata e Canc agisce su di lei. Da fare: la regola della «prima
+  voce in vista» si rifà anche quando il primo calcolo ha finito (mentre calcola il caso resta); DESIGN di [z]f §7.
 
 - [ ] **[z]f: confermando col clic il nome di una cartella, ciò che si apre subito dopo usa ancora il nome di prima**
   (prompt 198; `app/z-f/input.cpp`, `WM_LBUTTONDBLCLK`; `sidebar.cpp`, `sideOpen`; c'era già prima). Dal codice, non
