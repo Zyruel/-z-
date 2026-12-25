@@ -354,6 +354,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   bordo (tra due riquadri, della barra laterale, dell'anteprima, e tra due colonne nell'intestazione: il gesto
   vale subito anche in un riquadro non attivo, che si attiva per prenderlo). Con una rinomina rimasta
   aperta nessun clic attiva un altro riquadro (§8).
+  - Sullo spazio vuoto della fila di schede il destro non attiva: apre il menu della finestra.
   - I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
   - F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
     cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
@@ -1663,8 +1664,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   profilo o un file trascinato fermo su una scheda cambiano scheda):
   «Nome non applicato: la cartella è cambiata» (errore). Non avvisano un nome
   valido che quella strada conferma da sé, né la cartella solo spostata, dove la casella resta.
-  *Proposta:* copre gli avvisi della stessa occasione («Cartella spostata in…») e resta quando la
-  cartella nuova arriva.
+  Copre gli avvisi della stessa occasione («Cartella spostata in…») e resta quando la cartella nuova
+  arriva. Vale anche quando si riapre la cartella in cui si è già (un esito in ritardo).
 - **Chiudendo la finestra** con la rinomina aperta il nome si perde, senza avviso.
 
 ---

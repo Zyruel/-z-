@@ -14,19 +14,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **[z]f: la stessa cartella riaperta senza un clic, con la casella del nome aperta** (controllo del 200;
-  `app/z-f/app.cpp`, `onListing`; dal codice, non provato; finestra di tempo stretta, salvo in rete). Un esito in
-  ritardo di «Vai a» o di un preferito che riapre la cartella in cui si è chiude la casella con «Nome non applicato:
-  la cartella è cambiata», ma la cartella è la stessa. Opzioni: lasciare così (una riga, il nome è perso comunque);
-  un testo diverso per questo caso; la casella resta aperta, come quando la cartella è solo spostata.
+## Da correggere
 
 - [ ] **[z]f: il clic centrale sullo spazio vuoto delle schede di un riquadro non attivo non lo attiva** (prompt
   200; `app/z-f/input.cpp`, il blocco di `WM_NCLBUTTONDOWN` su `HTCAPTION`; c'era già prima; dal codice, non provato).
-  Lo spazio vuoto è area non client e lì attiva solo il sinistro, mentre DESIGN §7 («Riquadro attivo») dice «anche col
-  tasto destro o centrale, e sullo spazio vuoto della sua fila di schede»; il destro lì apre il menu della finestra.
-  Opzioni: attiva anche il centrale (e il destro); il DESIGN dice che sullo spazio vuoto attiva solo il sinistro.
-
-## Da correggere
+  Deciso da Zyruel il 25/12/2026, motivo: il DESIGN §7 lo dice già e il centrale lì non fa altro. Da fare: attivare
+  anche con `WM_NCMBUTTONDOWN`, con la stessa regola della rinomina aperta (avviso del nome); il destro resta al menu
+  della finestra, senza attivare.
 
 - [ ] **[z]f: chiudere senza un clic il riquadro con la casella del nome della lista aperta perde il nome senza
   avviso** (controllo del 200; `app/z-f/panes.cpp`, `paneClose`; c'era già prima; dal codice, non provato). `paneClose`

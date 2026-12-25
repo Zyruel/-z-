@@ -645,6 +645,17 @@ Zyruel tra le ragioni offerte. Qui le strade lasciate.
 - **Confronto per Destinazione: la prima voce in vista solo al primo arrivo delle righe.** La selezione non salta dopo,
   ma Canc può agire su una voce fuori vista.
 
+### Scelte del prompt 200, decise il 25/12/2026: le strade non prese (Zyruel)
+
+Ogni motivo è stato proposto da Claude e scelto da Zyruel tra le ragioni offerte.
+
+- **La stessa cartella riaperta con la rinomina aperta: la casella resta, o l'avviso dice «è stata riaperta».** Il nome
+  non si perderebbe, o l'avviso sarebbe più preciso. Resta così: è un caso raro e l'avviso dice già che il nome è perso.
+- **Spazio vuoto delle schede dell'altro riquadro: attiva anche il destro, o solo il sinistro.** Il destro lì ha già il
+  menu della finestra; col solo sinistro si andava contro «un clic in qualunque punto».
+- **Due avvisi nella stessa occasione: vince l'altro, o uno solo con i due testi.** Il nome perso non si capisce
+  guardando lo schermo, la cartella nuova sì; l'avviso doppio è più lungo.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
