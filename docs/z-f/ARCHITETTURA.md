@@ -1400,6 +1400,9 @@ pool e della shell, non un difetto.
       schede non ancora lette lì sotto prendono il percorso nuovo.
     - **Il secondo clic e il menu** (`renameClicked`): con `g_renameClicked` il doppio clic e il destro
       non agiscono sulla voce, col nome di prima o col nuovo.
+    - **La lista che si riordina sotto il mouse** (`renameHitSet`, `renameHitRow`): alla pressione che
+      conferma si ricorda la voce sotto il mouse, e il menu del destro e il doppio clic cercano quella.
+      *Perché:* la rilettura col nome nuovo arriva prima del rilascio o del secondo clic.
     - **Il cursore dopo la rinomina** (`renameFollows`): `onFsDone` chiede la voce nuova solo se il
       cursore è ancora sua (nome di prima o nuovo, selezionata), o se la rilettura è già arrivata
       (un'altra voce, non selezionata: `listReload` non seleziona la vicina di una voce che si sta

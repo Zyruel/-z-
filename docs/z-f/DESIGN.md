@@ -1635,6 +1635,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     nome e basta. Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu,
     né quello di un file rilasciato col destro.
     Una scheda che deve per forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
+  - Il menu del destro e il doppio clic restano della voce premuta, anche se la lista si riordina col nome
+    nuovo prima del rilascio o del secondo clic.
   - **Cambio venuto da fuori:** il nome si scarta con un avviso (errore).
     - La voce eliminata o rinominata: «Nome non applicato: la voce non c'è più». *Proposta:* se
       l'anteprima ha riletto la cartella solo in parte, l'avviso è quello dell'anteprima cambiata, perché
@@ -1651,7 +1653,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     resta selezionata.
   - **Chiudendo la finestra** il nome valido si applica prima che il processo esca (la finestra aspetta
     le operazioni sui file in corso). L'avviso di quello non valido, a comparsa, si vede se restano
-    altre finestre: con l'ultima sparisce col processo. Allo spegnimento di Windows il nome si perde.
+    altre finestre: con l'ultima sparisce col processo. Allo spegnimento di Windows la rinomina parte, e
+    il suo esito non si aspetta.
 
 ---
 

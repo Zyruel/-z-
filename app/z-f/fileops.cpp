@@ -1702,6 +1702,27 @@ static bool renameInFlight(const std::wstring& p) {
 // Il clic in corso ha confermato un nome (lo accende appInput, lo spegne la pressione o il tasto dopo)
 static thread_local bool g_renameClicked = false;
 
+// La voce sotto il mouse alla pressione che ha confermato il nome (vuoti: nessuna). Riletta col nome nuovo la lista
+// può riordinarsi prima del rilascio o del secondo clic: il menu del destro e il doppio clic restano di quella voce
+static thread_local std::wstring g_renameHitDir, g_renameHitName;
+
+static void renameHitSet(int x, int y) {
+    PaneOn on(paneAt(x, y)); // il destro in un altro riquadro lo attiva, e il menu è delle sue voci
+    PaneScope ps(pvPaneAt(x, y));
+    const int r = itemAt(x, y);
+    if (r < 0 || !A.cur) return;
+    g_renameHitDir = A.cur->path;
+    g_renameHitName = A.cur->name(A.cur->e[A.view[r]]);
+}
+
+// La riga che quella voce ha adesso nella lista di App; -1 se la pressione non era su una voce, o se non c'è più
+static int renameHitRow() {
+    if (g_renameHitName.empty() || !A.cur || A.cur->path != g_renameHitDir) return -1;
+    for (int i = 0; i < (int)A.view.size(); i++)
+        if (g_renameHitName == A.cur->name(A.cur->e[A.view[i]])) return i;
+    return -1;
+}
+
 // Ciò che si apre col gesto (un preferito, un collegamento, ← →): anche a rinomina già finita, se il nome lo ha
 // confermato questo clic, perché agiscono al rilascio
 static bool renameBlocks(const std::wstring& p) {

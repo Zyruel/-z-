@@ -1634,6 +1634,32 @@ def main():
             riapri()
             rimetti(sul_disco("r-spegni.txt"), sul_disco("ab cd.txt"))
 
+        def scritto(che):
+            """I nomi che la copia ha mandato al programma associato («apre») o al Cestino («cestino»)."""
+            t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
+            return [r[len(che) + 1:] for r in t.split("\n") if r.startswith(che + " ")]
+
+        @blocco
+        def regola_la_lista_si_riordina_sotto_il_mouse():
+            # «ab cd.txt», rinominato, va in fondo: tra la pressione e il rilascio sotto il mouse, sulla terza riga,
+            # al posto di ab.txt arriva abc.txt. L'azione resta di ab.txt, la voce premuta
+            sulla_riga_due(); w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); azzera()
+            w.lontano(); w.post(0x200, 0, lp(*RIGA3_TIPO)); w.post(0x204, 2, lp(*RIGA3_TIPO)); time.sleep(0.8)
+            w.post(0x205, 0, lp(*RIGA3_TIPO)); time.sleep(0.8)
+            w.tasto(ESC); w.tasto(DEL); time.sleep(0.8)
+            visto = scritto("cestino")
+            ok("regola: il destro resta della voce premuta, anche se la lista si riordina (%s)", visto == ["ab.txt"], visto)
+            riapri()
+            rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt"))
+            sulla_riga_due(); w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); azzera()
+            w.lontano(); w.clic(*RIGA3_TIPO); time.sleep(0.8)
+            w.post(0x203, 1, lp(*RIGA3_TIPO)); w.post(0x202, 0, lp(*RIGA3_TIPO)); time.sleep(0.8)
+            visto = scritto("apre")
+            ok("regola: il doppio clic apre la voce del primo clic, anche se la lista si riordina (%s)",
+               visto == ["ab.txt"], visto)
+            riapri()
+            rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt"))
+
     # 12. cambio di riquadro con F6. Lascia due riquadri
     @blocco
     def riquadri():

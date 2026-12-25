@@ -545,14 +545,21 @@ static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     const bool side = msg == WM_XBUTTONDOWN || msg == WM_XBUTTONDBLCLK;
     const bool nc = msg == WM_NCLBUTTONDOWN || msg == WM_NCMBUTTONDOWN || msg == WM_NCRBUTTONDOWN;
     const bool press = nc || side || second || msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_MBUTTONDOWN;
-    if (!second && (press || msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)) g_renameClicked = g_renameDropped = false;
+    if (!second && (press || msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)) {
+        g_renameClicked = g_renameDropped = false;
+        g_renameHitDir.clear();
+        g_renameHitName.clear();
+    }
     if (press && !gestureBusy() && !(msg == WM_LBUTTONDBLCLK && nowMs() - g_menuClickAt < GetDoubleClickTime())) {
         const int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         const TextField* f = nc || side || statsAt(x, y) ? nullptr : fieldAt(x, y);
         if (f != &A.renameField && f != &PV.pane.renameField) {
             const size_t before = g_renames.size();
             renameCommitAll();
-            if (g_renames.size() > before) g_renameClicked = true;
+            if (g_renames.size() > before) {
+                g_renameClicked = true;
+                if (!nc && !side) renameHitSet(x, y);
+            }
         }
     }
     // La casella del filtro: un clic fuori dal suo campo, sinistro, destro o centrale, ridà la tastiera alla lista
@@ -1496,6 +1503,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp & (MK_SHIFT | MK_CONTROL)) return 0;
             if (!A.cur || A.cur->id != g_actClick.listId || g_actClick.entry == UINT32_MAX) return 0;
             r = viewIndexOf((int)g_actClick.entry);
+        } else if (g_renameClicked) {
+            r = renameHitRow(); // il primo clic ha confermato un nome: si apre la sua voce, non quella scivolata qui
         }
         // Se il primo clic ha confermato un nome, il secondo non apre la voce rinominata, né ciò che ha dentro
         if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !renameClicked(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[(size_t)r]])))) {
