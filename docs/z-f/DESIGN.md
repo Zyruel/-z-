@@ -447,8 +447,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     - ordinando per Destinazione, finché il cursore è mai mosso e la sua voce non si vede né è
       selezionata, quella voce non vale da sola: Canc, Ctrl+C e Invio non agiscono su di lei, e allo
       stesso modo Ctrl+X, Maiusc+Canc e le altre azioni senza selezione; Esc non la seleziona e
-      Ctrl+Spazio la porta in vista prima di selezionarla (per queste altre azioni, Esc e
-      Ctrl+Spazio: *Proposta*);
+      Ctrl+Spazio la porta in vista prima di selezionarla;
     - conta come mosso anche il cursore messo su una voce precisa (tornando indietro,
       `/select`, «Apri percorso file»), su una voce aperta, e quello su cui si preme Ctrl+Spazio,
       il tasto Menu (o Maiusc+F10) o F2, anche se poi Esc: con quei tre gesti si è agito sulla voce.
@@ -1630,7 +1629,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   il nome; se un tasto della lista cambia la voce, vale l'avviso qui sotto.
 - **L'anteprima cambia con la rinomina aperta** (la voce della lista è un'altra o nessuna, o la
   cartella non si legge più): cambia come sempre, e un avviso dice che il nome non è stato
-  applicato («Nome non applicato: l'anteprima è cambiata», errore; testo e colore: *Proposta*). La
+  applicato («Nome non applicato: l'anteprima è cambiata», errore). La
   stessa cartella riletta non avvisa, e la casella resta se la voce c'è ancora.
 
 ---

@@ -14,50 +14,33 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+## Da correggere
+
 - [ ] **[z]f: accendendo il confronto per Destinazione la voce selezionata può scivolare fuori vista** (controllo del
   196; `app/z-f/compare.cpp`, `cmpViewApply`; c'era già prima). Dal codice, non provato. Destinazioni già lette,
   cursore mai mosso, F5: arrivano le righe, le righe vuote spingono giù la voce selezionata, la lista non la segue e
-  Canc agisce su di lei. Strade: (a) al primo arrivo delle righe vale la regola «prima voce in vista», come
-  all'arrivo delle destinazioni (consigliata da Claude: stesso motivo, non agire su ciò che non si vede); (b) resta
-  com'è.
-
-- [ ] **[z]f: confronto per Destinazione, destinazioni arrivate a lotti: la selezione tolta non torna** (controllo del
-  196; `app/z-f/app.cpp`, `cursorToView`). Un ordine intermedio lascia un lato senza voci in vista e la selezione si
-  toglie; ai lotti dopo le voci tornano in vista e si sposta il solo cursore (dal codice, non provato). Allo stesso
-  modo, se il lato finisce senza voci in vista, il cursore resta sulla voce presa da un ordine intermedio, non sulla
-  prima, e Ctrl+Spazio porta in vista quella (visto nella prova del 196: l'ultima di dodici). Strade: (a) resta così
-  (consigliata da Claude: «niente selezionato» è la scelta già fatta, il caso è raro e la voce si vede prima di agirci);
-  (b) la selezione torna quando torna una voce in vista.
+  Canc agisce su di lei. **Deciso** (Zyruel, 25/12/2026): al primo arrivo delle righe vale la regola «prima voce in
+  vista», come all'arrivo delle destinazioni, così non si agisce su ciò che non si vede.
 
 - [ ] **[z]f: col mouse, chiudendo l'anteprima il nome della rinomina rimasta aperta si perde senza avviso** (prompt
   197; `app/z-f/preview.cpp`, `previewToggle`, `previewSync` con `prevW` a zero; `app/z-f/panes.cpp`, `paneClose`).
   Anteprima di una cartella, F2, nome con `<`, Invio, clic su ◨: l'anteprima si chiude e il nome se ne va (visto il
   24/12). Dal codice, non provato: lo stesso con la finestra ristretta finché l'anteprima non ci sta, e chiudendo col
-  mouse il suo riquadro. Il 197 avvisa solo quando cambia la voce della lista. Strade: (a) anche qui un avviso
-  («Nome non applicato: l'anteprima è chiusa»), nel riquadro che resta (consigliata da Claude: stessa perdita, stesso
-  rimedio); (b) resta così (chiudere l'ha chiesto l'utente).
+  mouse il suo riquadro. **Deciso** (Zyruel, 25/12/2026): anche qui un avviso, «Nome non applicato: l'anteprima è
+  chiusa», nella forma di quello dell'anteprima cambiata (errore): stessa perdita, stesso rimedio.
 
 - [ ] **[z]f: con la rinomina rimasta aperta nella lista, i clic su ← → ↑ cambiano cartella e il nome si perde**
   (prompt 197; `app/z-f/input.cpp`, `WM_LBUTTONDOWN`, `chromeExec` dopo `renameCommitAll`; c'era già prima). F2, nome
   con `<`, Invio, clic su ↑: si sale e il nome se ne va senza avviso (visto il 24/12). Dal codice, non provato: lo
-  stesso col percorso e la barra laterale, e con ⚙ (`optionsOpen`, `options.cpp`, chiude la casella della lista). I
-  tasti della finestra e i tasti Indietro di mouse e tastiera invece sono fermi (DESIGN §8). Strade: (a) anche questi
-  clic fermi, con l'avviso del nome non valido (consigliata da Claude: come Indietro del mouse); (b) si agisce e un
-  avviso dice che il nome non è stato applicato, come per l'anteprima; (c) resta così.
+  stesso col percorso e la barra laterale, e con ⚙ (`optionsOpen`, `options.cpp`, chiude la casella della lista).
+  **Deciso** (Zyruel, 25/12/2026): anche questi clic (← → ↑, percorso, barra laterale, ⚙) non fanno niente, con
+  l'avviso del nome non valido: come il tasto Indietro del mouse, il nome non si perde.
 
 - [ ] **[z]f: la voce in rinomina cambia nome o sparisce da fuori e la casella se ne va senza dirlo** (prompt 197;
   `app/z-f/app.cpp`, `listReload`, `renameEntry` non ritrovata; c'era già prima; lista e anteprima). F2, si scrive,
   un altro programma rinomina quel file: la casella sparisce col testo scritto (visto il 24/12 nella lista).
-  Strade: (a) avviso «Nome non applicato: la voce non c'è più» (consigliata da Claude); (b) resta così.
-
-- [ ] **[z]f: mentre l'anteprima carica un'altra voce, la rinomina che non si vede ferma ancora i comandi** (controllo
-  del 197; `app/z-f/input.cpp`, `onKey`, `historyCmd`). Dal codice, non provato. Rinomina rimasta aperta
-  nell'anteprima, poi dalla lista Giù su una cartella lenta: dopo «caricamento…» la casella non si vede, ma Ctrl+W,
-  Ctrl+T, F6 e Indietro non fanno niente, senza avviso, finché la lettura non arriva. Strade: (a) resta così
-  (consigliata da Claude: la lettura è breve, e tornando sulla cartella di prima prima che arrivi il nome è ancora
-  lì); (b) con «caricamento…» a schermo i comandi agiscono, e l'avviso arriva col risultato.
-
-## Da correggere
+  **Deciso** (Zyruel, 25/12/2026): un avviso, «Nome non applicato: la voce non c'è più» (errore), così si capisce
+  perché la casella è sparita.
 
 - [ ] **[z]f: per la copia nella stessa cartella contano come eliminazione anche quelle non avvenute lì** (revisione
   del 196; `app/z-f/fileops.cpp`, `g_deleteAsks`; c'era già prima). Dal codice, non provato. Il contatore è della

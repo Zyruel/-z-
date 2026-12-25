@@ -607,6 +607,26 @@ Dalla catena dei prompt 193–195:
 - **Ctrl+C con la rinomina aperta copia solo il testo selezionato dell'anteprima.** Dal nome non si copia da tastiera
   dopo un clic nel testo.
 
+### Scelte della catena 196–197, decise il 25/12/2026: le strade non prese (Zyruel)
+
+Le scelte da fare sono in `da-sistemare.md`, «Da correggere»; ogni motivo è stato proposto da Claude e scelto da
+Zyruel tra le ragioni offerte. Qui le strade lasciate.
+
+- **Per Destinazione, cursore mai mosso e voce fuori vista: la regola solo per Canc, Ctrl+C, Invio, Ctrl+X e
+  Maiusc+Canc.** Le altre azioni, Esc e Ctrl+Spazio agiscono anche su ciò che non si vede.
+- **Confronto acceso per Destinazione, voce selezionata spinta fuori vista dalle righe: resta com'è.** È un caso
+  stretto; Canc agisce su una voce che non si vede.
+- **Confronto per Destinazione a lotti, la selezione tolta torna quando torna una voce in vista.** Si riseleziona da
+  sola una voce mai scelta. Resta così: il caso è raro, e senza selezione la voce si sceglie prima di agirci.
+- **Anteprima chiusa col mouse con la rinomina aperta: nessun avviso.** La chiusura è chiesta, il nome si perde in
+  silenzio.
+- **Clic che cambiano cartella con la rinomina aperta nella lista: agiscono con un avviso, o restano come sono.** La
+  finestra non sembra bloccata, ma il nome scritto si perde.
+- **La voce in rinomina sparisce da fuori: nessun avviso.** La lista mostra già il cambio.
+- **Anteprima in «caricamento…», i comandi della finestra agiscono.** Niente blocchi senza una casella visibile, ma il
+  nome si perde. Resta così: la lettura è breve, e tornando in tempo sulla cartella di prima il nome è ancora lì.
+- **Avviso «Nome non applicato» non in rosso.** Non è un errore di chi usa il PC; resta rosso perché il nome è perso.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
