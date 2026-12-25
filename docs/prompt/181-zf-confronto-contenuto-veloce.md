@@ -1,5 +1,5 @@
 # 181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete
-Stato: pronto · Dopo: 180 (stessi documenti: NOVITA, ARCHITETTURA, DESIGN) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: pronto · Dopo: 180 (stessi documenti: NOVITA, ARCHITETTURA, DESIGN), 201 (`compare.cpp`) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Il confronto «Per contenuto» legge con I/O normale e più file insieme (16 in locale, 32 in rete), e in una
