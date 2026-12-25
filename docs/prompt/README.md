@@ -10,9 +10,10 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
-| [181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete](181-zf-confronto-contenuto-veloce.md) | pronto | 180 | — |
+| [181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete](181-zf-confronto-contenuto-veloce.md) | pronto | 180, 201 | — |
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
-| [200 · [z]f: le tre correzioni decise, sul nome perso e sul confronto](200-zf-nome-perso-altri-casi-e-confronto.md) | in corso | — | — |
+| [201 · [z]f: «Per contenuto» salvato acceso, e il calcolo che riparte](201-zf-confronto-per-contenuto-salvato.md) | in corso | — | — |
+| [202 · [z]f: la casella del nome è aperta solo finché ha i tasti](202-zf-rinomina-e-riquadri.md) | pronto | 201 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
