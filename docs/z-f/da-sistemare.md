@@ -20,6 +20,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   la cartella è cambiata», ma la cartella è la stessa. Opzioni: lasciare così (una riga, il nome è perso comunque);
   un testo diverso per questo caso; la casella resta aperta, come quando la cartella è solo spostata.
 
+- [ ] **[z]f: il clic centrale sullo spazio vuoto delle schede di un riquadro non attivo non lo attiva** (prompt
+  200; `app/z-f/input.cpp`, il blocco di `WM_NCLBUTTONDOWN` su `HTCAPTION`; c'era già prima; dal codice, non provato).
+  Lo spazio vuoto è area non client e lì attiva solo il sinistro, mentre DESIGN §7 («Riquadro attivo») dice «anche col
+  tasto destro o centrale, e sullo spazio vuoto della sua fila di schede»; il destro lì apre il menu della finestra.
+  Opzioni: attiva anche il centrale (e il destro); il DESIGN dice che sullo spazio vuoto attiva solo il sinistro.
+
 ## Da correggere
 
 - [ ] **[z]f: chiudere senza un clic il riquadro con la casella del nome della lista aperta perde il nome senza
