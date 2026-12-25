@@ -1,6 +1,6 @@
 # 199 · [z]f: per Destinazione il confronto appena acceso non lascia agire su ciò che non si vede, e tre difetti noti
 
-Stato: pronto · Dopo: 198 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 All'arrivo delle righe del confronto la selezione mai mossa passa alla prima voce in vista; il cursore va sulla copia
