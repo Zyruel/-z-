@@ -14,6 +14,7 @@
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
 | [201 · [z]f: «Per contenuto» salvato acceso, e il calcolo che riparte](201-zf-confronto-per-contenuto-salvato.md) | in corso | — | — |
 | [202 · [z]f: la casella del nome è aperta solo finché ha i tasti](202-zf-rinomina-e-riquadri.md) | pronto | 201 | — |
+| [203 · [z]f: le due suite lunghe durano meno](203-zf-suite-lunghe.md) | pronto | 202 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
