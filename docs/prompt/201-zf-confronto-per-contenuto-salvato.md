@@ -1,6 +1,6 @@
 # 201 · [z]f: «Per contenuto» salvato acceso confronta per contenuto, e il calcolo non riparte a ogni sottocartella
 
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 La finestra del confronto aperta con «Per contenuto» salvato acceso confronta davvero i contenuti; del calcolo che
