@@ -1,5 +1,5 @@
-# [z]f — due scelte del prompt 186, a soli messaggi (niente mouse né tastiera veri, niente appunti, nessun file
-# aperto col suo programma):
+# [z]f — l'ordine per Destinazione, l'icona dello zip in «Vai a» e l'avvio ridotto a icona, a soli messaggi
+# (niente mouse né tastiera veri, niente appunti, nessun file aperto col suo programma):
 # - ordine per Destinazione: con le destinazioni che arrivano una alla volta (ZF_LNK_LENTO), la riga col cursore
 #   che era in vista resta in vista; se non lo era, lo scorrimento non si muove (DESIGN §7, colonna Destinazione).
 #   Il cursore mai mosso, nato sulla prima voce, non trattiene la lista, che resta in cima: anche tornandoci con
@@ -15,22 +15,23 @@
 #   del confronto senza voci in vista, cursore e selezione su due righe dopo F6, il clic nel vuoto. Invio agisce
 #   invece sulla voce selezionata anche scorsa fuori vista. Usa la
 #   copia con appunti e Cestino finti di filtro-casella-prova.py, che qui scrive anche i comandi della shell (e non
-#   elimina niente); con --exe questi casi e quelli del 199 non girano, perché la build data agirebbe sul Cestino
-#   vero;
+#   elimina niente, salvo quanto detto in fondo); con --exe i blocchi che la chiedono (Canc, copia, quelli del 199 e
+#   del 200) non girano, perché la build data agirebbe sul Cestino vero;
 # - la copia nella stessa cartella prende il cursore mai mosso anche se intanto l'ordine ha tolto la selezione o si è
 #   premuto Canc senza niente da eliminare o si sono fatti gesti sulla selezione in un'altra cartella, non dopo un
 #   clic nel vuoto o un rettangolo su righe vuote. Nella copia finta Incolla copia il file scritto in
 #   incolla-finto.txt, quando la prova la lascia andare (ZF_FINTI_VIA);
-# - prompt 200: lo stesso quando il primo calcolo lungo del confronto ha finito (gruppi o filtro per Stato, «Per
-#   contenuto»), una volta sola, e non sotto un gesto;
 # - prompt 199: al primo arrivo delle righe del confronto la voce spinta fuori vista dalle righe vuote non resta
 #   selezionata (nei due lati); per la copia nella stessa cartella contano solo le eliminazioni avvenute nella sua
 #   lista (non un Maiusc+Canc annullato né un Canc nell'altro riquadro); Questo PC riletto non scorre sotto un
-#   gesto. Nella copia finta, con il file di ZF_FINTI_ELIMINA presente, Cestino e «delete» eliminano davvero i
-#   file della cartella di prova (senza Cestino né shell), e con ZF_FINTI_UNITA Questo PC ha 23 unità di rete
-#   finte.
+#   gesto;
+# - prompt 200: quella del 199 anche quando il primo calcolo lungo del confronto ha finito (gruppi o filtro per
+#   Stato, «Per contenuto»), una volta sola, e non sotto un gesto.
+# Nella copia finta, con il file di ZF_FINTI_ELIMINA presente, Cestino e «delete» eliminano davvero i file della
+# cartella di prova (senza Cestino né shell), e con ZF_FINTI_UNITA Questo PC ha 23 unità di rete finte.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
-# ridotta, va sotto le altre senza attivarsi e si chiude per PID. In «Vai a» non si preme mai Invio. Scrive
+# ridotta, va sotto le altre senza attivarsi e si chiude per PID. In «Vai a» Invio si preme solo per «Confronta
+# con…», su una cartella di prova. Scrive
 # impostazioni.txt, preferiti.txt e viste.txt di z-f-dev e li rimette; il resto (recenti) con dati-dev.sh:
 #
 #   bash prove/dati-dev.sh salva destinazione
@@ -47,8 +48,8 @@ import ctypes, os, runpy, shutil, subprocess, sys, time
 QUI = os.path.dirname(os.path.abspath(__file__))
 P = runpy.run_path(os.path.join(QUI, "filtro-casella-prova.py"), run_name="filtro")
 U, lp = P["U"], P["lp"]
-ENTER, DOWN, HOME, ESC, LEFT = (P[n] for n in ("ENTER", "DOWN", "HOME", "ESC", "LEFT"))
-UP = 38
+ENTER, DOWN, HOME, ESC, LEFT, UP, RIGHT, DEL = (P[n] for n in (
+    "ENTER", "DOWN", "HOME", "ESC", "LEFT", "UP", "RIGHT", "DEL"))
 RADICE = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova", "destinazione")
 LINK = 60                         # collegamenti nella cartella "zzlk": il doppio di quelli che si vedono
 LENTO = 150                       # ms in più per leggere ogni collegamento
@@ -77,7 +78,8 @@ PS_CONFRONTO = r"""
 1..40 | ForEach-Object { Crea (Join-Path $r 'conf\b\sotto') ('d{0:d2}' -f $_) (Join-Path $r ('t\a{0:d2}.txt' -f $_)) }
 """
 # Nella copia finta, oltre a quelli di filtro-casella-prova.py: Copia, Taglia ed Elimina scrivono nel registro, e
-# Elimina (Maiusc+Canc) si ferma lì, senza la shell che chiederebbe conferma ed eliminerebbe davvero
+# Elimina (Maiusc+Canc) si ferma lì, senza la shell che chiederebbe conferma ed eliminerebbe davvero (col file di
+# ZF_FINTI_ELIMINA, sotto, la copia elimina da sé i file di prova)
 FINTI_DI_QUI = (
     ("app/z-f/shell.cpp", '    bool cut = !strcmp(verb, "cut");\n',
      '    for (uint32_t ei : items) fintiScrivi(L"shell", std::wstring(verb, verb + strlen(verb)) + L" " + A.cur->name(A.cur->e[ei]));\n'
@@ -182,7 +184,6 @@ FINTI_DI_QUI = (
      "    }\n"
      "    if (msg == g_msgSeparate && msg) {"),
 )
-DEL = 46
 
 
 def prepara():
@@ -229,8 +230,8 @@ def main():
         os.environ["ZF_FINTI_RITMO_LNK"], os.environ["ZF_FINTI_RITMO_CMP"] = ritmo_lnk, ritmo_cmp
     solo_nuovi = "--nuovi" in a
     foto = "--foto" in a
-    # Finestra.pronte resta None: avvio e cartelle aspettano l'attesa intera. Uscendo prima sugli schermi già visti
-    # (come nella suite del filtro) il caso «un riconfronto dopo il primo calcolo finito» falliva nel giro intero
+    # Finestra.pronte resta None: l'avvio aspetta l'attesa intera. Uscendo prima sugli schermi già visti (come nella
+    # suite del filtro) il caso «un riconfronto dopo il primo calcolo finito» falliva nel giro intero
     dati = os.path.join(os.environ["APPDATA"], "z-f-dev")
     os.makedirs(dati, exist_ok=True)
     nuovi = {
@@ -279,7 +280,7 @@ def main():
 
     def rotella(scatti):
         r = P["W"].POINT(600, 400)
-        U.ClientToScreen(w.h, P["ctypes"].byref(r))
+        U.ClientToScreen(w.h, ctypes.byref(r))
         for _ in range(abs(scatti)):
             w.post(0x20A, ((120 if scatti > 0 else -120) & 0xFFFF) << 16, lp(r.x, r.y))
         time.sleep(0.3)
@@ -299,7 +300,8 @@ def main():
         return foto_righe() == prima
 
     def indietro():
-        w.cambia(lambda: w.con([P["ALT"]], LEFT), 0.8)  # Alt+←
+        w.con([P["ALT"]], LEFT)  # Alt+←
+        time.sleep(0.8)
 
     def rileggi(cartella="zzlk"):
         """Le destinazioni della cartella si rileggono alla prossima apertura: il file riscritto ha un'altra data."""
@@ -379,7 +381,8 @@ def main():
         sys.exit("zzlk non si è aperta")
 
     def su():
-        w.cambia(lambda: w.con([P["ALT"]], 0x26), 0.8)  # Alt+↑: la cartella sopra
+        w.con([P["ALT"]], UP)  # Alt+↑: la cartella sopra
+        time.sleep(0.8)
 
     def da_capo(testo=None):
         """La finestra chiusa, le impostazioni riscritte e le viste tolte: un blocco parte uguale da solo e dopo gli
@@ -520,7 +523,7 @@ def main():
             w.testo("sotto")
             w.tasto(ENTER)
             arrivate()
-            w.con([P["ALT"]], 0x26)
+            w.con([P["ALT"]], UP)
             fermo(1.0)
             w.tasto(ENTER)
             fermo(1.0)
@@ -607,9 +610,9 @@ def main():
             rimetti_elim()
 
             nuova_lista()
-            w.con([P["ALT"], P["SHIFT"]], 0x27)  # Alt+Shift+→: un secondo riquadro
+            w.con([P["ALT"], P["SHIFT"]], RIGHT)  # Alt+Shift+→: un secondo riquadro
             time.sleep(1.0)
-            w.con([P["ALT"]], 0x26)  # la cartella sopra, a destra
+            w.con([P["ALT"]], UP)  # la cartella sopra, a destra
             time.sleep(1.0)
             w.testo("altro")
             time.sleep(0.5)
@@ -645,7 +648,7 @@ def main():
             os.environ["ZF_FINTI_UNITA"] = "1"
             w.apri(os.path.abspath(exe), os.environ["SystemDrive"] + "\\")
             del os.environ["ZF_FINTI_UNITA"]
-            w.con([P["ALT"]], 0x26)  # Alt+↑: Questo PC
+            w.con([P["ALT"]], UP)  # Alt+↑: Questo PC
             U.SetWindowPos(w.h, P["W"].HWND(1), 60, 60, P["MISURA"][0], 500, 0x0010)
             time.sleep(1.5)
             w.con([P["CTRL"], P["SHIFT"]], ord("2"))  # Dettagli, se la vista di partenza è un'altra: la colonna è lì
@@ -873,7 +876,7 @@ def main():
     def maiusc_f10():
         w.ultimo_post = 0
         with w.premuti([P["SHIFT"]]):
-            U.SendMessageTimeoutW(w.h, 0x104, 0x79, 1, 2, 3000, P["ctypes"].byref(P["ctypes"].c_size_t()))
+            U.SendMessageTimeoutW(w.h, 0x104, 0x79, 1, 2, 3000, ctypes.byref(ctypes.c_size_t()))
         w.tasto(ESC)
 
     @blocco

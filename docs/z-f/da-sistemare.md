@@ -51,10 +51,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   - Nel 201, una volta ciascuno, anche «cursore mosso, destinazioni arrivate con la rilettura» e «Maiusc+Canc
     annullato»: nel 203 non si sono ripetuti.
 
-- [ ] **`/prova` e `CLAUDE.md` dicono ancora i tempi di prima delle due suite lunghe** (prompt 203, revisione;
-  `.claude/skills/prova/SKILL.md`, §8, e `CLAUDE.md`, "Provare", su `dev`). Ora il filtro dura circa 10 minuti e la
-  destinazione circa 9, ed è la destinazione ad avere `--caso` (13–50 s). Va corretto nella cartella principale.
-
 - [ ] **[z]f: la prova `cache-altro-lato` fallisce a volte nel lato destro** (prompt 201;
   `prove/confronto-messaggi-prova.py`). «I totali delle cartelle restano», 0 punti chiari a destra: 2 lanci su 4 col
   codice del 201 e 1 su 3 con quello di prima. Causa non cercata. Da fare: guardare la foto di un lancio fallito e

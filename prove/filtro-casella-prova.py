@@ -1,8 +1,9 @@
 # [z]f — la casella del campo del filtro (DESIGN comune §7, "campo del filtro"; prompt 177), a soli messaggi:
 # niente mouse né tastiera veri, niente appunti veri (Ctrl+C, X e V no, salvo --finti, sotto). La finestra
 # z-f-dev parte ridotta, va sotto tutte le altre senza attivarsi, disabilitata (non prende la tastiera di chi
-# usa il PC), e si chiude per PID. Ogni caso confronta i pixel del campo con quelli dello stesso testo scritto
-# dalla lista (o della lista, per la selezione), quindi non ha immagini salvate.
+# usa il PC), e si chiude per PID. I casi del campo confrontano i suoi pixel con quelli dello stesso testo scritto
+# dalla lista (o della lista, per la selezione), quindi non hanno immagini salvate; quelli della rinomina guardano
+# anche i file sul disco, il registro finto e il titolo della finestra.
 # I tasti con Ctrl, Maiusc o Alt: lo stato della tastiera del solo thread della finestra di prova
 # (AttachThreadInput + SetKeyboardState), non quello della tastiera vera.
 #
@@ -15,9 +16,10 @@
 # il lancio).
 # --caso <testo> (ripetibile, mentre si corregge) fa girare solo i blocchi che hanno un caso il cui nome
 # contiene il testo (maiuscole e minuscole uguali): pochi secondi, e il riepilogo dice «N casi su M».
-# Un blocco è un pezzo che riparte da vuota(), con uno o più casi che si passano lo stato. Una foto, in un
-# caso, si prende in due modi: vedi() per ciò che deve cambiare e per i testi di riferimento (appena due di
-# fila sono uguali), resta() per ciò che non deve cambiare e per ogni «prima» di un confronto (l'attesa intera).
+# Un blocco è un pezzo che riparte da vuota() o da una finestra riaperta, con uno o più casi che si passano lo
+# stato. Una foto, in un caso, si prende in due modi: vedi() per ciò che deve cambiare e per i testi di riferimento
+# (appena due di fila sono uguali), resta() per ciò che non deve cambiare e per ogni «prima» di un confronto
+# (l'attesa intera).
 # Tra un messaggio in coda e il seguente non si aspetta: arrivano in ordine. Si aspetta (aspetta_letti) prima di
 # una foto di vedi() e prima di premere i modificatori, perché lì i messaggi devono essere già stati letti.
 # L'app disegna solo a coda vuota, quindi tra due messaggi di fila può non esserci un frame: ciò che un caso vuole
@@ -25,10 +27,11 @@
 # chiede una foto o un'attesa lì.
 # Scrive impostazioni.txt, preferiti.txt e profili.txt di z-f-dev e li rimette.
 # Con --finti compila (MSVC) una copia temporanea di app\ e core\ con gli appunti finti e aggiunge i casi
-# di Ctrl+V e Ctrl+X che arrivano a menu aperto, quelli che leggono gli avvisi della rinomina e quelli della sua
-# regola (prompt 202: la casella del nome è aperta solo finché ha i tasti). Gli appunti veri non si leggono né si
-# scrivono: il testo da incollare è "cab" e arriva tardi, il taglio non riesce; nella copia non si apre nessun file e "Sposta nel
-# Cestino" scrive solo i nomi in un registro. Ctrl+V e Ctrl+X si mandano solo a quella copia. Lì anche i due
+# di Ctrl+V e Ctrl+X che arrivano a menu aperto, quelli del cursore del campo coi due menu di Windows, quelli che
+# leggono gli avvisi della rinomina e quelli della sua regola (prompt 202: la casella del nome è aperta solo finché
+# ha i tasti). Gli appunti veri non si leggono né si scrivono: il testo da incollare è "cab" e arriva tardi, il
+# taglio non riesce; nella copia non si apre nessun file e "Sposta nel Cestino" scrive solo i nomi in un registro.
+# Ctrl+V e Ctrl+X si mandano solo a quella copia. Lì anche i due
 # menu di Windows (il completo e quello del launcher) non compaiono, restano «aperti» 4 secondi, e il registro
 # segna ogni menu nostro chiuso da sé (lo aspetta menu-lista-prova.py).
 import ast, contextlib, ctypes, hashlib, inspect, os, runpy, shutil, subprocess, sys, textwrap, time
@@ -60,7 +63,6 @@ NOME_PV = (1119, 103, 1165, 119)  # e su quella dell'anteprima
 LISTA = (256, 98, 1080, 860)      # le righe della lista
 SCHEDE = (256, 4, 760, 36)        # la fila delle schede, con una, due o tre
 ANTEPRIMA = (1088, 98, 1384, 860) # le righe della cartella nell'anteprima
-TESTO = (1090, 104, 1300, 140)    # la prima riga del testo nell'anteprima (zz.txt)
 PAROLA = (1110, 115)              # un punto sulla sua prima parola, «alfa»
 Y_CAMPO = 879
 VUOTO = (700, 879)                # barra di stato tra filtro e contatori: niente da cliccare, la casella perde la tastiera
@@ -150,24 +152,6 @@ class Finestra:
         time.sleep(max(0, fine - time.monotonic()))
         ora = self.impronta(0)
         visti[ora] = visti.get(ora, 0) + 1
-
-    def cambia(self, gesto, massimo):
-        """Il gesto, poi si aspetta che lo schermo sia diverso da prima e fermo (due foto di fila uguali, a un
-        decimo di secondo), al più `massimo` secondi: per una cartella che si apre."""
-        if self.pronte is None:
-            gesto()
-            time.sleep(massimo)
-            return
-        self.aspetta_letti()  # ciò che è già partito disegnato: se no sembrerebbe il cambiamento del gesto
-        prima = ultima = self.impronta(40)
-        gesto()
-        fine = time.monotonic() + massimo
-        self.aspetta_letti()
-        while time.monotonic() < fine:
-            ora = self.impronta(100)
-            if ora != prima and ora == ultima:
-                return
-            ultima = ora
 
     def chiudi(self):
         if not self.p:
@@ -434,16 +418,12 @@ SEGMENTO = (866, 53)             # «z-f-prova» nel percorso
 CHEVRON = (963, 53)              # la «›» dopo la cartella
 VUOTO_PERCORSO = (1100, 53)
 PROFILI, BARRA_BTN = (50, 18), (17, 18)
-PROFILO = (65, 53)                # il primo profilo nella tendina
 RIGA_SOTTO_TIPO = (720, 111)      # la riga di «sotto», sul tipo: fuori dalla casella del nome
-BARRA = (256, 866, 1384, 892)     # la barra in fondo ad anteprima chiusa, con l'avviso
-PREFERITO, UNITA = (64, 80), (96, 142)
-OPZIONI_BTN, OPZIONI_ANTEPRIMA = (16, 879), (971, 364)
-GRUPPO_PREFERITI = (16, 90)      # a barra chiusa, nella banda
+PREFERITO = (64, 80)
+OPZIONI_BTN = (16, 879)
 ANTEPRIMA_BTN = (1363, 52)       # ◨
 SOTTO_ICONA = (300, 111)         # la riga di «sotto» nella lista
-RIGA_PV = (1110, 111)            # la prima riga della cartella nell'anteprima
-RIGA_PV_TIPO = (1340, 111)       # e la stessa, fuori dalla casella del nome
+RIGA_PV_TIPO = (1340, 111)       # la prima riga della cartella nell'anteprima, fuori dalla casella del nome
 SCHEDA_1, CHIUDI_2, PIU = (350, 19), (682, 19), (711, 19)  # con due schede
 CHIUDI_DESTRA = (1029, 19)       # la × della scheda del riquadro di destra, con due riquadri
 DESTINAZIONE = (1000, 137)       # la destinazione del collegamento, nella sua cartella di prova
@@ -485,6 +465,22 @@ def lascia_andare():
     sys.exit("nessuna copia finta aspettava di essere lasciata andare")
 
 
+def registro_letto(registro):
+    """Il registro della copia finta, tutto; vuoto se non c'è ancora."""
+    return open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
+
+
+def registro_azzera(registro):
+    for _ in range(50):  # l'app può star scrivendo la sua riga, e Windows non toglie un file aperto
+        try:
+            if os.path.exists(registro):
+                os.remove(registro)
+            return
+        except PermissionError:
+            time.sleep(0.1)
+    sys.exit("il registro finto resta occupato: " + registro)
+
+
 def appunti(w, blocco, ok, vuota, campo, fuori, rif, registro):
     """I blocchi di Ctrl+V e Ctrl+X il cui esito arriva a menu aperto. Solo sulla copia di --finti."""
     V, X = ord("V"), ord("X")
@@ -497,11 +493,10 @@ def appunti(w, blocco, ok, vuota, campo, fuori, rif, registro):
         time.sleep(0.3)
 
     def righe():
-        return open(registro, encoding="utf-8-sig").read().split("\n")[:-1] if os.path.exists(registro) else []
+        return registro_letto(registro).split("\n")[:-1]
 
     def azzera():
-        if os.path.exists(registro):
-            os.remove(registro)
+        registro_azzera(registro)
 
     @blocco
     def incolla_dalla_lista():
@@ -925,17 +920,6 @@ def main():
                 time.sleep(1.0)
 
     if finti:
-        def azzera_registro():
-            for _ in range(50):  # l'app può star scrivendo la sua riga, e Windows non toglie un file aperto
-                try:
-                    if os.path.exists(registro):
-                        os.remove(registro)
-                    return
-                except PermissionError:
-                    time.sleep(0.1)
-            sys.exit("il registro finto resta occupato: " + registro)
-
-    if finti:
         @blocco
         def cursore_menu_a_comparsa():
             vuota(); w.testo("ab"); c = dove_cursore()
@@ -1011,19 +995,22 @@ def main():
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.con([], TAB); w.con([], TAB); w.testo("q")
         ok("Tab toglie la casella dell'anteprima: q va in fondo", disegnato(r_q) and w.vedi(CAMPO_PV) == r_q)
 
-    def riapri(*a_finestra_chiusa):
-        """La finestra da capo nella cartella di prova, con le impostazioni di partenza: dopo un gesto che è passato.
-        Con delle funzioni le chiama mentre la finestra è chiusa: i file rimessi a posto li trova all'apertura."""
+    def riapri(*a_finestra_chiusa, cartella=None, impostazioni=IMPOSTAZIONI):
+        """La finestra da capo nella cartella di prova (o in cartella), con le impostazioni di partenza (o quelle
+        date): dopo un gesto che è passato. Con delle funzioni le chiama mentre la finestra è chiusa: i file rimessi
+        a posto li trova all'apertura."""
         w.chiudi()
         w.h = None
         for f in a_finestra_chiusa:
             f()
-        open(imp, "w", encoding="utf-8", newline="\r\n").write(IMPOSTAZIONI)  # dopo la chiusura, che può salvarle
-        w.apri(os.path.abspath(exe), sul_disco())
+        open(imp, "w", encoding="utf-8", newline="\r\n").write(impostazioni)  # dopo la chiusura, che può salvarle
+        w.apri(os.path.abspath(exe), cartella or sul_disco())
 
-    def stato():
-        w.post(0x200, 0, lp(*VUOTO))  # il mouse via: né hover né tooltip nelle foto
-        return tuple(w.resta(z) for z in (LISTA, SCHEDE, PERCORSO, LATO))
+    def sullo_schermo(x, y):
+        """Il punto dell'area interna in coordinate dello schermo, per i messaggi che le vogliono così."""
+        p = W.POINT(x, y)
+        U.ClientToScreen(w.h, ctypes.byref(p))
+        return lp(p.x, p.y)
 
     def ctrl_clic(x, y):
         w.post(0x200, 8, lp(x, y))
@@ -1040,9 +1027,8 @@ def main():
         anteprima(); w.tasto(DOWN); w.assesta("riga due", 0.5)
 
     def in_sotto():
-        """In «sotto» col cursore su abx.txt: ← e ↑ hanno dove andare. Torna come si risale."""
+        """In «sotto» col cursore su abx.txt: ← e ↑ hanno dove andare."""
         anteprima(); w.tasto(ENTER); w.assesta("sotto", 0.8)
-        return lambda: (w.con([ALT], UP), time.sleep(0.8))
 
     def con_avanti():
         """Di nuovo su, dopo essere stati in «sotto» e tornati indietro: → ha dove andare."""
@@ -1051,7 +1037,6 @@ def main():
     def due_schede():
         """Due schede sulla cartella di prova, la seconda attiva col cursore su un file."""
         anteprima(); w.con([CTRL], ord("T")); w.assesta("due schede", 0.8); sulla_riga_due()
-        return lambda: (w.con([CTRL], ord("W")), time.sleep(0.8))
 
     @blocco
     def centrale_sulla_voce_in_rinomina():
@@ -1115,13 +1100,10 @@ def main():
 
     if finti:
         def quanti(testo):
-            t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
-            return t.count("avviso " + testo)
+            return registro_letto(registro).count("avviso " + testo)
 
-        azzera = azzera_registro
-
-        # l'anteprima chiusa col mouse con la sua rinomina aperta: un avviso dice che il nome non è applicato
-        CHIUSA = "Nome non applicato: l'anteprima è chiusa"
+        def azzera():
+            registro_azzera(registro)
 
         # la voce in rinomina rinominata o eliminata da fuori
         SPARITA = "Nome non applicato: la voce non c'è più"
@@ -1158,10 +1140,7 @@ def main():
             os.makedirs(os.path.join(tanti, "dentro"))
             for i in range(4999):  # l'anteprima legge 5000 voci: con due in più l'ultima resta fuori
                 open(os.path.join(tanti, "dentro", "f%04d" % i), "w").close()
-            w.chiudi()
-            w.h = None
-            open(imp, "w", encoding="utf-8", newline="\r\n").write(IMPOSTAZIONI)
-            w.apri(os.path.abspath(exe), tanti)
+            riapri(cartella=tanti)
             time.sleep(1.5)
             w.con([], TAB); w.tasto(END); w.tasto(F2); w.testo("x"); w.aspetta_letti(); azzera()
             for n in ("0000", "0001"):
@@ -1224,8 +1203,7 @@ def main():
         AVV = (256, 866, 600, 892)  # dove la barra in fondo mostra l'avviso
 
         def ultimo_avviso():
-            t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
-            righe = [r[7:] for r in t.split("\n") if r.startswith("avviso ")]
+            righe = [r[7:] for r in registro_letto(registro).split("\n") if r.startswith("avviso ")]
             return righe[-1] if righe else ""
 
         def detto(avviso=CAMBIATA):
@@ -1365,11 +1343,6 @@ def main():
         # il clic sullo spazio vuoto delle schede dell'altro riquadro, e il tasto laterale lì sopra (prompt 200)
         STRISCIA = (256, 4, 1384, 36)  # le schede dei due riquadri: quello attivo si riconosce
 
-        def sullo_schermo(x, y):
-            p = W.POINT(x, y)
-            U.ClientToScreen(w.h, ctypes.byref(p))
-            return lp(p.x, p.y)
-
         def laterale(x, y):
             """Il tasto Indietro del mouse sopra la barra del titolo: il punto, nella copia, sta in wParam."""
             w.post(0x319, sullo_schermo(x, y), 0x8001 << 16)
@@ -1383,9 +1356,7 @@ def main():
     def nc_clic(x, y):
         """Il clic sullo spazio vuoto della barra del titolo (WM_NCLBUTTONDOWN su HTCAPTION). Il rilascio in coda
         chiude subito il ciclo di spostamento di Windows."""
-        p = W.POINT(x, y)
-        U.ClientToScreen(w.h, ctypes.byref(p))
-        w.post(0xA1, 2, lp(p.x, p.y))
+        w.post(0xA1, 2, sullo_schermo(x, y))
         w.post(0x202, 0, lp(x, y))
 
     # La regola (prompt 202): la casella del nome è aperta solo finché ha i tasti. Ogni strada che li porta via, con un
@@ -1404,8 +1375,7 @@ def main():
             return r.value
 
         def aperti_col_programma():
-            t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
-            return t.count("apre ")
+            return registro_letto(registro).count("apre ")
 
         def voce(*vecchio):
             """La voce in rinomina e il suo nome nuovo (F2 lascia l'estensione)."""
@@ -1466,10 +1436,8 @@ def main():
             return ", ".join(male)
 
         def nc_centrale(x, y):
-            p = W.POINT(x, y)
-            U.ClientToScreen(w.h, ctypes.byref(p))
-            w.post(0xA7, 2, lp(p.x, p.y))  # WM_NCMBUTTONDOWN su HTCAPTION
-            w.post(0xA8, 2, lp(p.x, p.y))
+            w.post(0xA7, 2, sullo_schermo(x, y))  # WM_NCMBUTTONDOWN su HTCAPTION
+            w.post(0xA8, 2, sullo_schermo(x, y))
 
         @blocco
         def regola_clic_nella_lista():
@@ -1712,9 +1680,8 @@ def main():
         @blocco
         def regola_chiusura_col_clic():
             sulla_riga_due(); w.tasto(F2); w.testo("<"); w.aspetta_letti(); azzera()
-            p = W.POINT(1360, 17)
-            U.ClientToScreen(w.h, ctypes.byref(p))
-            w.lontano(); w.post(0xA1, 20, lp(p.x, p.y)); w.post(0xA2, 20, lp(p.x, p.y))  # la × della finestra
+            p = sullo_schermo(1360, 17)
+            w.lontano(); w.post(0xA1, 20, p); w.post(0xA2, 20, p)  # la × della finestra
             try:
                 w.p.wait(15)
             except subprocess.TimeoutExpired:
@@ -1744,8 +1711,7 @@ def main():
 
         def scritto(che):
             """I nomi che la copia ha mandato al programma associato («apre») o al Cestino («cestino»)."""
-            t = open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
-            return [r[len(che) + 1:] for r in t.split("\n") if r.startswith(che + " ")]
+            return [r[len(che) + 1:] for r in registro_letto(registro).split("\n") if r.startswith(che + " ")]
 
         @blocco
         def regola_la_lista_si_riordina_sotto_il_mouse():
@@ -1797,11 +1763,8 @@ def main():
 
     def apri_con_destinazione(cartella):
         """La finestra da capo in cartella, con la colonna Destinazione e senza anteprima, il cursore sulla prima voce."""
-        w.chiudi()
-        w.h = None
-        open(imp, "w", encoding="utf-8", newline="\r\n").write(  # dopo la chiusura, che può salvarle
-            IMPOSTAZIONI.replace("colonne=tipo,data,dimensione", "colonne=destinazione,tipo").replace("anteprima=1", "anteprima=0"))
-        w.apri(os.path.abspath(exe), cartella)
+        riapri(cartella=cartella, impostazioni=IMPOSTAZIONI.replace(
+            "colonne=tipo,data,dimensione", "colonne=destinazione,tipo").replace("anteprima=1", "anteprima=0"))
         time.sleep(1.0)
         w.tasto(HOME)
 
