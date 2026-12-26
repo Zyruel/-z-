@@ -50,6 +50,7 @@
 #include "icons.cpp"  // l'icona di una voce: da dove viene, su quale coda
 #include "render.cpp" // disegno di un frame
 #include "shell.cpp"  // comandi e menu della shell, operazioni su disco
+#include "rename.cpp" // rinomina nella riga: la casella e lo stato «si sta rinominando»
 #include "settings.cpp" // le chiavi di [z]f in impostazioni.txt, l'anteprima del riquadro e della finestra (il salvataggio è del motore)
 #include "tabs.cpp"   // schede
 #include "sidebar.cpp"// barra laterale: preferiti e unità

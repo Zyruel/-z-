@@ -40,6 +40,7 @@ static bool insidePath(const std::wstring& child, const std::wstring& dir) {
     while (n > 0 && dir[n - 1] == L'\\') n--;
     return child.size() > n + 1 && child[n] == L'\\' && _wcsnicmp(child.c_str(), dir.c_str(), n) == 0;
 }
+static bool pathIsOrInside(const std::wstring& p, const std::wstring& of) { return samePath(p, of) || insidePath(p, of); }
 // Radice del volume: "C:" oppure "\\server\condivisione"
 static std::wstring volumeOf(const std::wstring& p) {
     if (p.size() >= 2 && p[1] == L':') return p.substr(0, 2);
@@ -1685,61 +1686,13 @@ static std::wstring fsFailText(const FsJob* j) {
                                     L" in " + tabTitleFor(parentPath(j->a));
 }
 
-// Le rinomine chieste e non ancora finite, e l'ultima chiesta: ciò che si sta rinominando non si apre col nome di
-// prima (DESIGN §8). Un nome che cambia solo le maiuscole non sposta niente
-struct RenamePaths { std::wstring from, to; };
-static thread_local std::vector<RenamePaths> g_renames;
-static thread_local RenamePaths g_renameLast;
-
-static bool pathIsOrInside(const std::wstring& p, const std::wstring& of) { return samePath(p, of) || insidePath(p, of); }
-
-static bool renameInFlight(const std::wstring& p) {
-    for (const RenamePaths& r : g_renames)
-        if (pathIsOrInside(p, r.from)) return true;
-    return false;
-}
-
-// Il clic in corso ha confermato un nome (lo accende appInput, lo spegne la pressione o il tasto dopo)
-static thread_local bool g_renameClicked = false;
-
-// La voce sotto il mouse alla pressione che ha confermato il nome (vuoti: nessuna). Riletta col nome nuovo la lista
-// può riordinarsi prima del rilascio o del secondo clic: il menu del destro e il doppio clic restano di quella voce
-static thread_local std::wstring g_renameHitDir, g_renameHitName;
-
-static void renameHitSet(int x, int y) {
-    PaneOn on(paneAt(x, y)); // il destro in un altro riquadro lo attiva, e il menu è delle sue voci
-    PaneScope ps(pvPaneAt(x, y));
-    const int r = itemAt(x, y);
-    if (r < 0 || !A.cur) return;
-    g_renameHitDir = A.cur->path;
-    g_renameHitName = A.cur->name(A.cur->e[A.view[r]]);
-}
-
-// La riga che quella voce ha adesso nella lista di App; -1 se la pressione non era su una voce, o se non c'è più
-static int renameHitRow() {
-    if (g_renameHitName.empty() || !A.cur || A.cur->path != g_renameHitDir) return -1;
-    return viewIndexOfName(g_renameHitName, true);
-}
-
-// Ciò che si apre col gesto (un preferito, un collegamento, ← →): anche a rinomina già finita, se il nome lo ha
-// confermato questo clic, perché agiscono al rilascio
-static bool renameBlocks(const std::wstring& p) {
-    return renameInFlight(p) || (g_renameClicked && pathIsOrInside(p, g_renameLast.from));
-}
-
-// La voce che il clic in corso ha appena rinominato, o dentro di lei, col nome di prima o col nuovo: il secondo clic
-// di un doppio clic non la apre, e il destro non apre il suo menu
-static bool renameClicked(const std::wstring& p) {
-    return g_renameClicked && (pathIsOrInside(p, g_renameLast.from) || pathIsOrInside(p, g_renameLast.to));
-}
-
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge) {
     std::unique_ptr<FsJob> j(new FsJob{ A.hwnd, op, a, b, name, merge });
     j->pane = paneActiveId();
     const std::wstring failText = fsFailText(j.get()); // prima di workStart: dopo, GetLastError deve restare quello
     if (!workStart<fsRun>(j)) { workStartFailed(failText.c_str()); return; }
     UH.running++;
-    if (op == FS_RENAME && !samePath(a, b)) g_renames.push_back(g_renameLast = { a, b });
+    if (op == FS_RENAME) renameStarted(a, b);
 }
 
 // false: il clic che ha confermato il nome ha portato il cursore su un'altra voce, o ha tolto la selezione: resta così.
@@ -1754,8 +1707,7 @@ static bool renameFollows(const TabList& l, const std::wstring& from, const std:
 static void onFsDone(DWORD err, FsJob* j) {
     UH.running--;
     if (j->op == FS_RENAME) {
-        for (size_t i = 0; i < g_renames.size(); i++)
-            if (g_renames[i].from == j->a) { g_renames.erase(g_renames.begin() + (ptrdiff_t)i); break; }
+        renameFinished(j->a);
         // Una scheda che aspettava questa rinomina (tabActivate), o una lettura partita prima di lei: si apre col nome
         // che la cartella ha adesso
         for (int k = 0; k < (int)A.panes.size(); k++) {

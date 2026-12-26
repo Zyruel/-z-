@@ -421,7 +421,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `watch.cpp` | aggiornamento in tempo reale (`ReadDirectoryChangesW`), compresi spostamento ed eliminazione della cartella aperta; la cartella dell'anteprima (`previewWatch`) |
 | `icons.cpp` | da dove prende l'icona una voce di [z]f (`iconFor`, `iconForFile`, `iconDrive`): il thread e l'atlante sono di `core/icons.cpp` |
 | `render.cpp` | il contenuto di un frame (`appDrawWindow`, con `appFrameBegin` prima: scorrimento, layout), voci di una lista (`drawListItems`, anche per l'anteprima), barre in fondo della lista, le righe di [z]f nel pannello F12 (`appStatsRows`); le icone delle voci dei pannelli (`appItemIcon`) |
-| `shell.cpp` | menu completo della shell e comandi della shell (su un thread loro), appunti, rinomina nella riga |
+| `shell.cpp` | menu completo della shell e comandi della shell (su un thread loro), appunti, avvisi (`notice`), apertura con la shell, Nuova cartella e Nuovo file, terminale |
+| `rename.cpp` | rinomina nella riga: la casella (`beginRename`, `endRename`, `renameCommitAll`) e lo stato «si sta rinominando» o «l'ha confermato questo clic», in una struttura `thread_local` che scrivono solo le sue funzioni; dopo `shell.cpp` |
 | `fileops.cpp` | operazioni sui file su un thread (`IFileOperation` con l'esito di ogni elemento, rinomina, nuova cartella, nuovo file), cronologia per annullare e ripetere |
 | `tabs.cpp` | schede: scambio dello stato, barra delle schede, sessione in schede.txt (anche i riquadri: albero, anteprima di ognuno) e riapertura all'avvio o dopo un crash (`layoutParse`) |
 | `sidebar.cpp` | barra laterale: preferiti (file in `%APPDATA%\z-f`), unità e percorsi di rete, letti su thread separati; il cestino di un preferito con la conferma sul posto del motore (`favConfirmPress`, `favArmed`; id `CONFIRM_FAV`, `app.h`) |
@@ -1378,8 +1379,8 @@ pool e della shell, non un difetto.
       (`filterFocusKeep`, anche a ogni frame), la lista dell'anteprima che sparisce (`pvPaneClear`)
       e il suo campo non disegnato (`drawPreview`).
     - **La casella del nome è aperta solo finché ha i tasti** (DESIGN §8). L'uscita è una,
-      `endRename` (`shell.cpp`), e per le due liste `renameCommitAll` (`input.cpp`): applica il nome o
-      lo perde con `kRenameBad`. Solo Invio (`enter`) lascia la casella col nome non valido.
+      `endRename`, e per le due liste `renameCommitAll`: applica il nome o lo perde con `kRenameBad`.
+      Solo Invio (`enter`) lascia la casella col nome non valido.
     - **Chi la chiama:** `appInput` a ogni tasto del mouse premuto fuori dalla casella (anche
       nell'area non client: il destro e il centrale lì arrivano ad `appWndProc`, che glieli passa);
       dove il clic non c'è, `tabActivate`, `paneActivate`, `openFromOutside`, `gotoStart`, `optionsOpen`,
@@ -1388,19 +1389,26 @@ pool e della shell, non un difetto.
       `WM_ENDSESSION` (allo spegnimento la rinomina parte e non si aspetta).
       I tasti no: finché la casella c'è sono suoi. *Perché in `appInput`:* corre prima di ogni gestore,
       che così non deve sapere della rinomina.
-    - **Ciò che si sta rinominando** (`fileops.cpp`): dalla richiesta a `onFsDone` (`renameInFlight`)
-      `navigate` non apre il percorso di prima, né ciò che ha dentro, e `Drop` non ci mette niente. I
-      gesti chiedono `renameBlocks`,
-      che vale anche a rinomina finita finché `g_renameClicked` è acceso (dalla conferma alla pressione
-      o al tasto dopo): `tabNew`, `sideOpen`, `linkOpen`, `openSelected`, `goBack` e `goForward` (prima
-      di togliere la voce dalla cronologia) e il clic su una scheda. *Perché:* un preferito e un
-      collegamento agiscono al rilascio, quando la rinomina può essere già finita.
+    - **Lo stato della rinomina** (le rinomine in corso, l'ultima, il clic che ha confermato, la voce
+      premuta allora, il nome perso) sta in una struttura di `rename.cpp`, che scrivono solo le sue
+      funzioni: `fileops.cpp` chiama `renameStarted`/`renameFinished`, `appInput`
+      `renameForget`/`renameCommitPress`, il doppio clic e il menu `renameDblRow` e `renameMenuRow`.
+      *Perché:* lo stato lo cambiano solo le sue funzioni, non chi lo interroga.
+    - **Ciò che si sta rinominando:** dalla richiesta a `onFsDone` (`renameInFlight`) `navigate` non
+      apre il percorso di prima, né ciò che ha dentro, e `Drop` non ci mette niente. I gesti chiedono
+      `renameBlocks`, che vale anche a rinomina finita finché il clic che l'ha confermata conta (dalla
+      conferma alla pressione o al tasto dopo): `tabNew`, `sideOpen`, `linkOpen`, `openSelected`,
+      `goBack` e `goForward` (prima di togliere la voce dalla cronologia) e il clic su una scheda.
+      *Perché:* un preferito e un collegamento agiscono al rilascio, quando la rinomina può essere già
+      finita.
+    - **Chi chiede quale** è in testa a `rename.cpp`, con il motivo per cui i controlli non si accorpano
+      in `navigate`: ognuno deve venire prima del suo effetto.
     - **La scheda che aspetta:** `tabActivate` su una scheda non ancora letta, sotto ciò che si
       rinomina, la lascia «in caricamento», e `onFsDone` naviga col nome che la cartella ha ora (quello
       di prima se la rinomina è fallita). Lo stesso per una lettura partita prima della richiesta, e le
       schede non ancora lette lì sotto prendono il percorso nuovo.
-    - **Il secondo clic e il menu** (`renameClicked`): con `g_renameClicked` il doppio clic e il destro
-      non agiscono sulla voce, col nome di prima o col nuovo.
+    - **Il secondo clic e il menu** (`renameClicked`): dopo un clic che ha confermato un nome, il doppio
+      clic e il destro non agiscono sulla voce, col nome di prima o col nuovo.
     - **La lista che si riordina sotto il mouse** (`renameHitSet`, `renameHitRow`): alla pressione che
       conferma si ricorda la voce sotto il mouse, e il menu del destro e il doppio clic cercano quella.
       *Perché:* la rilettura col nome nuovo arriva prima del rilascio o del secondo clic.
@@ -1422,7 +1430,7 @@ pool e della shell, non un difetto.
       `pvPump`, che ha il suo («Nome non applicato» davanti).
     - **La voce sparita da fuori** la dice `listReload`, per lista e anteprima; di una rilettura
       dell'anteprima fermata prima del fondo dice «l'anteprima è cambiata».
-    - **La cartella che cambia senza un gesto** la dice `renameLostNotice` (`shell.cpp`), in coda a
+    - **La cartella che cambia senza un gesto** la dice `renameLostNotice`, in coda a
       `onListing`, se la casella era ancora aperta: a cambio fatto, così copre gli avvisi della stessa
       occasione. La casella della cartella solo spostata resta (`onDirMoved`), senza avviso.
       `noticeKeep` è del riquadro: `tabActivate`, se la scheda nuova non aspetta una lettura, lo spegne,

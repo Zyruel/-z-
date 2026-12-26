@@ -1,0 +1,187 @@
+// ---------------------------------------------------------------------------
+// Rinomina nella riga (DESIGN §8)
+// ---------------------------------------------------------------------------
+// La casella del nome e lo stato «questo nome si sta rinominando» o «l'ha appena confermato questo clic».
+// Le variabili dello stato (g_rename) sono solo qui e gli altri file chiedono a queste funzioni; quelle della
+// casella sono della lista (app.h). La rinomina avviene su un thread (fsStart, fileops.cpp): il thread UI non
+// tocca mai il disco.
+//
+// Prima di aprire un percorso si fa una di due domande, che non sono la stessa:
+//   renameInFlight  dalla richiesta a onFsDone: il nome di prima non si usa più
+//   renameBlocks    anche a rinomina finita, se il nome l'ha confermato questo clic (fino alla pressione o al
+//                   tasto dopo): per i gesti che agiscono al rilascio, o che il percorso l'hanno deciso prima
+// Quale gesto chiede quale:
+//   navigate (app.cpp)              renameInFlight: è il fondo di tutte le navigazioni (Su, percorso, "Vai a"…)
+//   tabActivate (tabs.cpp)          renameInFlight: la scheda non ancora letta non si rifiuta, si apre a
+//                                   rinomina finita
+//   il rilascio (drag.cpp)          renameInFlight: niente va nella cartella che si sta rinominando
+//   goBack, goForward (app.cpp)     renameBlocks prima di togliere la voce dalla cronologia (navigate
+//                                   rifiuterebbe a voce già tolta)
+//   openSelected (app.cpp)          renameBlocks: anche un file, che navigate non vede (shell, zip)
+//   il clic su una scheda           renameBlocks sul percorso della scheda, prima di tabActivate (input.cpp)
+//   linkOpen (links.cpp)            renameBlocks sulla destinazione: linkReveal apre la cartella che la contiene
+//   sideOpen (sidebar.cpp)          renameBlocks prima della verifica del preferito (lo direbbe sparito); un
+//                                   preferito-file non passa da navigate
+//   tabNew (tabs.cpp)               renameBlocks: la scheda nascerebbe col nome di prima
+// Quasi sempre il risultato è «niente», ma ogni controllo deve venire prima del suo effetto (la cronologia, la
+// verifica del preferito, la scheda nuova, la shell o lo zip): accorpati in navigate, che chiede solo
+// renameInFlight, cambierebbero il comportamento (sideOpen in una nuova scheda lo chiede due volte, lui e
+// tabNew: non fa niente). Non chiedono ancora «Apri con» e «Apri in una nuova finestra» (da-sistemare).
+
+struct RenamePaths { std::wstring from, to; };
+
+struct RenameState {
+    std::vector<RenamePaths> running; // le rinomine chieste e non ancora finite
+    RenamePaths last;                 // l'ultima chiesta
+    bool clicked = false;             // il clic in corso ha confermato un nome (lo spegne la pressione o il tasto dopo)
+    // La voce sotto il mouse alla pressione che ha confermato il nome (vuoti: nessuna). Riletta col nome nuovo la
+    // lista può riordinarsi prima del rilascio o del secondo clic: il menu del destro e il doppio clic restano di lei
+    std::wstring hitDir, hitName;
+    bool dropped = false;             // endRename ha perso un nome (lo spegne il tasto o la pressione dopo)
+};
+static thread_local RenameState g_rename; // della finestra: una per thread
+
+static bool renameInFlight(const std::wstring& p) {
+    for (const RenamePaths& r : g_rename.running)
+        if (pathIsOrInside(p, r.from)) return true;
+    return false;
+}
+
+// Ciò che si apre col gesto: anche a rinomina già finita, se il nome lo ha confermato questo clic. Un preferito e
+// un collegamento agiscono al rilascio; ← → hanno il percorso deciso prima
+static bool renameBlocks(const std::wstring& p) {
+    return renameInFlight(p) || (g_rename.clicked && pathIsOrInside(p, g_rename.last.from));
+}
+
+// La voce che il clic in corso ha appena rinominato, o dentro di lei, col nome di prima o col nuovo: il secondo clic
+// di un doppio clic non la apre, e il destro non apre il suo menu
+static bool renameClicked(const std::wstring& p) {
+    return g_rename.clicked && (pathIsOrInside(p, g_rename.last.from) || pathIsOrInside(p, g_rename.last.to));
+}
+
+// La rinomina è chiesta (fsStart). Un nome che cambia solo le maiuscole non sposta niente
+static void renameStarted(const std::wstring& from, const std::wstring& to) {
+    if (!samePath(from, to)) g_rename.running.push_back(g_rename.last = { from, to });
+}
+
+// La rinomina di from è finita, riuscita o no (onFsDone)
+static void renameFinished(const std::wstring& from) {
+    for (size_t i = 0; i < g_rename.running.size(); i++)
+        if (g_rename.running[i].from == from) { g_rename.running.erase(g_rename.running.begin() + (ptrdiff_t)i); break; }
+}
+
+static void renameHitSet(int x, int y) {
+    PaneOn on(paneAt(x, y)); // il destro in un altro riquadro lo attiva, e il menu è delle sue voci
+    PaneScope ps(pvPaneAt(x, y));
+    const int r = itemAt(x, y);
+    if (r < 0 || !A.cur) return;
+    g_rename.hitDir = A.cur->path;
+    g_rename.hitName = A.cur->name(A.cur->e[A.view[r]]);
+}
+
+// La riga che quella voce ha adesso nella lista di App; -1 se la pressione non era su una voce, o se non c'è più
+static int renameHitRow() {
+    if (g_rename.hitName.empty() || !A.cur || A.cur->path != g_rename.hitDir) return -1;
+    return viewIndexOfName(g_rename.hitName, true);
+}
+
+// La riga del secondo clic di un doppio clic, che era sulla riga r: se il primo ha confermato un nome, quella della
+// voce premuta allora, non quella scivolata qui
+static int renameDblRow(int r) { return g_rename.clicked ? renameHitRow() : r; }
+
+// Il menu del destro dopo una pressione che ha confermato un nome è della voce premuta, anche se si è spostata: r,
+// la riga sotto il mouse, diventa la sua. false: niente menu (è quella rinominata, il clic conferma il nome e basta,
+// o non c'è più)
+static bool renameMenuRow(int& r) {
+    if (!g_rename.clicked) return true;
+    if (renameClicked(joinPath(g_rename.hitDir, g_rename.hitName.c_str()))) return false;
+    r = renameHitRow();
+    return r >= 0 || g_rename.hitName.empty();
+}
+
+static bool renameDroppedShowing() { return g_rename.dropped && A.note.text == kRenameBad; }
+
+static void beginRename(bool afterNew) {
+    if (!A.cur || A.cur->isDrives || A.sel < 0 || A.sel >= (int)A.view.size() || zipReadOnly()) return;
+    // La casella c'è solo se ha i tasti (DESIGN §8): partita da sola, dopo Nuova cartella o Nuovo file, con un menu
+    // o un pannello aperto, nell'altro riquadro o con un'altra casella, non si apre e la voce resta selezionata
+    if (afterNew && renameNoKeys()) return;
+    uint32_t ei = A.view[A.sel];
+    const Entry& e = A.cur->e[ei];
+    std::wstring n(A.cur->name(e), e.nameLen);
+    int stop = (int)n.size();
+    if (!(e.attr & FILE_ATTRIBUTE_DIRECTORY)) { // come Explorer: selezionato il nome senza estensione
+        size_t d = n.find_last_of(L'.');
+        if (d != std::wstring::npos && d > 0) stop = (int)d;
+    }
+    A.renameField.set(n, 0, stop);
+    A.renaming = true;
+    cursorChoose(); // anche se poi Esc la lascia com'è: si è agito sulla voce
+    // Non se intanto si è passati a un'altra app (la voce arriva solo con la rilettura): lì la voce
+    // può essere stata scritta, come con la casella aperta (WM_ACTIVATEAPP)
+    A.renameMerge = afterNew && GetForegroundWindow() == A.hwnd;
+    previewKeysFor(g_inPane > 0); // i tasti vanno alla lista che rinomina (anche una rinomina partita da sola, dopo Nuova cartella)
+    A.renameEntry = (int)ei;
+    selOnly(A.sel);
+    ensureVisible(); // una voce più alta della lista: il fondo, con la casella sul nome
+    A.dirty = true;
+}
+
+// La cartella della lista è cambiata senza un clic con la casella del nome ancora aperta: il nome è perso, e lo si
+// dice (DESIGN §8). Si chiama a cambio fatto (in coda a onListing), dopo gli altri avvisi della stessa occasione,
+// che così copre
+static void renameLostNotice() {
+    notice(L"Nome non applicato: la cartella è cambiata", false);
+}
+
+// Il nome che la casella darebbe alla voce: senza gli spazi e i punti in fondo, che Windows toglierebbe in silenzio
+static std::wstring renameTyped(const TextField& f) {
+    std::wstring n = f.text;
+    while (!n.empty() && (n.back() == L' ' || n.back() == L'.')) n.pop_back();
+    return n;
+}
+
+// L'unica uscita dalla casella del nome (DESIGN §8): il nome valido si applica, quello non valido si perde con un
+// avviso. enter: con Invio i tasti restano suoi, e con un nome non valido resta anche la casella. false: nome perso
+static bool endRename(bool commit, bool enter = false) {
+    if (!A.renaming) return true;
+    A.renaming = false;
+    A.dirty = true;
+    if (!commit || !A.cur || A.renameEntry < 0 || A.renameEntry >= (int)A.cur->e.size()) return true;
+    std::wstring oldName = A.cur->name(A.cur->e[A.renameEntry]);
+    std::wstring nn = renameTyped(A.renameField);
+    if (nn.empty() || nn == oldName) return true;
+    if (nn.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos) {
+        A.renaming = enter; // si resta nella casella per correggere
+        notice(enter ? L"Un nome non può contenere \\ / : * ? \" < > |" : kRenameBad, false);
+        g_rename.dropped = !enter;
+        return enter;
+    }
+    fsStart(FS_RENAME, joinPath(A.cur->path, oldName.c_str()), joinPath(A.cur->path, nn.c_str()), nn, A.renameMerge);
+    return true;
+}
+
+// Si fa altro: la casella del nome, della lista o dell'anteprima, si chiude (endRename). false: il nome è perso
+static bool renameCommitAll() {
+    bool ok = endRename(true);
+    if (ListPane* p = pvPane(); p && p->renaming) { PaneScope ps(p); ok = endRename(true) && ok; }
+    return ok;
+}
+
+// Una pressione o un tasto nuovi: ciò che il clic di prima ha confermato o perso non vale più (appInput)
+static void renameForget() {
+    g_rename.clicked = g_rename.dropped = false;
+    g_rename.hitDir.clear();
+    g_rename.hitName.clear();
+}
+
+// La pressione fuori dalla casella la chiude: se ha confermato un nome lo si ricorda (renameClicked, renameBlocks)
+// e, con hit, anche la voce sotto il mouse (appInput)
+static void renameCommitPress(int x, int y, bool hit) {
+    const size_t before = g_rename.running.size();
+    renameCommitAll();
+    if (g_rename.running.size() > before) {
+        g_rename.clicked = true;
+        if (hit) renameHitSet(x, y);
+    }
+}

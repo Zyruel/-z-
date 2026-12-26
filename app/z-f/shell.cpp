@@ -1,6 +1,6 @@
 // [z]f — integrazione con la shell di Windows: menu completo, comandi (copia, taglia, proprietà,
-// apri con), rinomina nella riga, terminale. Incolla, elimina e le operazioni su disco con la
-// cronologia per annullare sono in fileops.cpp.
+// apri con), terminale. Incolla, elimina e le operazioni su disco con la cronologia per annullare
+// sono in fileops.cpp; la rinomina nella riga è in rename.cpp.
 //
 // Il menu è quello vero di Explorer (IContextMenu), con tutte le estensioni installate.
 // COM/OLE si inizializza solo al primo uso: l'avvio non ne paga il costo.
@@ -727,13 +727,8 @@ static void smartPasteText(const std::wstring& t) {
 }
 
 // ---------------------------------------------------------------------------
-// Rinomina nella riga
+// Avviso, apertura con la shell, comandi
 // ---------------------------------------------------------------------------
-
-// La rinomina avviene su un thread (fsStart, fileops.cpp): il thread UI non tocca mai il disco
-
-static thread_local bool g_renameDropped = false; // endRename ha perso un nome: lo spegne il tasto o la pressione dopo
-static bool renameDroppedShowing() { return g_renameDropped && A.note.text == kRenameBad; }
 
 // L'avviso è del riquadro di App: dentro un PaneOn (osservatore, lettura di un riquadro non attivo)
 // quello da cui viene, che lo mostra nella sua barra (DESIGN §7, "Avvisi dei riquadri")
@@ -746,66 +741,6 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
     A.noticeGen = A.loading ? A.gen : 0;
     panesNoticeTimer();
     A.dirty = true;
-}
-
-static void beginRename(bool afterNew) {
-    if (!A.cur || A.cur->isDrives || A.sel < 0 || A.sel >= (int)A.view.size() || zipReadOnly()) return;
-    // La casella c'è solo se ha i tasti (DESIGN §8): partita da sola, dopo Nuova cartella o Nuovo file, con un menu
-    // o un pannello aperto, nell'altro riquadro o con un'altra casella, non si apre e la voce resta selezionata
-    if (afterNew && renameNoKeys()) return;
-    uint32_t ei = A.view[A.sel];
-    const Entry& e = A.cur->e[ei];
-    std::wstring n(A.cur->name(e), e.nameLen);
-    int stop = (int)n.size();
-    if (!(e.attr & FILE_ATTRIBUTE_DIRECTORY)) { // come Explorer: selezionato il nome senza estensione
-        size_t d = n.find_last_of(L'.');
-        if (d != std::wstring::npos && d > 0) stop = (int)d;
-    }
-    A.renameField.set(n, 0, stop);
-    A.renaming = true;
-    cursorChoose(); // anche se poi Esc la lascia com'è: si è agito sulla voce
-    // Non se intanto si è passati a un'altra app (la voce arriva solo con la rilettura): lì la voce
-    // può essere stata scritta, come con la casella aperta (WM_ACTIVATEAPP)
-    A.renameMerge = afterNew && GetForegroundWindow() == A.hwnd;
-    previewKeysFor(g_inPane > 0); // i tasti vanno alla lista che rinomina (anche una rinomina partita da sola, dopo Nuova cartella)
-    A.renameEntry = (int)ei;
-    selOnly(A.sel);
-    ensureVisible(); // una voce più alta della lista: il fondo, con la casella sul nome
-    A.dirty = true;
-}
-
-// La cartella della lista è cambiata senza un clic con la casella del nome ancora aperta: il nome è perso, e lo si
-// dice (DESIGN §8). Si chiama a cambio fatto (in coda a onListing), dopo gli altri avvisi della stessa occasione,
-// che così copre
-static void renameLostNotice() {
-    notice(L"Nome non applicato: la cartella è cambiata", false);
-}
-
-// Il nome che la casella darebbe alla voce: senza gli spazi e i punti in fondo, che Windows toglierebbe in silenzio
-static std::wstring renameTyped(const TextField& f) {
-    std::wstring n = f.text;
-    while (!n.empty() && (n.back() == L' ' || n.back() == L'.')) n.pop_back();
-    return n;
-}
-
-// L'unica uscita dalla casella del nome (DESIGN §8): il nome valido si applica, quello non valido si perde con un
-// avviso. enter: con Invio i tasti restano suoi, e con un nome non valido resta anche la casella. false: nome perso
-static bool endRename(bool commit, bool enter = false) {
-    if (!A.renaming) return true;
-    A.renaming = false;
-    A.dirty = true;
-    if (!commit || !A.cur || A.renameEntry < 0 || A.renameEntry >= (int)A.cur->e.size()) return true;
-    std::wstring oldName = A.cur->name(A.cur->e[A.renameEntry]);
-    std::wstring nn = renameTyped(A.renameField);
-    if (nn.empty() || nn == oldName) return true;
-    if (nn.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos) {
-        A.renaming = enter; // si resta nella casella per correggere
-        notice(enter ? L"Un nome non può contenere \\ / : * ? \" < > |" : kRenameBad, false);
-        g_renameDropped = !enter;
-        return enter;
-    }
-    fsStart(FS_RENAME, joinPath(A.cur->path, oldName.c_str()), joinPath(A.cur->path, nn.c_str()), nn, A.renameMerge);
-    return true;
 }
 
 // Apre con la shell, dal thread che la chiama (mai il thread UI): un file con la sua app, un indirizzo.

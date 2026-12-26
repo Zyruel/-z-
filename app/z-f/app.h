@@ -690,12 +690,12 @@ static bool paneClickActivate(int x, int y); // panes.cpp: un clic in un riquadr
 static float paneMinW(int n);             // panes.cpp: la larghezza minima del nodo n dell'albero
 static void panesFit();                   // panes.cpp: la finestra si allarga ai minimi dei riquadri (e della barra laterale)
 static void hoverClear();                 // input.cpp: niente più sotto il mouse
-static bool renameCommitAll();            // input.cpp: si fa altro, la casella del nome si chiude (false: il nome non era valido ed è perso)
+static bool renameCommitAll();            // rename.cpp: si fa altro, la casella del nome si chiude (false: il nome non era valido ed è perso)
 static const wchar_t* const kRenameBad = L"Nome non applicato: non può contenere \\ / : * ? \" < > |"; // il suo avviso
-static bool renameDroppedShowing();                // shell.cpp: quell'avviso è del gesto in corso ed è ancora nella barra
-static bool renameBlocks(const std::wstring& p);   // fileops.cpp: un gesto non apre p (rinominato o dentro) col nome di prima
-static bool renameInFlight(const std::wstring& p); // fileops.cpp: p, o una cartella sopra, si sta rinominando adesso
-static void renameLostNotice();           // shell.cpp: la cartella è cambiata con la casella aperta, il nome è perso
+static bool renameDroppedShowing();                // rename.cpp: quell'avviso è del gesto in corso ed è ancora nella barra
+static bool renameBlocks(const std::wstring& p);   // rename.cpp: un gesto non apre p (rinominato o dentro) col nome di prima
+static bool renameInFlight(const std::wstring& p); // rename.cpp: p, o una cartella sopra, si sta rinominando adesso
+static void renameLostNotice();           // rename.cpp: la cartella è cambiata con la casella aperta, il nome è perso
 static bool renameNoKeys();               // input.cpp: una casella del nome nata da sola ora non avrebbe i tasti
 static bool listHasKeys();                // input.cpp: i tasti sono della lista di App che si disegna (il cursore del suo campo e della sua casella)
 static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
@@ -833,13 +833,14 @@ static void stopWatch(HANDLE* thread = nullptr);                                
 static bool watchingPath(const std::wstring& path);                                    // watch.cpp
 static void watchCheck(const struct Listing* l);                                       // watch.cpp
 static bool insidePath(const std::wstring& child, const std::wstring& dir);            // fileops.cpp
+static bool pathIsOrInside(const std::wstring& p, const std::wstring& of);             // fileops.cpp
 static const wchar_t* leafOf(const std::wstring& p);                                   // fileops.cpp: l'ultimo nome del percorso
 static std::wstring joinPath(const std::wstring& dir, const wchar_t* name);             // app.cpp
 static void requestRefresh();                     // watch.cpp
 static void watchTimerStop();                     // watch.cpp
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
 static void folderGone(std::wstring p);           // watch.cpp
-static void beginRename(bool afterNew = false);   // shell.cpp
+static void beginRename(bool afterNew = false);   // rename.cpp
 enum FsOp { FS_RENAME, FS_MKDIR, FS_MKFILE };     // fileops.cpp: operazioni dirette su un thread
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge = false); // fileops.cpp
 static void pasteFiles(const std::wstring& dest = L""); // fileops.cpp: incolla i file degli appunti (vuoto: cartella aperta)

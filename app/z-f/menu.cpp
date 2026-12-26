@@ -860,11 +860,7 @@ static void onContextMenu(POINT pt) {
         if (A.menu.open && menuInside(c.x, c.y)) return;
         if (c.y < A.listTop || c.y >= A.listTop + A.listH || c.x < A.listX || c.x >= itemsRight()) return;
         int r = itemAt(c.x, c.y);
-        if (g_renameClicked) { // la pressione ha confermato un nome: il menu è della voce premuta, anche se si è spostata
-            if (renameClicked(joinPath(g_renameHitDir, g_renameHitName.c_str()))) return; // è lei: il clic conferma il nome e basta
-            r = renameHitRow();
-            if (r < 0 && !g_renameHitName.empty()) return; // non c'è più
-        }
+        if (!renameMenuRow(r)) return; // se la pressione ha confermato un nome, il menu è della voce premuta, anche se si è spostata
         background = r < 0;
         if (!background) {
             if (!isSel(A.view[r])) moveCursorTo(r, false, false); // fuori dalla selezione: seleziona quella voce

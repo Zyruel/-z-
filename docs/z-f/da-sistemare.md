@@ -16,6 +16,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z]f: «Apri con» apre col nome di prima ciò che si sta rinominando** (prompt 206, visto leggendo il codice, non
+  provato). Serve una rinomina lenta (rete): riaperto il menu sulla voce che ha ancora il nome di prima, «Apri» non fa
+  niente (`openSelected` chiede `renameBlocks`), «Apri con» passa il percorso alla shell (`openWith`, `shell.cpp`).
+  Da fare: `openWith` chiede `renameInFlight` come fa `openSelected`. Vedere anche «Apri in una nuova finestra»
+  (`M_NEW_WINDOW`, `menu.cpp`), se la cartella aperta si sta rinominando da un altro riquadro.
+
 - [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
   usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`. Dal codice, due cause possibili,
   non provate: il filtro rimasto vuoto (la "o" mandata non è arrivata), o la finestra senza il fuoco, che non disegna il
