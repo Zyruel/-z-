@@ -26,7 +26,9 @@
 // Quasi sempre il risultato è «niente», ma ogni controllo deve venire prima del suo effetto (la cronologia, la
 // verifica del preferito, la scheda nuova, la shell o lo zip): accorpati in navigate, che chiede solo
 // renameInFlight, cambierebbero il comportamento (sideOpen in una nuova scheda lo chiede due volte, lui e
-// tabNew: non fa niente). Non chiedono ancora «Apri con» e «Apri in una nuova finestra» (da-sistemare).
+// tabNew: il doppione non cambia niente). Non chiedono ancora «Apri percorso file» e i comandi che danno il
+// percorso alla shell o a una finestra nuova («Apri con», il terminale, «Apri in una nuova finestra», il
+// confronto): da-sistemare.
 
 struct RenamePaths { std::wstring from, to; };
 

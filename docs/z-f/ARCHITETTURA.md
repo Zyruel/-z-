@@ -1393,14 +1393,12 @@ pool e della shell, non un difetto.
       premuta allora, il nome perso) sta in una struttura di `rename.cpp`, che scrivono solo le sue
       funzioni: `fileops.cpp` chiama `renameStarted`/`renameFinished`, `appInput`
       `renameForget`/`renameCommitPress`, il doppio clic e il menu `renameDblRow` e `renameMenuRow`.
-      *Perché:* lo stato lo cambiano solo le sue funzioni, non chi lo interroga.
+      *Perché:* chi cambia una regola della rinomina trova in un file solo chi scrive quello stato.
     - **Ciò che si sta rinominando:** dalla richiesta a `onFsDone` (`renameInFlight`) `navigate` non
       apre il percorso di prima, né ciò che ha dentro, e `Drop` non ci mette niente. I gesti chiedono
       `renameBlocks`, che vale anche a rinomina finita finché il clic che l'ha confermata conta (dalla
-      conferma alla pressione o al tasto dopo): `tabNew`, `sideOpen`, `linkOpen`, `openSelected`,
-      `goBack` e `goForward` (prima di togliere la voce dalla cronologia) e il clic su una scheda.
-      *Perché:* un preferito e un collegamento agiscono al rilascio, quando la rinomina può essere già
-      finita.
+      conferma alla pressione o al tasto dopo). *Perché:* un preferito e un collegamento agiscono al
+      rilascio, quando la rinomina può essere già finita.
     - **Chi chiede quale** è in testa a `rename.cpp`, con il motivo per cui i controlli non si accorpano
       in `navigate`: ognuno deve venire prima del suo effetto.
     - **La scheda che aspetta:** `tabActivate` su una scheda non ancora letta, sotto ciò che si
