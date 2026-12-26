@@ -34,10 +34,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **[z]f: le altre prove a messaggi possono prendere la tastiera di chi usa il PC** (prompt 190). L'app chiama `SetFocus`
   a ogni clic: una finestra di prova può andare in primo piano, ricevere ciò che si scrive e perdere il cursore del
-  filtro a metà di un caso. `filtro-casella-prova.py` ora la disabilita (`EnableWindow`), e con lei le prove che
-  usano la sua `Finestra`; restano la finestra del confronto di `menu-lista-prova.py` e le prove su
-  `finestra-prova.py`, `finestre-prova.py` (non provate). Da fare: disabilitare anche le loro finestre, dove il caso
-  non ha bisogno del fuoco.
+  filtro a metà di un caso. La `Finestra` di `prove/finti.py` la disabilita (`EnableWindow`), e con lei le prove che
+  la usano; restano la finestra del confronto di `menu-lista-prova.py` e le prove su `finestra-prova.py`,
+  `finestre-prova.py` (non provate). Da fare: disabilitare anche le loro finestre, dove il caso non ha bisogno del
+  fuoco.
 
 - [ ] **[z]f: la prova dell'ordine per Destinazione si ferma a volte su «zzlk non si è aperta», causa non trovata**
   (revisione del 200, mentre si usava il PC). `destinazione-vaia-prova.py` intera: 3 lanci su 4 fermi in tre punti
@@ -69,6 +69,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **[z]f: nella prova del menu della lista, «tasto Menu tenuto: al rilascio il menu non si riapre» fallisce**
   (prompt 202; `prove/menu-lista-prova.py`). Nel Cestino finto finisce `zq.txt`. Fallisce anche col codice di prima
   del 202 (`fbd3b9e`), mentre lo stesso giorno era passato: causa non cercata.
+  - Il 26/12 (prompt 207) 3 giri su 3 con la prova sul modulo comune e 2 su 2 con quella di prima, stesso codice
+    dell'app; nel 206 era passato. La prova del menu non ha `--caso`: si rifà intera (da fare, quando si tocca:
+    dividerla in blocchi come le altre due, con `letti` e `scegli` di `finti.py`).
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la
