@@ -83,6 +83,11 @@ static void groupsPlace();
 // Si sta davvero sulla voce del cursore. Conta solo nell'ordine per Destinazione: lì quello mai mosso, nato sulla
 // prima voce, non trattiene la lista quando le destinazioni la portano altrove (DESIGN §7, colonna Destinazione)
 static bool cursorHeld(const TabList& l) { return l.cursorMoved || l.sortCol != COL_LINK; }
+// Il cursore scelto dall'utente: chi lo porta su una voce passa da cursorSet; chi apre la voce dov'è, la rinomina, la
+// alterna o ne apre il menu, da cursorChoose (DESIGN §7, colonna Destinazione). Se lo sposta il programma si scrive
+// solo A.sel; chi rimette o copia un cursore rimette anche il suo cursorMoved
+static void cursorChoose() { A.cursorMoved = true; }
+static void cursorSet(int vi) { A.sel = vi; cursorChoose(); }
 // La voce del cursore può fare da sola: Canc, Ctrl+C e le altre senza selezione, e Invio. Per Destinazione quella di un
 // cursore mai mosso non l'ha scelta l'utente, e conta solo se è selezionata o si vede, anche in parte (DESIGN §7,
 // colonna Destinazione)
@@ -967,8 +972,7 @@ static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::
         if (want == l->lowerName(l->e[A.view[i]])) {
             found = true;
             if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
-            A.sel = i;
-            A.cursorMoved = true; // messo su una voce precisa
+            cursorSet(i); // messo su una voce precisa
             selOnly(i);
             ensureVisible();
             if (renameAfter) { renameAfter = false; beginRename(true); }
@@ -1222,7 +1226,7 @@ static void onListing(Listing* l) {
     A.cursorMoved = false; // cartella nuova: il cursore nasce sulla prima voce, salvo una chiesta per nome
     A.selGestures = 0;     // i gesti di un'altra cartella non contano qui (selMark)
     A.scrollY = A.scrollTarget = 0;
-    if (const int i = viewIndexOfName(A.pendingSelect); i >= 0) { A.sel = i; A.cursorMoved = true; }
+    if (const int i = viewIndexOfName(A.pendingSelect); i >= 0) cursorSet(i);
     selReset();
     selOnly(A.sel);
     const bool renameLost = A.renaming; // la casella era sulla cartella che si lascia: l'avviso in fondo
@@ -1364,7 +1368,7 @@ static bool opensAsFolder(const Listing* l, const Entry& e) {
 
 static void openSelected() {
     if (!A.cur || !cursorActs()) return;
-    A.cursorMoved = true; // chi apre una voce ci stava sopra, anche se ce l'ha portato il filtro: Indietro la ritrova
+    cursorChoose(); // chi apre una voce ci stava sopra, anche se ce l'ha portato il filtro: Indietro la ritrova
     const Entry& e = A.cur->e[A.view[A.sel]];
     std::wstring full = joinPath(A.cur->path, A.cur->name(e));
     if (renameBlocks(full)) return; // Invio di nuovo, o un clic, con la rinomina ancora in corso
@@ -1437,8 +1441,7 @@ static void moveCursorTo(int vi, bool shift, bool ctrl) {
     } else if (!ctrl) {
         selOnly(vi);
     }
-    A.sel = vi;
-    A.cursorMoved = true;
+    cursorSet(vi);
     ensureVisible();
     A.dirty = true;
 }

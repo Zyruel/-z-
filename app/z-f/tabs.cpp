@@ -249,8 +249,7 @@ static void selectByName(const std::wstring& name) {
     const int i = viewIndexOfName(name);
     if (i < 0) return;
     selOnly(i);
-    A.sel = i;
-    A.cursorMoved = true; // messo su una voce precisa
+    cursorSet(i); // messo su una voce precisa
     ensureVisible();
     A.dirty = true;
 }

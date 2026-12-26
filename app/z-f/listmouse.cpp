@@ -172,8 +172,7 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl, bool blank) {
             uint32_t ei = A.view[r];
             A.selFlags[ei] = !A.selFlags[ei];
             A.anchor = (int)ei;
-            A.sel = r;
-            A.cursorMoved = true;
+            cursorSet(r);
         } else {
             moveCursorTo(r, shift, ctrl);
         }
@@ -224,8 +223,7 @@ static void mqUpdate() {
     }
     if (any) { // ancora dove è partito, cursore dove è il mouse: Shift+frecce continua da qui
         A.anchor = (int)A.view[cellAt(MQ.x0, MQ.y0)];
-        A.sel = std::min(std::max(i0, cellAt(xc, yc)), i1 - 1);
-        A.cursorMoved = true;
+        cursorSet(std::min(std::max(i0, cellAt(xc, yc)), i1 - 1));
     } else if (MQ.mode == MQ_REPLACE && std::find(MQ.base.begin(), MQ.base.end(), 1) != MQ.base.end()) {
         // Partito dove il clic non toglie la selezione (un'intestazione di gruppo, una riga vuota del confronto), il
         // rettangolo che non tocca niente la toglie lo stesso

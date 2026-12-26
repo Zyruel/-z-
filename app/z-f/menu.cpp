@@ -842,7 +842,7 @@ static void onContextMenu(POINT pt) {
         background = A.view.empty();
         if (!background) {
             ensureVisible();
-            A.cursorMoved = true; // il menu è della voce del cursore: si è agito su di lei (tasto Menu, Maiusc+F10)
+            cursorChoose(); // il menu è della voce del cursore: si è agito su di lei (tasto Menu, Maiusc+F10)
         }
         Box b = background ? Box{ A.listX, 0, 0, A.rowH } : itemRect(A.sel);
         float ox, oy;
@@ -868,7 +868,7 @@ static void onContextMenu(POINT pt) {
         background = r < 0;
         if (!background) {
             if (!isSel(A.view[r])) moveCursorTo(r, false, false); // fuori dalla selezione: seleziona quella voce
-            else { A.sel = r; A.cursorMoved = true; }
+            else cursorSet(r);
         }
     }
     if (shift != A.shellMenu && !A.cur->zipLen) { menuClose(); showContextMenu(pt, background); } // l'opzione inverte il ruolo di Shift; dentro uno zip c'è solo il nostro

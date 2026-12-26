@@ -480,7 +480,7 @@ static void onKey(WPARAM vk, bool alt) {
             if (!cursorActs()) ensureVisible(); // la voce che si sta per selezionare si vede, come con F2
             A.selFlags[ei] = !A.selFlags[ei];
             A.anchor = (int)ei;
-            A.cursorMoved = true; // si è agito sulla voce (DESIGN §7, colonna Destinazione)
+            cursorChoose(); // si è agito sulla voce (DESIGN §7, colonna Destinazione)
             A.dirty = true;
         }
         break;
@@ -1526,7 +1526,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !renameClicked(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[(size_t)r]])))) {
             // Il primo clic non l'ha selezionata (era solo attivazione): come un clic, la voce diventa la sola selezionata
             if (afterActivation || !isSel(A.view[(size_t)r])) moveCursorTo(r, false, false);
-            A.sel = r;
+            cursorSet(r);
             openSelected();
         }
         return 0;

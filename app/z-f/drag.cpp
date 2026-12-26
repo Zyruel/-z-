@@ -819,8 +819,7 @@ static void dragCursorTo(int r) {
     DD.curBefore = had ? (int)A.view[A.sel] : -1;
     DD.curBeforeList = A.cur ? A.cur->id : 0;
     DD.movedBefore = A.cursorMoved;
-    A.sel = r;
-    A.cursorMoved = true;
+    cursorSet(r);
 }
 
 // Tasto sinistro premuto su una riga (dopo aver aggiornato la selezione)
@@ -935,8 +934,7 @@ static void dragRelease() {
         uint32_t ei = A.view[r];
         A.selFlags[ei] = 0;
         A.anchor = (int)ei;
-        A.sel = r;
-        A.cursorMoved = true;
+        cursorSet(r);
         A.dirty = true;
     } else {
         moveCursorTo(r, false, false);

@@ -693,7 +693,7 @@ static void onShellMenu(SmRes* r) {
         case SM_CUT:        clipSetPaths(paths, true); break;
         case SM_RENAME:     // nella cartella aperta, se c'è ancora
             if (here && !A.renaming)
-                if (const int i = viewIndexOfName(r->cursorName); i >= 0) { A.sel = i; A.cursorMoved = true; beginRename(); }
+                if (const int i = viewIndexOfName(r->cursorName); i >= 0) { cursorSet(i); beginRename(); }
             break;
         }
     }
@@ -763,7 +763,7 @@ static void beginRename(bool afterNew) {
     }
     A.renameField.set(n, 0, stop);
     A.renaming = true;
-    A.cursorMoved = true; // anche se poi Esc la lascia com'è: si è agito sulla voce
+    cursorChoose(); // anche se poi Esc la lascia com'è: si è agito sulla voce
     // Non se intanto si è passati a un'altra app (la voce arriva solo con la rilettura): lì la voce
     // può essere stata scritta, come con la casella aperta (WM_ACTIVATEAPP)
     A.renameMerge = afterNew && GetForegroundWindow() == A.hwnd;

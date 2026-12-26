@@ -4597,6 +4597,9 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
     voce attesa o chiesta da fuori (`selectAfterApply`, `selectByName`, la rinomina dal menu di
     Windows) e col cursore mosso che arriva dall'altro lato del confronto; Esc su una pressione
     rimette anche lui. Il filtro non lo cambia.
+  - **Chi lo segna** (`app.cpp`): per scelta dell'utente si passa da `cursorSet` (porta il cursore
+    sulla voce) o da `cursorChoose` (la voce dov'è conta come scelta). Se lo sposta il programma si
+    scrive solo `A.sel`; chi rimette o copia un cursore rimette anche `cursorMoved`.
   - **Alla prima voce in vista** (`cursorToView`): col cursore non tenuto e al più una voce
     selezionata, anche su un'altra riga (dopo F6, `cmpCursorFollow` sposta il solo cursore),
     cursore e selezione passano a `firstShownItem` (la prima voce intera allo scorrimento di adesso,
