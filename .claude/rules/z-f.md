@@ -46,7 +46,7 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   - le voci della lista, in elenco e in griglia: `itemRect`, `itemBg`, `itemAt`, `gridParts`
     (`app.cpp`). Il codice nuovo che riguarda una voce passa da lì, mai da `rowH`;
   - la riga di una voce per nome: `viewIndexOfName` (`app.cpp`);
-  - il cursore che sceglie l'utente: `cursorSet`/`cursorChoose` (`app.cpp`), mai `cursorMoved = true` a mano;
+  - il cursore che sceglie l'utente, anche su una voce chiesta per nome: `cursorSet`/`cursorChoose` (`app.cpp`), mai `cursorMoved = true` a mano;
   - domande su percorsi e unità, solo dal thread UI (`app.cpp`): `slowPath` (rete o ottica: niente
     letture in background, dopo le locali), `onlineOnly` (file solo online: non si leggono),
     `driveKind` (il tipo di unità con le parole di Windows), `uncShareRoot`;
