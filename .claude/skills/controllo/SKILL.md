@@ -66,7 +66,7 @@ Fette (ogni nome è `app/z-f/<nome>.cpp`, salvo dove c'è la cartella o l'estens
   (sezione 3, "Comuni e di [z]f"); di [z]f `main`, `launcher`, `app`, `app.h`, `menu-extra.h`,
   `win-extra.h`, `id.h`, `messaggi.h`, `theme.h`, `render`, `chrome`, `settings`, `integration`,
   `columns`;
-- **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip-extra.h`, `tooltip`, `sidebar`,
+- **B**: `input`, `listmouse`, `menu`, `rename`, `options`, `goto`, `tooltip-extra.h`, `tooltip`, `sidebar`,
   `crumbs`, `tabs`, `tabdrag`, `panes`, `profiles`;
 - **C**: `listing`, `watch`, `icons`, `thumbs`, `preview`, `dirsize`, `links`, `lnk`;
 - **D**: `fileops`, `shell`, `drag`, `zip`, `zipout`, `filedlg`, `runcmd`, più la
