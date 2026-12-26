@@ -24,6 +24,13 @@ segnale «ho finito di disegnare» di `locale/idee.md` si doveva riprendere se l
    che somma per chiamante: pause scritte nei casi, `resta` (450 ms fissi a foto), `vedi`, `lontano` (doppio
    clic), `aspetta_letti`, avvio della finestra (`apri`, almeno 2 s), comandi esterni. Totale per tipo e per blocco
    in `locale/piani/203-tempi-prove.md`.
+   Due voci si vedono già dal codice (analisi del 26/12: stime dal sorgente, non misure):
+   - `arrivate()` in `destinazione-vaia-prova.py` aspetta `LINK * LENTO / 1000 + 2` = 11 s a ogni chiamata, circa
+     53 volte in un giro (circa 9,7 minuti). `ZF_LNK_LENTO` si legge nella finestra ma si imposta prima di aprirla:
+     dove un caso guarda solo lo stato finale (per esempio `confronta`) la finestra si apre senza rallentamento, o
+     quei casi si raggruppano in una finestra così. Caso per caso: se il caso conta sull'arrivo a rilento, resta.
+   - `filtro-casella-prova.py --finti` apre la finestra circa 107 volte (`strada` e `non_apre` le più), con almeno
+     2,1 s fissi in `Finestra.apri`: circa 3,7 minuti.
 2. **Taglia dalla voce più grande, nello script.** Si aspetta una condizione (registro dei finti, file sul disco,
    zona che cambia) invece di una pausa fissa. `resta` serve a vedere che niente cambia: non si accorcia a occhio.
 3. **Il segnale, solo se serve.** Se il punto 2 non dimezza il tempo (soglia proposta da Claude) e il grosso è

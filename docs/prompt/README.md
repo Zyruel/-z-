@@ -13,6 +13,11 @@
 | [181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete](181-zf-confronto-contenuto-veloce.md) | pronto | 180, 201 | — |
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
 | [203 · [z]f: le due suite lunghe durano meno](203-zf-suite-lunghe.md) | pronto | 202 | — |
+| [204 · [z]f: quattro pulizie piccole](204-zf-pulizie-piccole.md) | pronto | 203 | — |
+| [205 · [z]f: un posto solo segna che il cursore l'ha scelto l'utente](205-zf-cursore-un-posto-solo.md) | pronto | 204 | — |
+| [206 · [z]f: lo stato della rinomina in un posto solo](206-zf-rinomina-un-modulo.md) | pronto | 205 | — |
+| [207 · Prove di [z]f: le funzioni di appoggio in un modulo](207-zf-prove-modulo-comune.md) | pronto | 206 | — |
+| [208 · [z]f: `appWndProc` diviso per famiglie di messaggi](208-zf-appwndproc-diviso.md) | pronto | 207 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
