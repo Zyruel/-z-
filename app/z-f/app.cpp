@@ -83,9 +83,10 @@ static void groupsPlace();
 // Si sta davvero sulla voce del cursore. Conta solo nell'ordine per Destinazione: lì quello mai mosso, nato sulla
 // prima voce, non trattiene la lista quando le destinazioni la portano altrove (DESIGN §7, colonna Destinazione)
 static bool cursorHeld(const TabList& l) { return l.cursorMoved || l.sortCol != COL_LINK; }
-// Il cursore scelto dall'utente: chi lo porta su una voce passa da cursorSet; chi apre la voce dov'è, la rinomina, la
-// alterna o ne apre il menu, da cursorChoose (DESIGN §7, colonna Destinazione). Se lo sposta il programma si scrive
-// solo A.sel; chi rimette o copia un cursore rimette anche il suo cursorMoved
+// Il cursore scelto: chi lo porta su una voce, per scelta dell'utente o perché quella voce è chiesta per nome
+// (selectAfterApply, pendingSelect, selectByName), passa da cursorSet; chi apre la voce dov'è, la rinomina, la alterna
+// o ne apre il menu, da cursorChoose (DESIGN §7, colonna Destinazione). Se lo sposta il programma di suo (filtro,
+// rilettura, destinazioni arrivate) si scrive solo A.sel; chi rimette o copia un cursore rimette anche il suo cursorMoved
 static void cursorChoose() { A.cursorMoved = true; }
 static void cursorSet(int vi) { A.sel = vi; cursorChoose(); }
 // La voce del cursore può fare da sola: Canc, Ctrl+C e le altre senza selezione, e Invio. Per Destinazione quella di un
