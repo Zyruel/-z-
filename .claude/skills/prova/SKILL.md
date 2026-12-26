@@ -225,12 +225,15 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sulla riga di comando (cartella, file, `/select,`, percorso che non c'è, rete che non risponde
   `\\192.0.2.1\prova`, file su `\\localhost\C$`); ogni caso è un processo `z-f-dev` suo, esito OK
   sotto 200 ms;
+- `finti.py` (207): le funzioni comuni delle prove a messaggi di [z]f (la finestra di prova, la copia con appunti e
+  Cestino finti, il suo registro, i dati di `z-f-dev`, il conto dei casi e `--caso`); le tre prove lo importano, non
+  si lancia da solo;
 - `menu-lista-prova.py`: il menu della lista si chiude se cambia ciò su cui agirebbe; a soli messaggi, con Cestino e
-  appunti finti (compila la sua copia);
+  appunti finti (la copia di `finti.py`, che compila da sé);
 - `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,
   riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce).
   Mentre si corregge: `--caso <testo>` (ripetibile) fa solo i blocchi con un caso che lo contiene (11–15 s);
-  `--finti` (compila una copia) aggiunge incolla e taglio a menu aperto. Ctrl, Maiusc e AltGr
+  `--finti` (compila la copia di `finti.py`) aggiunge incolla e taglio a menu aperto. Ctrl, Maiusc e AltGr
   con lo stato dei tasti della sola finestra di prova, niente appunti veri. La suite intera dura circa 10 minuti:
   **una volta per prompt, alla fine** (`CLAUDE.md`, "Provare");
 - `destinazione-vaia-prova.py` (186): l'ordine per Destinazione e l'icona dello zip in «Vai a», a soli messaggi
