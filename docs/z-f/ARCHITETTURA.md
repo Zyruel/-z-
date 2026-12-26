@@ -4013,10 +4013,10 @@ F12):
   - Gli altri menu non ne hanno bisogno: barra laterale, gruppi, percorso e rilascio col destro tengono
     i percorsi presi all'apertura (la voce della barra si ritrova, `sideFind`); il menu completo di
     Windows usa i nomi presi alla richiesta (`showContextMenu`); il menu delle schede non agisce sui file.
-  - Misurato (26/12/2026, z-f-dev MSVC, 100.000 file, a menu aperto, mediane di circa 500 controlli):
-    0,2 ms con una voce selezionata, 2,5–2,7 ms con tutte; all'apertura lo stesso. Oltre `LOG_FRAME`
+  - Misurato (26/12/2026, z-f-dev MSVC, 100.000 file, a menu aperto, mediane di circa 600 controlli):
+    0,1 ms con una voce selezionata, 1,8 ms con tutte; all'apertura lo stesso. Oltre `LOG_FRAME`
     va nel registro. La parte delle due cartelle (`selectedTwoFolders`, che conta le selezionate prima
-    di raccoglierle) è 0,04 ms con tutte selezionate.
+    di raccoglierle) è 0,04 ms con tutte selezionate; raccogliendole per contarle sono 0,1–0,2 ms.
   - Lo prova `menu-lista-prova.py`, con Cestino e appunti finti.
 - **Tasti dalla tabella** (la regola è in `CLAUDE.md`, "le scorciatoie"): `onKey` cerca il tasto in
   `kShortcuts` (`shortcutCmd`, righe `K(comando, modificatori, tasto)`) e lo esegue con lo stesso

@@ -65,6 +65,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   trova e non fa niente, senza avviso. Le altre voci usano i nomi presi all'apertura: non colpiscono un altro file.
   Dal codice, non provato. Da fare: un avviso col nome.
 
+- [ ] **[z]f: una voce chiesta per nome con una lettera accentata in un'altra cassa non si trova** (revisione del
+  204; c'era già prima). `viewIndexOfName` (`app/z-f/app.cpp`) confronta con `_wcsicmp`, che senza `setlocale` pareggia
+  solo A–Z (misurato su `ucrtbase`: `È.txt` e `è.txt` diversi), mentre `selectAfterApply` abbassa anche le accentate.
+  Scenario: un'altra app chiede `/select,…\È.txt` e su disco c'è `è.txt`: la cartella si apre e la voce non è
+  selezionata. Da fare: `CompareStringOrdinal` senza badare alle maiuscole, con il caso di prova.
+
 Dalla catena 171-176:
 
 - [ ] **[z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-t/input.cpp`,

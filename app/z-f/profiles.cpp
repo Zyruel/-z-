@@ -865,7 +865,7 @@ static bool profMenuKey(WPARAM vk) {
     // Invio e Spazio con la conferma accesa la tolgono e basta: aprirebbero il profilo, cioè
     // sostituirebbero le schede, a chi voleva confermare (scelta di Zyruel: si elimina con Canc)
     if ((vk == VK_RETURN || vk == VK_SPACE) && confirmCancel()) return true;
-    // Esc l'ha già tolta onKey (un livello alla volta); ogni altro tasto la toglie e prosegue
+    // Esc l'ha già tolta onKey (con escCancel, un livello alla volta); ogni altro tasto la toglie e prosegue
     return confirmKey((UINT)vk, g_keyRepeat ? 1 << 30 : 0);
 }
 
