@@ -12,7 +12,6 @@
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
 | [181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete](181-zf-confronto-contenuto-veloce.md) | pronto | 180, 201 | — |
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
-| [207 · Prove di [z]f: le funzioni di appoggio in un modulo](207-zf-prove-modulo-comune.md) | pronto | 206 | — |
 | [208 · [z]f: `appWndProc` diviso per famiglie di messaggi](208-zf-appwndproc-diviso.md) | pronto | 207 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
