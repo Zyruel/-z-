@@ -136,9 +136,10 @@ static bool cmpFolderOk(const std::wstring& path) {
 // percorsi completi; false se la selezione non è di esattamente due cartelle da confrontare (cmpFolderOk), o la lista
 // è Questo PC o uno zip
 static bool selectedTwoFolders(std::wstring& first, std::wstring& second) {
-    if (!A.cur || A.cur->isDrives || A.cur->zipLen) return false;
-    std::vector<uint32_t> sel = selectedEntries();
-    if (sel.size() != 2) return false;
+    // Il conto prima delle voci: questa gira a ogni frame di un menu aperto, e il vettore di tutte le selezionate
+    // costa. Senza selezione selectedEntries dà il cursore, una voce sola: mai due
+    if (!A.cur || A.cur->isDrives || A.cur->zipLen || selCount(nullptr) != 2) return false;
+    const std::vector<uint32_t> sel = selectedEntries();
     for (uint32_t ei : sel) if (!(A.cur->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY)) return false;
     first = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
     second = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[1]]));

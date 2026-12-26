@@ -824,6 +824,7 @@ enum { LA_NEW = 1, LA_OPTIONS };  // wParam di g_msgLaunch: una finestra nuova, 
 static int fmtDate(uint64_t ft64, wchar_t* buf);   // app.cpp
 static const wchar_t* driveKind(UINT t);           // app.cpp: tipo di unità con le parole di Windows
 static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet); // app.cpp: la voce attesa nella lettura che la lista ha ora
+static int viewIndexOfName(const std::wstring& name, bool exact = false); // app.cpp: la riga della lista con quel nome
 static const SideItem* driveInfo(const std::wstring& path); // tooltip.cpp: la voce della barra di un'unità
 static void startWatch(const std::wstring& path, const struct Listing* from = nullptr); // watch.cpp
 static void stopWatch(HANDLE* thread = nullptr);                                       // watch.cpp

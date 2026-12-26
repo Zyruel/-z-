@@ -1101,7 +1101,7 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
         }
 #ifdef ZF_DEV
         // Prove (confronto-messaggi-prova.py lotto-gesto): ZF_CONTENUTO_LENTO=<ms> allunga ogni gruppo di file o cartella
-        if (wchar_t ms[16]; GetEnvironmentVariableW(L"ZF_CONTENUTO_LENTO", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+        testDelay(L"ZF_CONTENUTO_LENTO");
 #endif
         if ((out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS) && !flush()) return;
     }

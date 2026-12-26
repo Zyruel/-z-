@@ -1718,9 +1718,7 @@ static void renameHitSet(int x, int y) {
 // La riga che quella voce ha adesso nella lista di App; -1 se la pressione non era su una voce, o se non c'è più
 static int renameHitRow() {
     if (g_renameHitName.empty() || !A.cur || A.cur->path != g_renameHitDir) return -1;
-    for (int i = 0; i < (int)A.view.size(); i++)
-        if (g_renameHitName == A.cur->name(A.cur->e[A.view[i]])) return i;
-    return -1;
+    return viewIndexOfName(g_renameHitName, true);
 }
 
 // Ciò che si apre col gesto (un preferito, un collegamento, ← →): anche a rinomina già finita, se il nome lo ha

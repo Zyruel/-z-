@@ -504,6 +504,15 @@ static inline bool isSel(uint32_t ei) { return tableIsSel(A, ei); }
 static void selReset() { tableSelReset(A, A.cur ? A.cur->e.size() : 0); }
 static void selClear() { tableSelClear(A); }
 static int viewIndexOf(int ei) { return tableViewIndexOf(A, ei); }
+// La riga della lista con quel nome, -1 se non c'è; senza badare alle maiuscole, salvo exact
+static int viewIndexOfName(const std::wstring& name, bool exact) {
+    if (!A.cur || name.empty()) return -1; // vuoto: nessuna voce chiesta, la vista non si scorre
+    for (int i = 0; i < (int)A.view.size(); i++) {
+        const wchar_t* n = A.cur->name(A.cur->e[A.view[i]]);
+        if (exact ? name == n : _wcsicmp(n, name.c_str()) == 0) return i;
+    }
+    return -1;
+}
 static void selOnly(int vi) { tableSelOnly(A, vi); }
 static void selRange(int a, int b) { tableSelRange(A, a, b); } // indici di vista, inclusi
 // Le voci selezionate che si vedono e, con bytes, la loro dimensione (le cartelle non contano)
@@ -1212,10 +1221,7 @@ static void onListing(Listing* l) {
     A.cursorMoved = false; // cartella nuova: il cursore nasce sulla prima voce, salvo una chiesta per nome
     A.selGestures = 0;     // i gesti di un'altra cartella non contano qui (selMark)
     A.scrollY = A.scrollTarget = 0;
-    if (!A.pendingSelect.empty()) {
-        for (int i = 0; i < (int)A.view.size(); i++)
-            if (_wcsicmp(l->name(l->e[A.view[i]]), A.pendingSelect.c_str()) == 0) { A.sel = i; A.cursorMoved = true; break; }
-    }
+    if (const int i = viewIndexOfName(A.pendingSelect); i >= 0) { A.sel = i; A.cursorMoved = true; }
     selReset();
     selOnly(A.sel);
     const bool renameLost = A.renaming; // la casella era sulla cartella che si lascia: l'avviso in fondo

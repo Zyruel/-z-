@@ -693,8 +693,7 @@ static void onShellMenu(SmRes* r) {
         case SM_CUT:        clipSetPaths(paths, true); break;
         case SM_RENAME:     // nella cartella aperta, se c'è ancora
             if (here && !A.renaming)
-                for (int i = 0; i < (int)A.view.size(); i++)
-                    if (!_wcsicmp(A.cur->name(A.cur->e[A.view[(size_t)i]]), r->cursorName.c_str())) { A.sel = i; A.cursorMoved = true; beginRename(); break; }
+                if (const int i = viewIndexOfName(r->cursorName); i >= 0) { A.sel = i; A.cursorMoved = true; beginRename(); }
             break;
         }
     }

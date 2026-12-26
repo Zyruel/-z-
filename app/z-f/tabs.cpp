@@ -246,16 +246,13 @@ static void tabClickClose(int i) {
 
 // Seleziona per nome nella scheda attiva (già caricata)
 static void selectByName(const std::wstring& name) {
-    if (!A.cur || name.empty()) return;
-    for (int i = 0; i < (int)A.view.size(); i++)
-        if (_wcsicmp(A.cur->name(A.cur->e[A.view[i]]), name.c_str()) == 0) {
-            selOnly(i);
-            A.sel = i;
-            A.cursorMoved = true; // messo su una voce precisa
-            ensureVisible();
-            A.dirty = true;
-            return;
-        }
+    const int i = viewIndexOfName(name);
+    if (i < 0) return;
+    selOnly(i);
+    A.sel = i;
+    A.cursorMoved = true; // messo su una voce precisa
+    ensureVisible();
+    A.dirty = true;
 }
 
 // La prima scheda che mostra path, o che lo sta aprendo (in caricamento, o in attesa di diventare attiva);

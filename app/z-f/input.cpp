@@ -329,14 +329,30 @@ static void hoverFollowList() {
 // selezione in una casella di testo. Finché dura tutto il resto è inibito (scelta di Zyruel del 9/12/2026,
 // per gli ultimi tre del 18/12/2026):
 // gli altri tasti del mouse e il loro doppio clic, la rotellina, i tasti laterali, i tasti e le
-// scorciatoie, il menu. Solo Esc annulla il gesto (onKey). Un posto solo: un gesto nuovo si aggiunge qui,
-// non nei punti che lo guardano. Eccezione scritta in DESIGN §7 ("Rettangolo", scelta del 10/12):
+// scorciatoie, il menu. Solo Esc annulla il gesto (escCancel). Un posto solo: un gesto nuovo si aggiunge qui,
+// e il suo annullamento lì, non nei punti che lo guardano. Eccezione scritta in DESIGN §7 ("Rettangolo", scelta del 10/12):
 // rotellina e Ctrl+rotellina durante il rettangolo di selezione servono ad allungarlo oltre la parte
 // visibile, quindi per loro (wheel) il rettangolo non conta
 static bool gestureBusy(bool wheel) {
     return A.tdrag.busy() || (!wheel && (MQ.armed || MQ.active)) || A.paneDrag >= 0 || A.colDrag >= 0 ||
            A.favPress >= 0 || DD.armed || DD.zipWait || A.thumbDrag || PV.pane.thumbDrag || PV.selDrag || PV.barDrag >= 0 || g_fieldDrag ||
            A.fltDrag || PV.pane.fltDrag;
+}
+
+// Esc tocca prima ciò che il mouse ha in mano: il primo che c'è si annulla e gli altri non si toccano (true: Esc è
+// servito). L'ordine conta
+static bool escCancel() {
+    return tabDragEnd(false)                   // scheda in mano: si torna a prima
+        || mqCancel()                          // rettangolo, anche solo premuto: si torna a prima
+        || colDragEnd(false)                   // colonna o bordo di un pannello: si torna a prima
+        || paneDragEnd(false)                  // bordo tra due riquadri: si torna a prima
+        || favMouseUp(false, false)            // preferito trascinato: si torna a prima
+        || listThumbEnd(false)                 // barra di scorrimento: si torna a prima
+        || pressCancel()                       // file premuto, anche durante l'estrazione dallo zip: si torna a prima
+        || dragHoldHover(pvDragCancel())       // selezione del testo, barra di una tabella Markdown: finisce lì
+        || dragHoldHover(fieldDragCancel())    // casella di testo: finisce lì
+        || dragHoldHover(filterDragEnd())      // casella del filtro: finisce lì
+        || confirmCancel();                    // cestino o profilo: niente conferma
 }
 
 // Le righe di una lista non si devono muovere sotto il mouse (la vista del confronto rifatta dai lotti di esiti aspetta:
@@ -350,7 +366,7 @@ static bool rowsHeld() { return gestureBusy() || DD.over || DD.own || mouseHeld(
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
     profConfirmDrop(); // la tendina dei profili si è chiusa con la conferma accesa
-    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || pressCancel() || dragHoldHover(pvDragCancel()) || dragHoldHover(fieldDragCancel()) || dragHoldHover(filterDragEnd()) || confirmCancel())) return; // scheda in mano, rettangolo (anche solo premuto), colonna, bordo, preferito trascinato, barra di scorrimento, file premuto (anche durante l'estrazione dallo zip): si torna a prima; selezione del testo, barra di una tabella Markdown e casella: finiscono lì; cestino o profilo: niente conferma. Esc tocca prima ciò che il mouse ha in mano
+    if (vk == VK_ESCAPE && escCancel()) return;
     if (gestureBusy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
     // Il cestino di un preferito non ha un tasto che conferma: ogni altro tasto annulla e prosegue,
     // uno tenuto premuto non conta (confirmKey). Nella tendina dei profili, dove Canc conferma, i

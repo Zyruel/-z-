@@ -61,7 +61,7 @@ static DWORD WINAPI linksThread(void*) {
         if (!t.known) {
 #ifdef ZF_DEV
             // Prove a messaggi: ZF_LNK_LENTO=<ms> allunga la lettura di ogni collegamento
-            if (wchar_t ms[16]; GetEnvironmentVariableW(L"ZF_LNK_LENTO", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+            testDelay(L"ZF_LNK_LENTO");
 #endif
             double t0 = nowMs();
             linkRead(j.path, t.path, t.dir);

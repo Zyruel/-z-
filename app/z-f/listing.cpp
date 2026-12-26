@@ -307,6 +307,13 @@ static inline bool isDots(const wchar_t* n, uint32_t len) {
     return (len == 1 && n[0] == L'.') || (len == 2 && n[0] == L'.' && n[1] == L'.');
 }
 
+#ifdef ZF_DEV
+// Prove: var=<ms> fa aspettare il thread che chiama, come un disco o una rete lenta (le variabili ZF_*_LENT*)
+static void testDelay(const wchar_t* var) {
+    if (wchar_t ms[16]; GetEnvironmentVariableW(var, ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+}
+#endif
+
 static void enumFindFirst(Listing* l, const std::wstring& lp) {
     std::wstring q = lp;
     if (q.back() != L'\\') q += L'\\';
@@ -350,7 +357,7 @@ static void enumFindFirst(Listing* l, const std::wstring& lp) {
     // provare i cambiamenti tra la lettura e l'osservatore (watch.cpp, WATCH_MISSED) e la cartella
     // spostata durante un'apertura (onDirMoved, onListing). Non prima: FindNextFileW leggerebbe anche
     // le voci arrivate intanto, e con la cartella aperta Windows non rinomina quelle che la contengono
-    if (wchar_t ms[16]; GetEnvironmentVariableW(L"ZF_LETTURA_LENTA", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+    testDelay(L"ZF_LETTURA_LENTA");
 #endif
 }
 

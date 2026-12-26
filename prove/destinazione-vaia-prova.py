@@ -141,23 +141,21 @@ FINTI_DI_QUI = (
      '    runTransfer(j, false);\n'
      '    return;\n'
      '    hdropPaths(d, j->src);\n'),
-    # Le attese della prova. ritmo: se il file della variabile c'è, ogni collegamento (o gruppo del confronto) si
-    # rallenta del numero scritto lì invece che del solito
+    # Le attese della prova. fintiRallenta è il testDelay del rallentamento var, ma se il file della variabile ritmo c'è
+    # ogni collegamento (o gruppo del confronto) si rallenta del numero scritto lì invece che del solito
     ("core/text.cpp", "static void fintiAspetta() {\n",
-     'static DWORD fintiRitmo(const wchar_t* env, DWORD ms) {\n'
-     '    wchar_t p[MAX_PATH], s[16] = {};\n'
-     '    if (!GetEnvironmentVariableW(env, p, MAX_PATH)) return ms;\n'
-     '    FILE* f = _wfsopen(p, L"r", 0x40);\n'
-     '    if (!f) return ms;\n'
-     '    fgetws(s, 16, f);\n'
-     '    fclose(f);\n'
-     '    return (DWORD)_wtoi(s);\n'
+     'static void fintiRallenta(const wchar_t* var, const wchar_t* ritmo) {\n'
+     '    wchar_t ms[16], p[MAX_PATH], s[16] = {};\n'
+     '    if (GetEnvironmentVariableW(var, ms, 16) - 1u >= 15u) return;\n'
+     '    DWORD d = (DWORD)_wtoi(ms);\n'
+     '    if (GetEnvironmentVariableW(ritmo, p, MAX_PATH))\n'
+     '        if (FILE* f = _wfsopen(p, L"r", 0x40)) { fgetws(s, 16, f); fclose(f); d = (DWORD)_wtoi(s); }\n'
+     '    Sleep(d);\n'
      '}\n'
      'static void fintiAspetta() {\n'),
-    ("app/z-f/links.cpp", 'GetEnvironmentVariableW(L"ZF_LNK_LENTO", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));',
-     'GetEnvironmentVariableW(L"ZF_LNK_LENTO", ms, 16) - 1u < 15u) Sleep(fintiRitmo(L"ZF_FINTI_RITMO_LNK", (DWORD)_wtoi(ms)));'),
-    ("app/z-f/compare.cpp", 'GetEnvironmentVariableW(L"ZF_CONTENUTO_LENTO", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));',
-     'GetEnvironmentVariableW(L"ZF_CONTENUTO_LENTO", ms, 16) - 1u < 15u) Sleep(fintiRitmo(L"ZF_FINTI_RITMO_CMP", (DWORD)_wtoi(ms)));'),
+    ("app/z-f/links.cpp", 'testDelay(L"ZF_LNK_LENTO");', 'fintiRallenta(L"ZF_LNK_LENTO", L"ZF_FINTI_RITMO_LNK");'),
+    ("app/z-f/compare.cpp", 'testDelay(L"ZF_CONTENUTO_LENTO");',
+     'fintiRallenta(L"ZF_CONTENUTO_LENTO", L"ZF_FINTI_RITMO_CMP");'),
     # il collegamento che il thread sta leggendo, fuori dalla coda e non ancora consegnato
     ("app/z-f/links.cpp", "static DWORD WINAPI linksThread(void*) {\n",
      "static volatile LONG g_fintoLk = 0;\n"

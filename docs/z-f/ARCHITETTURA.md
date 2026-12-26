@@ -1765,7 +1765,8 @@ pool e della shell, non un difetto.
     una rilettura come le altre (F12, "ultima ricarica").
 - **`ZF_LETTURA_LENTA`** (solo z-f-dev): la variabile d'ambiente `ZF_LETTURA_LENTA=<ms>` allunga ogni
   lettura di una cartella dopo l'ultima voce (`enumFindFirst`), come una rete lenta, per provare
-  ciò che succede tra la lettura e `onListing`.
+  ciò che succede tra la lettura e `onListing`. Questa e le altre `ZF_*_LENT*` (collegamenti, totali,
+  confronto per contenuto) si leggono in `testDelay` (`listing.cpp`, solo z-f-dev).
 - **Una voce attesa durante un'apertura** (`listSelectNow`) segna anche `A.changeLast`, come una
   notifica: se arriva la stessa cartella la si rilegge (`late`). *Perché:* in una cartella senza
   osservatore, una rinomina che cambia solo le maiuscole durante una riapertura lascerebbe il nome
@@ -2308,8 +2309,8 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **Cosa viaggia con la scheda:** l'id (`TabState::id`) è del guscio e la accompagna; la cartella
   (`Listing`) passa col guscio, mai copiata né liberata (salvo nel caso della finestra nuova).
 - **Annullare:** Esc (anche con la scheda solo premuta, sotto la soglia: `tabDragEnd(false)` dà vero
-  e Esc non continua nella catena) e `WM_CAPTURECHANGED` annullano; fuori da ogni destinazione non
-  succede niente.
+  e Esc non continua nella catena, `escCancel` in `input.cpp`) e `WM_CAPTURECHANGED` annullano; fuori
+  da ogni destinazione non succede niente.
 - **Input ignorato:** `gestureBusy` (`input.cpp`) dice se un gesto è in corso (scheda, rettangolo,
   riquadro, colonna, clic armato su un file, trascinamento da zip, barre di scorrimento) e tasti,
   tasti laterali e clic non fanno niente tranne Esc (la rotellina resta con il rettangolo); col
@@ -4012,8 +4013,10 @@ F12):
   - Gli altri menu non ne hanno bisogno: barra laterale, gruppi, percorso e rilascio col destro tengono
     i percorsi presi all'apertura (la voce della barra si ritrova, `sideFind`); il menu completo di
     Windows usa i nomi presi alla richiesta (`showContextMenu`); il menu delle schede non agisce sui file.
-  - Misurato (z-f-dev MSVC, 100.000 file, a menu aperto): 0,2 ms a controllo con una voce selezionata,
-    6 ms con tutte; all'apertura lo stesso. Oltre `LOG_FRAME` va nel registro.
+  - Misurato (26/12/2026, z-f-dev MSVC, 100.000 file, a menu aperto, mediane di circa 500 controlli):
+    0,2 ms con una voce selezionata, 2,5–2,7 ms con tutte; all'apertura lo stesso. Oltre `LOG_FRAME`
+    va nel registro. La parte delle due cartelle (`selectedTwoFolders`, che conta le selezionate prima
+    di raccoglierle) è 0,04 ms con tutte selezionate.
   - Lo prova `menu-lista-prova.py`, con Cestino e appunti finti.
 - **Tasti dalla tabella** (la regola è in `CLAUDE.md`, "le scorciatoie"): `onKey` cerca il tasto in
   `kShortcuts` (`shortcutCmd`, righe `K(comando, modificatori, tasto)`) e lo esegue con lo stesso
