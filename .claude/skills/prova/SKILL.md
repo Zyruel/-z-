@@ -227,7 +227,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sotto 200 ms;
 - `finti.py` (207): le funzioni comuni delle prove a messaggi di [z]f (la finestra di prova, la copia con appunti e
   Cestino finti, il suo registro, i dati di `z-f-dev`, il conto dei casi e `--caso`); le tre prove lo importano, non
-  si lancia da solo;
+  si lancia da solo. Lo stato della tastiera che scrive (`premuti`, `con`) può non tenere un tasto: sul PC di prova
+  restano modificatori e Invio, non lettere, frecce, Canc e tasto Menu (`premuti` si ferma). Per quelli serve un
+  cambio nella copia finta;
 - `menu-lista-prova.py`: il menu della lista si chiude se cambia ciò su cui agirebbe; a soli messaggi, con Cestino e
   appunti finti (la copia di `finti.py`, che compila da sé);
 - `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,
