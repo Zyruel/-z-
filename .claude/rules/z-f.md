@@ -61,6 +61,9 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     con `SideItem::place`;
     la cartella che contiene un percorso: `parentOf` (`app.cpp`);
   - `notice` (`shell.cpp`: l'avviso nella barra del riquadro, con `noticeSet` del motore);
+  - la rinomina nella riga (`rename.cpp`): la casella (`beginRename`; `renameCommitAll` quando si fa altro) e
+    le due domande prima di aprire un percorso, `renameInFlight` e `renameBlocks` (quale usare è in testa al
+    file); lo stato si legge e si scrive solo con le sue funzioni;
   - aprire un file con la sua app o un indirizzo con la shell: `shellOpenStart` (`shell.cpp`, su un
     thread);
   - nelle barre in fondo, della lista e dell'anteprima, le parti di [z]f: `drawBarCounts` (file e
