@@ -35,8 +35,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     `cmd //c '.\build.bat prova prove\x.cpp <librerie>'`, con le opzioni di tutti e l'exe in
     `build\`. Il comando esatto è in cima a ogni file. Non si scrivono script con il percorso di
     Visual Studio. `zip-prova`, `collegamenti-prova` e `vai-a-esegue-prova` includono i sorgenti:
-    si ricompilano quando cambiano gli `#include` di quei file (nel prompt 066 i primi due non
-    compilavano più da prima, senza che nessuno lo vedesse).
+    si ricompilano quando cambiano gli `#include` di quei file, o quando un file incluso comincia
+    a chiamare una funzione di un altro modulo (serve un sostituto nel programma) (nel prompt 066 i primi
+    due non compilavano più da prima, senza che nessuno lo vedesse).
   - **Il motore su `dev-core`** (dove le app possono non compilare): `cmd //c '.\build.bat motore'`
     compila `prove\motore-minimo.cpp` con MSVC e con zig (`build_zig.bat motore`) ed esce con 1 se
     c'è un avviso; `cmd //c '.\build.bat motore avvio'` lancia anche `--prova-avvio` (una finestra
