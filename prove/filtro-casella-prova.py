@@ -76,9 +76,9 @@ AVVISI = (
     ("app/z-f/listing.cpp", "    workPost<WM_APP_LISTING>(r->hwnd, l);\n",
      '    if (!r->refresh && r->path.find(L"lento") != std::wstring::npos) Sleep(2500);\n'
      '    workPost<WM_APP_LISTING>(r->hwnd, l);\n'),
-    ("app/z-f/input.cpp", "!gotoIsOpen() && !A.menu.open) {\n            POINT c;\n            GetCursorPos(&c);\n",
-     "!gotoIsOpen() && !A.menu.open) {\n            POINT c;\n"
-     "            c = POINT{ (short)LOWORD(wp), (short)HIWORD(wp) };\n"),
+    ("app/z-f/input.cpp", "!gotoIsOpen() && !A.menu.open) {\n        POINT c;\n        GetCursorPos(&c);\n",
+     "!gotoIsOpen() && !A.menu.open) {\n        POINT c;\n"
+     "        c = POINT{ (short)LOWORD(wp), (short)HIWORD(wp) };\n"),
     ("app/z-f/tabs.cpp", "        SetForegroundWindow(A.hwnd);\n    }\n    if (path.empty()",
      "    }\n    if (path.empty()"),
     # con «tardi» nel nome l'esito di una rinomina arriva 3 s dopo lo spostamento: la rilettura lo precede

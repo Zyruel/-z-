@@ -360,6 +360,11 @@ dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre; a `WM_DEST
 finestra dall'attesa dell'aggiornamento, poi lo passa all'app), chiamando prima il richiamo dell'app quando serve (`appInput` per mouse e
 tastiera, `appResized`, `appDpiChanged`); quelli che non tiene vanno a `appWndProc` di [z]f.
 
+`appWndProc` (`input.cpp`) è uno smistamento: i casi brevi restano lì; i gestori lunghi di mouse,
+rotellina, tastiera, timer, tasti del browser, chiusura, menu contestuale e misura minima sono nelle
+funzioni `msg…`. Una funzione che torna `bool` con `false` non vuole il messaggio, che va a
+`DefWindowProc`; per le `void` decide lo smistamento.
+
 **Il frame:** `render()` fa il tempo, le animazioni, il Present e l'attesa del vsync, e chiede
 all'app il contenuto: `appFrameHold` (non disegnare adesso), `appFrameBegin` (scorrimento e
 layout), `appDrawWindow`, `appAnimating`.
@@ -452,7 +457,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, le parti di [z]f delle colonne ridimensionabili (i bordi per il motore, `FileEdges`, con Destinazione che cede e i bordi dei pannelli; i testi da misurare, `FileRows::fitTexts`) |
 | `menu.cpp` | le voci dei menu di [z]f (lista, voci della barra laterale, i gruppi della barra dalla banda con `sideGroupMenuOpen`, schede, rilascio col tasto destro, vista) e che cosa fanno (`appMenuExec`, `menuRun`); i richiami del menu del motore |
 | `profiles.cpp` | profili: tutte le finestre, con riquadri, schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo (l'eliminazione con la conferma sul posto del motore: `profArmed`, id `CONFIRM_PROFILE`; una conferma rimasta da una tendina chiusa da fuori la toglie `profConfirmDrop`) |
-| `input.cpp` | tastiera, mouse, i messaggi della finestra che sono di [z]f (`appWndProc`, `appInput`, `appResized`, `appDpiChanged`) |
+| `input.cpp` | tastiera, mouse, i messaggi della finestra che sono di [z]f (`appWndProc` con le funzioni `msg…` delle sue famiglie, `appInput`, `appResized`, `appDpiChanged`) |
 | `main.cpp` | avvio, istanza unica, le finestre di [z]f (`winRun`); che cosa fa [z]f quando cambia il device (`appDeviceChanged`) |
 | `launcher.cpp` | il menu dei preferiti del launcher: le voci (`launcherFixed`, `launcherFavsRead`, `launcherLook`) e la scelta con le sue azioni (`launcherAct`), nel menu a comparsa del motore (`core/popup.cpp`) su un thread suo, nel processo acceso o in un processo solo per il menu (`--menu=x,y`); in fondo i richiami dell'icona nell'area di notifica (`appTrayIcon`, `appTrayTip`, `appTrayClick`: il processo con la sola icona, `--icona`, è `trayRun` del motore) e l'opzione che l'accende (`iconStart`, `iconStop`) |
 | `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `messaggi.h` |

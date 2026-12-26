@@ -60,6 +60,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
     così è passato).
   - Nel 201, una volta ciascuno, anche «cursore mosso, destinazioni arrivate con la rilettura» e «Maiusc+Canc
     annullato»: nel 203 non si sono ripetuti.
+  - Nel 208 è fallito di nuovo nel giro intero (`c30`, 1 su 71) ed è passato da solo.
 
 - [ ] **[z]f: la prova `cache-altro-lato` fallisce a volte nel lato destro** (prompt 201;
   `prove/confronto-messaggi-prova.py`). «I totali delle cartelle restano», 0 punti chiari a destra: 2 lanci su 4 col
