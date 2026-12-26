@@ -50,6 +50,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   codice del 201 e 1 su 3 con quello di prima. Causa non cercata. Da fare: guardare la foto di un lancio fallito e
   capire se il totale manca o non è ancora arrivato quando la prova guarda.
 
+- [ ] **[z]f: nella prova del menu della lista, «tasto Menu tenuto: al rilascio il menu non si riapre» fallisce**
+  (prompt 202; `prove/menu-lista-prova.py`). Nel Cestino finto finisce `zq.txt`. Fallisce anche col codice di prima
+  del 202 (`fbd3b9e`), mentre lo stesso giorno era passato: causa non cercata.
+
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la
   trova e non fa niente, senza avviso. Le altre voci usano i nomi presi all'apertura: non colpiscono un altro file.
