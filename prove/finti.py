@@ -1,9 +1,11 @@
 # [z]f — le funzioni di appoggio delle prove a messaggi (filtro-casella, destinazione-vaia e menu-lista): la
 # finestra di prova, i dati di z-f-dev, il conto dei casi e la loro scelta con --caso, la copia temporanea con appunti
-# e Cestino finti e il suo registro. Le prove la importano: con `python -I` la loro cartella non è in sys.path, quindi
-# la aggiungono prima.
+# e Cestino finti e il suo registro. Le prove importano questo modulo: con `python -I` la loro cartella non è in
+# sys.path, quindi la aggiungono prima.
 # I tasti con Ctrl, Maiusc o Alt: lo stato della tastiera del solo thread della finestra di prova
-# (AttachThreadInput + SetKeyboardState), non quello della tastiera vera.
+# (AttachThreadInput + SetKeyboardState), non quello della tastiera vera. Windows può non tenere premuto lì un tasto
+# (sul PC di prova restano i modificatori e Invio; non le lettere, le frecce, Canc o il tasto Menu): premuti si ferma,
+# o il caso passerebbe o fallirebbe a torto.
 # La copia finta (compila_finti, con MSVC) è una copia temporanea di app\ e core\ con i cambi di FINTI. Gli appunti
 # veri non si leggono né si scrivono: il testo da incollare è "cab" e arriva tardi, il taglio non riesce; nella copia
 # non si apre nessun file e "Sposta nel Cestino" scrive solo i nomi nel registro. I due menu di Windows (il completo e
@@ -35,7 +37,7 @@ VUOTO = (700, 879)                # barra di stato tra filtro e contatori: nient
 LETTI = 0.15                      # quanto si dà alla finestra, dall'ultimo messaggio in coda, per averlo letto
 LETTI_PRIMA_DI_MANDARE = 0.3      # di più prima di un messaggio mandato: se non li ha letti, l'ordine cambia
 PROVE_DIR = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova")  # le cartelle di prova; il nome lo cerca anche FINTI_DI_QUI (destinazione)
-FINTI_DIR = os.path.join(PROVE_DIR, "finti")  # la copia di --finti
+FINTI_DIR = os.path.join(PROVE_DIR, "finti")  # la copia finta
 IMPOSTAZIONI = """dimensione=13
 carattere=Segoe UI
 tema=scuro
@@ -240,6 +242,11 @@ class Finestra:
                 stato[CTRL] = stato[ALT] = 0x80
         U.SetKeyboardState(stato)
         try:
+            letto = (ctypes.c_ubyte * 256)()
+            U.GetKeyboardState(letto)
+            persi = [m for m in mods if not letto[m] & 0x80]
+            if persi:
+                sys.exit("lo stato della tastiera non tiene premuto il tasto %s: il caso non direbbe niente" % persi)
             yield
         finally:
             U.SetKeyboardState(prima)
@@ -362,7 +369,7 @@ def scegli(blocchi, voluti, tutti):
     return scelti
 
 
-# --- appunti finti (--finti) ----------------------------------------------------------------------
+# --- la copia finta -------------------------------------------------------------------------------
 # Che cosa cambia nella copia temporanea: (file, testo di oggi, testo della copia). Ognuno deve esserci una
 # volta sola: se il codice cambia, la prova si ferma invece di toccare gli appunti veri
 FINTI = (
@@ -432,13 +439,13 @@ def compila_finti(altri=()):
         crlf = "\r\n" in t
         t = t.replace("\r\n", "\n")
         if t.count(vecchio) != 1:
-            sys.exit("--finti: in %s non c'è (una volta) %r" % (nome, vecchio))
+            sys.exit("copia finta: in %s non c'è (una volta) %r" % (nome, vecchio))
         t = t.replace(vecchio, nuovo)
         open(f, "w", encoding="utf-8", newline="\r\n" if crlf else "\n").write(t)
     r = subprocess.run(["cmd", "/c", ".\\build.bat", "z-f", "dev"], cwd=FINTI_DIR, capture_output=True)
     exe = os.path.join(FINTI_DIR, "build", "z-f-dev.exe")
     if r.returncode or not os.path.exists(exe):
-        sys.exit("--finti: compilazione fallita\n" + r.stdout.decode("cp850", "replace")[-3000:])
+        sys.exit("copia finta: compilazione fallita\n" + r.stdout.decode("cp850", "replace")[-3000:])
     return exe
 
 

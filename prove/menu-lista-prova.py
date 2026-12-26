@@ -13,8 +13,8 @@ import os, shutil, sys, time
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, QUI)
-from finti import (ALT, APPS, CAMPO, DEL, DOWN, END, ENTER, ESC, F2, F6, HOME, IMPOSTAZIONI, PROVE_DIR, SHIFT, TAB, U,
-                   Esiti, Finestra, compila_finti, in_fondo, lp_tasto, registro_agite,
+from finti import (ALT, APPS, CAMPO, DEL, DOWN, END, ENTER, ESC, F2, F6, HOME, IMPOSTAZIONI, PROVE_DIR, RIGHT, SHIFT,
+                   TAB, U, UP, Esiti, Finestra, compila_finti, in_fondo, lp_tasto, registro_agite,
                    registro_azzera, registro_finto, registro_righe, salva_dati, scrivi_dati)
 
 RADICE = os.path.join(PROVE_DIR, "menu")
@@ -23,6 +23,14 @@ FILE = ["a.txt", "yx.txt", "zz.txt"] + ["file-%02d.txt" % i for i in range(1, 6)
     os.path.join("sotto", n) for n in ("due.txt", "uno.txt", "yx.txt")] + [
     os.path.join("cmp-a", "comune.txt"), os.path.join("cmp-a", "solo.txt"), os.path.join("cmp-b", "comune.txt")]
 CESTINO, COPIA_PERCORSO, COPIA_ALTRO = 7, 5, 6  # quante volte Giù nel menu di un file
+# Nella copia finta, oltre a quelli di finti.py: il tasto Menu è «tenuto» anche finché c'è il file di ZF_FINTI_MENU_GIU.
+# Lo stato della tastiera scritto dalla prova (Finestra.premuti) può non tenere quel tasto
+FINTI_DI_QUI = (
+    ("app/z-f/menu.cpp", "    g_menuKeyClosed = GetKeyState(VK_APPS) < 0;\n",
+     '    wchar_t giu[MAX_PATH];\n'
+     '    g_menuKeyClosed = GetKeyState(VK_APPS) < 0 ||\n'
+     '        (GetEnvironmentVariableW(L"ZF_FINTI_MENU_GIU", giu, MAX_PATH) && GetFileAttributesW(giu) != INVALID_FILE_ATTRIBUTES);\n'),
+)
 
 
 def p(*nome):
@@ -50,8 +58,10 @@ def main():
     shutil.rmtree(RADICE, ignore_errors=True)
     os.makedirs(RADICE)
     ripristina()
-    exe = compila_finti()
+    exe = compila_finti(FINTI_DI_QUI)
     registro = registro_finto(os.path.dirname(exe))
+    tenuto = os.path.join(os.path.dirname(exe), "tasto-menu-giu")
+    os.environ["ZF_FINTI_MENU_GIU"] = tenuto  # lo ereditano le finestre di prova
     rimetti_dati = salva_dati("impostazioni.txt")
     scrivi_dati("impostazioni.txt", IMPOSTAZIONI)
     w = Finestra()
@@ -145,13 +155,14 @@ def main():
         # il tasto Menu ancora giù quando il menu si chiude: al rilascio non si riapre
         su_zz(); w.tasto(ESC)
         base = lp_tasto(APPS)
-        with w.premuti([APPS]):
-            w.post(0x100, APPS, base)
-            time.sleep(0.4)
-            cambia(lambda: os.rename(p("zz.txt"), p("zq.txt")))
-            w.post(0x101, APPS, base | 0xC0000000)
-            w.post(0x7B, w.h, -1)  # il WM_CONTEXTMENU del rilascio
-            time.sleep(0.5)
+        open(tenuto, "w").close()
+        w.post(0x100, APPS, base)
+        time.sleep(0.4)
+        cambia(lambda: os.rename(p("zz.txt"), p("zq.txt")))
+        w.post(0x101, APPS, base | 0xC0000000)
+        w.post(0x7B, w.h, -1)  # il WM_CONTEXTMENU del rilascio
+        time.sleep(0.5)
+        os.remove(tenuto)
         scegli(CESTINO)
         ok("tasto Menu tenuto: al rilascio il menu non si riapre (%s)" % ", ".join(righe()), righe() == [])
 
@@ -251,14 +262,14 @@ def main():
            chiuso and agite() == [])
         # all'arrivo si chiude da sé anche un menu che non è dei file (qui quello delle colonne): il Canc mandato
         # per lui non va alla lista nuova
-        w.con([ALT], 0x26); time.sleep(3.5)  # Alt+↑: di nuovo sopra, il cursore su "sotto"
+        w.con([ALT], UP); time.sleep(3.5)  # Alt+↑: di nuovo sopra, il cursore su "sotto"
         azzera(); w.tasto(ENTER); w.destro(400, 84)
         chiuso = chiuso_da_se(lambda: None); w.tasto(DEL); time.sleep(0.8)
         ok("la cartella arriva col menu delle colonne aperto: Canc subito dopo non fa niente (%s)" % ", ".join(agite()),
            chiuso and agite() == [])
         # la lettura di un riquadro non attivo non cambia i file del menu di quello attivo: il menu resta
-        w.con([ALT], 0x26); time.sleep(3.5)
-        w.con([ALT, SHIFT], 0x27); time.sleep(3.5)  # divide a destra: attivo il riquadro nuovo
+        w.con([ALT], UP); time.sleep(3.5)
+        w.con([ALT, SHIFT], RIGHT); time.sleep(3.5)  # divide a destra: attivo il riquadro nuovo
         w.tasto(HOME); w.tasto(DOWN); w.tasto(DOWN); time.sleep(3.0)
         w.tasto(ENTER); w.tasto(F6); w.tasto(END); azzera(); w.tasto(APPS)
         time.sleep(3.5)

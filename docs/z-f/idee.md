@@ -1117,6 +1117,18 @@ l'interruttore. Un comando `confronta <a.png> <b.png> [x0 y0 x1 y1]` dello scrip
 il rettangolo che cambia, e salverebbe il ritaglio ingrandito. Serve a ogni prompt che porta un
 componente nel motore con "le catture uguali".
 
+### Le prove a messaggi dopo il modulo comune (26/12/2026, prompt 207; Proposta di Claude)
+
+- **Il modulo nel motore e in [z]t:** finestra di prova, esiti e `--caso`, dati, registro e il meccanismo della
+  copia finta di `prove/finti.py` nascono su `dev-core`; all'app restano nome, cartella dei dati, coordinate e
+  sostituzioni (`FINTI`). `zt-filtro-casella-prova.py` (su `dev-zt`) lo importa. Fatto quando le suite delle due app
+  hanno gli stessi casi di prima.
+- **Le prove del confronto e dei riquadri** (`confronto-*-prova.py`, `correzioni-messaggi-prova.py`,
+  `riquadri-prova.py`) si caricano ancora tra loro con `run_path`: le funzioni comuni potrebbero stare in un modulo
+  anche loro.
+- **`menu-lista-prova.py` in blocchi,** con `letti` e `scegli` di `finti.py`, per rifare un caso solo con `--caso`:
+  oggi si rifà intera.
+
 ### Il lavoro sui thread: le strade non prese (10/12/2026, prompt 060)
 
 Il piano è in `locale/piani/thread.md` (Proposta di Claude). Non scelti:
