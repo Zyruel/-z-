@@ -12,7 +12,6 @@
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
 | [181 · [z]f: il confronto «Per contenuto» è più veloce, soprattutto in rete](181-zf-confronto-contenuto-veloce.md) | pronto | 180, 201 | — |
 | [182 · [z]f: il confronto dice a che punto è](182-zf-confronto-a-che-punto-e.md) | pronto | 181 | — |
-| [202 · [z]f: la casella del nome è aperta solo finché ha i tasti](202-zf-rinomina-e-riquadri.md) | in corso | 201 | — |
 | [203 · [z]f: le due suite lunghe durano meno](203-zf-suite-lunghe.md) | pronto | 202 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
