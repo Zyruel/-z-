@@ -38,12 +38,22 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   fallito su 189 («il clic sul vuoto delle schede dell'altro riquadro non lo attiva»), passato 3 volte su 3 da solo;
   la foto del fallimento mostra il riquadro giusto attivo e la casella aperta.
 
-- [ ] **[z]f: nella prova dell'ordine per Destinazione, il caso «un riconfronto dopo il primo calcolo finito» fallisce**
-  (prompt 201; `prove/destinazione-vaia-prova.py`, `casi_200`; `app/z-f/compare.cpp`). Canc agisce su `c30` invece
-  che su `c20`: 2 lanci su 2 col codice del 201 e 1 su 1 con quello di prima. Causa non cercata: non è detto se
-  sbaglia il codice o il caso. Da fare: far salvare la foto prima di F5 e a calcolo ripartito finito. Nello stesso
-  giorno, una volta ciascuno: «cursore mosso, destinazioni arrivate con la rilettura» (codice del 201, giro intero)
-  e «Maiusc+Canc annullato» (codice di prima).
+- [ ] **[z]f: nella prova dell'ordine per Destinazione, il caso «un riconfronto dopo il primo calcolo finito» a volte
+  fallisce nel giro intero** (prompt 201 e 203; `prove/destinazione-vaia-prova.py`, `riconfronto_a_calcolo_finito`;
+  `app/z-f/compare.cpp`). Canc agisce su `c30` invece che su `c20`: nella foto la lista è in fondo e in vista non
+  c'è nessuna riga selezionata. Causa non trovata, non è detto se sbaglia il codice o il caso.
+  - Col 203 falliva 6 giri interi su 6 quando l'avvio della finestra usciva prima, sugli schermi già visti; con
+    l'attesa intera passa 3 su 3. Il perché dell'effetto non è noto.
+  - Mai da solo (13 lanci) né con i soli casi del confronto, né in una copia che registrava o chiedeva alla finestra
+    cursore e selezione.
+  - Da fare: la copia di prova tiene in memoria chi sposta la selezione e lo dice solo al fallimento (un giro fatto
+    così è passato).
+  - Nel 201, una volta ciascuno, anche «cursore mosso, destinazioni arrivate con la rilettura» e «Maiusc+Canc
+    annullato»: nel 203 non si sono ripetuti.
+
+- [ ] **`/prova` e `CLAUDE.md` dicono ancora i tempi di prima delle due suite lunghe** (prompt 203, revisione;
+  `.claude/skills/prova/SKILL.md`, §8, e `CLAUDE.md`, "Provare", su `dev`). Ora il filtro dura circa 10 minuti e la
+  destinazione circa 9, ed è la destinazione ad avere `--caso` (13–50 s). Va corretto nella cartella principale.
 
 - [ ] **[z]f: la prova `cache-altro-lato` fallisce a volte nel lato destro** (prompt 201;
   `prove/confronto-messaggi-prova.py`). «I totali delle cartelle restano», 0 punti chiari a destra: 2 lanci su 4 col

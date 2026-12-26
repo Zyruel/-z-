@@ -31,7 +31,7 @@
 # Cestino" scrive solo i nomi in un registro. Ctrl+V e Ctrl+X si mandano solo a quella copia. Lì anche i due
 # menu di Windows (il completo e quello del launcher) non compaiono, restano «aperti» 4 secondi, e il registro
 # segna ogni menu nostro chiuso da sé (lo aspetta menu-lista-prova.py).
-import ast, contextlib, ctypes, inspect, os, runpy, shutil, subprocess, sys, textwrap, time
+import ast, contextlib, ctypes, hashlib, inspect, os, runpy, shutil, subprocess, sys, textwrap, time
 from ctypes import wintypes as W
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -91,15 +91,19 @@ class Finestra:
     p = h = None
     ultimo_clic = 0.0  # quando è partito l'ultimo tasto del mouse premuto (time.monotonic)
     ultimo_post = 0.0  # e l'ultimo messaggio in coda, di qualsiasi tipo
+    ridotta = 0.5      # quanto resta ridotta a icona prima di essere mostrata: la lista si legge senza altezza
+    pronte = None      # con un dict (lo dà la suite), gli schermi già a cose fatte di assesta()
 
     def apri(self, exe, cartella):
         si = subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
+        self.h = None
+        self.ultimo_clic = self.ultimo_post = 0.0  # un processo nuovo non ha visto i clic di prima
         self.p = subprocess.Popen([exe, "--new-window", cartella], startupinfo=si,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(100):
-            time.sleep(0.1)
+        for _ in range(500):
+            time.sleep(0.02)
             mie = [t for t in F["finestre"](("z-f-dev",)) if t[1] == self.p.pid]
             if mie:
                 self.h = mie[0][0]
@@ -107,18 +111,63 @@ class Finestra:
         if not self.h:
             self.chiudi()
             sys.exit("la finestra di prova non è partita")
-        time.sleep(0.5)
+        time.sleep(self.ridotta)
         U.ShowWindow(self.h, 4)  # SW_SHOWNOACTIVATE
         U.SetWindowPos(self.h, W.HWND(1), 60, 60, MISURA[0], MISURA[1], 0x0010)  # HWND_BOTTOM, SWP_NOACTIVATE
         # disabilitata: i messaggi le arrivano lo stesso, ma l'app a ogni clic chiama SetFocus, e la finestra
         # andava in primo piano; ciò che si scrive al PC finiva lì, e perso il fuoco il cursore del filtro spariva
         U.EnableWindow(self.h, False)
-        time.sleep(1.5)
         r = W.RECT()
         U.GetClientRect(self.h, ctypes.byref(r))
         if (r.right, r.bottom) != (MISURA[0] - 16, MISURA[1] - 8) or U.GetDpiForWindow(self.h) != 96:
             self.chiudi()
             sys.exit("area interna %d x %d a %d DPI: le coordinate sono per 1384 x 892 a 96" % (r.right, r.bottom, U.GetDpiForWindow(self.h)))
+        self.assesta(("apri", cartella), 1.5)
+
+    def impronta(self, passo_ms):
+        return hashlib.sha1(F["cattura"](self.h, False, passo_ms)[0]).digest()
+
+    def assesta(self, chiave, massimo):
+        """Aspetta che la finestra abbia finito dopo un passaggio (l'avvio, una cartella, una scheda, un riquadro):
+        `massimo` secondi, meno se lo schermo è già, per due foto di fila, uno di quelli che per la stessa chiave si
+        sono visti almeno due volte dopo l'attesa intera (una sola potrebbe essere il PC carico, a cose non fatte).
+        Uno schermo diverso, anche di un punto, aspetta tutto: la prova non va avanti prima su uno schermo che non
+        ha visto a cose fatte. Solo dove si aspetta ciò che si vede: non dove l'attesa lascia arrivare un esito in
+        ritardo."""
+        if self.pronte is None:
+            time.sleep(massimo)
+            return
+        visti = self.pronte.setdefault(chiave, {})  # schermo -> quante volte dopo l'attesa intera
+        fine = time.monotonic() + massimo
+        if any(n > 1 for n in visti.values()):
+            self.aspetta_letti()
+            prima = None
+            while time.monotonic() < fine:
+                ora = self.impronta(40)
+                if ora == prima and visti.get(ora, 0) > 1:
+                    return
+                prima = ora
+        time.sleep(max(0, fine - time.monotonic()))
+        ora = self.impronta(0)
+        visti[ora] = visti.get(ora, 0) + 1
+
+    def cambia(self, gesto, massimo):
+        """Il gesto, poi si aspetta che lo schermo sia diverso da prima e fermo (due foto di fila uguali, a un
+        decimo di secondo), al più `massimo` secondi: per una cartella che si apre."""
+        if self.pronte is None:
+            gesto()
+            time.sleep(massimo)
+            return
+        self.aspetta_letti()  # ciò che è già partito disegnato: se no sembrerebbe il cambiamento del gesto
+        prima = ultima = self.impronta(40)
+        gesto()
+        fine = time.monotonic() + massimo
+        self.aspetta_letti()
+        while time.monotonic() < fine:
+            ora = self.impronta(100)
+            if ora != prima and ora == ultima:
+                return
+            ultima = ora
 
     def chiudi(self):
         if not self.p:
@@ -217,6 +266,11 @@ class Finestra:
         cambiato» e fallire a torto un «non è cambiato»."""
         return ritaglio(F["cattura"](self.h, False, 450), zona)
 
+    def resta_zone(self, *zone):
+        """Più zone come resta(), ritagliate dalla stessa foto: un'attesa sola."""
+        foto = F["cattura"](self.h, False, 450)
+        return [ritaglio(foto, z) for z in zone]
+
     def foto(self, out):
         raw, w, hh = F["cattura"](self.h, False, 100)
         F["png"](out, w, hh, raw)
@@ -243,23 +297,52 @@ def cartelle():
     return radice
 
 
-def letti(f):
-    """I nomi dei casi (il primo argomento di ok) e i testi di riferimento (rif["…"]) di un blocco, letti dal
-    suo sorgente: così stanno in un posto solo e si sanno prima di farlo girare."""
+def letti(f, chiamate=("ok",)):
+    """I nomi dei casi (il primo argomento di ok, o delle altre `chiamate`) e i testi di riferimento (rif["…"]) di
+    un blocco, letti dal suo sorgente: così stanno in un posto solo e si sanno prima di farlo girare."""
     casi, testi = [], set()
     for n in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(f)))):
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "ok":
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in chiamate:
             casi.append((n.lineno, n.args[0].value))
         elif isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "rif":
             testi.add(n.slice.value)
     return [nome for _, nome in sorted(casi)], testi
 
 
+def casi_voluti(argomenti):
+    """I testi di --caso (ripetibile); usata anche da destinazione-vaia-prova.py, come scegli()."""
+    voluti = []
+    for i, x in enumerate(argomenti):
+        if x == "--caso":
+            if i + 1 == len(argomenti):
+                sys.exit("--caso vuole un testo")
+            voluti.append(argomenti[i + 1].casefold())
+    return voluti
+
+
+def scegli(blocchi, voluti, tutti):
+    """I blocchi (funzione, nomi dei casi, …) con un caso che contiene uno dei testi; senza testi, tutti."""
+    scelti = [b for b in blocchi if not voluti or any(v in n.casefold() for v in voluti for n in b[1])]
+    if not scelti:
+        nomi = "\n  ".join(n.replace(" (%s)", "") for n in tutti)  # il %s è il posto di ciò che il caso ha visto
+        sys.exit("nessun caso contiene %s. I casi:\n  %s" % (" né ".join('"%s"' % v for v in voluti), nomi))
+    return scelti
+
+
 # --- appunti finti (--finti) ----------------------------------------------------------------------
 # Che cosa cambia nella copia temporanea: (file, testo di oggi, testo della copia). Ognuno deve esserci una
 # volta sola: se il codice cambia, la prova si ferma invece di toccare gli appunti veri
 FINTI = (
-    ("core/text.cpp", "c->text = clipGetText(nullptr);", 'Sleep(2500); c->text = L"cab";'),
+    # L'esito finto del testo (e del taglio, sotto) arriva quando la prova lo lascia andare: crea il file di
+    # ZF_FINTI_VIA, che qui si toglie (al più dopo 30 s). Senza la variabile (menu-lista-prova.py) dopo 2,5 s
+    ("core/text.cpp", "static void clipTextRun(std::unique_ptr<ClipText> c) {\n    c->text = clipGetText(nullptr);",
+     'static void fintiAspetta() {\n'
+     '    wchar_t p[MAX_PATH];\n'
+     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_VIA", p, MAX_PATH)) { Sleep(2500); return; }\n'
+     '    for (int i = 0; i < 1500 && !DeleteFileW(p); i++) Sleep(20);\n'
+     '}\n'
+     'static void clipTextRun(std::unique_ptr<ClipText> c) {\n'
+     '    fintiAspetta(); c->text = L"cab";'),
     ("core/text.cpp", "static void clipSetRun(std::unique_ptr<ClipSet> c) {\n    double t0 = nowMs();\n",
      'static void fintiScrivi(const wchar_t* che, const std::wstring& t) {\n'
      '    wchar_t p[MAX_PATH];\n'
@@ -270,7 +353,7 @@ FINTI = (
      '    fwprintf(f, L"%s %s\\n", che, t.c_str()); fclose(f);\n'
      '}\n'
      'static void clipSetRun(std::unique_ptr<ClipSet> c) {\n'
-     '    if (c->target) { Sleep(2500); c->err = 5; } else c->ok = true;\n'
+     '    if (c->target) { fintiAspetta(); c->err = 5; } else c->ok = true;\n'
      '    fintiScrivi(L"testo", c->text);\n'
      '    HWND to = c->hwnd;\n'
      '    workPost<WM_APP_CLIPSET>(to, c.release());\n'
@@ -388,6 +471,20 @@ def compila_finti(altri=()):
     return exe
 
 
+def lascia_andare():
+    """La copia finta che aspetta (il testo incollato, il taglio non riuscito, la copia di
+    destinazione-vaia-prova.py) va avanti: crea il file di ZF_FINTI_VIA, che lei toglie."""
+    via = os.environ["ZF_FINTI_VIA"]
+    open(via, "w").close()
+    for _ in range(250):
+        if not os.path.exists(via):
+            return
+        time.sleep(0.02)
+    os.remove(via)
+    # un caso che guarda che non succeda niente passerebbe senza che l'esito sia mai arrivato
+    sys.exit("nessuna copia finta aspettava di essere lasciata andare")
+
+
 def appunti(w, blocco, ok, vuota, campo, fuori, rif, registro):
     """I blocchi di Ctrl+V e Ctrl+X il cui esito arriva a menu aperto. Solo sulla copia di --finti."""
     V, X = ord("V"), ord("X")
@@ -395,7 +492,9 @@ def appunti(w, blocco, ok, vuota, campo, fuori, rif, registro):
     SOPRA = (0, 0, 1384, 860)
 
     def attendi():
-        time.sleep(3.2)  # il testo (o il "non riuscito") finto arriva dopo 2,5 s
+        w.aspetta_letti(LETTI_PRIMA_DI_MANDARE)  # i gesti di prima, letti col testo ancora in arrivo
+        lascia_andare()  # il testo (o il "non riuscito") finto arriva ora
+        time.sleep(0.3)
 
     def righe():
         return open(registro, encoding="utf-8-sig").read().split("\n")[:-1] if os.path.exists(registro) else []
@@ -499,15 +598,12 @@ def main():
     registro = os.path.join(FINTI_DIR, "build", "appunti-finti.txt") if finti else ""
     if finti:
         os.environ["ZF_FINTI_LOG"] = registro  # lo eredita la finestra di prova
+        os.environ["ZF_FINTI_VIA"] = os.path.join(FINTI_DIR, "build", "via-finto")
     foto = "--foto" in a
-    voluti = []  # i testi di --caso
-    for i, x in enumerate(a):
-        if x == "--caso":
-            if i + 1 == len(a):
-                sys.exit("--caso vuole un testo")
-            voluti.append(a[i + 1].casefold())
+    voluti = casi_voluti(a)
 
     w = Finestra()
+    w.ridotta, w.pronte = 0.1, {}  # nessun caso conta sull'avvio ridotto a icona
     esiti = []
     blocchi = []  # (funzione, nomi dei casi, testi di riferimento), nell'ordine in cui girano
     tutti = []    # i nomi di tutti i casi
@@ -736,7 +832,7 @@ def main():
     def anteprima():
         """La lista non filtrata, col cursore su "sotto" e la sua anteprima riletta."""
         vuota()
-        time.sleep(1.0)
+        w.assesta("anteprima", 1.0)
 
     def rinomina_rimasta():
         """F2 sulla voce del cursore, un nome non valido e Invio: la casella resta aperta."""
@@ -822,9 +918,11 @@ def main():
         return False
 
     def rimetti(nuovo, vecchio):
+        """Il nome di prima; a finestra aperta si aspetta che rilegga (chiusa, da riapri(), non serve)."""
         if os.path.exists(nuovo):
             os.rename(nuovo, vecchio)
-            time.sleep(1.0)
+            if w.h:
+                time.sleep(1.0)
 
     if finti:
         def azzera_registro():
@@ -913,10 +1011,13 @@ def main():
         w.lontano(); w.clic(1145, Y_CAMPO); w.tasto(HOME); w.con([], TAB); w.con([], TAB); w.testo("q")
         ok("Tab toglie la casella dell'anteprima: q va in fondo", disegnato(r_q) and w.vedi(CAMPO_PV) == r_q)
 
-    def riapri():
-        """La finestra da capo nella cartella di prova, con le impostazioni di partenza: dopo un gesto che è passato."""
+    def riapri(*a_finestra_chiusa):
+        """La finestra da capo nella cartella di prova, con le impostazioni di partenza: dopo un gesto che è passato.
+        Con delle funzioni le chiama mentre la finestra è chiusa: i file rimessi a posto li trova all'apertura."""
         w.chiudi()
         w.h = None
+        for f in a_finestra_chiusa:
+            f()
         open(imp, "w", encoding="utf-8", newline="\r\n").write(IMPOSTAZIONI)  # dopo la chiusura, che può salvarle
         w.apri(os.path.abspath(exe), sul_disco())
 
@@ -936,20 +1037,20 @@ def main():
 
     def sulla_riga_due():
         """Il cursore sulla seconda riga (un file): «sotto», in cima, resta libera da cliccare."""
-        anteprima(); w.tasto(DOWN); time.sleep(0.5)
+        anteprima(); w.tasto(DOWN); w.assesta("riga due", 0.5)
 
     def in_sotto():
         """In «sotto» col cursore su abx.txt: ← e ↑ hanno dove andare. Torna come si risale."""
-        anteprima(); w.tasto(ENTER); time.sleep(0.8)
+        anteprima(); w.tasto(ENTER); w.assesta("sotto", 0.8)
         return lambda: (w.con([ALT], UP), time.sleep(0.8))
 
     def con_avanti():
         """Di nuovo su, dopo essere stati in «sotto» e tornati indietro: → ha dove andare."""
-        anteprima(); w.tasto(ENTER); time.sleep(0.8); w.con([ALT], LEFT); time.sleep(0.8)
+        anteprima(); w.tasto(ENTER); w.assesta("sotto", 0.8); w.con([ALT], LEFT); w.assesta("tornati", 0.8)
 
     def due_schede():
         """Due schede sulla cartella di prova, la seconda attiva col cursore su un file."""
-        anteprima(); w.con([CTRL], ord("T")); time.sleep(0.8); sulla_riga_due()
+        anteprima(); w.con([CTRL], ord("T")); w.assesta("due schede", 0.8); sulla_riga_due()
         return lambda: (w.con([CTRL], ord("W")), time.sleep(0.8))
 
     @blocco
@@ -959,8 +1060,7 @@ def main():
         nuovo = sul_disco("nuovo4")
         ok("un nome valido: il clic centrale sulla riga della cartella che si rinomina non apre una scheda col nome di prima",
            arriva(nuovo) and w.resta(SCHEDE) == schede)
-        riapri()
-        rimetti(nuovo, sul_disco("sotto"))
+        riapri(lambda: rimetti(nuovo, sul_disco("sotto")))
 
     # su ciò che si sta rinominando (o dentro) una scheda nascerebbe col nome di prima, da qualunque parte la si
     # chieda (revisione del 198)
@@ -971,8 +1071,7 @@ def main():
         nuovo = sul_disco("nuovo5")
         ok("un nome valido: il clic centrale sul preferito della cartella che si rinomina non apre una scheda",
            arriva(nuovo) and w.resta(SCHEDE) == schede)
-        riapri()
-        rimetti(nuovo, sul_disco("sotto"))
+        riapri(lambda: rimetti(nuovo, sul_disco("sotto")))
 
     @blocco
     def centrale_col_nome_non_cambiato():
@@ -991,15 +1090,12 @@ def main():
         w.lontano(); centrale(*RIGA_PV_TIPO); time.sleep(1.0)
         ok("nell'anteprima, un nome valido: il clic centrale sulla riga della cartella che si rinomina non apre una scheda",
            arriva(sul_disco("sotto", "nuovo7")) and w.resta(SCHEDE) == schede)
-        riapri()
-        rimetti(sul_disco("sotto", "nuovo7"), dentro)
+        riapri(lambda: rimetti(sul_disco("sotto", "nuovo7"), dentro))
         anteprima(); schede = w.resta(SCHEDE)
         w.con([], TAB); w.tasto(HOME); rinomina_rimasta()
         w.lontano(); centrale(*RIGA_PV_TIPO); time.sleep(1.0)
         ok("nell'anteprima, un nome non valido: il clic centrale lo annulla e apre la scheda", w.resta(SCHEDE) != schede)
-        riapri()
-        os.rmdir(dentro)
-        time.sleep(1.0)
+        riapri(lambda: os.rmdir(dentro))
 
     @blocco
     def centrale_sulla_destinazione_dentro_la_voce_in_rinomina():
@@ -1239,8 +1335,7 @@ def main():
             apri_da_fuori(sul_disco("sotto"))
             nuovo = sul_disco("nuovo8.txt")
             ok("finti: un nome valido si conferma da sé, senza avviso del nome perso", arriva(nuovo) and quanti(CAMBIATA) == 0)
-            rimetti(nuovo, sul_disco("ab cd.txt"))
-            riapri()
+            riapri(lambda: rimetti(nuovo, sul_disco("ab cd.txt")))
 
         @blocco
         def lettura_lasciata_col_nome_perso():
@@ -1281,8 +1376,9 @@ def main():
 
         def due_riquadri():
             """Due riquadri, quello di sinistra attivo col cursore sulla seconda riga."""
-            anteprima(); w.con([ALT, SHIFT], RIGHT); time.sleep(1.5); w.tasto(F6); time.sleep(0.5)
-            vuota(); w.tasto(DOWN); time.sleep(0.3)
+            anteprima(); w.con([ALT, SHIFT], RIGHT); w.assesta("due riquadri", 1.5)
+            w.tasto(F6); w.assesta("riquadro sinistro", 0.5)
+            vuota(); w.tasto(DOWN); w.assesta("riquadri, riga due", 0.3)
 
     def nc_clic(x, y):
         """Il clic sullo spazio vuoto della barra del titolo (WM_NCLBUTTONDOWN su HTCAPTION). Il rilascio in coda
@@ -1348,7 +1444,12 @@ def main():
                 vecchio, nuovo = da()
                 w.tasto(F2); w.testo("r-nuovo" if valido else "<"); w.aspetta_letti(); azzera()
                 w.post(0x200, 0, lp(*VUOTO)); prima = w.resta(zona) if zona else None
-                w.lontano(); gesto(); time.sleep(attesa)
+                w.lontano(); gesto()
+                # al più l'attesa: basta l'esito del nome, che è il segno del gesto passato (le zone si guardano con
+                # resta); con un'attesa più lunga chiesta (un menu che resta aperto) si aspetta tutta
+                fine = time.monotonic() + attesa
+                while time.monotonic() < fine and (attesa > 1.0 or not (os.path.exists(nuovo) if valido else quanti(NONVALIDO))):
+                    time.sleep(0.05)
                 quale = "valido" if valido else "non valido"
                 if aperte():
                     male.append(quale + ": casella aperta")
@@ -1361,8 +1462,7 @@ def main():
                     a_posto = quanti(NONVALIDO) == 1 and os.path.exists(vecchio)
                 if not a_posto:
                     male.append(quale + ": nome")
-                riapri()
-                rimetti(nuovo, vecchio)
+                riapri(lambda: rimetti(nuovo, vecchio))
             return ", ".join(male)
 
         def nc_centrale(x, y):
@@ -1465,8 +1565,7 @@ def main():
                 pass
             ok("regola: chiudendo la finestra un nome valido si applica prima che il processo esca",
                w.p.poll() is not None and os.path.exists(nuovo) and quanti(NONVALIDO) == 0)
-            riapri()
-            rimetti(nuovo, vecchio)
+            riapri(lambda: rimetti(nuovo, vecchio))
             sulla_riga_due(); w.tasto(F2); w.testo("<"); w.aspetta_letti(); azzera()
             w.post(0x10, 0, 0)
             try:
@@ -1492,20 +1591,19 @@ def main():
             f = sul_disco(*vecchio)
             nuovo = os.path.join(os.path.dirname(f), nome + os.path.splitext(f)[1])
             da(); w.tasto(F2); w.testo(nome); w.aspetta_letti(); azzera()
-            w.post(0x200, 0, lp(*VUOTO)); prima = [w.resta(z) for z in zone]
+            w.post(0x200, 0, lp(*VUOTO)); prima = w.resta_zone(*zone)
             w.lontano(); gesto(); time.sleep(4.0)
             male = []
             if aperte():
                 male.append("casella aperta")
             w.post(0x200, 0, lp(*VUOTO))
-            if [w.resta(z) for z in zone] != prima:
+            if w.resta_zone(*zone) != prima:
                 male.append("si è aperto")
             if quanti("") or aperti_col_programma():  # nemmeno un tentativo finito in un avviso
                 male.append("tentato di aprire")
             if not arriva(nuovo):
                 male.append("nome")
-            riapri()
-            rimetti(nuovo, f)
+            riapri(lambda: rimetti(nuovo, f))
             return ", ".join(male)
 
         def doppio_dopo_il_nome():
@@ -1579,8 +1677,7 @@ def main():
             visto = titolo()
             ok("regola: la scheda in attesa sulla cartella rinominata si apre col nome nuovo (%s)",
                aperte() == 0 and visto.endswith("r-lento") and quanti("") == 0, "%s; avvisi: %d" % (visto, quanti("")))
-            riapri()
-            rimetti(sul_disco("r-lento"), sul_disco("sotto"))
+            riapri(lambda: rimetti(sul_disco("r-lento"), sul_disco("sotto")))
 
         @blocco
         def regola_rilascio_dopo_il_nome():
@@ -1590,8 +1687,7 @@ def main():
             w.post(0x202, 0, lp(*PREFERITO)); time.sleep(1.0)
             ok("regola: il preferito rilasciato a nome già cambiato non si apre",
                titolo() == prima and quanti("") == 0 and arriva(sul_disco("r-nuovo")), titolo())
-            riapri()
-            rimetti(sul_disco("r-nuovo"), sul_disco("sotto"))
+            riapri(lambda: rimetti(sul_disco("r-nuovo"), sul_disco("sotto")))
 
         @blocco
         def regola_il_cursore_resta_sul_clic():
@@ -1601,9 +1697,8 @@ def main():
             ok("regola: il clic su un'altra riga resta, a nome applicato il cursore non torna indietro",
                arriva(sul_disco("scelto.txt")) and os.path.exists(sul_disco("r-nuovo.txt"))
                and not os.path.exists(sul_disco("ab.txt")))
-            riapri()
-            rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt"))
-            rimetti(sul_disco("scelto.txt"), sul_disco("ab.txt"))
+            riapri(lambda: rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt")),
+                   lambda: rimetti(sul_disco("scelto.txt"), sul_disco("ab.txt")))
 
         @blocco
         def regola_il_cursore_segue_con_invio():
@@ -1612,8 +1707,7 @@ def main():
             w.tasto(F2); w.testo("scelto"); w.tasto(ENTER)
             ok("regola: con Invio il cursore segue la voce anche se la rilettura arriva prima dell'esito",
                arriva(sul_disco("scelto.txt")) and not os.path.exists(sul_disco("r-tardi.txt")))
-            riapri()
-            rimetti(sul_disco("scelto.txt"), sul_disco("ab cd.txt"))
+            riapri(lambda: rimetti(sul_disco("scelto.txt"), sul_disco("ab cd.txt")))
 
         @blocco
         def regola_chiusura_col_clic():
@@ -1635,8 +1729,7 @@ def main():
             w.post(0x16, 1, 0)  # WM_ENDSESSION: Windows si spegne (la finestra di prova resta viva, qui)
             ok("regola: allo spegnimento di Windows un nome valido si applica",
                arriva(sul_disco("r-spegni.txt")))
-            riapri()
-            rimetti(sul_disco("r-spegni.txt"), sul_disco("ab cd.txt"))
+            riapri(lambda: rimetti(sul_disco("r-spegni.txt"), sul_disco("ab cd.txt")))
 
         @blocco
         def regola_il_menu_del_percorso_che_arriva_dopo():
@@ -1664,16 +1757,14 @@ def main():
             w.tasto(ESC); w.tasto(DEL); time.sleep(0.8)
             visto = scritto("cestino")
             ok("regola: il destro resta della voce premuta, anche se la lista si riordina (%s)", visto == ["ab.txt"], visto)
-            riapri()
-            rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt"))
+            riapri(lambda: rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt")))
             sulla_riga_due(); w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); azzera()
             w.lontano(); w.clic(*RIGA3_TIPO); time.sleep(0.8)
             w.post(0x203, 1, lp(*RIGA3_TIPO)); w.post(0x202, 0, lp(*RIGA3_TIPO)); time.sleep(0.8)
             visto = scritto("apre")
             ok("regola: il doppio clic apre la voce del primo clic, anche se la lista si riordina (%s)",
                visto == ["ab.txt"], visto)
-            riapri()
-            rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt"))
+            riapri(lambda: rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt")))
 
     # 12. cambio di riquadro con F6. Lascia due riquadri
     @blocco
@@ -1714,10 +1805,7 @@ def main():
         time.sleep(1.0)
         w.tasto(HOME)
 
-    scelti = [b for b in blocchi if not voluti or any(v in n.casefold() for v in voluti for n in b[1])]
-    if not scelti:
-        nomi = "\n  ".join(n.replace(" (%s)", "") for n in tutti)  # il %s è il posto di ciò che il caso ha visto
-        sys.exit("nessun caso contiene %s. I casi:\n  %s" % (" né ".join('"%s"' % v for v in voluti), nomi))
+    scelti = scegli(blocchi, voluti, tutti)
     if finti:
         exe = compila_finti(AVVISI)  # dopo la scelta: un --caso scritto male non aspetta la compilazione
 
