@@ -87,8 +87,9 @@ percorso consegnati mentre il primo, di rete muta, sta ancora leggendo aprono og
 
 - (lavoro) Il confronto per contenuto di due cartelle su una condivisione di rete vera (una LAN, un NAS): quanto
   ci mette e se gli altri programmi e il server rallentano. La misura su questo PC è sul loopback (27/12/2026,
-  2.000 coppie da 16 KB: 1,4 s con file nuovi, con le 32 letture insieme della rete), e una rete vera ha più
-  latenza. Anche su un disco rotativo, dove 16 letture insieme possono costare più di una alla volta.
+  2.000 coppie da 16 KB: 1,2–1,9 s con file nuovi, con le 32 letture insieme della rete), e una rete vera ha più
+  latenza. Anche su un disco rotativo, dove 16 letture insieme possono costare più di una alla volta, e su un
+  disco ottico, che ne prende 32.
 - (Zyruel) Le sei scelte prese al posto tuo nel 148: contenuto a blocchi e non un hash, file grandi per intero,
   tetti della visita (200.000 voci, 8 GiB), rete senza guardia, Copia → e ← che saltano le cartelle con
   differenze, esiti ricordati.

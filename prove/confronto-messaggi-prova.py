@@ -34,6 +34,8 @@
 #                         appena create o già elencate, senza rallentamento (dal registro di z-f-dev)
 #   ferma [naviga] [rete]  con una visita per contenuto in corso (rallentata, ZF_CONFRONTO_FILE_LENTO) si chiude la finestra del
 #                         confronto (o si entra in una sottocartella): il lavoro si ferma subito; «rete» via \\localhost\C$, 32 letture
+#   riapre [finito]       la finestra del confronto chiusa mentre la conferma della shell la tiene in attesa, e riaperta
+#                         dall'avviso del launcher: il confronto fermato riparte e finisce; a calcolo finito non riparte
 #   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
 import ctypes, os, runpy, shutil, subprocess, sys, time
@@ -824,7 +826,77 @@ def prova_ferma(p, args):
     return ok
 
 
-PROVE = {"ferma": prova_ferma, "contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+def avviso_del_launcher(h, testo):
+    """Lo stesso WM_COPYDATA di un avviso del launcher (ZF_COPYDATA_NOTICE, main.cpp): una finestra chiusa in attesa torna visibile"""
+    from ctypes import wintypes as W
+
+    class CDS(ctypes.Structure):
+        _fields_ = [("dwData", ctypes.c_size_t), ("cbData", W.DWORD), ("lpData", ctypes.c_void_p)]
+    buf = ctypes.create_unicode_buffer(testo)
+    cds = CDS(0x7A67, ctypes.sizeof(buf), ctypes.cast(buf, ctypes.c_void_p))
+    U = ctypes.WinDLL("user32")
+    U.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, W.WPARAM, ctypes.c_void_p, W.UINT, W.UINT, ctypes.c_void_p]
+    U.SendMessageTimeoutW(h, 0x4A, 0, ctypes.byref(cds), 2, 3000, ctypes.byref(ctypes.c_size_t()))
+
+
+def prova_riapre(p, args):
+    """La finestra del confronto chiusa mentre un'operazione sui file la tiene in attesa, e riaperta dall'avviso del launcher
+    (closePendingUndo). Le cartelle come \\\\localhost\\C$ (senza Cestino): con Canc su un file la conferma della shell tiene
+    aperta l'operazione. Con la visita in corso (rallentata) il confronto si ferma e riparte, e finisce; «finito»: a calcolo
+    finito non riparte"""
+    finito = "finito" in args
+    base = os.path.join(TEMP, "confronto-riapre-dati")
+    a, b = cartelle_in(base)
+    t = time.time() - 86400 * 3
+    for lato in (a, b):
+        for i in range(20 if finito else 6000):
+            A["scrivi"](os.path.join(lato, "sub", "f%04d.txt" % i), b"x", 100, t)
+        A["scrivi"](os.path.join(lato, "x.txt"), b"x", 100, t)
+    if not finito:
+        os.environ["ZF_CONFRONTO_FILE_LENTO"] = "100"   # 6000 coppie, 19 s con 32 letture: ancora in corso alla chiusura
+    Z["imposta_dati"]("confronto_contenuto=1")
+    d, r = os.path.splitdrive(os.path.abspath(base))
+    w = apri(p, base, "\\\\localhost\\%s$%s" % (d[0], r))
+
+    def righe(quali):
+        return [r for r in p.righe_registro() if quali in r]
+
+    def in_corso():
+        return len(righe("lavoro partito")) > len(righe("lavoro finito")) + len(righe("lavoro superato"))
+    fp(p.pid, "tasto", "0x23")          # Fine: x.txt, l'ultima riga del riquadro destro
+    time.sleep(0.4)
+    fp(p.pid, "tasto", "0x2E")          # Canc: la conferma della shell
+    time.sleep(3.0)
+    ok = esito("riapre: la shell chiede la conferma", bool(dialoghi(p.pid)), "nessuna finestra della shell")
+    ok &= esito("riapre: alla chiusura il lavoro è %s" % ("finito" if finito else "in corso"), in_corso() != finito, str(righe("confronto: lavoro ")))
+    fp(p.pid, "msg", "0x10", 0, 0)      # WM_CLOSE alla finestra del confronto
+    time.sleep(1.5)
+    ok &= esito("riapre: la finestra è nascosta in attesa, non chiusa", w not in p.finestre() and bool(ctypes.windll.user32.IsWindow(w)))
+    partiti = len(righe("lavoro partito"))
+    avviso_del_launcher(w, "prova")
+    time.sleep(2.0)
+    ok &= esito("riapre: la finestra torna", w in p.finestre(), str(p.finestre()))
+    fp(p.pid, "dietro")
+    nuovi = len(righe("lavoro partito")) - partiti
+    for _ in range(4):
+        for h, cl, tit, fi in dialoghi(p.pid):
+            premi(h, "no")
+        time.sleep(1.5)
+        if not dialoghi(p.pid): break
+    ok &= esito("riapre: x.txt c'è ancora («No»)", os.path.exists(os.path.join(b, "x.txt")))
+    if finito:
+        ok &= esito("riapre: il confronto già finito non riparte", nuovi == 0, "%d lavori nuovi" % nuovi)
+    else:
+        ok &= esito("riapre: il confronto fermato a metà riparte", nuovi >= 1, "%d lavori nuovi" % nuovi)
+        t0 = time.time()
+        while time.time() - t0 < 60 and in_corso():
+            time.sleep(0.5)
+        ultimo = righe("confronto: lavoro ")
+        ok &= esito("riapre: e arriva in fondo", not in_corso() and bool(ultimo) and "lavoro finito" in ultimo[-1], str(ultimo[-3:]))
+    return ok
+
+
+PROVE = {"riapre": prova_riapre, "ferma": prova_ferma,"contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

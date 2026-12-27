@@ -102,8 +102,9 @@ struct CmpIo {
         return buf.get();
     }
 };
-// Quanti file si leggono insieme (cmpParallel) e con che priorità vanno i thread che leggono: le costanti. Nei programmi
-// di prove\ che definiscono ZF_MISURA sono due variabili, e la misura (confronto-contenuto-misura.cpp) le prova a una a una
+// Quanti file si leggono insieme (cmpParallel) e con che priorità vanno i thread che leggono. Il numero nell'app lo sceglie
+// cmpDeepStart (locale o rete), g_cmpThreads è il predefinito di CmpGroup; nei programmi di prove\ che definiscono
+// ZF_MISURA sono due variabili, e la misura (confronto-contenuto-misura.cpp) le prova a una a una
 // Il confronto lo ha chiesto l'utente e lo sta aspettando: CPU sotto il normale (l'interfaccia passa davanti) e I/O
 // normale, non il modo di sfondo, che rallenta le letture da disco e da rete (ARCHITETTURA, «Letture insieme, misura»)
 #ifdef ZF_MISURA
@@ -120,8 +121,8 @@ static_assert(ui::CMP_READ_THREADS_SLOW <= ui::CMP_READ_THREADS_MAX && ui::CMP_R
 // Chi chiama non legge: dà il lavoro, aspetta e, se stop() lo dice, annulla le letture appese (CancelSynchronousIo: una
 // condivisione che cade). Se la lettura fosse anche sua, quella non si annullerebbe e il lavoro durerebbe quanto il
 // timeout della rete. Per i file di una condivisione di rete un file alla volta costa un giro di andata e ritorno per
-// ogni apertura e lettura (10.000 file da 4 KB: 48 s di seguito, prove\confronto-contenuto-misura.cpp); più richieste
-// insieme le coprono. Solo per il lavoro lungo, su un thread: i thread hanno la priorità di chi li ha chiesti (g_cmpPrio)
+// ogni apertura e lettura, e più richieste insieme li coprono (ARCHITETTURA, «Letture insieme, misura»). Solo per il
+// lavoro lungo, su un thread: i thread hanno la priorità di chi li ha chiesti (g_cmpPrio)
 struct CmpGroup {
     SRWLOCK lock = SRWLOCK_INIT;
     CONDITION_VARIABLE wake = CONDITION_VARIABLE_INIT, idle = CONDITION_VARIABLE_INIT; // ai thread: c'è un giro; a chi chiama: finito

@@ -1701,7 +1701,8 @@ la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
     normale**. Motivo: il confronto lo ha chiesto l'utente e lo sta aspettando, deve finire presto; in
     rete ogni file costa un'attesa e più richieste insieme la coprono. Prezzo: può rallentare altri
     programmi che usano lo stesso disco o la stessa rete (non misurato). Misure in ARCHITETTURA,
-    «Letture insieme, misura». Non misurati: rete vera, disco rotativo (`prove/solo-zyruel.md`).
+    «Letture insieme, misura». Non misurati: rete vera, disco rotativo e disco ottico
+    (`prove/solo-zyruel.md`).
   - **«Per contenuto» non ha scorciatoia:** è un interruttore nella barra in fondo, non un comando.
   - **Il file si legge per intero**, anche se è grande: nessun campione (che direbbe «uguale» di due
     file diversi). Costa la lettura dei due file; la riga dice «in calcolo» finché non è pronta.

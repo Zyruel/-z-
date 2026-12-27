@@ -1406,7 +1406,7 @@ static void msgDestroy(HWND hwnd) {
     winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera workDrain
     cmpWindowClosed(); // il conto delle finestre col confronto acceso (gli esiti ricordati)
     InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
-    InterlockedExchange(&WIN_LIVE->gone, 1);        // runSync: la rilettura del disco smette, nessuno aspetta l'esito
+    InterlockedExchange(&WIN_LIVE->gone, 1);        // runSync e cmpDeepRun: le letture del confronto smettono, nessuno le aspetta
     // Le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine. Non quelle della finestra
     // del confronto: si chiude e non torna (DESIGN §10; una riga «finestra=» senza schede aprirebbe una finestra qualunque)
     if (!A.cmpWin) restartKeep();

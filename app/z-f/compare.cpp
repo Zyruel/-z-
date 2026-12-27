@@ -984,8 +984,9 @@ static void cmpFixAll() {
 // il contenuto distingue (per contenuto), e ogni cartella che c'è da tutte e due le parti. Un secondo thread le
 // risolve, i file a gruppi e le cartelle una alla volta, leggendo più file insieme (comparefs.cpp): prima i file,
 // perché si vedono subito e costano meno, poi le cartelle. Consegna a lotti (ui::CMP_DEEP_BATCH_MS e _N: ogni lotto
-// è un rifacimento della vista) e smette appena la generazione di cmpLatest non è più la sua: una navigazione, la
-// rilettura di una delle due cartelle, il confronto spento o l'opzione cambiata.
+// è un rifacimento della vista) e smette appena la generazione di cmpLatest non è più la sua (una navigazione, la
+// rilettura di una delle due cartelle, il confronto spento o l'opzione cambiata) o la finestra si chiude, anche in
+// attesa di un'operazione sui file (WinLive::gone).
 
 // na e nb sono gli offset del nome nei `names` dei due lati: i percorsi interi li costruisce il thread (100.000
 // righe in calcolo: 33 ms sul thread UI, F12 «preparazione»), qui si copiano solo i numeri

@@ -198,12 +198,13 @@ static Forward forwardToRunning(const std::wstring& path, const std::wstring& se
 
 // Una finestra chiusa ma ancora in attesa di un'operazione sui file torna visibile (riaprire [z]f): anche `gone`
 // (messo da closeDeferred per fermare la rilettura di Copia → e ← e il lavoro del confronto) torna a 0, altrimenti la
-// prima Copia dopo la riapertura uscirebbe senza copiare; il confronto, fermato a metà, riparte
+// prima Copia dopo la riapertura uscirebbe senza copiare; il confronto, fermato a metà (righe ancora in calcolo),
+// riparte, e quello già finito resta com'è
 static void closePendingUndo() {
     A.closePending = false;
     winHidden(false);
     sessionReshown();
-    cmpStart(); // niente se la finestra non confronta. Prima di gone = 0: il lavoro fermato non deve riprendere
+    if (A.pair.cmpBusy) cmpStart(); // prima di gone = 0: la generazione nuova non fa riprendere il lavoro fermato
     if (WIN_LIVE) InterlockedExchange(&WIN_LIVE->gone, 0);
     ShowWindow(A.hwnd, SW_SHOW);
 }

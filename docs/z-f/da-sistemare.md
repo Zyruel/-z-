@@ -28,7 +28,21 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   dice che trascinandoci sopra il cursore è il divieto; il codice lo dà solo a rinomina partita (`renameInFlight`,
   `drag.cpp`). Scelta: divieto anche a casella aperta, o così (il rilascio conferma il nome).
 
+- [ ] **[z]f: il confronto «Per contenuto» legge con 32 thread anche un disco ottico** (revisione del 181). `cmpDeepStart`
+  (`compare.cpp`) usa `slowPath`, che tiene insieme rete e ottiche: con un lato su CD o DVD sono 32 letture insieme, e
+  una testina che salta tra 32 file può andare molto più piano di una che ne legge uno alla volta (deduzione, non
+  misurato: non c'è un disco da provare). Il motivo scritto in DESIGN §10 («ogni file costa un'attesa») vale per la
+  rete. Che le ottiche contino come la rete era una scelta di Claude da confermare. Scelta: 32 (così), 16 come in
+  locale, o poche (1–2) solo per le ottiche.
+
 ## Da correggere
+
+- [ ] **[z]f: nel confronto, entrando in una cartella lenta a leggersi il calcolo di prima continua** (revisione del 181,
+  c'era già prima). `cmpLatest` cambia quando la cartella nuova arriva (`cmpListingArrived`), non quando la navigazione
+  parte: fino ad allora il lavoro di prima legge, e ora con 32 thread a I/O normale sulla stessa rete dell'elenco che si
+  aspetta. Misurato con `ZF_LETTURA_LENTA=2500` e `prove\confronto-messaggi-prova.py ferma naviga`: «superato» dopo
+  2,56 s invece che subito. Da fare: fermare il lavoro alla partenza della navigazione, senza togliere le righe, e
+  vedere che una lettura fallita o annullata non le lasci «in calcolo» per sempre.
 
 - [ ] **[z]f: il tasto Menu apre il menu due volte, alla pressione e al rilascio** (prove a schermo del 27/12, tasto vero,
   copia con gli appunti finti: due «menu aperto» nel registro a ogni pressione). Il menu resta aperto, ma al rilascio

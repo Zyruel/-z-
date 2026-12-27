@@ -26,7 +26,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ### Ottimizzazioni
 
-- **Confronto per contenuto più veloce:** soprattutto su cartelle di rete; può rallentare altri programmi che usano lo stesso disco.
+- **Confronto per contenuto più veloce:** soprattutto su cartelle di rete; può rallentare altri programmi su quel disco o rete.
 - **Ordine per Destinazione, cursore:** la voce su cui stavi resta in vista; se non l'avevi toccata, è selezionata la prima visibile.
 - **Ordine per Destinazione, tasti:** senza selezione, Canc, Ctrl+C e Invio non colpiscono una voce che non vedi.
 - **Colonne in poco spazio:** quella con un filtro si nasconde per ultima; nel menu, quelle senza spazio dicono «non ci sta». #28
@@ -37,6 +37,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 - **Emoji:** in rinomina, ricerca e filtro un'emoji si cancella e si attraversa intera, senza spezzarsi.
 - **AltGr:** scrivendo €, ], ż e gli altri caratteri con AltGr non partono più le scorciatoie con Ctrl (schede, testo, annulla).
+- **Confronto chiuso:** chiudendo la finestra del confronto le letture si fermano subito, anche su cartelle grandi.
 - **Confronto, righe ferme:** con ordine, gruppi o filtri per stato o dimensione, le righe non si muovono durante un clic o un trascinamento.
 - **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.
 - **«Vai a» e gli zip:** il percorso di uno zip si apre come cartella (con i parametri si esegue) e ha la sua icona.

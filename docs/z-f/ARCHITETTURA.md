@@ -2494,12 +2494,14 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   prima delle cartelle, in gruppi di `CMP_DEEP_GROUP_N` letti insieme. Un lotto di esiti
   (`WM_APP_CMPDEEP`, `onCmpDeep`) parte ogni `CMP_DEEP_BATCH_MS` o `CMP_DEEP_BATCH_N` esiti e rifà
   la vista (`cmpViewApply`).
-- **Quando smette:** una navigazione, una rilettura, il confronto spento o l'opzione cambiata
-  portano una generazione nuova e il thread smette da sé. A finestra chiusa, anche se aspetta ancora
-  una copia per sparire, lo `stop()` del lavoro guarda `WinLive::gone` (come la rilettura di Copia →
-  e ←): una visita non consegna lotti e altrimenti andrebbe avanti fino in fondo. Una finestra chiusa
-  in attesa e riaperta dall'avviso del launcher rifà il confronto (`closePendingUndo` → `cmpStart`,
-  prima di azzerare `gone`); una cartella da fuori apre invece una finestra nuova.
+- **Quando smette:** l'arrivo di una cartella nuova o riletta (non la partenza della navigazione),
+  il confronto spento o l'opzione cambiata portano una generazione nuova e il thread smette da sé.
+  A finestra chiusa, anche se aspetta ancora una copia per sparire, lo `stop()` del lavoro guarda
+  `WinLive::gone` (come la rilettura di Copia → e ←): una visita non consegna lotti e altrimenti
+  andrebbe avanti fino alla fine della cartella.
+- **Riaperta da chiusa in attesa** (l'avviso del launcher): il confronto si rifà solo se ha righe
+  ancora in calcolo (`closePendingUndo` → `cmpStart`, prima di azzerare `gone`). Una cartella da
+  fuori apre invece una finestra nuova.
 - **Cosa non legge:** le coppie dentro uno zip e i file solo online (`onlineOnly`) sono «non
   verificate» subito; un collegamento (junction) al primo livello è «uguale» se c'è da tutte e due le
   parti, altrimenti «con differenze», senza visita (come in `cmpTree`).
@@ -2549,7 +2551,8 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   come ultima risorsa: quella lettura non si annulla. I thread nascono tutti alla prima chiamata,
   anche per un solo elemento.
 - **Letture insieme, misura:** (27/12/2026, MSVC, 3 giri; rete = condivisione di questo PC; non
-  misurati rete vera, PC di lavoro, disco a rotazione e quanto rallentano gli altri programmi):
+  misurati rete vera, PC di lavoro, disco a rotazione, disco ottico e quanto rallentano gli altri
+  programmi):
   - *già lette*, 10.000 file da 4 KB per lato in 20 cartelle, in locale
     (`prove\confronto-contenuto-misura.cpp`): 604–625 ms con 1 thread, 239–247 con 2, 139–173 con 4,
     196–217 con 8, 236–264 con 16, 251–262 con 32; dalla memoria degli esiti 13–15 ms. In rete (un

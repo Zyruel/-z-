@@ -1428,8 +1428,9 @@ static bool closeDeferred() {
     if (!closeBlocked()) return false;
     if (!A.closePending) winHidden(true); // per schede.txt la sessione finisce con l'ultima finestra che si vedeva
     A.closePending = true;
-    // Chiusa dall'utente: la rilettura dei file di una Copia → o ← in corso (runSync) smette, nessuno aspetta l'esito. Il
-    // DestroyWindow arriva solo a lavoro finito (closeIfIdle), troppo tardi per fermare la rilettura
+    // Chiusa dall'utente: la rilettura dei file di una Copia → o ← in corso (runSync) e il lavoro del confronto
+    // (cmpDeepRun) smettono, nessuno aspetta l'esito. Il DestroyWindow arriva solo a lavoro finito (closeIfIdle), troppo
+    // tardi per fermarli
     if (WIN_LIVE) InterlockedExchange(&WIN_LIVE->gone, 1);
     ShowWindow(A.hwnd, SW_HIDE);
     fdRelease(); // nascosta: i dialoghi tornano alle altre finestre di [z]f
