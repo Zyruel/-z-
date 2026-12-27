@@ -1774,6 +1774,11 @@ pool e della shell, non un difetto.
   - *Misurato:* il confronto, sul thread dell'osservatore, 1,38 µs (media di 1000 letture della
     data dall'handle, `prove\osservatore-prova.cpp`, NTFS, 3/12); dal `WATCH_MISSED` allo schermo è
     una rilettura come le altre (F12, "ultima ricarica").
+- **`ZF_DIETRO`** (solo z-f-dev): per le prove a soli messaggi. Le finestre di [z]f, anche quelle
+  aperte da dentro, compaiono in fondo senza attivarsi, restano in fondo quando un altro processo le
+  ripristina e non prendono la tastiera a un clic (`devDietro`, `main.cpp`). La impostano gli script di
+  `prove\`; con tasti o mouse veri non va usata, perché la finestra resta coperta. Il menu a comparsa
+  e le finestre di Windows (conferme, avanzamento di una copia) vanno davanti lo stesso.
 - **`ZF_LETTURA_LENTA`** (solo z-f-dev): la variabile d'ambiente `ZF_LETTURA_LENTA=<ms>` allunga ogni
   lettura di una cartella dopo l'ultima voce (`enumFindFirst`), come una rete lenta, per provare
   ciò che succede tra la lettura e `onListing`. Questa e le altre `ZF_*_LENT*` (collegamenti, totali,

@@ -275,8 +275,8 @@ static int tabAt(const std::wstring& path, bool skipActive = false) {
 // raise false: solo la scheda (openedElsewhere), senza portare la finestra davanti
 static void openFromOutside(const std::wstring& path, const std::wstring& select, bool raise = true) {
     if (raise) {
-        if (IsIconic(A.hwnd)) ShowWindow(A.hwnd, SW_RESTORE);
-        SetForegroundWindow(A.hwnd);
+        if (IsIconic(A.hwnd)) ShowWindow(A.hwnd, devDietro() ? SW_SHOWNOACTIVATE : SW_RESTORE);
+        if (!devDietro()) SetForegroundWindow(A.hwnd);
     }
     if (path.empty() && select.empty()) return; // solo "portami [z]f davanti"
     if (const int i = tabAt(path); i >= 0) {

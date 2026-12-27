@@ -206,7 +206,7 @@ static void closePendingUndo() {
     sessionReshown();
     if (A.pair.cmpBusy) cmpStart(); // prima di gone = 0: la generazione nuova non fa riprendere il lavoro fermato
     if (WIN_LIVE) InterlockedExchange(&WIN_LIVE->gone, 0);
-    ShowWindow(A.hwnd, SW_SHOW);
+    ShowWindow(A.hwnd, devDietro() ? SW_SHOWNA : SW_SHOW);
 }
 
 // Ricezione in una finestra del processo principale (findMainInstance)
@@ -393,6 +393,15 @@ static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
     workPost<WM_APP_STARTFAIL>(s.opener, new ProcStart{ s.opener, std::wstring(), std::wstring(), fail }, e);
 }
 
+static bool devDietro() {
+#ifdef ZF_DEV
+    static const bool on = GetEnvironmentVariableW(L"ZF_DIETRO", nullptr, 0) != 0;
+    return on;
+#else
+    return false;
+#endif
+}
+
 static int winRun(WinStart& s) {
     winStateNew();
     A.startOptions = s.options;
@@ -482,6 +491,14 @@ static int winRun(WinStart& s) {
         show = s.placeState == 1 ? (s.placeActive ? SW_SHOWMAXIMIZED : SW_MAXIMIZE) : s.placeState == 2 ? SW_SHOWMINNOACTIVE
              : s.placeActive ? SW_SHOWNORMAL : SW_SHOWNOACTIVATE;
     else if (s.behind) show = SW_SHOWNOACTIVATE; // un posto illeggibile (scritto a mano) non la porta davanti
+    // Nelle prove a messaggi anche una finestra aperta da dentro (il confronto, "Nuova finestra") va in
+    // fondo senza attivarsi (anche una salvata ingrandita, che qui si apre normale): chi la avvia non può
+    // chiederlo, e coprirebbe chi usa il PC
+    if (devDietro() && (show == SW_SHOWNORMAL || show == SW_SHOW || show == SW_SHOWDEFAULT || show == SW_SHOWNOACTIVATE
+                        || show == SW_MAXIMIZE)) {
+        SetWindowPos(A.hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        show = SW_SHOWNA; // com'è, senza attivarla né portarla in cima (poi: appWndProc)
+    }
     HWND fgBefore = GetForegroundWindow();
     winShowFirst(A.hwnd, show);
     // Per il registro della prova: loopStep la rimette a false quando attiva la finestra

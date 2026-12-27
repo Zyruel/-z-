@@ -79,7 +79,9 @@ class ProvaMsg(Prova):
         si.dwFlags |= 1          # STARTF_USESHOWWINDOW
         si.wShowWindow = 7       # SW_SHOWMINNOACTIVE
         args = [self.exe] + ([] if principale else ["--new-window"]) + list(altri) + ([cartella] if cartella else [])
-        self.proc = subprocess.Popen(args, cwd=ROOT, startupinfo=si)
+        # ZF_DIETRO: anche la finestra del confronto, aperta da dentro, va in fondo senza attivarsi (con --exe di una
+        # build senza la variabile compare ancora sopra le altre)
+        self.proc = subprocess.Popen(args, cwd=ROOT, startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"))
         self.pid = self.proc.pid
         for _ in range(200):
             time.sleep(0.05)

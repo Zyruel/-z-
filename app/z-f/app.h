@@ -743,6 +743,7 @@ static bool cmpWinStays(const std::wstring& path); // pair.cpp: nella finestra d
 static void cmpWinSetup(const std::wstring& right); // compare.cpp: la finestra del confronto nasce divisa: la cartella di partenza a sinistra, right a destra, collegate e col confronto acceso (winRun)
 static void cmpWinQuiet();                // compare.cpp: nella finestra del confronto barra laterale e anteprima restano chiuse (layout)
 static void cmpWinOpen(const std::wstring& left, const std::wstring& right); // main.cpp: una finestra del confronto sulle due cartelle
+static bool devDietro();                   // main.cpp: prove a messaggi (ZF_DIETRO, solo build di prova): le finestre non vanno davanti
 static void cmpNewCommand();              // compare.cpp: M_CMP_NEW, "Confronta" con due cartelle selezionate
 static void menuAimCheck();               // menu.cpp: il menu della lista si chiude se cambia ciò su cui agirebbe (ogni frame)
 static void menuAimClose();               // menu.cpp: un menu che si chiude da sé perché sono cambiati i file

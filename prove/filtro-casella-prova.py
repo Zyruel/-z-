@@ -83,7 +83,7 @@ AVVISI = (
     ("app/z-f/input.cpp", "static bool msgAppCommand(HWND hwnd, LPARAM lp) {",
      "static bool msgAppCommand(HWND hwnd, WPARAM wp, LPARAM lp) {"),
     ("app/z-f/input.cpp", "msgAppCommand(hwnd, lp)", "msgAppCommand(hwnd, wp, lp)"),
-    ("app/z-f/tabs.cpp", "        SetForegroundWindow(A.hwnd);\n    }\n    if (path.empty()",
+    ("app/z-f/tabs.cpp", "        if (!devDietro()) SetForegroundWindow(A.hwnd);\n    }\n    if (path.empty()",
      "    }\n    if (path.empty()"),
     # con «tardi» nel nome l'esito di una rinomina arriva 3 s dopo lo spostamento: la rilettura lo precede
     ("app/z-f/fileops.cpp", "        err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();\n",

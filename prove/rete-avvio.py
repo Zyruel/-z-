@@ -49,7 +49,8 @@ def casi(cartella):
 def un_giro(exe, argomenti, attesa):
     p = Prova(exe)
     t0 = time.perf_counter()
-    p.proc = subprocess.Popen([exe, "--new-window"] + argomenti, cwd=FZ["ROOT"])
+    p.proc = subprocess.Popen([exe, "--new-window"] + argomenti, cwd=FZ["ROOT"],
+                              env=dict(os.environ, ZF_DIETRO="1"))  # non prende il fuoco a chi usa il PC
     p.pid = p.proc.pid
     try:
         h = 0
@@ -98,7 +99,7 @@ def main():
         sys.exit("z-f-dev aperti (PID %s): dati e messaggi sono in comune; chiudili per PID" % " ".join(map(str, aperti)))
     s = FZ["libero_s"]()
     if not forza and s < FZ["LIBERO_S"]:
-        sys.exit("il PC è fermo da %.0f s (servono %d): una finestra nuova può prendergli il fuoco" % (s, FZ["LIBERO_S"]))
+        sys.exit("il PC è fermo da %.0f s (servono %d): qualcuno lo sta usando (--forza per partire lo stesso)" % (s, FZ["LIBERO_S"]))
     FZ["salva_dati"]()
     tutto_ok = True
     try:

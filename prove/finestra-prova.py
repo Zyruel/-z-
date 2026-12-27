@@ -36,7 +36,8 @@
 #                                                                            IsZoomed/IsIconic dopo ognuno e la finestra chiusa dopo "chiudi" (la finestra
 #                                                                            non c'è più). Ingrandisce e riduce: solo a PC fermo da 20 s
 # x y sono dell'area interna, in pixel veri (lo script è per monitor, come le app). Con più finestre dello
-# stesso processo (Ctrl+N) il PID prende la prima dall'alto: `--hwnd <esadecimale>` (da `elenco`) sceglie.
+# stesso processo (Ctrl+N) il PID prende la prima dall'alto: `--hwnd <esadecimale>` (da `elenco`) sceglie. Con
+# ZF_DIETRO una finestra nuova va in fondo, e la prima dall'alto resta quella di prima: serve `--hwnd`.
 # Le finestre di servizio dello stesso processo (il menu a comparsa del launcher, `z-f-dev-popup`, e l'avviso
 # `z-f-dev-popup-avviso`) si scelgono con `--classe popup` o `--classe popup-avviso` (o con `--hwnd`): senza,
 # i comandi vanno alla finestra principale anche quando il menu è aperto. Con [z]f spento il menu è un processo

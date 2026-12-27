@@ -87,6 +87,7 @@ def run(name, giro):
             return False, "il server non parte (server.txt)"
         # Senza ereditare l'uscita: Bash aspetterebbe la finestra (/prova)
         win = subprocess.Popen([copy, "--new-window", "--aggiorna-da=" + base],
+                               env=dict(os.environ, ZF_DIETRO="1"),  # non prende il fuoco a chi usa il PC
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         st = pages = ms = None
         end = time.time() + 15  # il controllo parte 2 s dopo il primo frame (UPD_DELAY_TEST)

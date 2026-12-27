@@ -759,6 +759,11 @@ static void msgCaptureLost(HWND hwnd, LPARAM lp) {
     }
 }
 
+// SetFocus porta davanti la finestra anche da sola: nelle prove a messaggi no (devDietro)
+static void focusTake(HWND hwnd) {
+    if (!devDietro()) SetFocus(hwnd);
+}
+
 static void msgLeftDown(HWND hwnd, WPARAM wp, LPARAM lp) {
     if (rightGesture()) return; // il gesto del destro in corso: il sinistro non fa niente
     tipHide();
@@ -766,8 +771,8 @@ static void msgLeftDown(HWND hwnd, WPARAM wp, LPARAM lp) {
     g_actClick.at = -1e9; // vale solo per il doppio clic subito dopo l'attivazione: un clic nuovo lo chiude (la attiva più sotto, se serve)
     int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
     tabBarPress(y);
-    if (statsAt(x, y)) { SetFocus(hwnd); return; } // nel pannello F12 il clic non va a ciò che copre
-    if (fieldMouseDown(x, y, (wp & MK_SHIFT) != 0, false)) { SetFocus(hwnd); return; } // anche nella tendina dei profili
+    if (statsAt(x, y)) { focusTake(hwnd); return; } // nel pannello F12 il clic non va a ciò che copre
+    if (fieldMouseDown(x, y, (wp & MK_SHIFT) != 0, false)) { focusTake(hwnd); return; } // anche nella tendina dei profili
     if (A.menu.open) { // clic fuori: chiude e basta, come i menu di Windows
         if (menuInside(x, y)) { A.menu.pressed = true; A.menu.pressedDbl = false; return; }
         // eccezione: da un menu del percorso si passa direttamente a quello di un altro "›"
@@ -783,7 +788,7 @@ static void msgLeftDown(HWND hwnd, WPARAM wp, LPARAM lp) {
     int sideOffHit = x < A.sidebar.w ? sideOffAt(x, y) : -1;
     float sideOffX = sideOffHit >= 0 ? sideGlyphX(sideOffHit) : 0;
     if (favConfirmPress(x, y)) return; // il secondo clic sul cestino o su "Togli?"; altrove la conferma si annulla
-    SetFocus(hwnd);
+    focusTake(hwnd);
     if (gotoMouseDown(x, y, false, (wp & MK_CONTROL) != 0)) return;
     if (optionsMouseDown(x, y)) return;
     if (cmpColDown(x, y)) return; // intestazione della colonna di mezzo del confronto: ordina, o l'imbuto apre il filtro
@@ -1608,6 +1613,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_RBUTTONDOWN: msgRightDown(lp); return 0;
     case WM_RBUTTONUP: if (msgRightUp()) return 0; break;
+#ifdef ZF_DEV
+    case WM_WINDOWPOSCHANGING: // prove a messaggi: resta in fondo anche quando un altro processo la ripristina
+        if (devDietro()) {
+            WINDOWPOS* p = (WINDOWPOS*)lp;
+            if (!(p->flags & SWP_NOZORDER)) p->hwndInsertAfter = HWND_BOTTOM;
+            p->flags |= SWP_NOACTIVATE;
+        }
+        break;
+#endif
     case WM_KILLFOCUS:
         tipHide();
         menuClose();

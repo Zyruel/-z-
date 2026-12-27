@@ -84,7 +84,8 @@ class Finestra:
         si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
         self.h = None
         self.ultimo_clic = self.ultimo_post = 0.0  # un processo nuovo non ha visto i clic di prima
-        self.p = subprocess.Popen([exe, "--new-window", cartella], startupinfo=si,
+        # ZF_DIETRO: anche le finestre aperte da dentro (il confronto, "Nuova finestra") vanno in fondo senza attivarsi
+        self.p = subprocess.Popen([exe, "--new-window", cartella], startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(500):
             time.sleep(0.02)
@@ -98,8 +99,8 @@ class Finestra:
         time.sleep(self.ridotta)
         U.ShowWindow(self.h, 4)  # SW_SHOWNOACTIVATE
         in_fondo(self.h)
-        # disabilitata: i messaggi le arrivano lo stesso, ma l'app a ogni clic chiama SetFocus, e la finestra
-        # andava in primo piano; ciò che si scrive al PC finiva lì, e perso il fuoco il cursore del filtro spariva
+        # disabilitata: i messaggi le arrivano lo stesso, ma senza ZF_DIETRO (--exe di un'altra build) l'app a ogni
+        # clic chiama SetFocus e va in primo piano: ciò che si scrive al PC finirebbe lì
         U.EnableWindow(self.h, False)
         r = W.RECT()
         U.GetClientRect(self.h, ctypes.byref(r))
