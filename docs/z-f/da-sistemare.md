@@ -14,7 +14,27 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **[z]f: menu chiuso da sé col mouse fermo, il tooltip non torna** (prove a schermo del 27/12, mouse vero). Destro su
+  una voce, mouse fermo su un'altra riga, il file della voce rinominato da fuori: il menu si chiude e la riga sotto il
+  mouse si riaccende, ma il tooltip non compare (aspettati 5 s); compare appena il mouse si muove. La prova scritta col
+  menu che si chiude da sé si aspettava il tooltip; il DESIGN comune (§7, "Tooltip") non dice niente di questo caso.
+  Deduzione dal codice: `tipTrack` (`core/tooltip.cpp`) parte dai movimenti del mouse, e `menuAimClose` (`menu.cpp`) non
+  lo richiama. Scelta: deve tornare da solo, o resta così (come dopo Esc: non provato).
+
+- [ ] **[z]f: con la casella del nome aperta, trascinando sulla sua riga l'etichetta dice «Sposta in …»** (prove a
+  schermo del 27/12, prompt 202). F2 su una cartella, nome nuovo scritto e non confermato, un file trascinato col destro
+  da Explorer sulla riga: l'etichetta dice «Sposta in sotto» (il nome di prima); al rilascio il nome si applica e non
+  succede altro (nessun menu, nessuna copia). Il DESIGN ("Ciò che si sta rinominando non si apre col nome di prima")
+  dice che trascinandoci sopra il cursore è il divieto; il codice lo dà solo a rinomina partita (`renameInFlight`,
+  `drag.cpp`). Scelta: divieto anche a casella aperta, o così (il rilascio conferma il nome).
+
 ## Da correggere
+
+- [ ] **[z]f: il tasto Menu apre il menu due volte, alla pressione e al rilascio** (prove a schermo del 27/12, tasto vero,
+  copia con gli appunti finti: due «menu aperto» nel registro a ogni pressione). Il menu resta aperto, ma al rilascio
+  l'evidenziazione torna sulla prima voce; Esc lo chiude e il tasto lo riapre. Deve aprirsi una volta sola. Visto nel
+  codice: `case VK_APPS` in `onKey` e, al rilascio, il `WM_CONTEXTMENU` di Windows in `msgContextMenu` (`input.cpp`).
+  Le due strade ci sono anche nel codice della 1.0.0-beta.16 (letto, non provato su quella build).
 
 - [ ] **[z]f: «Apri con» e altri comandi usano il nome di prima di ciò che si sta rinominando** (prompt 206 e sua
   revisione, visto leggendo il codice, non provato). Serve una rinomina lenta (rete): riaperto il menu sulla voce che ha
