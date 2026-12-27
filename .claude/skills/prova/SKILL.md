@@ -340,13 +340,14 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `finestra-prova.py <pid> --classe popup foto|muovi|clic`: il PID è quello che dice `elenco` o
   `finestre.ps1`, di solito [z]f acceso; senza `--classe` i comandi vanno alla finestra principale);
 - `prove\confronto-messaggi-prova.py <vedi|menu|rete-conferma no|si|locale|grande no|si|primo-clic|doppio-clic
-  [stesso-ordine]|gruppi-stato|rete-elimina|lotto-gesto [premuto] [fine]|lotto-gesto doppio [destro]|lotto-totali|cache-altro-lato>`
+  [stesso-ordine]|gruppi-stato|rete-elimina|lotto-gesto [premuto] [fine]|lotto-gesto doppio [destro]|lotto-totali|cache-altro-lato|ferma [naviga] [rete]|riapre [finito]>`
   (dal 157): le prove del confronto a soli messaggi, con una
   finestra ridotta e senza tasti veri; alla finestra della shell si risponde con `prove\premi-shell.ps1`.
   `--exe <file>` prova una build di prima. `lotto-gesto`, `lotto-totali` e `cache-altro-lato` (dal 171)
   usano `ZF_CONTENUTO_LENTO=<ms>` (ogni gruppo del confronto per contenuto dura di più),
   `ZF_TOTALE_LENTO=<ms>` (ogni conto di una cartella dura di più) e `ZF_CACHE_PIENA` (cache delle
-  dimensioni piena, ogni totale scaduto), solo z-f-dev. Le prove con tasti veri
+  dimensioni piena, ogni totale scaduto), solo z-f-dev. `ferma` e `riapre` (dal 181) usano
+  `ZF_CONFRONTO_FILE_LENTO=<ms>` (ogni coppia di una visita dura di più). Le prove con tasti veri
   (`confronto-azioni-prova.py`, `confronto-prova.py`, `riquadri-prova.py`) vogliono il PC fermo;
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
@@ -975,6 +976,9 @@ della finestra"), e il codice dice il thread.
 - **F12 si aggiorna solo con un frame:** una misura che non cambia niente a schermo (il tema
   applicato di nuovo uguale, prompt 010) resta col valore di prima finché qualcosa non ridisegna:
   si muove il mouse sulla lista, poi si legge.
+- **File «nuovi»:** se la misura legge file appena creati, li crea un processo a sé (Python), non l'exe di
+  prova: l'antivirus controlla alla chiusura i file scritti da un exe non firmato, e la lettura dopo non lo
+  vede (prompt 181: `prove\confronto-contenuto-coppie.py`).
 - Un peggioramento si discute con Zyruel prima di tenerlo.
 
 ## 8. Cosa resta
