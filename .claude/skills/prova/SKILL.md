@@ -933,7 +933,9 @@ della finestra"), e il codice dice il thread.
   lo lascia fermo. La stessa build contro sé stessa (2/12, 3 giri):
   differenze entro 1–2 ms, il rumore da cui partire. Dà anche "frame" e "frame 90%" (tempo trascorso di
   un frame, due decimali): così il frame si confronta senza schermo (prompt 032: 0,09 ms con la
-  cartella utente). La build di prima deve avere la misura (dal prompt 032), altrimenti "-".
+  cartella utente). La build di prima deve avere la misura (dal prompt 032), altrimenti "-". Tutti e due
+  gli exe si chiamano `z-f-dev*.exe`: una copia tenuta da parte è `z-f-dev-prima.exe`, non
+  `z-f-prima.exe`, che lo script rifiuta.
 - **Un programma di `prove\` prima e dopo un cambio:**
   `bash prove/confronto.sh <prove/programma.cpp> [ref, predefinito HEAD] [giri, predefinito 5]`.
   Compila il programma della cartella sul codice del ref (copia temporanea `build\confronto-prima`,
