@@ -38,7 +38,8 @@
 #                         dall'avviso del launcher: il confronto fermato riparte e finisce; a calcolo finito non riparte
 #   avanzamento [cartelle|file|senza|cambi|vedi]  il confronto dice a che punto è (182): conteggi nella barra in fondo, anello
 #                         sulla riga in lettura, ⋯ su quelle in coda; «cambi»: entrare in una cartella, l'interruttore e la
-#                         chiusura a metà; «vedi [scala=1.75] [chiaro] [stretta=X]»: solo la foto avz-foto-*.png.
+#                         chiusura a metà; «ridotta»: nessun frame continuo a finestra ridotta, nascosta o con le righe
+#                         in lettura fuori vista; «vedi [scala=1.75] [chiaro] [stretta=X]»: solo la foto avz-foto-*.png.
 #                         Ritardi: ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO, ZF_CARTELLA_LENTA
 #   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
@@ -835,6 +836,7 @@ def prova_ferma(p, args):
 
 RIGHE_MEZZO = (476, 98, 32)          # la colonna di mezzo: x, y della prima riga, larghezza (righe alte 26)
 BARRA_DX = (516, 645, 250, 26)       # la barra in fondo del riquadro destro, a sinistra dell'interruttore
+SCRITTA_DX = (712, 648, 60, 22)      # lì dentro (sotto la linea della barra), dove c'è solo la scritta dell'avanzamento: a confronto finito è fondo
 
 
 def riga_mezzo(p, nome, n):
@@ -848,6 +850,27 @@ def segni_in(f):
     w, _, righe, _ = R["png_leggi"](f)
     fondo = sum(righe[0][0:3])
     return sum(abs(sum(r[i:i + 3]) - fondo) > 30 for r in righe for i in range(0, 3 * w, 3))
+
+
+def cpu_al_secondo(pid, secondi=4.0):
+    """I millisecondi di CPU al secondo del processo pid (nucleo e utente): a riposo circa 0, con un anello che gira decine"""
+    from ctypes import wintypes as W
+    K = ctypes.WinDLL("kernel32")
+    K.OpenProcess.restype = W.HANDLE
+    K.GetProcessTimes.argtypes = [W.HANDLE] + [ctypes.POINTER(W.FILETIME)] * 4
+    K.CloseHandle.argtypes = [W.HANDLE]
+    h = K.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+
+    def ms():
+        t = [W.FILETIME() for _ in range(4)]
+        K.GetProcessTimes(h, *[ctypes.byref(x) for x in t])
+        return sum(x.dwHighDateTime << 32 | x.dwLowDateTime for x in t[2:]) / 1e4
+
+    a = ms()
+    time.sleep(secondi)
+    d = (ms() - a) / secondi
+    K.CloseHandle(h)
+    return d
 
 
 def cartelle_grandi(base, sotto, file_per_sotto):
@@ -865,9 +888,10 @@ def prova_avanzamento(p, args):
     «cartelle» (predefinito): tre cartelle grandi col contenuto, una in lettura e due in coda; il conteggio dei file sale
     prima che la cartella finisca; alla fine testo e anello spariscono. «file»: 4000 file sciolti, «N di M file». «senza»: il
     confronto per data e dimensione, solo le cartelle. «cambi»: entrare in una cartella, l'interruttore e la chiusura a metà
-    lavoro non lasciano numeri né anelli. Ritardi solo di z-f-dev (ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO,
+    lavoro non lasciano numeri né anelli. «ridotta»: a finestra ridotta o nascosta, o con le righe in lettura fuori vista,
+    nessun frame continuo (CPU del processo). Ritardi solo di z-f-dev (ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO,
     ZF_CARTELLA_LENTA); il registro dice conteggi e righe in lettura (ZF_LOG_AVANZAMENTO)"""
-    caso = next((a for a in args if a in ("cartelle", "file", "senza", "cambi", "vedi")), "cartelle")
+    caso = next((a for a in args if a in ("cartelle", "file", "senza", "cambi", "ridotta", "vedi")), "cartelle")
     base = os.path.join(TEMP, "confronto-avanzamento-dati")
     os.environ["ZF_LOG_AVANZAMENTO"] = "1"
 
@@ -985,6 +1009,37 @@ def prova_avanzamento(p, args):
         ok &= esito("cambi: chiusa a metà, la finestra principale resta", w not in p.finestre() and len(p.finestre()) == 1, str(p.finestre()))
         return ok
 
+    if caso == "ridotta":
+        cartelle_grandi(base, 0, 200)
+        os.environ["ZF_CONTENUTO_FILE_LENTO"] = "60000"  # i primi 16 file si leggono per un minuto: l'anello resta sulle prime righe
+        Z["imposta_dati"]("confronto_contenuto=1")
+        w = apri(p, base)
+        time.sleep(1.0)
+        U = ctypes.WinDLL("user32")
+        U.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        c = cpu_al_secondo(p.pid)
+        ok = esito("ridotta: a finestra visibile l'anello gira", c > 15, "%.1f ms di CPU al secondo" % c)
+        U.ShowWindow(w, 7)                               # SW_SHOWMINNOACTIVE
+        time.sleep(1.0)
+        c = cpu_al_secondo(p.pid)
+        ok &= esito("ridotta: a finestra ridotta nessun frame continuo", c < 10, "%.1f ms/s" % c)
+        U.ShowWindow(w, 4)                               # SW_SHOWNOACTIVATE
+        time.sleep(1.0)
+        c = cpu_al_secondo(p.pid)
+        ok &= esito("ridotta: ripristinata, l'anello torna a girare", c > 15, "%.1f ms/s" % c)
+        U.ShowWindow(w, 0)                               # SW_HIDE: come la chiusura in attesa di una copia (closeDeferred)
+        time.sleep(1.0)
+        c = cpu_al_secondo(p.pid)
+        ok &= esito("ridotta: a finestra nascosta nessun frame continuo", c < 10, "%.1f ms/s" % c)
+        U.ShowWindow(w, 8)                               # SW_SHOWNA
+        time.sleep(1.0)
+        fp(p.pid, "tasto", "0x23")                       # Fine: in vista solo righe in coda
+        time.sleep(1.5)
+        foto(p, "avz-ridotta-fine")
+        c = cpu_al_secondo(p.pid)
+        ok &= esito("ridotta: righe in lettura fuori vista, nessun frame continuo", c < 10, "%.1f ms/s" % c)
+        return ok
+
     if caso == "vedi":
         # Per le foto: «scala=1.75», «chiaro», «stretta=620» (il divisore dei lati trascinato lì), «file» a parte sopra
         opz = dict(a.split("=", 1) for a in args if "=" in a)
@@ -1021,6 +1076,7 @@ def prova_avanzamento(p, args):
     r0b, r1b = riga_mezzo(p, "avz-r0b", 0), riga_mezzo(p, "avz-r1b", 1)
     time.sleep(3.0)
     n2 = ritaglio(p, "avz-barra2", *BARRA_DX)
+    s2 = ritaglio(p, "avz-scritta2", *SCRITTA_DX)
     foto(p, "avz-2")
     coppie = numeri("avanzamento, coppie")
     ok = esito("cartelle: il conteggio sale dentro la prima cartella (meno di 3000)", len(coppie) >= 2 and coppie[-1] > coppie[0] and coppie[-1] < 3000,
@@ -1033,6 +1089,8 @@ def prova_avanzamento(p, args):
     ok &= esito("cartelle: finisce", finito(120))
     time.sleep(1.5)
     foto(p, "avz-3")
+    s3 = ritaglio(p, "avz-scritta3", *SCRITTA_DX)
+    ok &= esito("cartelle: finito, la scritta nella barra va via", segni_in(s2) >= 4 > segni_in(s3), "%d, poi %d punti" % (segni_in(s2), segni_in(s3)))
     for n in range(3):
         r = riga_mezzo(p, "avz-fine-r%d" % n, n)
         ok &= esito("cartelle: finito, riga %d senza anello né glifo" % n, segni_in(r) < 4, "%d punti" % segni_in(r))

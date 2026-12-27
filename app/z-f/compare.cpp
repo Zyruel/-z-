@@ -993,10 +993,11 @@ static void cmpFixAll() {
 // Dopo l'unione per nome (cmpRun) restano righe "in calcolo" (CMP_BUSY): due file della stessa dimensione che solo
 // il contenuto distingue (per contenuto), e ogni cartella che c'è da tutte e due le parti. Un secondo thread le
 // risolve, i file a gruppi e le cartelle una alla volta, leggendo più file insieme (comparefs.cpp): prima i file,
-// perché si vedono subito e costano meno, poi le cartelle. Consegna a lotti (ui::CMP_DEEP_BATCH_MS e _N: ogni lotto
-// è un rifacimento della vista) e smette appena la generazione di cmpLatest non è più la sua (una navigazione, la
-// rilettura di una delle due cartelle, il confronto spento o l'opzione cambiata) o la finestra si chiude, anche in
-// attesa di un'operazione sui file (WinLive::gone).
+// perché si vedono subito e costano meno, poi le cartelle. Consegna gli esiti a lotti (ui::CMP_DEEP_BATCH_MS e _N:
+// un lotto rifà la vista se dipende dallo Stato) e in mezzo l'avanzamento, al più uno ogni CMP_DEEP_BATCH_MS.
+// Smette appena la generazione di cmpLatest non è più la sua (una navigazione, la rilettura di una delle due
+// cartelle, il confronto spento o l'opzione cambiata) o la finestra si chiude, anche in attesa di un'operazione
+// sui file (WinLive::gone).
 
 // na e nb sono gli offset del nome nei `names` dei due lati: i percorsi interi li costruisce il thread (100.000
 // righe in calcolo: 33 ms sul thread UI, F12 «preparazione»), qui si copiano solo i numeri
@@ -1804,10 +1805,12 @@ static void cmpColDraw(double dt) {
         if (A.cur && A.listH > 0) {
             clipBegin(x, A.listTop, x + w, A.listTop + A.listH);
             const float ringD = floorf(FI.lineH * ui::SPIN_SIZE);
+            // L'anello solo dove si vede (DESIGN comune §5): è l'unica animazione che chiede frame di continuo, e il
+            // ciclo del motore disegna anche a finestra ridotta o nascosta (chiusa in attesa di una copia)
+            const bool shown = IsWindowVisible(A.hwnd) && !IsIconic(A.hwnd);
             cmpColEachRow([&](const CmpColCell& c, float y) {
                 const float cy = y + A.rowH * 0.5f;
-                // L'anello solo dove si vede (DESIGN comune §5): è l'unica animazione che chiede frame di continuo
-                if (c.ring && cy >= A.listTop && cy < A.listTop + A.listH) drawSpinner(x + w * 0.5f, cy, ringD, C_DIM);
+                if (c.ring && shown && cy >= A.listTop && cy < A.listTop + A.listH) drawSpinner(x + w * 0.5f, cy, ringD, C_DIM);
                 else if (c.glyph) cmpColGlyphDraw(c.glyph, x, w, y);
             });
             // Entrando in una cartella i glifi si dissolvono come le righe dei lati (la stessa copertura di drawListItems)

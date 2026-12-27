@@ -44,6 +44,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z] (motore): un'animazione continua chiede frame anche a finestra ridotta o nascosta** (revisione del 182).
+  `render` (`core/loop.cpp`) non guarda se la finestra si vede e usa le misure che aveva (`gfxResize` ignora 0×0),
+  quindi un `drawSpinner` in attesa continua a disegnare. Misurato con l'anello del confronto: 94 ms di CPU al secondo
+  a icona, 59 nascosta; lì è corretto in `cmpColDraw`. Per gli altri anelli (una voce di «Vai a», una condivisione che
+  si riapre nella barra laterale, il controllo degli aggiornamenti) è una deduzione, non misurata. Da fare da
+  `dev-core`: non animare una finestra che non si vede.
+
 - [ ] **[z]f: `destinazione-vaia-prova.py`, un blocco si è fermato nella suite intera** (prompt 182, 27/12, una volta su
   una). Dopo «confronto, cursore e selezione su due righe» la prova è uscita con «nessuna copia finta aspettava di
   essere lasciata andare» (il blocco «copia mentre il lato resta senza voci in vista», deduzione dall'ordine). Lo stesso
@@ -120,6 +127,8 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `prove/confronto-messaggi-prova.py`). «I totali delle cartelle restano», 0 punti chiari a destra: 2 lanci su 4 col
   codice del 201 e 1 su 3 con quello di prima. Causa non cercata. Da fare: guardare la foto di un lancio fallito e
   capire se il totale manca o non è ancora arrivato quando la prova guarda.
+  - Nella revisione del 182, confrontando due cartelle di 3 sottocartelle identiche (10 o 3.000 file ognuna), il lato
+    destro non ha i totali, nemmeno 6 s dopo, il sinistro sì: con la build del 182 e con quella di prima (foto).
 
 - [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
   prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la

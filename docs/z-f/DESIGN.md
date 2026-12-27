@@ -222,8 +222,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - **A che punto è**, mentre il confronto lavora:
     - **L'anello** (`drawSpinner`, `ui::SPIN_SIZE`, `C_DIM`) sta al posto di ⋯ sulla riga che si
       sta leggendo: la cartella in visita, o i file in lettura. ⋯ resta alle righe in coda. Compare
-      dopo `LOADING_AFTER`, fa almeno un giro e sta solo sulle righe in vista; con `animazioni=0`
-      è fermo.
+      dopo `LOADING_AFTER`, fa almeno un giro e sta solo sulle righe in vista, con la finestra a
+      schermo (a icona o nascosta non si disegna: zero CPU); con `animazioni=0` è fermo. Il resto
+      del giro su una riga appena decisa è solo disegno: il tooltip dice già lo stato nuovo (niente,
+      se è uguale).
     - **Il tooltip** dell'anello dice «In lettura», sotto «Si sta leggendo il contenuto» (senza
       «Per contenuto», «Si sta guardando dentro la cartella»); quello di ⋯ «In coda», sotto «Si
       legge dopo le altre».
@@ -235,6 +237,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       precedenza. Il filtro vuoto e non in uso si stringe fino al suo minimo per fargli posto, e
       «N selezionati» tiene il suo. La larghezza è quella delle cifre più larghe, così non salta a
       ogni cifra.
+    - Un avviso nella barra di quel riquadro ha la precedenza sull'avanzamento, finché c'è.
   - **Ordine, gruppi e filtro per stato** dall'intestazione della colonna centrale: senza titolo,
     con la freccia dell'ordine e l'imbuto del filtro (a destra, l'imbuto compare al passaggio del
     mouse) come le altre colonne; il clic ordina, l'imbuto filtra, il destro apre il menu dei

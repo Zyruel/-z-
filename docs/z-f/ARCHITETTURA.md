@@ -2500,7 +2500,7 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   (`WM_APP_CMPDEEP`, `onCmpDeep`) parte ogni `CMP_DEEP_BATCH_MS` o `CMP_DEEP_BATCH_N` esiti e rifà
   la vista (`cmpViewApply`); un lotto senza esiti, quello di «A che punto è», no.
 - **A che punto è, il thread:** mentre aspetta i lettori (`cmpParallel`, ogni `CMP_WAIT_MS`) o
-  visita una cartella (`cmpTree`, a ogni sottocartella; `cmpDirRead`, ogni 256 voci), `cmpDeepRun`
+  visita una cartella (`cmpTree`, a ogni sottocartella; `cmpDirRead`, ogni `CMP_DIR_TICK_N` voci), `cmpDeepRun`
   manda un lotto al massimo ogni `CMP_DEEP_BATCH_MS`, anche senza esiti, ma solo se è cambiato (e
   subito dopo una lettura che aveva l'anello). Porta le coppie di
   file decise (`pairs`, contate dai lettori) e le righe in lettura da almeno `LOADING_AFTER`
@@ -2511,11 +2511,15 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   si svuotano a ogni generazione nuova (`cmpProgressDrop`) e non si mostrano mentre un lato legge
   un'altra cartella (`cmpProgressLive`). L'avanzamento (`drawBarCmpProgress`, prima del filtro)
   compare col timer 28 dopo `LOADING_AFTER`, con la larghezza di `digitsWidth`.
+- **L'anello e i frame:** `cmpColDraw` lo disegna solo con la finestra visibile e non ridotta a
+  icona: chiede frame di continuo, e il ciclo del motore disegna anche una finestra che non si vede.
 - *Misurato, a che punto è* (27/12/2026, z-f-dev MSVC, 96 DPI, letture rallentate,
   `prove\confronto-messaggi-prova.py avanzamento`): con l'anello in vista frame mediana 0,14 ms,
   99% 0,28; F12 preparazione 0,15 ms (peggiore 0,92), «colonna di mezzo» 0,01 ms (peggiore 0,07).
   Con la riga in lettura fuori vista, o a confronto finito, nessun frame continuo (gli stessi frame
-  aspettando 2 o 22 s). Il tempo del confronto, nell'app, 8.000 coppie da 4 KB: 200–270 ms.
+  aspettando 2 o 22 s). A finestra ridotta, nascosta o con la riga fuori vista: 0 ms di CPU al
+  secondo (`avanzamento ridotta`). Il tempo del confronto, nell'app, 8.000 coppie da 4 KB: circa
+  235 ms sciolte, 285–325 ms in 4 cartelle.
 - **Quando smette:** l'arrivo di una cartella nuova o riletta (non la partenza della navigazione),
   il confronto spento o l'opzione cambiata portano una generazione nuova e il thread smette da sé.
   A finestra chiusa, anche se aspetta ancora una copia per sparire, lo `stop()` del lavoro guarda

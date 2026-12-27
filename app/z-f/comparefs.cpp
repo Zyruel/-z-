@@ -302,7 +302,7 @@ static bool cmpDirRead(const std::wstring& path, std::vector<CmpDirItem>& out, s
         it.mtime = ((uint64_t)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime;
         out.push_back(std::move(it));
         if (out.size() > maxItems) { FindClose(h); return true; }
-        if ((out.size() & 255) == 0) watch.tick(); // una cartella grande (in rete, secondi) non ferma l'avanzamento
+        if (out.size() % ui::CMP_DIR_TICK_N == 0) watch.tick(); // una cartella grande (in rete, secondi) non ferma l'avanzamento
     } while (FindNextFileW(h, &fd));
     DWORD err = GetLastError();
     FindClose(h);
