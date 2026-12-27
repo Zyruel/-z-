@@ -1,5 +1,5 @@
 # 182 · [z]f: il confronto dice a che punto è
-Stato: pronto · Dopo: 181 (stesse funzioni: `cmpDeepRun`, `cmpTree`, `cmpParallel`) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
+Stato: in corso · ramo dev-zf, in .claude/worktrees/z-f · Dopo: 181 (stesse funzioni: `cmpDeepRun`, `cmpTree`, `cmpParallel`) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `.claude/worktrees/z-f`
 
 ## Obiettivo
 Mentre il confronto lavora si vede quale riga sta leggendo (l'anello di punti), quali aspettano (⋯) e quanto ha
