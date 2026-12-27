@@ -975,6 +975,9 @@ della finestra"), e il codice dice il thread.
 - **F12 si aggiorna solo con un frame:** una misura che non cambia niente a schermo (il tema
   applicato di nuovo uguale, prompt 010) resta col valore di prima finché qualcosa non ridisegna:
   si muove il mouse sulla lista, poi si legge.
+- **File «nuovi»:** se la misura legge file appena creati, li crea un processo a sé (Python), non l'exe di
+  prova: l'antivirus controlla alla chiusura i file scritti da un exe non firmato, e la lettura dopo non lo
+  vede (prompt 181: `prove\confronto-contenuto-coppie.py`).
 - Un peggioramento si discute con Zyruel prima di tenerlo.
 
 ## 8. Cosa resta
