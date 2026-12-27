@@ -11,6 +11,14 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## A che punto è il confronto (prompt 182, z-f-dev, dicembre 2026)
+
+Provato a messaggi (`prove\confronto-messaggi-prova.py avanzamento`): anello, ⋯, conteggi nella barra, cambi a metà. I
+tooltip vogliono il mouse vero:
+- con «Per contenuto» acceso e una lettura lunga, mouse fermo sull'anello: «In lettura», sotto «Si sta leggendo il
+  contenuto»; su ⋯: «In coda», sotto «Si legge dopo le altre»;
+- senza «Per contenuto», sull'anello: «In lettura», sotto «Si sta guardando dentro la cartella».
+
 ## Scambio dell'exe, riquadri del confronto e «Vai a»: le correzioni del 165 (z-f-dev, dicembre 2026)
 
 Provato col codice vero fuori dalla finestra (`uscita-scambio-prova.cpp`, `confronto-stato-prova.cpp` con `cmpCarryMatch`,

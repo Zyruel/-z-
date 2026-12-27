@@ -35,7 +35,27 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   rete. Che le ottiche contino come la rete era una scelta di Claude da confermare. Scelta: 32 (così), 16 come in
   locale, o poche (1–2) solo per le ottiche.
 
+- [ ] **[z]f: nel confronto il filtro vuoto si stringe per far posto all'avanzamento** (prompt 182). Il prompt dice che
+  filtro, conteggi e interruttore hanno la precedenza, e anche che «il filtro si adatta a ciò che resta»: com'è, il
+  filtro vuoto e non in uso si stringe fino al minimo (a 100%, con la finestra di partenza, si legge «Filtra …») e
+  l'avanzamento sta intero più spesso; mentre si usa tiene la sua larghezza. Scelta: così (consiglio di Claude: il
+  filtro vuoto non dice niente di più), oppure il filtro tiene sempre la sua larghezza e l'avanzamento si accorcia o
+  va via prima.
+
 ## Da correggere
+
+- [ ] **[z]f: `destinazione-vaia-prova.py`, un blocco si è fermato nella suite intera** (prompt 182, 27/12, una volta su
+  una). Dopo «confronto, cursore e selezione su due righe» la prova è uscita con «nessuna copia finta aspettava di
+  essere lasciata andare» (il blocco «copia mentre il lato resta senza voci in vista», deduzione dall'ordine). Lo stesso
+  blocco da solo, e poi i 19 casi rimasti insieme, passano. La causa non è capita: se si ripete, guardare il registro
+  della copia finta prima di cambiare i tempi.
+
+- [ ] **[z]f: nel confronto una cartella ferma in una sola chiamata non ha l'anello finché non torna** (`/controllo`
+  del 182). La cartella in visita si annuncia al primo giro dopo `LOADING_AFTER` (`cmpDeepRun`, `watch.tick`): durante
+  una `FindFirstFileExW` o `FindNextFileW` bloccata (disco che si sveglia, condivisione lenta mentre elenca) non ne
+  arriva nessuno e la riga resta ⋯ «In coda». Con «Per contenuto», appena si leggono i file l'anello compare; senza, in
+  rete le cartelle non si visitano. Strada: un messaggio all'inizio di ogni visita e la soglia contata
+  dall'interfaccia, con il timer 28.
 
 - [ ] **[z]f: nel confronto, entrando in una cartella lenta a leggersi il calcolo di prima continua** (revisione del 181,
   c'era già prima). `cmpLatest` cambia quando la cartella nuova arriva (`cmpListingArrived`), non quando la navigazione

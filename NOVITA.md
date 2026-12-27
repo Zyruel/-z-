@@ -23,6 +23,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 ### Novità
 
 - **Filtro come casella:** un clic sul campo del filtro dà frecce, selezione e appunti nel testo scritto. #27
+- **A che punto è il confronto:** un anello sulla riga in lettura, ⋯ su quelle in coda, e nella barra quanto è fatto.
 
 ### Ottimizzazioni
 

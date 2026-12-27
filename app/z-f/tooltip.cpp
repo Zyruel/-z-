@@ -604,6 +604,21 @@ static void tipGroupFollow() {
     }
 }
 
+// Il tooltip di un glifo della colonna di mezzo col mouse fermo: la riga passa da «In coda» a «In lettura» e poi al
+// suo stato. Senza più niente sotto il mouse si chiude. Da hoverFollowList, solo se si vede
+static void tipCmpFollow(int x, int y) {
+    if (T.kind != TIP_CMPSTATE || !T.visible) return;
+    int kind = TIP_NONE, index = -1;
+    cmpColTip(x, y, kind, index);
+    if (kind == TIP_CMPSTATE && index == T.index) return;
+    if (kind != TIP_CMPSTATE) tipHide();
+    else {
+        T.index = T.underIndex = index; // underIndex: il clic blocca il tooltip che c'è adesso (tipPress)
+        if (!tipBuild()) tipHide();
+    }
+    A.dirty = true;
+}
+
 // Il tooltip di una voce è legato alla voce, l'hover alla posizione nella vista: una ricarica col
 // mouse fermo (un file nuovo sopra) mette sotto il puntatore un'altra voce, o un Listing nuovo,
 // senza cambiare l'hover, e il tooltip resterebbe col nome di prima. Da hoverFollowList, dopo

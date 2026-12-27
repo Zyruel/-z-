@@ -219,11 +219,28 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     - La colonna ha le stesse fasce dei due lati (percorso, intestazione, lista, barre in fondo) e
       due linee ai lati; con i gruppi, le righe delle intestazioni di gruppo restano vuote. Se la
       vista non è Dettagli, si vede solo il fondo.
+  - **A che punto è**, mentre il confronto lavora:
+    - **L'anello** (`drawSpinner`, `ui::SPIN_SIZE`, `C_DIM`) sta al posto di ⋯ sulla riga che si
+      sta leggendo: la cartella in visita, o i file in lettura. ⋯ resta alle righe in coda. Compare
+      dopo `LOADING_AFTER`, fa almeno un giro e sta solo sulle righe in vista; con `animazioni=0`
+      è fermo.
+    - **Il tooltip** dell'anello dice «In lettura», sotto «Si sta leggendo il contenuto» (senza
+      «Per contenuto», «Si sta guardando dentro la cartella»); quello di ⋯ «In coda», sotto «Si
+      legge dopo le altre».
+    - **Nella barra in fondo** del riquadro destro, a sinistra dell'interruttore e in `C_DIM`:
+      «3 di 10 cartelle · 12.400 file»; senza cartelle «1.200 di 4.000 file»; senza «Per
+      contenuto» solo le cartelle. I file dentro le cartelle non hanno un totale: niente «di».
+      Compare dopo `LOADING_AFTER` e va via alla fine.
+    - Se non ci sta si accorcia in «3 di 10», poi va via: conteggi, interruttore e filtro hanno la
+      precedenza. Il filtro vuoto e non in uso si stringe fino al suo minimo per fargli posto, e
+      «N selezionati» tiene il suo. La larghezza è quella delle cifre più larghe, così non salta a
+      ogni cifra.
   - **Ordine, gruppi e filtro per stato** dall'intestazione della colonna centrale: senza titolo,
     con la freccia dell'ordine e l'imbuto del filtro (a destra, l'imbuto compare al passaggio del
     mouse) come le altre colonne; il clic ordina, l'imbuto filtra, il destro apre il menu dei
     gruppi. Il tooltip dice lo stato in parole: Diverso, Con differenze, Solo a sinistra, Solo a
-    destra, In calcolo, Non verificata. Nel menu delle colonne di un lato «Stato» non c'è.
+    destra, In lettura o In coda (sotto), Non verificata. Nel menu delle colonne di un lato
+    «Stato» non c'è.
 - **Stato e tinta:** ogni voce dei due lati ha uno stato, *uguale*, *diverso* o *solo qui*, nel
   glifo della colonna centrale (sopra) e in una tinta della riga (§2 del DESIGN comune: `C_CMP_DIFF`
   ambra per diverso, `C_CMP_ONLY` verde per solo qui; *uguale* non ha tinta, la riga normale è già

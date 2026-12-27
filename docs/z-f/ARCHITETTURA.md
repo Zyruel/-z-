@@ -2493,7 +2493,24 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   `workStart`; la generazione è `cmpGenNew()`, che scrive `cmpLatest` per `workGone`. I file vanno
   prima delle cartelle, in gruppi di `CMP_DEEP_GROUP_N` letti insieme. Un lotto di esiti
   (`WM_APP_CMPDEEP`, `onCmpDeep`) parte ogni `CMP_DEEP_BATCH_MS` o `CMP_DEEP_BATCH_N` esiti e rifà
-  la vista (`cmpViewApply`).
+  la vista (`cmpViewApply`); un lotto senza esiti, quello di «A che punto è», no.
+- **A che punto è, il thread:** mentre aspetta i lettori (`cmpParallel`, ogni `CMP_WAIT_MS`) o
+  visita una cartella (`cmpTree`, a ogni sottocartella; `cmpDirRead`, ogni 256 voci), `cmpDeepRun`
+  manda un lotto al massimo ogni `CMP_DEEP_BATCH_MS`, anche senza esiti, ma solo se è cambiato (e
+  subito dopo una lettura che aveva l'anello). Porta le coppie di
+  file decise (`pairs`, contate dai lettori) e le righe in lettura da almeno `LOADING_AFTER`
+  (`reading`: la cartella in visita, o i file presi e non finiti). I file già letti del gruppo vanno
+  con lui. Il gancio è il parametro `watch` (`CmpWatch`; `CmpNoWatch` per chi non guarda).
+- **A che punto è, l'interfaccia:** `cmpRingsSet` tiene in `A.pair.cmpRings` le righe con l'anello,
+  fino alla fine del primo giro (`SPIN_PERIOD`; senza animazioni vanno via subito). Numeri e anelli
+  si svuotano a ogni generazione nuova (`cmpProgressDrop`) e non si mostrano mentre un lato legge
+  un'altra cartella (`cmpProgressLive`). L'avanzamento (`drawBarCmpProgress`, prima del filtro)
+  compare col timer 28 dopo `LOADING_AFTER`, con la larghezza di `digitsWidth`.
+- *Misurato, a che punto è* (27/12/2026, z-f-dev MSVC, 96 DPI, letture rallentate,
+  `prove\confronto-messaggi-prova.py avanzamento`): con l'anello in vista frame mediana 0,14 ms,
+  99% 0,28; F12 preparazione 0,15 ms (peggiore 0,92), «colonna di mezzo» 0,01 ms (peggiore 0,07).
+  Con la riga in lettura fuori vista, o a confronto finito, nessun frame continuo (gli stessi frame
+  aspettando 2 o 22 s). Il tempo del confronto, nell'app, 8.000 coppie da 4 KB: 200–270 ms.
 - **Quando smette:** l'arrivo di una cartella nuova o riletta (non la partenza della navigazione),
   il confronto spento o l'opzione cambiata portano una generazione nuova e il thread smette da sé.
   A finestra chiusa, anche se aspetta ancora una copia per sparire, lo `stop()` del lavoro guarda
@@ -2895,6 +2912,9 @@ nei punti che la finestra tiene fuori; niente in `core/`.
     `C_CMP_DIFF_G`, `C_CMP_ONLY_G`, `C_FAINT`). Il lato in cui sta la voce lo dà
     `cmpHereSecond` (il riquadro attivo è quello di destra?). La colonna è «viva»
     (intestazione e glifi) solo in Dettagli col confronto acceso (`cmpColLive`).
+  - *L'anello.* Per una riga di `A.pair.cmpRings` sta al posto del glifo (`drawSpinner`), solo se la
+    riga è in vista, e il tooltip lo sa dall'indice (`0x200`). Col mouse fermo il tooltip segue la
+    riga (`tipCmpFollow`, da `hoverFollowList`).
   - *Mouse.* `cmpColAt`/`cmpColHover`/`cmpColDown`/`cmpColMenu` (`input.cpp`, `menu.cpp`): il clic
     sull'intestazione ordina (`colSortClick`, la stessa dell'intestazione di una lista), quello
     sull'imbuto apre `menuOpenFilter(COL_STATE)`, il destro `menuOpenGroup`; il doppio clic

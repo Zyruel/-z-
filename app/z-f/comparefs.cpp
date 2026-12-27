@@ -170,8 +170,23 @@ static DWORD WINAPI cmpGroupProc(void* p) {
         ReleaseSRWLockExclusive(&g->lock);
     }
 }
+// Chi guarda un lavoro lungo mentre va (l'avanzamento, compare.cpp): tick() sul thread del lavoro, mentre aspetta i lettori
+// (a passi di CMP_WAIT_MS) o visita una cartella; pairDone() su un lettore a ogni coppia di file decisa, letta o già
+// ricordata. Nessuno, per le misure di prove\: CmpNoWatch
+struct CmpNoWatch {
+    void tick() {}
+    void pairDone() {}
+};
+template <class Tick> struct CmpWatch {
+    volatile LONG64* pairs;
+    Tick& onTick;
+    void tick() { onTick(); }
+    void pairDone() { InterlockedIncrement64(pairs); }
+};
+
 // Il lavoro su n elementi diviso tra i thread del gruppo: fn(i, io) per ogni i, ognuno col suo CmpIo
-template <class Stop, class Fn> static void cmpParallel(CmpGroup& g, size_t n, Stop&& stop, Fn&& fn) {
+template <class Stop, class Fn, class Watch = CmpNoWatch>
+static void cmpParallel(CmpGroup& g, size_t n, Stop&& stop, Fn&& fn, Watch&& watch = Watch()) {
     if (n == 0) return;
     if (!g.started) {
         g.started = true;
@@ -182,7 +197,7 @@ template <class Stop, class Fn> static void cmpParallel(CmpGroup& g, size_t n, S
     }
     if (!g.nth) { // nessun thread parte: legge chi chiama, senza poter annullare la lettura
         CmpIo io;
-        for (size_t i = 0; i < n && !stop(); i++) fn(i, io);
+        for (size_t i = 0; i < n && !stop(); i++) { fn(i, io); watch.tick(); }
         return;
     }
     AcquireSRWLockExclusive(&g.lock);
@@ -199,6 +214,10 @@ template <class Stop, class Fn> static void cmpParallel(CmpGroup& g, size_t n, S
         // L'attesa guarda stop(): superata la generazione, una lettura rimasta appesa si annulla
         if (!SleepConditionVariableSRW(&g.idle, &g.lock, ui::CMP_WAIT_MS, 0) && stop())
             for (size_t k = 0; k < g.nth; k++) CancelSynchronousIo(g.th[k]);
+        if (!g.busy) break;
+        ReleaseSRWLockExclusive(&g.lock); // il giro va avanti intanto: un lettore che finisce non aspetta chi guarda
+        watch.tick();
+        AcquireSRWLockExclusive(&g.lock);
     }
     ReleaseSRWLockExclusive(&g.lock);
 }
@@ -265,7 +284,8 @@ struct CmpDirItem { std::wstring name; uint32_t attr = 0; uint64_t size = 0, mti
 // Le voci di una cartella (senza . e ..); false se non si legge. Smette appena ne ha lette più di maxItems (chi
 // chiama conta contro il tetto e dice «oltre»): una cartella da milioni di voci non occupa la memoria per intero
 // prima di accorgersene
-static bool cmpDirRead(const std::wstring& path, std::vector<CmpDirItem>& out, size_t maxItems) {
+template <class Watch = CmpNoWatch>
+static bool cmpDirRead(const std::wstring& path, std::vector<CmpDirItem>& out, size_t maxItems, Watch&& watch = Watch()) {
     out.clear();
     std::wstring pat = longPath(path);
     pat += pat.back() == L'\\' ? L"*" : L"\\*";
@@ -282,6 +302,7 @@ static bool cmpDirRead(const std::wstring& path, std::vector<CmpDirItem>& out, s
         it.mtime = ((uint64_t)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime;
         out.push_back(std::move(it));
         if (out.size() > maxItems) { FindClose(h); return true; }
+        if ((out.size() & 255) == 0) watch.tick(); // una cartella grande (in rete, secondi) non ferma l'avanzamento
     } while (FindNextFileW(h, &fd));
     DWORD err = GetLastError();
     FindClose(h);
@@ -306,8 +327,9 @@ struct CmpTreeStats { uint64_t entries = 0, bytes = 0; };
 // distingue: prima quelli con la data diversa, dai più piccoli, poi gli altri. I collegamenti e le junction non si
 // seguono (come i totali, dirsize.cpp): ci sono da tutte e due le parti, e basta. Oltre uno dei tetti
 // (ui::CMP_DIR_MAX_ENTRIES, ui::CMP_DIR_MAX_READ) o con una cartella illeggibile: CMT_OVER, che non vuol dire uguale
-template <class Stop>
-static uint8_t cmpTree(CmpGroup& grp, const std::wstring& a, const std::wstring& b, bool byContent, Stop&& stop, CmpTreeStats& st) {
+template <class Stop, class Watch = CmpNoWatch>
+static uint8_t cmpTree(CmpGroup& grp, const std::wstring& a, const std::wstring& b, bool byContent, Stop&& stop, CmpTreeStats& st,
+                       Watch&& watch = Watch()) {
     struct Pair { std::wstring a, b; uint64_t size, ma, mb; };
     std::vector<Pair> reads;
     std::vector<std::wstring> todo{ std::wstring() }; // i percorsi relativi delle cartelle ancora da visitare
@@ -316,11 +338,16 @@ static uint8_t cmpTree(CmpGroup& grp, const std::wstring& a, const std::wstring&
     bool failed = false;
     while (!todo.empty()) {
         if (stop()) return CMT_STOP;
+        watch.tick();
+#ifdef ZF_DEV
+        // Prove (confronto-messaggi-prova.py avanzamento): ZF_CARTELLA_LENTA=<ms> allunga la visita di ogni sottocartella
+        testDelay(L"ZF_CARTELLA_LENTA");
+#endif
         std::wstring rel = std::move(todo.back());
         todo.pop_back();
         std::wstring pa = rel.empty() ? a : joinPath(a, rel.c_str()), pb = rel.empty() ? b : joinPath(b, rel.c_str());
         const size_t room = (size_t)(ui::CMP_DIR_MAX_ENTRIES - std::min<uint64_t>(st.entries, ui::CMP_DIR_MAX_ENTRIES)); // quanto resta dei tetti
-        if (!cmpDirRead(pa, la, room) || !cmpDirRead(pb, lb, room)) { failed = true; continue; }
+        if (!cmpDirRead(pa, la, room, watch) || !cmpDirRead(pb, lb, room, watch)) { failed = true; continue; }
         if (la.size() != lb.size()) return CMT_DIFF; // il numero di voci basta, prima di contarle contro i tetti
         st.entries += la.size() + lb.size();
         if (st.entries > ui::CMP_DIR_MAX_ENTRIES) return CMT_OVER;
@@ -370,8 +397,9 @@ static uint8_t cmpTree(CmpGroup& grp, const std::wstring& a, const std::wstring&
 #endif
         const Pair& p = reads[i];
         res[i] = cmpFilesEqual(w, p.a, p.size, p.ma, p.b, p.size, p.mb, halt, &got[i]);
+        if (res[i] != CMR_STOP) watch.pairDone();
         if (res[i] == CMR_DIFF) InterlockedExchange(&found, 1);
-    });
+    }, watch);
     for (size_t i = 0; i < take; i++) st.bytes += got[i];
     for (size_t i = 0; i < take; i++) if (res[i] == CMR_DIFF) return CMT_DIFF;
     if (stop()) return CMT_STOP;

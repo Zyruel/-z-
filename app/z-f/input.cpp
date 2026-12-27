@@ -300,6 +300,7 @@ static void hoverFollowList() {
     POINT c;
     if (!GetCursorPos(&c) || !ScreenToClient(A.hwnd, &c)) return;
     if (statsAt(c.x, c.y)) { hoverClear(); return; } // nel pannello F12 (anche aperto col mouse fermo lì)
+    tipCmpFollow(c.x, c.y); // la riga del confronto sotto il mouse fermo passa dalla coda alla lettura
     // Anche l'intestazione delle colonne: dopo Esc dal menu del filtro, o con Ctrl+B e Alt+P che la
     // spostano, l'imbuto resterebbe acceso su una colonna che non è più sotto il mouse
     bool moved = colHeadHoverAt(c.x, c.y);
@@ -1287,6 +1288,10 @@ static void msgTimer(HWND hwnd, WPARAM wp) {
     if (wp == 25) { gotoWaitTimer(); return; } // "Vai a": Invio aspetta l'esito della verifica (anello, poi il tetto)
     if (wp == 26) { cmpViewWhenIdle(); return; } // confronto: vista e prima voce in vista aspettano la fine di un gesto
     if (wp == 27) { linksResortDue(); return; }  // lo stesso per l'ordine per Destinazione (links.cpp)
+    if (wp == 28) { // l'avanzamento del confronto compare dopo LOADING_AFTER (il timer può scattare un po' prima: si ripete)
+        if (nowMs() - A.pair.cmpDeepFrom >= ui::LOADING_AFTER) { KillTimer(hwnd, 28); A.dirty = true; }
+        return;
+    }
     if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
     if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return; } // profili.txt non ancora scritto
     if (wp == 23) { sessionOnTimer(); return; } // schede.txt dopo una serie di cambi

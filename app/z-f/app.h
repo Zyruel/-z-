@@ -312,6 +312,9 @@ struct TabDragState {
 // dal secondo thread). 12 byte per nome
 constexpr uint32_t CMP_NOENT = UINT32_MAX;
 struct CmpRow { uint32_t a = CMP_NOENT, b = CMP_NOENT; uint8_t stato = 0; };
+// Una riga in lettura, con l'anello nella colonna di mezzo (cmpRingsSet): row in cmpRows, a e b le voci dei due lati,
+// from quando è comparso (almeno un giro), live se c'è nell'ultimo messaggio del lavoro
+struct CmpRing { uint32_t row = 0, a = CMP_NOENT, b = CMP_NOENT; double from = 0; bool live = false; };
 
 // Una voce della copia del confronto (Copia → e Copia ←, compare.cpp → fileops.cpp, syncCopyStart): il percorso
 // d'origine e lo stato che aveva (CMP_ONLY: solo qui; CMP_DIFF: diversa, sostituisce quella di fronte; CMP_SAME:
@@ -382,6 +385,13 @@ struct PairState {
     uint32_t cmpBusy = 0, cmpDeepFiles = 0, cmpDeepDirs = 0;
     uint64_t cmpDeepBytes = 0, cmpDeepEntries = 0;
     double cmpDeepMs = 0, cmpDeepPrepMs = 0; // il thread; e la preparazione dei lavori sul thread UI (cmpDeepStart)
+    // L'avanzamento del lavoro lungo (DESIGN §7, "Confrontare"): quanto c'è da fare (i lavori dei file e delle cartelle,
+    // non le righe decise subito), le coppie di file decise (cmpDeepDirs: le cartelle), quando è partito (0: nessuno) e le
+    // righe in lettura, con l'anello nella colonna di mezzo
+    uint32_t cmpProgFiles = 0, cmpProgDirs = 0;
+    uint64_t cmpDeepPairs = 0;
+    double cmpDeepFrom = 0;
+    std::vector<CmpRing> cmpRings;
     bool cmpCursorDue = false; // il primo calcolo è finito: la regola della prima voce in vista si rifà con la vista (cmpViewWhenIdle)
 };
 
@@ -741,6 +751,7 @@ enum { CMPC_ITEM, CMPC_SAME, CMPC_BUSY, CMPC_HELD }; // cmpCopyKind: si copia; g
 static int cmpCopyKind(const Listing* l, uint32_t ei); // compare.cpp: che cosa fa "Copia →" di una voce
 static float drawBarCmpSwitch(float right, float left, float y0, double dt); // compare.cpp: l'interruttore «Per contenuto» nella barra in fondo; dà il bordo destro libero per le parti prima
 static bool cmpSwitchAt(int x, int y);    // compare.cpp: il punto è sull'interruttore «Per contenuto»
+static float drawBarCmpProgress(float right, float left, float y0); // compare.cpp: l'avanzamento del confronto a sinistra dell'interruttore; dà il bordo destro libero
 enum { CMC_NONE, CMC_HEAD, CMC_ROW };        // dove cade un punto nella colonna di mezzo: fuori, intestazione, righe
 static void cmpColDraw(double dt);        // compare.cpp: la colonna di mezzo della finestra del confronto (fondo, intestazione, glifi, i suoi due lati)
 static int cmpColAt(int x, int y);        // compare.cpp: CMC_HEAD, CMC_ROW o CMC_NONE per il punto (x, y)

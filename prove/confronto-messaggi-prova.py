@@ -36,6 +36,10 @@
 #                         confronto (o si entra in una sottocartella): il lavoro si ferma subito; «rete» via \\localhost\C$, 32 letture
 #   riapre [finito]       la finestra del confronto chiusa mentre la conferma della shell la tiene in attesa, e riaperta
 #                         dall'avviso del launcher: il confronto fermato riparte e finisce; a calcolo finito non riparte
+#   avanzamento [cartelle|file|senza|cambi|vedi]  il confronto dice a che punto è (182): conteggi nella barra in fondo, anello
+#                         sulla riga in lettura, ⋯ su quelle in coda; «cambi»: entrare in una cartella, l'interruttore e la
+#                         chiusura a metà; «vedi [scala=1.75] [chiaro] [stretta=X]»: solo la foto avz-foto-*.png.
+#                         Ritardi: ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO, ZF_CARTELLA_LENTA
 #   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
 import ctypes, os, runpy, shutil, subprocess, sys, time
@@ -89,6 +93,7 @@ class ProvaMsg(Prova):
         return self.finestre()[0]
 
 
+ALTRI = []    # opzioni in più per la finestra di apri() (--scala=…)
 HWND = None   # la finestra del confronto aperta da apri(): i comandi di fp vanno a lei (le altre prove di questo file e quelle che lo usano passano il loro --hwnd)
 
 
@@ -121,7 +126,7 @@ def apri(p, base, unc=None):
     HWND = None
     Z["imposta_dati"]("anteprima=0")
     b = unc or base
-    p.avvia(os.path.join(b, "a"), principale=True)
+    p.avvia(os.path.join(b, "a"), principale=True, altri=ALTRI)
     time.sleep(0.5)
     prima = set(p.finestre())
     alt(p, "C")
@@ -826,6 +831,212 @@ def prova_ferma(p, args):
     return ok
 
 
+RIGHE_MEZZO = (476, 98, 32)          # la colonna di mezzo: x, y della prima riga, larghezza (righe alte 26)
+BARRA_DX = (516, 645, 250, 26)       # la barra in fondo del riquadro destro, a sinistra dell'interruttore
+
+
+def riga_mezzo(p, nome, n):
+    """Il ritaglio del glifo della riga n (da 0) della colonna di mezzo"""
+    x, y, w = RIGHE_MEZZO
+    return ritaglio(p, nome, x, y + 26 * n, w, 26)
+
+
+def segni_in(f):
+    """Quanti punti di un ritaglio non sono il fondo (il primo punto): glifi e anello, anche quelli tenui"""
+    w, _, righe, _ = R["png_leggi"](f)
+    fondo = sum(righe[0][0:3])
+    return sum(abs(sum(r[i:i + 3]) - fondo) > 30 for r in righe for i in range(0, 3 * w, 3))
+
+
+def cartelle_grandi(base, sotto, file_per_sotto):
+    """base\\a e base\\b con `sotto` cartelle «sub-N» di `file_per_sotto` file uguali (o, con sotto = 0, i file sciolti)"""
+    a, b = cartelle_in(base)
+    t = time.time() - 86400 * 3
+    for lato in (a, b):
+        for d in ([os.path.join(lato, "sub-%d" % k) for k in range(1, sotto + 1)] or [lato]):
+            for i in range(file_per_sotto):
+                A["scrivi"](os.path.join(d, "f%04d.bin" % i), b"x", 100, t)
+
+
+def prova_avanzamento(p, args):
+    """Il confronto dice a che punto è (182): conteggi nella barra in fondo, anello sulla riga in lettura, ⋯ su quelle in coda.
+    «cartelle» (predefinito): tre cartelle grandi col contenuto, una in lettura e due in coda; il conteggio dei file sale
+    prima che la cartella finisca; alla fine testo e anello spariscono. «file»: 4000 file sciolti, «N di M file». «senza»: il
+    confronto per data e dimensione, solo le cartelle. «cambi»: entrare in una cartella, l'interruttore e la chiusura a metà
+    lavoro non lasciano numeri né anelli. Ritardi solo di z-f-dev (ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO,
+    ZF_CARTELLA_LENTA); il registro dice conteggi e righe in lettura (ZF_LOG_AVANZAMENTO)"""
+    caso = next((a for a in args if a in ("cartelle", "file", "senza", "cambi", "vedi")), "cartelle")
+    base = os.path.join(TEMP, "confronto-avanzamento-dati")
+    os.environ["ZF_LOG_AVANZAMENTO"] = "1"
+
+    def righe(quali):
+        return [r for r in p.righe_registro() if quali in r]
+
+    def numeri(quali):   # il codice delle righe «confronto: avanzamento, …»
+        return [int(r.split()[-3]) for r in righe(quali)]
+
+    def finito(attesa):
+        t0 = time.time()
+        while time.time() - t0 < attesa:
+            if righe("lavoro finito") and len(righe("lavoro partito")) <= len(righe("lavoro finito")) + len(righe("lavoro superato")):
+                return True
+            time.sleep(0.3)
+        return False
+
+    if caso == "file":
+        cartelle_grandi(base, 0, 64)
+        os.environ["ZF_CONTENUTO_FILE_LENTO"] = "6000"  # ben oltre LOADING_AFTER (150 ms); 64 file con 16 letture: quattro giri da 6 s
+        Z["imposta_dati"]("confronto_contenuto=1")
+        apri(p, base)
+        f1 = foto(p, "avz-file-1")     # primo o secondo giro: tra le righe in vista c'è chi si legge e chi aspetta
+        lette = max(numeri("avanzamento, coppie") or [0])
+        r0a = riga_mezzo(p, "avz-file-r0a", lette + 1)
+        time.sleep(0.25)
+        r0b = riga_mezzo(p, "avz-file-r0b", lette + 1)
+        n1 = ritaglio(p, "avz-file-barra1", *BARRA_DX)
+        time.sleep(6.5)
+        n2 = ritaglio(p, "avz-file-barra2", *BARRA_DX)
+        foto(p, "avz-file-2")
+        coppie = numeri("avanzamento, coppie")
+        ok = esito("file: il conteggio sale", len(coppie) >= 2 and coppie[-1] > coppie[0] and coppie[-1] < 64, str(coppie[:3] + coppie[-3:]))
+        ok &= esito("file: la scritta nella barra cambia", not uguali(n1, n2), n1 + " " + n2)
+        lett = numeri("avanzamento, in lettura")
+        ok &= esito("file: righe in lettura, al più una per thread (16)", bool(lett) and 0 < max(lett) <= 16, str(lett[-5:]))
+        ok &= esito("file: l'anello sulla riga gira (due foto diverse)", not uguali(r0a, r0b), r0a + " " + r0b)
+        ok &= esito("file: finisce", finito(90))
+        time.sleep(1.5)
+        foto(p, "avz-file-3")
+        r = riga_mezzo(p, "avz-file-r0c", 1)
+        ok &= esito("file: finito, la riga non ha più anello né glifo", segni_in(r) < 4, "%d punti" % segni_in(r))
+        return ok
+
+    if caso == "senza":
+        a, b = cartelle_in(base)
+        for lato in (a, b):
+            for k in range(1, 4):
+                for j in range(100):   # 100 visite da 150 ms: 15 s a cartella
+                    os.makedirs(os.path.join(lato, "sub-%d" % k, "d%02d" % j))
+        os.environ["ZF_CARTELLA_LENTA"] = "150"
+        Z["imposta_dati"]("confronto_contenuto=0")
+        apri(p, base)
+        f = foto(p, "avz-senza-1")
+        r0a = riga_mezzo(p, "avz-senza-r0a", 0)
+        r1a = riga_mezzo(p, "avz-senza-r1a", 1)
+        time.sleep(0.25)
+        r0b = riga_mezzo(p, "avz-senza-r0b", 0)
+        r1b = riga_mezzo(p, "avz-senza-r1b", 1)
+        foto(p, "avz-senza-2")
+        ok = esito("senza contenuto: l'anello sulla cartella in visita gira", not uguali(r0a, r0b), r0a + " " + r0b)
+        ok &= esito("senza contenuto: la cartella in coda resta ferma (⋯)", uguali(r1a, r1b) and segni_in(r1a) >= 4, r1a + " " + r1b)
+        lett = numeri("avanzamento, in lettura")
+        ok &= esito("senza contenuto: una sola riga in lettura", bool(lett) and max(lett) == 1, str(lett[-5:]))
+        ok &= esito("senza contenuto: finisce", finito(90))
+        time.sleep(1.5)
+        foto(p, "avz-senza-3")
+        r = riga_mezzo(p, "avz-senza-r0c", 1)
+        ok &= esito("senza contenuto: finito, niente anello", segni_in(r) < 4, "%d punti" % segni_in(r))
+        return ok
+
+    if caso == "cambi":
+        cartelle_grandi(base, 3, 2000)
+        os.environ["ZF_CONFRONTO_FILE_LENTO"] = "100"
+        os.environ["ZF_CONTENUTO_FILE_LENTO"] = "6000"
+        os.environ["ZF_LETTURA_LENTA"] = "2500"   # entrando, la cartella nuova arriva dopo: il lavoro di prima intanto continua
+        Z["imposta_dati"]("confronto_contenuto=1")
+        w = apri(p, base)
+        time.sleep(3.0)
+        prima = numeri("avanzamento, coppie")
+        fp(p.pid, "tasto", "0x28")          # Giù: sub-2, in coda (non ancora letta)
+        time.sleep(0.3)
+        ra = riga_mezzo(p, "avz-cambi-anello", 0)
+        time.sleep(0.25)
+        rb = riga_mezzo(p, "avz-cambi-anello-2", 0)
+        ok = esito("cambi: prima, l'anello su sub-1 gira", not uguali(ra, rb), ra + " " + rb)
+        fp(p.pid, "tasto", "0x0D")          # Invio: i due riquadri ci entrano, 2000 file da leggere da capo
+        time.sleep(0.6)
+        foto(p, "avz-cambi-0")              # la cartella nuova non c'è ancora: il lavoro di prima va avanti, senza numeri né anelli
+        fa = riga_mezzo(p, "avz-cambi-attesa", 0)
+        na = ritaglio(p, "avz-cambi-barra-attesa", *BARRA_DX)
+        time.sleep(0.3)
+        fb = riga_mezzo(p, "avz-cambi-attesa-2", 0)
+        nb = ritaglio(p, "avz-cambi-barra-attesa-2", *BARRA_DX)
+        ok &= esito("cambi: mentre la cartella nuova si legge, niente anello che gira", uguali(fa, fb), fa + " " + fb)
+        ok &= esito("cambi: e la barra in fondo non conta", uguali(na, nb), na + " " + nb)
+        time.sleep(3.0)
+        foto(p, "avz-cambi-1")
+        dopo = numeri("avanzamento, coppie")[len(prima):]
+        ok &= esito("cambi: entrati, i conteggi ripartono", bool(prima) and bool(dopo) and min(dopo) < prima[-1], "%s | %s" % (prima[-3:], dopo[:3] + dopo[-3:]))
+        r = riga_mezzo(p, "avz-cambi-r0", 0)
+        ok &= esito("cambi: dentro, righe in lettura con l'anello", segni_in(r) >= 4, "%d punti" % segni_in(r))
+        partiti = len(righe("lavoro partito"))
+        fp(p.pid, "clic", 810, 658)         # «Per contenuto» spento: il lavoro si ferma, le righe non sono più in calcolo
+        time.sleep(1.5)
+        foto(p, "avz-cambi-2")
+        r = riga_mezzo(p, "avz-cambi-r1", 1)
+        ok &= esito("cambi: interruttore spento, niente anello né ⋯ (file uguali per data)", segni_in(r) < 4, "%d punti" % segni_in(r))
+        fp(p.pid, "clic", 810, 658)         # riacceso
+        time.sleep(1.5)
+        foto(p, "avz-cambi-3")
+        ok &= esito("cambi: riacceso, riparte", len(righe("lavoro partito")) > partiti, str(len(righe("lavoro partito"))))
+        fp(p.pid, "msg", "0x10", 0, 0)      # chiusura a metà lavoro
+        time.sleep(1.5)
+        ok &= esito("cambi: chiusa a metà, la finestra principale resta", w not in p.finestre() and len(p.finestre()) == 1, str(p.finestre()))
+        return ok
+
+    if caso == "vedi":
+        # Per le foto: «scala=1.75», «chiaro», «stretta=620» (il divisore dei lati trascinato lì), «file» a parte sopra
+        opz = dict(a.split("=", 1) for a in args if "=" in a)
+        if "scala" in opz:
+            ALTRI.append("--scala=" + opz["scala"])
+        nome = "avz-foto-%s-%s%s" % (opz.get("scala", "1"), "chiaro" if "chiaro" in args else "scuro", "-stretta" if "stretta" in opz else "")
+        cartelle_grandi(base, 3, 3000)
+        os.environ["ZF_CONFRONTO_FILE_LENTO"] = "100"
+        Z["imposta_dati"]("confronto_contenuto=1")
+        Z["imposta_dati"]("tema=" + ("chiaro" if "chiaro" in args else "scuro"))
+        w = apri(p, base)
+        k = float(opz.get("scala", "1"))
+        if k > 1:
+            ctypes.windll.user32.SetProcessDPIAware()
+            ctypes.windll.user32.SetWindowPos(w, 0, 0, 0, int(1000 * k), int(680 * k), 0x16)   # SWP_NOMOVE | NOZORDER | NOACTIVATE
+            time.sleep(1.0)
+        if "stretta" in opz:
+            x = int(opz["stretta"])
+            fp(p.pid, "trascina", int(492 * k), int(400 * k), x, int(400 * k))
+            time.sleep(0.8)
+        time.sleep(0.5)
+        foto(p, nome)
+        return True
+
+    cartelle_grandi(base, 3, 3000)
+    os.environ["ZF_CONFRONTO_FILE_LENTO"] = "100"   # 3000 coppie con 16 letture: 19 s per cartella
+    Z["imposta_dati"]("confronto_contenuto=1")
+    apri(p, base)
+    time.sleep(1.0)
+    foto(p, "avz-1")
+    r0a, r1a = riga_mezzo(p, "avz-r0a", 0), riga_mezzo(p, "avz-r1a", 1)
+    n1 = ritaglio(p, "avz-barra1", *BARRA_DX)
+    time.sleep(0.25)
+    r0b, r1b = riga_mezzo(p, "avz-r0b", 0), riga_mezzo(p, "avz-r1b", 1)
+    time.sleep(3.0)
+    n2 = ritaglio(p, "avz-barra2", *BARRA_DX)
+    foto(p, "avz-2")
+    coppie = numeri("avanzamento, coppie")
+    ok = esito("cartelle: il conteggio sale dentro la prima cartella (meno di 3000)", len(coppie) >= 2 and coppie[-1] > coppie[0] and coppie[-1] < 3000,
+               str(coppie[:3] + coppie[-3:]))
+    ok &= esito("cartelle: la scritta nella barra cambia", not uguali(n1, n2), n1 + " " + n2)
+    ok &= esito("cartelle: l'anello sulla prima cartella gira", not uguali(r0a, r0b), r0a + " " + r0b)
+    ok &= esito("cartelle: la seconda in coda resta ferma (⋯)", uguali(r1a, r1b) and segni_in(r1a) >= 4, r1a + " " + r1b)
+    lett = numeri("avanzamento, in lettura")
+    ok &= esito("cartelle: una sola riga in lettura", bool(lett) and max(lett) == 1, str(lett[-5:]))
+    ok &= esito("cartelle: finisce", finito(120))
+    time.sleep(1.5)
+    foto(p, "avz-3")
+    for n in range(3):
+        r = riga_mezzo(p, "avz-fine-r%d" % n, n)
+        ok &= esito("cartelle: finito, riga %d senza anello né glifo" % n, segni_in(r) < 4, "%d punti" % segni_in(r))
+    return ok
+
+
 def avviso_del_launcher(h, testo):
     """Lo stesso WM_COPYDATA di un avviso del launcher (ZF_COPYDATA_NOTICE, main.cpp): una finestra chiusa in attesa torna visibile"""
     from ctypes import wintypes as W
@@ -896,7 +1107,7 @@ def prova_riapre(p, args):
     return ok
 
 
-PROVE = {"riapre": prova_riapre, "ferma": prova_ferma,"contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+PROVE = {"avanzamento": prova_avanzamento, "riapre": prova_riapre,"ferma": prova_ferma,"contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

@@ -399,7 +399,6 @@ static void paneDraw(double dt, double now) {
         }
     }
     {
-        wchar_t buf[256];
         float y = sy0 + textOff;
         float fx = A.fltX;
         // A destra la vista con lo zoom; prima, dopo una barretta, contatori di cartelle e file (della
@@ -427,23 +426,40 @@ static void paneDraw(double dt, double now) {
             int dirs = viewDirs();
             rightX = drawBarCounts(rightX, sy0, dirs, (int)A.view.size() - dirs, false);
         }
-        // Finestra del confronto, riquadro di destra: «Per contenuto». Il filtro ha la precedenza: nel riquadro stretto
-        // cade prima l'etichetta, poi la pillola
-        rightX = drawBarCmpSwitch(rightX, A.fltX + (A.statusH - px(ui::GAP_XS) * 2) * ui::FILTER_MIN + px(ui::GAP_L), sy0, dt);
-        drawBarFilter(rightX, sy0, dt, false);
-        float leftX = fx + A.fltW + px(ui::GAP_L);
+        // La selezione si conta prima di ciò che sta nel mezzo: l'avanzamento del confronto le lascia il posto
+        wchar_t selText[128];
+        int selN = 0;
         if (A.cur) {
             uint64_t bytes = 0;
             int k = selCount(&bytes);
             if (k > 1) {
                 wchar_t sz[32];
                 fmtSize(bytes, sz);
-                int n = _snwprintf(buf, 255, L"%s selezionati%s%s   \x00B7   ", withThousands((uint64_t)k).c_str(),
-                                   bytes ? L"  " : L"", bytes ? sz : L"");
-                float sx = std::max(leftX, rightX - textWidth(buf, n));
-                drawText(sx, y, buf, n, C_ACCENT, rightX);
-                rightX = sx;
+                selN = _snwprintf(selText, 127, L"%s selezionati%s%s   \x00B7   ", withThousands((uint64_t)k).c_str(),
+                                  bytes ? L"  " : L"", bytes ? sz : L"");
             }
+        }
+        // Finestra del confronto, riquadro di destra: «Per contenuto». Il filtro ha la precedenza: nel riquadro stretto
+        // cade prima l'etichetta, poi la pillola
+        const float fltMin = (A.statusH - px(ui::GAP_XS) * 2) * ui::FILTER_MIN;
+        rightX = drawBarCmpSwitch(rightX, A.fltX + fltMin + px(ui::GAP_L), sy0, dt);
+        // L'avanzamento del confronto sta nel posto che resta: un filtro in uso tiene la sua larghezza, uno vuoto si
+        // stringe fino al minimo; un avviso nella barra ha la precedenza
+        float fltRight = rightX;
+        if (A.note.text.empty()) {
+            const float keep = !A.filter.empty() || A.fltFocus ? A.fltWant : fltMin;
+            const float selW = selN ? (float)textWidth(selText, selN) : 0.0f;
+            const float r = drawBarCmpProgress(rightX, A.fltX + keep + px(ui::GAP_L) + selW, sy0);
+            // Con l'avanzamento il filtro non si allarga nel posto contato per la selezione
+            fltRight = r < rightX ? r - selW : r;
+            rightX = r;
+        }
+        drawBarFilter(fltRight, sy0, dt, false);
+        float leftX = fx + A.fltW + px(ui::GAP_L);
+        if (selN) {
+            float sx = std::max(leftX, rightX - textWidth(selText, selN));
+            drawText(sx, y, selText, selN, C_ACCENT, rightX);
+            rightX = sx;
         }
         float leftMax = rightX - px(ui::GAP_L);
         // L'avviso è del riquadro: si legge nella sua barra, anche se non è attivo (DESIGN §7)

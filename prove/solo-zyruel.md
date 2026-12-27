@@ -29,6 +29,13 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## A che punto è il confronto (prompt 182, z-f-dev, dicembre 2026)
+
+- (Zyruel) il giudizio sui testi: «In lettura» / «Si sta leggendo il contenuto» (o «Si sta guardando dentro la
+  cartella»), «In coda» / «Si legge dopo le altre»; e sulle foto `build\avz-avz-foto-*.png` (anello, avanzamento nella
+  barra, filtro stretto, riquadro destro stretto);
+- (lavoro) in rete al lavoro: il confronto di due cartelle grandi dice a che punto è.
+
 ## Questo PC riletto sotto un gesto (prompt 199, z-f-dev, dicembre 2026)
 
 - (Zyruel) con una chiavetta e almeno un'unità di rete collegata: Questo PC ordinato per Destinazione in una finestra
