@@ -79,6 +79,10 @@ AVVISI = (
     ("app/z-f/input.cpp", "!gotoIsOpen() && !A.menu.open) {\n        POINT c;\n        GetCursorPos(&c);\n",
      "!gotoIsOpen() && !A.menu.open) {\n        POINT c;\n"
      "        c = POINT{ (short)LOWORD(wp), (short)HIWORD(wp) };\n"),
+    # il wParam, che l'app non legge, arriva a msgAppCommand solo nella copia
+    ("app/z-f/input.cpp", "static bool msgAppCommand(HWND hwnd, LPARAM lp) {",
+     "static bool msgAppCommand(HWND hwnd, WPARAM wp, LPARAM lp) {"),
+    ("app/z-f/input.cpp", "msgAppCommand(hwnd, lp)", "msgAppCommand(hwnd, wp, lp)"),
     ("app/z-f/tabs.cpp", "        SetForegroundWindow(A.hwnd);\n    }\n    if (path.empty()",
      "    }\n    if (path.empty()"),
     # con «tardi» nel nome l'esito di una rinomina arriva 3 s dopo lo spostamento: la rilettura lo precede

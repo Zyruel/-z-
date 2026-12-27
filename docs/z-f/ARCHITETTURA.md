@@ -2264,9 +2264,10 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **Nei riquadri non attivi** (`g_paneOther`) non si disegnano hover, gruppo sotto il mouse,
   rettangolo, menu aperti, cursore né la barra `C_ACCENT`; le miniature invece sì: ognuno ha i suoi
   client (sezione "Miniature e vista a icone").
-- **Attivare:** il clic sinistro su un riquadro non attivo lo attiva e basta (`WM_LBUTTONDOWN` in
-  `input.cpp`: `paneClickActivate` → `paneActivate`, poi `return 0`: né selezione né ordinamento né
-  filtro); tasto destro, centrale e laterali lo attivano e poi fanno il loro solito. La serie di
+- **Attivare:** il clic sinistro su un riquadro non attivo lo attiva e basta (`msgLeftDown` in
+  `input.cpp`: `paneClickActivate` → `paneActivate`, poi esce: né selezione né ordinamento né
+  filtro), tranne sulla presa del bordo dell'anteprima o di una colonna nell'intestazione, che parte
+  subito; tasto destro, centrale e laterali lo attivano e poi fanno il loro solito. La serie di
   clic sulle schede riparte dalla fila del nuovo (`tabBarRestart`). `paneActivate` chiude il menu,
   conferma le rinomine, ferma i gesti in corso (bordi, pressione sulla selezione con `dragDisarm`,
   barra di scorrimento; il resto lo ferma il mouse rilasciato, `WM_CAPTURECHANGED`) e, come

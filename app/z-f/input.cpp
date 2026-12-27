@@ -933,23 +933,21 @@ static void msgLeftUp(WPARAM wp, LPARAM lp) {
     if (!OP.open && !gotoIsOpen()) tabHoverAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
     if (previewTextUp(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) return;
     if (colDragEnd(true) || paneDragEnd(true) || favMouseUp(true, (wp & MK_CONTROL) != 0)) return;
-    {
-        // Clic sulla destinazione di un collegamento: premuto e rilasciato lì, senza rettangolo
-        int pressed = A.linkPress;
-        A.linkPress = -1;
-        bool linkClick = pressed >= 0 && MQ.armed && A.cur && A.cur->id == A.linkPressFor &&
-                         linkHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) == pressed;
-        // Clic sull'intestazione di un gruppo: premuto e rilasciato lì, senza rettangolo
-        int head = A.groupPressed && MQ.armed && !MQ.preview ? groupHeadAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) : -1;
-        bool headClick = head >= 0 && A.cur && A.groupCol == A.groupPressCol && tableValueSame(A.groups[head].v, A.groupPressV) &&
-                         !_wcsicmp(A.cur->path.c_str(), A.groupPressPath.c_str());
-        A.groupPressed = false;
-        mqEnd(); // il clic è già stato applicato alla pressione
-        zipDragCancel();
-        dragRelease();
-        if (linkClick) { A.linkClickAt = nowMs(); linkOpen(pressed, false); }
-        if (headClick) { A.groupClickAt = nowMs(); groupToggle(head); }
-    }
+    // Clic sulla destinazione di un collegamento: premuto e rilasciato lì, senza rettangolo
+    int pressed = A.linkPress;
+    A.linkPress = -1;
+    bool linkClick = pressed >= 0 && MQ.armed && A.cur && A.cur->id == A.linkPressFor &&
+                     linkHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) == pressed;
+    // Clic sull'intestazione di un gruppo: premuto e rilasciato lì, senza rettangolo
+    int head = A.groupPressed && MQ.armed && !MQ.preview ? groupHeadAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) : -1;
+    bool headClick = head >= 0 && A.cur && A.groupCol == A.groupPressCol && tableValueSame(A.groups[head].v, A.groupPressV) &&
+                     !_wcsicmp(A.cur->path.c_str(), A.groupPressPath.c_str());
+    A.groupPressed = false;
+    mqEnd(); // il clic è già stato applicato alla pressione
+    zipDragCancel();
+    dragRelease();
+    if (linkClick) { A.linkClickAt = nowMs(); linkOpen(pressed, false); }
+    if (headClick) { A.groupClickAt = nowMs(); groupToggle(head); }
 }
 
 static void msgLeftDblClk(WPARAM wp, LPARAM lp) {
@@ -1312,9 +1310,8 @@ static void msgXButtonDown(WPARAM wp, LPARAM lp) {
     historyCmd(GET_XBUTTON_WPARAM(wp) == XBUTTON1 ? M_BACK : M_FWD);
 }
 
-// Tasti del browser, gesti del touchpad, tasti laterali sopra la barra del titolo. wp (la finestra del comando) qui
-// non serve: la copia finta di filtro-casella-prova.py ci mette il punto del mouse
-static bool msgAppCommand(HWND hwnd, [[maybe_unused]] WPARAM wp, LPARAM lp) {
+// Tasti del browser, gesti del touchpad, tasti laterali sopra la barra del titolo
+static bool msgAppCommand(HWND hwnd, LPARAM lp) {
     int c = GET_APPCOMMAND_LPARAM(lp);
     int id = c == APPCOMMAND_BROWSER_BACKWARD ? M_BACK : c == APPCOMMAND_BROWSER_FORWARD ? M_FWD
            : c == APPCOMMAND_BROWSER_REFRESH ? M_REFRESH : 0;
@@ -1623,7 +1620,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_XBUTTONDOWN: msgXButtonDown(wp, lp); return TRUE;
     case WM_XBUTTONUP: // già eseguito alla pressione: niente WM_APPCOMMAND da DefWindowProc, si navigherebbe due volte
         return TRUE;
-    case WM_APPCOMMAND: if (msgAppCommand(hwnd, wp, lp)) return TRUE; break;
+    case WM_APPCOMMAND: if (msgAppCommand(hwnd, lp)) return TRUE; break;
     case WM_CLOSE: msgClose(hwnd); return 0;
     case WM_ENDSESSION: msgEndSession(wp); return 0;
     case WM_DESTROY: msgDestroy(hwnd); return 0;
