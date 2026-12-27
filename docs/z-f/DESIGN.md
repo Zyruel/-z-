@@ -1696,18 +1696,23 @@ la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
     la chiave è un hash a 64 bit del *testo* della coppia (collisione trascurabile), non un hash del
     contenuto dei file, che resta quello che si confronta a blocchi (sopra). Dopo una copia si
     tolgono le coppie copiate; gli esiti si liberano con l'ultima finestra che ha il confronto.
-  - **Più file si leggono insieme** (`CMP_READ_THREADS`, 8): in locale 4 bastano (10.000 file: 560
-    ms uno alla volta, 132 ms con 4, 223 ms con 8); 8 è scelto per la rete, dove 10.000 file da 4 KB
-    passano da 45,6 s (uno alla volta) a 8,1 s (8) e 5,1 s (16). Non misurato su disco rotativo
-    (`prove/solo-zyruel.md`).
+  - **Più file si leggono insieme** (`CMP_READ_THREADS`, 16 in locale; `CMP_READ_THREADS_SLOW`, 32 se
+    uno dei due lati è in rete o su disco ottico, `slowPath`), con **CPU sotto il normale e I/O
+    normale**. Motivo: il confronto lo ha chiesto l'utente e lo sta aspettando, deve finire presto; in
+    rete ogni file costa un'attesa e più richieste insieme la coprono. Prezzo: può rallentare altri
+    programmi che usano lo stesso disco o la stessa rete (non misurato). Misure in ARCHITETTURA,
+    «Letture insieme, misura». Non misurati: rete vera, disco rotativo (`prove/solo-zyruel.md`).
   - **«Per contenuto» non ha scorciatoia:** è un interruttore nella barra in fondo, non un comando.
   - **Il file si legge per intero**, anche se è grande: nessun campione (che direbbe «uguale» di due
     file diversi). Costa la lettura dei due file; la riga dice «in calcolo» finché non è pronta.
   - **La visita di una cartella ha un tetto** (`CMP_DIR_MAX_ENTRIES`, 200.000 voci delle due parti
-    insieme, e `CMP_DIR_MAX_READ`, 8 GiB letti per lato, i file più piccoli per primi): oltre, lo
+    insieme, e `CMP_DIR_MAX_READ`, 8 GiB letti per lato, scelti tra i file più piccoli): oltre, lo
     stato è *non verificata* e non si finge né «uguale» né «con differenze». Motivo: tiene la
     memoria e il tempo di una sola cartella entro misure note (la visita costa circa 0,3 µs a voce
     in locale e 1 µs su rete).
+  - **In una cartella si leggono prima i file più sospetti:** tra quelli scelti, prima le coppie con
+    la data diversa, poi le altre, in ognuno dal più piccolo. Motivo: la prima differenza ferma la
+    visita, e la data diversa è il segno più probabile.
   - **Rete e unità ottiche: senza «per contenuto» non si visita niente.** Se uno dei due lati è su
     rete o ottica (`slowPath`) e il confronto è per dimensione e data, le cartelle presenti da tutte
     e due le parti dicono subito *non verificata*, senza lettura in sottofondo (come i totali delle

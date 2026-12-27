@@ -11,6 +11,12 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il confronto per contenuto più veloce (z-f-dev, dicembre 2026)
+
+Provato con `prove\confronto-messaggi-prova.py ferma` (chiudere o navigare ferma le letture) e con le misure. Resta:
+- la finestra del confronto chiusa con «Per contenuto» in corso mentre una copia la tiene ancora in attesa, poi
+  riaperta dall'avviso del launcher: il confronto riparte e finisce (`closePendingUndo`).
+
 ## Scambio dell'exe, riquadri del confronto e «Vai a»: le correzioni del 165 (z-f-dev, dicembre 2026)
 
 Provato col codice vero fuori dalla finestra (`uscita-scambio-prova.cpp`, `confronto-stato-prova.cpp` con `cmpCarryMatch`,

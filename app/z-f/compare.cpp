@@ -982,7 +982,7 @@ static void cmpFixAll() {
 //
 // Dopo l'unione per nome (cmpRun) restano righe "in calcolo" (CMP_BUSY): due file della stessa dimensione che solo
 // il contenuto distingue (per contenuto), e ogni cartella che c'è da tutte e due le parti. Un secondo thread le
-// risolve una alla volta, con priorità di I/O bassa come i totali delle cartelle (dirsize.cpp): prima i file,
+// risolve, i file a gruppi e le cartelle una alla volta, leggendo più file insieme (comparefs.cpp): prima i file,
 // perché si vedono subito e costano meno, poi le cartelle. Consegna a lotti (ui::CMP_DEEP_BATCH_MS e _N: ogni lotto
 // è un rifacimento della vista) e smette appena la generazione di cmpLatest non è più la sua: una navigazione, la
 // rilettura di una delle due cartelle, il confronto spento o l'opzione cambiata.
@@ -994,7 +994,9 @@ struct CmpDeepReq {
     HWND hwnd = nullptr;
     uint64_t gen = 0, id[2] = {};
     std::shared_ptr<volatile LONG64> latest;
+    std::shared_ptr<WinLive> live;  // la finestra che l'ha chiesto: chiusa, anche se aspetta ancora una copia (WinLive::gone), si smette
     bool byContent = false;
+    size_t threads = 0;            // quanti file si leggono insieme (CMP_READ_THREADS o _SLOW, deciso da cmpDeepStart)
     std::wstring path[2];           // le due cartelle
     std::vector<wchar_t> names[2];  // i nomi delle voci dei due lati (Listing::names), per gli offset dei lavori
     std::vector<CmpJob> jobs;
@@ -1011,7 +1013,7 @@ struct CmpDeepRes {
 ZF_WORK(WM_APP_CMPDEEP, CmpDeepRes)
 
 static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
-    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // I/O e CPU di sfondo: il thread muore con questo modo
+    SetThreadPriority(GetCurrentThread(), g_cmpPrio); // la visita con la priorità delle letture (comparefs.cpp)
     const double t0 = nowMs();
 #ifdef ZF_DEV
     // Prove (confronto-messaggi-prova.py ricalcolo): quante volte il lavoro riparte, quante cartelle fa e quanto
@@ -1021,12 +1023,12 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
         ~DeepLog() { hitchLogCount(done ? "confronto: lavoro finito" : "confronto: lavoro superato", dirs, nowMs() - t0); }
     } deepLog{ t0 };
 #endif
-    CmpGroup grp; // i thread di lettura: quanto il lavoro, non un gruppo di file
-    auto stop = [&r] { return workGone(r->latest.get(), r->gen); };
+    CmpGroup grp(r->threads); // i thread di lettura: quanto il lavoro, non un gruppo di file
+    auto stop = [&r] { return workGone(r->latest.get(), r->gen) || InterlockedCompareExchange(&r->live->gone, 0, 0) != 0; };
     CmpDeepRes tot; // i totali, copiati in ogni lotto
     std::unique_ptr<CmpDeepRes> out(new CmpDeepRes());
     double last = t0;
-    // false: la finestra non c'è più (chiusa mentre si leggeva: non alza cmpLatest), e leggere ancora non serve a nessuno
+    // false: la finestra non c'è più, e leggere ancora non serve a nessuno
     auto flush = [&]() -> bool {
         tot.ms = nowMs() - t0;
         out->gen = r->gen;
@@ -1139,8 +1141,9 @@ static void cmpDeepStart() {
     const bool inZip = l[0]->zipLen || l[1]->zipLen;    // dentro uno zip il disco non ha quei percorsi
     // Rete e unità ottiche (slowPath: solo sul thread UI, ed è questo): senza «per contenuto» una cartella non si
     // visita dentro, come i totali delle cartelle (dirsize.cpp) che lì non partono da soli. Con «per contenuto»
-    // l'utente ha chiesto di leggere, e la visita parte coi suoi tetti
-    const bool slowNoContent = !A.cmpByContent && (slowPath(l[0]->path) || slowPath(l[1]->path));
+    // l'utente ha chiesto di leggere, e la visita parte coi suoi tetti, con più letture insieme
+    const bool slow = slowPath(l[0]->path) || slowPath(l[1]->path);
+    const bool slowNoContent = !A.cmpByContent && slow;
     for (uint32_t i = 0; i < (uint32_t)A.pair.cmpRows.size(); i++) {
         const CmpRow& w = A.pair.cmpRows[i];
         if (w.stato != CMP_BUSY || w.a == CMP_NOENT || w.b == CMP_NOENT) continue;
@@ -1183,9 +1186,12 @@ static void cmpDeepStart() {
     r->id[0] = A.pair.cmpId[0];
     r->id[1] = A.pair.cmpId[1];
     r->latest = A.pair.cmpLatest;
+    r->live = WIN_LIVE;
     r->byContent = A.cmpByContent;
+    r->threads = slow ? ui::CMP_READ_THREADS_SLOW : ui::CMP_READ_THREADS;
 #ifdef ZF_DEV
     hitchLogCount("confronto: lavoro partito", (unsigned)r->jobs.size(), 0); // confronto-messaggi-prova.py ricalcolo
+    hitchLogCount("confronto: letture insieme", (unsigned)r->threads, 0);    // confronto-messaggi-prova.py ferma
 #endif
     for (int s = 0; s < 2; s++) { // le liste possono essere liberate dal thread UI mentre il thread lavora: ci vanno una copia dei nomi (una memcpy) e il percorso
         r->path[s] = l[s]->path;

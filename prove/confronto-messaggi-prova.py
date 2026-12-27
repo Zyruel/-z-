@@ -32,6 +32,8 @@
 #                         l'interruttore: stessi byte e data diversa, stessa dimensione e data e byte diversi (glifi e F12)
 #   ricalcolo [vecchie] [grandi|tante] [contenuto]  quante volte riparte il lavoro lungo su 50 (o 2000) sottocartelle
 #                         appena create o già elencate, senza rallentamento (dal registro di z-f-dev)
+#   ferma [naviga] [rete]  con una visita per contenuto in corso (rallentata, ZF_CONFRONTO_FILE_LENTO) si chiude la finestra del
+#                         confronto (o si entra in una sottocartella): il lavoro si ferma subito; «rete» via \\localhost\C$, 32 letture
 #   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
 import ctypes, os, runpy, shutil, subprocess, sys, time
@@ -776,7 +778,53 @@ def prova_ricalcolo(p, args):
     return ok
 
 
-PROVE = {"contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+def prova_ferma(p, args):
+    """Il confronto per contenuto si ferma subito (181): con una visita in corso, rallentata (ZF_CONFRONTO_FILE_LENTO, solo z-f-dev),
+    si chiude la finestra del confronto («chiude», predefinito) o si entra in una sottocartella («naviga»), e il lavoro di prima
+    deve dire «superato» entro un secondo e mezzo. «rete»: le cartelle come \\\\localhost\\C$, con 32 letture insieme"""
+    base = os.path.join(TEMP, "confronto-ferma-dati")
+    a, b = cartelle_in(base)
+    t = time.time() - 86400 * 3
+    for lato in (a, b):
+        for i in range(6000):
+            A["scrivi"](os.path.join(lato, "sub", "f%04d.txt" % i), b"x", 100, t)
+    os.environ["ZF_CONFRONTO_FILE_LENTO"] = "100"   # la finestra la eredita: 6000 coppie, 19 s con 32 letture, 38 s con 16
+    Z["imposta_dati"]("confronto_contenuto=1")
+    unc = None
+    if "rete" in args:
+        d, r = os.path.splitdrive(os.path.abspath(base))
+        unc = "\\\\localhost\\%s$%s" % (d[0], r)
+    w = apri(p, base, unc)
+
+    def righe(quali):
+        return [r for r in p.righe_registro() if quali in r]
+
+    def chiusi():   # i lavori arrivati in fondo o superati (all'apertura una rilettura può già averne superato uno)
+        return len(righe("lavoro finito")) + len(righe("lavoro superato"))
+    ok = esito("ferma: un lavoro è in corso (partito e non ancora finito)", len(righe("lavoro partito")) == chiusi() + 1,
+               "%d partiti, %d chiusi" % (len(righe("lavoro partito")), chiusi()))
+    prima, superati = chiusi(), len(righe("lavoro superato"))
+    insieme = righe("letture insieme")
+    voluti = 32 if "rete" in args else 16
+    ok &= esito("ferma: %d letture insieme" % voluti, bool(insieme) and int(insieme[-1].split()[-3]) == voluti, str(insieme[-1:]))
+    t0 = time.time()
+    if "naviga" in args:
+        fp(p.pid, "tasto", "0x0D")          # Invio su «sub», l'unica voce: i due riquadri ci entrano
+    else:
+        fp(p.pid, "msg", "0x10", 0, 0)      # WM_CLOSE alla finestra del confronto (HWND, da apri)
+    while time.time() - t0 < 60 and chiusi() == prima:
+        time.sleep(0.05)
+    dt = time.time() - t0
+    for r in righe("confronto: lavoro "):
+        print("  " + r)
+    print("  dal comando alla fine del lavoro: %.0f ms (compreso il tempo di lanciare il messaggio)" % (dt * 1000))
+    ok &= esito("ferma: il lavoro di prima è «superato» entro 1,5 s", len(righe("lavoro superato")) > superati and dt < 1.5, "%.2f s" % dt)
+    if "naviga" not in args:
+        ok &= esito("ferma: la finestra del confronto non c'è più, quella principale sì", w not in p.finestre() and len(p.finestre()) == 1, str(p.finestre()))
+    return ok
+
+
+PROVE = {"ferma": prova_ferma, "contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

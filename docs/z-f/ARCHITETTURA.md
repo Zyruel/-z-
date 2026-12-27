@@ -2494,12 +2494,15 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   prima delle cartelle, in gruppi di `CMP_DEEP_GROUP_N` letti insieme. Un lotto di esiti
   (`WM_APP_CMPDEEP`, `onCmpDeep`) parte ogni `CMP_DEEP_BATCH_MS` o `CMP_DEEP_BATCH_N` esiti e rifà
   la vista (`cmpViewApply`).
-- **Quando smette e cosa non legge:** una navigazione, una rilettura, il confronto spento o
-  l'opzione cambiata portano una generazione nuova e il thread smette da sé (anche a finestra
-  chiusa: `flush` dice l'esito di `workPost`). Le coppie dentro uno zip e i file solo online
-  (`onlineOnly`) sono «non verificate» subito, senza leggerle; un collegamento (junction) al primo
-  livello è «uguale» se c'è da tutte e due le parti, altrimenti «con differenze», senza visita (come
-  in `cmpTree`).
+- **Quando smette:** una navigazione, una rilettura, il confronto spento o l'opzione cambiata
+  portano una generazione nuova e il thread smette da sé. A finestra chiusa, anche se aspetta ancora
+  una copia per sparire, lo `stop()` del lavoro guarda `WinLive::gone` (come la rilettura di Copia →
+  e ←): una visita non consegna lotti e altrimenti andrebbe avanti fino in fondo. Una finestra chiusa
+  in attesa e riaperta dall'avviso del launcher rifà il confronto (`closePendingUndo` → `cmpStart`,
+  prima di azzerare `gone`); una cartella da fuori apre invece una finestra nuova.
+- **Cosa non legge:** le coppie dentro uno zip e i file solo online (`onlineOnly`) sono «non
+  verificate» subito; un collegamento (junction) al primo livello è «uguale» se c'è da tutte e due le
+  parti, altrimenti «con differenze», senza visita (come in `cmpTree`).
 - **Gli orari delle cartelle:** NTFS riporta l'orario di una cartella nell'elenco di quella sopra solo alla sua
   prima apertura dopo il cambio. L'osservatore lo dice, la lista si rilegge e il lavoro lungo riparte: visitando le
   cartelle una per volta, di continuo. Per questo `cmpDeepRun`, consegnati gli esiti dei file, chiede prima gli
@@ -2523,26 +2526,51 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
 - **Il disco** (`comparefs.cpp`, mai sul thread UI): `cmpFilesEqual` confronta a blocchi di
   `CMP_READ_BLOCK` (1 MB) e si ferma al primo diverso, senza hash (misura sotto); `cmpReadFull`
   ripete `ReadFile` finché il blocco è pieno o il file finisce (una lettura corta non dà un
-  «diverso» falso). `cmpTree` percorre le due cartelle con `FindFirstFileExW` senza seguire i
-  collegamenti, si ferma al primo nome mancante o diverso e legge poi i file della stessa dimensione
-  dal più piccolo; i tetti sono `CMP_DIR_MAX_ENTRIES` (voci delle due parti) e `CMP_DIR_MAX_READ`
-  (byte letti per lato), e oltre, o con un file illeggibile, l'esito è `CMT_OVER`. I tetti sono 200.000 voci
-  (`CMP_DIR_MAX_ENTRIES`) e 8 GiB per lato (`CMP_DIR_MAX_READ`).
-- **Letture insieme e esiti ricordati:** `CmpGroup` è il gruppo di `CMP_READ_THREADS` thread di
-  lettura di un lavoro lungo (`CreateThread`, di sfondo): lo crea `cmpDeepRun` (uno per lavoro, non
-  uno per gruppo di file) e i thread nascono alla prima `cmpParallel`, ognuno con i suoi due blocchi
-  `CmpIo` presi alla prima lettura, e finiscono con lui. È un'eccezione alla regola di `workStart` perché
-  sono thread fork-join di un lavoro già su un thread, e non consegnano niente alla finestra.
+  «diverso» falso).
+- **La visita di una cartella:** `cmpTree` percorre le due parti con `FindFirstFileExW` senza
+  seguire i collegamenti, si ferma al primo nome mancante o diverso e legge poi i file della stessa
+  dimensione. Il tetto dei byte sceglie i più piccoli, e tra quelli scelti si leggono prima le coppie
+  con la data diversa, poi le altre (`stable_partition`, quindi in ognuno dal più piccolo). I tetti
+  sono `CMP_DIR_MAX_ENTRIES` (200.000 voci delle due parti) e `CMP_DIR_MAX_READ` (8 GiB letti per
+  lato); oltre, o con un file illeggibile, l'esito è `CMT_OVER`.
+- **Letture insieme e esiti ricordati:** `CmpGroup` è il gruppo dei thread di lettura di un lavoro
+  lungo (`CreateThread`), con la priorità del lavoro: CPU sotto il normale e I/O normale
+  (`g_cmpPrio`, `comparefs.cpp`; il modo di sfondo rallenta le letture da disco e da rete, misura
+  sotto). Lo crea `cmpDeepRun`, uno per lavoro e non uno per gruppo di file. È un'eccezione alla
+  regola di `workStart`: sono thread fork-join di un lavoro già su un thread, e non consegnano niente
+  alla finestra.
+- **Quanti thread di lettura:** lo dice `cmpDeepStart` sul thread UI: `CMP_READ_THREADS` (16), o
+  `CMP_READ_THREADS_SLOW` (32) se uno dei due lati è `slowPath`. Nascono alla prima `cmpParallel`,
+  prendono i due blocchi `CmpIo` (2 MB) alla prima lettura e finiscono con il gruppo.
 - **`cmpParallel`:** `cmpParallel(grp, n, stop, fn)` dà un giro ai thread (`round`, una condition
   variable) e aspetta la fine (`busy`); chi chiama non legge, quindi ogni lettura è dei thread: ogni
-  `CMP_WAIT_MS` guarda `stop()` e, se la generazione è cambiata, `CancelSynchronousIo` su tutti
-  (prima la lettura di chi chiama non si annullava). Se nessun thread parte legge chi chiama, come
-  ultima risorsa. I thread nascono tutti alla prima chiamata (`CMP_READ_THREADS`, 8), anche per un solo
-  elemento; i blocchi di lettura (2 MB) li prende solo chi legge un file, una volta per lavoro.
-- **Letture insieme, misura:** (21/12/2026, z-f-dev MSVC, `prove\confronto-contenuto-misura.cpp`,
-  10.000 file da 4 KB per lato in 20 cartelle): per contenuto 1 thread 609 ms, 2 thread 253 ms, 4
-  thread 158 ms, 8 thread 179 ms (55.811 file/s), 16 thread 251 ms; la stessa cartella dalla memoria
-  degli esiti 12 ms.
+  `CMP_WAIT_MS` guarda `stop()` e, se è vero (generazione nuova, finestra chiusa, nella visita una
+  differenza già trovata), `CancelSynchronousIo` su tutti. Se nessun thread parte legge chi chiama,
+  come ultima risorsa: quella lettura non si annulla. I thread nascono tutti alla prima chiamata,
+  anche per un solo elemento.
+- **Letture insieme, misura:** (27/12/2026, MSVC, 3 giri; rete = condivisione di questo PC; non
+  misurati rete vera, PC di lavoro, disco a rotazione e quanto rallentano gli altri programmi):
+  - *già lette*, 10.000 file da 4 KB per lato in 20 cartelle, in locale
+    (`prove\confronto-contenuto-misura.cpp`): 604–625 ms con 1 thread, 239–247 con 2, 139–173 con 4,
+    196–217 con 8, 236–264 con 16, 251–262 con 32; dalla memoria degli esiti 13–15 ms. In rete (un
+    giro): 50,7 s con 1, 8,2 s con 8, 5,3 s con 16, 3,9 s con 32; dalla memoria degli esiti 34 ms;
+  - *appena scritte*, coppie da 16 KB in 4 cartelle: le crea `prove\confronto-contenuto-coppie.py`
+    (un file scritto da un exe non firmato l'antivirus lo controlla alla chiusura, e la misura non lo
+    vede) e le legge `confronto-contenuto-misura leggi`. A sinistra 8 thread in modo di sfondo, a
+    destra CPU sotto il normale e I/O normale:
+    - in locale, 10.000 coppie: 39,3–40,0 s contro 6,1–6,3 s con 16 thread;
+    - in rete, 2.000 coppie: 2,73–2,76 s contro 1,20–1,87 s con 32; con la cache svuotata 4,88–4,90 s
+      contro 1,17–1,89 s;
+  - *file sciolti* (gruppi di `CMP_DEEP_GROUP_N`), gli stessi file: in locale 39,8–41,9 s contro
+    7,8–9,1 s con 16 thread e 7,1–8,9 s con 32; in rete 2,82–3,22 s contro 2,02–2,50 s con 16 e
+    1,52–2,08 s con 32;
+  - *una coppia con la data diversa*, di 1 MB, tra coppie uguali: con i sospetti per primi 33–37 ms e
+    1,2 MB letti in locale, 39–89 ms in rete; in ordine di dimensione 6,2–8,2 s e 157 MB in locale,
+    1,68–1,87 s in rete;
+  - *memoria*, picco impegnato con coppie da 16 KB: 27 MB con 8 thread, 43 MB con 16, 69–70 MB con
+    32; con file di più di 1 MB ogni thread tocca anche i suoi 2 MB di blocchi (calcolato);
+  - *fermare*: chiusa la finestra del confronto con 16 o 32 letture in corso, ognuna rallentata di
+    100 ms (`prove\confronto-messaggi-prova.py ferma`), il lavoro finisce in 0,04–0,2 s.
 - **Gli esiti ricordati:** `g_cmpV` (chiave: i due percorsi in minuscolo, in ordine, dimensioni e
   date; `CMP_VERDICT_MAX` voci, poi si svuota); `runSync` toglie a fine copia le coppie che ha
   guardato per copiarle, perché la copia conserva la data (`cmpVerdictDrop` estrae i nodi sotto il
@@ -2583,19 +2611,13 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
 - *Misurato, il contenuto* (19/12/2026, `prove\confronto-contenuto-misura.cpp`, MSVC, cache calda;
   F12 ha le righe «contenuto e cartelle» e «visita»):
   - in memoria: hash a 64 bit 14,5 GB/s, `memcmp` 24,6 GB/s;
-  - 10.000 file da 4 KB per lato, uguali, in 20 cartelle: in locale 542–560 ms con 1 thread, 126–132
-    ms con 4, 223–228 ms con 8, 230–250 ms con 16 (in locale 8 va più piano di 4: 8 è scelto per la
-    rete); su rete (condivisione su questo PC) 45,6 s con 1, 8,1 s con 8, 5,1 s con 16;
-  - con gli esiti ricordati 14 ms in locale e 33 ms su rete; una differenza nell'ultimo file 105–180
-    ms in locale e 3,6 s su rete; un nome mancante 5 ms;
   - file da 512 MB uguali: a blocchi 116 ms, l'hash dei due 168 ms; che differiscono al primo blocco
     6–10 ms;
-  - visita senza contenuto, 20.000 voci per lato: 11–15 ms in locale, 33–37 ms su rete;
-  - nell'app, 10.000 coppie di file appena scritti (con Defender): 4,4 s sul thread di sfondo, 38 MB
-    letti, e l'interfaccia non si ferma. Prove: `prove\confronto-stato-prova.cpp` (anche gli stati
-    nuovi) e `prove\confronto-prova.py contenuto|differenze|contenuto-grande`. Prove:
-    `prove\confronto-stato-prova.cpp` (il codice vero contro una tabella hash, circa 2.200 voci
-    casuali per lato, due ordini) e `prove\confronto-prova.py stato|scioglie|menu|misura`.
+  - un nome mancante 5 ms; visita senza contenuto, 20.000 voci per lato: 11–15 ms in locale, 33–37 ms
+    su rete;
+  - prove: `prove\confronto-stato-prova.cpp` (il codice vero contro una tabella hash, circa 2.200
+    voci casuali per lato, due ordini, anche gli stati nuovi) e `prove\confronto-prova.py`
+    `stato|menu|misura|contenuto|differenze|contenuto-grande`.
 - **Righe allineate: la rappresentazione, il disegno e i gesti** (DESIGN §7, "Confrontare").
   - La vista di un riquadro (`TableState::view`) resta fatta solo di voci vere (indici di
     `Listing::e`): le 64 righe di 14 file di [z]f che leggono `A.view[i]` non cambiano.

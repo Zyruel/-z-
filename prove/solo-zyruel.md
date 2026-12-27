@@ -85,13 +85,13 @@ percorso consegnati mentre il primo, di rete muta, sta ancora leggendo aprono og
 
 ## Il confronto per contenuto (prompt 148, z-f-dev, dicembre 2026)
 
-- (lavoro) Il confronto per contenuto di due cartelle su una condivisione di rete vera (una LAN, un NAS): la
-  misura su questo PC è sul loopback (10.000 file da 4 KB per lato in 8,1 s con 8 thread), una rete vera ha più
-  latenza e `CMP_READ_THREADS` (8) potrebbe voler essere più alto. Anche su un disco rotativo, dove 8 letture
-  insieme possono costare più di una alla volta.
-- (Zyruel) Le sette scelte prese al posto tuo (`docs/z-f/da-sistemare.md`, «Da decidere»): contenuto a blocchi
-  e non un hash, file grandi per intero, tetti della visita (200.000 voci, 8 GiB), 8 letture insieme, rete senza
-  guardia, Copia → e ← che saltano le cartelle con differenze, esiti ricordati.
+- (lavoro) Il confronto per contenuto di due cartelle su una condivisione di rete vera (una LAN, un NAS): quanto
+  ci mette e se gli altri programmi e il server rallentano. La misura su questo PC è sul loopback (27/12/2026,
+  2.000 coppie da 16 KB: 1,4 s con file nuovi, con le 32 letture insieme della rete), e una rete vera ha più
+  latenza. Anche su un disco rotativo, dove 16 letture insieme possono costare più di una alla volta.
+- (Zyruel) Le sei scelte prese al posto tuo nel 148: contenuto a blocchi e non un hash, file grandi per intero,
+  tetti della visita (200.000 voci, 8 GiB), rete senza guardia, Copia → e ← che saltano le cartelle con
+  differenze, esiti ricordati.
 
 ## Copia → e ← e Canc senza Cestino (prompt 157, z-f-dev, dicembre 2026)
 

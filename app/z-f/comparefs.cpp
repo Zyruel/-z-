@@ -102,13 +102,18 @@ struct CmpIo {
         return buf.get();
     }
 };
-// Quanti file si leggono insieme (cmpParallel): la costante. Solo il programma di misura
-// (prove\confronto-contenuto-misura.cpp, che definisce ZF_MISURA) li prova a uno a uno, con una variabile
+// Quanti file si leggono insieme (cmpParallel) e con che priorità vanno i thread che leggono: le costanti. Nei programmi
+// di prove\ che definiscono ZF_MISURA sono due variabili, e la misura (confronto-contenuto-misura.cpp) le prova a una a una
+// Il confronto lo ha chiesto l'utente e lo sta aspettando: CPU sotto il normale (l'interfaccia passa davanti) e I/O
+// normale, non il modo di sfondo, che rallenta le letture da disco e da rete (ARCHITETTURA, «Letture insieme, misura»)
 #ifdef ZF_MISURA
 static size_t g_cmpThreads = ui::CMP_READ_THREADS;
+static int g_cmpPrio = THREAD_PRIORITY_BELOW_NORMAL;
 #else
 static constexpr size_t g_cmpThreads = ui::CMP_READ_THREADS;
+static constexpr int g_cmpPrio = THREAD_PRIORITY_BELOW_NORMAL;
 #endif
+static_assert(ui::CMP_READ_THREADS_SLOW <= ui::CMP_READ_THREADS_MAX && ui::CMP_READ_THREADS_MAX <= MAXIMUM_WAIT_OBJECTS, "i thread di lettura si aspettano tutti insieme");
 
 // Il gruppo di thread di lettura di un lavoro lungo (cmpDeepRun: una volta per lavoro, non per gruppo di file): nasce alla
 // prima cmpParallel e vive fino alla fine del lavoro, con i suoi CmpIo (i 2 MB di lettura di ogni thread, presi una volta).
@@ -116,7 +121,7 @@ static constexpr size_t g_cmpThreads = ui::CMP_READ_THREADS;
 // condivisione che cade). Se la lettura fosse anche sua, quella non si annullerebbe e il lavoro durerebbe quanto il
 // timeout della rete. Per i file di una condivisione di rete un file alla volta costa un giro di andata e ritorno per
 // ogni apertura e lettura (10.000 file da 4 KB: 48 s di seguito, prove\confronto-contenuto-misura.cpp); più richieste
-// insieme le coprono. Solo per il lavoro di sfondo: i thread passano in modo di sfondo, come quello che li ha chiesti
+// insieme le coprono. Solo per il lavoro lungo, su un thread: i thread hanno la priorità di chi li ha chiesti (g_cmpPrio)
 struct CmpGroup {
     SRWLOCK lock = SRWLOCK_INIT;
     CONDITION_VARIABLE wake = CONDITION_VARIABLE_INIT, idle = CONDITION_VARIABLE_INIT; // ai thread: c'è un giro; a chi chiama: finito
@@ -142,7 +147,7 @@ struct CmpGroup {
 };
 static DWORD WINAPI cmpGroupProc(void* p) {
     CmpGroup* g = (CmpGroup*)p;
-    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    SetThreadPriority(GetCurrentThread(), g_cmpPrio);
     CmpIo io;
     uint64_t seen = 0;
     for (;;) {
@@ -297,9 +302,9 @@ struct CmpTreeStats { uint64_t entries = 0, bytes = 0; };
 // Le cartelle a e b hanno qualcosa di diverso o che manca da una parte? Una visita che si ferma alla prima
 // differenza: prima tutta la struttura (nomi, tipi, dimensioni e, senza contenuto, le date: niente di tutto questo
 // costa una lettura di file), poi, solo se non si è trovato niente, il contenuto dei file che solo il contenuto
-// distingue, dai più piccoli. I collegamenti e le junction non si seguono (come i totali, dirsize.cpp): ci sono da
-// tutte e due le parti, e basta. Oltre uno dei tetti (ui::CMP_DIR_MAX_ENTRIES, ui::CMP_DIR_MAX_READ) o con una
-// cartella illeggibile: CMT_OVER, che non vuol dire uguale
+// distingue: prima quelli con la data diversa, dai più piccoli, poi gli altri. I collegamenti e le junction non si
+// seguono (come i totali, dirsize.cpp): ci sono da tutte e due le parti, e basta. Oltre uno dei tetti
+// (ui::CMP_DIR_MAX_ENTRIES, ui::CMP_DIR_MAX_READ) o con una cartella illeggibile: CMT_OVER, che non vuol dire uguale
 template <class Stop>
 static uint8_t cmpTree(CmpGroup& grp, const std::wstring& a, const std::wstring& b, bool byContent, Stop&& stop, CmpTreeStats& st) {
     struct Pair { std::wstring a, b; uint64_t size, ma, mb; };
@@ -348,12 +353,20 @@ static uint8_t cmpTree(CmpGroup& grp, const std::wstring& a, const std::wstring&
     size_t take = 0;
     while (take < reads.size() && planned + reads[take].size <= ui::CMP_DIR_MAX_READ) planned += reads[take++].size;
     if (take < reads.size()) failed = true;
+    // Tra quelli scelti, prima le coppie con la data diversa: sono le più probabili da trovare diverse, e la prima
+    // differenza ferma la visita. Dentro i due gruppi resta l'ordine per dimensione
+    std::stable_partition(reads.begin(), reads.begin() + take,
+                          [](const Pair& p) { return cmpSameFile(p.size, p.ma, p.size, p.mb, false) == CMF_DIFF; });
     std::vector<uint8_t> res(take, CMR_STOP);
     std::vector<uint64_t> got(take, 0);
     volatile LONG found = 0; // una differenza trovata da un thread ferma gli altri
     auto halt = [&] { return found != 0 || stop(); };
     cmpParallel(grp, take, halt, [&](size_t i, CmpIo& w) {
         if (halt()) return;
+#ifdef ZF_DEV
+        // Prove (confronto-messaggi-prova.py ferma): ZF_CONFRONTO_FILE_LENTO=<ms> allunga la lettura di ogni coppia di una visita
+        testDelay(L"ZF_CONFRONTO_FILE_LENTO");
+#endif
         const Pair& p = reads[i];
         res[i] = cmpFilesEqual(w, p.a, p.size, p.ma, p.b, p.size, p.mb, halt, &got[i]);
         if (res[i] == CMR_DIFF) InterlockedExchange(&found, 1);
