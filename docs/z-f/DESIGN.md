@@ -1633,7 +1633,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   - **Ciò che si sta rinominando non si apre col nome di prima**, né ciò che ha dentro (dalla riga, da
     un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale): il clic conferma il
     nome e basta. Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu,
-    né quello di un file rilasciato col destro.
+    né quello di un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto.
     Una scheda che deve per forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
   - Il menu del destro e il doppio clic restano della voce premuta, anche se la lista si riordina col nome
     nuovo prima del rilascio o del secondo clic.

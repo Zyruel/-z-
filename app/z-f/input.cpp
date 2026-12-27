@@ -384,8 +384,10 @@ static void onKey(WPARAM vk, bool alt) {
     if (!profKeys && confirmKey((UINT)vk, g_keyRepeat ? 1 << 30 : 0)) return;
     // AltGr (Ctrl e Alt destro) scrive un carattere, che arriva col WM_CHAR: non è una scorciatoia né un Ctrl
     // delle caselle. Senza, "]" ingrandiva il testo, "€" (AltGr+5) cambiava scheda, "ż" annullava l'ultima
-    // operazione sui file e "ą" in una casella sostituiva tutto il testo
-    if (ctrl && !alt && GetKeyState(VK_RMENU) < 0 && MapVirtualKeyW((UINT)vk, MAPVK_VK_TO_CHAR) >= 32) return;
+    // operazione sui file e "ą" in una casella sostituiva tutto il testo. Un menu senza una casella che scrive si
+    // chiude, come con una lettera (menuKey)
+    if (ctrl && !alt && GetKeyState(VK_RMENU) < 0 && MapVirtualKeyW((UINT)vk, MAPVK_VK_TO_CHAR) >= 32 &&
+        !(A.menu.open && !A.menu.searching && !profNaming() && vk != VK_SPACE)) return; // Spazio eseguirebbe la voce
     if (A.menu.open) { menuKey(vk); return; }
     if (menuAimSwallows(vk, g_keyRepeat)) return; // il menu si è appena chiuso da sé
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
@@ -561,7 +563,8 @@ static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     const bool side = msg == WM_XBUTTONDOWN || msg == WM_XBUTTONDBLCLK;
     const bool nc = msg == WM_NCLBUTTONDOWN || msg == WM_NCMBUTTONDOWN || msg == WM_NCRBUTTONDOWN;
     const bool press = nc || side || second || msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_MBUTTONDOWN;
-    if (!second && (press || msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)) renameForget();
+    // Non un modificatore da solo: con Ctrl o Maiusc tenuti la ripetizione arriva fra la pressione e il rilascio
+    if (!second && (press || ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && !keyIsModifier(wp)))) renameForget();
     if (press && !gestureBusy() && !(msg == WM_LBUTTONDBLCLK && nowMs() - g_menuClickAt < GetDoubleClickTime())) {
         const int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         const TextField* f = nc || side || statsAt(x, y) ? nullptr : fieldAt(x, y);
@@ -996,11 +999,12 @@ static void msgLeftDblClk(WPARAM wp, LPARAM lp) {
     // lo riapre né lo richiude (come ˅ della barra laterale: il doppio clic conta come un clic), né
     // apre la voce che intanto è finita sotto il mouse (chiudendo, in fondo la lista scorre)
     if (nowMs() - A.groupClickAt < GetDoubleClickTime()) { A.groupClickAt = -1e9; return; }
-    if (groupHeadAt(x, y) >= 0) return;
     // Nell'anteprima: un file si apre; una cartella (o uno zip) in una nuova scheda in background
     // (navigate, dal PaneScope)
     if (previewTextDblClk(x, y)) return; // nel testo dell'anteprima: la parola
     PaneScope ps(pvPaneAt(x, y));
+    // Su un'intestazione non si apre niente, se non è scivolata lì per il nome che il primo clic ha confermato
+    if (groupHeadAt(x, y) >= 0 && renameDblRow(-1) < 0) return;
     int r = itemAt(x, y);
     // Il primo clic ha solo attivato il riquadro: apre la voce che ha cliccato, non quella che dopo uno spostamento
     // della lista sta ora sotto il mouse (anche se sotto non c'è più una voce); se non c'è più nella vista, niente

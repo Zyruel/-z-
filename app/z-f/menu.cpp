@@ -610,7 +610,7 @@ static void menuRun(int id, const CmdCtx& c) {
     std::wstring sidePath = si ? si->path : L"";
     if (id >= M_COLUMN && id < M_COLUMN_END) { // menu delle colonne: mostra o nasconde, per tutte le cartelle
         int col = id - M_COLUMN;
-        if (col == COL_STATE) return; // non si sceglie: c'è col confronto acceso (colWanted); la voce è spenta (menuOpenHeader)
+        if (col == COL_STATE) return; // non si sceglie, non è una colonna dei riquadri: voce spenta o assente (menuOpenHeader)
         uint32_t shown = colShownNow();
         A.colOn ^= 1u << col;
         if (!(A.colOn >> col & 1)) colHidden(col);

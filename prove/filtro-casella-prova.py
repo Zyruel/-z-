@@ -416,6 +416,11 @@ def main():
         w.testo("q"); fuori()
         ok("casella: AltGr+A non seleziona tutto, la lettera va in fondo (abq)", ferma and w.vedi(CAMPO) == rif["abq"])
 
+    @blocco
+    def altgr_chiude_il_menu():
+        vuota(); chiuso = w.resta(LISTA); w.tasto(APPS); aperto = w.resta(LISTA); w.con([ALTGR], ord("A"))
+        ok("menu aperto: AltGr+A lo chiude, come una lettera", aperto != chiuso and w.resta(LISTA) != aperto)
+
     # le ripetizioni del tasto Menu tenuto: il menu aperto resta
     @blocco
     def menu_tenuto():
@@ -1275,6 +1280,17 @@ def main():
             w.lontano(); w.post(0x200, 0, lp(*PREFERITO)); w.post(0x201, 1, lp(*PREFERITO)); time.sleep(0.8)
             w.post(0x202, 0, lp(*PREFERITO)); time.sleep(1.0)
             ok("regola: il preferito rilasciato a nome già cambiato non si apre",
+               titolo() == prima and quanti("") == 0 and arriva(sul_disco("r-nuovo")), titolo())
+            riapri(lambda: rimetti(sul_disco("r-nuovo"), sul_disco("sotto")))
+
+        @blocco
+        def regola_modificatore_tra_pressione_e_rilascio():
+            # Ctrl tenuto: la sua ripetizione arriva a tasto del mouse giù, e non fa dimenticare il nome confermato
+            anteprima(); w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); azzera()
+            prima = titolo()
+            w.lontano(); w.post(0x200, 0, lp(*PREFERITO)); w.post(0x201, 1, lp(*PREFERITO)); time.sleep(0.8)
+            w.post(0x100, CTRL, 1 | 1 << 30); w.post(0x202, 0, lp(*PREFERITO)); time.sleep(1.0)
+            ok("regola: la ripetizione di Ctrl a tasto giù, il preferito rinominato non si apre",
                titolo() == prima and quanti("") == 0 and arriva(sul_disco("r-nuovo")), titolo())
             riapri(lambda: rimetti(sul_disco("r-nuovo"), sul_disco("sotto")))
 

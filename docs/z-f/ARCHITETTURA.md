@@ -654,7 +654,7 @@ pool e della shell, non un difetto.
   chiedere gli attributi (`ListRequest::ask`, `Listing::startFile`);
   - `ask` lo mette `A.askPath` per la sola prima navigazione: `winRun` (finestra che parte),
     `tabActivate` (da `TabState::pendingAsk`, che `tabNew` e una scheda lasciata a metà si
-    ricordano) e `paneSplit`;
+    ricordano), `paneSplit` e `onFsDone` (la lettura che riparte dopo una rinomina);
   - `onListing` apre allora la cartella sopra con la voce selezionata, o passa alla scheda che già
     la mostra (`openedElsewhere`). Con la rete che non risponde la lettura aspetta il suo timeout
     sul thread («caricamento…») e l'errore resta come avviso sulla cartella utente;
@@ -1402,8 +1402,8 @@ pool e della shell, non un difetto.
     - **Ciò che si sta rinominando:** dalla richiesta a `onFsDone` (`renameInFlight`) `navigate` non
       apre il percorso di prima, né ciò che ha dentro, e `Drop` non ci mette niente. I gesti chiedono
       `renameBlocks`, che vale anche a rinomina finita finché il clic che l'ha confermata conta (dalla
-      conferma alla pressione o al tasto dopo). *Perché:* un preferito e un collegamento agiscono al
-      rilascio, quando la rinomina può essere già finita.
+      conferma alla pressione o al tasto dopo, non un modificatore da solo). *Perché:* un preferito e
+      un collegamento agiscono al rilascio, quando la rinomina può essere già finita.
     - **Chi chiede quale** è in testa a `rename.cpp`, con il motivo per cui i controlli non si accorpano
       in `navigate`: ognuno deve venire prima del suo effetto.
     - **La scheda che aspetta:** `tabActivate` su una scheda non ancora letta, sotto ciò che si
@@ -2268,10 +2268,11 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   `input.cpp`: `paneClickActivate` → `paneActivate`, poi esce: né selezione né ordinamento né
   filtro), tranne sulla presa del bordo dell'anteprima o di una colonna nell'intestazione, che parte
   subito; tasto destro, centrale e laterali lo attivano e poi fanno il loro solito. La serie di
-  clic sulle schede riparte dalla fila del nuovo (`tabBarRestart`). `paneActivate` chiude il menu,
-  conferma le rinomine, ferma i gesti in corso (bordi, pressione sulla selezione con `dragDisarm`,
-  barra di scorrimento; il resto lo ferma il mouse rilasciato, `WM_CAPTURECHANGED`) e, come
-  `tabActivate`, rifà le code delle dimensioni e dei collegamenti per il riquadro nuovo.
+  clic sulle schede riparte dalla fila del nuovo (`tabBarRestart`).
+  - `paneActivate` chiude il menu, conferma le rinomine, ferma i gesti in corso (bordi, pressione
+    sulla selezione con `dragDisarm`, barra di scorrimento; il resto lo ferma il mouse rilasciato,
+    `WM_CAPTURECHANGED`) e, come `tabActivate`, rifà le code delle dimensioni e dei collegamenti per
+    il riquadro nuovo.
   - Gli osservatori non si fermano (sono di tutti i riquadri): solo uno perso, o mai partito,
     riparte con la rilettura (`watchRetry`), e l'anteprima di una cartella non osservata (rete) si
     rilegge. `watchRetry` salta Questo PC e gli zip, che non si osservano apposta: Questo PC si
@@ -2725,7 +2726,8 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     dà a `onKey` `alt` se Ctrl e l'Alt sinistro sono premuti (l'Alt destro è AltGr, che nelle
     tastiere italiane è Ctrl+Alt e non deve far partire la scorciatoia). Con AltGr e un tasto che
     scrive `onKey` si ferma prima di scorciatoie, menu e caselle: il carattere arriva col
-    `WM_CHAR`.
+    `WM_CHAR`. Un menu senza una casella che scrive si chiude, come con una lettera (non con
+    Spazio, che eseguirebbe la voce).
   - *Misurato:* il thread UI fa solo calcoli in memoria (`cmpCopyCommand`); durante le prove del
     19/12 (copia, annulla, ripeti, rete) il frame al 99% è stato 0,3–0,5 ms
     e il registro non ha nessun «messaggio lento» oltre a quello d'avvio.

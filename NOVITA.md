@@ -22,13 +22,13 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ### Novità
 
-- **Filtro come casella:** un clic sul campo del filtro dà frecce, selezione e appunti nel testo scritto.
+- **Filtro come casella:** un clic sul campo del filtro dà frecce, selezione e appunti nel testo scritto. #27
 
 ### Ottimizzazioni
 
 - **Ordine per Destinazione, cursore:** la voce su cui stavi resta in vista; se non l'avevi toccata, è selezionata la prima visibile.
 - **Ordine per Destinazione, tasti:** senza selezione, Canc, Ctrl+C e Invio non colpiscono una voce che non vedi.
-- **Colonne in poco spazio:** quella con un filtro si nasconde per ultima; nel menu, quelle senza spazio dicono «non ci sta».
+- **Colonne in poco spazio:** quella con un filtro si nasconde per ultima; nel menu, quelle senza spazio dicono «non ci sta». #28
 - **Rinomina, fare altro:** un clic fuori, una scheda, un riquadro, un pannello o la chiusura applicano il nome e chiudono la casella.
 - **Rinomina, nome non valido:** facendo altro si annulla con un avviso e l'azione avviene; Invio lascia la casella.
 

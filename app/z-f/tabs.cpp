@@ -114,7 +114,8 @@ static void tabActivate(int i) {
         std::wstring p, sel;
         p.swap(shell.pendingPath);
         sel.swap(shell.pendingSelect);
-        if (shell.pendingAsk) A.askPath = p; // navigate lo consuma subito
+        const bool ask = shell.pendingAsk;
+        if (ask) A.askPath = p; // navigate lo consuma subito
         shell.pendingAsk = false;
         // La cartella della scheda precedente non riguarda questa. Si osserva quella in cui si è,
         // come durante ogni caricamento: se la nuova non si apre ci si resta, e senza osservatore i
@@ -129,6 +130,8 @@ static void tabActivate(int i) {
             A.loadPath = p;
             A.pendingSelect = sel;
             A.pendingHistory = shell.pendingHistory;
+            A.loadAsk = ask; // chi la lascia intanto se la ricorda, e onFsDone la richiede
+            A.askPath.clear();
             SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr);
         } else {
             navigate(p, shell.pendingHistory, sel);

@@ -237,6 +237,7 @@ static DWORD dropEffectFor() {
         if (DD.src.empty() || DD.srcZipTemp) return DROPEFFECT_NONE; // da uno zip: copie che si cancellano
         return (a & DROPEFFECT_LINK) ? DROPEFFECT_LINK : (a & DROPEFFECT_COPY) ? DROPEFFECT_COPY : DROPEFFECT_NONE;
     }
+    if (renameInFlight(DD.path)) return DROPEFFECT_NONE; // si sta rinominando: il divieto, come il rilascio
     if (!samePath(DD.selfFor, DD.path) || DD.selfFor.empty()) { // destinazione nuova: un giro solo
         DD.selfFor = DD.path;
         DD.selfHit = false;

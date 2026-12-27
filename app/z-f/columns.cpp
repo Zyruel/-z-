@@ -13,8 +13,9 @@ static const TableColDef kColDefs[COL_COUNT] = {
     { L"Tipo",           L"Ordina per tipo",              L"Filtra per tipo",              "tipo",         false, false, ui::TYPE_W, true },
     { L"Data creazione", L"Ordina per data di creazione", L"Filtra per data di creazione", "creazione",    false, true,  ui::DATE_W, false },
     { L"Attributi",      L"Ordina per attributi",         L"Filtra per attributi",         "attributi",    false, false, ui::ATTR_W, false },
-    // Stato: solo con il confronto acceso (colWanted), per questo non si sceglie dal menu delle colonne:
-    // il suo bit di colOn non conta mai, e resta spento anche per chi aggiorna da un file di prima
+    // Stato: mai una colonna dei riquadri (colApplies; nella finestra del confronto è quella di glifi in mezzo), per
+    // questo non si sceglie dal menu delle colonne: il suo bit di colOn non conta mai, e resta spento anche per chi
+    // aggiorna da un file di prima
     { L"Stato",          L"Ordina per stato",             L"Filtra per stato",             "stato",        false, false, ui::STATE_W, false },
 };
 // Da sinistra, dopo Nome (che c'è sempre)

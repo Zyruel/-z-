@@ -1717,6 +1717,7 @@ static void onFsDone(DWORD err, FsJob* j) {
                     if (t.pending && pathIsOrInside(t.pendingPath, j->a)) t.pendingPath = j->b + t.pendingPath.substr(j->a.size());
             if (!A.loading || !pathIsOrInside(A.loadPath, j->a)) continue;
             const std::wstring p = err ? A.loadPath : j->b + A.loadPath.substr(j->a.size()), sel = A.pendingSelect;
+            if (A.loadAsk) A.askPath = p; // un file di rete da fuori: la lettura nuova lo chiede ancora
             navigate(p, A.pendingHistory, sel);
         }
     }

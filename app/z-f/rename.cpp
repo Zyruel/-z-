@@ -9,7 +9,8 @@
 // Prima di aprire un percorso si fa una di due domande, che non sono la stessa:
 //   renameInFlight  dalla richiesta a onFsDone: il nome di prima non si usa più
 //   renameBlocks    anche a rinomina finita, se il nome l'ha confermato questo clic (fino alla pressione o al
-//                   tasto dopo): per i gesti che agiscono al rilascio, o che il percorso l'hanno deciso prima
+//                   tasto dopo, non un modificatore da solo): per i gesti che agiscono al rilascio, o che il
+//                   percorso l'hanno deciso prima
 // Quale gesto chiede quale:
 //   navigate (app.cpp)              renameInFlight: è il fondo di tutte le navigazioni (Su, percorso, "Vai a"…)
 //   tabActivate (tabs.cpp)          renameInFlight: la scheda non ancora letta non si rifiuta, si apre a
@@ -23,6 +24,7 @@
 //   sideOpen (sidebar.cpp)          renameBlocks prima della verifica del preferito (lo direbbe sparito); un
 //                                   preferito-file non passa da navigate
 //   tabNew (tabs.cpp)               renameBlocks: la scheda nascerebbe col nome di prima
+//   paneSplit (panes.cpp)           renameBlocks: così il riquadro nuovo
 // Quasi sempre il risultato è «niente», ma ogni controllo deve venire prima del suo effetto (la cronologia, la
 // verifica del preferito, la scheda nuova, la shell o lo zip): accorpati in navigate, che chiede solo
 // renameInFlight, cambierebbero il comportamento (sideOpen in una nuova scheda lo chiede due volte, lui e
@@ -35,11 +37,12 @@ struct RenamePaths { std::wstring from, to; };
 struct RenameState {
     std::vector<RenamePaths> running; // le rinomine chieste e non ancora finite
     RenamePaths last;                 // l'ultima chiesta
-    bool clicked = false;             // il clic in corso ha confermato un nome (lo spegne la pressione o il tasto dopo)
+    bool clicked = false;             // il clic in corso ha confermato un nome (lo spegne la pressione o il tasto dopo,
+                                      // non un modificatore da solo: appInput)
     // La voce sotto il mouse alla pressione che ha confermato il nome (vuoti: nessuna). Riletta col nome nuovo la
     // lista può riordinarsi prima del rilascio o del secondo clic: il menu del destro e il doppio clic restano di lei
     std::wstring hitDir, hitName;
-    bool dropped = false;             // endRename ha perso un nome (lo spegne il tasto o la pressione dopo)
+    bool dropped = false;             // endRename ha perso un nome (lo spegne, come clicked, il tasto o la pressione dopo)
 };
 static thread_local RenameState g_rename; // della finestra: una per thread
 

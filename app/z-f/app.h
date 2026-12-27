@@ -584,8 +584,8 @@ struct App : UiState, PaneState, TableWin {
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     // Il percorso che la prossima navigazione apre senza sapere se è una cartella o un file di rete
     // (ListRequest::ask): lo mettono winRun (la finestra che parte), tabActivate (da
-    // TabState::pendingAsk: una scheda da fuori o lasciata a metà) e paneSplit, lo consuma navigate. Con
-    // una cartella già nota la domanda non parte mai: la lettura riesce
+    // TabState::pendingAsk: una scheda da fuori o lasciata a metà), paneSplit e onFsDone (la lettura che riparte
+    // dopo una rinomina), lo consuma navigate. Con una cartella già nota la domanda non parte mai: la lettura riesce
     std::wstring askPath;
     bool startOptions = false; // aperta dal menu del launcher ("Opzioni…", --opzioni): dopo il primo frame il pannello delle opzioni
     std::wstring startNotice;  // …o con un avviso da dare dopo il primo frame (un file del menu del launcher che non si apre, --avviso=)
