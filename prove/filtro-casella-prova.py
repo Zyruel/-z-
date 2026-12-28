@@ -155,6 +155,7 @@ RIGA_PV_TIPO = (1340, 111)       # la prima riga della cartella nell'anteprima, 
 SCHEDA_1, CHIUDI_2, PIU = (350, 19), (682, 19), (711, 19)  # con due schede
 CHIUDI_DESTRA = (1029, 19)       # la × della scheda del riquadro di destra, con due riquadri
 DESTINAZIONE = (1000, 137)       # la destinazione del collegamento, nella sua cartella di prova
+TESTA_SECONDO_GRUPPO = (400, 163)  # con i gruppi per tipo: l'intestazione dei file di testo, sotto quella di «sotto»
 
 
 def appunti(w, blocco, ok, vuota, campo, fuori, rif, registro):
@@ -927,6 +928,97 @@ def main():
             finally:
                 os.remove(flag)
                 riapri(lambda: rimetti(sul_disco("ab cd-fuori.txt"), sul_disco("ab cd.txt")))
+
+        @blocco
+        def rinomina_del_menu_completo_in_un_gruppo_chiuso():
+            # la voce c'è e passa i filtri, ma il suo gruppo è chiuso: il perché è quello, non il filtro (revisione del 211)
+            flag = os.path.join(os.path.dirname(registro), "rinomina-menu.flag")
+            viste = salva_dati("viste.txt")
+            try:
+                riapri(lambda: scrivi_dati("viste.txt", sul_disco().lower() + "\tdettagli\ttipo\n"))
+                w.tasto(HOME); w.tasto(DOWN); w.aspetta_letti()  # la prima voce del secondo gruppo, "ab cd.txt"
+                open(flag, "w").close()
+                azzera(); menu_completo(); time.sleep(0.8)
+                w.lontano(); w.clic(*TESTA_SECONDO_GRUPPO); time.sleep(4.5)
+                ok("finti: «Rinomina» del menu completo su una voce in un gruppo chiuso: l'avviso dice del gruppo",
+                   quanti("Impossibile rinominare ab cd.txt: è in un gruppo chiuso") == 1 and aperte() == 0)
+            finally:
+                if os.path.exists(flag):
+                    os.remove(flag)
+                riapri(viste)
+
+        # Una cartella con la distinzione delle maiuscole: «a.txt» e «A.txt» sono due file, e il nome scritto uguale
+        # vince su quello che differisce solo per le maiuscole (revisione del 211)
+        def due_casse(*nomi):
+            """La cartella di prova con la distinzione, rifatta, con dentro un file per nome che contiene il suo nome."""
+            d = os.path.join(PROVE_DIR, "casella-casse")
+            shutil.rmtree(d, ignore_errors=True)
+            os.makedirs(d)
+            subprocess.run(["fsutil", "file", "setCaseSensitiveInfo", d, "enable"], check=True, capture_output=True)
+            for n in nomi:
+                with open(os.path.join(d, n), "w") as t:
+                    t.write(n)
+            return d
+
+        def contiene(f):
+            if not arriva(f):
+                return None
+            with open(f) as t:
+                return t.read()
+
+        @blocco
+        def select_tra_due_nomi_che_differiscono_per_le_maiuscole():
+            presi = []
+            for n in ("a.txt", "A.txt"):
+                d = due_casse("A.txt", "a.txt")
+                riapri(cartella="/select," + os.path.join(d, n))
+                w.tasto(F2); w.testo("c"); w.aspetta_letti(); w.tasto(ENTER)
+                presi.append(contiene(os.path.join(d, "c.txt")))
+                time.sleep(0.8)
+            ok("finti: /select tra «a.txt» e «A.txt»: la voce è quella col nome scritto uguale (F2 rinomina lei)",
+               presi == ["a.txt", "A.txt"], str(presi))
+            riapri()
+
+        @blocco
+        def cursore_sul_nome_nuovo_tra_due_maiuscole():
+            d = due_casse("A.txt", "b.txt")
+            riapri(cartella=d)
+            w.tasto(END); w.tasto(F2); w.testo("a"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.5)
+            w.tasto(F2); w.testo("c"); w.aspetta_letti(); w.tasto(ENTER)
+            preso = contiene(os.path.join(d, "c.txt"))
+            ok("finti: rinominato in «a.txt» dove c'è «A.txt»: il cursore va sulla voce rinominata, non sull'altra",
+               preso == "b.txt" and os.path.exists(os.path.join(d, "A.txt")), str(preso))
+            riapri()
+
+        @blocco
+        def cursore_dopo_una_rinomina_di_sole_maiuscole():
+            riapri()
+            w.tasto(END); w.tasto(F2); w.testo("ZZ"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.5)
+            nomi = os.listdir(sul_disco())
+            w.tasto(F2); w.testo("c"); w.aspetta_letti(); w.tasto(ENTER)
+            ok("finti: rinominata solo nelle maiuscole: il cursore resta sulla voce (F2 rinomina lei)",
+               "ZZ.txt" in nomi and arriva(sul_disco("c.txt")) and not os.path.exists(sul_disco("zz.txt")))
+            time.sleep(0.8)
+            riapri(lambda: rimetti(sul_disco("c.txt"), sul_disco("zz.txt")))
+
+        @blocco
+        def rinomina_del_menu_completo_con_un_omonimo_per_le_maiuscole():
+            flag = os.path.join(os.path.dirname(registro), "rinomina-menu.flag")
+            d = due_casse("A.txt", "a.txt")
+            try:
+                riapri(cartella=d)
+                w.tasto(HOME); w.tasto(DOWN); azzera(); w.tasto(APPS); w.tasto(DOWN); w.tasto(ENTER); time.sleep(0.5)
+                nome = (registro_voci(registro, "verbo") or ["openas ?"])[0][len("openas "):]  # la seconda voce
+                open(flag, "w").close()
+                azzera(); menu_completo(); time.sleep(0.8)
+                os.remove(os.path.join(d, nome)); time.sleep(4.5)
+                ok("finti: «Rinomina» del menu completo su una voce sparita con un omonimo per le maiuscole: un avviso, "
+                   "non la casella sull'altro",
+                   quanti("Impossibile rinominare %s: la voce non c'è più" % nome) == 1 and aperte() == 0, nome)
+            finally:
+                if os.path.exists(flag):
+                    os.remove(flag)
+                riapri()
 
         # la cartella cambia senza un clic con la casella della lista aperta (prompt 200)
         CAMBIATA = "Nome non applicato: la cartella è cambiata"

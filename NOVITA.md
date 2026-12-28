@@ -27,8 +27,9 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 ### Correzioni
 
 - **Rinomina e comandi:** durante una rinomina, «Apri con», il menu completo, il terminale e le finestre nuove non usano il nome di prima.
-- **Rinomina dal menu completo:** se la voce non c'è più o un filtro la nasconde, un avviso lo dice invece di non fare niente.
+- **Rinomina dal menu completo:** se la voce non c'è più o è nascosta, un avviso lo dice invece di non fare niente.
 - **Voce chiesta per nome:** si trova anche con una lettera accentata scritta in maiuscolo o minuscolo diverso.
+- **Cartelle che distinguono le maiuscole:** dopo una rinomina il cursore non passa al file con lo stesso nome.
 - **Confronto, cartella lenta da leggere:** l'anello compare anche su una cartella ferma in una sola lettura del disco.
 - **Confronto, cartella nuova:** entrando in una cartella lenta, il calcolo di prima si ferma subito.
 - **Zip, estrazione:** un file compresso in un blocco solo si ferma con Esc, senza aspettare la fine.

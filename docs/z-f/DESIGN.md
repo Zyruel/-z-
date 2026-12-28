@@ -1659,8 +1659,11 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
   - Il menu del destro e il doppio clic restano della voce premuta, anche se la lista si riordina col nome
     nuovo prima del rilascio o del secondo clic.
-  - «Rinomina» scelta dal menu completo di Windows su una voce che nel frattempo un filtro nasconde o
-    che non c'è più: «Impossibile rinominare X: è nascosta dal filtro» o «… la voce non c'è più».
+  - «Rinomina» scelta dal menu completo di Windows su una voce che nel frattempo non si vede più o non
+    c'è più: «Impossibile rinominare X: è nascosta dal filtro», «… è in un gruppo chiuso» o «… la voce
+    non c'è più».
+  - *Proposta:* in una cartella che distingue le maiuscole, «a.txt» e «A.txt» sono due file: il cursore
+    e la rinomina vanno al nome scritto uguale.
   - **Cambio venuto da fuori:** il nome si scarta con un avviso (errore).
     - La voce eliminata o rinominata: «Nome non applicato: la voce non c'è più». *Proposta:* se
       l'anteprima ha riletto la cartella solo in parte, l'avviso è quello dell'anteprima cambiata, perché

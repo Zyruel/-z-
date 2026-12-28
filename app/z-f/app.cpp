@@ -511,16 +511,18 @@ static void selReset() { tableSelReset(A, A.cur ? A.cur->e.size() : 0); }
 static void selClear() { tableSelClear(A); }
 static int viewIndexOf(int ei) { return tableViewIndexOf(A, ei); }
 // La riga della lista con quel nome, -1 se non c'è; senza badare alle maiuscole, salvo exact. Anche delle lettere
-// accentate: _wcsicmp (senza setlocale) pareggia solo A–Z, e un `/select,…\È.txt` non troverebbe `è.txt` su disco
+// accentate: _wcsicmp (senza setlocale) pareggia solo A–Z, e un `/select,…\È.txt` non troverebbe `è.txt` su disco.
+// Il nome scritto uguale vince: in una cartella che distingue le maiuscole «a.txt» e «A.txt» sono due file
 static int viewIndexOfName(const std::wstring& name, bool exact) {
     if (!A.cur || name.empty()) return -1; // vuoto: nessuna voce chiesta, la vista non si scorre
+    int any = -1; // la prima che è quel nome solo senza badare alle maiuscole
     for (int i = 0; i < (int)A.view.size(); i++) {
         const Entry& x = A.cur->e[A.view[i]];
         const wchar_t* n = A.cur->name(x);
-        if (exact ? name == n
-                  : CompareStringOrdinal(n, (int)x.nameLen, name.c_str(), (int)name.size(), TRUE) == CSTR_EQUAL) return i;
+        if (name == n) return i;
+        if (!exact && any < 0 && CompareStringOrdinal(n, (int)x.nameLen, name.c_str(), (int)name.size(), TRUE) == CSTR_EQUAL) any = i;
     }
-    return -1;
+    return any;
 }
 static void selOnly(int vi) { tableSelOnly(A, vi); }
 static void selRange(int a, int b) { tableSelRange(A, a, b); } // indici di vista, inclusi
@@ -840,17 +842,20 @@ static bool listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
 // o (vive fino alla fine). Con stringhe copiate e la tabella per ogni voce, WinSxS tutta selezionata
 // (30.734 voci) costava 22–28 ms sul thread UI a ogni ricarica (2/12). In una cartella che distingue
 // maiuscole e minuscole due nomi minuscoli possono coincidere: il confronto tiene la selezione della
-// voce, la tabella (come prima) le seleziona tutte e due
+// voce, la tabella (come prima) le seleziona tutte e due; il cursore e le altre posizioni di idx vanno
+// al nome scritto uguale, o F2 dopo una rilettura rinominerebbe l'altro file
 static bool remapByName(const Listing* o, const Listing* l, std::vector<uint8_t>& flags, std::initializer_list<int*> idx) {
     size_t on = std::min(flags.size(), o->e.size());
     bool anySel = false;
     for (size_t i = 0; i < on && !anySel; i++) anySel = flags[i] != 0;
-    std::vector<std::wstring_view> want;
+    std::vector<std::wstring_view> want, same; // di ogni posizione: il nome minuscolo e quello com'è scritto
     want.reserve(idx.size());
+    same.reserve(idx.size());
     bool anyIdx = false;
     for (int* p : idx) {
         bool in = *p >= 0 && *p < (int)o->e.size();
         want.push_back(in ? std::wstring_view(o->lowerName(o->e[*p])) : std::wstring_view());
+        same.push_back(in ? std::wstring_view(o->name(o->e[*p])) : std::wstring_view());
         anyIdx |= in;
         *p = -1;
     }
@@ -890,7 +895,8 @@ static bool remapByName(const Listing* o, const Listing* l, std::vector<uint8_t>
         }
         size_t k = 0;
         for (int* p : idx) {
-            if (*p < 0 && !want[k].empty() && want[k] == n) *p = (int)i;
+            // La prima con quel nome minuscolo, o quella scritta uguale se viene dopo
+            if (!want[k].empty() && want[k] == n && (*p < 0 || same[k] == l->name(l->e[i]))) *p = (int)i;
             k++;
         }
     }
@@ -963,18 +969,33 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     selectAfterApply(selectAfter, renameAfter, noteIfHidden, quiet);
 }
 
+// Perché una voce di A.cur non si vede: true se non passa i filtri, false se li passa e il suo gruppo
+// è chiuso (la sorgente pronta solo per le colonne filtrate)
+static bool hiddenByFilter(uint32_t ei) {
+    FileRows rows(A.cur, A.colFilter.cols());
+    TableTest t;
+    return tableTestInit(t, rows, A, -1) && !tableTestPass(t, rows, ei);
+}
+
 // La voce attesa (selectAfter, con gli stessi parametri di listReload) nella lettura che la lista di
 // App ha ora (A.cur: la principale o, nel suo PaneScope, l'anteprima): cursore, rinomina o avviso.
-// true se c'è, e non la si aspetta più; false: resta per la prossima rilettura
-static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet) {
+// true se c'è, e non la si aspetta più; false: resta per la prossima rilettura. exact: la lettura può
+// essere quella di prima dell'operazione, e vale solo il nome scritto uguale
+static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet, bool exact) {
     const Listing* l = A.cur;
     if (selectAfter.empty() || !l) return false;
     std::wstring want = selectAfter;
     CharLowerBuffW(&want[0], (DWORD)want.size());
+    // Il nome scritto uguale, se c'è, è l'unico che conta: in una cartella che distingue le maiuscole
+    // l'altro è un altro file
+    bool same = false;
+    for (size_t i = 0; i < l->e.size() && !same; i++) same = selectAfter == l->name(l->e[i]);
+    if (exact && !same) return false;
+    auto wanted = [&](const Entry& x) { return same ? selectAfter == l->name(x) : want == l->lowerName(x); };
     bool found = false;
     // Un ciclo suo e non viewIndexOfName: cerca anche tra le voci che la vista non mostra (sotto), e con lowerName
     for (int i = 0; i < (int)A.view.size(); i++)
-        if (want == l->lowerName(l->e[A.view[i]])) {
+        if (wanted(l->e[A.view[i]])) {
             found = true;
             if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
             cursorSet(i); // messo su una voce precisa
@@ -989,15 +1010,9 @@ static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::
     if (!found) {
         uint32_t hit = 0;
         for (uint32_t i = 0; i < (uint32_t)l->e.size() && !found; i++)
-            if (want == l->lowerName(l->e[i])) { found = true; hit = i; }
-        if (found && !noteIfHidden.empty()) {
-            // Il motivo vero: la voce non passa i filtri, o li passa ma il suo gruppo è chiuso
-            // (la sorgente pronta solo per le colonne filtrate)
-            FileRows rows(l, A.colFilter.cols());
-            TableTest t;
-            bool byFilter = tableTestInit(t, rows, A, -1) && !tableTestPass(t, rows, hit);
-            notice(noteIfHidden + (byFilter ? L", nascosta dal filtro" : L", in un gruppo chiuso"), true);
-        }
+            if (wanted(l->e[i])) { found = true; hit = i; }
+        if (found && !noteIfHidden.empty()) // con il motivo vero
+            notice(noteIfHidden + (hiddenByFilter(hit) ? L", nascosta dal filtro" : L", in un gruppo chiuso"), true);
     }
     if (found) { selectAfter.clear(); renameAfter = false; noteIfHidden.clear(); }
     return found;
@@ -1262,7 +1277,7 @@ static void onListing(Listing* l) {
     // con una notifica arrivata durante la lettura (again, sopra). Dopo startWatch: anche un
     // cambiamento di adesso arriva. Una sola rilettura per le due cose
     bool reread = again;
-    if (keepAfter && !selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
+    if (keepAfter && !selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet, again))
         reread = true;
     const std::wstring pairSel = A.pendingSelect; // la rilettura qui sotto è una navigazione: azzera pendingSelect
     if (reread) {

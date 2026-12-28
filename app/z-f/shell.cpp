@@ -704,13 +704,17 @@ static void onShellMenu(SmRes* r) {
         case SM_CUT:        clipSetPaths(paths, true); break;
         case SM_RENAME:     // nella cartella aperta, se c'è ancora
             if (here && !A.renaming) {
-                if (const int i = viewIndexOfName(r->cursorName); i >= 0) { cursorSet(i); beginRename(); }
-                // Nascosta da un filtro o cambiata da fuori nel frattempo: senza avviso il comando scelto non farebbe niente
+                // Il nome com'è scritto: in una cartella che distingue le maiuscole «a.txt» e «A.txt» sono due file
+                if (const int i = viewIndexOfName(r->cursorName, true); i >= 0) { cursorSet(i); beginRename(); }
+                // Nascosta o cambiata da fuori nel frattempo: senza avviso il comando scelto non farebbe niente
                 else if (!r->cursorName.empty()) {
-                    bool exists = false; // c'è su disco (nella lista), solo che non si vede
-                    for (const Entry& x : A.cur->e)
-                        if (CompareStringOrdinal(A.cur->name(x), (int)x.nameLen, r->cursorName.c_str(), (int)r->cursorName.size(), TRUE) == CSTR_EQUAL) { exists = true; break; }
-                    notice(L"Impossibile rinominare " + r->cursorName + (exists ? L": è nascosta dal filtro" : L": la voce non c'è più"), false);
+                    const wchar_t* why = L": la voce non c'è più";
+                    for (uint32_t k = 0; k < (uint32_t)A.cur->e.size(); k++)
+                        if (r->cursorName == A.cur->name(A.cur->e[k])) { // è nella lista, solo che non si vede
+                            why = hiddenByFilter(k) ? L": è nascosta dal filtro" : L": è in un gruppo chiuso";
+                            break;
+                        }
+                    notice(L"Impossibile rinominare " + r->cursorName + why, false);
                 }
             }
             break;

@@ -1417,9 +1417,13 @@ pool e della shell, non un difetto.
       conferma si ricorda la voce sotto il mouse, e il menu del destro e il doppio clic cercano quella.
       *Perché:* la rilettura col nome nuovo arriva prima del rilascio o del secondo clic.
     - **Il cursore dopo la rinomina** (`renameFollows`): `onFsDone` chiede la voce nuova solo se il
-      cursore è ancora sua (nome di prima o nuovo, selezionata), o se la rilettura è già arrivata
-      (un'altra voce, non selezionata: `listReload` non seleziona la vicina di una voce che si sta
-      rinominando).
+      cursore è ancora sua (nome di prima o nuovo, scritto uguale, selezionata), o se la rilettura è
+      già arrivata (un'altra voce, non selezionata: `listReload` non seleziona la vicina di una voce
+      che si sta rinominando).
+    - **Due nomi che differiscono solo per le maiuscole** (cartelle NTFS che le distinguono): vince il
+      nome scritto uguale, in `viewIndexOfName`, `selectAfterApply`, `remapByName` e `renameFollows`;
+      senza badare alle maiuscole solo se quello non c'è (un `/select` scritto a mano). *Perché:* il
+      cursore sull'altro file fa agire il comando dopo su quello.
     - **La casella di una creazione** (`beginRename(true)`) non si apre se `renameNoKeys`: anche con la
       casella del filtro o con il menu di «›» ancora in arrivo.
     - **L'avviso del nome non valido** è del riquadro. Finché è del gesto in corso
@@ -1790,9 +1794,8 @@ pool e della shell, non un difetto.
   confronto per contenuto) si leggono in `testDelay` (`listing.cpp`, solo z-f-dev).
 - **Una voce attesa durante un'apertura** (`listSelectNow`) segna anche `A.changeLast`, come una
   notifica: se arriva la stessa cartella la si rilegge (`late`). *Perché:* in una cartella senza
-  osservatore, una rinomina che cambia solo le maiuscole durante una riapertura lascerebbe il nome
-  vecchio: la voce attesa si trova senza badare alle maiuscole, e nessuna notifica chiederebbe la
-  rilettura.
+  osservatore nessuna notifica chiederebbe la rilettura, e una rinomina che cambia solo le maiuscole
+  durante una riapertura lascerebbe il nome vecchio.
 
 **Perché così.**
 
@@ -4528,9 +4531,10 @@ misura del costo normale, solo il registro oltre `LOG_FS`.
     vale subito se la lettura che la lista ha già la contiene (la rilettura dell'osservatore è
     arrivata prima: `listSelectNow`, `pvSelectNow`, con lo stesso `selectAfterApply` di
     `listReload`); se no la porta quella dell'osservatore;
-    - da qui si rilegge solo dove l'osservatore non c'è o non basta (rete, osservatore perso), anche
-      con la voce già applicata: il nome si confronta in minuscolo, e una rinomina che cambia solo
-      le maiuscole la trova col nome di prima. Così in locale la cartella non si legge due volte;
+    - lì vale solo il nome scritto uguale (`exact`): quella lettura può essere la precedente, e in
+      una cartella che distingue le maiuscole l'altro nome è un altro file;
+    - da qui si rilegge solo dove l'osservatore non c'è o non basta (rete, osservatore perso). Così
+      in locale la cartella non si legge due volte;
     - non si applica mentre si apre una cartella (`A.loading`: la voce resta per `keepAfter`) né
       nell'anteprima che sta già passando a un'altra voce (`PV.stale`, la guardia di
       `previewRefresh`). In locale si conta sulla notifica dell'osservatore, come Incolla: su

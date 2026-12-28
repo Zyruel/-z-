@@ -96,7 +96,6 @@ Dalla catena 171-176:
   del ritorno anticipato per «menu aperto»; nel ramo di `onClipSet` delle altre caselle, rimettere il taglio solo con
   `c->gen == f->cutGen`; togliere i commenti che dicono che il motore disegna a finestra ridotta e l'eventuale controllo
   `shown` su `drawSpinner`.
-  `CLAUDE.md` (su `dev`): nominare `clipTextNotice`, `tableFilterForget` e `TextField::cutGen` in «Componenti da riusare».
 
 - [ ] **Motore: le prove del programma minimo si lanciano una per una a mano** (179). `--prova-filtro`, `--prova-colonne`,
   `--prova-testi`, `--prova-tooltip` e `--prova-menu=N` vogliono ciascuna l'avvio ridotto a icona, `finestra-prova.py

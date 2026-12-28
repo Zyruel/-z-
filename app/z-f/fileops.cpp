@@ -1457,21 +1457,20 @@ static void appUpdateSwapEnded() {
 // Un'operazione finita (Nuova cartella, rinomina, Annulla, copia "nome (2)") ha appena chiesto la sua
 // voce attesa alla lista. Se la lettura che la lista ha già la contiene (la rilettura dell'osservatore
 // è arrivata prima dell'esito) vale subito; se no la porta quella rilettura, già partita o in arrivo:
-// chiederne un'altra da qui leggeva la cartella due volte. true: serve una rilettura chiesta da qui,
-// dove l'osservatore non c'è o non basta (rete, osservatore perso), anche con la voce già applicata:
-// il nome si confronta in minuscolo, e una rinomina che cambia solo le maiuscole la trova col nome di
-// prima. In locale si conta sulla notifica dell'osservatore, come Incolla: su un'unità che non
-// avvisa la voce arriva con F5
+// chiederne un'altra da qui leggeva la cartella due volte. Vale solo il nome scritto uguale: la
+// lettura può essere quella di prima, e in una cartella che distingue le maiuscole l'altro nome è un
+// altro file. true: serve una rilettura chiesta da qui, dove l'osservatore non c'è o non basta (rete,
+// osservatore perso). In locale si conta sulla notifica dell'osservatore, come Incolla: su un'unità
+// che non avvisa la voce arriva con F5
 static bool listSelectNow() {
     // Si sta aprendo una cartella: A.cur è la lettura che sta per andarsene. La voce resta in attesa
     // (una rilettura qui non partirebbe); se arriva la stessa cartella la applica onListing (keepAfter),
     // se non si apre la porta la rilettura di quella in cui si resta (refreshAgain, anche in rete o
     // senza osservatore, dove la notifica non arriva). Anche changeLast, come una notifica: se arriva
     // la stessa cartella onListing la rilegge (late), perché la lettura può essere partita prima
-    // dell'operazione, e una rinomina che cambia solo le maiuscole la voce attesa la trova lo stesso,
-    // col nome di prima
+    // dell'operazione
     if (A.loading) { A.refreshAgain = true; A.changeLast = nowMs(); return false; }
-    if (selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
+    if (selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet, true))
         A.dirty = true;
     return !A.watching || slowPath(A.cur->path);
 }
@@ -1487,7 +1486,7 @@ static bool pvSelectNow(ListPane* pp) {
     bool found;
     {
         PaneScope ps(pp);
-        found = selectAfterApply(PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet);
+        found = selectAfterApply(PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet, true);
     }
     if (found) A.dirty = true;
     return !previewWatching() || !samePath(PV.watch.path, pp->cur->path);
@@ -1701,7 +1700,7 @@ static void fsStart(int op, const std::wstring& a, const std::wstring& b, const 
 static bool renameFollows(const TabList& l, const std::wstring& from, const std::wstring& to) {
     const std::wstring n = cursorEntry(l);
     if (n.empty()) return true;
-    const bool same = !_wcsicmp(n.c_str(), leafOf(from)) || !_wcsicmp(n.c_str(), to.c_str());
+    const bool same = n == leafOf(from) || n == to; // scritti uguali: «A.txt» accanto ad «a.txt» è un altro file
     return same == tableIsSel(l, l.view[l.sel]);
 }
 
