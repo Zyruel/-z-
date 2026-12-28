@@ -87,12 +87,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   cursore (la finestra ora è disabilitata e non lo prende più). Non si è ripetuta nei 12 lanci interi dopo, a PC fermo.
   Da fare: se ricapita, guardare `build\casella-cursore.png` (`--foto`): dice quale delle due.
 
-- [ ] **[z]f: le altre prove a messaggi possono prendere la tastiera di chi usa il PC** (prompt 190). L'app chiama `SetFocus`
-  a ogni clic: una finestra di prova può andare in primo piano, ricevere ciò che si scrive e perdere il cursore del
-  filtro a metà di un caso. La `Finestra` di `prove/finti.py` la disabilita (`EnableWindow`), e con lei le prove che
-  la usano; restano la finestra del confronto di `menu-lista-prova.py` e le prove su `finestra-prova.py`,
-  `finestre-prova.py` (non provate). Da fare: disabilitare anche le loro finestre, dove il caso non ha bisogno del
-  fuoco.
+- [ ] **[z]f: `finestre-prova.py` non imposta `ZF_DIETRO`** (prompt 190). Le sue finestre possono andare in primo
+  piano, ricevere ciò che si scrive e coprire chi usa il PC, a differenza delle altre prove a messaggi (non provato).
+  Da fare: impostarlo dove il caso non ha bisogno del fuoco; il file deve restare uguale in [z]t.
 
 - [ ] **[z]f: la prova dell'ordine per Destinazione si ferma a volte su «zzlk non si è aperta», causa non trovata**
   (revisione del 200, mentre si usava il PC). `destinazione-vaia-prova.py` intera: 3 lanci su 4 fermi in tre punti
@@ -103,19 +100,8 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   fallito su 189 («il clic sul vuoto delle schede dell'altro riquadro non lo attiva»), passato 3 volte su 3 da solo;
   la foto del fallimento mostra il riquadro giusto attivo e la casella aperta.
 
-- [ ] **[z]f: nella prova dell'ordine per Destinazione, il caso «un riconfronto dopo il primo calcolo finito» a volte
-  fallisce nel giro intero** (prompt 201 e 203; `prove/destinazione-vaia-prova.py`, `riconfronto_a_calcolo_finito`;
-  `app/z-f/compare.cpp`). Canc agisce su `c30` invece che su `c20`: nella foto la lista è in fondo e in vista non
-  c'è nessuna riga selezionata. Causa non trovata, non è detto se sbaglia il codice o il caso.
-  - Col 203 falliva 6 giri interi su 6 quando l'avvio della finestra usciva prima, sugli schermi già visti; con
-    l'attesa intera passa 3 su 3. Il perché dell'effetto non è noto.
-  - Mai da solo (13 lanci) né con i soli casi del confronto, né in una copia che registrava o chiedeva alla finestra
-    cursore e selezione.
-  - Da fare: la copia di prova tiene in memoria chi sposta la selezione e lo dice solo al fallimento (un giro fatto
-    così è passato).
-  - Nel 201, una volta ciascuno, anche «cursore mosso, destinazioni arrivate con la rilettura» e «Maiusc+Canc
-    annullato»: nel 203 non si sono ripetuti.
-  - Nel 208 è fallito di nuovo nel giro intero (`c30`, 1 su 71) ed è passato da solo.
+- [ ] **[z]f: nella prova dell'ordine per Destinazione, due casi falliti una volta sola** (prompt 201): «cursore mosso,
+  destinazioni arrivate con la rilettura» e «Maiusc+Canc annullato». Non si sono ripetuti; causa non cercata.
 
 - [ ] **[z]f: la prova `cache-altro-lato` fallisce a volte nel lato destro** (prompt 201;
   `prove/confronto-messaggi-prova.py`). «I totali delle cartelle restano», 0 punti chiari a destra: 2 lanci su 4 col
