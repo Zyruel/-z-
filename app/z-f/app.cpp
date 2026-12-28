@@ -753,7 +753,10 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         g_paneAfter.push_back([p, history, s, refresh] { navigate(p, history, s, refresh); });
         return;
     }
-    if (!refresh && renameInFlight(path)) return; // si sta rinominando: il nome di prima non si apre
+    if (!refresh && renameInFlight(path)) { // si sta rinominando: il nome di prima non si apre
+        if (!g_pairFollow && !g_navFromDisk) renameRefuses(true); // chiesta dall'utente: lo si dice
+        return;
+    }
     // La finestra del confronto non esce dalle due cartelle di partenza (pair.cpp, cmpWinStays): Su, un segmento
     // del percorso, "Vai a" non fanno niente. Quello che il collegamento porta all'altro lato (PairFollow) è già dentro
     if (A.cmpWin && !refresh && !g_pairFollow && !g_navFromDisk && !cmpWinStays(path)) {
@@ -928,8 +931,10 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     // Il cursore di prima della pressione (Esc lo rimette): anche lui una voce, non di un Listing::id che la ricarica cambia
     int beforeEntry = dragCurBeforeEntry(old);
     bool beforeHere = beforeEntry >= 0;
-    // La voce al cursore la sta rinominando [z]f: sparito il nome di prima, la selezione non va alla vicina
-    const bool ownRename = curEntry >= 0 && renameInFlight(joinPath(old->path, old->name(old->e[(size_t)curEntry])));
+    // La rilettura di una rinomina non ancora finita ha già il nome nuovo: lo prende anche la lista di prima
+    if (old) renameCatchUp(old, l);
+    // La voce al cursore l'ha rinominata [z]f: se la rilettura non la mostra, la selezione non va alla vicina
+    const bool renamedHere = curEntry >= 0 && (uint32_t)curEntry == old->renamed;
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
@@ -954,7 +959,9 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     // Sparita la selezione (eliminata da fuori, Canc): si seleziona la voce che ne prende il posto.
     // Senza selezione prima (Ctrl+clic l'ha tolta) resta senza: la ricarica non sceglie al posto dell'utente, né
     // seleziona una voce che non si vede e che l'utente non ha scelto (cursorActs)
-    if (hadSel && !ownRename && selCount(nullptr) == 0 && cursorActs()) selOnly(A.sel);
+    if (hadSel && !renamedHere && selCount(nullptr) == 0 && cursorActs()) selOnly(A.sel);
+    // La voce rinominata va al suo posto nell'ordine: se ha il cursore ed è selezionata, la si segue
+    if (renamedHere && A.sel >= 0 && A.sel < (int)A.view.size() && (int)A.view[A.sel] == curEntry && isSel(A.view[A.sel])) ensureVisible();
 
     // Prima la rinomina già aperta, poi quella della nuova cartella: beginRename imposta già la voce
     // giusta nella lista nuova, e questo controllo la rimetterebbe su un nome della lista vecchia
@@ -1057,7 +1064,8 @@ static void onListing(Listing* l) {
             delete l;
             // La condivisione non si apre (rete giù, credenziali): la cartella c'è ancora, la lista resta
             // com'è e F5 riprova. Gli altri errori: la cartella non esiste più
-            if (netBlocked(e)) listErrNotice(p, e);
+            // Il confronto si rifà sulle liste che restano: chi ha chiesto la rilettura può aver scartato il calcolo
+            if (netBlocked(e)) { listErrNotice(p, e); cmpListingArrived(); }
             else folderGone(p);
             return;
         }
@@ -1368,13 +1376,13 @@ static void goUp() {
 static std::wstring stepName(const HistStep& s) { return s.untouched && A.sortCol == COL_LINK ? std::wstring() : s.sel; }
 
 static void goBack() {
-    if (A.back.empty() || renameBlocks(A.back.back().path)) return; // la voce della cronologia resta
+    if (A.back.empty() || renameRefuses(renameBlocks(A.back.back().path))) return; // la voce della cronologia resta
     HistStep s = std::move(A.back.back()); A.back.pop_back();
     navigate(s.path, 2, stepName(s));
 }
 
 static void goForward() {
-    if (A.fwd.empty() || renameBlocks(A.fwd.back().path)) return;
+    if (A.fwd.empty() || renameRefuses(renameBlocks(A.fwd.back().path))) return;
     HistStep s = std::move(A.fwd.back()); A.fwd.pop_back();
     navigate(s.path, 3, stepName(s));
 }
@@ -1391,7 +1399,7 @@ static void openSelected() {
     cursorChoose(); // chi apre una voce ci stava sopra, anche se ce l'ha portato il filtro: Indietro la ritrova
     const Entry& e = A.cur->e[A.view[A.sel]];
     std::wstring full = joinPath(A.cur->path, A.cur->name(e));
-    if (renameBlocks(full)) return; // Invio di nuovo, o un clic, con la rinomina ancora in corso
+    if (renameRefuses(renameBlocks(full))) return; // Invio di nuovo, o un clic, con la rinomina ancora in corso
     if (opensAsFolder(A.cur, e)) {
         navigate(full, 1, L""); // nell'anteprima in una nuova scheda (dal PaneScope)
     } else if (A.cur->zipLen) { // un file dentro uno zip: si estrae su un thread, poi si apre (zipout.cpp)

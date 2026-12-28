@@ -188,7 +188,7 @@ struct ListNav {
     // (onDirMoved, listSelectNow durante un'apertura). onListing sa se è arrivato dopo l'inizio della lettura
     double changeLast = 0;
     int refreshCount = 0, notifyCount = 0, watchMissed = 0; // watchMissed: WATCH_MISSED (F12)
-    std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
+    std::wstring selectAfterRefresh; // dopo nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
     std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)…
     bool selectAfterQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
     bool renameAfterRefresh = false; // nuova cartella o nuovo file: rinomina appena compare
@@ -600,7 +600,7 @@ struct App : UiState, PaneState, TableWin {
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     // Il percorso che la prossima navigazione apre senza sapere se è una cartella o un file di rete
     // (ListRequest::ask): lo mettono winRun (la finestra che parte), tabActivate (da
-    // TabState::pendingAsk: una scheda da fuori o lasciata a metà), paneSplit e onFsDone (la lettura che riparte
+    // TabState::pendingAsk: una scheda da fuori o lasciata a metà), paneSplit e renameApply (la lettura che riparte
     // dopo una rinomina), lo consuma navigate. Con una cartella già nota la domanda non parte mai: la lettura riesce
     std::wstring askPath;
     bool startOptions = false; // aperta dal menu del launcher ("Opzioni…", --opzioni): dopo il primo frame il pannello delle opzioni
@@ -709,9 +709,12 @@ static void hoverClear();                 // input.cpp: niente più sotto il mou
 static bool renameCommitAll();            // rename.cpp: si fa altro, la casella del nome si chiude (false: il nome non era valido ed è perso)
 static const wchar_t* const kRenameBad = L"Nome non applicato: non può contenere \\ / : * ? \" < > |"; // il suo avviso
 static bool renameDroppedShowing();                // rename.cpp: quell'avviso è del gesto in corso ed è ancora nella barra
+static bool renameSaid();                          // rename.cpp: il gesto in corso ha già il suo avviso sul nome, che resta
 static bool renameBlocks(const std::wstring& p);   // rename.cpp: un gesto non apre p (rinominato o dentro) col nome di prima
 static bool renameInFlight(const std::wstring& p); // rename.cpp: p, o una cartella sopra, si sta rinominando adesso
 static bool renameActive();                         // rename.cpp: una rinomina in corso, o il clic che l'ha confermata: renameBlocks può dire sì
+static bool renameRefuses(bool blocked);           // shell.cpp: un gesto fermato da una rinomina lo dice (ritorna blocked)
+static void renameCatchUp(Listing* old, const Listing* l); // rename.cpp: la lista di prima prende il nome nuovo
 static void renameLostNotice();           // rename.cpp: la cartella è cambiata con la casella aperta, il nome è perso
 // L'ultimo Incolla chiesto quando si è aperta l'ultima casella (del nome, di «Vai a», delle opzioni, di un profilo):
 // quel testo non è suo, anche se la casella sta allo stesso indirizzo di quella che l'ha chiesto (input.cpp)
@@ -772,6 +775,7 @@ static bool cmpColMenu(int x, int y);     // compare.cpp: tasto destro sull'inte
 static bool cmpColTip(int x, int y, int& kind, int& index); // compare.cpp: il tooltip della colonna di mezzo (true: il punto è suo)
 static std::wstring cmpColTipTitle(int index, std::wstring* note); // compare.cpp: il titolo (e la riga sotto) del tooltip di un glifo
 static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
+static uint64_t cmpGenNew();              // compare.cpp: gli esiti del confronto chiesti prima di adesso non valgono
 static bool cmpHereSecond();              // compare.cpp: cmpHere, e il riquadro di App è quello di destra (lato 1)
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
@@ -859,6 +863,7 @@ static void watchCheck(const struct Listing* l);                                
 static bool insidePath(const std::wstring& child, const std::wstring& dir);            // fileops.cpp
 static bool pathIsOrInside(const std::wstring& p, const std::wstring& of);             // fileops.cpp
 static const wchar_t* leafOf(const std::wstring& p);                                   // fileops.cpp: l'ultimo nome del percorso
+static std::wstring parentPath(const std::wstring& p);                                 // fileops.cpp: la cartella che contiene p
 static std::wstring joinPath(const std::wstring& dir, const wchar_t* name);             // app.cpp
 static void requestRefresh();                     // watch.cpp
 static void watchTimerStop();                     // watch.cpp
@@ -867,6 +872,7 @@ static void folderGone(std::wstring p);           // watch.cpp
 static void beginRename(bool afterNew = false);   // rename.cpp
 enum FsOp { FS_RENAME, FS_MKDIR, FS_MKFILE };     // fileops.cpp: operazioni dirette su un thread
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge = false); // fileops.cpp
+static void renameApply(const std::wstring& from, const std::wstring& to, bool ok); // fileops.cpp: il nome nuovo, subito
 static void pasteFiles(const std::wstring& dest = L""); // fileops.cpp: incolla i file degli appunti (vuoto: cartella aperta)
 static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path, DWORD fx, POINTL pt, HRESULT& hr); // drag.cpp: rilascio alla shell, su un thread
 static const wchar_t* errWhy(DWORD err);          // fileops.cpp: perché un elemento non si è potuto usare, per gli avvisi

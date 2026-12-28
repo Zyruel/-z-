@@ -574,14 +574,15 @@ static bool renameBlocksHere(bool withSel) {
 }
 
 // Un comando sui file fermato da una rinomina lo dice, o Copia e Taglia lascerebbero in silenzio negli appunti ciò
-// che c'era, e l'Incolla dopo metterebbe altri file. I gesti che aprono tacciono: il clic conferma il nome e basta
+// che c'era, e l'Incolla dopo metterebbe altri file. Così i gesti che aprono. Un avviso sul nome già dato dallo stesso
+// gesto resta (renameSaid)
 static bool renameRefuses(bool blocked) {
-    if (blocked) notice(L"Rinomina in corso: riprova tra un momento", false);
+    if (blocked && !renameSaid()) notice(L"Rinomina in corso: riprova tra un momento", false);
     return blocked;
 }
 
 static void showContextMenu(POINT screenPt, bool background) {
-    if (!A.cur || zipNoShell() || renameBlocksHere(!background)) return;
+    if (!A.cur || zipNoShell() || renameRefuses(renameBlocksHere(!background))) return;
     if (A.dirty && !g_inPane) render(); // la selezione appena cambiata deve vedersi sotto il menu (nell'anteprima: al prossimo frame)
     std::vector<uint32_t> items;
     if (!background) {
@@ -801,7 +802,7 @@ static void shellOpenStart(const std::wstring& path) {
 // Apri con: il verbo "openas" sul thread del menu, non SHOpenWithDialog sul thread UI, che è modale
 // (con la finestra aperta [z]f non si ridisegnerebbe). La finestra è di OpenWith.exe, un processo a parte.
 static void openWith() {
-    if (!A.cur || selectedEntries().size() != 1 || zipNoShell() || renameBlocksHere(true)) return;
+    if (!A.cur || selectedEntries().size() != 1 || zipNoShell() || renameRefuses(renameBlocksHere(true))) return;
     shellVerb("openas");
 }
 
@@ -875,7 +876,7 @@ static void terminalRun(std::unique_ptr<TerminalJob> j) {
 }
 
 static void openTerminal() {
-    if (!A.cur || A.cur->path.empty() || zipNoShell() || renameBlocksHere(false)) return; // la cartella aperta, rinominata da un altro riquadro: il nome di prima non esiste più
+    if (!A.cur || A.cur->path.empty() || zipNoShell() || renameRefuses(renameBlocksHere(false))) return; // la cartella aperta, rinominata da un altro riquadro: il nome di prima non esiste più
     std::unique_ptr<TerminalJob> j(new TerminalJob{ A.hwnd, A.cur->path });
     if (!workStart<terminalRun>(j)) workStartFailed(L"Impossibile aprire il terminale");
 }

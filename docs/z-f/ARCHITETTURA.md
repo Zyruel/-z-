@@ -656,7 +656,7 @@ pool e della shell, non un difetto.
   chiedere gli attributi (`ListRequest::ask`, `Listing::startFile`);
   - `ask` lo mette `A.askPath` per la sola prima navigazione: `winRun` (finestra che parte),
     `tabActivate` (da `TabState::pendingAsk`, che `tabNew` e una scheda lasciata a metà si
-    ricordano), `paneSplit` e `onFsDone` (la lettura che riparte dopo una rinomina);
+    ricordano), `paneSplit` e `renameApply` (la lettura che riparte dopo una rinomina);
   - `onListing` apre allora la cartella sopra con la voce selezionata, o passa alla scheda che già
     la mostra (`openedElsewhere`). Con la rete che non risponde la lettura aspetta il suo timeout
     sul thread («caricamento…») e l'errore resta come avviso sulla cartella utente;
@@ -1397,8 +1397,8 @@ pool e della shell, non un difetto.
       I tasti no: finché la casella c'è sono suoi. *Perché in `appInput`:* corre prima di ogni gestore,
       che così non deve sapere della rinomina.
     - **Lo stato della rinomina** (le rinomine in corso, l'ultima, il clic che ha confermato, la voce
-      premuta allora, il nome perso) sta in una struttura di `rename.cpp`, che scrivono solo le sue
-      funzioni: `fileops.cpp` chiama `renameStarted`/`renameFinished`, `appInput`
+      premuta allora, il nome perso, il fallimento) sta in una struttura di `rename.cpp`, che scrivono
+      solo le sue funzioni: `fileops.cpp` chiama `renameStarted`/`renameFinished`, `appInput`
       `renameForget`/`renameCommitPress`, il doppio clic e il menu `renameDblRow` e `renameMenuRow`.
       *Perché:* chi cambia una regola della rinomina trova in un file solo chi scrive quello stato.
     - **Ciò che si sta rinominando:** dalla richiesta a `onFsDone` (`renameInFlight`) `navigate` non
@@ -1407,24 +1407,44 @@ pool e della shell, non un difetto.
       conferma alla pressione o al tasto dopo, non un modificatore da solo). *Perché:* un preferito e
       un collegamento agiscono al rilascio, quando la rinomina può essere già finita.
     - **Chi chiede quale** è in testa a `rename.cpp`, con il motivo per cui i controlli non si accorpano
-      in `navigate`: ognuno deve venire prima del suo effetto. I comandi sui file passano da
-      `renameRefuses` (`shell.cpp`), che dice perché non partono. *Perché:* un Ctrl+C fermato in silenzio
-      lascerebbe negli appunti ciò che c'era, e l'Incolla dopo metterebbe altri file.
+      in `navigate`: ognuno deve venire prima del suo effetto. Ogni gesto fermato passa da
+      `renameRefuses` (`shell.cpp`), che lo dice; tace solo la cartella proposta ai dialoghi Apri e
+      Salva. Non copre un avviso sul nome dato dallo stesso gesto (`renameSaid`). *Perché:* un Ctrl+C
+      fermato in silenzio lascerebbe negli appunti ciò che c'era.
+    - **Il profilo** si salva o no in `profileSaveDone`, con le parti di tutte le finestre: ognuna
+      scrive anche le cartelle delle sue schede e ciò che sta rinominando (`profPartCapture`), perché
+      lo stato della rinomina è del suo thread.
+    - **A rinomina riuscita il nome nuovo vale subito** (`renameApply`, `fileops.cpp`, da `onFsDone` e
+      da Annulla e Ripeti): ogni lista, scheda e anteprima della finestra cambia in memoria la voce
+      (`listingRename`: nome, minuscolo, chiave, estensione; un nome più lungo si accoda) o, dentro la
+      cartella rinominata, il percorso. Le altre finestre lo prendono dalla loro rilettura.
+    - **Con la casella del nome aperta sulla voce** (ci arrivano Annulla e Ripeti) la lista resta com'è
+      e la rilettura chiude la casella con «la voce non c'è più». *Perché:* rinominata sotto la casella,
+      confermare il testo di prima disferebbe l'annullamento.
+    - **La riga non si sposta** fino alla rilettura: `order` e la vista restano, e il confronto rifà il
+      suo ordine per nome (`Listing::renamed`). *Perché:* un comando dopo agisce sul nome giusto senza
+      aspettare il disco.
+    - **Le letture partite prima** (la lista, un'apertura, l'anteprima, il confronto) potrebbero
+      riportare il nome di prima: si scartano per generazione e se ne chiede una. Una rilettura con il
+      nome nuovo arrivata prima di `onFsDone` rinomina la lista di prima (`renameCatchUp`), così
+      cursore e selezione la ritrovano.
     - **La scheda che aspetta:** `tabActivate` su una scheda non ancora letta, sotto ciò che si
-      rinomina, la lascia «in caricamento», e `onFsDone` naviga col nome che la cartella ha ora (quello
-      di prima se la rinomina è fallita). Lo stesso per una lettura partita prima della richiesta, e le
-      schede non ancora lette lì sotto prendono il percorso nuovo.
+      rinomina, la lascia «in caricamento», e `renameApply` naviga col nome che la cartella ha ora
+      (quello di prima se la rinomina è fallita). Le schede non ancora lette lì sotto prendono il
+      percorso nuovo.
+    - *Misurato* (cartella di 30.734 file, `build.bat z-f dev`, 6 rinomine): il messaggio della
+      rinomina finita dura 0,30–0,44 ms sul thread UI, contro 0,26–0,28 ms senza `renameApply`. Oltre
+      soglia lo scriverebbe il registro dei messaggi lenti.
     - **Il secondo clic e il menu** (`renameClicked`): dopo un clic che ha confermato un nome, il doppio
       clic e il destro non agiscono sulla voce, col nome di prima o col nuovo.
     - **La lista che si riordina sotto il mouse** (`renameHitSet`, `renameHitRow`): alla pressione che
       conferma si ricorda la voce sotto il mouse, e il menu del destro e il doppio clic cercano quella.
       *Perché:* la rilettura col nome nuovo arriva prima del rilascio o del secondo clic.
-    - **Il cursore dopo la rinomina** (`renameFollows`): `onFsDone` chiede la voce nuova solo se il
-      cursore è ancora sua (nome di prima o nuovo, scritto uguale, selezionata), o se la rilettura è
-      già arrivata (un'altra voce, non selezionata: `listReload` non seleziona la vicina di una voce
-      che si sta rinominando).
+    - **Il cursore dopo la rinomina** resta sulla voce, che cambia nome dov'è: la rilettura la ritrova
+      per nome. `listReload` la segue al suo posto nell'ordine se ha il cursore ed è selezionata, e se
+      non la mostra più non seleziona la vicina.
     - **Due nomi che differiscono solo per le maiuscole** (cartelle NTFS che le distinguono): vince il
-      nome scritto uguale, in `viewIndexOfName`, `selectAfterApply`, `remapByName` e `renameFollows`;
+      nome scritto uguale, in `viewIndexOfName`, `selectAfterApply`, `remapByName` e `listingRename`;
       senza badare alle maiuscole solo se quello non c'è (un `/select` scritto a mano). *Perché:* il
       cursore sull'altro file fa agire il comando dopo su quello.
     - **La casella di una creazione** (`beginRename(true)`) non si apre se `renameNoKeys`: anche con la
@@ -3496,8 +3516,9 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     quando riprendono: menu (`PopupMenu::preview`, `forPath`: se intanto la cartella è cambiata non
     si esegue, tranne il menu della vista, che è del pannello), rettangolo (`MQ.preview`),
     trascinamento (`DD.preview`, e `DD.targetPreview` per la destinazione), tooltip (`T.preview`),
-    rinomina e nuova cartella (`onFsDone` guarda in quale cartella è successo: `PV.selectAfter`,
-    `PV.renameAfter`), menu della shell (`onShellMenu`, Aggiorna e Rinomina).
+    rinomina (`renameApply`, per le anteprime di tutti i riquadri) e nuova cartella (`onFsDone`
+    guarda in quale cartella è successo: `PV.selectAfter`, `PV.renameAfter`), menu della shell
+    (`onShellMenu`, Aggiorna e Rinomina).
   - *Perché lo scambio:* passare la lista come parametro a ogni funzione avrebbe toccato centinaia
     di righe in una dozzina di moduli, col rischio di rompere la lista; lo scambio riusa ogni riga
     (principio 4) e il costo è di un paio di scambi per frame.

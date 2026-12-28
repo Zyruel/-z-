@@ -705,7 +705,7 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_VIEW_LIST:    viewZoom(ZOOM_LIST); break;
     case M_VIEW_DETAILS: viewZoom(ZOOM_DETAILS); break;
     case M_NEW_WINDOW: // un'altra finestra di [z]f sulla stessa cartella, nello stesso processo (Questo PC: la cartella utente)
-        if (!A.cur || !renameBlocks(A.cur->path)) winOpenNew(A.cur ? A.cur->path : std::wstring()); // la finestra nascerebbe col nome di prima
+        if (!A.cur || !renameRefuses(renameBlocks(A.cur->path))) winOpenNew(A.cur ? A.cur->path : std::wstring()); // la finestra nascerebbe col nome di prima
         break;
     case M_TAB_OTHERS:
         tabActivate(target);

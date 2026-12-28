@@ -234,7 +234,8 @@ static bool cmpSnap(int k, CmpSide& out) {
     out.e = l->e;
     out.keys = l->keys;
     out.lower = l->lower;
-    out.ordered = s.sortCol == COL_NAME && !s.sortDesc && s.order.size() == l->e.size();
+    // Dopo una rinomina la voce ha il nome nuovo ma sta ancora al suo vecchio posto: l'ordine lo rifà il thread
+    out.ordered = s.sortCol == COL_NAME && !s.sortDesc && s.order.size() == l->e.size() && l->renamed == UINT32_MAX;
     if (out.ordered) out.order = s.order;
     return true;
 }
@@ -1514,7 +1515,7 @@ static void cmpWithCommand(int id, int tab) {
     if (g_inPane && id != M_CMP_WITH_SEL) { g_paneAfter.push_back([id, tab] { cmpWithCommand(id, tab); }); return; }
     if (g_paneOther) return;
     const std::wstring from = id == M_CMP_WITH_SEL ? selectedFolder() : tabPath(tab);
-    if (renameBlocks(from)) return; // "Vai a" si aprirebbe per confrontare il nome di prima
+    if (renameRefuses(renameBlocks(from))) return; // "Vai a" si aprirebbe per confrontare il nome di prima
     if (!cmpFolderOk(from)) {
         notice(L"Si confrontano due cartelle: non Questo PC né un archivio", true);
         return;

@@ -689,7 +689,7 @@ struct DropTarget : IDropTarget {
             return S_OK;
         }
         if (right) renameCommitAll(); // un menu è «fare altro», e da un'altra app non c'è nessuna pressione che lo faccia
-        if (renameInFlight(path)) return S_OK; // la destinazione si sta rinominando: il nome di prima non si usa
+        if (renameRefuses(renameInFlight(path))) return S_OK; // la destinazione si sta rinominando: il nome di prima non si usa
         if (right) {
             fx = dropAsk(sp, allowed, fx);
             if (!fx) return S_OK;
@@ -797,7 +797,7 @@ static void dragRun(IDataObject* obj, DWORD allowed) {
 static IDataObject* dragPrepare(DWORD& allowed) {
     DD.armed = false;
     DD.deferEntry = -1; // si trascina la selezione così com'è
-    if (renameBlocksHere(true)) { // chi riceve userebbe il nome di prima
+    if (renameRefuses(renameBlocksHere(true))) { // chi riceve userebbe il nome di prima
         if (DD.armButton == MK_RBUTTON) g_rightIgnored = true; // col sinistro resta il destro premuto intanto
         ReleaseCapture();
         return nullptr;

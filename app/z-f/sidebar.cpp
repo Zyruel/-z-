@@ -758,7 +758,7 @@ static void onFavOpen(FavOpen* o) {
 // app, come il doppio clic nella lista, e in una nuova scheda la cartella che lo contiene, con il
 // file selezionato (scelta di Zyruel: "nuova scheda" vuol dire la stessa cosa ovunque)
 static void sideOpen(const SideItem& it, bool newTab) {
-    if (renameBlocks(it.path)) return; // prima della verifica del preferito, che lo troverebbe già sparito
+    if (renameRefuses(renameBlocks(it.path))) return; // prima della verifica del preferito, che lo troverebbe già sparito
     if (favPlain(it)) {
         if (newTab) linkReveal(it.path, true);
         else favOpenStart(it.path);

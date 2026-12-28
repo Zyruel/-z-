@@ -851,7 +851,7 @@ static void msgLeftDown(HWND hwnd, WPARAM wp, LPARAM lp) {
         int t = tabHit(x, y, &closeHit, &plusHit);
         if (plusHit) tabNew(A.cur ? A.cur->path : L"", true);
         else if (t >= 0 && closeHit) tabClickClose(t);
-        else if (t >= 0 && !renameBlocks(tabPath(t))) { tabActivate(t); tabDragArm(x, y, t); } // si attiva subito; oltre la soglia si trascina
+        else if (t >= 0 && !renameRefuses(renameBlocks(tabPath(t)))) { tabActivate(t); tabDragArm(x, y, t); } // si attiva subito; oltre la soglia si trascina
         return;
     }
     if (onPath) { // segmento → ci va; "›" → sottocartelle; spazio vuoto → "Vai a" dalla cartella aperta
@@ -1024,7 +1024,7 @@ static void msgLeftDblClk(WPARAM wp, LPARAM lp) {
         r = renameDblRow(r); // se il primo clic ha confermato un nome, si apre la sua voce, non quella scivolata qui
     }
     // Se il primo clic ha confermato un nome, il secondo non apre la voce rinominata, né ciò che ha dentro
-    if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !renameClicked(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[(size_t)r]])))) {
+    if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !renameRefuses(renameClicked(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[(size_t)r]]))))) {
         // Il primo clic non l'ha selezionata (era solo attivazione): come un clic, la voce diventa la sola selezionata
         if (afterActivation || !isSel(A.view[(size_t)r])) moveCursorTo(r, false, false);
         cursorSet(r);
@@ -1495,6 +1495,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_NET: onNetDone((NetJob*)lp); return 0;
     case WM_APP_OPENTAB: {
         std::wstring* p = (std::wstring*)lp;
+        renameForget(); // viene da fuori: non è il clic che ha confermato un nome, e un rifiuto lo dice
         tabNew(*p, true);
         delete p;
         return 0;
@@ -1502,10 +1503,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_DIRSIZE: onDirSize(); return 0;
     case WM_APP_CLIPTEXT: {
         ClipText* c = (ClipText*)lp;
-        clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu scarta il testo
+        const bool noted = clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu scarta il testo
         // Una richiesta più recente la sostituisce, e una casella aperta dopo la scarta, anche quella della lista o del
-        // filtro: cambierebbe la cartella o il filtro sotto di lei
-        if (c->gen == g_clipGen && c->gen != g_clipBoxGen) onClipText(c->target, c->text);
+        // filtro: cambierebbe la cartella o il filtro sotto di lei. Lo si dice (non sopra l'avviso degli appunti), o il
+        // testo sparirebbe in silenzio
+        if (c->gen == g_clipGen) {
+            if (c->gen != g_clipBoxGen) onClipText(c->target, c->text);
+            else if (!noted && !c->text.empty() && !renameDroppedShowing())
+                notice(L"Testo non incollato: la casella è cambiata", false);
+        }
         delete c;
         A.dirty = true;
         return 0;

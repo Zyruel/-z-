@@ -1496,6 +1496,14 @@ static bool pvSelectNow(ListPane* pp) {
 
 // Fine di un lavoro (WM_APP_FILEOP)
 static void onFileJob(FileJob* j) {
+    // Annulla o Ripeti di una rinomina: il nome tornato vale subito, come dopo la rinomina
+    bool renamed = false; // renameApply ha già chiesto le riletture che servono: non se ne chiede un'altra
+    if (j->kind == J_INVERT)
+        for (const UndoItem& it : j->op.items)
+            if (it.kind == IK_MOVED && samePath(parentPath(it.a), parentPath(it.b))) {
+                renameApply(it.a, it.b, true);
+                renamed = true;
+            }
     // L'esito è del riquadro che ha chiesto il lavoro, anche se intanto si è passati a un altro (DESIGN
     // §7, "Avvisi dei riquadri"); se è stato chiuso resta il riquadro attivo
     PaneOn on(paneIndex(j->pane));
@@ -1568,7 +1576,8 @@ static void onFileJob(FileJob* j) {
             }
         }
     }
-    if (pp && ((pvSelect && pvSelectNow(pp)) || slowPath(pp->cur->path))) previewRefresh();
+    if (pp && ((pvSelect && pvSelectNow(pp)) || slowPath(pp->cur->path)) && !(renamed && PV.refreshGen == PV.gen))
+        previewRefresh();
     if (j->kind == J_INVERT) {
         UH.busy = false;
         A.undoMs = j->ms;
@@ -1584,7 +1593,7 @@ static void onFileJob(FileJob* j) {
             A.selectAfterRefresh = leafOf(it.b);
             A.selectAfterNote.clear();
             A.renameAfterRefresh = false; // la rinomina di una Nuova cartella in attesa non va all'elemento tornato
-            if (listSelectNow()) requestRefresh();
+            if (listSelectNow() && !(renamed && A.refreshInFlight)) requestRefresh();
             break;
         }
         // Un annullamento va tra i Ripeti solo se nel frattempo non è stata fatta un'operazione
@@ -1697,31 +1706,155 @@ static void fsStart(int op, const std::wstring& a, const std::wstring& b, const 
     if (op == FS_RENAME) renameStarted(a, b);
 }
 
-// false: il clic che ha confermato il nome ha portato il cursore su un'altra voce, o ha tolto la selezione: resta così.
-// Con la rilettura già arrivata il nome di prima non c'è più e il cursore sta su una voce non selezionata: la segue
-static bool renameFollows(const TabList& l, const std::wstring& from, const std::wstring& to) {
-    const std::wstring n = cursorEntry(l);
-    if (n.empty()) return true;
-    const bool same = n == leafOf(from) || n == to; // scritti uguali: «A.txt» accanto ad «a.txt» è un altro file
-    return same == tableIsSel(l, l.view[l.sel]);
+// A rinomina riuscita il nome nuovo vale subito (DESIGN §8): ogni lista, scheda e anteprima della finestra che
+// mostra la voce, o una cartella dentro di lei, lo prende senza aspettare la rilettura. Una lettura partita prima può
+// avere il nome di prima: si scarta e se ne chiede un'altra. ok falso (rinomina non riuscita): ripartono solo le
+// letture che aspettavano questa cartella (tabActivate)
+static void renameApply(const std::wstring& from, const std::wstring& to, bool ok) {
+    const std::wstring dir = parentPath(from), oldName = leafOf(from), newName = leafOf(to);
+    // In una cartella che distingue le maiuscole «A» accanto ad «a» è un'altra: con un omonimo in vista si cambia
+    // solo il percorso scritto uguale
+    bool twin = false;
+    std::wstring low = oldName;
+    CharLowerBuffW(low.data(), (DWORD)low.size());
+    auto findTwin = [&](const Listing* l) {
+        if (!l || !samePath(l->path, dir)) return;
+        for (size_t i = 0; i < l->e.size() && !twin; i++)
+            twin = low == l->lowerName(l->e[i]) && oldName != l->name(l->e[i]) && newName != l->name(l->e[i]);
+    };
+    for (int k = 0; ok && k < (int)A.panes.size(); k++) {
+        PaneOn on(k);
+        findTwin(A.cur);
+        for (const TabState& t : A.tabs) findTwin(t.cur);
+        if (const ListPane* p = pvPane()) findTwin(p->cur);
+    }
+    auto under = [&](const std::wstring& p) { return pathIsOrInside(p, from) && (!twin || !p.compare(0, from.size(), from)); };
+    auto rebase = [&](std::wstring& p) { p = to + p.substr(from.size()); };
+    // La casella del nome aperta sulla voce (ci arrivano Annulla e Ripeti: una rinomina nuova la chiude). La voce
+    // resta com'è e la chiude la rilettura, col suo avviso: rinominata sotto la casella, confermare il testo di
+    // prima disferebbe l'annullamento
+    auto boxed = [&](const Listing* l, bool renaming, int entry, TextField& f) {
+        if (!renaming || entry < 0 || entry >= (int)l->e.size() || oldName != l->name(l->e[(size_t)entry])) return false;
+        // Cambiate solo le maiuscole la rilettura ritrova la voce e la casella resta: il testo non toccato è il nuovo
+        if (f.text == oldName && !_wcsicmp(oldName.c_str(), newName.c_str())) f.set(newName, 0, (int)newName.size());
+        return true;
+    };
+    // La lista della cartella prende la voce nuova, una dentro di lei il percorso nuovo
+    auto moveList = [&](Listing* l) {
+        if (!l) return false;
+        if (samePath(l->path, dir)) return listingRename(l, oldName.c_str(), newName.c_str());
+        if (!under(l->path)) return false;
+        const size_t before = l->path.size();
+        rebase(l->path);
+        if (l->zipLen) l->zipLen = (uint32_t)(l->zipLen + l->path.size() - before);
+        return true;
+    };
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        PaneOn on(k);
+        // La lettura dell'anteprima partita prima della rinomina: lo si guarda qui, perché sotto ne può partire una
+        // nuova, che non va chiesta due volte
+        const uint64_t pvGenWas = PV.gen;
+        const bool pvOld = PV.stale || PV.refreshGen == PV.gen;
+        if (ok) {
+            for (TabState& t : A.tabs) { // anche ogni scheda non ancora letta
+                moveList(t.cur);
+                if (!t.pending) continue;
+                if (under(t.pendingPath)) rebase(t.pendingPath);
+                else if (samePath(t.pendingPath, dir) && t.pendingSelect == oldName) t.pendingSelect = newName;
+                if (under(t.pendingMoved)) rebase(t.pendingMoved);
+            }
+            if (A.cur) {
+                const bool here = samePath(A.cur->path, dir), inside = under(A.cur->path);
+                bool reread = false, moved = here;
+                // La finestra del confronto non segue una cartella di partenza rinominata: si chiude (watch.cpp), e
+                // non si rilegge un percorso che non c'è più
+                if (here) {
+                    if (boxed(A.cur, A.renaming, A.renameEntry, A.renameField) || moveList(A.cur))
+                        reread = !A.watching || slowPath(A.cur->path) || A.cur->path != dir;
+                    if (A.selectAfterRefresh == oldName) A.selectAfterRefresh = newName;
+                } else if (inside && (!A.cmpWin || cmpWinStays(to + A.cur->path.substr(from.size())))) {
+                    moved = moveList(A.cur);
+                    updateTitle();
+                    if (A.watching && pathIsOrInside(A.watchPath, from)) startWatch(A.cur->path, A.cur);
+                }
+                if (moved && cmpHere()) { // l'esito in volo è dei nomi di prima
+                    cmpGenNew();
+                    reread = true;
+                }
+                if (moved && A.refreshInFlight) { // partita prima: il suo esito si scarta (onListing)
+                    A.gen = workGen();
+                    A.refreshInFlight = false;
+                    reread = true;
+                }
+                if (reread) {
+                    A.changeAt = nowMs();
+                    if (A.changePending && !A.loading) watchTimerStop(); // la notifica di questa rinomina: una basta
+                    requestRefresh();
+                }
+            }
+            if (under(A.movedTo)) rebase(A.movedTo);
+        }
+        // Un'apertura in corso: di una cartella che ha cambiato percorso, o partita forse prima della rinomina
+        // Senza badare alle maiuscole, come chi l'ha messa ad aspettare (tabActivate): under decide solo il percorso
+        if (A.loading && (pathIsOrInside(A.loadPath, from) || (ok && samePath(A.loadPath, dir)))) {
+            std::wstring p = A.loadPath, sel = A.pendingSelect;
+            if (ok && under(p)) rebase(p);
+            else if (ok && sel == oldName) sel = newName;
+            if (renameInFlight(p)) { // si rinomina di nuovo: navigate lo direbbe senza un gesto
+                A.loadPath = p; // la riapre quella rinomina, col nome che avrà allora
+                A.pendingSelect = sel;
+                A.gen = workGen(); // una lettura ancora in volo non vale più
+            } else {
+                if (A.loadAsk) A.askPath = p; // un file di rete da fuori: la lettura nuova lo chiede ancora
+                const int side = A.pair.on ? pairSideOf(pairHereId()) : -1;
+                const bool follow = side >= 0 && A.pair.following[side]; // era del collegamento, e lo resta
+                if (follow) g_pairFollow++;
+                navigate(p, A.pendingHistory, sel);
+                if (follow) g_pairFollow--;
+            }
+        }
+        if (!ok) continue;
+        if (ListPane* p = pvPane()) {
+            const bool here = samePath(p->cur->path, dir);
+            if (here && PV.selectAfter == oldName) PV.selectAfter = newName;
+            if (!(here && boxed(p->cur, p->renaming, p->renameEntry, p->renameField)) && moveList(p->cur)) {
+                if (!here) previewWatch(p->cur);
+                // Scritta con altre maiuscole può essere un'altra cartella (dove contano): si rilegge
+                else if (!previewWatching() || !samePath(PV.watch.path, p->cur->path) || p->cur->path != dir) previewRefresh();
+            }
+        }
+        if (!PV.want) continue;
+        const bool moved = under(PV.item.path);
+        auto follow = [&](PvItem& it) {
+            if (!under(it.path)) return;
+            if (samePath(it.path, from)) {
+                it.name = newName;
+                it.icon = iconSource(it.name.c_str(), it.attr, it.drive, false);
+            }
+            rebase(it.path);
+        };
+        follow(PV.item);
+        follow(PV.shown);
+        // Una richiesta col percorso di prima, o partita prima della rinomina nella cartella che si legge: un'altra
+        if (moved || (samePath(PV.item.path, dir) && pvOld && PV.gen == pvGenWas)) {
+            PV.refreshAgain = false;
+            pvRequest(!PV.stale);
+            if (!PV.stale) {
+                PV.refreshGen = PV.gen;
+                A.prevRefreshStart = nowMs();
+            }
+        }
+    }
+    if (ok) renameHitMoved(from, to);
+    sessionTouch();
+    A.dirty = true;
 }
 
 static void onFsDone(DWORD err, FsJob* j) {
     UH.running--;
     if (j->op == FS_RENAME) {
-        renameFinished(j->a);
-        // Una scheda che aspettava questa rinomina (tabActivate), o una lettura partita prima di lei: si apre col nome
-        // che la cartella ha adesso
-        for (int k = 0; k < (int)A.panes.size(); k++) {
-            PaneOn other(k);
-            if (!err) // anche quella che intanto si è lasciata, e ogni scheda non ancora letta lì sotto
-                for (TabState& t : A.tabs)
-                    if (t.pending && pathIsOrInside(t.pendingPath, j->a)) t.pendingPath = j->b + t.pendingPath.substr(j->a.size());
-            if (!A.loading || !pathIsOrInside(A.loadPath, j->a)) continue;
-            const std::wstring p = err ? A.loadPath : j->b + A.loadPath.substr(j->a.size()), sel = A.pendingSelect;
-            if (A.loadAsk) A.askPath = p; // un file di rete da fuori: la lettura nuova lo chiede ancora
-            navigate(p, A.pendingHistory, sel);
-        }
+        renameFinished(j->a, !err);
+        renameApply(j->a, j->b, !err);
     }
     PaneOn on(paneIndex(j->pane)); // l'esito è del riquadro che ha chiesto l'operazione
     if (err) {
@@ -1749,24 +1882,20 @@ static void onFsDone(DWORD err, FsJob* j) {
         }
         op.items.push_back(std::move(it));
         undoPush(std::move(op), j->merge);
-        // Il cursore va sulla voce nuova, nella lista o nell'anteprima in cui è successo: subito se
-        // l'osservatore l'ha già portata, se no con la sua rilettura (listSelectNow, pvSelectNow)
-        std::wstring dir = parentPath(j->op == FS_RENAME ? j->b : j->a);
-        if (ListPane* pp = previewPaneFor(dir)) {
-            bool follow = true;
-            if (j->op == FS_RENAME) { PaneScope ps(pp); follow = renameFollows(A, j->a, j->name); }
-            if (follow) {
-                PV.selectAfter = j->name;
-                PV.renameAfter = j->op != FS_RENAME;
-                PV.selectNote.clear();
-            }
+        // Il cursore va sulla voce creata, nella lista o nell'anteprima in cui è successo: subito se
+        // l'osservatore l'ha già portata, se no con la sua rilettura (listSelectNow, pvSelectNow). Una rinominata
+        // c'è già (renameApply), e il cursore è dov'era
+        const std::wstring dir = parentPath(j->a);
+        ListPane* pp = j->op == FS_RENAME ? nullptr : previewPaneFor(dir);
+        if (pp) {
+            PV.selectAfter = j->name;
+            PV.renameAfter = true;
+            PV.selectNote.clear();
             if (pvSelectNow(pp)) previewRefresh();
-        } else if (A.cur && samePath(dir, A.cur->path)) {
-            if (j->op != FS_RENAME || renameFollows(A, j->a, j->name)) {
-                A.selectAfterRefresh = j->name;
-                A.renameAfterRefresh = j->op != FS_RENAME;
-                A.selectAfterNote.clear();
-            }
+        } else if (j->op != FS_RENAME && A.cur && samePath(dir, A.cur->path)) {
+            A.selectAfterRefresh = j->name;
+            A.renameAfterRefresh = true;
+            A.selectAfterNote.clear();
             if (listSelectNow()) {
                 A.changeAt = nowMs();
                 requestRefresh();

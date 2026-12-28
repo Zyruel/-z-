@@ -241,15 +241,3 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   se mai si vede. Visto il 167: `ERROR_NO_NET_OR_BAD_PATH` (1203) conta come «non risponde» da solo, come in `netDown`,
   anche se Windows lo dà pure per un percorso di rete malformato.
 
-- [ ] **Rinomina finita, lista non ancora riletta** (controllo dopo la revisione del 211, dicembre 2026):
-  `onFsDone` (`fileops.cpp`) toglie la rinomina da `running`, ma la lista mostra il nome di prima finché
-  non si rilegge. In quella finestra `renameBlocks` (`rename.cpp`) dice no. Riprodotto nella copia finta:
-  in locale dura circa 62 ms (tre prove); con la rilettura rallentata di 3 s (`ZF_LETTURA_LENTA`), 0,8 s
-  dopo la rinomina Ctrl+C, Copia percorso (che dice «Percorso copiato»), Alt+Invio, Invio e Canc partono
-  tutti col nome di prima, senza «Rinomina in corso»; a lista riletta Ctrl+C prende il nome nuovo. Quindi
-  si vede dove la rilettura è lenta (rete). Vale da prima. Deciso da Zyruel il 28/12/2026: il nome nuovo
-  vale subito (DESIGN §8); si fa nel prompt 213.
-- [ ] **Gli avvisi decisi per la rinomina e l'Incolla tardivo** (28/12/2026, DESIGN §8; si fanno nel prompt
-  213). Oggi nel codice: aprire, trascinare e «Confronta con…» su ciò che si sta rinominando si fermano
-  in silenzio; salvare un profilo non si ferma (`profileSave`, `profiles.cpp`); un Incolla arrivato tardi si
-  scarta in silenzio (`WM_APP_CLIPTEXT`, `input.cpp`).

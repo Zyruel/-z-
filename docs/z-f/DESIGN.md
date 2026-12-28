@@ -1662,8 +1662,10 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   - **A rinomina riuscita il nome nuovo vale subito** in ogni lista, anteprima e scheda che mostra quella
     voce, o una cartella dentro di lei, senza aspettare la rilettura; la riga si sposta al suo posto con la
     rilettura. Una lettura partita prima della rinomina non riporta il nome di prima.
+    - *Proposta:* le altre finestre lo prendono dalla loro rilettura.
   - Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu, né quello di
-    un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto. Una scheda che deve per
+    un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto (*Proposta:* il rilascio
+    lì non dà altro avviso). Una scheda che deve per
     forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
   - Il menu del destro e il doppio clic restano della voce premuta, anche se la lista si riordina col nome
     nuovo prima del rilascio o del secondo clic.
@@ -1692,7 +1694,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     il suo esito non si aspetta.
 - **Un Incolla arrivato tardi** (gli appunti si leggono su un thread) si scarta, con un avviso (errore),
   se intanto si è aperta una casella: del nome, di «Vai a», delle opzioni o di un profilo, anche la stessa
-  richiusa e riaperta. *Proposta*, il testo: «Testo non incollato: la casella è cambiata».
+  richiusa e riaperta. *Proposta*, il testo: «Testo non incollato: la casella è cambiata»; non copre l'avviso
+  del nome appena perso.
 
 ---
 

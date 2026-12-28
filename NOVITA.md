@@ -27,8 +27,10 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ### Correzioni
 
-- **Rinomina e comandi:** durante una rinomina, menu, scorciatoie e trascinamento non usano il nome di prima; Copia e Taglia avvisano.
-- **Incolla arrivato tardi:** il testo degli appunti non entra più in una casella aperta dopo.
+- **Rinomina e comandi:** durante una rinomina, menu, scorciatoie e trascinamento non usano il nome di prima.
+- **Nome nuovo subito:** dopo una rinomina i comandi lo usano senza aspettare che la cartella si rilegga.
+- **Rinomina in corso, avviso:** ogni gesto fermato lo dice, e un profilo non si salva col nome di prima.
+- **Incolla arrivato tardi:** il testo degli appunti non entra più in una casella aperta dopo, e un avviso lo dice.
 - **Rinomina dal menu completo:** se la voce non c'è più o è nascosta, un avviso lo dice invece di non fare niente.
 - **Voce chiesta per nome:** si trova anche con una lettera accentata scritta in maiuscolo o minuscolo diverso.
 - **Cartelle che distinguono le maiuscole:** dopo una rinomina il cursore non passa al file con lo stesso nome.

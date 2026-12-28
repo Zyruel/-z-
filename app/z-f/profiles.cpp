@@ -500,13 +500,29 @@ struct ProfGather {
     HWND saver;
     std::vector<std::vector<std::wstring>> parts; // 0 chi salva, poi le altre dall'alto; ognuna scrive la sua
     std::vector<HWND> wins;                       // le finestre delle parti, nello stesso ordine
-    volatile LONG left;                           // parti ancora da preparare
+    // Di ogni parte, per fermare il salvataggio con una rinomina in corso: le cartelle delle schede e le voci che
+    // la sua finestra sta rinominando (lo stato è del suo thread)
+    std::vector<std::vector<std::wstring>> folders, renaming;
+    volatile LONG left;                          // parti ancora da preparare
     double t0;                                    // la partenza: nel registro il tempo della raccolta
 };
 static const WPARAM PROF_GATHERED = (WPARAM)-1, PROF_NAMED = (WPARAM)-2;
 static bool profGatherIsPart(WPARAM wp) { return wp != PROF_GATHERED && wp != PROF_NAMED; }
 
 static void profGatherPart(const std::shared_ptr<ProfGather>& g);
+
+// La parte k: le righe della finestra di adesso, con le sue cartelle e le sue rinomine
+static void profPartCapture(ProfGather& g, size_t k) {
+    g.parts[k] = profileCapture();
+    renameRunning(g.renaming[k]);
+    for (int i = 0; i < (int)A.panes.size(); i++) {
+        const PaneState& s = paneSt(i);
+        for (int t = 0; t < (int)s.tabs.size(); t++) {
+            std::wstring path, select;
+            if (tabPlace(s, t, path, select)) g.folders[k].push_back(path);
+        }
+    }
+}
 // Una parte non preparata (la finestra chiude con il messaggio in coda, o è già chiusa): il
 // salvataggio va avanti senza
 ZF_WORK_FREE(WM_APP_PROFGATHER, std::shared_ptr<ProfGather>, [](WPARAM wp, LPARAM p) {
@@ -523,6 +539,13 @@ static void profGatherPart(const std::shared_ptr<ProfGather>& g) {
 // Tutte le parti ci sono: il profilo name, nuovo o aggiornato se il nome c'è già; il nome passa alle
 // finestre che hanno dato la loro parte
 static void profileSaveDone(const std::shared_ptr<ProfGather>& g) {
+    // Una scheda in una cartella che si sta rinominando, anche da un'altra finestra, si salverebbe col nome di prima
+    bool renaming = false;
+    for (const std::vector<std::wstring>& r : g->renaming)
+        for (const std::wstring& from : r)
+            for (const std::vector<std::wstring>& f : g->folders)
+                for (const std::wstring& path : f) renaming = renaming || pathIsOrInside(path, from);
+    if (renameRefuses(renaming)) return;
     std::vector<std::wstring> lines;
     unsigned n = 0;
     for (const std::vector<std::wstring>& p : g->parts) {
@@ -559,9 +582,11 @@ static void profileSave(const std::wstring& raw) {
     g->saver = A.hwnd;
     g->t0 = nowMs();
     g->parts.resize(others.size() + 1);
+    g->folders.resize(g->parts.size());
+    g->renaming.resize(g->parts.size());
     g->wins.push_back(A.hwnd);
     g->wins.insert(g->wins.end(), others.begin(), others.end());
-    g->parts[0] = profileCapture();
+    profPartCapture(*g, 0);
     g->left = (LONG)others.size();
     if (others.empty()) { profileSaveDone(g); return; }
     // Chiusa intanto: senza la sua parte (la liberazione di ZF_WORK la conta come persa)
@@ -576,7 +601,7 @@ static void onProfGather(WPARAM part, std::shared_ptr<ProfGather>* m) {
     delete m;
     if (part == PROF_GATHERED) { profileSaveDone(g); return; }
     if (part == PROF_NAMED) { profileShow(g->name); return; }
-    if (part < g->parts.size()) g->parts[part] = profileCapture();
+    if (part < g->parts.size()) profPartCapture(*g, part);
     profGatherPart(g);
 }
 

@@ -75,7 +75,40 @@ AVVISI = (
      '    fintiScrivi(L"avviso", text);\n'),
     ("app/z-f/listing.cpp", "    workPost<WM_APP_LISTING>(r->hwnd, l);\n",
      '    if (!r->refresh && r->path.find(L"lento") != std::wstring::npos) Sleep(2500);\n'
+     '    fintiFerma();\n'
      '    workPost<WM_APP_LISTING>(r->hwnd, l);\n'),
+    # con il file rilettura.flag accanto al registro le letture delle cartelle (lista e anteprima), fatte, aspettano che
+    # sparisca o cambi: la lista tiene ciò che ha, e una lettura partita prima di una rinomina arriva dopo
+    ("app/z-f/listing.cpp", "static void listRun(std::unique_ptr<ListRequest> r) {\n",
+     'static void fintiFerma() {\n'
+     '    wchar_t p[MAX_PATH];\n'
+     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_LOG", p, MAX_PATH)) return;\n'
+     '    std::wstring f = p;\n'
+     '    f = f.substr(0, f.find_last_of(L\'\\\\\') + 1) + L"rilettura.flag";\n'
+     '    auto leggi = [&] {\n'
+     '        FILE* g = _wfsopen(f.c_str(), L"rb", 0x40);\n'
+     '        if (!g) return std::string("-");\n'
+     '        char b[16];\n'
+     '        std::string s(b, fread(b, 1, sizeof b, g));\n'
+     '        fclose(g);\n'
+     '        return s;\n'
+     '    };\n'
+     '    const std::string mio = leggi();\n'
+     '    for (int i = 0; i < 2000 && mio != "-" && leggi() == mio; i++) Sleep(10);\n'
+     '}\n'
+     'static void listRun(std::unique_ptr<ListRequest> r) {\n'),
+    ("app/z-f/preview.cpp", "    workPost<WM_APP_PREVIEW>(r->hwnd, o);\n",
+     '    if (o->kind == PV_DIR) fintiFerma();\n'
+     '    workPost<WM_APP_PREVIEW>(r->hwnd, o);\n'),
+    # con il file occupati.flag gli appunti di un Ctrl+V non si aprono (dopo il cambio di FINTI in core/text.cpp)
+    ("core/text.cpp", '    fintiAspetta(); c->text = L"cab";',
+     '    fintiAspetta(); c->text = L"cab";\n'
+     '    wchar_t fp[MAX_PATH];\n'
+     '    if (GetEnvironmentVariableW(L"ZF_FINTI_LOG", fp, MAX_PATH)) {\n'
+     '        std::wstring ff = fp;\n'
+     '        ff = ff.substr(0, ff.find_last_of(L\'\\\\\') + 1) + L"occupati.flag";\n'
+     '        if (GetFileAttributesW(ff.c_str()) != INVALID_FILE_ATTRIBUTES) { c->opened = false; c->err = 5; c->text.clear(); }\n'
+     '    }\n'),
     ("app/z-f/input.cpp", "!gotoIsOpen() && !A.menu.open) {\n        POINT c;\n        GetCursorPos(&c);\n",
      "!gotoIsOpen() && !A.menu.open) {\n        POINT c;\n"
      "        c = POINT{ (short)LOWORD(wp), (short)HIWORD(wp) };\n"),
@@ -938,9 +971,10 @@ def main():
             ok("finti: «Apri con» senza rinomine: parte, sulla voce", registro_voci(registro, "verbo") == ["openas ab cd.txt"])
             riapri()
             rinomina_lenta(); azzera(); w.tasto(APPS); w.tasto(DOWN); w.tasto(ENTER); time.sleep(0.5)
-            parti = registro_voci(registro, "verbo")
+            parti, detto_una = registro_voci(registro, "verbo"), quanti(IN_CORSO)
             time.sleep(3.5)
-            ok("finti: «Apri con» sulla voce che si sta rinominando: non parte col nome di prima", parti == [], ", ".join(parti))
+            ok("finti: «Apri con» sulla voce che si sta rinominando: non parte col nome di prima, e lo dice",
+               parti == [] and detto_una == 1, "%s; avvisi %d" % (", ".join(parti), detto_una))
             riapri(lambda: rimetti(sul_disco("lento.txt"), sul_disco("ab cd.txt")))
 
         @blocco
@@ -950,9 +984,10 @@ def main():
             time.sleep(4.5)
             riapri()
             rinomina_lenta(); azzera(); menu_completo(); time.sleep(0.8)
-            parte = registro_voci(registro, "menu-completo")
+            parte, detto_una = registro_voci(registro, "menu-completo"), quanti(IN_CORSO)
             time.sleep(3.5)
-            ok("finti: il menu completo sulla voce che si sta rinominando: non parte col nome di prima", parte == [])
+            ok("finti: il menu completo sulla voce che si sta rinominando: non parte col nome di prima, e lo dice",
+               parte == [] and detto_una == 1)
             riapri(lambda: rimetti(sul_disco("lento.txt"), sul_disco("ab cd.txt")))
 
         # «Rinomina» del menu completo di Windows: la voce è sparita (nascosta da un filtro o cambiata da fuori) quando il
@@ -1098,7 +1133,7 @@ def main():
             fatto, avvisi = fatti(), quanti(IN_CORSO)
             ok("finti: gli stessi sulla voce che si sta rinominando: nessuno parte col nome di prima (%s)", not fatto,
                "; ".join(fatto))
-            ok("finti: ...e ognuno, tranne il trascinamento, lo dice (%s avvisi)", avvisi == 6, avvisi)
+            ok("finti: ...e ognuno, il trascinamento compreso, lo dice (%s avvisi)", avvisi == 7, avvisi)
             w.tasto(F2)
             ok("finti: F2 sulla voce che si sta rinominando: la casella non si riapre sul nome di prima", aperte() == 0)
             # il trascinamento col destro rifiutato: il rilascio non apre il menu di ciò che sta sotto
@@ -1182,6 +1217,8 @@ def main():
             riapri(togli_nuovi, lambda: scrivi_dati("preferiti.txt", sul_disco("sotto") + "\n"))
             in_sotto_a_destra(True)
             partiti = comandi_sulla_cartella()
+            n = quanti(IN_CORSO)
+            ok("finti: ...e ognuno dei dodici lo dice (%s avvisi)", n == 12, n)
             altri = [p for p in partiti if p not in ("terminale", "finestra")]
             ok("finti: gli stessi con la cartella aperta in rinomina dall'altro riquadro: nessuno parte (%s)", not altri,
                "; ".join(altri))
@@ -1259,9 +1296,10 @@ def main():
         @blocco
         def confronto_con_la_cartella_in_rinomina():
             riapri(due_cartelle, cartella=DUE)
-            w.tasto(HOME); rinomina_ferma()
+            w.tasto(HOME); rinomina_ferma(); azzera()
             nuova = confronta_le_due()
-            ok("finti: «Confronta» con una delle due cartelle che si sta rinominando: la finestra non si apre", not nuova)
+            ok("finti: «Confronta» con una delle due cartelle che si sta rinominando: la finestra non si apre, e lo dice",
+               not nuova and quanti(IN_CORSO) == 1)
             if nuova:
                 U.PostMessageW(nuova, 0x10, 0, 0)
             w.tasto(ESC); lascia_andare(); arriva(os.path.join(DUE, "r-fermo"))
@@ -1322,7 +1360,7 @@ def main():
                     w.tasto(DOWN)
                 rinomina_ferma()
             w.tasto(END); w.post(0x200, 0, lp(*VUOTO)); prima = w.resta(LISTA)
-            gesto(); time.sleep(1.0); w.post(0x200, 0, lp(*VUOTO))
+            azzera(); gesto(); time.sleep(1.0); w.post(0x200, 0, lp(*VUOTO))
             cambiata = w.resta(LISTA) != prima
             if ferma:
                 lascia_andare()
@@ -1333,12 +1371,12 @@ def main():
             try:
                 ok("finti: «Apri percorso file» di un collegamento senza rinomine: va sulla destinazione",
                    apri_percorso(percorso_dal_collegamento, 0, False))
-                ok("finti: «Apri percorso file» verso la cartella che si sta rinominando: non va",
-                   not apri_percorso(percorso_dal_collegamento, 0, True))
+                ok("finti: «Apri percorso file» verso la cartella che si sta rinominando: non va, e lo dice",
+                   not apri_percorso(percorso_dal_collegamento, 0, True) and quanti(IN_CORSO) == 1)
                 ok("finti: «Apri percorso file» di un preferito senza rinomine: va sul suo file",
                    apri_percorso(percorso_dal_preferito, 1, False))
-                ok("finti: «Apri percorso file» del preferito il cui file si sta rinominando: non va",
-                   not apri_percorso(percorso_dal_preferito, 1, True))
+                ok("finti: «Apri percorso file» del preferito il cui file si sta rinominando: non va, e lo dice",
+                   not apri_percorso(percorso_dal_preferito, 1, True) and quanti(IN_CORSO) == 1)
             finally:
                 riapri(lambda: scrivi_dati("preferiti.txt", sul_disco("sotto") + "\n"))
 
@@ -1353,7 +1391,34 @@ def main():
             apri(); w.con([CTRL], ord("V")); chiudi(); w.assesta("tardi richiusa", 0.8)
             riapri_casella(); time.sleep(0.8); azzera()
             lascia_andare(); time.sleep(0.8)
-            return entrato, not registro_voci(registro, "incollato")
+            return entrato, not registro_voci(registro, "incollato") and quanti(TARDI) == 1
+
+        TARDI = "Testo non incollato: la casella è cambiata"
+
+        @blocco
+        def incolla_tardivo_sostituito_o_senza_appunti():
+            # la richiesta di prima la sostituisce quella nella casella nuova: niente avviso per lei
+            sulla_riga_due(); azzera()
+            w.con([CTRL], ord("V")); w.aspetta_letti(); w.tasto(F2); w.con([CTRL], ord("V")); w.aspetta_letti()
+            # le copie finte che aspettano sono due, e un via solo a volte le libera entrambe
+            lascia_andare(); time.sleep(0.3)
+            via = os.environ["ZF_FINTI_VIA"]
+            open(via, "w").close(); time.sleep(0.8)
+            if os.path.exists(via):
+                os.remove(via)
+            ok("finti: un Incolla sostituito da uno nella casella nuova non avvisa, e quello nuovo entra",
+               registro_voci(registro, "incollato") == ["cab"] and quanti(TARDI) == 0)
+            w.tasto(ESC); riapri()
+            flag = os.path.join(os.path.dirname(registro), "occupati.flag")
+            open(flag, "w").close()
+            try:
+                sulla_riga_due(); azzera()
+                w.con([CTRL], ord("V")); w.aspetta_letti(); w.tasto(F2); w.aspetta_letti(); lascia_andare(); time.sleep(0.8)
+                ok("finti: con gli appunti che non si aprono resta il loro avviso (%s)",
+                   quanti(TARDI) == 0 and quanti("Impossibile incollare") == 1, ultimo_avviso())
+            finally:
+                os.remove(flag)
+            w.tasto(ESC); riapri()
 
         @blocco
         def incolla_tardivo_nella_rinomina():
@@ -1363,14 +1428,21 @@ def main():
                entrato and scartato, (entrato, scartato))
             w.tasto(ESC); riapri()
             anteprima(); w.con([], TAB); w.tasto(HOME); w.tasto(F2); w.con([CTRL], ord("V")); w.tasto(ESC); w.con([], TAB)
-            w.tasto(DOWN); w.tasto(F2); time.sleep(0.8); prima = w.resta(LISTA)
+            w.tasto(DOWN); w.tasto(F2); time.sleep(0.8); azzera()
             lascia_andare(); time.sleep(0.8)
-            ok("finti: ...né quello chiesto nella casella dell'anteprima in quella della lista", w.resta(LISTA) == prima)
+            ok("finti: ...né quello chiesto nella casella dell'anteprima in quella della lista, e lo dice",
+               not registro_voci(registro, "incollato") and quanti(TARDI) == 1 and aperte() == 1)
             w.tasto(ESC); riapri()
-            sulla_riga_due(); w.con([CTRL], ord("V")); w.aspetta_letti(); w.tasto(F2); time.sleep(0.8); prima = w.resta(LISTA)
+            sulla_riga_due(); w.con([CTRL], ord("V")); w.aspetta_letti(); w.tasto(F2); time.sleep(0.8); azzera()
             lascia_andare(); time.sleep(0.8)
-            ok("finti: ...e quello chiesto nella lista non filtra sotto la casella aperta dopo",
-               w.resta(LISTA) == prima and aperte() == 1)
+            ok("finti: ...e quello chiesto nella lista non filtra sotto la casella aperta dopo, e lo dice",
+               quanti(TARDI) == 1 and aperte() == 1)
+            w.tasto(ESC); riapri()
+            # un nome appena perso col clic fuori tiene il suo avviso
+            sulla_riga_due(); w.con([CTRL], ord("V")); w.aspetta_letti(); w.tasto(F2); w.testo("a?b"); w.aspetta_letti()
+            azzera(); w.clic(*RIGA2_TIPO); time.sleep(0.5); lascia_andare(); time.sleep(0.8)
+            ok("finti: ...e non copre il nome appena perso (%s)",
+               quanti(TARDI) == 0 and ultimo_avviso().startswith("Nome non applicato"), ultimo_avviso())
             w.tasto(ESC); riapri()
 
         @blocco
@@ -1763,8 +1835,8 @@ def main():
             w.post(0x200, 0, lp(*VUOTO))
             if w.resta_zone(*zone) != prima:
                 male.append("si è aperto")
-            if quanti("") or aperti_col_programma():  # nemmeno un tentativo finito in un avviso
-                male.append("tentato di aprire")
+            if quanti("") != 1 or quanti(IN_CORSO) != 1 or aperti_col_programma():  # nemmeno un tentativo di aprire
+                male.append("tentato di aprire o senza il suo avviso")
             if not arriva(nuovo):
                 male.append("nome")
             riapri(lambda: rimetti(nuovo, f))
@@ -1787,7 +1859,7 @@ def main():
             ok("regola: ...anche col secondo clic a nome già cambiato (%s)", not male, male)
             male = non_apre(lambda: w.clic(*PREFERITO))
             ok("regola: il preferito della cartella in rinomina non si apre (%s)", not male, male)
-            male = non_apre(lambda: w.clic(*SCHEDA_1), scheda_dentro)
+            male = non_apre(lambda: w.clic(*SCHEDA_1), scheda_dentro, zone=(PERCORSO,))  # la scheda prende il nome nuovo
             ok("regola: una scheda dentro la cartella in rinomina non si attiva (%s)", not male, male)
             male = non_apre(lambda: w.destro(*RIGA_SOTTO_TIPO), zone=((720, 140, 900, 400),))
             ok("regola: il destro sulla cartella in rinomina non apre il suo menu (%s)", not male, male)
@@ -1802,8 +1874,8 @@ def main():
             w.post(0x200, 0, lp(*VUOTO)); percorso = w.resta(PERCORSO)
             w.lontano(); w.clic(*FRECCIA_AVANTI); time.sleep(4.0)
             w.post(0x200, 0, lp(*VUOTO))
-            fermo = aperte() == 0 and w.resta(PERCORSO) == percorso and quanti("") == 0
-            ok("regola: → verso la cartella in rinomina non ci va", fermo and arriva(sul_disco("r-lento")))
+            fermo = aperte() == 0 and w.resta(PERCORSO) == percorso and quanti("") == quanti(IN_CORSO) == 1
+            ok("regola: → verso la cartella in rinomina non ci va, e lo dice", fermo and arriva(sul_disco("r-lento")))
             rimetti(sul_disco("r-lento"), sul_disco("sotto"))
             w.lontano(); w.clic(*FRECCIA_AVANTI); time.sleep(1.0)
             w.post(0x200, 0, lp(*VUOTO))
@@ -1822,8 +1894,8 @@ def main():
             w.tasto(F2); w.testo("r-lento"); w.aspetta_letti(); azzera()
             w.lontano(); w.clic(*DESTINAZIONE); time.sleep(4.0)
             w.post(0x200, 0, lp(*VUOTO))
-            ok("regola: la destinazione dentro la cartella in rinomina non si apre",
-               aperte() == 0 and w.resta(PERCORSO) == percorso and quanti("") == 0
+            ok("regola: la destinazione dentro la cartella in rinomina non si apre, e lo dice",
+               aperte() == 0 and w.resta(PERCORSO) == percorso and quanti("") == quanti(IN_CORSO) == 1
                and arriva(os.path.join(link, "r-lento")))
             riapri()
 
@@ -1849,8 +1921,8 @@ def main():
             prima = titolo()
             w.lontano(); w.post(0x200, 0, lp(*PREFERITO)); w.post(0x201, 1, lp(*PREFERITO)); time.sleep(0.8)
             w.post(0x202, 0, lp(*PREFERITO)); time.sleep(1.0)
-            ok("regola: il preferito rilasciato a nome già cambiato non si apre",
-               titolo() == prima and quanti("") == 0 and arriva(sul_disco("r-nuovo")), titolo())
+            ok("regola: il preferito rilasciato a nome già cambiato non si apre, e lo dice",
+               titolo() == prima and quanti("") == quanti(IN_CORSO) == 1 and arriva(sul_disco("r-nuovo")), titolo())
             riapri(lambda: rimetti(sul_disco("r-nuovo"), sul_disco("sotto")))
 
         @blocco
@@ -1861,7 +1933,7 @@ def main():
             w.lontano(); w.post(0x200, 0, lp(*PREFERITO)); w.post(0x201, 1, lp(*PREFERITO)); time.sleep(0.8)
             w.post(0x100, CTRL, 1 | 1 << 30); w.post(0x202, 0, lp(*PREFERITO)); time.sleep(1.0)
             ok("regola: la ripetizione di Ctrl a tasto giù, il preferito rinominato non si apre",
-               titolo() == prima and quanti("") == 0 and arriva(sul_disco("r-nuovo")), titolo())
+               titolo() == prima and quanti("") == quanti(IN_CORSO) == 1 and arriva(sul_disco("r-nuovo")), titolo())
             riapri(lambda: rimetti(sul_disco("r-nuovo"), sul_disco("sotto")))
 
         @blocco
@@ -1934,6 +2006,347 @@ def main():
             ok("regola: il doppio clic apre la voce del primo clic, anche se la lista si riordina (%s)",
                visto == ["ab.txt"], visto)
             riapri(lambda: rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt")))
+
+        # Prompt 213: a rinomina riuscita il nome nuovo vale subito (DESIGN §8). Con rilettura.flag le riletture non
+        # arrivano: si vede ciò che la lista ha da sé
+        FERMA = os.path.join(os.path.dirname(registro), "rilettura.flag")
+
+        def ferma(n="1"):
+            with open(FERMA + ".tmp", "w") as t:
+                t.write(n)
+            for _ in range(50):
+                try:
+                    os.replace(FERMA + ".tmp", FERMA)
+                    return
+                except PermissionError:  # la copia lo sta leggendo
+                    time.sleep(0.02)
+            sys.exit("rilettura.flag resta occupato")
+
+        def lascia():
+            for _ in range(50):
+                try:
+                    if os.path.exists(FERMA):
+                        os.remove(FERMA)
+                    return
+                except PermissionError:
+                    time.sleep(0.02)
+            sys.exit("rilettura.flag resta occupato")
+
+        def rinomina_ora(nome, nuovo):
+            """F2 sulla voce del cursore, nome e Invio, con le riletture ferme: vero se sul disco c'è."""
+            ferma()
+            w.tasto(F2); w.testo(nome); w.aspetta_letti(); w.tasto(ENTER)
+            fatta = arriva(nuovo)
+            time.sleep(0.8)  # l'esito alla finestra
+            return fatta
+
+        def dicono():
+            """Copia, Copia percorso, Proprietà, Invio, Canc e la casella di F2 sulla voce del cursore: che cosa
+            ognuno ha usato."""
+            azzera()
+            w.con([CTRL], ord("C")); w.con([CTRL, SHIFT], ord("C")); time.sleep(0.5)
+            w.con([ALT], ENTER); w.tasto(ENTER); w.tasto(DEL); time.sleep(0.8)
+            w.tasto(F2); w.aspetta_letti(); w.con([CTRL], ord("C")); time.sleep(0.5); w.tasto(ESC); time.sleep(0.3)
+            return sorted(fatti())
+
+        def usano(f):
+            n = os.path.basename(f)
+            return sorted(["appunti " + n, "testo " + f, "verbo properties " + n, "apre " + n, "cestino " + n,
+                           "testo " + os.path.splitext(n)[0]])
+
+        def copiata():
+            """Il nome che Copia usa per la voce del cursore."""
+            azzera(); w.con([CTRL], ord("C")); time.sleep(0.5)
+            return registro_voci(registro, "appunti")
+
+        def percorso_copiato():
+            azzera(); w.con([CTRL, SHIFT], ord("C")); time.sleep(0.6)
+            return registro_voci(registro, "testo")
+
+        @blocco
+        def nome_nuovo_subito_nella_lista():
+            nuovo = sul_disco("r-nome-molto-piu-lungo.txt")
+            sulla_riga_due()
+            fatta = rinomina_ora("r-nome-molto-piu-lungo", nuovo)
+            visti = dicono()
+            ok("finti: nella lista, prima della rilettura, Copia, Copia percorso, Proprietà, Invio, Canc e F2 usano il "
+               "nome nuovo (%s)", fatta and visti == usano(nuovo), visti)
+            lascia(); time.sleep(1.5)
+            visto = copiata()
+            ok("finti: ...e con la rilettura il cursore resta sulla voce (%s)", visto == [os.path.basename(nuovo)], visto)
+            riapri(lambda: rimetti(nuovo, sul_disco("ab cd.txt")))
+
+        @blocco
+        def nome_nuovo_con_un_altra_estensione():
+            nuovo = sul_disco("r-nuovo.md")
+            sulla_riga_due()
+            ferma(); w.tasto(F2); w.con([CTRL], ord("A")); w.testo("r-nuovo.md"); w.aspetta_letti(); w.tasto(ENTER)
+            fatta = arriva(nuovo); time.sleep(0.8); azzera()
+            w.tasto(ENTER); time.sleep(0.5)
+            visto = registro_voci(registro, "apre")
+            ok("finti: cambiata l'estensione, Invio apre il file col nome nuovo (%s)", fatta and visto == ["r-nuovo.md"], visto)
+            lascia(); riapri(lambda: rimetti(nuovo, sul_disco("ab cd.txt")))
+
+        @blocco
+        def nome_nuovo_subito_nell_anteprima():
+            nuovo = sul_disco("sotto", "r-nuovo.txt")
+            anteprima(); w.con([], TAB); w.tasto(HOME)
+            fatta = rinomina_ora("r-nuovo", nuovo)
+            visti = dicono()
+            ok("finti: nell'anteprima, prima della rilettura, i comandi usano il nome nuovo (%s)",
+               fatta and visti == usano(nuovo), visti)
+            lascia(); riapri(lambda: rimetti(nuovo, sul_disco("sotto", "abx.txt")))
+
+        @blocco
+        def nome_nuovo_subito_nell_altro_riquadro():
+            nuovo = sul_disco("r-nuovo.txt")
+            due_riquadri(); w.tasto(F6); w.assesta("destro", 0.5); w.tasto(HOME); w.tasto(DOWN); w.tasto(F6)
+            w.assesta("sinistro", 0.5)
+            fatta = rinomina_ora("r-nuovo", nuovo)
+            w.tasto(F6); time.sleep(0.5)
+            visti = dicono()
+            ok("finti: nell'altro riquadro sulla stessa cartella i comandi usano il nome nuovo (%s)",
+               fatta and visti == usano(nuovo), visti)
+            lascia(); riapri(lambda: rimetti(nuovo, sul_disco("ab cd.txt")))
+
+        @blocco
+        def nome_nuovo_subito_nell_altra_scheda():
+            nuovo = sul_disco("r-nuovo.txt")
+            due_schede(); w.con([CTRL], TAB); w.assesta("prima scheda", 0.8); w.tasto(HOME); w.tasto(DOWN)
+            w.con([CTRL], TAB); w.assesta("seconda scheda", 0.8)
+            fatta = rinomina_ora("r-nuovo", nuovo)
+            w.con([CTRL], TAB); time.sleep(0.8)
+            visto = copiata()
+            ok("finti: un'altra scheda sulla stessa cartella ha il nome nuovo prima di rileggere (%s)",
+               fatta and visto == ["r-nuovo.txt"], visto)
+            lascia(); riapri(lambda: rimetti(nuovo, sul_disco("ab cd.txt")))
+
+        @blocco
+        def lettura_partita_prima_della_rinomina():
+            nuovo, extra = sul_disco("r-nuovo.txt"), sul_disco("zzz-prima.txt")
+            sulla_riga_due()
+            ferma("1"); open(extra, "w").close(); time.sleep(1.5)  # la rilettura è partita e aspetta
+            w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); w.tasto(ENTER)
+            fatta = arriva(nuovo); time.sleep(0.8)
+            ferma("2"); time.sleep(1.5)  # arriva quella di prima; le altre aspettano
+            visto = copiata()
+            ok("finti: una rilettura partita prima della rinomina non riporta il nome di prima (%s)",
+               fatta and visto == ["r-nuovo.txt"], visto)
+            lascia(); riapri(lambda: rimetti(nuovo, sul_disco("ab cd.txt")), lambda: os.remove(extra))
+
+        @blocco
+        def lettura_partita_prima_nell_anteprima():
+            nuovo, extra = sul_disco("sotto", "r-nuovo.txt"), sul_disco("sotto", "zzz-prima.txt")
+            anteprima(); w.con([], TAB); w.tasto(HOME)
+            ferma("1"); open(extra, "w").close(); time.sleep(1.5)
+            w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); w.tasto(ENTER)
+            fatta = arriva(nuovo); time.sleep(0.8)
+            ferma("2"); time.sleep(1.5)
+            visto = copiata()
+            ok("finti: ...né nell'anteprima (%s)", fatta and visto == ["r-nuovo.txt"], visto)
+            lascia(); riapri(lambda: rimetti(nuovo, sul_disco("sotto", "abx.txt")), lambda: os.remove(extra))
+
+        @blocco
+        def sottocartella_della_cartella_rinominata_altrove():
+            os.makedirs(sul_disco("sotto", "dentro"), exist_ok=True)
+            time.sleep(0.5)
+            nuovo = sul_disco("r-nuovo")
+            # a destra il cursore su un file: l'anteprima di «dentro» lo osserverebbe, e Windows rifiuterebbe di
+            # rinominare la cartella che la contiene
+            in_sotto_a_destra(False); w.tasto(END); w.assesta("un file a destra", 1.0)
+            w.tasto(F6); w.assesta("riquadro sinistro", 0.5); w.tasto(HOME)
+            fatta = rinomina_ora("r-nuovo", nuovo)
+            w.tasto(F6); w.tasto(HOME); w.tasto(ENTER); time.sleep(0.5); lascia(); time.sleep(2.0)
+            visto = titolo()
+            ok("finti: aprire una sottocartella della cartella rinominata dall'altro riquadro: col nome nuovo (%s)",
+               fatta and visto.endswith(os.path.join("r-nuovo", "dentro")), visto)
+            riapri(lambda: rimetti(nuovo, sul_disco("sotto")), lambda: os.rmdir(sul_disco("sotto", "dentro")))
+
+        @blocco
+        def anteprima_della_cartella_rinominata():
+            nuovo = sul_disco("r-nuovo")
+            anteprima()
+            fatta = rinomina_ora("r-nuovo", nuovo)
+            w.con([], TAB); w.tasto(HOME)
+            visto = percorso_copiato()
+            ok("finti: l'anteprima della cartella appena rinominata ha il percorso nuovo (%s)",
+               fatta and visto == [os.path.join(nuovo, "abx.txt")], visto)
+            lascia(); time.sleep(1.5)
+            visto = percorso_copiato()
+            ok("finti: ...e riletta resta lì (%s)", visto == [os.path.join(nuovo, "abx.txt")], visto)
+            riapri(lambda: rimetti(nuovo, sul_disco("sotto")))
+
+        @blocco
+        def scheda_dentro_la_cartella_rinominata():
+            nuovo = sul_disco("r-nuovo")
+            scheda_dentro()
+            fatta = rinomina_ora("r-nuovo", nuovo)
+            w.con([CTRL], TAB); time.sleep(0.8); w.tasto(HOME)
+            visto = percorso_copiato()
+            ok("finti: una scheda dentro la cartella rinominata ha il percorso nuovo (%s)",
+               fatta and visto == [os.path.join(nuovo, "abx.txt")], visto)
+            lascia(); riapri(lambda: rimetti(nuovo, sul_disco("sotto")))
+
+        @blocco
+        def rinomina_non_riuscita_tiene_il_nome():
+            sulla_riga_due(); ferma(); azzera()
+            w.tasto(F2); w.testo("ab"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.0)  # ab.txt c'è già
+            errore = quanti("Impossibile rinominare")
+            visto = copiata()
+            ok("finti: una rinomina non riuscita tiene il nome di prima (%s)", errore == 1 and visto == ["ab cd.txt"], visto)
+            lascia(); riapri()
+
+        @blocco
+        def doppio_clic_dopo_una_rinomina_non_riuscita():
+            sulla_riga_due(); azzera()
+            w.tasto(F2); w.testo("ab"); w.aspetta_letti(); w.clic(*RIGA2_TIPO); time.sleep(0.3)  # il fallimento è già qui
+            w.post(0x203, 1, lp(*RIGA2_TIPO)); w.post(0x202, 0, lp(*RIGA2_TIPO)); time.sleep(0.8)
+            ok("finti: il doppio clic dopo una rinomina non riuscita lascia il suo motivo (%s)",
+               quanti(IN_CORSO) == 0 and ultimo_avviso().startswith("Impossibile rinominare") and not aperti_col_programma(),
+               ultimo_avviso())
+            riapri()
+
+        @blocco
+        def omonimo_per_le_maiuscole_non_cambia():
+            d = due_casse("A.txt", "a.txt")
+            riapri(cartella=d); w.tasto(HOME); w.tasto(DOWN)
+            prima = copiata()
+            fatta = rinomina_ora("b", os.path.join(d, "b.txt"))
+            visto = copiata()
+            w.tasto(HOME); altro = copiata()
+            ok("finti: rinominato «a.txt», il nome cambia e «A.txt» accanto no (%s)",
+               fatta and prima == ["a.txt"] and visto == ["b.txt"] and altro == ["A.txt"], str((prima, visto, altro)))
+            lascia(); riapri()
+
+        @blocco
+        def sole_maiuscole_subito():
+            sulla_riga_due(); w.tasto(DOWN)
+            ferma(); w.tasto(F2); w.testo("AB"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.0)
+            visto = copiata()
+            ok("finti: cambiate solo le maiuscole, il nome nuovo vale subito (%s)", visto == ["AB.txt"], visto)
+            lascia(); riapri(lambda: os.rename(sul_disco("AB.txt"), sul_disco("ab.txt")))
+
+        @blocco
+        def due_rinomine_di_fila():
+            uno, due = sul_disco("r-uno.txt"), sul_disco("r-due.txt")
+            sulla_riga_due()
+            fatta = rinomina_ora("r-uno", uno)
+            w.tasto(F2); w.testo("r-due"); w.aspetta_letti(); w.tasto(ENTER)
+            fatta = arriva(due) and fatta; time.sleep(0.8)
+            visto = copiata()
+            ok("finti: due rinomine di fila prima della rilettura (%s)", fatta and visto == ["r-due.txt"], visto)
+            lascia(); riapri(lambda: rimetti(due, sul_disco("ab cd.txt")), lambda: rimetti(uno, sul_disco("ab cd.txt")))
+
+        @blocco
+        def annulla_la_rinomina():
+            nuovo, vecchio = sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt")
+            sulla_riga_due(); w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); w.tasto(ENTER)
+            fatta = arriva(nuovo); time.sleep(1.5)
+            ferma(); w.con([CTRL], ord("Z"))
+            fatta = arriva(vecchio) and fatta; time.sleep(0.8)
+            visto = copiata()
+            ok("finti: annullata la rinomina, il nome tornato vale subito (%s)", fatta and visto == ["ab cd.txt"], visto)
+            lascia(); riapri(lambda: rimetti(nuovo, vecchio))
+
+        @blocco
+        def annulla_con_la_casella_aperta():
+            nuovo, vecchio = sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt")
+            sulla_riga_due(); w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); w.tasto(ENTER)
+            fatta = arriva(nuovo); time.sleep(1.5)
+            w.con([CTRL], ord("Z")); w.tasto(F2)  # la casella si apre prima che l'annullamento torni
+            fatta = arriva(vecchio) and fatta; time.sleep(1.5)
+            w.tasto(ENTER); time.sleep(1.5)
+            ok("finti: annullata con la casella del nome aperta, Invio non disfa l'annullamento",
+               fatta and os.path.exists(vecchio) and not os.path.exists(nuovo))
+            w.tasto(ESC); riapri(lambda: rimetti(nuovo, vecchio))
+
+        # Ogni gesto fermato dalla rinomina lo dice, una volta per gesto (le altre strade: non_apre, comandi_sulla_…)
+        def lo_dice(gesto):
+            """Il gesto, con la cartella che si sta rinominando: quante volte esce «Rinomina in corso»."""
+            azzera(); gesto(); time.sleep(0.8)
+            return quanti(IN_CORSO)
+
+        def chiudi_fermo():
+            w.tasto(ESC); lascia_andare(); arriva(sul_disco("r-fermo"))
+            riapri(lambda: rimetti(sul_disco("r-fermo"), sul_disco("sotto")))
+
+        @blocco
+        def invio_e_clic_centrale_lo_dicono():
+            anteprima(); rinomina_ferma()
+            n = lo_dice(lambda: w.tasto(ENTER))
+            ok("finti: Invio sulla cartella che si sta rinominando lo dice (%s)", n == 1, n)
+            n = lo_dice(lambda: centrale(*RIGA_SOTTO_TIPO))
+            ok("finti: il clic centrale sulla cartella che si sta rinominando lo dice (%s)", n == 1, n)
+            chiudi_fermo()
+
+        @blocco
+        def indietro_lo_dice():
+            anteprima(); w.tasto(ENTER); w.assesta("sotto", 0.8); w.con([ALT], UP); w.assesta("su", 0.8)
+            rinomina_ferma()
+            n = lo_dice(lambda: w.con([ALT], LEFT))
+            ok("finti: ← verso la cartella che si sta rinominando lo dice (%s)", n == 1, n)
+            chiudi_fermo()
+
+        @blocco
+        def nuova_scheda_e_dividi_lo_dicono():
+            in_sotto_a_destra(True)
+            n = lo_dice(lambda: w.con([CTRL], ord("T")))
+            ok("finti: Ctrl+T sulla cartella che si sta rinominando lo dice (%s)", n == 1, n)
+            n = lo_dice(lambda: w.con([ALT, SHIFT], DOWN))  # in basso: a destra il riquadro è già stretto
+            ok("finti: Dividi sulla cartella che si sta rinominando lo dice (%s)", n == 1, ultimo_avviso())
+            chiudi_fermo()
+
+        @blocco
+        def nome_non_valido_resta_col_gesto_fermato():
+            anteprima(); rinomina_ferma(); w.tasto(DOWN); w.tasto(F2); w.testo("<"); w.aspetta_letti()
+            n = lo_dice(lambda: w.clic(*PREFERITO))
+            ok("finti: il gesto fermato non copre l'avviso del nome non valido che ha dato lui (%s)",
+               n == 0 and ultimo_avviso().startswith(NONVALIDO), ultimo_avviso())
+            chiudi_fermo()
+
+        PROFILI_TXT = os.path.join(os.environ["APPDATA"], "z-f-dev", "profili.txt")
+
+        def salva_profilo(nome):
+            w.con([CTRL, SHIFT], ord("P")); time.sleep(0.5); w.tasto(UP); w.tasto(ENTER); time.sleep(0.3)
+            w.testo(nome); w.tasto(ENTER); time.sleep(1.0)
+
+        def salvato(nome):
+            return os.path.exists(PROFILI_TXT) and nome in open(PROFILI_TXT, encoding="utf-8-sig").read()
+
+        def senza_profili():
+            if os.path.exists(PROFILI_TXT):
+                os.remove(PROFILI_TXT)
+
+        @blocco
+        def profilo_con_la_cartella_in_rinomina():
+            senza_profili()
+            scheda_dentro(); salva_profilo("prova213a")
+            ok("finti: il profilo senza rinomine si salva", salvato("prova213a"))
+            riapri(senza_profili)
+            scheda_dentro(); rinomina_ferma(); azzera(); salva_profilo("prova213b")
+            ok("finti: il profilo con una scheda nella cartella che si sta rinominando non si salva, e lo dice (%s)",
+               not salvato("prova213b") and quanti(IN_CORSO) == 1, quanti(IN_CORSO))
+            chiudi_fermo()
+
+        @blocco
+        def profilo_con_la_rinomina_di_un_altra_finestra():
+            # la rinomina è di un'altra finestra: il salvataggio di questa lo sa lo stesso
+            senza_profili()
+            anteprima(); w.tasto(ENTER); w.assesta("sotto", 0.8)
+            note = set(w.mie())
+            w.con([CTRL], ord("N")); nuova = w.altra_finestra(note)
+            visto = "nessuna finestra nuova"
+            if nuova:
+                prima_h, w.h = w.h, nuova
+                in_fondo(w.h); U.EnableWindow(w.h, False); time.sleep(1.5)
+                w.con([ALT], UP); time.sleep(1.0); rinomina_ferma(); time.sleep(0.3)
+                altra, w.h = w.h, prima_h
+                azzera(); salva_profilo("prova213c")
+                visto = (salvato("prova213c"), quanti(IN_CORSO))
+                lascia_andare(); arriva(sul_disco("r-fermo")); time.sleep(0.5)
+                U.PostMessageW(altra, 0x10, 0, 0); time.sleep(1.0)
+            ok("finti: il profilo non si salva nemmeno se la rinomina è di un'altra finestra (%s)", visto == (False, 1), str(visto))
+            riapri(lambda: rimetti(sul_disco("r-fermo"), sul_disco("sotto")), senza_profili)
 
     # 12. cambio di riquadro con F6. Lascia due riquadri
     @blocco
