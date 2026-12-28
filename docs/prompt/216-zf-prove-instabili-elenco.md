@@ -1,5 +1,5 @@
 # 216 · [z]f: le prove che falliscono a volte, e `da-sistemare.md` ripulito
-Stato: pronto · Dopo: 215 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Una prova di [z]f che fallisce dice perché, `confronto-prova.py` prova solo ciò che esiste, e in `da-sistemare.md` restano solo
@@ -22,7 +22,7 @@ Le voci per intero in `docs/z-f/da-sistemare.md`; `prove/destinazione-vaia-prova
    messaggi (`finestra-prova.py`), senza mouse vero. `menu`, `misura-filtro-stato` e `seguente` provano la colonna Stato, che non
    c'è più: si tolgono, con `STATO_ASSENTE`. Si toglie anche il rimando in `prove/da-verificare.md`, se c'è.
 3. **`da-sistemare.md`**, ogni voce ricontrollata sul codice prima di toglierla:
-   - già fatte, da togliere: le tre di [z]t (Backspace, tooltip della ×, adattarsi al 209) , le due su `finestre-prova.py` uguale in [z]t
+   - già fatte, da togliere: le tre di [z]t (Backspace, tooltip della ×, adattarsi al 209), le due su `finestre-prova.py` uguale in [z]t
      e «`finestre-prova.py` non imposta `ZF_DIETRO`» (214); «Voci lente nel registro» si riscrive: il PID c'è (214), restano il
      `0x0020` da 45 ms e i «Present lento»;
    - in `docs/z-f/idee.md`: la cartella creata da Copia → che resta dopo Ctrl+Z, la cartella vera chiamata `.zip` nel confronto,
@@ -31,9 +31,12 @@ Le voci per intero in `docs/z-f/da-sistemare.md`; `prove/destinazione-vaia-prova
    - la memoria della finestra principale: Zyruel ha detto no alla prova da 3000 giri; si toglie, con il residuo misurato in
      ARCHITETTURA se non c'è già;
    - `M_CMP_WITH_SEL` senza scorciatoia: tra le eccezioni del DESIGN di [z]f §4. `C_GRAPH_2` resta *Proposta*: la chiede l'orchestratrice.
+4. **Due commenti rimasti dalla revisione del 215:** in `app/z-f/comparefs.cpp` (vicino a `cmpVerdictsClear`) «è l'unica funzione
+   di questo file che lo fa» non è più vero, lo fa anche `cmpReadThreads` (solo aritmetica); l'intestazione di
+   `prove/confronto-esiti-prova.cpp` elenca i controlli 1–6 e manca il 7.
 
 ## Fuori dal compito
-Il codice di `app/` e `core/`: un difetto trovato qui è una voce nuova in `da-sistemare.md`.
+Il codice di `app/` e `core/`, tranne il commento del punto 4: un difetto trovato qui è una voce nuova in `da-sistemare.md`.
 
 ## Da chiedere a Zyruel
 Niente.
