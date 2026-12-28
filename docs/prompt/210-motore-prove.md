@@ -1,5 +1,5 @@
 # 210 · Motore: le prove e le misure che non girano
-Stato: pronto · Dopo: 209 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Le prove del programma minimo si lanciano con un comando solo, e `tabella-misura` e `grafico-misura` tornano a girare.
