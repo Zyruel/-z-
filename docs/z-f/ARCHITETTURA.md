@@ -758,11 +758,14 @@ pool e della shell, non un difetto.
     miniature). Ogni risultato porta la sua finestra e solo lei lo prende (`onIconResults`,
     `thTakeResults`); una richiesta di icona scartata dalla coda piena torna alla sua finestra come
     risultato `dropped`, così nessuna finestra tocca la cache di un'altra;
-  - dimensioni delle cartelle e collegamenti: cache e thread del processo; la coda della cartella
-    aperta è della finestra attiva (`DS.owner`, `LK.live`; una finestra in secondo piano non la
-    porta via: `dsMayQueue`), e passa a una finestra quando si attiva (`WM_ACTIVATE`,
-    `bgQueuesActivated`); la richiesta urgente del tooltip avvisa la finestra che l'ha fatta
-    (`DS.askLive`);
+  - dimensioni delle cartelle e collegamenti: cache e thread del processo;
+    - la coda della cartella aperta è della finestra attiva (`DS.owner`, `LK.live`; una finestra in
+      secondo piano non la porta via: `dsMayQueue`), e passa a una finestra quando si attiva
+      (`WM_ACTIVATE`, `bgQueuesActivated`);
+    - lì basta l'attivazione: Windows può consegnare il messaggio con ancora davanti la finestra di
+      prima (misurato il 28/12/2026 attivandola da un altro processo: `GetForegroundWindow` dava
+      ancora quella, anche in un messaggio accodato dopo); tra due finestre di [z]f non è misurato;
+    - la richiesta urgente del tooltip avvisa la finestra che l'ha fatta (`DS.askLive`);
   - **il device è del processo** (`gfx.cpp`): `GDev` tiene device, contesto, shader, stati, indici,
     costanti e query, con un conteggio dei riferimenti (uno del processo finché è il corrente,
     `g_dev` con `g_devLock`, uno per finestra). `Gfx` (`G`, della finestra) tiene il suo `GDev`, la
@@ -1411,6 +1414,11 @@ pool e della shell, non un difetto.
       `renameBlocks`, che vale anche a rinomina finita finché il clic che l'ha confermata conta (dalla
       conferma alla pressione o al tasto dopo, non un modificatore da solo). *Perché:* un preferito e
       un collegamento agiscono al rilascio, quando la rinomina può essere già finita.
+    - **A casella del nome aperta** (niente è ancora chiesto) la riga della sua cartella non è una
+      destinazione (`dropOnNameBox`, `drag.cpp`): il cursore è il divieto, OLE chiude con `DragLeave`
+      e la casella resta. Nella build di prova il messaggio registrato `.prova-rilascio` tiene il file
+      di `ZF_PROVA_RILASCIO` sopra un punto e torna l'effetto (`dropProbe`), perché un trascinamento
+      vero vuole il mouse.
     - **Chi chiede quale** è in testa a `rename.cpp`, con il motivo per cui i controlli non si accorpano
       in `navigate`: ognuno deve venire prima del suo effetto. Ogni gesto fermato passa da
       `renameRefuses` (`shell.cpp`), che lo dice; tacciono solo la cartella proposta ai dialoghi Apri
@@ -2636,8 +2644,10 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   sotto). Lo crea `cmpDeepRun`, uno per lavoro e non uno per gruppo di file. È un'eccezione alla
   regola di `workStart`: sono thread fork-join di un lavoro già su un thread, e non consegnano niente
   alla finestra.
-- **Quanti thread di lettura:** lo dice `cmpDeepStart` sul thread UI: `CMP_READ_THREADS` (16), o
-  `CMP_READ_THREADS_SLOW` (32) se uno dei due lati è `slowPath`. Nascono alla prima `cmpParallel`,
+- **Quanti thread di lettura:** lo dice `cmpDeepStart` sul thread UI con `cmpReadThreads`
+  (`comparefs.cpp`), dai tipi delle unità dei due lati (`pathDriveType`): `CMP_READ_THREADS` (16), `CMP_READ_THREADS_SLOW`
+  (32) se uno è in rete, `CMP_READ_THREADS_OPTICAL` (1) se uno è un disco ottico, anche con l'altro in rete
+  (la scelta si prova in `prove\confronto-esiti-prova.cpp`; la velocità non è misurata). Nascono alla prima `cmpParallel`,
   prendono i due blocchi `CmpIo` (2 MB) alla prima lettura e finiscono con il gruppo.
 - **`cmpParallel`:** `cmpParallel(grp, n, stop, fn)` dà un giro ai thread (`round`, una condition
   variable) e aspetta la fine (`busy`); chi chiama non legge, quindi ogni lettura è dei thread: ogni
@@ -2885,10 +2895,10 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     con `clampScroll`, chi segue in `cmpScrollFollow`), quindi in fondo le righe possono non essere
     di fronte. Se chi comanda non è il riquadro attivo (3 o più riquadri) `scrollBy` non lo anima.
   - **Il cursore passando all'altro riquadro.** `cmpCursorFollow(from)`, chiamata da `paneActivate`
-    dopo `cmpLeadChanged`: dal posto del cursore del riquadro lasciato (`slot[sel]`) cerca nel nuovo
-    la voce con quel posto o, se manca, la più vicina (a parità la successiva, `tableSlotLower`,
-    tranne che solo la precedente stia nel gruppo del posto); cambia `A.sel` e lo porta in vista, la
-    selezione resta.
+    dopo `cmpLeadChanged`: dal posto del cursore del riquadro lasciato (`slot[sel]`) va nel nuovo
+    alla voce che dà `tableSlotNearest` (del motore: quel posto o la più vicina, a parità la
+    successiva tranne che solo la precedente stia nel gruppo del posto); cambia `A.sel` e lo porta
+    in vista, la selezione resta.
   - **L'ancora.** `A.anchor` va con il cursore solo se l'attivazione non viene dal mouse
     (`g_activateByMouse`, messo da `paneClickActivate`): il clic sinistro fa solo da attivazione e
     non la sposta, col destro la fissa la selezione della voce, col centrale e i laterali non
@@ -2943,9 +2953,11 @@ nei punti che la finestra tiene fuori; niente in `core/`.
   Questo PC.
 - **Barra laterale e anteprima** non ci sono, senza cambiare l'impostazione delle altre finestre (la
   riga di `impostazioni.txt` la scrive l'ultima finestra che salva): `cmpWinQuiet()`, chiamata da
-  `layout()`, le tiene chiuse solo qui, e `appSettingsText` scrive i valori che c'erano alla lettura
-  (`cmpSideWas`, `cmpPrevWas`, presi in `onSideLoaded`, o nel ramo di `sideStartFast` che non parte)
-  e non quelli di questa finestra.
+  `layout()`, le tiene chiuse solo qui, e nel file vanno i valori che c'erano alla lettura e non
+  quelli di questa finestra: la barra laterale con il valore del motore (`UI.sidebar.savedVisible`,
+  `sidebarSettingsText`), l'anteprima con `cmpPrevWas`, che `appSettingsText` mette al posto di
+  quella chiusa. Tutti e due si prendono in `onSideLoaded`, o nel ramo di `sideStartFast` che non
+  parte.
 - **Schede e pulsanti.** Niente ▯, profili, gruppi, ◨ (`chromeRect`, `drawChromeTitle`); la riga
   delle schede resta, perché è la barra del titolo (si trascina, ha –□×), ma `tabHit` dà -1 e
   `drawTabs` disegna solo il nome della cartella del riquadro, nella forma della scheda attiva.
@@ -4365,9 +4377,17 @@ di comando.
     ridisegna; senza un [z]f acceso, nella finestra che parte per questo (`--avviso=<testo>`);
   - **Chiudi** (`iconStop`) posta `.icona-chiudi` all'icona, se c'è; senza icona non fa niente. Toglie
     l'icona fino al prossimo accesso: la voce `Run` resta. `iconStop` dice se la finestra è sparita
-    (`trayFind`): se c'è ancora (un'icona di un processo con più diritti che rifiuta il messaggio, UIPI) la
-    scelta del menu dà l'avviso «Icona non tolta: c'è ancora…» (`launcherAct`, `launcherNotice`) e
-    l'opzione lo dà con il bit 3 di `WM_APP_ICONAUTO`. Nella build di prova `ZF_PROVA_ICONA_RESTA` lo simula (`prove\icona-prova.py`).
+    (`trayFind`): se c'è ancora (un'icona di un processo con più diritti che rifiuta il messaggio, UIPI)
+    il menu e l'opzione lo dicono (il bit 3 di `WM_APP_ICONAUTO`);
+  - dal menu è l'avviso a comparsa del motore (`launcherAct`, `popupError`), senza finestre; vive quanto
+    il processo, quindi il thread del menu aspetta che il motore non ne abbia più (`launcherNoticeWait`,
+    che guarda `g_noticeRunning`), salvo un riavvio per aggiornamento (`g_restartAll`);
+    - nel processo di solo menu aspetta prima di uscire; finché aspetta, un altro clic sull'icona con
+      [z]f spento non ne apre un altro (`g_iconMenuProc`);
+    - in un [z]f acceso aspetta dopo aver liberato `g_menuBusy` (il thread conta in `g_winCount`: le
+      finestre chiuse intanto non lo portano via);
+  - nella build di prova `ZF_PROVA_ICONA_RESTA` simula il rifiuto e `ZF_PROVA_MENU_CHIUDI` sceglie
+    «Chiudi» senza aprire il menu (`prove\icona-prova.py resta`).
 - **[z]f spento:** le azioni che aprono una finestra avviano un `z-f.exe` normale (`launcherSpawn`:
   cartella, `--opzioni`, `--avviso=`, nessun argomento per Nuova finestra) e il processo del menu
   finisce. Parte con WARP e senza il thread dell'avvio ibrido; il principale deve avere l'avvio di
@@ -4375,7 +4395,7 @@ di comando.
 - **Solo menu** (`--menu=x,y[,1]`, `wWinMain`): se un [z]f è acceso gli spedisce `.menu` e finisce
   (circa 48 ms il processo che spedisce); se no, `g_gpuPref = GPU_WARP`, nessuna finestra normale,
   e il menu gira sul thread principale (`launcherMenuOnly`, al posto di `winRun`; il device è un WARP
-  creato dal motore, `popupGfx`). Il processo finisce con il menu.
+  creato dal motore, `popupGfx`). Il processo finisce con il menu, o con il suo avviso a comparsa.
 - **Misurato** (18/12/2026, `z-f-dev.exe`, 175%, PC fermo, 20 preferiti, voce del registro «menu a
   comparsa: primo frame»):
   - processo spento (`--menu=300,300`): mediana 41,8 · 40,0 · 42,3 ms in tre giri di 8 (35–82); quasi

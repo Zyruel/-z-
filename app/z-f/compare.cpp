@@ -772,33 +772,8 @@ static void cmpCursorFollow(int from) {
     if (!cmpRowsValidHere()) return;
     const PaneState& o = paneSt(from);
     if (o.sel < 0 || o.sel >= (int)o.view.size()) return;
-    const bool oSlotted = tableSlotted(o, lines()), aSlotted = tableSlotted(A, lines());
-    const int slot = oSlotted ? (int)o.slot[(size_t)o.sel] : o.sel; // senza la mappa il posto è l'indice
-    const int n = (int)A.view.size();
-    int vi;
-    if (!aSlotted) {
-        vi = std::min(slot, n - 1);
-    } else {
-        const int next = tableSlotLower(A, slot); // la prima voce con posto >= slot
-        const int prev = next - 1;
-        if (next < n && (int)A.slot[(size_t)next] == slot) vi = next;
-        else if (prev < 0) vi = next;
-        else if (next >= n) vi = prev;
-        else {
-            const int dn = (int)A.slot[(size_t)next] - slot, dp = slot - (int)A.slot[(size_t)prev];
-            vi = dn <= dp ? next : prev; // a pari distanza la successiva...
-            if (dn == dp) { // ...ma se il posto è in un gruppo e solo una delle due ci sta, quella: oltre l'intestazione è un'altra cosa
-                auto inSlotGroup = [&](int v) {
-                    for (const Group& g : A.groups)
-                        if (g.slots > 0 && slot >= (int)g.slot0 && slot < (int)(g.slot0 + g.slots))
-                            return v >= g.first && v < g.first + g.n;
-                    return true; // senza gruppi (o il posto in nessuno) non c'è niente da preferire
-                };
-                if (inSlotGroup(prev) && !inSlotGroup(next)) vi = prev;
-            }
-        }
-    }
-    vi = std::max(0, std::min(vi, n - 1));
+    const int slot = tableSlotted(o, lines()) ? (int)o.slot[(size_t)o.sel] : o.sel; // senza la mappa il posto è l'indice
+    const int vi = tableSlotNearest(A, lines(), slot); // A.view non è vuota
     // Il cursore si è spostato: Maiusc+freccia parte da qui, non dalla voce lasciata. Fermo, l'ancora (e un intervallo
     // selezionato con Maiusc) resta. Col mouse resta dov'era: il primo clic su un riquadro non attivo fa solo da
     // attivazione (input.cpp, WM_LBUTTONDOWN) e non tocca la selezione, quindi nemmeno l'ancora; Maiusc+clic
@@ -1022,7 +997,7 @@ struct CmpDeepReq {
     std::shared_ptr<CmpVisit> visit; // la cartella in visita, per il timer 28 (anello di una visita ferma)
     std::shared_ptr<WinLive> live;  // la finestra che l'ha chiesto: chiusa, anche se aspetta ancora una copia (WinLive::gone), si smette
     bool byContent = false;
-    size_t threads = 0;            // quanti file si leggono insieme (CMP_READ_THREADS o _SLOW, deciso da cmpDeepStart)
+    size_t threads = 0;            // quanti file si leggono insieme (cmpReadThreads, deciso da cmpDeepStart)
     std::wstring path[2];           // le due cartelle
     std::vector<wchar_t> names[2];  // i nomi delle voci dei due lati (Listing::names), per gli offset dei lavori
     std::vector<CmpJob> jobs;
@@ -1236,7 +1211,7 @@ static void cmpDeepStart() {
     const bool inZip = l[0]->zipLen || l[1]->zipLen;    // dentro uno zip il disco non ha quei percorsi
     // Rete e unità ottiche (slowPath: solo sul thread UI, ed è questo): senza «per contenuto» una cartella non si
     // visita dentro, come i totali delle cartelle (dirsize.cpp) che lì non partono da soli. Con «per contenuto»
-    // l'utente ha chiesto di leggere, e la visita parte coi suoi tetti, con più letture insieme
+    // l'utente ha chiesto di leggere, e la visita parte coi suoi tetti (quante letture insieme: cmpReadThreads)
     const bool slow = slowPath(l[0]->path) || slowPath(l[1]->path);
     const bool slowNoContent = !A.cmpByContent && slow;
     for (uint32_t i = 0; i < (uint32_t)A.pair.cmpRows.size(); i++) {
@@ -1286,7 +1261,7 @@ static void cmpDeepStart() {
     const std::shared_ptr<CmpVisit> visit = r->visit; // dopo workStart la richiesta è del thread
     r->live = WIN_LIVE;
     r->byContent = A.cmpByContent;
-    r->threads = slow ? ui::CMP_READ_THREADS_SLOW : ui::CMP_READ_THREADS;
+    r->threads = cmpReadThreads(pathDriveType(l[0]->path, A.drives), pathDriveType(l[1]->path, A.drives));
 #ifdef ZF_DEV
     hitchLogCount("confronto: lavoro partito", (unsigned)r->jobs.size(), 0); // confronto-messaggi-prova.py ricalcolo
     hitchLogCount("confronto: letture insieme", (unsigned)r->threads, 0);    // confronto-messaggi-prova.py ferma

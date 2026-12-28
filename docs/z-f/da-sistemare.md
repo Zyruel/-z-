@@ -14,35 +14,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **[z]f: menu chiuso da sé col mouse fermo, il tooltip non torna** (prove a schermo del 27/12, mouse vero). Destro su
-  una voce, mouse fermo su un'altra riga, il file della voce rinominato da fuori: il menu si chiude e la riga sotto il
-  mouse si riaccende, ma il tooltip non compare (aspettati 5 s); compare appena il mouse si muove. La prova scritta col
-  menu che si chiude da sé si aspettava il tooltip; il DESIGN comune (§7, "Tooltip") non dice niente di questo caso.
-  Deduzione dal codice: `tipTrack` (`core/tooltip.cpp`) parte dai movimenti del mouse, e `menuAimClose` (`menu.cpp`) non
-  lo richiama. Scelta: deve tornare da solo, o resta così (come dopo Esc: non provato).
-
-- [ ] **[z]f: con la casella del nome aperta, trascinando sulla sua riga l'etichetta dice «Sposta in …»** (prove a
-  schermo del 27/12, prompt 202). F2 su una cartella, nome nuovo scritto e non confermato, un file trascinato col destro
-  da Explorer sulla riga: l'etichetta dice «Sposta in sotto» (il nome di prima); al rilascio il nome si applica e non
-  succede altro (nessun menu, nessuna copia). Il DESIGN ("Ciò che si sta rinominando non si apre col nome di prima")
-  dice che trascinandoci sopra il cursore è il divieto; il codice lo dà solo a rinomina partita (`renameInFlight`,
-  `drag.cpp`). Scelta: divieto anche a casella aperta, o così (il rilascio conferma il nome).
-
-- [ ] **[z]f: il confronto «Per contenuto» legge con 32 thread anche un disco ottico** (revisione del 181). `cmpDeepStart`
-  (`compare.cpp`) usa `slowPath`, che tiene insieme rete e ottiche: con un lato su CD o DVD sono 32 letture insieme, e
-  una testina che salta tra 32 file può andare molto più piano di una che ne legge uno alla volta (deduzione, non
-  misurato: non c'è un disco da provare). Il motivo scritto in DESIGN §10 («ogni file costa un'attesa») vale per la
-  rete. Che le ottiche contino come la rete era una scelta di Claude da confermare. Scelta: 32 (così), 16 come in
-  locale, o poche (1–2) solo per le ottiche.
-
-- [ ] **[z]f: nel confronto il filtro vuoto si stringe per far posto all'avanzamento** (prompt 182). Il prompt dice che
-  filtro, conteggi e interruttore hanno la precedenza, e anche che «il filtro si adatta a ciò che resta»: com'è, il
-  filtro vuoto e non in uso si stringe fino al minimo (a 100%, con la finestra di partenza, si legge «Filtra …») e
-  l'avanzamento sta intero più spesso; mentre si usa tiene la sua larghezza. Scelta: così (consiglio di Claude: il
-  filtro vuoto non dice niente di più), oppure il filtro tiene sempre la sua larghezza e l'avanzamento si accorcia o
-  va via prima.
-
 ## Da correggere
+
+- [ ] **[z]f: il launcher guarda lo stato interno dell'avviso a comparsa del motore** (215, `/controllo`).
+  `launcherNoticeWait` (`app/z-f/launcher.cpp`) legge `g_noticeRunning` sotto `NoticeLock`, che sono di
+  `core/popup.cpp`: un cambio del motore lì romperebbe l'attesa di «Icona non tolta» senza avvisi. Da fare sul
+  ramo `dev-core`: una funzione del motore che dice se un avviso è ancora a schermo (o che lo aspetta), e [z]f la usa.
 
 - [ ] **[z]f: `destinazione-vaia-prova.py`, un blocco si è fermato nella suite intera** (prompt 182, 27/12, una volta su
   una). Dopo «confronto, cursore e selezione su due righe» la prova è uscita con «nessuna copia finta aspettava di
@@ -71,13 +48,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **[z]f: nella prova dell'ordine per Destinazione, due casi falliti una volta sola** (prompt 201): «cursore mosso,
   destinazioni arrivate con la rilettura» e «Maiusc+Canc annullato». Non si sono ripetuti; causa non cercata.
-
-- [ ] **[z]f: la prova `cache-altro-lato` fallisce a volte nel lato destro** (prompt 201;
-  `prove/confronto-messaggi-prova.py`). «I totali delle cartelle restano», 0 punti chiari a destra: 2 lanci su 4 col
-  codice del 201 e 1 su 3 con quello di prima. Causa non cercata. Da fare: guardare la foto di un lancio fallito e
-  capire se il totale manca o non è ancora arrivato quando la prova guarda.
-  - Nella revisione del 182, confrontando due cartelle di 3 sottocartelle identiche (10 o 3.000 file ognuna), il lato
-    destro non ha i totali, nemmeno 6 s dopo, il sinistro sì: con la build del 182 e con quella di prima (foto).
 
 Dalla catena 171-176:
 
@@ -125,31 +95,12 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
 - [ ] **`prove\finestre-prova.py` è cambiato in [z]f e deve restare uguale in [z]t** (162: `Prova.davanti`, `porta_davanti` portata lì). Una sessione di
   [z]t (`dev-zt`) copia il file dal ramo di [z]f; da qui non si tocca la copia di [z]t.
 
-- [ ] **La coda delle dimensioni e delle destinazioni non conta l'altro riquadro se la finestra del confronto nasce dietro**
-  (dubbio, prove a schermo del 21/12/2026; `dirsize.cpp`, `dirSizeQueueCurrent`/`dsMayQueue`). Passi: cartelle a e b con
-  sottocartelle di dimensioni diverse e collegamenti `.lnk` con destinazioni diverse (colonna Destinazione e «Dimensione
-  cartelle» accese), `confronto-messaggi-prova.py` (la finestra del confronto nasce ridotta e torna sotto le altre, senza
-  attivarsi). Dopo 20 s il riquadro **sinistro** ha totali e destinazioni, il **destro** (attivo dopo F6) no: «Dimensione»
-  vuota sulle cartelle e «Destinazione» vuota sui collegamenti. Portata davanti la finestra (`Prova.davanti`), con due F6 e 8
-  secondi di attesa, resta uguale; con F5 arrivano tutti. Con la finestra che nasce davanti (`confronto-prova.py`, Alt+C
-  vero) i due riquadri sono pieni entro qualche secondo, quindi è un caso di finestra in secondo piano: DESIGN §7 dice
-  che la coda segue la finestra attiva e finisce il conto quando si torna da lei. Da decidere se «portata davanti» deve
-  bastare a far ripartire la coda per l'altro riquadro, o se è un limite voluto.
-- [ ] **«Chiudi» dal menu dell'icona, se l'icona non si toglie, apre una finestra completa solo per dirlo** (dubbio;
-  `launcher.cpp`, `launcherAct` `LCH_QUIT`). Senza finestre di [z]f, `launcherNotice` lancia un processo con `--avviso=`:
-  per questo avviso va meglio l'avviso a comparsa del motore (`popupNoticeShow`).
 - [ ] **Documenti: `docs/core/DESIGN.md` (ramo `dev-core`)** (nit). §2 ha ancora la *Proposta* di `C_GRAPH_2` (decisa e costruita?);
   §8 dice le eccezioni alle scorciatoie dei menu: `M_CMP_WITH_SEL` («Confronta con…» sulla cartella selezionata) non ha
   scorciatoia, perché parte da un'altra cartella di Alt+C, e va scritto lì.
 - [ ] **«Vai a» per il confronto: un limite** (`cmpFolderOk`, `gotoScopeOk`, `goto.cpp`). Una cartella vera chiamata `backup.zip` si
   rifiuta («Una cartella chiamata .zip non si confronta», scritto in DESIGN §7) perché `zipPathLike` guarda solo il nome:
   per accettarla servirebbe `Listing::zipLen` per le schede e per le sottocartelle proposte da «Vai a».
-
-- [ ] **`appSettingsText` corregge a mano la riga `barra_laterale=`** (159, `settings.cpp`: `d.find(kSideKey)`
-  e il carattere dopo; la lunghezza del nome non è più un numero fisso, il resto è rimasto). Funziona perché il motore scrive quella riga con il valore in un carattere solo; accoppia [z]f
-  al formato di `sidebarSettingsText` (`core/sidebar.cpp`). Scenario: se il motore cambia la riga (due cifre, un
-  nome), la finestra del confronto scrive il valore sbagliato nel file. Correzione: un richiamo del motore (un
-  valore che `sidebarSettingsText` usa al posto di `UI.sidebar.visible`), nel ramo `dev-core`.
 
 - [ ] **Memoria privata della finestra principale (notte del 149: +0,30 MB per giro): causa corretta e confermata, resta un
   residuo di circa 0,03 MB per giro** (prompt 159). Prova lunga con la build normale (1000 giri con tutte le operazioni, 2 h
@@ -182,12 +133,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   sempre (2,5 s) e a riquadri larghi si legge intero (provato il 19/12 a 2536 px: «4 elementi copiati in b (2
   sostituiti); 2 già uguali; conflitto: …»). La barra e il troncamento sono del motore (`core/notice.h`,
   `drawNotice`): da qui non si cambia. Strade: lasciare; o far durare di più un avviso troncato (motore, `dev-core`).
-- [ ] **Il confronto, il cursore che segue il cambio di riquadro: un nit** (prompt 146c, 19/12;
-  `cmpCursorFollow`, `app/z-f/compare.cpp`; gli altri due, il gruppo a parità di distanza e `A.anchor`, sono
-  corretti nel prompt 153):
-  - la ricerca della voce più vicina è scritta a mano sul vettore dei posti: spostarla nel motore come
-    `tableSlotNearest` (`core/table-rows.cpp`, su `dev-core`, con CLAUDE.md), usando anche `tableSlotOf`/`tableSlotItem`
-    (e `cellAt` in `listmouse.cpp` ha un caso simile).
 - [ ] **`prove\confronto-prova.py`: le prove con coordinate fisse: rimisurate, non ancora lanciate con i clic veri; tre vanno
   riscritte** (prompt 168, 21/12/2026). Le coordinate sono ora dell'area interna 984 × 672 a 96 DPI (`origine(w)`, non
   `GetWindowRect`: la finestra ha 8 px di bordo a sinistra), misurate su foto di `finestra-prova.py` e controllate con i

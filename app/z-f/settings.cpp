@@ -133,15 +133,9 @@ static void appSettingsText(std::string& d, std::string* shared) {
     tableColsSettingsText(kCols, A, d, shared);
     put("estensioni", b(A.showExt));
     // La finestra del confronto tiene chiuse barra laterale e anteprima (cmpWinQuiet), ma il file dice com'erano: a una
-    // finestra nuova non cambia niente. L'anteprima qui, la barra con la riga che il motore ha già messo in d
+    // finestra nuova non cambia niente. L'anteprima qui; la barra la scrive già il motore com'era (Sidebar::savedVisible)
     const bool prevOpen = A.prevOpen;
-    if (A.cmpWin && A.cmpLoaded) {
-        A.prevOpen = A.cmpPrevWas;
-        static const char kSideKey[] = "barra_laterale="; // la riga la scrive sidebarSettingsText (core/sidebar.cpp): "0" o "1" dopo il segno
-        const size_t at = d.find(kSideKey);
-        const size_t val = at + sizeof(kSideKey) - 1;
-        if (at != std::string::npos && val < d.size()) d[val] = A.cmpSideWas ? '1' : '0';
-    }
+    if (A.cmpWin && A.cmpLoaded) A.prevOpen = A.cmpPrevWas;
     d += panePrevText(A); // della finestra, non di [z]f: non vanno a `shared`
     A.prevOpen = prevOpen;
     d += winPrevText(false); // la barra laterale la scrive il motore

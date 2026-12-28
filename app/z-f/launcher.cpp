@@ -154,12 +154,28 @@ static void launcherNotice(const std::wstring& text) {
     launcherSpawn(quoteArg(L"--avviso=" + text));
 }
 
+// Il thread del menu, finita la scelta, resta finché il motore ha un avviso a comparsa da mostrare: nel
+// processo di solo menu il ritorno di launcherMenuOnly lo farebbe uscire, e in un [z]f acceso questo thread
+// conta in g_winCount, quindi le finestre chiuse intanto non portano via il processo. Non aspetta se il processo
+// si riavvia dopo un aggiornamento: le finestre non tornerebbero finché l'avviso non se ne va
+static void launcherNoticeWait() {
+    while (!InterlockedCompareExchange(&g_restartAll, 0, 0)) {
+        {
+            NoticeLock lock;
+            if (!g_noticeRunning) return;
+        }
+        Sleep(ui::POPNOTICE_POLL);
+    }
+}
+
 // La scelta, dopo la chiusura della finestra e sullo stesso thread (che non ha più niente da disegnare:
 // può aspettare una rete lenta o la finestra che risponde)
-static void launcherAct(LaunchChoice c) {
+static void launcherAct(LaunchChoice c, const PopupMenuReq& look) {
     if (c.kind == LCH_NONE) return;
     if (c.kind == LCH_QUIT) { // toglie l'icona (fino al prossimo accesso); senza il processo dell'icona non c'è niente da togliere
-        if (!iconStop()) launcherNotice(L"Icona non tolta: c'è ancora (accesa con più diritti?)");
+        // L'avviso a comparsa del motore, senza aprire né portare davanti una finestra, con l'aspetto del menu appena
+        // chiuso. Vive quanto il processo: chi l'ha chiesto aspetta launcherNoticeWait
+        if (!iconStop()) popupError(L"Icona non tolta: c'è ancora (accesa con più diritti?)", look.fontPx, look.face, look.animations);
         return;
     }
     if (c.kind == LCH_NEW) { if (!launcherPost(LA_NEW)) launcherSpawn(std::wstring()); return; }
@@ -209,26 +225,39 @@ static int launcherMenuRun(int x, int y, double t0, const SettingsLook* have, bo
     launcherLook(req, have);
     launcherFixed(req);
     menuOutside(true); // le finestre di questo processo tolgono il cursore del filtro
-    const int failed = popupMenuRun(req);
+    int failed = 0;
+#ifdef ZF_DEV
+    // Per la prova (prove\icona-prova.py resta): «Chiudi» senza aprire il menu, che senza un clic vero non riceve il
+    // primo piano e si chiude da sé
+    if (GetEnvironmentVariableW(L"ZF_PROVA_MENU_CHIUDI", nullptr, 0)) req.chosen = LID_QUIT;
+    else
+#endif
+    failed = popupMenuRun(req);
     menuOutside(false);
     if (failed) return 1;
-    launcherAct(launcherChoice(req.chosen, *favs));
+    launcherAct(launcherChoice(req.chosen, *favs), req);
     return 0;
 }
 
 // Il menu a (x, y) dello schermo nel processo solo menu, sul thread principale (wWinMain): 0 se è
 // vissuto, 1 se non è partito
-static int launcherMenuOnly(int x, int y, bool byKey) { return launcherMenuRun(x, y, 0, nullptr, byKey); }
+static int launcherMenuOnly(int x, int y, bool byKey) {
+    const int rc = launcherMenuRun(x, y, 0, nullptr, byKey);
+    launcherNoticeWait();
+    return rc;
+}
 
 // Dove aprire il menu in questo processo, da quando si conta il primo frame, l'aspetto della finestra
 // che l'ha chiesto (F e UI sono del suo thread: il thread del menu non li ha) e se il gesto è della tastiera
 struct LauncherAt { int x, y; double t0; SettingsLook look; bool byKey; };
-// Un thread di menu per volta: finché uno vive (la lettura, il menu, la scelta che aspetta la shell) un
-// altro clic sull'icona non ne fa partire un secondo, che leggerebbe i file per niente
+// Un thread di menu per volta: finché il menu o la sua scelta sono in corso (la lettura, il menu, la scelta che
+// aspetta la shell; non l'attesa di un avviso a comparsa) un altro clic sull'icona non ne fa partire un secondo,
+// che leggerebbe i file per niente
 static volatile LONG g_menuBusy = 0;
 static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
     launcherMenuRun(r->x, r->y, r->t0, &r->look, r->byKey);
-    InterlockedExchange(&g_menuBusy, 0);
+    InterlockedExchange(&g_menuBusy, 0); // prima dell'attesa: con l'avviso a schermo un altro clic apre il menu
+    launcherNoticeWait();
     winEnded();
 }
 

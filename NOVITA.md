@@ -24,6 +24,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 - **Finestra ridotta o nascosta:** un'animazione in corso, come l'anello di attesa, non fa più lavorare il processore.
 - **Confronto chiuso durante una copia:** mentre aspetta la fine, la finestra nascosta non consuma più processore.
+- **Confronto su disco ottico:** «Per contenuto» legge un file alla volta.
 
 ### Correzioni
 
@@ -43,6 +44,9 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Incolla con gli appunti occupati:** Ctrl+V in una casella dice che gli appunti sono aperti da un altro programma.
 - **Taglia non riuscito:** il testo tagliato che gli appunti non prendono torna solo nel campo da cui è uscito.
 - **Colonne, finestra stretta:** allargare una colonna dove non c'è posto non fa perdere la larghezza scelta prima.
+- **Confronto, i due lati:** tornando sulla finestra arrivano le dimensioni delle cartelle e le destinazioni di entrambi i riquadri.
+- **«Chiudi» dell'icona non riuscito:** un avviso a comparsa lo dice, senza aprire una finestra di [z]f.
+- **Trascinare sul nome che scrivi:** sulla cartella con la casella aperta il cursore è il divieto, non «Sposta in».
 
 ## 1.0.0-beta.17 (dicembre 2026)
 

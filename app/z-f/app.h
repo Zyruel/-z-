@@ -588,7 +588,7 @@ struct App : UiState, PaneState, TableWin {
     // con il confronto acceso, senza barra laterale, anteprima e schede, che non si salva né si riapre
     bool cmpWin = false;
     bool cmpLoaded = false;             // impostazioni.txt letto: da qui barra laterale e anteprima si tengono chiuse (cmpWinQuiet)…
-    bool cmpSideWas = false, cmpPrevWas = false; // …e com'erano nel file, perché lì restino quelle (appSettingsText): il confronto non le cambia alle altre finestre
+    bool cmpPrevWas = false;            // …e com'era l'anteprima nel file, perché lì resti quella (appSettingsText): il confronto non la cambia alle altre finestre; la barra laterale la tiene il motore (UI.sidebar.savedVisible)
     float cmpSwX = 0, cmpSwY = 0, cmpSwW = 0, cmpSwH = 0; // l'interruttore «Per contenuto» nella barra in fondo (drawBarCmpSwitch): dove sta, per il clic e il tooltip
     bool cmpSwHover = false;
     bool cmpClosing = false;            // la finestra si sta chiudendo con un avviso (cmpWinClose): una volta sola
@@ -907,13 +907,13 @@ static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza dell
 static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)
 static void dirSizeQueueAfterOther(bool onlyNew); // dirsize.cpp: all'uscita di ~PaneOn, solo se l'altro lato ha cartelle da contare
-static void dirSizeQueueCurrent(bool onlyNew = false); // dirsize.cpp: colonna Dimensione (onlyNew: solo le mai contate)
+static void dirSizeQueueCurrent(bool onlyNew = false, bool activated = false); // dirsize.cpp: colonna Dimensione (onlyNew: solo le mai contate; activated: dal WM_ACTIVATE)
 static void dirSizeWantFull();                         // dirsize.cpp: la prossima coda conta anche le scadute
 static void dirSizeForget(const std::wstring& path); // dirsize.cpp: totale non più valido (e quelli sopra)
 static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale vale più (operazioni su migliaia di voci)
 static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
-static void linksQueueCurrent(bool onlyNew = false); // links.cpp: destinazioni dei collegamenti della cartella aperta (onlyNew: dopo la notifica dell'altro lato)
+static void linksQueueCurrent(bool onlyNew = false, bool activated = false); // links.cpp: destinazioni dei collegamenti della cartella aperta (onlyNew: dopo la notifica dell'altro lato; activated: come dirSizeQueueCurrent)
 static std::vector<size_t> linksKnown(const Listing* l); // links.cpp: le destinazioni note, per sapere se una rilettura ne porta di nuove
 static void linksResort();                // links.cpp: l'ordine per Destinazione, subito o, se le righe non si devono muovere, col timer 27
 static void linksResortDue();             // links.cpp: l'ordine per Destinazione rimandato da un gesto, appena rowsHeld è falso (timer 27)

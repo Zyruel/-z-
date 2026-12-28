@@ -1467,6 +1467,10 @@ static void msgDestroy(HWND hwnd) {
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un altro processo
     if (msg == g_msgMenu && msg) { winOpenMenu((int)(short)LOWORD(lp), (int)(short)HIWORD(lp), wp == 1); return 0; } // il menu del launcher (l'icona, --menu; wp 1: dalla tastiera)
+#ifdef ZF_DEV
+    static const UINT msgRilascio = RegisterWindowMessageW(ZF_ID L".prova-rilascio");
+    if (msg == msgRilascio) return dropProbe((DWORD)wp, (int)(short)LOWORD(lp), (int)(short)HIWORD(lp));
+#endif
     if (msg == g_msgLaunch && msg) { launcherCommand((int)wp); return 0; } // una voce fissa del menu del launcher: Nuova finestra, Opzioni…
     switch (msg) {
     case WM_NCRBUTTONDOWN: case WM_NCMBUTTONDOWN: // il motore dà ad appInput solo il sinistro dell'area non client

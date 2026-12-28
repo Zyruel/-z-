@@ -168,6 +168,12 @@ int wmain(int argc, wchar_t** argv) {
         for (size_t k = 0; k < n; k++) { CloseHandle(pr[k]); CloseHandle(pw[k]); }
     }
 
+    printf("\n== 7. quanti file si leggono insieme secondo le unità dei due lati (cmpReadThreads) ==\n");
+    check(cmpReadThreads(DRIVE_FIXED, DRIVE_FIXED) == 16 && cmpReadThreads(DRIVE_REMOVABLE, DRIVE_RAMDISK) == 16, "due lati locali: 16");
+    check(cmpReadThreads(DRIVE_REMOTE, DRIVE_FIXED) == 32 && cmpReadThreads(DRIVE_FIXED, DRIVE_REMOTE) == 32, "un lato in rete: 32");
+    check(cmpReadThreads(DRIVE_CDROM, DRIVE_FIXED) == 1 && cmpReadThreads(DRIVE_FIXED, DRIVE_CDROM) == 1, "un lato su disco ottico: 1");
+    check(cmpReadThreads(DRIVE_CDROM, DRIVE_REMOTE) == 1 && cmpReadThreads(DRIVE_CDROM, DRIVE_CDROM) == 1, "ottico e rete, o due ottici: 1");
+
     printf("\n%s (%d controlli falliti)\n", g_fail ? "FALLITA" : "TUTTO OK", g_fail);
     return g_fail ? 1 : 0;
 }

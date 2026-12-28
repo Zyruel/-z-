@@ -234,7 +234,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       contenuto» solo le cartelle. I file dentro le cartelle non hanno un totale: niente «di».
       Compare dopo `LOADING_AFTER` e va via alla fine.
     - Se non ci sta si accorcia in «3 di 10», poi va via: conteggi, interruttore e filtro hanno la
-      precedenza. Il filtro vuoto e non in uso si stringe fino al suo minimo per fargli posto, e
+      precedenza. Il filtro vuoto e non in uso si stringe fino al suo minimo per fargli posto, perché
+      vuoto non dice niente di più (*Proposta*; mentre si usa tiene la sua larghezza), e
       «N selezionati» tiene il suo. La larghezza è quella delle cifre più larghe, così non salta a
       ogni cifra.
     - Un avviso nella barra di quel riquadro ha la precedenza sull'avanzamento, finché c'è.
@@ -1456,13 +1457,16 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       apre al suo posto (mai un dialogo); un errore della shell lo dice Windows da sé;
     - **Nuova finestra** apre una finestra di [z]f come Ctrl+N; **Opzioni…** una finestra con il
       pannello delle opzioni aperto; **Chiudi** toglie solo l'icona, le finestre di [z]f restano; se
-      l'icona non sparisce (la sua finestra non risponde), compare nella finestra di [z]f che si apre
-      l'avviso "Icona non tolta: c'è ancora (accesa con più diritti?)".
+      l'icona non sparisce (la sua finestra non risponde), l'avviso a comparsa del motore (in basso a
+      destra, `docs/core/DESIGN.md` §7) dice "Icona non tolta: c'è ancora (accesa con più
+      diritti?)", senza aprire né portare davanti una finestra.
   - **[z]f spento:** il clic avvia [z]f in sola modalità menu: nessuna finestra, solo il menu, con
-    WARP (nessun driver della GPU: il menu è piccolo). Il processo finisce quando il menu si chiude;
-    con una scelta che apre una finestra avvia prima un [z]f normale (con il suo avvio grafico, il
-    mutex e `schede.txt`) e finisce, senza diventare lui il processo principale. Con [z]f acceso il
-    menu lo disegna il processo che c'è, in una finestra in più sua.
+    WARP (nessun driver della GPU: il menu è piccolo).
+    - Il processo finisce quando il menu si chiude, o quando se ne va l'avviso a comparsa di «Icona
+      non tolta» (fino ad allora un altro clic sull'icona non fa niente).
+    - Con una scelta che apre una finestra avvia prima un [z]f normale (con il suo avvio grafico, il
+      mutex e `schede.txt`) e finisce, senza diventare lui il processo principale.
+    - Con [z]f acceso il menu lo disegna il processo che c'è, in una finestra in più sua.
   - **Il menu è piatto**: niente cartelle di preferiti né sottomenu.
 - **Pannello delle opzioni** di [z]f (il pannello in `docs/core/DESIGN.md` §7):
   - sezioni: Aspetto (tema, dimensione del testo, carattere, animazioni), Finestra (barra laterale,
@@ -1600,6 +1604,11 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 | rotellina orizzontale, Maiusc+rotellina | sopra una tabella del Markdown letto più larga del pannello, la fa scorrere di lato (Maiusc+rotellina in giù: verso destra); altrove la rotellina orizzontale non fa niente e Maiusc+rotellina è la rotellina |
 | tasti laterali; tasti Indietro/Avanti della tastiera; gesti del touchpad "Spostamento indietro/avanti" di Windows | indietro / avanti (sopra le opzioni e "Vai a": niente) |
 
+- **Tooltip dopo un menu che si chiude da sé** (*Proposta*): se il menu contestuale si
+  chiude col mouse fermo (la sua voce rinominata da fuori), la riga sotto il mouse si riaccende ma il
+  tooltip non torna da solo: compare al primo movimento (il DESIGN comune, "Tooltip", non dice niente
+  di questo caso).
+
 ### Tastiera
 - **Eccezione alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
   nell'intestazione); da tastiera Esc toglie i filtri.
@@ -1669,9 +1678,14 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     - *Proposta:* con la casella del nome aperta sulla voce (Annulla, Ripeti) la lista aspetta la
       rilettura, che chiude la casella; se cambiano solo le maiuscole la casella resta.
   - Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu, né quello di
-    un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto (*Proposta:* il rilascio
-    lì non dà altro avviso). Una scheda che deve per
-    forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
+    un file rilasciato col destro. Una scheda che deve per forza mostrarsi (se ne chiude un'altra) la
+    apre col nome nuovo, a rinomina finita.
+  - **Trascinandoci sopra, il cursore è il divieto** (*Proposta:* il rilascio lì non dà altro avviso).
+    - Lo è già a casella del nome aperta, sulla riga di una cartella (nella lista e nell'anteprima),
+      perché l'azione non prometta il nome di prima: il rilascio non fa niente e la casella resta
+      (*Proposta*).
+    - *Proposta:* le altre strade verso quella cartella (la sua anteprima, un preferito, una scheda)
+      a casella aperta restano destinazioni.
   - Il menu del destro e il doppio clic restano della voce premuta, anche se la lista si riordina col nome
     nuovo prima del rilascio o del secondo clic.
   - «Rinomina» scelta dal menu completo di Windows su una voce che nel frattempo non si vede più o non
@@ -1743,12 +1757,13 @@ la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
     contenuto dei file, che resta quello che si confronta a blocchi (sopra). Dopo una copia si
     tolgono le coppie copiate; gli esiti si liberano con l'ultima finestra che ha il confronto.
   - **Più file si leggono insieme** (`CMP_READ_THREADS`, 16 in locale; `CMP_READ_THREADS_SLOW`, 32 se
-    uno dei due lati è in rete o su disco ottico, `slowPath`), con **CPU sotto il normale e I/O
-    normale**. Motivo: il confronto lo ha chiesto l'utente e lo sta aspettando, deve finire presto; in
+    uno dei due lati è in rete), con **CPU sotto il normale e I/O normale**. Motivo: il confronto lo ha chiesto l'utente e lo sta aspettando, deve finire presto; in
     rete ogni file costa un'attesa e più richieste insieme la coprono. Prezzo: può rallentare altri
     programmi che usano lo stesso disco o la stessa rete (non misurato). Misure in ARCHITETTURA,
     «Letture insieme, misura». Non misurati: rete vera, disco rotativo e disco ottico
     (`prove/solo-zyruel.md`).
+  - **Con un lato su disco ottico si legge un file alla volta** (`CMP_READ_THREADS_OPTICAL`), perché la
+    testina salterebbe da un file all'altro (*Proposta*; deduzione, non misurata).
   - **«Per contenuto» non ha scorciatoia:** è un interruttore nella barra in fondo, non un comando.
   - **Il file si legge per intero**, anche se è grande: nessun campione (che direbbe «uguale» di due
     file diversi). Costa la lettura dei due file; la riga dice «in calcolo» finché non è pronta.

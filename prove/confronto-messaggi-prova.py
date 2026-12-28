@@ -27,7 +27,10 @@
 #                         clic dall'altro: le righe non si muovono, dopo sì
 #   lotto-totali          gruppi per Dimensione coi totali delle cartelle in arrivo (rallentati, ZF_TOTALE_LENTO) e un tasto
 #                         tenuto: le righe non si muovono finché è premuto, al rilascio sì
-#   cache-altro-lato      la cache delle dimensioni piena (ZF_CACHE_PIENA): i totali delle cartelle restano nei due lati (foto)
+#   cache-altro-lato      la cache delle dimensioni piena (ZF_CACHE_PIENA): i totali delle cartelle restano nei due lati, al
+#                         ritorno sulla finestra del confronto nata dietro (WM_ACTIVATE) (foto)
+#   collegamenti-al-ritorno  lo stesso per le destinazioni dei collegamenti (F12: letti) (215)
+#   barra-salvata         la finestra del confronto salva le impostazioni («Per contenuto»): barra_laterale resta com'era (215)
 #   contenuto-salvato [spento]  la finestra aperta con «Per contenuto» salvato acceso (o spento), senza toccare
 #                         l'interruttore: stessi byte e data diversa, stessa dimensione e data e byte diversi (glifi e F12)
 #   ricalcolo [vecchie] [grandi|tante] [contenuto]  quante volte riparte il lavoro lungo su 50 (o 2000) sottocartelle
@@ -47,7 +50,7 @@
 #                         Ritardi: ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO, ZF_CARTELLA_LENTA
 #   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
-import ctypes, os, runpy, shutil, subprocess, sys, time
+import ctypes, os, re, runpy, shutil, subprocess, sys, time
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -652,9 +655,19 @@ def prova_lotto_totali(p, args):
     return ok
 
 
+def torna(p):
+    """Il ritorno alla finestra del confronto senza portarla davanti: WM_ACTIVATE (WA_ACTIVE), come quando la si clicca;
+    il bit «ridotta a icona» (parola alta) evita che DefWindowProc le dia la tastiera. Nel ritorno vero il primo piano può
+    essere ancora di un'altra finestra quando il messaggio arriva (215, misurato)"""
+    fp(p.pid, "msg", "0x6", 0x10001, 0)
+    time.sleep(2.0)
+
+
 def prova_cache_altro_lato(p, args):
     """La cache delle dimensioni delle cartelle piena (ZF_CACHE_PIENA, solo z-f-dev): i totali delle cartelle restano in tutti
-    e due i lati del confronto (171). La colonna Dimensione, a sinistra (riquadro non attivo) come a destra, ha le scritte"""
+    e due i lati del confronto (171). La colonna Dimensione, a sinistra (riquadro non attivo) come a destra, ha le scritte.
+    La finestra del confronto nasce dietro e la coda è della finestra di partenza: conta quando si torna da lei (DESIGN §7,
+    215)"""
     base = os.path.join(TEMP, "confronto-cache-dati")
     a, b = cartelle_in(base)
     for lato in (a, b):
@@ -662,7 +675,7 @@ def prova_cache_altro_lato(p, args):
             A["scrivi"](os.path.join(lato, "cartella-%d" % i, "f.bin"), b"x", 1000 * (i + 1), time.time() - 86400)
     os.environ["ZF_CACHE_PIENA"] = "1"   # la finestra la eredita
     apri(p, base)
-    time.sleep(2.0)
+    torna(p)
     print("foto:", foto(p, "cache-altro-lato"))
     # le celle delle quattro cartelle nella colonna Dimensione dei due lati (84 punti chiari o più: c'è un totale)
     ok = True
@@ -671,6 +684,53 @@ def prova_cache_altro_lato(p, args):
         w, _, righe, _ = R["png_leggi"](f)
         n = sum(r[i] + r[i + 1] + r[i + 2] > 330 for r in righe for i in range(0, 3 * w, 3))
         ok &= esito("a %s i totali delle cartelle restano" % lato, n >= 80, "%d punti chiari" % n)
+    return ok
+
+
+def prova_collegamenti_al_ritorno(p, args):
+    """Come cache-altro-lato per le destinazioni dei collegamenti (215): un collegamento in ogni cartella, la finestra del
+    confronto nasce dietro e al ritorno legge anche il suo. Si conta con F12: letti dal disco, nel processo"""
+    base = os.path.join(TEMP, "confronto-collegamenti-dati")
+    a, b = cartelle_in(base)
+    A["scrivi"](os.path.join(base, "meta.txt"), b"x", 10, time.time() - 86400)
+    for lato in (a, b):
+        r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%s'); $s.TargetPath='%s'; $s.Save()"
+                            % (os.path.join(lato, "meta.lnk"), os.path.join(base, "meta.txt"))],
+                           capture_output=True, text=True, encoding="cp850", errors="replace")
+        if r.returncode:
+            raise Ferma("il collegamento non si crea: " + r.stderr)
+    apri(p, base)
+    def letti():
+        righe = [x for x in fp(p.pid, "statistiche").splitlines() if "collegamenti (thread)" in x]
+        m = re.search(r"(\d+) letti", righe[-1]) if righe else None
+        return int(m.group(1)) if m else 0
+    prima = letti()
+    torna(p)
+    dopo = letti()
+    foto(p, "collegamenti-al-ritorno")
+    print("  letti in secondo piano: %d, al ritorno: %d" % (prima, dopo))
+    return esito("al ritorno si leggono i collegamenti dei due lati", dopo == 2, "%d letti" % dopo)
+
+
+def prova_barra_salvata(p, args):
+    """La finestra del confronto tiene chiusa la barra laterale, ma quando salva le impostazioni (qui l'interruttore
+    «Per contenuto») scrive com'era: aperta resta aperta, chiusa resta chiusa (215)"""
+    base = A["cartelle"]()
+    f = os.path.join(DATI, "impostazioni.txt")
+    ok = True
+    for com in ("1", "0"):
+        Z["imposta_dati"]("barra_laterale=" + com)
+        apri(p, base)
+        prima = open(f, encoding="utf-8").read()
+        fp(p.pid, "clic", 887, 659)     # l'interruttore, nella barra in fondo del riquadro destro (area 984 × 672)
+        time.sleep(1.5)
+        dopo = open(f, encoding="utf-8").read()
+        righe = [r for r in dopo.splitlines() if r.startswith("barra_laterale=")]
+        ok &= esito("la finestra del confronto ha salvato (barra %s)" % com, dopo != prima)
+        ok &= esito("barra_laterale resta %s" % com, righe == ["barra_laterale=" + com], str(righe))
+        p.chiudi_tutte()
+        time.sleep(1.0)
     return ok
 
 
@@ -1220,7 +1280,7 @@ def prova_riapre(p, args):
     return ok
 
 
-PROVE = {"avanzamento": prova_avanzamento, "riapre": prova_riapre,"ferma": prova_ferma,"contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+PROVE = {"avanzamento": prova_avanzamento, "riapre": prova_riapre,"ferma": prova_ferma,"contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "collegamenti-al-ritorno": prova_collegamenti_al_ritorno, "barra-salvata": prova_barra_salvata, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

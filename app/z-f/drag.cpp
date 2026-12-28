@@ -144,6 +144,10 @@ static void dropDescribe() {
 }
 
 // --- destinazione sotto il mouse --------------------------------------------------------
+// La casella del nome è aperta sulla riga r della lista di App: la sua cartella non è una destinazione (il
+// divieto, DESIGN §8), o l'etichetta prometterebbe «Sposta in» col nome di prima
+static bool dropOnNameBox(int r) { return A.renaming && (int)A.view[r] == A.renameEntry; }
+
 // La destinazione sotto il punto, nel riquadro di App: la barra laterale e le sue cose sono della
 // finestra, il resto (scheda, percorso, lista, anteprima) del riquadro. dropTargetAt la chiama nel
 // riquadro sotto il mouse, quello attivo o un altro (PaneOn)
@@ -184,14 +188,20 @@ static void dropTargetIn(int x, int y) {
         int r = itemAt(x, y);
         if (r >= 0) {
             const Entry& e = A.cur->e[A.view[r]];
-            if (e.attr & FILE_ATTRIBUTE_DIRECTORY) set(DT_ROW, r, joinPath(A.cur->path, A.cur->name(e)));
+            if (e.attr & FILE_ATTRIBUTE_DIRECTORY) {
+                if (dropOnNameBox(r)) return;
+                set(DT_ROW, r, joinPath(A.cur->path, A.cur->name(e)));
+            }
         }
         if (DD.kind == DT_NONE) set(DT_LIST, -1, A.cur->path); // su un file o nello spazio vuoto: la cartella mostrata
     } else if (x >= A.listX && x < itemsRight() && y >= A.listTop - A.headH && y < A.listTop + A.listH) {
         int r = itemAt(x, y);
         if (r >= 0) {
             const Entry& e = A.cur->e[A.view[r]];
-            if (e.attr & FILE_ATTRIBUTE_DIRECTORY) set(DT_ROW, r, joinPath(A.cur->path, A.cur->name(e)));
+            if (e.attr & FILE_ATTRIBUTE_DIRECTORY) {
+                if (dropOnNameBox(r)) return;
+                set(DT_ROW, r, joinPath(A.cur->path, A.cur->name(e)));
+            }
         }
         // su un file o nello spazio vuoto: la cartella aperta (non "Questo PC")
         if (DD.kind == DT_NONE && !A.cur->isDrives && !A.cur->path.empty()) set(DT_LIST, -1, A.cur->path);
@@ -789,6 +799,24 @@ static void dragRun(IDataObject* obj, DWORD allowed) {
     obj->Release();
     A.dirty = true;
 }
+
+#ifdef ZF_DEV
+// Per la prova (prove\filtro-casella-prova.py): il file di ZF_PROVA_RILASCIO tenuto sopra il punto x, y dell'area
+// interna come da un'altra app, col tasto di keys, e portato via senza rilasciarlo. Torna l'effetto + 1 (0: niente)
+static LRESULT dropProbe(DWORD keys, int x, int y) {
+    wchar_t p[MAX_PATH] = {};
+    if (!GetEnvironmentVariableW(L"ZF_PROVA_RILASCIO", p, MAX_PATH)) return 0;
+    IDataObject* obj = hdropObject({ p }, 0);
+    if (!obj) return 0;
+    POINT c = { x, y };
+    ClientToScreen(A.hwnd, &c);
+    DWORD fx = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
+    g_dropTarget.DragEnter(obj, keys, { c.x, c.y }, &fx);
+    g_dropTarget.DragLeave();
+    obj->Release();
+    return (LRESULT)fx + 1;
+}
+#endif
 
 // L'oggetto da trascinare per la selezione della lista di App (anche l'anteprima, nel suo
 // PaneScope); nullptr se non c'è niente da trascinare o si estrae da uno zip. Il trascinamento vero
