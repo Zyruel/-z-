@@ -93,7 +93,10 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   - l'attesa del vsync nel `render()` chiamato da `WM_SIZE` durante il ridimensionamento (`core/loop.cpp`):
     al massimo `VSYNC_WAIT` (100 ms), perché il ridimensionamento fluido disegna a ogni
     `WM_SIZE`; se il vsync non arriva (finestra coperta) si disegna comunque. Misurata come ogni attesa
-    del vsync: F12 «attesa vsync più lunga» e il registro «attesa vsync lunga». La stessa attesa nel
+    del vsync: F12 «attesa vsync più lunga» e il registro «attesa vsync lunga». Resta così: trascinando il
+    bordo col mouse vero (700 movimenti in 6,3 s, a 100% e 175%) nessun «messaggio lento» `0x0005` o `0x0047`,
+    frame mediana 0,05–0,08 ms, 99% 0,20; i 25–95 ms compaiono solo nelle prove a messaggi. Se si sentissero
+    a mano, l'alternativa è `render()` senza vsync durante il ridimensionamento. La stessa attesa nel
     `render()` di `WM_ENTERMENULOOP` e `WM_EXITMENULOOP` (il menu di sistema, `input.cpp`), dove il
     ciclo della finestra non gira;
   - la scrittura dei file in coda (`saveFlush`) quando la finestra non c'è più: alla fine del

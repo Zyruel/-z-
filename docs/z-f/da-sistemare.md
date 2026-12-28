@@ -14,9 +14,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Il colore della seconda serie dei grafici, `C_GRAPH_2`** (nit di documenti, `docs/core/DESIGN.md` §2, ramo
-  `dev-core`). È ancora *Proposta* (#FFA94D scuro, #B35A00 chiaro), e nel codice è già così (`core/theme.h`). Scelta:
-  va bene così (nel DESIGN comune diventa Deciso) o un altro colore.
+- [ ] **[z]f: z-f-dev può modificare i file veri durante una prova** (216, successo il 28/12: un Canc di uno script usa e
+  getta ha mandato nel Cestino una cartella vera, rimessa con Ctrl+Z). *Proposta*, prima di ogni altro lavoro e di ogni
+  altra prova che cambia file: la build di prova rifiuta da sé, con un avviso, ogni modifica fuori dalla cartella di prova
+  (elimina, sposta, copia, rinomina, crea, annulla e ripeti: `foRun`, `fsRun`, `runSync`, `runInvert`, `fileops.cpp`; il menu
+  completo di Windows, `InvokeCommand`, `shell.cpp`; il trascinamento verso un'altra app), e si sblocca solo con un'opzione
+  d'avvio esplicita. Solo `ZF_DEV`: [z]f non cambia. La si prova su una cartella finta fuori da quella di prova.
 
 ## Da correggere
 
@@ -61,23 +64,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   dopo che `con` ha rimesso la tastiera. Dal 216 quella strada ferma la prova subito («il tasto … non è stato letto
   entro 3 s») e `ordine_destinazione` controlla che l'intestazione sia cambiata: se ricapita, guardare
   `build\destinazione-fermata.*`.
-
-Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte consigliate le ha confermate senza un motivo suo, le altre le ha scelte lui):
-
-- [ ] **Scelte del 21/12/2026 da fare nel codice: resta una, delle prove a schermo** (tre le ha fatte il 162, la quarta il 164:
-  la chiusura lenta dopo una GPU persa di giorno non si riproduce, limite scritto in ARCHITETTURA, «Una chiusura lenta»; resta da
-  provare di notte con lo schermo spento).
-  (e) Una prova con un trascinamento vero del bordo (mouse vero) che dica se i 25–95 ms di `WM_SIZE`
-  si sentono; poi si sceglie tra tenere (scrivere i valori in `/prova` §6) e `render()` senza vsync nel ciclo dei frame
-  (`core/loop.cpp`). **Prova fatta il 21/12/2026** (Claude, mouse vero con `SendInput`, finestra 1000 × 700 di z-f-dev a 96 DPI
-  trascinata per l'angolo in basso a destra: 700 movimenti in 6,3 s, la finestra da circa 734 × 538 a 1235 × 851 px, a 100% e con
-  `--scala=1.75`; 8 catture dello schermo a metà trascinamento per prova): nel registro nessun «messaggio lento» `0x0005` né
-  `0x0047` e nessun «Present lento»; una sola «attesa vsync lunga» (63 ms, a 175%, alla chiusura); frame mediana 0,05–0,08 ms,
-  99% 0,20 ms su circa 717 frame; nelle catture nessun pixel nero puro nelle ultime 6 colonne e righe dell'area interna (sempre
-  i colori dello sfondo). Limite: 8 foto ferme non dicono se le righe sfarfallano tra un frame e l'altro, e col mouse vero i
-  25–95 ms non sono comparsi: la breve di stabilità (`PostMessage`, senza trascinamento vero) ha invece 3 volte «messaggio
-  lento 0x0005» e 3 «0x0047» da circa 70 ms e 2 «Present lento» da 69 ms nello stesso istante, al giro 3 (da che gesto
-  nascano non è stato cercato). La scelta resta a Zyruel.
 
 - [ ] **Voci lente nel registro, causa non cercata** (prove del 170 e del 195). Ogni riga di `build\z-f-log.txt` ha il PID
   (214): alla prossima volta si sa da quale processo vengono. Restano da capire `messaggio lento 0x0020`
