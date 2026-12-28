@@ -77,13 +77,13 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
 - `menu-lista-prova.py`: il menu della lista si chiude se cambia ciò su cui agirebbe; a soli messaggi, con Cestino e
   appunti finti (la copia di `finti.py`, che compila da sé);
 - `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,
-  riquadri; `--exe <file>` per un'altra build, `--foto` salva `build\casella-N.png` se un caso fallisce).
+  riquadri; `--exe <file>` per un'altra build; un caso che fallisce salva da sé `build\casella-N.png` e `.txt`).
   Mentre si corregge: `--caso <testo>` (ripetibile) fa solo i blocchi con un caso che lo contiene (11–15 s);
   `--finti` (compila la copia di `finti.py`) aggiunge incolla e taglio a menu aperto. Ctrl, Maiusc e AltGr
   con lo stato dei tasti della sola finestra di prova, niente appunti veri. La suite intera dura circa 10 minuti:
   **una volta per prompt, alla fine** (`CLAUDE.md`, "Provare");
 - `destinazione-vaia-prova.py` (186): l'ordine per Destinazione e l'icona dello zip in «Vai a», a soli messaggi
-  (`--exe <file>`, `--foto`); con `prove/dati-dev.sh salva|rimetti` intorno. Mentre si corregge: `--caso <testo>`
+  (`--exe <file>`; un caso che fallisce salva da sé `build\destinazione-N.png` e `.txt`); con `prove/dati-dev.sh salva|rimetti` intorno. Mentre si corregge: `--caso <testo>`
   (ripetibile) fa solo i blocchi con un caso che lo contiene (13–50 s). La suite intera dura circa 9 minuti:
   **una volta per prompt, alla fine** (`CLAUDE.md`, "Provare");
 - `zt-filtro-casella-prova.py` (178): la stessa casella in [z]t, a soli messaggi (`--exe <file>`, `--foto` salva
@@ -101,7 +101,8 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
 - `libero.ps1`: da quanti secondi il PC non riceve mouse né tastiera; le prove che portano finestre
   in primo piano partono solo a PC libero, controllato **prima** di avviare qualsiasi finestra o
   menu di prova (anche una sola, anche con un messaggio simulato: il menu prende il fuoco);
-- `icona-prova.py clic|destro|chiudi|taskbar` (prompt 056): al processo `z-f-dev.exe --icona` manda i
+- `icona-prova.py clic|destro|chiudi|taskbar|resta` (prompt 056; `resta`, 215: «Icona non tolta» è un avviso a
+  comparsa e non apre finestre, da solo; per pochi secondi si vedono un'icona e l'avviso): al processo `z-f-dev.exe --icona` manda i
   messaggi di Explorer (il clic sull'icona in X, Y dello schermo, "Chiudi", TaskbarCreated) senza
   muovere mouse né tastiera. Il clic vero sull'icona non si simula: `prove\solo-zyruel.md`;
 - `finestre.ps1`: le finestre di z-f-dev con PID, posizione, misura e DPI (pixel veri, per
@@ -185,7 +186,7 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   `finestra-prova.py <pid> --classe popup foto|muovi|clic`: il PID è quello che dice `elenco` o
   `finestre.ps1`, di solito [z]f acceso; senza `--classe` i comandi vanno alla finestra principale);
 - `prove\confronto-messaggi-prova.py <vedi|menu|rete-conferma no|si|locale|grande no|si|primo-clic|doppio-clic
-  [stesso-ordine]|gruppi-stato|rete-elimina|lotto-gesto [premuto] [fine]|lotto-gesto doppio [destro]|lotto-totali|cache-altro-lato|ferma [naviga] [rete]|riapre [finito]|avanzamento [cartelle|file|senza|cambi|ridotta|vedi]>`
+  [stesso-ordine]|gruppi-stato|rete-elimina|lotto-gesto [premuto] [fine]|lotto-gesto doppio [destro]|lotto-totali|cache-altro-lato|collegamenti-al-ritorno|barra-salvata|ferma [naviga] [rete]|riapre [finito]|avanzamento [cartelle|file|senza|cambi|ridotta|vedi]>`
   (dal 157): le prove del confronto a soli messaggi, con una
   finestra ridotta e senza tasti veri; alla finestra della shell si risponde con `prove\premi-shell.ps1`.
   `--exe <file>` prova una build di prima. `lotto-gesto`, `lotto-totali` e `cache-altro-lato` (dal 171)
@@ -197,7 +198,7 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   (ogni cartella visitata dura di più) e `ZF_LOG_AVANZAMENTO` (il registro dice coppie e righe in
   lettura). Per dire "nessun frame continuo" si contano i frame alla chiusura con due attese
   diverse. Le prove con tasti veri
-  (`confronto-azioni-prova.py`, `confronto-prova.py`, `riquadri-prova.py`) vogliono il PC fermo;
+  (`confronto-azioni-prova.py`, `riquadri-prova.py`) vogliono il PC fermo;
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",
