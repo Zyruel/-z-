@@ -119,7 +119,8 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   scaricarlo. Prima della finestra, quando l'elenco delle unità non c'è, decide `startArgSlow`
   (`main.cpp`) col tipo della lettera (`GetDriveTypeW`, senza rete);
 - **Niente lavoro a vuoto:** un frame si disegna solo se `A.dirty` o se un'animazione ha impostato
-  `A.animActive`; a riposo [z]f non usa CPU.
+  `A.animActive`; a riposo [z]f non usa CPU. Una finestra nascosta o ridotta a icona non chiede frame
+  (`windowSeen` in `animating`, `core/loop.cpp`); `WM_SHOWWINDOW` e `WM_SIZE` la ridisegnano al ritorno;
 - **DLL al primo uso:** shell32, ole32, WIC, mpr, winhttp e bcrypt non si pagano all'avvio, o si
   pagano su un altro thread (dettagli in "Compilare: MSVC e zig").
 - **Ogni funzione si misura:** i tempi vanno nel pannello F12, i casi lenti nel registro (vedi
@@ -1449,7 +1450,9 @@ pool e della shell, non un difetto.
       casella del filtro e per la lista (`smartPasteText`, anche un percorso); la casella del nome di un
       profilo lo riceve. *Perché:* cambierebbe il filtro, o la cartella, sotto le voci.
     - Il testo di un Taglia non riuscito invece è solo lì: torna, se la casella ha ancora la tastiera
-      (menu aperto da tastiera); se nasconde ciò su cui il menu agirebbe, il menu si chiude ("Menu e
+      (menu aperto da tastiera) e l'esito è quello dell'ultimo Ctrl+X della casella (`ClipSet::gen`
+      contro `TextField::cutGen`: la tastiera persa, un testo messo da fuori e `tableFilterForget`,
+      che l'app chiama al cambio di cartella o di riquadro, lo azzerano); se nasconde ciò su cui il menu agirebbe, il menu si chiude ("Menu e
       comandi della shell").
     - Le ripetizioni del tasto Menu non fanno niente. Gli appunti in ritardo li prova
       `filtro-casella-prova.py --finti`, su una copia con gli appunti finti.
@@ -1502,6 +1505,8 @@ pool e della shell, non un difetto.
       dell'ultima disposizione.
     - L'app disegna solo le colonne con `colWd` > 0, e `tableDragMove` non tocca il bordo di una
       colonna che non si vede (senza posto, il massimo sarebbe il minimo e la scelta si perderebbe).
+      Un trascinamento che allarga non salva mai meno della scelta di prima: a finestra stretta il
+      massimo sta sotto di lei, la colonna non si muove e la scelta torna a `colDragSaved`.
     - Nel programma minimo la regola la accende `--colonne-nascoste`; `--prova-colonne` la controlla,
       anche sulla finestra vera.
     - [z]f l'ha accesa in `kCols` (`columns.cpp`): `layoutItems` mette in `colWd` le colonne
@@ -2521,8 +2526,9 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   `cmpProgDirs`) e il lavoro non è superato (`workGone`), poi si spegne: a riposo non gira niente.
 - **Entrando in un'altra cartella:** `navigate` chiama `cmpNavStarted`, che porta `cmpLatest` a una
   generazione nuova: il thread del lavoro di prima smette alla partenza, non all'arrivo della lista.
-- **L'anello e i frame:** `cmpColDraw` lo disegna solo con la finestra visibile e non ridotta a
-  icona: chiede frame di continuo, e il ciclo del motore disegna anche una finestra che non si vede.
+- **L'anello e i frame:** chiede frame di continuo, ma `cmpColDraw` non controlla la finestra: a finestra
+  ridotta o nascosta `animating()` (`core/loop.cpp`) non li chiede, e `WM_SHOWWINDOW` e `WM_SIZE` ne
+  danno uno al ritorno.
 - *Misurato, a che punto è* (27/12/2026, z-f-dev MSVC, 96 DPI, letture rallentate,
   `prove\confronto-messaggi-prova.py avanzamento`): con l'anello in vista frame mediana 0,14 ms,
   99% 0,28; F12 preparazione 0,15 ms (peggiore 0,92), «colonna di mezzo» 0,01 ms (peggiore 0,07).
@@ -4540,7 +4546,9 @@ misura del costo normale, solo il registro oltre `LOG_FS`.
 - **L'esito negli appunti** torna con `WM_APP_CLIPSET` (`onClipSet`, con l'avviso del motore
   `clipSetNotice`): "Percorso copiato" arriva solo se il testo è negli appunti, altrimenti un
   avviso dice perché ("gli appunti sono aperti da rdpclip.exe"), e un Taglia non riuscito rimette
-  il testo nella casella, selezionato.
+  il testo nella casella, selezionato. Anche Ctrl+V: `ClipText` porta l'esito dell'apertura
+  (`opened`, `err`, `holder`) e `WM_APP_CLIPTEXT` chiama `clipTextNotice` ("Impossibile incollare: gli
+  appunti sono aperti da …"); nel registro "appunti non letti".
 - **Rinomina nella riga:** una casella di testo vera (`TextField`, la stessa della barra del
   percorso: cursore, selezione, Ctrl+frecce, appunti), con il nome preselezionato senza
   estensione; lo spostamento avviene su un thread (`fsStart`). La tastiera va alla lista che

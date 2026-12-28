@@ -44,13 +44,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z] (motore): un'animazione continua chiede frame anche a finestra ridotta o nascosta** (revisione del 182).
-  `render` (`core/loop.cpp`) non guarda se la finestra si vede e usa le misure che aveva (`gfxResize` ignora 0×0),
-  quindi un `drawSpinner` in attesa continua a disegnare. Misurato con l'anello del confronto: 94 ms di CPU al secondo
-  a icona, 59 nascosta; lì è corretto in `cmpColDraw`. Per gli altri anelli (una voce di «Vai a», una condivisione che
-  si riapre nella barra laterale, il controllo degli aggiornamenti) è una deduzione, non misurata. Da fare da
-  `dev-core`: non animare una finestra che non si vede.
-
 - [ ] **[z]f: `destinazione-vaia-prova.py`, un blocco si è fermato nella suite intera** (prompt 182, 27/12, una volta su
   una). Dopo «confronto, cursore e selezione su due righe» la prova è uscita con «nessuna copia finta aspettava di
   essere lasciata andare» (il blocco «copia mentre il lato resta senza voci in vista», deduzione dall'ordine). Lo stesso
@@ -93,31 +86,17 @@ Dalla catena 171-176:
   un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che [z]f usa dal 177: [z]t la usa sul suo ramo,
   quando collega la casella.
 
-- [ ] **Motore: un Ctrl+X fallito può rimettere il testo in un altro filtro** (controlli del 177 e del 178;
-  `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, uguali
-  tra schede, riquadri, lista e anteprima, parti di [z]t e tra una cartella e la successiva. Ctrl+A, Ctrl+X con gli appunti
-  occupati, prima dell'esito si cambia scheda, parte o cartella e si clicca il campo vuoto: il testo tagliato compare lì.
-  L'incolla tardivo è già scartato (`fltPaste`): al taglio serve lo stesso, un segno che `tableFilterBlur` e il cambio
-  del filtro da fuori (`tableFilterSync`, `onListing`) tolgono.
-
-- [ ] **Motore: un Ctrl+V che non apre gli appunti non dà avviso** (revisione del 178; `core/text.cpp`,
-  `clipGetText`). Un altro programma tiene gli appunti oltre `CLIP_WAIT_MAX`: nella casella non entra niente e nessuno
-  lo dice, mentre Ctrl+C e Ctrl+X avvisano (DESIGN comune §9). `ClipText` porti l'esito di `clipOpen`.
-
-- [ ] **Motore: «Clic per modificare il testo» è scritto in ogni app** (revisione del 178; `tooltip.cpp` di [z]f,
-  `input.cpp` di [z]t; il programma minimo lo dice in un altro modo). La riga è di ogni campo che si clicca: passi in
-  `tableTipFilter` e nel tooltip del campo in DESIGN comune §7.
-
-- [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
-  ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).
-  Programma minimo a 700 px (colonne già cedute a `COL_MIN`): il bordo di Dimensione trascinato di 30 px a sinistra
-  non si muove, ma la larghezza scelta passa da 90 a 48, e allargando la finestra Dimensione resta a 48. Il massimo è
-  `room` meno le altre come si vedono, quindi la richiesta viene tagliata sotto la scelta di prima. Da fare: un
-  trascinamento che allarga non salva meno della scelta di prima.
-
 - [ ] **[z]t: nel campo del filtro strettissimo il tooltip nomina ancora la ×** (prompt 179). Il motore non la
   disegna più quando lascerebbe meno di un'altezza di testo, ma `tableTipFilter` la elenca finché l'app non gli dice di
   no: passare `cross` = `fltClearFits` dove chiama `tableTipFilter` ([z]f lo fa dal 177), dopo l'unione di `dev-core`.
+
+- [ ] **[z]t: adattarsi al 209 unendo `dev-core`** (code review del 209; [z]f l'ha fatto unendo `dev-core` in `dev-zf`). In
+  [z]t (`app/z-t`): togliere la propria riga «Clic per modificare il testo» (ora la scrive `tableTipFilter`: `input.cpp`);
+  al posto di `fltPaste = false` chiamare `tableFilterForget`; su `WM_APP_CLIPTEXT` chiamare `clipTextNotice(*c)` anche prima
+  del ritorno anticipato per «menu aperto»; nel ramo di `onClipSet` delle altre caselle, rimettere il taglio solo con
+  `c->gen == f->cutGen`; togliere i commenti che dicono che il motore disegna a finestra ridotta e l'eventuale controllo
+  `shown` su `drawSpinner`.
+  `CLAUDE.md` (su `dev`): nominare `clipTextNotice`, `tableFilterForget` e `TextField::cutGen` in «Componenti da riusare».
 
 - [ ] **Motore: le prove del programma minimo si lanciano una per una a mano** (179). `--prova-filtro`, `--prova-colonne`,
   `--prova-testi`, `--prova-tooltip` e `--prova-menu=N` vogliono ciascuna l'avvio ridotto a icona, `finestra-prova.py

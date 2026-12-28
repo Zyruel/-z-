@@ -180,8 +180,10 @@ static bool menuInsert(const std::wstring& s) {
 // l'ha rimesso; l'avviso dell'esito (clipSetNotice) è dell'app
 [[maybe_unused]] static bool menuClipRestore(const ClipSet& c) {
     PopupMenu& m = UI.menu;
+    // c.gen e cutGen: solo l'esito dell'ultimo Ctrl+X di questa casella (la riga vuota di un altro menu aperto nel
+    // frattempo, con lo stesso testo di dopo, non lo riceve: set la azzera)
     if (c.skipped || c.ok || c.target != &m.field || !m.open || !m.searching || m.field.text != c.after ||
-        c.at > (int)m.field.text.size())
+        c.at > (int)m.field.text.size() || !c.gen || c.gen != m.field.cutGen)
         return false;
     m.field.restoreCut(c.at, c.text);
     menuQueryChanged();

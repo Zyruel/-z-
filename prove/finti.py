@@ -376,7 +376,7 @@ def scegli(blocchi, voluti, tutti):
 FINTI = (
     # L'esito finto del testo (e del taglio, sotto) arriva quando la prova lo lascia andare: crea il file di
     # ZF_FINTI_VIA, che qui si toglie (al più dopo 30 s). Senza la variabile (menu-lista-prova.py) dopo 2,5 s
-    ("core/text.cpp", "static void clipTextRun(std::unique_ptr<ClipText> c) {\n    c->text = clipGetText(nullptr);",
+    ("core/text.cpp", "static void clipTextRun(std::unique_ptr<ClipText> c) {\n    c->text = clipGetText(nullptr, c->opened, c->err, c->holder);",
      'static void fintiAspetta() {\n'
      '    wchar_t p[MAX_PATH];\n'
      '    if (!GetEnvironmentVariableW(L"ZF_FINTI_VIA", p, MAX_PATH)) { Sleep(2500); return; }\n'

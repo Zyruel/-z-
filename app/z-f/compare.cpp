@@ -1861,12 +1861,11 @@ static void cmpColDraw(double dt) {
         if (A.cur && A.listH > 0) {
             clipBegin(x, A.listTop, x + w, A.listTop + A.listH);
             const float ringD = floorf(FI.lineH * ui::SPIN_SIZE);
-            // L'anello solo dove si vede (DESIGN comune §5): è l'unica animazione che chiede frame di continuo, e il
-            // ciclo del motore disegna anche a finestra ridotta o nascosta (chiusa in attesa di una copia)
-            const bool shown = IsWindowVisible(A.hwnd) && !IsIconic(A.hwnd);
+            // L'anello solo dove si vede (DESIGN comune §5): a finestra ridotta o nascosta il motore non chiede frame
+            // (animating() in core/loop.cpp), quindi qui non serve altro controllo
             cmpColEachRow([&](const CmpColCell& c, float y) {
                 const float cy = y + A.rowH * 0.5f;
-                if (c.ring && shown && cy >= A.listTop && cy < A.listTop + A.listH) drawSpinner(x + w * 0.5f, cy, ringD, C_DIM);
+                if (c.ring && cy >= A.listTop && cy < A.listTop + A.listH) drawSpinner(x + w * 0.5f, cy, ringD, C_DIM);
                 else if (c.glyph) cmpColGlyphDraw(c.glyph, x, w, y);
             });
             // Entrando in una cartella i glifi si dissolvono come le righe dei lati (la stessa copertura di drawListItems)

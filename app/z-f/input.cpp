@@ -169,7 +169,8 @@ static void onClipSet(ClipSet* c) {
         if (tableFilterClipRestore(A, A, *c)) rebuildView(true);
     } else if (!c->skipped && !c->ok) { // skipped: una copia più recente l'ha sostituita prima di provarci
         TextField* f = clipField(c->target);
-        if (f && f->text == c->after && c->at <= (int)f->text.size()) {
+        // cutGen: la casella è ancora quella di questo taglio (un altro taglio l'ha sostituita, un testo messo da fuori l'ha azzerata)
+        if (f && c->gen && c->gen == f->cutGen && f->text == c->after && c->at <= (int)f->text.size()) {
             f->restoreCut(c->at, c->text);
             clipFieldChanged(f);
         }
@@ -1507,6 +1508,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_DIRSIZE: onDirSize(); return 0;
     case WM_APP_CLIPTEXT: {
         ClipText* c = (ClipText*)lp;
+        clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu scarta il testo
         if (c->gen == g_clipGen) onClipText(c->target, c->text); // una richiesta più recente la sostituisce
         delete c;
         A.dirty = true;

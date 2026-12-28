@@ -20,6 +20,10 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ## 1.0.0-beta.18 (dicembre 2026)
 
+### Ottimizzazioni
+
+- **Finestra ridotta o nascosta:** un'animazione in corso, come l'anello di attesa, non fa più lavorare il processore.
+
 ### Correzioni
 
 - **Rinomina e comandi:** durante una rinomina, «Apri con», il menu completo, il terminale e le finestre nuove non usano il nome di prima.
@@ -28,6 +32,9 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Confronto, cartella lenta da leggere:** l'anello compare anche su una cartella ferma in una sola lettura del disco.
 - **Confronto, cartella nuova:** entrando in una cartella lenta, il calcolo di prima si ferma subito.
 - **Zip, estrazione:** un file compresso in un blocco solo si ferma con Esc, senza aspettare la fine.
+- **Incolla con gli appunti occupati:** Ctrl+V in una casella dice che gli appunti sono aperti da un altro programma.
+- **Taglia non riuscito:** il testo tagliato che gli appunti non prendono torna solo nel campo da cui è uscito.
+- **Colonne, finestra stretta:** allargare una colonna dove non c'è posto non fa perdere la larghezza scelta prima.
 
 ## 1.0.0-beta.17 (dicembre 2026)
 

@@ -2224,7 +2224,7 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     p.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order); // come la lista (listReload): non resta l'ordine della cartella di prima
     p.filter.clear(); // i filtri sono della cartella mostrata
-    p.fltPaste = false; // un Ctrl+V chiesto per la cartella di prima non entra in questa
+    tableFilterForget(p); // un Ctrl+V o un taglio chiesti per la cartella di prima non entrano in questa
     p.colFilter.clear();
     p.view = p.order;
     p.counts.dirty = true; // l può stare all'indirizzo del Listing di prima

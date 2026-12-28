@@ -279,14 +279,17 @@ enum TipSidebarKind { TIP_SIDE_OPTIONS = 0x1100 };
 }
 
 // Il campo del filtro per testo, × compresa: il filtro scritto, come si filtra (hint: in [z]f "Scrivi
-// in qualsiasi punto della lista per filtrare i nomi"), le righe dell'app (extra, facoltative: in
-// [z]f i tasti dell'anteprima) e come si toglie (clearKeys, poi la ×). cross: il campo ha posto per la ×
+// in qualsiasi punto della lista per filtrare i nomi"), «Clic per modificare il testo» (è di ogni campo
+// che si clicca, sempre su una riga sua: con il resto della frase passerebbe la larghezza del tooltip),
+// le righe dell'app (extra, facoltative: in [z]f i tasti dell'anteprima) e come si toglie (clearKeys,
+// poi la ×). cross: il campo ha posto per la ×
 // (TableFilterBar::fltClearFits); false, il tooltip non la nomina
 static void tableTipFilter(const TableState& st, const wchar_t* hint, const std::wstring& clearKeys, const InfoRows* extra = nullptr,
                            bool cross = true) {
     T.rows.clear();
     T.title = st.filter.empty() ? L"Filtro" : L"Filtro: " + st.filter;
     tipRow(L"", hint);
+    tipRow(L"", L"Clic per modificare il testo");
     if (extra) T.rows.insert(T.rows.end(), extra->begin(), extra->end());
     std::wstring how = clearKeys;
     if (cross) how += how.empty() ? L"\x00D7" : L" \x00B7 \x00D7";
