@@ -1,5 +1,5 @@
 # 216 · [z]f: le prove che falliscono a volte, e `da-sistemare.md` ripulito
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Una prova di [z]f che fallisce dice perché, `confronto-prova.py` prova solo ciò che esiste, e in `da-sistemare.md` restano solo
@@ -31,9 +31,12 @@ Le voci per intero in `docs/z-f/da-sistemare.md`; `prove/destinazione-vaia-prova
    - la memoria della finestra principale: Zyruel ha detto no alla prova da 3000 giri; si toglie, con il residuo misurato in
      ARCHITETTURA se non c'è già;
    - `M_CMP_WITH_SEL` senza scorciatoia: tra le eccezioni del DESIGN di [z]f §4. `C_GRAPH_2` resta *Proposta*: la chiede l'orchestratrice.
+4. **Due commenti rimasti dalla revisione del 215:** in `app/z-f/comparefs.cpp` (vicino a `cmpVerdictsClear`) «è l'unica funzione
+   di questo file che lo fa» non è più vero, lo fa anche `cmpReadThreads` (solo aritmetica); l'intestazione di
+   `prove/confronto-esiti-prova.cpp` elenca i controlli 1–6 e manca il 7.
 
 ## Fuori dal compito
-Il codice di `app/` e `core/`: un difetto trovato qui è una voce nuova in `da-sistemare.md`.
+Il codice di `app/` e `core/`, tranne il commento del punto 4: un difetto trovato qui è una voce nuova in `da-sistemare.md`.
 
 ## Da chiedere a Zyruel
 Niente.
