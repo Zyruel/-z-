@@ -45,6 +45,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     miniature (`thumbs.cpp`, con `pvCancelled`);
   - le voci della lista, in elenco e in griglia: `itemRect`, `itemBg`, `itemAt`, `gridParts`
     (`app.cpp`). Il codice nuovo che riguarda una voce passa da lì, mai da `rowH`;
+  - la riga di una voce per nome: `viewIndexOfName` (`app.cpp`);
+  - il cursore che sceglie l'utente, anche su una voce chiesta per nome: `cursorSet`/`cursorChoose` (`app.cpp`), mai `cursorMoved = true` a mano;
   - domande su percorsi e unità, solo dal thread UI (`app.cpp`): `slowPath` (rete o ottica: niente
     letture in background, dopo le locali), `onlineOnly` (file solo online: non si leggono),
     `driveKind` (il tipo di unità con le parole di Windows), `uncShareRoot`;
@@ -59,6 +61,9 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     con `SideItem::place`;
     la cartella che contiene un percorso: `parentOf` (`app.cpp`);
   - `notice` (`shell.cpp`: l'avviso nella barra del riquadro, con `noticeSet` del motore);
+  - la rinomina nella riga (`rename.cpp`): la casella (`beginRename`; `renameCommitAll` quando si fa altro) e
+    le due domande prima di aprire un percorso, `renameInFlight` e `renameBlocks` (quale usare è in testa al
+    file); lo stato si legge e si scrive solo con le sue funzioni;
   - aprire un file con la sua app o un indirizzo con la shell: `shellOpenStart` (`shell.cpp`, su un
     thread);
   - nelle barre in fondo, della lista e dell'anteprima, le parti di [z]f: `drawBarCounts` (file e
