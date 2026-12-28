@@ -1441,7 +1441,8 @@ pool e della shell, non un difetto.
       percorso nuovo.
     - *Misurato* (cartella di 30.734 file, `build.bat z-f dev`, 6 rinomine): il messaggio della
       rinomina finita dura 0,30–0,44 ms sul thread UI, contro 0,26–0,28 ms senza `renameApply`. Oltre
-      soglia lo scriverebbe il registro dei messaggi lenti.
+      soglia lo scriverebbe il registro dei messaggi lenti. `listingRename`, che passa da tutte le voci,
+      da sola: 0,04 ms con i nomi di WinSxS, 0,4 ms con 30.734 nomi lunghi uguali (il caso peggiore).
     - **Il secondo clic e il menu** (`renameClicked`): dopo un clic che ha confermato un nome, il doppio
       clic e il destro non agiscono sulla voce, col nome di prima o col nuovo.
     - **La lista che si riordina sotto il mouse** (`renameHitSet`, `renameHitRow`): alla pressione che
