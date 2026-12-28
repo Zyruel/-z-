@@ -17,8 +17,6 @@ static thread_local double g_menuClickAt = -1e18;
 // Le voci agiscono al clic sulla selezione, il cursore e la cartella di quel momento: se intanto cambiano
 // (una rilettura, un filtro che ne nasconde una), il menu si chiude, e nessuna colpisce un file che
 // all'apertura non c'era. Il resto della cartella può cambiare
-// Il menu si è chiuso da sé col tasto Menu ancora giù: il suo rilascio non lo riapre (input.cpp)
-static thread_local bool g_menuKeyClosed = false;
 static bool selectedTwoFolders(std::wstring& first, std::wstring& second); // sotto
 
 // La cartella (col confronto anche quella di fronte, dove va "Copia →") e l'impronta di selezione e cursore.
@@ -72,7 +70,6 @@ static thread_local double g_aimClosedAt = -1e18;
 static thread_local WPARAM g_aimHeld = 0;
 static void menuAimClose() {
     menuClose();
-    g_menuKeyClosed = GetKeyState(VK_APPS) < 0;
     g_aimClosedAt = nowMs();
     // Un Invio o un Canc già giù conta come premuto nell'attimo: la prima ripetizione arriva dopo il ritardo
     // della tastiera, che può superare l'attimo

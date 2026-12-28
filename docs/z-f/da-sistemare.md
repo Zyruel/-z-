@@ -71,12 +71,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   2,56 s invece che subito. Da fare: fermare il lavoro alla partenza della navigazione, senza togliere le righe, e
   vedere che una lettura fallita o annullata non le lasci «in calcolo» per sempre.
 
-- [ ] **[z]f: il tasto Menu apre il menu due volte, alla pressione e al rilascio** (prove a schermo del 27/12, tasto vero,
-  copia con gli appunti finti: due «menu aperto» nel registro a ogni pressione). Il menu resta aperto, ma al rilascio
-  l'evidenziazione torna sulla prima voce; Esc lo chiude e il tasto lo riapre. Deve aprirsi una volta sola. Visto nel
-  codice: `case VK_APPS` in `onKey` e, al rilascio, il `WM_CONTEXTMENU` di Windows in `msgContextMenu` (`input.cpp`).
-  Le due strade ci sono anche nel codice della 1.0.0-beta.16 (letto, non provato su quella build).
-
 - [ ] **[z]f: «Apri con» e altri comandi usano il nome di prima di ciò che si sta rinominando** (prompt 206 e sua
   revisione, visto leggendo il codice, non provato). Serve una rinomina lenta (rete): riaperto il menu sulla voce che ha
   ancora il nome di prima, «Apri» non fa niente (`openSelected` chiede `renameBlocks`), «Apri con» passa il percorso alla

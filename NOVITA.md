@@ -38,6 +38,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 - **Emoji:** in rinomina, ricerca e filtro un'emoji si cancella e si attraversa intera, senza spezzarsi.
 - **AltGr:** scrivendo €, ], ż e gli altri caratteri con AltGr non partono più le scorciatoie con Ctrl (schede, testo, annulla).
+- **Tasto Menu:** il menu si apre una volta sola; al rilascio del tasto l'evidenziazione non torna sulla prima voce.
 - **Confronto chiuso:** chiudendo la finestra del confronto le letture si fermano subito, anche su cartelle grandi.
 - **Confronto, righe ferme:** con ordine, gruppi o filtri per stato o dimensione, le righe non si muovono durante un clic o un trascinamento.
 - **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.

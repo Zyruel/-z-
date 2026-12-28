@@ -4071,7 +4071,7 @@ F12):
   al posto dell'impronta, le operazioni di «Annulla» e «Ripeti» accese.
   - `menuAimCheck` (`menu.cpp`, chiamata da `appFrameBegin` a ogni frame, prima dell'hover) confronta
     e chiude; `appMenuExec` ricontrolla, per un clic arrivato prima del frame. Col tasto Menu ancora
-    giù il suo rilascio non lo riapre (`g_menuKeyClosed`).
+    giù il suo rilascio non lo riapre (`g_menuKeyDone`, "Da tastiera").
   - **Invio e Canc dopo una chiusura da sé:** `menuAimClose` segna il momento e `onKey`, dopo i tasti
     del menu aperto, chiede a `menuAimSwallows`: per `ui::MENU_AIM_HOLD` Invio e Canc (e le loro
     ripetizioni, finché restano giù, anche se erano già giù alla chiusura) non fanno niente. Ci passano
@@ -4119,8 +4119,10 @@ F12):
   contiene. La finestra di "Apri con" è di OpenWith.exe, un processo a parte. Se la shell non
   trova le voci (rete che non risponde, cartella sparita) non compare niente: il motivo torna nel
   risultato (`SmRes::verbErr`) e il thread UI dà l'avviso di errore (`smVerbFailed`).
-- **Da tastiera:** il tasto Menu passa da `onKey`; Maiusc+F10 da `WM_SYSKEYDOWN`, che manda
-  `WM_CONTEXTMENU` a [z]f stesso, alla pressione e non quando il tasto si ripete. F10 e Alt
+- **Da tastiera:** il tasto Menu (senza Alt) passa da `onKey`, alla pressione. Al rilascio Windows manda anche
+  un `WM_CONTEXTMENU`: non conta (`g_menuKeyDone`, o il menu si aprirebbe due volte). Maiusc+F10
+  passa da `WM_SYSKEYDOWN`, che manda `WM_CONTEXTMENU` a [z]f stesso, alla pressione e non quando
+  il tasto si ripete. F10 e Alt
   rilasciato da solo (`WM_SYSKEYUP` con `VK_MENU`) non arrivano mai a `DefWindowProc`: al rilascio
   entrerebbero nella modalità menu (`SC_KEYMENU`) di una barra dei menu che non c'è, invisibile,
   fino a Esc.

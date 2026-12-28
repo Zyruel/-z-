@@ -431,6 +431,25 @@ def main():
         ok("tasto Menu tenuto: la ripetizione non chiude il menu", aperto != chiuso and w.resta(LISTA) == aperto)
         w.tasto(ESC)
 
+    # il menu si apre alla pressione e basta: al rilascio del tasto vero Windows manda anche un WM_CONTEXTMENU, che lo
+    # riaprirebbe sulla prima voce. Un WM_KEYUP mandato non lo fa nascere: la prova lo manda lei
+    def rilascia_menu():
+        w.post(0x101, APPS, 1 | 1 << 24 | 0xC0000000)
+        w.post(0x7B, w.h, -1)
+
+    @blocco
+    def menu_una_volta():
+        vuota(); chiuso = w.resta(LISTA)
+        w.post(0x100, APPS, 1 | 1 << 24); time.sleep(0.4)
+        primo = w.resta(LISTA)
+        w.tasto(DOWN); secondo = w.resta(LISTA)
+        rilascia_menu()
+        ok("tasto Menu rilasciato: il menu resta com'era, non si riapre",
+           primo != chiuso and secondo != primo and w.resta(LISTA) == secondo)
+        w.post(0x100, APPS, 1 | 1 << 24); rilascia_menu()
+        ok("tasto Menu a menu aperto: lo chiude, e al rilascio non si riapre", w.resta(LISTA) == chiuso)
+        w.tasto(ESC)
+
     # il cursore del campo nascosto quando i tasti vanno altrove (DESIGN comune §7, "campo del filtro"; prompt 186)
     def colonne(pix, zona):
         larga = zona[2] - zona[0]
@@ -565,9 +584,9 @@ def main():
         @blocco
         def cursore_menu_completo():
             vuota(); w.testo("ab"); c = dove_cursore()
-            # Maiusc+F10 (il suo WM_CONTEXTMENU con Maiusc premuto): il menu completo, che la shell prepara con calma
+            # Maiusc+F10: il menu completo, che la shell prepara con calma
             with w.premuti([SHIFT]):
-                U.SendMessageTimeoutW(w.h, 0x7B, w.h, -1, 2, 3000, ctypes.byref(ctypes.c_size_t()))
+                U.SendMessageTimeoutW(w.h, 0x104, 0x79, 1, 2, 3000, ctypes.byref(ctypes.c_size_t()))
             w.post(0, 0, 0)
             fine = time.monotonic() + 8
             aperto = senza_cursore(c)

@@ -425,6 +425,10 @@ def main():
         # La finestra di partenza si chiude: finché la coda delle destinazioni è sua, quella del confronto, che qui
         # non si attiva, non le legge (linksQueueCurrent)
         U.PostMessageW(origine, 0x10, 0, 0)
+        # In sottofondo (ZF_DIETRO) l'attivazione non arriva mai, e senza di lei il caso «un riconfronto dopo il primo
+        # calcolo finito» agisce su un'altra voce: il WM_ACTIVATE glielo manda la prova, a finestra di partenza chiusa
+        time.sleep(1.5)
+        U.PostMessageW(w.h, 0x6, 1, 0)
 
     def confronta(sinistra, destra):
         """La finestra del confronto di due cartelle, con le destinazioni dei due lati lette e per nome."""

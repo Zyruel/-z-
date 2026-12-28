@@ -23,14 +23,6 @@ FILE = ["a.txt", "yx.txt", "zz.txt"] + ["file-%02d.txt" % i for i in range(1, 6)
     os.path.join("sotto", n) for n in ("due.txt", "uno.txt", "yx.txt")] + [
     os.path.join("cmp-a", "comune.txt"), os.path.join("cmp-a", "solo.txt"), os.path.join("cmp-b", "comune.txt")]
 CESTINO, COPIA_PERCORSO, COPIA_ALTRO = 7, 5, 6  # quante volte Giù nel menu di un file
-# Nella copia finta, oltre a quelli di finti.py: il tasto Menu è «tenuto» anche finché c'è il file di ZF_FINTI_MENU_GIU.
-# Lo stato della tastiera scritto dalla prova (Finestra.premuti) può non tenere quel tasto
-FINTI_DI_QUI = (
-    ("app/z-f/menu.cpp", "    g_menuKeyClosed = GetKeyState(VK_APPS) < 0;\n",
-     '    wchar_t giu[MAX_PATH];\n'
-     '    g_menuKeyClosed = GetKeyState(VK_APPS) < 0 ||\n'
-     '        (GetEnvironmentVariableW(L"ZF_FINTI_MENU_GIU", giu, MAX_PATH) && GetFileAttributesW(giu) != INVALID_FILE_ATTRIBUTES);\n'),
-)
 
 
 def p(*nome):
@@ -58,10 +50,8 @@ def main():
     shutil.rmtree(RADICE, ignore_errors=True)
     os.makedirs(RADICE)
     ripristina()
-    exe = compila_finti(FINTI_DI_QUI)
+    exe = compila_finti()
     registro = registro_finto(os.path.dirname(exe))
-    tenuto = os.path.join(os.path.dirname(exe), "tasto-menu-giu")
-    os.environ["ZF_FINTI_MENU_GIU"] = tenuto  # lo ereditano le finestre di prova
     rimetti_dati = salva_dati("impostazioni.txt")
     scrivi_dati("impostazioni.txt", IMPOSTAZIONI)
     w = Finestra()
@@ -155,14 +145,12 @@ def main():
         # il tasto Menu ancora giù quando il menu si chiude: al rilascio non si riapre
         su_zz(); w.tasto(ESC)
         base = lp_tasto(APPS)
-        open(tenuto, "w").close()
         w.post(0x100, APPS, base)
         time.sleep(0.4)
         cambia(lambda: os.rename(p("zz.txt"), p("zq.txt")))
         w.post(0x101, APPS, base | 0xC0000000)
         w.post(0x7B, w.h, -1)  # il WM_CONTEXTMENU del rilascio
         time.sleep(0.5)
-        os.remove(tenuto)
         scegli(CESTINO)
         ok("tasto Menu tenuto: al rilascio il menu non si riapre (%s)" % ", ".join(righe()), righe() == [])
 

@@ -37,6 +37,11 @@ static thread_local TextField* g_fieldDrag = nullptr;
 // destro (pressCancel): annullato il gesto, il rilascio non apre il menu della voce
 static thread_local bool g_rightIgnored = false;
 
+// Il tasto Menu ha già agito alla pressione (aperto il menu, chiuso, o niente): il WM_CONTEXTMENU che Windows
+// manda al suo rilascio non conta. Aprirebbe il menu due volte, con l'evidenziazione di nuovo sulla prima voce,
+// o lo riaprirebbe appena chiuso
+static thread_local bool g_menuKeyDone = false;
+
 // Un file premuto col destro (anche durante l'estrazione da uno zip, DD.zipWait): finché dura il
 // sinistro non fa niente, né alla pressione né al rilascio né col doppio clic
 static bool rightGesture() { return (DD.armed || DD.zipWait) && DD.armButton == MK_RBUTTON; }
@@ -1127,7 +1132,7 @@ static bool msgMiddleDblClk(LPARAM lp) {
 static void msgContextMenu(HWND hwnd, LPARAM lp) {
     POINT at = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
     const bool keys = at.x == -1 && at.y == -1; // da tastiera: le due parole, MAKELPARAM su x64 non dà -1 esteso
-    if (keys && g_menuKeyClosed) { g_menuKeyClosed = false; return; }
+    if (keys && g_menuKeyDone) { g_menuKeyDone = false; return; }
     if (OP.open || gotoIsOpen() || gestureBusy()) return;
     if (!keys) { // dal mouse: nel pannello F12 niente menu di ciò che copre
         POINT c = at;
@@ -1238,7 +1243,7 @@ static bool msgKeyDown(WPARAM wp, LPARAM lp) {
     if (wp >= VK_BROWSER_BACK && wp <= VK_LAUNCH_APP2) return false;
     // Le ripetizioni del tasto Menu tenuto non fanno niente: aprirebbero e chiuderebbero il menu a turno
     if (wp == VK_APPS && (lp & (1 << 30))) return true;
-    g_menuKeyClosed = false;
+    if (wp == VK_APPS) g_menuKeyDone = true; // vale fino al suo rilascio, anche con altri tasti premuti in mezzo
     g_keyRepeat = (lp & (1 << 30)) != 0; // la conferma sul posto (onKey, profiles.cpp): Canc tenuto premuto nella tendina
     if (!g_keyRepeat) g_delHeld = false;
     else if (wp == VK_DELETE && g_delHeld) return true; // ha confermato o tolto una conferma: non manda la lista nel Cestino
@@ -1260,7 +1265,6 @@ static bool msgSysKeyDown(HWND hwnd, WPARAM wp, LPARAM lp) {
     // altrimenti chiuderebbero la finestra o aprirebbero il suo menu a metà del gesto
     if (gestureBusy()) return true;
     tipHide();
-    g_menuKeyClosed = false; // Maiusc+F10 (WM_CONTEXTMENU qui sotto) è una richiesta nuova
     gotoWaitKey(wp, true); // un Invio di "Vai a" che aspetta l'esito: Alt+tasto lo annulla come ogni altro tasto
     // Alt+frecce, Alt+Invio, Alt+P (il riquadro di anteprima di Explorer)…: quelli della tabella.
     // Gli altri (Alt+F4, Alt+Spazio) restano a Windows.
@@ -1274,8 +1278,13 @@ static bool msgSysKeyDown(HWND hwnd, WPARAM wp, LPARAM lp) {
     // Maiusc+F10 quell'Esc chiudeva la modalità e il menu restava a schermo. Il menu lo apre [z]f,
     // alla pressione (non quando il tasto si ripete)
     if (wp == VK_F10) {
-        if (GetKeyState(VK_SHIFT) < 0 && GetKeyState(VK_MENU) >= 0 && !(lp & (1 << 30)))
+        if (GetKeyState(VK_SHIFT) < 0 && GetKeyState(VK_MENU) >= 0 && !(lp & (1 << 30))) {
+            // Una richiesta nuova anche col tasto Menu ancora giù, che al rilascio resta da scartare
+            const bool held = g_menuKeyDone;
+            g_menuKeyDone = false;
             SendMessageW(hwnd, WM_CONTEXTMENU, (WPARAM)hwnd, MAKELPARAM(-1, -1));
+            g_menuKeyDone = held;
+        }
         return true;
     }
     return false;
@@ -1625,6 +1634,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_KILLFOCUS:
         tipHide();
         menuClose();
+        g_menuKeyDone = false; // il rilascio del tasto Menu va ad altri: non resta un WM_CONTEXTMENU da scartare
         break;
     // Il menu di sistema (Alt+Spazio, destro sul titolo) ha un ciclo suo, dove il nostro non gira: il frame, senza il
     // cursore del filtro e poi con lui, si disegna qui
