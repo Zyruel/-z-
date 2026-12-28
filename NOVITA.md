@@ -23,10 +23,12 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 ### Ottimizzazioni
 
 - **Finestra ridotta o nascosta:** un'animazione in corso, come l'anello di attesa, non fa più lavorare il processore.
+- **Confronto chiuso durante una copia:** mentre aspetta la fine, la finestra nascosta non consuma più processore.
 
 ### Correzioni
 
-- **Rinomina e comandi:** durante una rinomina, «Apri con», il menu completo, il terminale e le finestre nuove non usano il nome di prima.
+- **Rinomina e comandi:** durante una rinomina, menu, scorciatoie e trascinamento non usano il nome di prima; Copia e Taglia avvisano.
+- **Incolla arrivato tardi:** il testo degli appunti non entra più in una casella aperta dopo.
 - **Rinomina dal menu completo:** se la voce non c'è più o è nascosta, un avviso lo dice invece di non fare niente.
 - **Voce chiesta per nome:** si trova anche con una lettera accentata scritta in maiuscolo o minuscolo diverso.
 - **Cartelle che distinguono le maiuscole:** dopo una rinomina il cursore non passa al file con lo stesso nome.

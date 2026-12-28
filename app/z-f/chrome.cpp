@@ -109,7 +109,7 @@ static void chromeExec(int id) {
     case CH_BACK:    goBack(); break;
     case CH_FWD:     goForward(); break;
     case CH_UP:      goUp(); break;
-    case CH_STAR:    favToggle(A.cur->path); break;
+    case CH_STAR:    if (!renameRefuses(renameBlocksHere(false))) favToggle(A.cur->path); break;
     case CH_PREVIEW: previewToggle(); break;
     case CH_PREVIEW_POS: { // sotto il pulsante, allineato al suo bordo destro
         float x, y, w, h;

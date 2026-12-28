@@ -1654,6 +1654,14 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale, «Apri con», il menu
     completo di Windows, il terminale, «Nuova finestra», il confronto in una finestra nuova, «Apri
     percorso file»): il clic conferma il nome e basta.
+  - *Proposta:* lo stesso per ciò che parte dalla cartella aperta o dalla selezione. «Confronta con…», il
+    trascinamento e la cartella proposta ai dialoghi Apri e Salva non fanno niente. Salvare un profilo
+    resta possibile: salva le schede come sono.
+  - *Proposta:* i comandi sui file invece lo dicono, con «Rinomina in corso: riprova tra un momento»
+    (errore): Copia, Taglia, Incolla, Canc, Maiusc+Canc, Proprietà, Copia percorso, Nuova cartella e
+    Nuovo file, F2, Copia → e ←, i preferiti dalla cartella o dalla selezione, «Esegui» di «Vai a» (che
+    resta aperto col testo). Senza l'avviso Copia e Taglia lascerebbero negli appunti ciò che c'era, e
+    l'Incolla dopo metterebbe altri file.
   - Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu, né quello di
     un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto. Una scheda che deve per
     forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
@@ -1682,6 +1690,9 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     le operazioni sui file in corso). L'avviso di quello non valido, a comparsa, si vede se restano
     altre finestre: con l'ultima sparisce col processo. Allo spegnimento di Windows la rinomina parte, e
     il suo esito non si aspetta.
+- *Proposta:* **un Incolla arrivato tardi** (gli appunti si leggono su un thread) si scarta se intanto si
+  è aperta una casella: del nome, di «Vai a», delle opzioni o di un profilo, anche la stessa richiusa e
+  riaperta.
 
 ---
 

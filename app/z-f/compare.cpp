@@ -1371,6 +1371,9 @@ static bool cmpProgressLive() {
 // senza cartelle: nessuna visita da guardare), così a riposo non gira niente. Il timer può scattare un po' prima
 // dei LOADING_AFTER: si ripete
 static void cmpProgressTick(HWND hwnd) {
+    // Nascosta in attesa di chiudersi (closeDeferred): il lavoro si è fermato senza consegnare, e le righe restano
+    // «in calcolo» finché una copia non finisce. Il timer non ha niente da guardare; riaperta, lo rimette cmpStart
+    if (A.closePending) { KillTimer(hwnd, 28); return; }
     if (nowMs() - A.pair.cmpDeepFrom < ui::LOADING_AFTER) return;
     // Un lavoro superato (una navigazione, cmpNavStarted) non ha visite da guardare: il timer si spegne subito
     const bool visits = A.pair.cmpDeepFrom > 0 && A.pair.cmpBusy > 0 && A.pair.cmpVisit && A.pair.cmpDeepDirs < A.pair.cmpProgDirs
@@ -1511,6 +1514,7 @@ static void cmpWithCommand(int id, int tab) {
     if (g_inPane && id != M_CMP_WITH_SEL) { g_paneAfter.push_back([id, tab] { cmpWithCommand(id, tab); }); return; }
     if (g_paneOther) return;
     const std::wstring from = id == M_CMP_WITH_SEL ? selectedFolder() : tabPath(tab);
+    if (renameBlocks(from)) return; // "Vai a" si aprirebbe per confrontare il nome di prima
     if (!cmpFolderOk(from)) {
         notice(L"Si confrontano due cartelle: non Questo PC né un archivio", true);
         return;
@@ -1581,16 +1585,21 @@ static void cmpCopyCommand(bool right) {
     }
     std::vector<SyncItem> items;
     int same = 0, busy = 0, held = 0;
+    // Le voci di partenza e, nella cartella d'arrivo, quelle con lo stesso nome: nessuna col nome di prima
+    bool renaming = renameActive() && renameBlocks(dst->path);
     {
         PaneOn on(kf); // la selezione è del riquadro di partenza; il cursore senza selezione non vale (anche l'altro riquadro ne ha uno)
+        renaming = renaming || renameBlocksHere(true);
         for (uint32_t ei : A.view) {
             if (!A.selFlags[ei]) continue;
             const Entry& x = src->e[ei];
+            if (renameActive()) renaming = renaming || renameBlocks(joinPath(dst->path, src->name(x)));
             const int k = cmpCopyKind(src, ei);
             if (k != CMPC_ITEM) { (k == CMPC_SAME ? same : k == CMPC_BUSY ? busy : held)++; continue; }
             items.push_back(SyncItem{ joinPath(src->path, src->name(x)), src->cmp[ei] });
         }
     }
+    if (renameRefuses(renaming)) return; // fuori dal PaneOn: l'avviso va nel riquadro attivo
     if (busy) { notice(L"Il contenuto è ancora in calcolo: riprova tra un momento", true); return; }
     if (items.empty()) {
         notice(same ? (same == 1 ? L"Niente da copiare: già uguale" : L"Niente da copiare: già uguali")

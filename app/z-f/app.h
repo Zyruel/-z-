@@ -713,6 +713,9 @@ static bool renameBlocks(const std::wstring& p);   // rename.cpp: un gesto non a
 static bool renameInFlight(const std::wstring& p); // rename.cpp: p, o una cartella sopra, si sta rinominando adesso
 static bool renameActive();                         // rename.cpp: una rinomina in corso, o il clic che l'ha confermata: renameBlocks può dire sì
 static void renameLostNotice();           // rename.cpp: la cartella è cambiata con la casella aperta, il nome è perso
+// L'ultimo Incolla chiesto quando si è aperta l'ultima casella (del nome, di «Vai a», delle opzioni, di un profilo):
+// quel testo non è suo, anche se la casella sta allo stesso indirizzo di quella che l'ha chiesto (input.cpp)
+static thread_local uint64_t g_clipBoxGen = 0;
 static bool renameNoKeys();               // input.cpp: una casella del nome nata da sola ora non avrebbe i tasti
 static bool listHasKeys();                // input.cpp: i tasti sono della lista di App che si disegna (il cursore del suo campo e della sua casella)
 static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)

@@ -26,10 +26,16 @@
 //                                   preferito-file non passa da navigate
 //   tabNew (tabs.cpp)               renameBlocks: la scheda nascerebbe col nome di prima
 //   paneSplit (panes.cpp)           renameBlocks: così il riquadro nuovo
-//   i comandi che danno un percorso alla shell o a un'altra finestra, che lo userebbero col nome di prima:
+//   i gesti che danno un percorso alla shell o a un'altra finestra, che lo userebbero col nome di prima, in silenzio:
 //     «Apri con» e il menu completo di Windows (renameBlocksHere, shell.cpp: la cartella aperta e la selezione),
-//     il terminale (openTerminal: la cartella aperta), «Nuova finestra» (menu.cpp) e il confronto in una finestra
-//     nuova (cmpWinOpen, main.cpp: le due cartelle)
+//     il terminale (openTerminal: la cartella aperta), «Nuova finestra» (menu.cpp), il confronto in una finestra
+//     nuova (cmpWinOpen, main.cpp: le due cartelle), «Confronta con…» (cmpWithCommand), il trascinamento in
+//     partenza (dragPrepare) e la cartella proposta ai dialoghi Apri e Salva (fdOnForeground, renameInFlight)
+//   i comandi sui file, che lo dicono con un avviso (renameRefuses, shell.cpp): Copia, Taglia, Maiusc+Canc e
+//     Proprietà della selezione (shellVerb), Canc (deleteSelected), Copia percorso, Proprietà della cartella e di
+//     una voce della barra laterale, Nuova cartella e Nuovo file, Incolla (pasteFiles: la cartella d'arrivo), F2
+//     (beginRename), Copia → e ← (cmpCopyCommand: le voci e le cartelle d'arrivo), i preferiti dalla cartella o
+//     dalla selezione, «Esegui» di «Vai a» (gotoRunLaunch: il programma e la sua cartella)
 // Quasi sempre il risultato è «niente», ma ogni controllo deve venire prima del suo effetto (la cronologia, la
 // verifica del preferito, la scheda nuova, la shell o lo zip): accorpati in navigate, che chiede solo
 // renameInFlight, cambierebbero il comportamento (sideOpen in una nuova scheda lo chiede due volte, lui e
@@ -123,12 +129,15 @@ static void beginRename(bool afterNew) {
     uint32_t ei = A.view[A.sel];
     const Entry& e = A.cur->e[ei];
     std::wstring n(A.cur->name(e), e.nameLen);
+    // La casella si aprirebbe col nome di prima, e confermarlo chiederebbe di rinominare ciò che non c'è più
+    if (renameActive() && renameRefuses(renameBlocks(joinPath(A.cur->path, n.c_str())))) return;
     int stop = (int)n.size();
     if (!(e.attr & FILE_ATTRIBUTE_DIRECTORY)) { // come Explorer: selezionato il nome senza estensione
         size_t d = n.find_last_of(L'.');
         if (d != std::wstring::npos && d > 0) stop = (int)d;
     }
     A.renameField.set(n, 0, stop);
+    g_clipBoxGen = g_clipGen;
     A.renaming = true;
     cursorChoose(); // anche se poi Esc la lascia com'è: si è agito sulla voce
     // Non se intanto si è passati a un'altra app (la voce arriva solo con la rilettura): lì la voce

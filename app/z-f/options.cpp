@@ -184,6 +184,7 @@ static void optionsOpen() {
     OP.open = true;
     OP.openedAt = nowMs();
     OP.search.set(L"", 0, 0);
+    g_clipBoxGen = g_clipGen;
     OP.scroll = 0;
     OP.hover = OPT_NONE;
     OP.defaultState = defaultState();

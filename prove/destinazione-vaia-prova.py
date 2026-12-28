@@ -156,6 +156,10 @@ FINTI_DI_QUI = (
      '}\n'
      'static void fintiAspetta() {\n'),
     ("app/z-f/links.cpp", 'testDelay(L"ZF_LNK_LENTO");', 'fintiRallenta(L"ZF_LNK_LENTO", L"ZF_FINTI_RITMO_LNK");'),
+    # ogni giro del timer 28 del confronto, contato solo quando il caso lo chiede (ZF_FINTI_TIC)
+    ("app/z-f/compare.cpp", "static void cmpProgressTick(HWND hwnd) {\n",
+     "static void cmpProgressTick(HWND hwnd) {\n"
+     "    if (GetEnvironmentVariableW(L\"ZF_FINTI_TIC\", nullptr, 0)) fintiScrivi(L\"tic\", L\"\");\n"),
     ("app/z-f/compare.cpp", 'testDelay(L"ZF_CONTENUTO_LENTO");',
      'fintiRallenta(L"ZF_CONTENUTO_LENTO", L"ZF_FINTI_RITMO_CMP");'),
     # il collegamento che il thread sta leggendo, fuori dalla coda e non ancora consegnato
@@ -1435,6 +1439,60 @@ def main():
                ridotta and fatto == [])
             if not ridotta or fatto:
                 print("      ", ridotta, fatto)
+
+    def avviso_del_launcher(h):
+        """Il WM_COPYDATA di un avviso del launcher: una finestra chiusa in attesa torna visibile."""
+        class CDS(ctypes.Structure):
+            _fields_ = [("dwData", ctypes.c_size_t), ("cbData", ctypes.c_uint32), ("lpData", ctypes.c_void_p)]
+        buf = ctypes.create_unicode_buffer("prova")
+        cds = CDS(0x7A67, ctypes.sizeof(buf), ctypes.cast(buf, ctypes.c_void_p))
+        U.SendMessageTimeoutW(h, 0x4A, 0, ctypes.addressof(cds), 2, 3000, ctypes.byref(ctypes.c_size_t()))
+
+    def tic():
+        """I giri del timer 28 in un secondo e mezzo."""
+        prima = registro_agite(registro).count("tic ")
+        time.sleep(1.5)
+        return registro_agite(registro).count("tic ") - prima
+
+    if finti:
+        @blocco
+        def confronto_nascosto_in_attesa():
+            # la finestra del confronto chiusa mentre una sua copia è in corso resta nascosta: il lavoro lungo si ferma,
+            # e con lui il timer dell'anello; riaperta, riparte (revisione del 211)
+            da_capo(del_confronto.replace("animazioni=0", "animazioni=1"))  # l'anello che gira
+            base = os.path.join(RADICE, "tic")
+            shutil.rmtree(base, ignore_errors=True)
+            for lato in "ab":
+                for n in ("s1", "s2", "s3"):
+                    os.makedirs(os.path.join(base, lato, n))
+                    open(os.path.join(base, lato, n, "f.txt"), "w").close()
+            os.environ["ZF_CARTELLA_LENTA"], os.environ["ZF_FINTI_TIC"] = "20000", "1"
+            try:
+                apri_confronto(os.path.join("tic", "a"), os.path.join("tic", "b"))
+                time.sleep(1.5)
+                da_incollare("zzlk", "normale.txt")
+                w.con([CTRL], ord("V"))
+                time.sleep(0.5)
+                visibile = tic()
+                U.PostMessageW(w.h, 0x10, 0, 0)
+                time.sleep(1.0)
+                nascosta = tic()
+                chiusa = not U.IsWindowVisible(w.h)
+                avviso_del_launcher(w.h)
+                time.sleep(1.0)
+                riaperta = tic()
+                giri = set()  # l'anello della prima riga: foto diverse se gira (w.resta aspetta che stia ferma)
+                for _ in range(8):
+                    giri.add(ritaglio(F["cattura"](w.h, False, 10), (678, 98, 706, 124)))
+                    time.sleep(0.07)
+                gira = len(giri) > 2
+                ok("finti: confronto chiuso con una copia in corso: il timer 28 è fermo (giri in 1,5 s: %s)",
+                   visibile > 0 and chiusa and nascosta == 0, "%d da visibile, %d nascosta" % (visibile, nascosta))
+                ok("finti: ...e riaperto riparte, con l'anello che gira (%s giri)", riaperta > 0 and gira, riaperta)
+                lascia_andare()  # non copia_fatta: il confronto lavora ancora, con le visite rallentate
+                time.sleep(1.0)
+            finally:
+                del os.environ["ZF_CARTELLA_LENTA"], os.environ["ZF_FINTI_TIC"]
 
     primi_nuovi = len(blocchi)  # --nuovi: da qui i casi dei prompt 199 e 200
     casi_199()

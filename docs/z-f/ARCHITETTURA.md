@@ -1406,7 +1406,9 @@ pool e della shell, non un difetto.
       conferma alla pressione o al tasto dopo, non un modificatore da solo). *Perché:* un preferito e
       un collegamento agiscono al rilascio, quando la rinomina può essere già finita.
     - **Chi chiede quale** è in testa a `rename.cpp`, con il motivo per cui i controlli non si accorpano
-      in `navigate`: ognuno deve venire prima del suo effetto.
+      in `navigate`: ognuno deve venire prima del suo effetto. I comandi sui file passano da
+      `renameRefuses` (`shell.cpp`), che dice perché non partono. *Perché:* un Ctrl+C fermato in silenzio
+      lascerebbe negli appunti ciò che c'era, e l'Incolla dopo metterebbe altri file.
     - **La scheda che aspetta:** `tabActivate` su una scheda non ancora letta, sotto ciò che si
       rinomina, la lascia «in caricamento», e `onFsDone` naviga col nome che la cartella ha ora (quello
       di prima se la rinomina è fallita). Lo stesso per una lettura partita prima della richiesta, e le
@@ -2526,7 +2528,12 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   il messaggio non la dice. Dopo una visita lunga il thread manda subito l'esito.
   *Perché:* senza, l'anello nascerebbe solo a visita finita.
 - **Il timer 28 si spegne:** resta acceso finché restano cartelle da visitare (`cmpBusy`, `cmpDeepDirs` <
-  `cmpProgDirs`) e il lavoro non è superato (`workGone`), poi si spegne: a riposo non gira niente.
+  `cmpProgDirs`) e il lavoro non è superato (`workGone`), poi si spegne: a riposo non gira niente. Si
+  spegne anche a finestra nascosta in attesa di chiudersi (`A.closePending`): lì il lavoro si è fermato
+  senza consegnare, e riaprendo `cmpStart` rimette il timer. Senza, finché durava la copia, il solo
+  thread dell'interfaccia costava 2,5–2,7 ms di CPU al secondo, contro 0,000 (z-f-dev MSVC, dicembre
+  2026: `QueryThreadCycleTime` per 8 s nello scenario di `destinazione-vaia-prova.py --caso "timer 28"`,
+  visite di 60 s l'una).
 - **Entrando in un'altra cartella:** `navigate` chiama `cmpNavStarted`, che porta `cmpLatest` a una
   generazione nuova: il thread del lavoro di prima smette alla partenza, non all'arrivo della lista.
 - **L'anello e i frame:** chiede frame di continuo, ma `cmpColDraw` non controlla la finestra: a finestra
@@ -4004,7 +4011,8 @@ F12):
     quella corrente del processo), poi App Paths (`HKCU`, `HKLM`, sola lettura);
   - la cartella di lavoro è la cartella aperta di quando il testo è cambiato (`gotoRunAsk`); in Questo PC
     e dentro uno zip il lancio usa il profilo dell'utente (`USERPROFILE`), come Esegui, e i nomi senza
-    percorso si cercano solo nel PATH;
+    percorso si cercano solo nel PATH. Se al momento di "Esegui" la cartella aperta è un'altra (rinominata
+    con "Vai a" aperto), la verifica si rifà e l'Invio la aspetta (`gotoRunReask`);
   - la riga ("Esegui:", `GoRes::dir == -3`, icona del file con le regole della lista: `iconForFile`) si
     inserisce in cima a `gotoSearch` se l'esito è per il testo scritto; arrivando dopo il tasto,
     `onGotoRun` rifà la ricerca e la rende la voce attiva, salvo che si sia già scelta un'altra voce.
@@ -4560,6 +4568,10 @@ misura del costo normale, solo il registro oltre `LOG_FS`.
   destro nella casella non apre menu (`onContextMenu`). La casella è una sola, della lista o
   dell'anteprima (guardano tutte e due anche `PV.pane`, perché nel `PaneScope` `A` è l'anteprima): il
   risultato di Ctrl+V e Ctrl+X va a quella aperta (`clipField`).
+- **Un Incolla arrivato tardi:** il testo chiesto prima che si aprisse l'ultima casella (del nome, di
+  «Vai a», delle opzioni, di un profilo: `g_clipBoxGen`) si scarta, da dovunque l'abbiano chiesto.
+  *Perché:* una casella richiusa e riaperta ha lo stesso indirizzo, e la lista o il filtro cambierebbero
+  sotto quella nuova.
 - **Il mouse nelle caselle** (`TextField`): `drawField` lascia nella casella dove l'ha disegnata e
   in che frame (`g_frame`, contato da `render`); `fieldAt` (`input.cpp`) trova la casella sotto il
   mouse solo tra quelle dell'ultimo frame, con un pannello aperto solo la sua, e la rinomina solo

@@ -809,7 +809,7 @@ static void profMenuExec(int i) {
     // casella del nome, se la voce accanto è "Crea profilo…"
     if (A.menu.pressedDbl && !g_menuByKey) return;
     if (id == M_PROFILE_NEW) {
-        if (!PM.naming) { PM.naming = true; PM.field.set(L"", 0, 0); }
+        if (!PM.naming) { PM.naming = true; PM.field.set(L"", 0, 0); g_clipBoxGen = g_clipGen; }
         m.hot = i;
         A.dirty = true;
         return;

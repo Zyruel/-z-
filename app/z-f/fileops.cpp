@@ -1202,6 +1202,7 @@ static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool 
 // nel menu completo; l'avviso dice dove sono finiti, perché non si vedono)
 static void pasteFiles(const std::wstring& dest) {
     if (!A.cur || A.cur->isDrives || A.cur->path.empty() || zipReadOnly() || !oleReady()) return;
+    if (renameRefuses(renameBlocks(dest.empty() ? A.cur->path : dest))) return; // i file finirebbero nel nome di prima
     auto j = std::make_unique<FileJob>();
     j->kind = J_PASTE;
     j->dest = dest.empty() ? A.cur->path : dest;
@@ -1216,7 +1217,8 @@ static void pasteFiles(const std::wstring& dest) {
 static void deleteSelected(bool permanent) {
     if (!A.cur || zipReadOnly()) return;
     if (selCount(nullptr) == 0 && !cursorActs()) return;
-    if (A.cur->isDrives || permanent || !oleReady()) { shellVerb("delete", permanent); return; }
+    if (A.cur->isDrives || permanent || !oleReady()) { shellVerb("delete", permanent); return; } // lo chiede anche lui
+    if (renameRefuses(renameBlocksHere(true))) return;
     std::vector<std::wstring> src;
     for (uint32_t ei : selectedEntries()) src.push_back(joinPath(A.cur->path, A.cur->name(A.cur->e[ei])));
     recyclePaths(std::move(src));

@@ -31,12 +31,6 @@ static TextField* fieldAt(int x, int y) {
 // Casella in cui si sta selezionando col mouse premuto (fieldMouseDown), fino al rilascio
 static thread_local TextField* g_fieldDrag = nullptr;
 
-// Il destro premuto durante un gesto non ha fatto niente: neppure il suo rilascio, a gesto finito (senza
-// questo DefWindowProc manda WM_CONTEXTMENU e si apre un menu su un clic mai elaborato). Si rimette a ogni
-// pressione, così un rilascio perso non lo lascia acceso. Lo accende anche Esc che annulla un gesto del
-// destro (pressCancel): annullato il gesto, il rilascio non apre il menu della voce
-static thread_local bool g_rightIgnored = false;
-
 // Il tasto Menu ha già agito alla pressione (aperto il menu, chiuso, o niente): il WM_CONTEXTMENU che Windows
 // manda al suo rilascio non conta. Aprirebbe il menu due volte, con l'evidenziazione di nuovo sulla prima voce,
 // o lo riaprirebbe appena chiuso
@@ -1509,7 +1503,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_CLIPTEXT: {
         ClipText* c = (ClipText*)lp;
         clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu scarta il testo
-        if (c->gen == g_clipGen) onClipText(c->target, c->text); // una richiesta più recente la sostituisce
+        // Una richiesta più recente la sostituisce, e una casella aperta dopo la scarta, anche quella della lista o del
+        // filtro: cambierebbe la cartella o il filtro sotto di lei
+        if (c->gen == g_clipGen && c->gen != g_clipBoxGen) onClipText(c->target, c->text);
         delete c;
         A.dirty = true;
         return 0;

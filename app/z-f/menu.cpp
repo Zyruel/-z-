@@ -646,8 +646,9 @@ static void menuRun(int id, const CmdCtx& c) {
         netStart(NET_DISCONNECT, d);
         break;
     }
-    case M_FAV_TOGGLE: if (A.cur) favToggle(A.cur->path); break;
+    case M_FAV_TOGGLE: if (A.cur && !renameRefuses(renameBlocksHere(false))) favToggle(A.cur->path); break;
     case M_FAV_SEL: {
+        if (renameRefuses(renameBlocksHere(true))) break; // il preferito nascerebbe col nome di prima
         bool file;
         std::wstring p = selectedFav(file);
         favToggle(p, file);
@@ -667,7 +668,7 @@ static void menuRun(int id, const CmdCtx& c) {
         break;
     case M_SIDE_PROPS:
         if (si && sidePath.empty()) thisPcProperties();
-        else if (si) shellVerbPath("properties", sidePath, si->label); // unità o percorso di rete
+        else if (si && !renameRefuses(renameBlocks(sidePath))) shellVerbPath("properties", sidePath, si->label); // unità, percorso di rete, preferito
         break;
     case M_TAB_NEW:     tabNew(A.cur ? A.cur->path : L"", true); break;
     case M_TAB_CLOSE:   tabClose(target); break;

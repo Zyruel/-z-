@@ -573,6 +573,13 @@ static bool renameBlocksHere(bool withSel) {
     return false;
 }
 
+// Un comando sui file fermato da una rinomina lo dice, o Copia e Taglia lascerebbero in silenzio negli appunti ciò
+// che c'era, e l'Incolla dopo metterebbe altri file. I gesti che aprono tacciono: il clic conferma il nome e basta
+static bool renameRefuses(bool blocked) {
+    if (blocked) notice(L"Rinomina in corso: riprova tra un momento", false);
+    return blocked;
+}
+
 static void showContextMenu(POINT screenPt, bool background) {
     if (!A.cur || zipNoShell() || renameBlocksHere(!background)) return;
     if (A.dirty && !g_inPane) render(); // la selezione appena cambiata deve vedersi sotto il menu (nell'anteprima: al prossimo frame)
@@ -612,7 +619,7 @@ static void showContextMenu(POINT screenPt, bool background) {
 static void shellVerb(const char* verb, bool shift = false) {
     if (!A.cur) return;
     std::vector<uint32_t> items = selectedEntries();
-    if (items.empty()) return;
+    if (items.empty() || renameRefuses(renameBlocksHere(true))) return;
     bool cut = !strcmp(verb, "cut");
     if (A.cur->zipLen) { // dentro uno zip: Copia estrae e mette negli appunti i file estratti (zipout.cpp)
         if (!strcmp(verb, "copy")) zipJobStart(ZJ_COPY, std::move(items));
@@ -799,7 +806,7 @@ static void openWith() {
 }
 
 static void copyPaths(bool folder) {
-    if (!A.cur) return;
+    if (!A.cur || renameRefuses(renameBlocksHere(!folder))) return;
     std::wstring t;
     if (folder) {
         t = A.cur->path;
@@ -819,15 +826,15 @@ static void copyPaths(bool folder) {
 // Proprietà della selezione (shellVerb) o della cartella aperta (shellVerbPath): sempre dal thread del menu
 static void showProperties(bool folder) {
     if (!A.cur || zipNoShell()) return;
-    if (folder) shellVerbPath("properties", A.cur->path);
-    else shellVerb("properties");
+    if (!folder) shellVerb("properties");
+    else if (!renameRefuses(renameBlocksHere(false))) shellVerbPath("properties", A.cur->path);
 }
 
 // Nuova cartella o nuovo file (vuoto, .txt) nella cartella mostrata, con un nome libero, poi la
 // rinomina. Il file ha l'estensione perché Windows sappia con cosa aprirlo; la rinomina seleziona
 // solo "Nuovo file", come per ogni file
 static void newItem(bool file) {
-    if (!A.cur || A.cur->isDrives || zipReadOnly()) return;
+    if (!A.cur || A.cur->isDrives || zipReadOnly() || renameRefuses(renameBlocksHere(false))) return;
     std::wstring base = file ? L"Nuovo file" : L"Nuova cartella", ext = file ? L".txt" : L"", name = base + ext;
     auto exists = [&](const std::wstring& n) {
         for (const Entry& e : A.cur->e) if (!_wcsicmp(A.cur->name(e), n.c_str())) return true;

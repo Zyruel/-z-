@@ -76,6 +76,13 @@ struct DragState {
 static thread_local DragState* t_dd = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
 #define DD ZF_WIN(t_dd, "DD")
 
+// Il destro premuto durante un gesto non ha fatto niente: neppure il suo rilascio, a gesto finito (senza
+// questo DefWindowProc manda WM_CONTEXTMENU e si apre un menu su un clic mai elaborato). Si rimette a ogni
+// pressione, così un rilascio perso non lo lascia acceso. Lo accende anche Esc che annulla un gesto del
+// destro (pressCancel) e il trascinamento col destro rifiutato (dragPrepare): il rilascio non apre il menu di
+// ciò che si trova sotto
+static thread_local bool g_rightIgnored = false;
+
 // --- dati trascinati (gli aiuti sui percorsi sono in fileops.cpp) ----------------------
 static bool dataHas(IDataObject* o, const wchar_t* fmt) {
     FORMATETC fe = { (CLIPFORMAT)RegisterClipboardFormatW(fmt), nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
@@ -790,6 +797,11 @@ static void dragRun(IDataObject* obj, DWORD allowed) {
 static IDataObject* dragPrepare(DWORD& allowed) {
     DD.armed = false;
     DD.deferEntry = -1; // si trascina la selezione così com'è
+    if (renameBlocksHere(true)) { // chi riceve userebbe il nome di prima
+        if (DD.armButton == MK_RBUTTON) g_rightIgnored = true; // col sinistro resta il destro premuto intanto
+        ReleaseCapture();
+        return nullptr;
+    }
     if (A.cur && A.cur->zipLen && !A.renaming) { // da uno zip: prima si estrae, col tasto premuto (zipout.cpp)
         DD.zipWait = zipJobStart(ZJ_DRAG, selectedEntries());
         if (!DD.zipWait) ReleaseCapture();

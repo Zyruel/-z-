@@ -259,4 +259,9 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   (release e dev, due release) sono stati provati con script usa e getta: un aggiornamento di Visual Studio o un cambio
   di `build.bat` li vorrebbe di nuovo. Un `prove\build-ambiente.py` che li rifà, con l'ambiente impostato solo nel
   processo della prova.
-
+- **Rinomina finita, lista non ancora riletta** (controllo dopo la revisione del 211, dicembre 2026):
+  `onFsDone` toglie la rinomina da `running`, ma la lista mostra il nome di prima finché non si rilegge
+  (in locale circa `WATCH_BATCH`; su una condivisione senza osservatore di più). In quella finestra
+  `renameBlocks` dice no: Ctrl+C mette negli appunti il percorso vecchio, senza avviso, e i gesti che
+  aprono lo cercano. Vale da prima; chiede di tenere il nome di prima come «in rinomina» fino alla
+  rilettura. Letto nel codice, non provato.
