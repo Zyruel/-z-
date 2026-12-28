@@ -11,7 +11,7 @@
 // Esce con 0 se tutto torna. Con -DPROVA_PRIMA compila solo contro il main.cpp del commit precedente al 158 (senza tetto né crashText).
 //
 // Compilare e eseguire (da Bash, nella cartella del progetto; il file dei crash va accanto all'exe, quindi da una cartella sua):
-//   cmd //c '.\build.bat prova prove\crash-prova.cpp /Ibuild'
+//   cmd //c '.\build.bat prova prove\crash-prova.cpp'
 //   mkdir -p build/misura && cp build/crash-prova.exe build/misura/ && build/misura/crash-prova.exe
 //
 // Argomenti interni (il programma si rilancia): "cedi" scrive a zero e lascia che il filtro scriva il crash.

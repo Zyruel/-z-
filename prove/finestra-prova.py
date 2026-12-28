@@ -36,7 +36,8 @@
 #                                                                            IsZoomed/IsIconic dopo ognuno e la finestra chiusa dopo "chiudi" (la finestra
 #                                                                            non c'è più). Ingrandisce e riduce: solo a PC fermo da 20 s
 # x y sono dell'area interna, in pixel veri (lo script è per monitor, come le app). Con più finestre dello
-# stesso processo (Ctrl+N) il PID prende la prima dall'alto: `--hwnd <esadecimale>` (da `elenco`) sceglie.
+# stesso processo (Ctrl+N) il PID prende la prima dall'alto: `--hwnd <esadecimale>` (da `elenco`) sceglie. Con
+# ZF_DIETRO una finestra nuova va in fondo, e la prima dall'alto resta quella di prima: serve `--hwnd`.
 # Le finestre di servizio dello stesso processo (il menu a comparsa del launcher, `z-f-dev-popup`, e l'avviso
 # `z-f-dev-popup-avviso`) si scelgono con `--classe popup` o `--classe popup-avviso` (o con `--hwnd`): senza,
 # i comandi vanno alla finestra principale anche quando il menu è aperto. Con [z]f spento il menu è un processo
@@ -245,6 +246,21 @@ def cattura(h, intera, attesa_ms):
     if not ok or not raw.strip(b"\0"):
         sys.exit("cattura vuota (PrintWindow %s): la finestra è ridotta a icona o non ha ancora disegnato" % ("riuscita" if ok else "fallita"))
     return raw, w, hh
+
+
+def cattura_ferma(h, passo_ms=40, massimo_ms=450):
+    """La cattura dell'area interna di una prova che aspetta un cambiamento, senza l'attesa intera: foto ogni
+    passo_ms finché due di fila sono uguali, l'ultima al più tardi dopo massimo_ms. Non per chi controlla che
+    niente cambi: un risultato in ritardo dà due foto uguali di prima, e il controllo passerebbe a torto."""
+    fine = time.perf_counter() + massimo_ms / 1000.0
+    ultima = cattura(h, False, passo_ms)
+    while True:
+        resta_ms = (fine - time.perf_counter()) * 1000
+        if resta_ms <= 0:
+            return ultima
+        prima, ultima = ultima, cattura(h, False, min(passo_ms, resta_ms))
+        if ultima == prima:
+            return ultima
 
 
 def foto(h, out, intera, attesa_ms, rit=None, scala=1):

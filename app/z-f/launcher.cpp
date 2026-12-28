@@ -208,7 +208,10 @@ static int launcherMenuRun(int x, int y, double t0, const SettingsLook* have, bo
     if (!workStart<launcherFavsRead>(job)) launcherFavsRead(std::move(job));
     launcherLook(req, have);
     launcherFixed(req);
-    if (popupMenuRun(req)) return 1;
+    menuOutside(true); // le finestre di questo processo tolgono il cursore del filtro
+    const int failed = popupMenuRun(req);
+    menuOutside(false);
+    if (failed) return 1;
     launcherAct(launcherChoice(req.chosen, *favs));
     return 0;
 }
@@ -234,6 +237,7 @@ static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
 // finestre di schede.txt
 static void winOpenMenu(int x, int y, bool byKey) {
     if (InterlockedCompareExchange(&g_menuBusy, 1, 0)) return; // ce n'è già uno
+    renameCommitAll(); // un menu è «fare altro»
     std::unique_ptr<LauncherAt> r(new LauncherAt{ x, y, nowMs(), { F.px, F.face, UI.animations, UI.theme }, byKey });
     InterlockedIncrement(&g_winCount);
     if (workStart<launcherAtRun>(r)) return;

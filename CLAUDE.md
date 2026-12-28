@@ -67,7 +67,11 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     `/controllo` passati, committa senza chiedere sul ramo dell'area e la "Coda:" su `dev`, poi
     pusha i rami che ha committato (mai `main`: lo ferma `.githooks/pre-push`), perché GitHub e le
     copie restino allineati (nella 1.0.0-beta.14 61 messaggi su 325 chiedevano un commit, nessuno
-    rifiutato; nella 1.0.0-beta.15 37 con "commit" e 22 con "push", nessuno rifiutato). Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
+    rifiutato; nella 1.0.0-beta.15 37 con "commit" e 22 con "push", nessuno rifiutato; nella
+    1.0.0-beta.16 20 con "commit" o "push", circa 5 dopo la correzione di un rilievo di
+    `/code-review` a sessione già chiusa). Lo stesso vale per quella correzione (il pulsante «Apply
+    these N code-review findings»): ricompilata senza avvisi e ricontrollata, si committa sullo
+    stesso ramo e si pusha senza chiedere, mai `main`. Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
     DESIGN dell'app, le prove da verificare) vanno sul ramo dell'area, nella sua copia; una sessione
     comincia lì con `git merge dev` se `dev` è avanti;
   - su `dev` il codice entra solo con un'unione (`.githooks/pre-commit` lo controlla): il ramo di
@@ -101,6 +105,13 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
   in una finestra separata con `prove\dev.bat`; le finestre di prova si chiudono per PID, mai per
   nome); le prove col mouse nella lista in una cartella di prova con file finti
   (`prove/cartella.sh`).
+- **Le suite lunghe una volta per prompt** (D-038). Mentre si corregge si lancia solo il caso toccato
+  (`--caso <testo>`), anche per vedere che fallisce senza la correzione; le suite intere
+  (`prove/filtro-casella-prova.py`, `prove/destinazione-vaia-prova.py`: circa 10 e 9 minuti) una
+  volta sola per prompt, alla fine, dopo la revisione se è nella stessa sessione e prima di
+  chiuderlo. Vale anche per `/zw:fix` ("tutti i controlli dell'area") e per i subagenti. Una suite
+  senza `--caso` si lancia solo lì. Il prezzo scelto: un caso rotto altrove si scopre più tardi.
+  Il 25/12/2026 le attese sulle prove erano 7,1 ore contro 3,1 di risposte del modello.
 
 ## Convenzioni del codice
 
@@ -215,8 +226,9 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     dell'app che dice per colonna confronto, valore e testo (in [z]f `FileRows`): niente puntatori a
     funzione nel confronto (prove\tabella-misura.cpp);
   - la tabella, le colonne (`core/table-cols.cpp`): le definizioni `TableCols` (in [z]f
-    `kCols`), la disposizione di una lista `TableLayout` (`tableColsPlace`, `tableColStart`/`End`,
-    i bordi) e le colonne della finestra `TableWin` (larghezze scelte, colonne mostrate); le
+    `kCols`), la disposizione di una lista `TableLayout` (`tableColsPlace`, che con
+    `TableCols::hideUnfit` nasconde le colonne che non stanno nemmeno al minimo,
+    `tableColStart`/`End`, i bordi) e le colonne della finestra `TableWin` (larghezze scelte, colonne mostrate); le
     larghezze (`tableColSetWidth`, il trascinamento `tableDragStart`/`Move`/`End` su una struttura
     dell'app con i suoi bordi, in [z]f `FileEdges`; `tableColFit`, con `digitsWidth` di
     `core/text.cpp`); l'intestazione
@@ -225,13 +237,15 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     (`tableColsSettingsText`, `tableColsSettingsApply`, fino a `COL_MAX`);
   - la tabella, le righe (`core/table-rows.cpp`): la geometria a linee di una lista `TableLines`
     (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
-    `TableFilterBar`, che la lista dell'app eredita; la selezione (`tableSel*`, `tableSelEach`), i
+    `TableFilterBar`, che la lista dell'app eredita (casella dopo un clic, se l'app chiama
+    `tableFilterPress`/`Drag`/`DragEnd`/`Key`/`Char`/`Paste`/`ClipRestore`/`Blur`: DESIGN comune §7);
+    la selezione (`tableSel*`, `tableSelEach`), i
     gruppi nella geometria, lo scorrimento e il cursore in vista (`tableEnsureVisible`, con il
     richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), la mappa dei
     posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`:
     la voce di un posto, i posti tra due posizioni, la posizione lungo l'asse; la usa il confronto di
     due cartelle), il disegno
-    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con
+    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, col richiamo `appKeysElsewhere` e con
     `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista
     (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla);
   - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con
@@ -290,7 +304,9 @@ come prompt della coda, uno per gruppo, e ogni gruppo parte con `/zw:next` in un
 non "qui" uno dopo l'altro. Se `start_session` non parte nella copia dell'area (da Remote Control
 una sessione in un'altra cartella è rifiutata), si avvia nella cartella principale con il percorso
 della copia nel brief. Nella 1.0.0-beta.15 undici gruppi in una sessione sola hanno letto 296 M
-token più 69 M nei subagenti (il 27% del ciclo), con 8 compattazioni.
+token più 69 M nei subagenti (il 27% del ciclo), con 8 compattazioni. Una catena di prompt che
+Zyruel lascia correre da sola, con una revisione esterna dopo ognuno, si orchestra con
+`/orchestra` (brief pronti, primo passo `EnterWorktree`, i tre numeri della revisione).
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
 

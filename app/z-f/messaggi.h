@@ -5,7 +5,7 @@
 #include "risorse.h" // ID delle risorse (ZF_ICON), in comune con app\z-f\z-f.rc
 
 #define WM_APP_LISTING (WM_APP + 1)
-#define WM_APP_COMPARE    (WM_APP + 2)  // stato di ogni voce di due cartelle collegate calcolato (compare.cpp): lParam CmpRes*, o nullptr: il confronto si è spento (cmpFixAll); wParam 1 (lParam 0): i riquadri hanno cambiato posto, la vista si rifà (cmpLayoutMoved)
+#define WM_APP_COMPARE    (WM_APP + 2)  // stato di ogni voce di due cartelle collegate calcolato (compare.cpp): lParam CmpRes*, o nullptr: il confronto si è spento (cmpFixAll)
 #define WM_APP_CMPDEEP    (WM_APP + 39) // esiti del lavoro lungo del confronto (contenuto dei file, cartelle con differenze), a lotti (compare.cpp): lParam CmpDeepRes*
 // WM_APP + 5, 26, 27 e 33: liberi (WM_APP_GPU, WM_APP_ICON, WM_APP_UPDATE, WM_APP_UPDCLEAN e
 // WM_APP_SETTINGS sono passati al motore, core/base.h)
@@ -40,6 +40,7 @@
 // WM_APP + 36: libero (WM_APP_WARP è passato al motore, core/base.h)
 #define WM_APP_GORUN      (WM_APP + 37) // "Vai a": un testo verificato come file o comando, o un lancio finito (goto.cpp): lParam GoRun*
 #define WM_APP_ICONAUTO   (WM_APP + 38) // "Icona di [z]f all'avvio di Windows" scritta, a tutte le finestre (integration.cpp): wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso), bit 2 l'icona non è partita, bit 3 l'icona non si è tolta, dal bit 8 il codice dell'errore
+#define WM_APP_MENUS      (WM_APP + 40) // un menu su un altro thread aperto o chiuso, a tutte le finestre (menuOutside, shell.cpp): nessun dato
 
 // I campi di [z]f nella parte della finestra che leggono i thread (WinLive, core/work.h): una base,
 // così si scrivono live->slowBusy come quelli del motore
@@ -47,7 +48,7 @@ struct WinLiveExtra {
     volatile LONG slowBusy = 0;          // giro lento della barra laterale (sidebar.cpp)
     volatile LONG profClosing = 0;       // finestra che chiude: niente più messaggi dei profili (profiles.cpp)
     volatile LONG starting = 0;          // aspetta ancora le schede da riaprire (A.startDeferred): non entra in un profilo (profOthers)
-    volatile LONG gone = 0;              // finestra chiusa (WM_DESTROY): una copia del confronto che ricontrolla il disco smette (runSync)
+    volatile LONG gone = 0;              // finestra chiusa, o chiusa in attesa: smettono runSync (la rilettura di una copia del confronto) e cmpDeepRun
     // WM_APP_THUMB, WM_APP_DIRSIZE, WM_APP_LINKS già in coda: un messaggio per lotto
     volatile LONG thPosted = 0, dsPosted = 0, lkPosted = 0;
 };

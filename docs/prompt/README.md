@@ -10,8 +10,9 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
-| [172 · Prove a schermo col mouse vero: zip, copia lunga e il Maiusc+clic nel riquadro non attivo](172-prove-schermo-zip-copia-cursore.md) | pronto | 170 | — |
-| [171 · [z]f: i nit del confronto rimasti](171-correzioni-confronto-nit.md) | bozza | — | — |
+| [209 · Motore: cinque correzioni su animazioni, appunti e colonne](209-motore-correzioni.md) | pronto | — | 211 |
+| [210 · Motore: le prove e le misure che non girano](210-motore-prove.md) | pronto | 209 | — |
+| [211 · [z]f: sei correzioni su rinomina, confronto e zip](211-zf-correzioni.md) | pronto | — | 209 |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 

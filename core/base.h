@@ -88,12 +88,15 @@ __CRT_UUID_DECL(IWICBitmapSourceTransform, 0x3b16811b, 0x6a43, 0x4ec9, 0xb7, 0x1
 #endif
 #endif
 
-// Shader precompilati da build.bat (fxc). Se mancano, si compila a runtime.
+// Shader precompilati da build.bat (fxc). Se mancano, si compila a runtime; non quando build.bat li ha
+// appena scritti (ZF_SHADERS_FXC): li ha tolti un'altra compilazione e l'exe uscirebbe senza, in silenzio.
 #if defined(__has_include)
 #if __has_include("shader_vs.h") && __has_include("shader_ps.h")
 #include "shader_vs.h"
 #include "shader_ps.h"
 #define ZF_PRECOMPILED_SHADERS 1
+#elif defined(ZF_SHADERS_FXC)
+#error "shader precompilati spariti da build\gen (un'altra compilazione insieme?): riprova"
 #endif
 #endif
 

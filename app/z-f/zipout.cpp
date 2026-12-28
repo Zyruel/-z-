@@ -83,10 +83,9 @@ static void zipFailNotice(const ZipJob* j, const std::wstring& before) {
     notice(t, false);
 }
 
-// Trascinamento: il tasto è ancora premuto davvero (lo stato della coda e quello del mouse fisico,
-// che con i tasti scambiati è l'altro)
-static bool zipDragButtonDown() {
-    int vk = DD.armButton == MK_RBUTTON ? VK_RBUTTON : VK_LBUTTON;
+// Il tasto del mouse vk è ancora premuto davvero: lo stato della coda e quello del mouse fisico (che con i tasti
+// scambiati è l'altro). La coda sola resta "premuta" dopo un rilascio fuori dalla finestra senza cattura
+static bool mouseHeld(int vk) {
     int phys = (vk == VK_LBUTTON) != (GetSystemMetrics(SM_SWAPBUTTON) != 0) ? VK_LBUTTON : VK_RBUTTON;
     return GetKeyState(vk) < 0 && (GetAsyncKeyState(phys) & 0x8000) != 0;
 }
@@ -172,7 +171,7 @@ static void onZipJob(ZipJob* j) {
         break;
     case ZJ_DRAG: {
         if (j->gen != DD.zipWait) break; // rilasciato prima: niente trascinamento
-        bool down = zipDragButtonDown();
+        bool down = mouseHeld(DD.armButton == MK_RBUTTON ? VK_RBUTTON : VK_LBUTTON);
         DD.zipWait = 0;
         if (GetCapture() == A.hwnd) ReleaseCapture();
         if (j->failed) zipFailNotice(j, L"");

@@ -29,16 +29,18 @@ constexpr uint64_t CMP_MTIME_TOL = 2ull * 10000000ull;
 // riga dice "non verificata", senza dire uguale
 constexpr size_t   CMP_READ_BLOCK = 1u << 20;              // byte letti per volta da ognuno dei due file
 constexpr size_t   CMP_DEEP_GROUP_N = 128;                   // file letti per volta dal thread del contenuto: uno stop costa al più un gruppo
-constexpr size_t   CMP_READ_THREADS_MAX = 16;                // il più che la misura può provare (WaitForMultipleObjects ne vuole al massimo 64)
+constexpr size_t   CMP_READ_THREADS_MAX = 64;                // il più che un gruppo di lettura può avere (WaitForMultipleObjects ne aspetta al massimo 64)
 constexpr DWORD    CMP_WAIT_MS = 100;                      // l'attesa dei thread di lettura guarda stop() ogni tanto (cmpParallel)
-constexpr size_t   CMP_READ_THREADS = 8;                  // file letti insieme (a coppie) durante il confronto per contenuto
+constexpr size_t   CMP_READ_THREADS = 16;                  // file letti insieme (a coppie) durante il confronto per contenuto, su disco locale
+constexpr size_t   CMP_READ_THREADS_SLOW = 32;             // …con uno dei due lati in rete o su disco ottico (slowPath): ogni file costa un'attesa
 constexpr uint64_t CMP_DIR_MAX_ENTRIES = 200000;           // voci (file e cartelle) viste, di tutti e due i lati, per una cartella
 constexpr uint64_t CMP_DIR_MAX_READ = 8ull << 30;          // byte di contenuto letti (per lato) per una cartella; un file della lista non ha tetto
 constexpr uint64_t CMP_VERDICT_MAX = 200000;               // coppie di file ricordate (esito del confronto per contenuto, finché data e dimensione non cambiano)
 constexpr size_t   CMP_VERDICT_TRASH_N = 4096;             // esiti ricordati: oltre tanti, svuotando i nodi si liberano su un thread (cmpVerdictsClear), sotto qui sul thread dell'interfaccia
 constexpr size_t   CMP_PAIR_SCAN = 16;                    // cmpMerge: un gruppo di nomi con la stessa chiave si abbina a scansione fino a tanti confronti (lati per lati) o se un lato ha al più 2 voci, oltre ordinando per nome minuscolo
-constexpr double   CMP_DEEP_BATCH_MS = 100;                // il thread consegna gli esiti a lotti, al massimo uno ogni tanto (un rifacimento della vista ognuno)
-constexpr size_t   CMP_DEEP_BATCH_N = 512;                 // …o appena sono tanti
+constexpr double   CMP_DEEP_BATCH_MS = 100;                // il thread consegna esiti e avanzamento a questo ritmo (un lotto di esiti può rifare la vista)
+constexpr size_t   CMP_DEEP_BATCH_N = 512;                 // …o appena gli esiti sono tanti
+constexpr size_t   CMP_DIR_TICK_N = 256;                   // cmpDirRead: ogni tante voci si guarda se è ora di mandare l'avanzamento
 constexpr float LINK_W = 300;      // colonna Destinazione (cartelle con collegamenti): larghezza predefinita
 constexpr float LINK_MAX = 0.5f;   // colonna Destinazione: al massimo questa frazione dello spazio tra l'inizio della lista e la colonna dopo (mai più larga di Nome)
 constexpr float COL_NAME_MIN = 160; // spazio minimo della colonna Nome, dall'inizio della lista
@@ -60,6 +62,7 @@ constexpr double GOTO_STALE = 10000, GOTO_ASK_AGAIN = 30000;
 constexpr float GOTO_NAME_MAX = 0.6f; // pannello "Vai a": spazio massimo del nome, il resto al percorso
 constexpr int GOTO_RUN_WAIT_MAX = 1500; // "Vai a": quanto Invio aspetta la verifica del comando (ms), poi apre la voce scelta
 constexpr float MENU_KEYBOARD_X = 48; // menu aperto da tastiera sullo sfondo o in elenco: distanza dall'inizio della lista
+constexpr double MENU_AIM_HOLD = 400; // ms: dopo un menu chiuso da sé (cambiati i file), Invio e Canc non fanno niente
 // Pannello di anteprima: larghezza (a destra) e altezza (in basso) predefinite e minime
 // (impostazioni.txt le cambia), massime in frazione della finestra; in basso la lista sopra tiene
 // almeno PREVIEW_LIST_ROWS righe; icona grande per i file senza anteprima

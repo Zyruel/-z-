@@ -158,7 +158,8 @@ struct GoExec {
     std::wstring asked, askedCwd; // il testo da verificare (l'ultimo scritto) e la cartella aperta di allora
     std::wstring started;         // il testo per cui è partita l'ultima verifica
     bool busy = false;            // una verifica è in corso
-    bool have = false;            // l'esito per forText: si esegue (altrimenti è una cartella, o niente)
+    bool have = false;            // l'esito per forText: un file o un comando (altrimenti è una cartella, o niente)
+    bool zip = false;             // …ed è uno zip senza parametri: non si esegue, si apre come cartella (da ogni via)
     std::wstring forText, prog, params, cwd; // l'esito: file da lanciare, parametri, cartella di lavoro
     bool settled = false;         // l'esito per asked è arrivato (o non può partire): Invio non ha niente da aspettare
     std::wstring shownParams;     // i parametri della riga "Esegui": quelli dell'esito, o (riga rimasta dal testo di prima) quelli scritti ora
@@ -174,7 +175,7 @@ struct GoExec {
 
 struct GotoPanel {
     GoExec ex;
-    bool execRow = false;         // il primo risultato è la riga "Esegui"
+    bool execRow = false;         // il primo risultato viene dalla verifica: "Esegui", o il percorso di uno zip
     // "Confronta con…" (gotoOpenCompare): la cartella di partenza, a sinistra. Non vuota = "Vai a" sceglie la cartella di
     // destra del confronto: solo cartelle vere (non Questo PC, non archivi, non file), niente riga "Esegui", niente scheda
     // nuova, e la scelta apre la finestra del confronto invece di navigare. Vuota al chiudersi
@@ -327,7 +328,8 @@ static void onGotoDir(GoDirRes* r) {
 // (`notepad`, `cmd /k dir`). Capire se lo è tocca il disco e il registro, quindi lo fa un thread
 // (una verifica alla volta, la più recente); il thread UI mostra la riga "Esegui" quando l'esito
 // arriva, e Invio la lancia (su un altro thread, con ShellExecuteExW). Una cartella resta una
-// navigazione. Un nome senza percorso si cerca nella cartella aperta, poi nel PATH e in App Paths.
+// navigazione, e uno zip senza parametri si apre come lei. Un nome senza percorso si cerca nella cartella
+// aperta, poi nel PATH e in App Paths.
 struct GoRun {
     HWND hwnd = nullptr;
     bool launch = false;          // il lancio, non la verifica
@@ -411,7 +413,7 @@ static void gotoRunAsk(const std::wstring& t) {
 // l'esito per il testo di adesso non arriva
 static bool gotoExecKeeps(const std::wstring& t, std::wstring& params) {
     const GoExec& X = GT.ex;
-    if (X.settled || !X.have || X.forText.empty() || X.forText == t) return false;
+    if (X.settled || !X.have || X.zip || X.forText.empty() || X.forText == t) return false; // con i parametri uno zip si esegue: decide l'esito
     size_t n = X.forText.size() >= X.params.size() && X.forText.compare(X.forText.size() - X.params.size(), std::wstring::npos, X.params) == 0
                    ? X.forText.size() - X.params.size() : X.forText.size();
     while (n > 0 && X.forText[n - 1] == L' ') n--;
@@ -419,7 +421,7 @@ static bool gotoExecKeeps(const std::wstring& t, std::wstring& params) {
     if (t.size() > n && t[n] != L' ' && X.forText[n - 1] != L'"') return false; // il nome del programma continua
     size_t a = t.find_first_not_of(L' ', n);
     params = a == std::wstring::npos ? L"" : t.substr(a);
-    return true;
+    return !params.empty() || !zipNameEnd(X.prog, X.prog.size()); // tolti i parametri, uno zip non si esegue più
 }
 
 // Il lancio non è riuscito: il nome del file e il perché (annullato, cioè UAC rifiutato, non è un errore)
@@ -462,11 +464,13 @@ static void onGotoRun(GoRun* r) {
         X.params = r->params;
         X.shownParams = r->params;
         X.cwd = r->cwd;
+        X.zip = r->found && r->params.empty() && zipNameEnd(r->prog, r->prog.size());
         X.settled = true;
         X.started = X.asked; // riaperto "Vai a" con lo stesso testo mentre la verifica era in corso: basta questa
         // La riga compare (o sparisce) e diventa la voce attiva, a meno che si sia già scelta un'altra voce. Se
-        // c'era già (rimasta dal testo di prima) cambiano solo i suoi dati, che si leggono al disegno
-        if (GT.execRow != X.have) gotoSearch(GT.hot != 0);
+        // c'era già (rimasta dal testo di prima) cambiano solo i suoi dati, che si leggono al disegno; la riga di uno
+        // zip è un'altra, e si rifà l'elenco
+        if (GT.execRow != X.have || X.zip) gotoSearch(GT.hot != 0);
         if (X.wait) gotoWaitDone(false); // Invio premuto prima dell'esito
     } else {
         X.started.clear();
@@ -813,7 +817,15 @@ static void gotoSearch(bool keepHot) {
     if (run) gotoRunAsk(t); // un file o un comando? l'esito arriva da un thread (onGotoRun)
     std::wstring keptParams;
     bool kept = run && !t.empty() && gotoExecKeeps(t, keptParams); // la riga di prima, in attesa dell'esito per questo testo
-    if (run && !t.empty() && ((GT.ex.have && GT.ex.forText == t) || kept)) { // in cima, e voce attiva (hot = 0 qui sotto)
+    if (run && !t.empty() && GT.ex.have && GT.ex.forText == t && GT.ex.zip) {
+        // Uno zip da solo (percorso, anche tra virgolette o con %variabili%, o nome nella cartella aperta): in
+        // cima il suo percorso intero come voce, che si apre come cartella; una volta sola nell'elenco
+        GT.typed = GT.ex.prog;
+        GT.res.erase(std::remove_if(GT.res.begin(), GT.res.end(), [](const GoRes& r) { return samePath(gotoResPath(r), GT.ex.prog); }),
+                     GT.res.end());
+        GT.res.insert(GT.res.begin(), GoRes{ -2, 0, 0, 0 });
+        GT.execRow = true;
+    } else if (run && !t.empty() && ((GT.ex.have && GT.ex.forText == t) || kept)) { // in cima, e voce attiva (hot = 0 qui sotto)
         GT.ex.shownParams = kept ? keptParams : GT.ex.params;
         GT.res.insert(GT.res.begin(), GoRes{ -3, 0, 0, 0 });
         GT.execRow = true;
@@ -838,8 +850,8 @@ static void gotoSearch(bool keepHot) {
 }
 
 static const wchar_t* gotoNote() {
-    // Con "Esegui" la lista ha una voce vera: le note sono per l'elenco senza voci, e la cartella dei parametri
-    // (`app.exe C:\x\a.txt`) non è quella che si cerca
+    // Con "Esegui" (o col percorso di uno zip, che accende lo stesso execRow) la lista ha una voce vera: le note sono
+    // per l'elenco senza voci, e la cartella dei parametri (`app.exe C:\x\a.txt`) non è quella che si cerca
     if (GT.execRow) return nullptr;
     if (GT.absDir >= 0) {
         const GoDir& d = GT.dirs[GT.absDir];
@@ -876,7 +888,7 @@ static void gotoStart(const std::wstring& text) {
         menuClose();
         optionsClose();
         tipHide();
-        if (A.renaming) endRename(true); // come un clic fuori dalla casella
+        renameCommitAll();
         GT.open = true;
         GT.openedAt = nowMs();
         GT.fade = HoverFade();
@@ -947,9 +959,9 @@ static void gotoWaitStart(int i, bool newTab) {
     A.dirty = true;
 }
 
-// L'esito è arrivato (o è scaduto il tetto): si fa quello che Invio avrebbe fatto con l'esito in mano. "Esegui" se
-// c'è e la scelta era la prima voce; altrimenti la voce scelta, o la prima dell'elenco se la scelta era la riga
-// di prima. Allo scadere, la voce senza "Esegui"
+// L'esito è arrivato (o è scaduto il tetto): si fa quello che Invio avrebbe fatto con l'esito in mano. Se la scelta
+// era la prima voce, "Esegui" (uno zip da solo invece si apre); altrimenti la voce scelta, o la prima dell'elenco
+// se la scelta era la riga di prima. Allo scadere, la voce senza "Esegui"
 static void gotoWaitDone(bool timedOut) {
     GoExec& X = GT.ex;
     double ms = nowMs() - X.waitAt;
@@ -959,6 +971,7 @@ static void gotoWaitDone(bool timedOut) {
     if (timedOut) hitchLog("vai a: Invio senza esito della verifica, si apre la voce scelta", 0, ms);
     else if (ms > ui::LOG_RUN_WAIT) hitchLog("vai a: Invio ha aspettato la verifica del comando", X.have ? 1 : 0, ms);
     if (!timedOut && X.have && X.forText == X.asked && first) {
+        if (X.zip) { gotoGo(std::wstring(X.prog), tab); return; } // uno zip da solo si apre come cartella
         gotoRunLaunch();
         gotoClose();
         return;
@@ -1128,8 +1141,20 @@ struct GoRow {
     std::vector<uint8_t> markL, markS;
     int icon = MI_FOLDER;         // un MenuIcon (drawPanelItem)
     const std::wstring* iconPath = nullptr;
+    std::wstring zip;             // il percorso di uno zip, per la sua icona (gotoZipIcon)
     bool dim = false;
 };
+
+// Uno zip si apre come una cartella ma ha la sua icona, come nella lista e nella barra laterale (dall'estensione, senza
+// disco: una cartella vera che si chiama "x.zip" prende la stessa, come tra i preferiti)
+static void gotoZipIcon(GoRow& o, const std::wstring& path) {
+    size_t n = path.size();
+    while (n && path[n - 1] == L'\\') n--;
+    if (!zipNameEnd(path, n)) return;
+    o.zip.assign(path, 0, n);
+    o.icon = MI_FILE;
+    o.iconPath = &o.zip;
+}
 
 // Testo di una voce e lettere trovate. Le posizioni trovate nel percorso completo (where 1) si
 // riportano sul nome e sul percorso mostrati.
@@ -1152,6 +1177,7 @@ static void gotoRow(const GoRes& r, GoRow& o) {
     if (r.dir == -2) {
         o.label = GT.typed;
         o.markL.assign(o.label.size() + 1, 0);
+        gotoZipIcon(o, GT.typed);
         return;
     }
     if (r.dir == -1) {
@@ -1159,6 +1185,7 @@ static void gotoRow(const GoRes& r, GoRow& o) {
         o.label = g.label;
         o.icon = g.drive ? MI_DRIVE : MI_FOLDER;
         o.iconPath = &g.path;
+        if (!g.drive) gotoZipIcon(o, g.path); // preferiti e recenti
         labelFold = &g.labelFold;
         labelIsName = g.label == g.name;
         full = g.path;

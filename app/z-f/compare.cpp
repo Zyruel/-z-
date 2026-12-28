@@ -23,7 +23,9 @@
 // Il confronto è acceso per il riquadro di App? Non per l'anteprima di una cartella (PaneScope: App è la
 // sua lista, e il riquadro che la ospita non è collegato a lei)
 static bool cmpHere() { return A.pair.on && A.pair.compare && !g_inPane && pairSideOf(pairHereId()) >= 0; }
-static bool cmpHereSecond() { return cmpHere() && pairSideOf(pairHereId()) != A.pair.cmpFirst; }
+// Il riquadro di destra (lato 1): nella finestra del confronto i due riquadri stanno sempre uno accanto all'altro, il
+// lato 0 a sinistra, e non si scambiano (schede, divisioni e trascinamento del riquadro sono rifiutati: cmpWinRefuses)
+static bool cmpHereSecond() { return cmpHere() && pairSideOf(pairHereId()) == 1; }
 
 // --- il calcolo, sul thread ----------------------------------------------------------------------------
 
@@ -237,10 +239,19 @@ static bool cmpSnap(int k, CmpSide& out) {
     return true;
 }
 
+// L'avanzamento e gli anelli del lavoro lungo non valgono più
+static void cmpProgressDrop() {
+    A.pair.cmpDeepFrom = 0;
+    A.pair.cmpDeepPairs = 0;
+    A.pair.cmpRings.clear();
+    A.dirty = true;
+}
+
 // Una generazione nuova per il confronto: quella dell'ultima richiesta, che il risultato deve avere per valere, e
 // quella che il thread del lavoro lungo legge (cmpLatest) per smettere appena un'altra la supera
 static uint64_t cmpGenNew() {
     uint64_t g = workGen();
+    cmpProgressDrop(); // i numeri e gli anelli erano del lavoro di prima
     A.pair.cmpGen = g;
     if (!A.pair.cmpLatest) A.pair.cmpLatest = std::shared_ptr<volatile LONG64>(new volatile LONG64(0));
     InterlockedExchange64(A.pair.cmpLatest.get(), (LONG64)g);
@@ -249,6 +260,7 @@ static uint64_t cmpGenNew() {
 
 // Le righe unite non valgono più (le liste sono cambiate): si liberano
 static void cmpRowsDrop() {
+    cmpProgressDrop();
     A.pair.cmpBusy = 0;
     std::vector<CmpRow>().swap(A.pair.cmpRows);
     A.pair.cmpLen[0] = A.pair.cmpLen[1] = 0;
@@ -319,9 +331,8 @@ struct CmpRows {
     const CmpRow* r;
     uint32_t n;
     FileRows fr[2];         // le voci dei due lati (0 primo riquadro, 1 secondo), con il ColCtx delle colonne filtrate e raggruppate
-    int first;              // il lato che sta a sinistra (o in alto): «Solo a sinistra» e «Solo a destra» sono posti dello schermo, non lati della coppia. Quello di quando la vista è stata fatta (A.pair.cmpFirst), lo stesso delle etichette
     CmpRows(const std::vector<CmpRow>& rows, const Listing* l0, const Listing* l1, uint32_t cols)
-        : r(rows.data()), n((uint32_t)rows.size()), fr{ FileRows(l0, cols), FileRows(l1, cols) }, first(A.pair.cmpFirst) {}
+        : r(rows.data()), n((uint32_t)rows.size()), fr{ FileRows(l0, cols), FileRows(l1, cols) } {}
     uint32_t ent(uint32_t row, int side) const { return side ? r[row].b : r[row].a; }
     uint32_t count() const { return n; }
     // Il nome di qualunque dei due lati
@@ -345,8 +356,7 @@ struct CmpRows {
     TableBucket bucket(int col, uint32_t row) const {
         if (col == COL_STATE) {
             if (r[row].stato != CMP_ONLY) return { cmpGroupOf(r[row].stato), nullptr };
-            const int side = r[row].a != CMP_NOENT ? 0 : 1;
-            return { side == first ? (uint8_t)CMP_ONLY : CMP_GROUP_ONLY_2, nullptr };
+            return { r[row].a != CMP_NOENT ? (uint8_t)CMP_ONLY : CMP_GROUP_ONLY_2, nullptr }; // il lato 0 è quello di sinistra
         }
         const uint32_t a = r[row].a, b = r[row].b;
         if (col == COL_SIZE && a != CMP_NOENT && b != CMP_NOENT) {
@@ -615,9 +625,6 @@ static bool cmpViewBuild() {
     if (!cmpHere()) return false;
     const int me = pairSideOf(pairHereId()), other = 1 - me;
     const int ko = paneIndex(A.pair.pane[other]);
-    // Prima della verifica delle righe: anche il ripiego senza righe (columns.cpp, COL_STATE) e le etichette usano la
-    // disposizione di adesso, e cmpLayoutMoved non la ripropone di continuo
-    A.pair.cmpFirst = cmpFirstSide(&A.pair.cmpVert);
     if (!cmpRowsValidHere()) return false;
     // Da qui App è il riquadro dove si agisce (o che ha ricevuto le righe): ordine, filtri e gruppi sono i suoi, e l'altro li prende
     double t0 = nowMs();
@@ -705,9 +712,9 @@ static bool cmpScrollFollow() {
     A.scrollY = s->scrollY;
     A.scrollTarget = s->scrollTarget;
     clampScroll();
-    // L'altezza della lista può non essere la stessa nei due riquadri (uno sopra l'altro, o con l'anteprima in
-    // basso in uno solo): chi segue si ferma al suo scorrimento massimo e in fondo le righe possono non essere di
-    // fronte, ma nessuna riga di chi comanda diventa irraggiungibile
+    // L'altezza della lista può non essere la stessa nei due riquadri (l'anteprima in basso in uno solo): chi segue si
+    // ferma al suo scorrimento massimo e in fondo le righe possono non essere di fronte, ma nessuna riga di chi comanda
+    // diventa irraggiungibile
     return true;
 }
 
@@ -785,8 +792,28 @@ static void cmpCursorFollow(int from) {
     // estende dall'ultima voce cliccata (deciso il 20/12/2026, DESIGN §7, "Riquadro attivo")
     if (vi != A.sel && !g_activateByMouse) A.anchor = (int)A.view[(size_t)vi];
     A.sel = vi;
+    A.cursorMoved = A.cursorMoved || o.cursorMoved; // il cursore dell'altro, mosso, lo è anche qui
     ensureVisible();
     A.dirty = true;
+}
+
+// Le destinazioni arrivate (resort, o una rilettura), le prime righe unite o la fine del primo calcolo lungo hanno
+// rifatto anche la vista dell'altro lato: lì il cursore mai mosso segue la stessa regola (cursorToView, app.cpp)
+static void cmpOtherCursorToView() {
+    if (!cmpHere() || !cmpRowsValidHere()) return;
+    PaneOn on(paneIndex(A.pair.pane[1 - pairSideOf(pairHereId())]));
+    cursorToView();
+}
+
+// Il primo arrivo delle righe di due liste mette righe vuote tra le voci, e la fine del primo calcolo lungo sposta
+// quelle decise (gruppi o filtro per Stato): la voce selezionata può finire fuori vista. Il cursore mai mosso
+// va alla prima voce in vista nei due lati, come all'arrivo delle destinazioni (cursorToView: solo per Destinazione).
+// Una volta ciascuno (Listing::cmpPlaced e cmpDone): un riconfronto non sposta niente
+static void cmpRowsCursorToView() {
+    const int k = paneIndex(A.pair.pane[cmpLead()]);
+    if (k < 0) return;
+    PaneOn on(k);
+    cursorToViewNow();
 }
 
 // Le righe unite di prima per la lista riletta l (cmpCarry), finché non arriva il risultato nuovo: ogni voce di
@@ -874,6 +901,7 @@ static size_t cmpCarryMatch(const Listing* old, Listing* l, std::vector<uint32_t
 // selezione e lo scorrimento; la tinta e la colonna lampeggerebbero a ogni rilettura. Lo stesso per le righe
 // unite (cmpCarryRows), se valevano per le due liste di prima
 static void cmpCarry(const Listing* old, Listing* l) {
+    if (old) { l->cmpPlaced = old->cmpPlaced; l->cmpDone = old->cmpDone; } // anche se le righe cadono: un riconfronto non è un primo arrivo
     if (!old || old->cmp.empty() || !cmpHere()) return;
     const double t0 = nowMs();
     l->cmp.assign(l->e.size(), (uint8_t)CMP_NONE);
@@ -964,10 +992,12 @@ static void cmpFixAll() {
 //
 // Dopo l'unione per nome (cmpRun) restano righe "in calcolo" (CMP_BUSY): due file della stessa dimensione che solo
 // il contenuto distingue (per contenuto), e ogni cartella che c'è da tutte e due le parti. Un secondo thread le
-// risolve una alla volta, con priorità di I/O bassa come i totali delle cartelle (dirsize.cpp): prima i file,
-// perché si vedono subito e costano meno, poi le cartelle. Consegna a lotti (ui::CMP_DEEP_BATCH_MS e _N: ogni lotto
-// è un rifacimento della vista) e smette appena la generazione di cmpLatest non è più la sua: una navigazione, la
-// rilettura di una delle due cartelle, il confronto spento o l'opzione cambiata.
+// risolve, i file a gruppi e le cartelle una alla volta, leggendo più file insieme (comparefs.cpp): prima i file,
+// perché si vedono subito e costano meno, poi le cartelle. Consegna gli esiti a lotti (ui::CMP_DEEP_BATCH_MS e _N:
+// un lotto rifà la vista se dipende dallo Stato) e in mezzo l'avanzamento, al più uno ogni CMP_DEEP_BATCH_MS.
+// Smette appena la generazione di cmpLatest non è più la sua (una navigazione, la rilettura di una delle due
+// cartelle, il confronto spento o l'opzione cambiata) o la finestra si chiude, anche in attesa di un'operazione
+// sui file (WinLive::gone).
 
 // na e nb sono gli offset del nome nei `names` dei due lati: i percorsi interi li costruisce il thread (100.000
 // righe in calcolo: 33 ms sul thread UI, F12 «preparazione»), qui si copiano solo i numeri
@@ -976,7 +1006,9 @@ struct CmpDeepReq {
     HWND hwnd = nullptr;
     uint64_t gen = 0, id[2] = {};
     std::shared_ptr<volatile LONG64> latest;
+    std::shared_ptr<WinLive> live;  // la finestra che l'ha chiesto: chiusa, anche se aspetta ancora una copia (WinLive::gone), si smette
     bool byContent = false;
+    size_t threads = 0;            // quanti file si leggono insieme (CMP_READ_THREADS o _SLOW, deciso da cmpDeepStart)
     std::wstring path[2];           // le due cartelle
     std::vector<wchar_t> names[2];  // i nomi delle voci dei due lati (Listing::names), per gli offset dei lavori
     std::vector<CmpJob> jobs;
@@ -985,7 +1017,11 @@ struct CmpDeepReq {
 struct CmpDeepRes {
     uint64_t gen = 0, id[2] = {};
     std::vector<std::pair<uint32_t, uint8_t>> upd; // la riga e il suo stato nuovo (CMP_SAME, CMP_DIFF, CMP_DIRDIFF, CMP_OVER)
-    // Totali di tutto il lavoro fin qui (per F12)
+    // Le righe che si stanno leggendo adesso da almeno LOADING_AFTER: la cartella in visita, o i file presi e non
+    // finiti (l'anello nella colonna di mezzo, cmpRingsSet)
+    std::vector<uint32_t> reading;
+    uint64_t pairs = 0; // coppie di file decise fin qui, anche dentro le cartelle (l'avanzamento)
+    // Totali di tutto il lavoro fin qui (per F12; dirs anche per l'avanzamento)
     double ms = 0;
     uint64_t bytes = 0, entries = 0;
     uint32_t files = 0, dirs = 0;
@@ -993,15 +1029,50 @@ struct CmpDeepRes {
 ZF_WORK(WM_APP_CMPDEEP, CmpDeepRes)
 
 static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
-    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // I/O e CPU di sfondo: il thread muore con questo modo
+    SetThreadPriority(GetCurrentThread(), g_cmpPrio); // la visita con la priorità delle letture (comparefs.cpp)
     const double t0 = nowMs();
-    CmpGroup grp; // i thread di lettura: quanto il lavoro, non un gruppo di file
-    auto stop = [&r] { return workGone(r->latest.get(), r->gen); };
+#ifdef ZF_DEV
+    // Prove (confronto-messaggi-prova.py ricalcolo): quante volte il lavoro riparte, quante cartelle fa e quanto
+    // dura, finito o superato da una richiesta nuova
+    struct DeepLog {
+        double t0; uint32_t dirs = 0; bool done = false;
+        ~DeepLog() { hitchLogCount(done ? "confronto: lavoro finito" : "confronto: lavoro superato", dirs, nowMs() - t0); }
+    } deepLog{ t0 };
+#endif
+    CmpGroup grp(r->threads); // i thread di lettura: quanto il lavoro, non un gruppo di file
+    auto stop = [&r] { return workGone(r->latest.get(), r->gen) || InterlockedCompareExchange(&r->live->gone, 0, 0) != 0; };
     CmpDeepRes tot; // i totali, copiati in ogni lotto
     std::unique_ptr<CmpDeepRes> out(new CmpDeepRes());
     double last = t0;
-    // false: la finestra non c'è più (chiusa mentre si leggeva: non alza cmpLatest), e leggere ancora non serve a nessuno
-    auto flush = [&]() -> bool {
+    // Che cosa si sta leggendo, per l'anello: la cartella in visita (dirRow, da dirSince) e i file del gruppo (i lavori
+    // da grpFrom), ognuno da quando un lettore l'ha preso (since: GetTickCount64; 0 non preso, -1 letto, -2 nel lotto)
+    uint32_t dirRow = 0;
+    ULONGLONG dirSince = 0; // 0: nessuna cartella in visita
+    size_t grpFrom = 0, grpN = 0;
+    std::vector<LONG64> since;
+    std::vector<uint8_t> res;
+    std::vector<uint64_t> got;
+    volatile LONG64 pairs = 0; // le contano i lettori, anche dentro le visite
+    uint64_t sentPairs = 0;    // e ciò che l'ultimo messaggio ha detto, per non mandarne uno uguale
+    std::vector<uint32_t> sentReading;
+    // false: la finestra non c'è più, e leggere ancora non serve a nessuno. changed: manda solo se c'è qualcosa di
+    // nuovo (un messaggio è un frame: con una lettura lunga e l'anello fuori vista non se ne disegna nessuno)
+    auto flush = [&](bool changed = false) -> bool {
+        const ULONGLONG now = GetTickCount64();
+        if (dirSince && now - dirSince >= ui::LOADING_AFTER) out->reading.push_back(dirRow);
+        for (size_t k = 0; k < grpN; k++) {
+            const LONG64 s = InterlockedCompareExchange64(&since[k], 0, 0);
+            // In somma e non in differenza: un lettore può aver preso il file dopo che si è letto now
+            if (s > 0 && now >= (ULONGLONG)s + (ULONGLONG)ui::LOADING_AFTER) out->reading.push_back(r->jobs[grpFrom + k].row);
+        }
+        out->pairs = (uint64_t)InterlockedCompareExchange64(&pairs, 0, 0);
+        if (changed && out->upd.empty() && out->pairs == sentPairs && out->reading == sentReading) {
+            out->reading.clear();
+            last = nowMs();
+            return true;
+        }
+        sentPairs = out->pairs;
+        sentReading = out->reading;
         tot.ms = nowMs() - t0;
         out->gen = r->gen;
         out->id[0] = r->id[0];
@@ -1016,40 +1087,103 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
         last = nowMs();
         return ok;
     };
+    // L'esito del file k del gruppo nel lotto
+    auto take = [&](size_t k) {
+        const uint8_t v = res[k];
+        out->upd.emplace_back(r->jobs[grpFrom + k].row, v == CMR_SAME ? CMP_SAME : v == CMR_DIFF ? CMP_DIFF : CMP_OVER);
+        tot.bytes += got[k];
+        tot.files++;
+        InterlockedExchange64(&since[k], -2);
+    };
+    // Mentre il thread aspetta i lettori o visita una cartella: al massimo ogni CMP_DEEP_BATCH_MS un messaggio con
+    // l'avanzamento, anche senza esiti, se è cambiato. I file del gruppo già letti vanno con lui, o resterebbero «in
+    // coda» fino alla fine del gruppo. Superato, niente: una lettura annullata non è un esito
+    auto watchTick = [&] {
+        if (nowMs() - last < ui::CMP_DEEP_BATCH_MS || stop()) return;
+        for (size_t k = 0; k < grpN; k++)
+            if (InterlockedCompareExchange64(&since[k], 0, 0) == -1) take(k);
+        flush(true);
+    };
+    CmpWatch<decltype(watchTick)> watch{ &pairs, watchTick };
+    size_t dirFrom = 0; // le cartelle sono in coda ai file (cmpDeepStart)
+    while (dirFrom < r->jobs.size() && !r->jobs[dirFrom].dir) dirFrom++;
     for (size_t i = 0; i < r->jobs.size();) {
         if (stop()) return;
+        // Prima della prima cartella, con gli esiti dei file già consegnati. NTFS riporta l'orario di una cartella
+        // nell'elenco di quella sopra solo alla sua prima apertura, e l'osservatore lo dice: visitandole una per volta
+        // arriverebbe una rilettura per cartella, ognuna con il lavoro da capo. Con gli attributi di tutte chiesti
+        // insieme le correzioni arrivano insieme (ARCHITETTURA, «Gli orari delle cartelle»)
+        if (i == dirFrom) {
+            if (!out->upd.empty() && !flush()) return;
+#ifdef ZF_DEV
+            const double touchFrom = nowMs();
+#endif
+            cmpParallel(grp, r->jobs.size() - dirFrom, stop, [&](size_t k, CmpIo&) {
+                if (stop()) return;
+                const CmpJob& j = r->jobs[dirFrom + k];
+                cmpDirTouch(r->pathOf(0, j.na));
+                cmpDirTouch(r->pathOf(1, j.nb));
+            }, watch);
+#ifdef ZF_DEV
+            hitchLogCount("confronto: cartelle toccate", (unsigned)(2 * (r->jobs.size() - dirFrom)), nowMs() - touchFrom);
+#endif
+            if (stop()) return;
+        }
         if (r->jobs[i].dir) {
             const CmpJob& j = r->jobs[i++];
             CmpTreeStats ts;
-            uint8_t t = cmpTree(grp, r->pathOf(0, j.na), r->pathOf(1, j.nb), r->byContent, stop, ts);
+            dirRow = j.row;
+            dirSince = GetTickCount64();
+            uint8_t t = cmpTree(grp, r->pathOf(0, j.na), r->pathOf(1, j.nb), r->byContent, stop, ts, watch);
+            dirSince = 0;
             if (t == CMT_STOP) return;
             out->upd.emplace_back(j.row, t == CMT_SAME ? CMP_SAME : t == CMT_DIFF ? CMP_DIRDIFF : CMP_OVER);
             tot.entries += ts.entries;
             tot.bytes += ts.bytes;
             tot.dirs++;
+#ifdef ZF_DEV
+            deepLog.dirs++;
+#endif
         } else {
             // I file a gruppi, letti insieme (cmpParallel): un gruppo alla volta, perché un lotto di esiti non
             // aspetti la fine di tutti e perché fermarsi costi al più un gruppo
             size_t n = 0;
             while (i + n < r->jobs.size() && !r->jobs[i + n].dir && n < ui::CMP_DEEP_GROUP_N) n++;
-            std::vector<uint8_t> res(n, CMR_STOP);
-            std::vector<uint64_t> got(n, 0);
+            res.assign(n, CMR_STOP);
+            got.assign(n, 0);
+            since.assign(n, 0);
+            grpFrom = i;
+            grpN = n;
             cmpParallel(grp, n, stop, [&](size_t k, CmpIo& w) {
                 if (stop()) return;
+                InterlockedExchange64(&since[k], (LONG64)GetTickCount64());
+#ifdef ZF_DEV
+                // Prove (confronto-messaggi-prova.py avanzamento): ZF_CONTENUTO_FILE_LENTO=<ms> allunga la lettura di ogni file del gruppo
+                testDelay(L"ZF_CONTENUTO_FILE_LENTO");
+#endif
                 const CmpJob& j = r->jobs[i + k];
                 res[k] = cmpFilesEqual(w, r->pathOf(0, j.na), j.size, j.ma, r->pathOf(1, j.nb), j.size, j.mb, stop, &got[k]);
-            });
+                if (res[k] == CMR_STOP) return;
+                watch.pairDone();
+                InterlockedExchange64(&since[k], -1);
+            }, watch);
             if (stop()) return;
-            for (size_t k = 0; k < n; k++) {
-                uint8_t v = res[k];
-                out->upd.emplace_back(r->jobs[i + k].row, v == CMR_SAME ? CMP_SAME : v == CMR_DIFF ? CMP_DIFF : CMP_OVER);
-                tot.bytes += got[k];
-                tot.files++;
-            }
+            for (size_t k = 0; k < n; k++)
+                if (since[k] != -2) take(k);
+            grpN = 0;
             i += n;
         }
-        if ((out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS) && !flush()) return;
+#ifdef ZF_DEV
+        // Prove (confronto-messaggi-prova.py lotto-gesto): ZF_CONTENUTO_LENTO=<ms> allunga ogni gruppo di file o cartella
+        testDelay(L"ZF_CONTENUTO_LENTO");
+#endif
+        // Con un anello annunciato l'esito parte subito: la lettura dopo può stare a lungo in una sola chiamata, senza
+        // altri messaggi, e l'anello girerebbe su una riga finita
+        if ((out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS || !sentReading.empty()) && !flush()) return;
     }
+#ifdef ZF_DEV
+    deepLog.done = true;
+#endif
     flush();
 }
 
@@ -1061,6 +1195,8 @@ static void cmpDeepStart() {
     A.pair.cmpDeepFiles = A.pair.cmpDeepDirs = 0;
     A.pair.cmpDeepBytes = A.pair.cmpDeepEntries = 0;
     A.pair.cmpDeepMs = A.pair.cmpDeepPrepMs = 0;
+    A.pair.cmpProgFiles = A.pair.cmpProgDirs = 0;
+    cmpProgressDrop();
     // Quanto costa sul thread UI preparare i lavori (F12; nel registro se supera la soglia dei messaggi)
     struct PrepTime {
         double t0 = nowMs();
@@ -1081,8 +1217,9 @@ static void cmpDeepStart() {
     const bool inZip = l[0]->zipLen || l[1]->zipLen;    // dentro uno zip il disco non ha quei percorsi
     // Rete e unità ottiche (slowPath: solo sul thread UI, ed è questo): senza «per contenuto» una cartella non si
     // visita dentro, come i totali delle cartelle (dirsize.cpp) che lì non partono da soli. Con «per contenuto»
-    // l'utente ha chiesto di leggere, e la visita parte coi suoi tetti
-    const bool slowNoContent = !A.cmpByContent && (slowPath(l[0]->path) || slowPath(l[1]->path));
+    // l'utente ha chiesto di leggere, e la visita parte coi suoi tetti, con più letture insieme
+    const bool slow = slowPath(l[0]->path) || slowPath(l[1]->path);
+    const bool slowNoContent = !A.cmpByContent && slow;
     for (uint32_t i = 0; i < (uint32_t)A.pair.cmpRows.size(); i++) {
         const CmpRow& w = A.pair.cmpRows[i];
         if (w.stato != CMP_BUSY || w.a == CMP_NOENT || w.b == CMP_NOENT) continue;
@@ -1111,6 +1248,7 @@ static void cmpDeepStart() {
         j.mb = y.mtime;
         (j.dir ? dirs : r->jobs).push_back(std::move(j));
     }
+    const uint32_t nFiles = (uint32_t)r->jobs.size(), nDirs = (uint32_t)dirs.size();
     for (CmpJob& j : dirs) r->jobs.push_back(std::move(j));
     A.pair.cmpBusy = (uint32_t)(r->jobs.size() + skip->upd.size());
     if (!skip->upd.empty()) {
@@ -1125,12 +1263,24 @@ static void cmpDeepStart() {
     r->id[0] = A.pair.cmpId[0];
     r->id[1] = A.pair.cmpId[1];
     r->latest = A.pair.cmpLatest;
+    r->live = WIN_LIVE;
     r->byContent = A.cmpByContent;
+    r->threads = slow ? ui::CMP_READ_THREADS_SLOW : ui::CMP_READ_THREADS;
+#ifdef ZF_DEV
+    hitchLogCount("confronto: lavoro partito", (unsigned)r->jobs.size(), 0); // confronto-messaggi-prova.py ricalcolo
+    hitchLogCount("confronto: letture insieme", (unsigned)r->threads, 0);    // confronto-messaggi-prova.py ferma
+#endif
     for (int s = 0; s < 2; s++) { // le liste possono essere liberate dal thread UI mentre il thread lavora: ci vanno una copia dei nomi (una memcpy) e il percorso
         r->path[s] = l[s]->path;
         r->names[s] = l[s]->names;
     }
-    if (workStart<cmpDeepRun>(r)) return;
+    if (workStart<cmpDeepRun>(r)) {
+        A.pair.cmpProgFiles = nFiles;
+        A.pair.cmpProgDirs = nDirs;
+        A.pair.cmpDeepFrom = nowMs();
+        SetTimer(A.hwnd, 28, ui::LOADING_AFTER, nullptr); // l'avanzamento compare anche se non arriva nessun messaggio
+        return;
+    }
     // Il thread non parte: le righe non restano "in calcolo" per sempre, sono "non verificate"
     workStartFailed(L"Impossibile leggere il contenuto per il confronto");
     std::unique_ptr<CmpDeepRes> res(new CmpDeepRes());
@@ -1138,7 +1288,41 @@ static void cmpDeepStart() {
     res->id[0] = r->id[0];
     res->id[1] = r->id[1];
     for (const CmpJob& j : r->jobs) res->upd.emplace_back(j.row, (uint8_t)CMP_OVER);
-    onCmpDeep(res.release());
+    onCmpDeep(res.release(), false); // la vista la rifà onCompare, che chiama: la regola di fine calcolo viene dopo
+}
+
+// Nessuna riga è più "in calcolo" per la prima volta in queste due cartelle (un calcolo ripartito da una rilettura
+// non cambia niente: vale il primo che finisce): la regola di cmpRowsCursorToView è da rifare
+static void cmpDeepEnded(Listing* const l[2]) {
+    if (A.pair.cmpBusy || (l[0]->cmpDone && l[1]->cmpDone)) return;
+    l[0]->cmpDone = l[1]->cmpDone = true;
+    A.pair.cmpCursorDue = true;
+}
+
+// Le righe in lettura dell'ultimo messaggio prendono l'anello. Chi non si legge più lo tiene fino alla fine del primo
+// giro (DESIGN comune §5: un lavoro breve non è un lampo); senza animazioni nessun frame lo toglierebbe, va via subito
+static void cmpRingsSet(const std::vector<uint32_t>& reading) {
+    std::vector<CmpRing>& v = A.pair.cmpRings;
+    const double now = nowMs();
+    for (CmpRing& g : v) g.live = false;
+    for (uint32_t row : reading) {
+        if (row >= A.pair.cmpRows.size()) continue;
+        auto it = std::find_if(v.begin(), v.end(), [row](const CmpRing& g) { return g.row == row; });
+        if (it != v.end()) { it->live = true; continue; }
+        v.push_back(CmpRing{ row, A.pair.cmpRows[row].a, A.pair.cmpRows[row].b, now, true });
+    }
+    v.erase(std::remove_if(v.begin(), v.end(), [now](const CmpRing& g) { return !g.live && (!A.animations || now >= g.from + ui::SPIN_PERIOD); }), v.end());
+}
+
+// L'avanzamento e gli anelli si vedono: non mentre uno dei due riquadri sta leggendo un'altra cartella (ciò che il
+// lavoro dice riguarda quella che si sta lasciando)
+static bool cmpProgressLive() {
+    if (!A.pair.on || !A.pair.compare) return false;
+    for (int s = 0; s < 2; s++) {
+        const int k = paneIndex(A.pair.pane[s]);
+        if (k < 0 || paneSt(k).loading) return false;
+    }
+    return true;
 }
 
 // Un lotto di esiti: le righe e le voci dei due lati prendono il loro stato, e la vista si rifà dal riquadro di App
@@ -1167,11 +1351,35 @@ static void onCmpDeep(CmpDeepRes* raw, bool viewNow) {
     A.pair.cmpDeepEntries = r->entries;
     A.pair.cmpDeepFiles = r->files;
     A.pair.cmpDeepDirs = r->dirs;
+    A.pair.cmpDeepPairs = r->pairs;
+    cmpRingsSet(r->reading);
+#ifdef ZF_DEV
+    // Prove (confronto-messaggi-prova.py avanzamento): ZF_LOG_AVANZAMENTO scrive i conteggi e le righe in lettura di ogni messaggio
+    if (GetEnvironmentVariableW(L"ZF_LOG_AVANZAMENTO", nullptr, 0)) {
+        hitchLogCount("confronto: avanzamento, coppie", (unsigned)r->pairs, r->ms);
+        hitchLogCount("confronto: avanzamento, in lettura", (unsigned)r->reading.size(), r->ms);
+    }
+#endif
+    cmpDeepEnded(l);
     // Un lotto rifà la vista solo se ordine, gruppi o un filtro della coppia dipendono dallo Stato: altrimenti
-    // le righe stanno dove stavano (un rifacimento ogni 100 ms sotto un rettangolo di selezione o un trascinamento non
-    // cambia niente di ciò che l'utente ha in mano), e basta ridisegnare la colonna e la tinta. viewNow falso: lo fa chi chiama
-    if (!r->upd.empty() && viewNow && cmpViewUsesState()) cmpViewApply();
+    // le righe stanno dove stavano e basta ridisegnare la colonna e la tinta. viewNow falso: lo fa chi chiama
+    if (!r->upd.empty() && viewNow) cmpViewWhenIdle();
     A.dirty = true;
+}
+
+// La vista rifatta per i lotti di esiti, ma non sotto un gesto: le righe si muoverebbero sotto il mouse (rettangolo, file
+// premuto o trascinato, barra di scorrimento, secondo clic di un doppio clic…). Lo stato è già nelle righe e la colonna di
+// mezzo lo mostra; il timer 26 aspetta che rowsHeld sia falso, comunque finisca il gesto (rilascio, Esc, cattura persa).
+// A calcolo finito, con la vista rifatta, il cursore mai mosso torna in vista (cmpRowsCursorToView), anche lui non sotto un
+// gesto. viewDone: chi chiama ha appena rifatto la vista (onCompare), non la si ordina una seconda volta
+static void cmpViewWhenIdle(bool viewDone) {
+    const bool on = A.pair.on && A.pair.compare;
+    // Non su liste di cartelle nuove, ancora senza righe (cmpDone falso): le loro le sistema il primo arrivo (onCompare)
+    const bool due = !viewDone && on && cmpViewUsesState(), cursor = on && A.pair.cmpCursorDue && A.cur && A.cur->cmpDone;
+    if ((due || cursor) && rowsHeld()) { SetTimer(A.hwnd, 26, ui::DRAG_TICK, nullptr); return; }
+    KillTimer(A.hwnd, 26);
+    if (due) cmpViewApply();
+    if (cursor) { A.pair.cmpCursorDue = false; cmpRowsCursorToView(); }
 }
 
 // lParam nullptr: il confronto si è spento (cmpOff), si sistemano i riquadri
@@ -1186,7 +1394,9 @@ static void onCompare(CmpRes* raw) {
         if (!l[s] || l[s]->id != r->id[s]) return; // una riletta nel frattempo: la lista nuova ne ha chiesto un altro
     }
     A.pair.cmpMs = r->ms;
+    const bool first = !l[0]->cmpPlaced || !l[1]->cmpPlaced; // il primo arrivo delle righe per una delle due cartelle
     for (int s = 0; s < 2; s++) {
+        l[s]->cmpPlaced = true;
         l[s]->cmp = std::move(r->st[s]);
         A.pair.cmpId[s] = r->id[s];
         A.pair.cmpLen[s] = r->len[s];
@@ -1194,7 +1404,10 @@ static void onCompare(CmpRes* raw) {
     A.pair.cmpRows = std::move(r->rows);
     A.pair.cmpDirs = r->dirs;
     cmpDeepStart(); // le righe "in calcolo" (contenuto, cartelle): il resto lo dice un secondo thread, a lotti
+    cmpDeepEnded(l); // niente da calcolare (o tutto deciso subito): il primo calcolo è già finito
     cmpViewApply(); // la vista dei due, dal riquadro di App (con le righe che cmpDeepStart ha deciso subito)
+    if (first) { A.pair.cmpCursorDue = false; cmpRowsCursorToView(); }
+    else if (A.pair.cmpCursorDue) cmpViewWhenIdle(true); // la regola di fine calcolo non passa sotto un gesto
 }
 
 // Il conto delle finestre col confronto acceso (g_cmpOnWins, comparefs.cpp): gli esiti ricordati (g_cmpV) si liberano
@@ -1251,9 +1464,9 @@ static void cmpWithCommand(int id, int tab) {
     gotoOpenCompare(from);
 }
 
-// L'opzione "per contenuto" è cambiata (qui, o in un'altra finestra: appSettingsOther): un confronto acceso si
-// rifà da capo, perché lo stato di ogni coppia dipende da lei. Dalla generazione nuova il lavoro lungo di prima
-// smette da solo
+// L'opzione "per contenuto" è cambiata (qui, in un'altra finestra: appSettingsOther, o con impostazioni.txt
+// arrivato dopo le liste: onSideLoaded): un confronto acceso si rifà da capo, perché lo stato di ogni coppia
+// dipende da lei. Dalla generazione nuova il lavoro lungo di prima smette da solo
 static void cmpOptionChanged() {
     if (A.pair.on && A.pair.compare) cmpStart();
 }
@@ -1273,42 +1486,15 @@ static void cmpContentCommand() {
 
 // --- Copia → e Copia ← (DESIGN §10, "Azioni") ---------------------------------------------------------------
 
-// Il lato (0 o 1) del riquadro che sta a sinistra, o in alto se i due stanno uno sull'altro: il verso delle frecce
-// (vertical, se c'è: i due riquadri stanno uno sull'altro)
-static int cmpFirstSide(bool* vertical) {
-    if (vertical) *vertical = false;
-    int ka = paneIndex(A.pair.pane[0]), kb = paneIndex(A.pair.pane[1]);
-    if (ka < 0 || kb < 0) return 0;
-    const PaneState& a = paneSt(ka);
-    const PaneState& b = paneSt(kb);
-    if (std::fabs(a.paneX - b.paneX) > 1.f) return a.paneX < b.paneX ? 0 : 1;
-    if (vertical) *vertical = true;
-    return a.paneY <= b.paneY ? 0 : 1;
+static int cmpCopyKind(const Listing* l, uint32_t ei) {
+    const uint8_t st = cmpOf(l, ei);
+    if ((l->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY) && st != CMP_ONLY) { // una cartella che c'è dalle due parti (uguale, con differenze, ancora in calcolo): si salta, non si unisce
+        if (!CMP_COPY_MERGES_DIRS) return st == CMP_SAME ? CMPC_SAME : CMPC_HELD;
+    } else if (st == CMP_SAME) return CMPC_SAME; // già uguale: non c'è niente da fare, e senza un lavoro per dirlo
+    else if (st == CMP_BUSY || st == CMP_NONE) return CMPC_BUSY; // il contenuto lo sta ancora leggendo un thread, o la voce è appena comparsa e lo stato non è arrivato: non si sa se è diversa
+    else if (st == CMP_OVER) return CMPC_HELD; // non si è potuta verificare: non si sostituisce a occhi chiusi
+    return CMPC_ITEM;
 }
-
-// I riquadri hanno cambiato posto (panesLayout, a ogni disposizione): le chiavi «Solo a sinistra» e «Solo a destra» delle
-// righe e le etichette sono di come stavano quando la vista è stata fatta (A.pair.cmpFirst, cmpVert). Se non coincidono
-// più si chiede la vista nuova con un messaggio (non qui: panesLayout è in mezzo al frame). I due valori li aggiorna
-// solo cmpViewBuild (anche quando le righe non valgono): finché non ha girato, un altro layout manda un altro messaggio,
-// e il secondo non trova più niente da fare (cmpLayoutApply)
-static bool cmpLayoutStale() {
-    if (!A.pair.on || !A.pair.compare) return false;
-    bool vertical = false;
-    const int first = cmpFirstSide(&vertical);
-    return first != A.pair.cmpFirst || vertical != A.pair.cmpVert;
-}
-static void cmpLayoutMoved() {
-    if (!g_inPane && cmpLayoutStale()) PostMessageW(A.hwnd, WM_APP_COMPARE, 1, 0);
-}
-// Il messaggio di cmpLayoutMoved (WM_APP_COMPARE, wParam 1): la vista si rifà dal riquadro che comanda
-static void cmpLayoutApply() {
-    if (!g_inPane && !g_paneOther && cmpLayoutStale()) cmpViewApply();
-}
-
-// Il riquadro di App è il primo dei due (sinistra o alto): la sua copia va "a destra" (la voce del menu della lista).
-// vertical: i due stanno uno sull'altro, e la voce mostra ↓ e ↑ (la freccia del tasto resta → e ←: DESIGN §10)
-static bool cmpCopyRight(bool* vertical) { return pairSideOf(pairHereId()) == cmpFirstSide(vertical); }
-
 // M_CMP_TO_RIGHT (right) e M_CMP_TO_LEFT, Ctrl+Alt+→ e ←: le voci selezionate del riquadro di partenza vanno nella
 // cartella dell'altro, a prescindere da quale dei due è attivo. Quelle "uguali" non si toccano; una "solo qui" va
 // nella riga vuota di fronte; una "diversa" sostituisce quella di fronte (runSync: la nuova prima accanto, poi
@@ -1321,12 +1507,10 @@ static void cmpCopyCommand(bool right) {
         return;
     }
     if (g_syncRunning) { notice(L"Una copia del confronto è ancora in corso", true); return; } // anche il tasto tenuto premuto
-    bool vertical = false;
-    int first = cmpFirstSide(&vertical);
-    int from = right ? first : 1 - first, to = 1 - from;
+    int from = right ? 0 : 1, to = 1 - from; // il lato 0 è il riquadro di sinistra
     int kf = paneIndex(A.pair.pane[from]), kt = paneIndex(A.pair.pane[to]);
     if (kf < 0 || kt < 0) return;
-    const wchar_t* fromName = from == first ? (vertical ? L"di sopra" : L"di sinistra") : (vertical ? L"di sotto" : L"di destra");
+    const wchar_t* fromName = from == 0 ? L"di sinistra" : L"di destra";
     const Listing* src = paneSt(kf).cur;
     const Listing* dst = paneSt(kt).cur;
     // cmpRowsValid vuole i due riquadri nell'ordine dei lati (pane[0], pane[1]), non di partenza e arrivo
@@ -1346,14 +1530,9 @@ static void cmpCopyCommand(bool right) {
         for (uint32_t ei : A.view) {
             if (!A.selFlags[ei]) continue;
             const Entry& x = src->e[ei];
-            bool dir = (x.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
-            uint8_t st = src->cmp[ei];
-            if (dir && st != CMP_ONLY) { // una cartella che c'è dalle due parti (uguale, con differenze, ancora in calcolo): si salta, non si unisce
-                if (!CMP_COPY_MERGES_DIRS) { (st == CMP_SAME ? same : held)++; continue; }
-            } else if (st == CMP_SAME) { same++; continue; } // già uguale: non c'è niente da fare, e senza un lavoro per dirlo
-            else if (st == CMP_BUSY || st == CMP_NONE) { busy++; continue; } // il contenuto lo sta ancora leggendo un thread, o la voce è appena comparsa e lo stato non è arrivato: non si sa se è diversa
-            else if (st == CMP_OVER) { held++; continue; }   // non si è potuta verificare: non si sostituisce a occhi chiusi
-            items.push_back(SyncItem{ joinPath(src->path, src->name(x)), st });
+            const int k = cmpCopyKind(src, ei);
+            if (k != CMPC_ITEM) { (k == CMPC_SAME ? same : k == CMPC_BUSY ? busy : held)++; continue; }
+            items.push_back(SyncItem{ joinPath(src->path, src->name(x)), src->cmp[ei] });
         }
     }
     if (busy) { notice(L"Il contenuto è ancora in calcolo: riprova tra un momento", true); return; }
@@ -1438,6 +1617,46 @@ static bool cmpSwitchAt(int x, int y) {
     return A.cmpWin && A.cmpSwW > 0 && x >= A.cmpSwX && x < A.cmpSwX + A.cmpSwW && y >= A.cmpSwY && y < A.cmpSwY + A.cmpSwH;
 }
 
+// L'avanzamento del lavoro lungo nella barra in fondo del riquadro di destra, a sinistra dell'interruttore (DESIGN §7,
+// "Confrontare"): «3 di 10 cartelle · 12.400 file», senza cartelle «1.200 di 4.000 file», senza «Per contenuto» solo le
+// cartelle; dopo LOADING_AFTER, finché c'è qualcosa in calcolo. Se non ci sta si accorcia a «3 di 10», poi sparisce.
+// La larghezza è quella con tutte le cifre più larghe e, per i file dentro le cartelle (il totale non si conosce),
+// almeno quattro cifre: il filtro, che si adatta a ciò che resta, non balla. Dà il bordo destro libero
+static float drawBarCmpProgress(float right, float left, float y0) {
+    if (!A.cmpWin || !A.lastPane || !A.pair.cmpBusy || A.pair.cmpDeepFrom <= 0 || nowMs() - A.pair.cmpDeepFrom < ui::LOADING_AFTER
+        || !cmpProgressLive())
+        return right;
+    const uint32_t nDirs = A.pair.cmpProgDirs, nFiles = A.pair.cmpProgFiles;
+    std::wstring shortT, shortShape, full, fullShape;
+    if (nDirs) {
+        const std::wstring total = withThousands(nDirs), word = nDirs == 1 ? L" cartella" : L" cartelle";
+        shortT = withThousands(A.pair.cmpDeepDirs) + L" di " + total;
+        shortShape = total + L" di " + total;
+        full = shortT + word;
+        fullShape = shortShape + word;
+        if (A.cmpByContent) {
+            full += L" \x00B7 " + withThousands(A.pair.cmpDeepPairs) + L" file";
+            fullShape += L" \x00B7 " + withThousands(std::max<uint64_t>(A.pair.cmpDeepPairs, 1000)) + L" file";
+        }
+    } else {
+        const std::wstring total = withThousands(nFiles);
+        shortT = withThousands(A.pair.cmpDeepPairs) + L" di " + total;
+        shortShape = total + L" di " + total;
+        full = shortT + L" file";
+        fullShape = shortShape + L" file";
+    }
+    const std::wstring* t = &full;
+    float w = digitsWidth(fullShape.c_str(), (int)fullShape.size());
+    // Il posto è il testo più lo stacco che lo separa da ciò che sta a sinistra (il filtro)
+    if (w + px(ui::GAP_L) > right - left) {
+        t = &shortT;
+        w = digitsWidth(shortShape.c_str(), (int)shortShape.size());
+        if (w + px(ui::GAP_L) > right - left) return right;
+    }
+    drawText(right - textWidth(t->c_str(), (int)t->size()), y0 + floorf((A.statusH - F.lineH) * 0.5f), *t, C_DIM);
+    return right - w - px(ui::GAP_L);
+}
+
 // --- la colonna di mezzo (DESIGN §7, "Confrontare") ---------------------------------------
 //
 // Lo stato di ogni riga è un glifo colorato in una colonna sola, tra i due riquadri, al posto del bordo (paneGap, panes.cpp): niente
@@ -1494,15 +1713,21 @@ static void cmpColHead(const CmpColGeom& g, TableLayout& lay, TableHead& hd) {
 
 // Il glifo di una riga e lo stato che dice. vi: la voce nella vista del riquadro attivo, -1 se il posto è una riga vuota (la
 // voce c'è solo nell'altro). leftHere: il riquadro attivo è quello di sinistra. onLeft: dove sta la voce, per ◂ e ▸
-struct CmpColCell { int glyph = CG_NONE; uint8_t st = CMP_NONE; bool onLeft = false; };
+struct CmpColCell { int glyph = CG_NONE; uint8_t st = CMP_NONE; bool onLeft = false, ring = false; };
 static CmpColCell cmpColCellOf(int vi, bool leftHere) {
     CmpColCell c;
     if (vi < 0) {
         c.st = CMP_ONLY;
         c.onLeft = !leftHere;
     } else {
-        c.st = cmpOf(A.cur, A.view[(size_t)vi]);
+        const uint32_t ei = A.view[(size_t)vi];
+        c.st = cmpOf(A.cur, ei);
         c.onLeft = leftHere;
+        if (!A.pair.cmpRings.empty() && cmpProgressLive()) {
+            const double now = nowMs();
+            for (const CmpRing& g : A.pair.cmpRings)
+                if ((leftHere ? g.a : g.b) == ei && (g.live || now < g.from + ui::SPIN_PERIOD)) c.ring = true;
+        }
     }
     switch (c.st) {
     case CMP_DIFF: case CMP_DIRDIFF: c.glyph = CG_DIFF; break;
@@ -1537,7 +1762,7 @@ template <class Fn> static void cmpColEachRow(Fn&& fn) {
     oy -= floorf((1 - A.listFade) * px(ui::LIST_ENTER_DY));
     int s0, s1;
     tableSlotsInSpan(A, lines(), oy, oy + viewLen(), s0, s1);
-    const bool leftHere = cmpCopyRight(nullptr);
+    const bool leftHere = !cmpHereSecond();
     for (int s = s0; s < s1; s++)
         fn(cmpColCellOf(tableSlotItem(A, lines(), s), leftHere), A.listTop + tableSlotAlong(A, lines(), s) - oy);
 }
@@ -1579,7 +1804,15 @@ static void cmpColDraw(double dt) {
         tableHeadDraw(cmpColCols(), lay, A.cmpColWin, A, hd, 0, true, colFltMenu(), dt);
         if (A.cur && A.listH > 0) {
             clipBegin(x, A.listTop, x + w, A.listTop + A.listH);
-            cmpColEachRow([&](const CmpColCell& c, float y) { if (c.glyph) cmpColGlyphDraw(c.glyph, x, w, y); });
+            const float ringD = floorf(FI.lineH * ui::SPIN_SIZE);
+            // L'anello solo dove si vede (DESIGN comune §5): è l'unica animazione che chiede frame di continuo, e il
+            // ciclo del motore disegna anche a finestra ridotta o nascosta (chiusa in attesa di una copia)
+            const bool shown = IsWindowVisible(A.hwnd) && !IsIconic(A.hwnd);
+            cmpColEachRow([&](const CmpColCell& c, float y) {
+                const float cy = y + A.rowH * 0.5f;
+                if (c.ring && shown && cy >= A.listTop && cy < A.listTop + A.listH) drawSpinner(x + w * 0.5f, cy, ringD, C_DIM);
+                else if (c.glyph) cmpColGlyphDraw(c.glyph, x, w, y);
+            });
             // Entrando in una cartella i glifi si dissolvono come le righe dei lati (la stessa copertura di drawListItems)
             if (A.listFade < 1) rect(x, A.listTop, w, A.listH, fadeA(C_BG, (1 - A.listFade) * ui::LIST_ENTER_COVER));
             clipEnd();
@@ -1651,7 +1884,7 @@ static bool cmpColTip(int x, int y, int& kind, int& index) {
         return true;
     }
     cmpColEachRow([&](const CmpColCell& c, float ry) {
-        if (c.glyph && y >= ry && y < ry + A.rowH) { kind = TIP_CMPSTATE; index = c.st | (c.onLeft ? 0 : 0x100); }
+        if (c.glyph && y >= ry && y < ry + A.rowH) { kind = TIP_CMPSTATE; index = c.st | (c.onLeft ? 0 : 0x100) | (c.ring ? 0x200 : 0); }
     });
     return true;
 }
@@ -1669,7 +1902,15 @@ static std::wstring cmpColTipTitle(int index, std::wstring* note) {
         break;
     case CMP_DIRDIFF: t = L"Con differenze"; n = L"La cartella c'è da tutte e due le parti, ma dentro non è uguale"; break;
     case CMP_ONLY:    t = onLeft ? L"Solo a sinistra" : L"Solo a destra"; n = L"Dall'altra parte non c'è"; break;
-    case CMP_BUSY:    t = L"In calcolo"; n = L"Il contenuto si sta ancora leggendo"; break;
+    case CMP_BUSY:
+        if (index & 0x200) { // con l'anello: quella che si legge adesso
+            t = L"In lettura";
+            n = A.cmpByContent ? L"Si sta leggendo il contenuto" : L"Si sta guardando dentro la cartella";
+        } else {
+            t = L"In coda";
+            n = L"Si legge dopo le altre";
+        }
+        break;
     case CMP_OVER:    t = L"Non verificata"; n = L"Non si è potuta controllare (troppo grande, lenta o illeggibile)"; break;
     }
     if (note) *note = n;

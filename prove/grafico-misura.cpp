@@ -6,8 +6,8 @@
 // Dicembre 2026 (Ryzen 9 7900, RTX 5070 Ti), mediane: i numeri sono in docs/core/DESIGN.md §7,
 // "Grafico degli ultimi secondi", alla voce "costo" (con le strisce di rect, il modo scartato).
 // Compilare (da Bash, nella cartella del progetto; l'exe va in build\):
-//   cmd //c '.\build.bat prova prove\grafico-misura.cpp /Ibuild user32.lib'
-// (/Ibuild: gli shader precompilati da build.bat; senza, si compilano all'avvio da kShaderSrc)
+//   cmd //c '.\build.bat prova prove\grafico-misura.cpp user32.lib'
+// (gli shader precompilati li fa build.bat a ogni compilazione, in build\gen\prova)
 // Uso: build\grafico-misura.exe [--warp]   (--warp: il rendering software al posto della GPU)
 #define ZF_VERSION L"0.0.0"
 #define ZF_NAME L"[z] misura del grafico"

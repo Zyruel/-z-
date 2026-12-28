@@ -197,14 +197,16 @@ static Forward forwardToRunning(const std::wstring& path, const std::wstring& se
 }
 
 // Una finestra chiusa ma ancora in attesa di un'operazione sui file torna visibile (riaprire [z]f): anche `gone`
-// (messo da closeDeferred per fermare la rilettura di Copia → e ←) torna a 0, altrimenti la prima Copia dopo la
-// riapertura uscirebbe senza copiare
+// (messo da closeDeferred per fermare la rilettura di Copia → e ← e il lavoro del confronto) torna a 0, altrimenti la
+// prima Copia dopo la riapertura uscirebbe senza copiare; il confronto, fermato a metà (righe ancora in calcolo),
+// riparte, e quello già finito resta com'è
 static void closePendingUndo() {
     A.closePending = false;
     winHidden(false);
     sessionReshown();
+    if (A.pair.cmpBusy) cmpStart(); // prima di gone = 0: la generazione nuova non fa riprendere il lavoro fermato
     if (WIN_LIVE) InterlockedExchange(&WIN_LIVE->gone, 0);
-    ShowWindow(A.hwnd, SW_SHOW);
+    ShowWindow(A.hwnd, devDietro() ? SW_SHOWNA : SW_SHOW);
 }
 
 // Ricezione in una finestra del processo principale (findMainInstance)
@@ -391,6 +393,15 @@ static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
     workPost<WM_APP_STARTFAIL>(s.opener, new ProcStart{ s.opener, std::wstring(), std::wstring(), fail }, e);
 }
 
+static bool devDietro() {
+#ifdef ZF_DEV
+    static const bool on = GetEnvironmentVariableW(L"ZF_DIETRO", nullptr, 0) != 0;
+    return on;
+#else
+    return false;
+#endif
+}
+
 static int winRun(WinStart& s) {
     winStateNew();
     A.startOptions = s.options;
@@ -480,6 +491,14 @@ static int winRun(WinStart& s) {
         show = s.placeState == 1 ? (s.placeActive ? SW_SHOWMAXIMIZED : SW_MAXIMIZE) : s.placeState == 2 ? SW_SHOWMINNOACTIVE
              : s.placeActive ? SW_SHOWNORMAL : SW_SHOWNOACTIVATE;
     else if (s.behind) show = SW_SHOWNOACTIVATE; // un posto illeggibile (scritto a mano) non la porta davanti
+    // Nelle prove a messaggi anche una finestra aperta da dentro (il confronto, "Nuova finestra") va in
+    // fondo senza attivarsi (anche una salvata ingrandita, che qui si apre normale): chi la avvia non può
+    // chiederlo, e coprirebbe chi usa il PC
+    if (devDietro() && (show == SW_SHOWNORMAL || show == SW_SHOW || show == SW_SHOWDEFAULT || show == SW_SHOWNOACTIVATE
+                        || show == SW_MAXIMIZE)) {
+        SetWindowPos(A.hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        show = SW_SHOWNA; // com'è, senza attivarla né portarla in cima (poi: appWndProc)
+    }
     HWND fgBefore = GetForegroundWindow();
     winShowFirst(A.hwnd, show);
     // Per il registro della prova: loopStep la rimette a false quando attiva la finestra
@@ -684,8 +703,9 @@ static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> l
 }
 
 // --- i richiami della GPU del motore (core/hybrid.cpp) -------------------------------------------
-// Durante il nostro trascinamento, o sopra di noi quello di un altro, il passaggio alla GPU aspetta
-static bool appBusy() { return DD.own || DD.over; }
+// Durante il nostro trascinamento, o sopra di noi quello di un altro, o la selezione col mouse nella casella del
+// filtro, il passaggio alla GPU aspetta
+static bool appBusy() { return DD.own || DD.over || A.fltDrag || PV.pane.fltDrag; }
 
 // La finestra è su un device nuovo (glifi e icone li ha già sistemati il motore): la texture
 // dell'anteprima, quelle dei riquadri non attivi e le miniature tornano dalle copie in RAM

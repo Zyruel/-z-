@@ -17,6 +17,12 @@
 #include "../app/z-f/listing.cpp"
 static void dirSizeFill(Listing*) {}
 static void linksFind(Listing*) {}
+// Quella vera è in columns.cpp, che qui non si include: qui l'ordine per nome, senza cartelle prima
+static void sortListing(const Listing* l, std::vector<uint32_t>& o, int, bool) {
+    o.resize(l->e.size());
+    for (uint32_t i = 0; i < (uint32_t)o.size(); i++) o[i] = i;
+    std::sort(o.begin(), o.end(), [l](uint32_t a, uint32_t b) { return keyCmp(l, l->e[a], l->e[b]) < 0; });
+}
 #include "../app/z-f/zip.cpp"
 #include "../app/z-f/lnk.cpp" // netPlacesRead, chiamata da listing.cpp
 

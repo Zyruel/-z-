@@ -5,11 +5,11 @@
 # Uso (da Bash, nella cartella del progetto):
 #   bash prove/confronto.sh <prove/programma.cpp> [ref, predefinito HEAD] [giri, predefinito 5]
 # Prima: una copia di lavoro temporanea sul ref (git worktree, in build\confronto-prima), con il
-# programma della cartella, il build.bat della cartella (le stesse opzioni di cl per tutti e due),
-# gli shader di build\ e, se il programma compila [z]f senza wWinMain (ZF_NO_MAIN) e il ref non ha
-# ancora la guardia, app\z-f\main.cpp della cartella. La copia si toglie alla fine, anche se la
-# compilazione o un'esecuzione falliscono.
-# Le opzioni di cl (librerie, /Ibuild) sono quelle scritte in cima al programma, nella riga
+# programma della cartella, il build.bat della cartella (le stesse opzioni di cl per tutti e due;
+# gli shader li precompila lui, da quelli della copia) e, se il programma compila [z]f senza
+# wWinMain (ZF_NO_MAIN) e il ref non ha ancora la guardia, app\z-f\main.cpp della cartella. La copia
+# si toglie alla fine, anche se la compilazione o un'esecuzione falliscono.
+# Le opzioni di cl (librerie, /Icore…) sono quelle scritte in cima al programma, nella riga
 # "build.bat prova prove\<programma>.cpp …": un posto solo.
 # I due exe vanno in build\misura\ (<programma>-prima.exe e -dopo.exe), dove si eseguono: il registro
 # dei rallentamenti va accanto all'exe e non in build\z-f-log.txt.
@@ -83,7 +83,6 @@ git worktree add --detach -q "$wt" "$commit"
 mkdir -p "$wt/prove" "$wt/build" "$misura"
 cp "prove/$nome.cpp" "$wt/prove/"
 cp build.bat "$wt/"
-for s in build/shader_vs.h build/shader_ps.h; do [ -f "$s" ] && cp "$s" "$wt/build/"; done
 if grep -q '^#define ZF_NO_MAIN' "prove/$nome.cpp" && [ -f "$wt/app/z-f/main.cpp" ] && ! grep -q 'ZF_NO_MAIN' "$wt/app/z-f/main.cpp"; then
     echo "il ref non ha la guardia ZF_NO_MAIN: app/z-f/main.cpp della cartella"
     cp app/z-f/main.cpp "$wt/app/z-f/"

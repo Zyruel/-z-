@@ -448,6 +448,8 @@ static int textWidth(const wchar_t* s, int n) {
     for (int i = 0; i < n;) w += glyphGet(decodeUtf16(s, n, i)).adv;
     return w;
 }
+static int textWidth(const std::wstring& s) { return textWidth(s.c_str(), (int)s.size()); }
+static int textWidth(const wchar_t* s) { return textWidth(s, (int)wcslen(s)); } // senza costruire una stringa
 
 // Larghezza del testo con le cifre più larghe al posto di quelle vere: con le cifre tabulari
 // (Segoe UI) è esatta, con un carattere a cifre proporzionali è per eccesso, quindi non tronca. Per
@@ -496,6 +498,11 @@ static float drawTextMarked(float x, float y, const wchar_t* s, int n, uint32_t 
 
 static float drawText(float x, float y, const wchar_t* s, int n, uint32_t col, float maxX = 1e9f) {
     return drawTextMarked(x, y, s, n, col, maxX, nullptr, 0);
+}
+// Senza la lunghezza, per un testo terminato da 0. Senza questa forma un testo fisso con maxX sarebbe
+// ambiguo tra quella sopra e quella di std::wstring, e senza maxX costruirebbe una stringa a ogni frame
+static float drawText(float x, float y, const wchar_t* s, uint32_t col, float maxX = 1e9f) {
+    return drawText(x, y, s, (int)wcslen(s), col, maxX);
 }
 
 // Testo su più righe (spiegazioni delle opzioni): fine della riga che comincia in start e sta in
@@ -729,6 +736,10 @@ static void clipSetText(ClipSet* raw) {
 // chiuso, rinomina finita o uscita dalla vista) non si clicca più dove l'aveva lasciata drawField
 static thread_local uint64_t g_frame = 0;
 
+// La posizione prima di i in t. Un carattere fuori dal piano base (un'emoji) sono due unità, e non ci si
+// ferma in mezzo: per la casella (frecce, Backspace) e per il Backspace dalla lista
+static int textPrevPos(const std::wstring& t, int i) { return i > 1 && IS_SURROGATE_PAIR(t[i - 2], t[i - 1]) ? i - 2 : i - 1; }
+
 struct TextField {
     std::wstring text;
     int caret = 0, anchor = 0; // la selezione va da anchor a caret
@@ -754,6 +765,13 @@ struct TextField {
         caret += (int)s.size();
         anchor = caret;
     }
+    // Un Taglia che gli appunti non hanno preso: il testo torna in at, di nuovo selezionato
+    void restoreCut(int at, const std::wstring& s) {
+        text.insert((size_t)at, s);
+        anchor = at;
+        caret = at + (int)s.size();
+    }
+    int nextPos(int i) const { return i + 1 < (int)text.size() && IS_SURROGATE_PAIR(text[i], text[i + 1]) ? i + 2 : i + 1; }
     static bool isSep(wchar_t c) { return c == L' ' || c == L'\\' || c == L'/' || c == L'.' || c == L'_' || c == L'-'; }
     int wordLeft(int i) const {
         while (i > 0 && isSep(text[i - 1])) i--;
@@ -782,12 +800,14 @@ struct TextField {
             if ((float)textWidth(text.c_str(), m) < t) lo = m + 1;
             else hi = m;
         }
-        if (lo > 0 && t - (float)textWidth(text.c_str(), lo - 1) < (float)textWidth(text.c_str(), lo) - t) lo--;
-        // Mai tra le due metà di un carattere fuori dal piano base (un'emoji): una lettera scritta lì
-        // spezzerebbe il nome. Si va prima del carattere
-        if (lo > 0 && lo < (int)text.size() && text[lo] >= 0xDC00 && text[lo] <= 0xDFFF &&
-            text[lo - 1] >= 0xD800 && text[lo - 1] <= 0xDBFF)
-            lo--;
+        // Mai tra le due metà di un carattere fuori dal piano base (un'emoji: una lettera scritta lì
+        // spezzerebbe il nome): prima di scegliere si va alla sua fine, così il mezzo è quello del carattere
+        // intero e non della metà spaiata
+        if (lo > 0 && lo < (int)text.size() && IS_SURROGATE_PAIR(text[lo - 1], text[lo])) lo++;
+        if (lo > 0) {
+            int p = textPrevPos(text, lo);
+            if (t - (float)textWidth(text.c_str(), p) < (float)textWidth(text.c_str(), lo) - t) lo = p;
+        }
         return lo;
     }
     // Clic: il cursore lì (shift: la selezione si allunga fin lì); doppio clic: la parola, come in
@@ -808,25 +828,25 @@ struct TextField {
         switch (vk) {
         case VK_LEFT:
             if (hasSel() && !shift) moveTo(selA(), false);
-            else moveTo(ctrl ? wordLeft(caret) : caret - 1, shift);
+            else moveTo(ctrl ? wordLeft(caret) : textPrevPos(text, caret), shift);
             return true;
         case VK_RIGHT:
             if (hasSel() && !shift) moveTo(selB(), false);
-            else moveTo(ctrl ? wordRight(caret) : caret + 1, shift);
+            else moveTo(ctrl ? wordRight(caret) : nextPos(caret), shift);
             return true;
         case VK_HOME: moveTo(0, shift); return true;
         case VK_END: moveTo((int)text.size(), shift); return true;
         case VK_BACK:
             if (hasSel()) eraseSel();
             else if (caret > 0) {
-                int a = ctrl ? wordLeft(caret) : caret - 1;
+                int a = ctrl ? wordLeft(caret) : textPrevPos(text, caret);
                 text.erase((size_t)a, (size_t)(caret - a));
                 caret = anchor = a;
             }
             return true;
         case VK_DELETE:
             if (hasSel()) eraseSel();
-            else if (caret < (int)text.size()) text.erase((size_t)caret, (size_t)((ctrl ? wordRight(caret) : caret + 1) - caret));
+            else if (caret < (int)text.size()) text.erase((size_t)caret, (size_t)((ctrl ? wordRight(caret) : nextPos(caret)) - caret));
             return true;
         }
         if (ctrl) {

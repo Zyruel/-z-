@@ -199,6 +199,7 @@ static void crumbRun(std::unique_ptr<CrumbReq> r) {
 // Apre il menu del percorso con le voci date (label, percorso, icona, attenuata)
 static void crumbMenuOpen(int seg, const std::vector<std::wstring>& labels, const std::vector<std::wstring>& paths,
                           const std::vector<uint8_t>& dim, int icon, const std::wstring& hotName, const wchar_t* emptyText) {
+    renameCommitAll(); // un menu è «fare altro», anche quello che arriva dopo la lettura con un F2 nel frattempo
     double t0 = nowMs();
     PopupMenu& m = A.menu;
     m.items.clear();
@@ -305,10 +306,8 @@ static bool crumbClick(int x, int y) {
     return true;
 }
 
-// Clic centrale: segmento in una nuova scheda
-static bool crumbMiddle(int x, int y) {
+// Il segmento sotto il punto (non "…" né una "›"), per il clic centrale che lo apre in una nuova scheda; -1: nessuno
+static int crumbSegAt(int x, int y) {
     int id = crumbHit(x, y);
-    if (id < 0 || id == CRUMB_ELL || (id & 1)) return false;
-    tabNew(CB.segs[id / 2].path, false);
-    return true;
+    return id < 0 || id == CRUMB_ELL || (id & 1) ? -1 : id / 2;
 }

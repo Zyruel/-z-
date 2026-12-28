@@ -23,6 +23,12 @@ struct SideItem {
     uint64_t total = 0, free = 0;
 };
 
+// MENU_LIST: ciò su cui il menu agirebbe, preso all'apertura (menu.cpp, menuAimNow)
+struct MenuAim {
+    std::wstring what;
+    bool undo = false, redo = false; // sullo sfondo: le voci Annulla e Ripeti erano accese
+};
+
 // I campi di [z]f del menu: A.menu.side e gli altri si scrivono come se fossero di PopupMenu
 struct MenuExtra {
     // MENU_SIDE: la voce stessa, ritrovata per percorso e tipo quando si esegue (sideFind): una
@@ -34,4 +40,5 @@ struct MenuExtra {
     std::vector<SideItem> groupItems;
     bool preview = false; // della lista dell'anteprima (voci, sfondo, vista): si esegue nel suo PaneScope
     std::wstring forPath;  // …e di questa sua cartella: se intanto è cambiata, non si esegue
+    MenuAim aim;           // MENU_LIST
 };

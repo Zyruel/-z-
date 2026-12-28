@@ -13,8 +13,9 @@ static const TableColDef kColDefs[COL_COUNT] = {
     { L"Tipo",           L"Ordina per tipo",              L"Filtra per tipo",              "tipo",         false, false, ui::TYPE_W, true },
     { L"Data creazione", L"Ordina per data di creazione", L"Filtra per data di creazione", "creazione",    false, true,  ui::DATE_W, false },
     { L"Attributi",      L"Ordina per attributi",         L"Filtra per attributi",         "attributi",    false, false, ui::ATTR_W, false },
-    // Stato: solo con il confronto acceso (colWanted), per questo non si sceglie dal menu delle colonne:
-    // il suo bit di colOn non conta mai, e resta spento anche per chi aggiorna da un file di prima
+    // Stato: mai una colonna dei riquadri (colApplies; nella finestra del confronto è quella di glifi in mezzo), per
+    // questo non si sceglie dal menu delle colonne: il suo bit di colOn non conta mai, e resta spento anche per chi
+    // aggiorna da un file di prima
     { L"Stato",          L"Ordina per stato",             L"Filtra per stato",             "stato",        false, false, ui::STATE_W, false },
 };
 // Da sinistra, dopo Nome (che c'è sempre)
@@ -23,23 +24,29 @@ static const int kColOrder[COL_COUNT - 1] = { COL_LINK, COL_TYPE, COL_DATE, COL_
 // sotto COL_NAME_MIN: prima le meno usate, per ultime data e dimensione, e lo Stato, che è il motivo
 // per cui il confronto è acceso
 static const int kColYield[COL_COUNT - 1] = { COL_LINK, COL_ATTR, COL_CTIME, COL_TYPE, COL_DATE, COL_SIZE, COL_STATE };
-// Le colonne dei file per le funzioni del motore (core/table-cols.cpp); kCols[c] è la definizione
-static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield };
+// Le colonne dei file per le funzioni del motore (core/table-cols.cpp); kCols[c] è la definizione. Quelle
+// che non stanno nemmeno al minimo si nascondono (hideUnfit, l'ultimo campo: DESIGN comune §7)
+static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield, true };
 
-// La colonna c ha senso nella lista di App ed è tra quelle scelte (menu delle colonne). Questo PC
-// ha il tipo di unità e, con un'unità o un percorso di rete, Destinazione (\\server\condivisione,
-// listing.cpp); altrove Destinazione c'è solo con almeno un collegamento (links.cpp);
-// l'anteprima a destra (noDate) ha solo Dimensione
-static bool colWanted(int c, bool noDate) {
+// La colonna c, se scelta, ha senso nella lista di App a una qualche larghezza. Questo PC ha il tipo di
+// unità e, con un'unità o un percorso di rete, Destinazione (\\server\condivisione, listing.cpp); altrove
+// Destinazione c'è solo con almeno un collegamento (links.cpp); l'anteprima a destra (noDate) ha solo
+// Dimensione
+static bool colApplies(int c, bool noDate) {
     if (c == COL_NAME) return true;
-    if (A.cur && A.cur->isDrives) return c == COL_TYPE || (c == COL_LINK && (A.colOn >> c & 1) && !A.cur->lnk.empty());
+    if (A.cur && A.cur->isDrives) return c == COL_TYPE || (c == COL_LINK && !A.cur->lnk.empty());
     // Stato: mai una colonna dei riquadri. Il confronto c'è solo nella finestra del confronto, e lì lo Stato è la colonna di
     // glifi tra i due riquadri (compare.cpp, cmpColDraw): i riquadri non hanno la colonna né la parola «manca» (DESIGN §10)
     if (c == COL_STATE) return false;
-    if (!(A.colOn >> c & 1)) return false;
     if (noDate) return c == COL_SIZE;
     if (c == COL_LINK) return A.cur && !A.cur->lnk.empty();
     return true;
+}
+// La colonna c ha senso ed è tra quelle scelte (menu delle colonne); Tipo in Questo PC c'è sempre.
+// Se poi ci sta lo decide la disposizione (tableColsPlace)
+static bool colWanted(int c, bool noDate) {
+    bool fixed = c == COL_TYPE && A.cur && A.cur->isDrives;
+    return colApplies(c, noDate) && (c == COL_NAME || fixed || (A.colOn >> c & 1));
 }
 // In Elenco e Icone la colonna c ha la sua etichetta per ordinare nell'intestazione (render.cpp):
 // le colonne di Dettagli, tranne Destinazione
@@ -159,9 +166,8 @@ static const wchar_t* const kSizeLabels[] = { L"Cartelle", L"Vuoti", L"Fino a 16
                                               L"Fino a 1 GB", L"Fino a 4 GB", L"Oltre 4 GB" };
 static const wchar_t* const kAttrLabels[] = { L"Sola lettura (R)", L"Nascosto (H)", L"Sistema (S)", L"Archivio (A)",
                                               L"Compresso (C)", L"Crittografato (E)", L"Nessun attributo" };
-// per chiave di gruppo (cmpGroupOf, CMP_GROUP_ONLY_2); i due «Solo a…» con le due liste stanno uno sopra l'altro si dicono «Solo sopra» e «Solo sotto» (colValueLabel)
+// per chiave di gruppo (cmpGroupOf, CMP_GROUP_ONLY_2)
 static const wchar_t* const kCmpLabels[] = { L"In calcolo", L"Diversi", L"Solo a sinistra", L"Uguali", L"Non verificate", L"Solo a destra" };
-static const wchar_t* const kCmpLabelsVert[] = { L"Solo sopra", L"Solo sotto" };
 static constexpr int kAttrKeys = (int)(sizeof(kAttrLabels) / sizeof(kAttrLabels[0])); // le lettere e AK_NONE
 static_assert(kAttrKeys == kAttrN + 1, "un'etichetta per lettera, più Nessun attributo");
 static constexpr int kYearTable = 1980; // gli inizi d'anno precalcolati arrivano fin qui; prima si calcolano voce per voce
@@ -281,7 +287,7 @@ static TableBucket colBucket(int col, uint32_t i, const ColCtx& c) {
     }
     case COL_STATE: {
         // Il ripiego senza righe valide (cmpViewBuild: righe in calcolo, liste cambiate) guarda le voci del riquadro, che
-        // non sanno il lato: «solo qui» di quello che sta a destra (o sotto) è la chiave 5, come nelle righe unite
+        // non sanno il lato: «solo qui» di quello di destra è la chiave 5, come nelle righe unite
         // (CmpRows::bucket), o un filtro su «Solo a destra» lo svuoterebbe per qualche fotogramma
         const uint8_t g = cmpGroupOf(cmpOf(l, i));
         if (g == CMP_ONLY && l == A.cur && cmpHereSecond()) return { CMP_GROUP_ONLY_2, nullptr };
@@ -310,10 +316,7 @@ static std::wstring colValueLabel(int col, const TableValue& v) {
         for (int i = 0; i < kAttrKeys; i++) if (v.key == 1u << i) return kAttrLabels[i];
         return L"";
     case COL_STATE: {
-        if (v.key >= sizeof(kCmpLabels) / sizeof(kCmpLabels[0])) return L"";
-        // Come stavano i riquadri quando la vista è stata fatta (A.pair.cmpVert), non adesso: le etichette e le chiavi sono dello stesso momento
-        const bool vertical = (v.key == CMP_ONLY || v.key == CMP_GROUP_ONLY_2) && cmpHere() && A.pair.cmpVert;
-        return vertical ? kCmpLabelsVert[v.key == CMP_GROUP_ONLY_2] : kCmpLabels[v.key];
+        return v.key < sizeof(kCmpLabels) / sizeof(kCmpLabels[0]) ? kCmpLabels[v.key] : L"";
     }
     }
     return L"";

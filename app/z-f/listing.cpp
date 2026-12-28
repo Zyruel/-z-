@@ -49,9 +49,15 @@ struct Listing {
     // almeno uno, l'elenco ha la colonna Destinazione.
     std::vector<uint32_t>   lnk;
     std::vector<LinkTarget> lnkTo;
+    // Destinazioni arrivate con un gesto in corso: l'ordine per Destinazione è da rifare (links.cpp, timer 27)
+    bool                    lnkResort = false;
     // Il confronto con la cartella collegata (compare.cpp): lo stato di ogni voce, per indice di e (CMP_*).
     // Vuoto senza confronto o finché non è calcolato; lo scrive solo il thread UI, all'arrivo del risultato
     std::vector<uint8_t>    cmp;
+    // Le righe del confronto sono già arrivate, col cursore mai mosso passato in vista (onCompare): lo portano le
+    // riletture (cmpCarry), non una cartella nuova. Il confronto si accende solo alla nascita della sua finestra.
+    // cmpDone: lo stesso per la fine del primo calcolo lungo (cmpDeepEnded)
+    bool                    cmpPlaced = false, cmpDone = false;
     const wchar_t* name(const Entry& x) const { return names.data() + x.nameOff; }
     const wchar_t* lowerName(const Entry& x) const { return lower.data() + x.nameOff; }
 };
@@ -69,8 +75,8 @@ enum { COL_NAME = 0, COL_DATE = 1, COL_SIZE = 2, COL_LINK = 3, COL_TYPE = 4, COL
 enum : uint8_t { CMP_NONE = 0, CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER };
 constexpr uint8_t CMP_GROUP_OVER = 4; // la chiave del gruppo «Non verificate» (kCmpLabels, columns.cpp); 0..3 sono gli stati (la 5 è sotto)
 // Le righe unite del confronto (compare.cpp) distinguono il lato di «solo qui»: la chiave 2 (CMP_ONLY) è «Solo a
-// sinistra» (o sopra), questa è «Solo a destra» (o sotto). Una lista sola, senza l'altra di fronte, dà 2; il
-// riquadro di destra (o sotto) dà 5 (FileRows::bucket, cmpHereSecond)
+// sinistra», questa è «Solo a destra». Una lista sola, senza l'altra di fronte, dà 2; il riquadro di destra dà 5
+// (FileRows::bucket, cmpHereSecond)
 constexpr uint8_t CMP_GROUP_ONLY_2 = 5;
 // Il gruppo di uno stato nei filtri e nei gruppi: la chiave del valore (etichette: kCmpLabels, columns.cpp).
 // "Con differenze" sta con "Diversi" (il filtro che toglie le uguali le tiene), "in calcolo" con "non ancora
@@ -301,6 +307,13 @@ static inline bool isDots(const wchar_t* n, uint32_t len) {
     return (len == 1 && n[0] == L'.') || (len == 2 && n[0] == L'.' && n[1] == L'.');
 }
 
+#ifdef ZF_DEV
+// Prove: var=<ms> fa aspettare il thread che chiama, come un disco o una rete lenta (le variabili ZF_*_LENT*)
+static void testDelay(const wchar_t* var) {
+    if (wchar_t ms[16]; GetEnvironmentVariableW(var, ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+}
+#endif
+
 static void enumFindFirst(Listing* l, const std::wstring& lp) {
     std::wstring q = lp;
     if (q.back() != L'\\') q += L'\\';
@@ -344,7 +357,7 @@ static void enumFindFirst(Listing* l, const std::wstring& lp) {
     // provare i cambiamenti tra la lettura e l'osservatore (watch.cpp, WATCH_MISSED) e la cartella
     // spostata durante un'apertura (onDirMoved, onListing). Non prima: FindNextFileW leggerebbe anche
     // le voci arrivate intanto, e con la cartella aperta Windows non rinomina quelle che la contengono
-    if (wchar_t ms[16]; GetEnvironmentVariableW(L"ZF_LETTURA_LENTA", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+    testDelay(L"ZF_LETTURA_LENTA");
 #endif
 }
 

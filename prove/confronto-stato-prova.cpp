@@ -14,7 +14,7 @@
 //
 // Compilare e eseguire (da Bash, nella cartella del progetto; da una cartella sua, perché il registro
 // dei rallentamenti va accanto all'exe; /DZF_DEV in più per la prova di cmpOrderOk):
-//   cmd //c '.\build.bat prova prove\confronto-stato-prova.cpp /Ibuild'
+//   cmd //c '.\build.bat prova prove\confronto-stato-prova.cpp'
 //   mkdir -p build/misura && cp build/confronto-stato-prova.exe build/misura/ && build/misura/confronto-stato-prova.exe
 
 #define ZF_NO_MAIN
@@ -478,7 +478,7 @@ static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, uint32_t di
         for (size_t i = 0; i < pass.size(); i++) {
             uint32_t r = pass[i];
             TableValue v;
-            if (c.groupCol == COL_STATE) { // «solo qui» si divide per il lato: senza riquadri il primo (a) è quello di sinistra (CmpRows::first)
+            if (c.groupCol == COL_STATE) { // «solo qui» si divide per il lato: il primo lato (a) è quello di sinistra
                 uint32_t k = rows[r].stato == CMP_BUSY ? (uint32_t)CMP_NONE : rows[r].stato;
                 if (rows[r].stato == CMP_ONLY && rows[r].a == CMP_NOENT) k = CMP_GROUP_ONLY_2;
                 v = TableValue{ k, L"" };

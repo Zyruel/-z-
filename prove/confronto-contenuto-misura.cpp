@@ -11,11 +11,19 @@
 //
 // Compilare e eseguire (da Bash, nella cartella del progetto; da una cartella sua, perché il registro
 // dei rallentamenti va accanto all'exe):
-//   cmd //c '.\build.bat prova prove\confronto-contenuto-misura.cpp /Ibuild'
+//   cmd //c '.\build.bat prova prove\confronto-contenuto-misura.cpp'
 //   mkdir -p build/misura && cp build/confronto-contenuto-misura.exe build/misura/ && build/misura/confronto-contenuto-misura.exe [cartella-dati] [MB-file-grande]
+// SFONDO=1 nell'ambiente: thread in modo di sfondo, com'era prima del 181.
+//
+// Prompt 181, lettura di coppie create da un altro processo (in cartelle nuove ogni volta: l'antivirus):
+//   python -I -X utf8 prove\confronto-contenuto-coppie.py <cartella> <coppie> <byte> [sospetta]
+//   confronto-contenuto-misura.exe leggi <cartella> <thread> sfondo|sotto [freddo] [sciolti]
+// «sfondo» è la priorità di prima del 181, «sotto» CPU BELOW_NORMAL e I/O normale. «freddo» svuota prima la cache dei
+// file; «sciolti» li legge a gruppi di CMP_DEEP_GROUP_N come le righe di una lista, non con la visita delle cartelle.
+// La rete finta: <cartella> come \\localhost\C$\…
 
 #define ZF_NO_MAIN
-#define ZF_MISURA // g_cmpThreads è una variabile solo qui (comparefs.cpp): la misura li prova a uno a uno
+#define ZF_MISURA // g_cmpThreads e g_cmpPrio diventano variabili (comparefs.cpp): la misura le prova a una a una
 #include "../app/z-f/z-f.cpp"
 #include <cstdio>
 
@@ -120,8 +128,8 @@ static void piccoli(const std::wstring& base, int n, int size) {
     uint8_t r = cmpTree(*grp, ra, rb, false, stop, st);
     printf("per data, date diverse:  %-14s %.1f ms  (%llu voci viste)\n", tn(r), nowMs() - t0, (unsigned long long)st.entries);
     check(r == CMT_DIFF, "per data, con le date diverse di un giorno: con differenze");
-    // per contenuto: la data non conta, sono uguali; la prima volta si legge tutto. Con 1, 2, 4, 8 e 16 file insieme
-    for (size_t th : { 1, 2, 4, 8, 16 }) {
+    // per contenuto: la data non conta, sono uguali; la prima volta si legge tutto. Con 1, 2, 4, 8, 16 e 32 file insieme
+    for (size_t th : { 1, 2, 4, 8, 16, 32 }) {
         g_cmpThreads = th;
         grp.reset(new CmpGroup(th)); // il gruppo nasce con il numero di thread
         g_cmpV.m.clear();
@@ -221,7 +229,7 @@ static void grande(const std::wstring& base, int mb) {
         HANDLE f = cmpOpen(k ? pb : pa);
         uint64_t hh = 0;
         DWORD g = 0;
-        while (ReadFile(f, io.buf.get(), (DWORD)ui::CMP_READ_BLOCK, &g, nullptr) && g) hh = hh * 31 + hash64(io.buf.get(), g);
+        while (ReadFile(f, io.bytes(), (DWORD)ui::CMP_READ_BLOCK, &g, nullptr) && g) hh = hh * 31 + hash64(io.bytes(), g);
         CloseHandle(f);
         h[k] = hh;
     }
@@ -239,12 +247,98 @@ static void grande(const std::wstring& base, int mb) {
     DeleteFileW(longPath(pb).c_str());
 }
 
+// --- il modo «leggi» (prompt 181) ------------------------------------------------------------------------------
+//
+// Le coppie le crea un altro processo (prove\confronto-contenuto-coppie.py, che dice perché Python): qui si
+// leggono soltanto, così la lettura non trova niente di già aperto dallo stesso processo
+
+// I file delle coppie, come li vede chi legge
+struct Coppia { std::wstring a, b; uint64_t size, ma, mb; };
+static std::vector<Coppia> coppie(const std::wstring& base) {
+    std::vector<Coppia> out;
+    std::vector<CmpDirItem> la, lb;
+    for (int d = 0; d < 4; d++) {
+        const std::wstring sub = L"\\d" + std::to_wstring(d);
+        if (!cmpDirRead(base + L"\\a" + sub, la, 1u << 20) || !cmpDirRead(base + L"\\b" + sub, lb, 1u << 20)) continue;
+        std::unordered_map<std::wstring, const CmpDirItem*> by;
+        for (const CmpDirItem& y : lb) by[y.name] = &y;
+        for (const CmpDirItem& x : la)
+            if (auto it = by.find(x.name); it != by.end())
+                out.push_back(Coppia{ base + L"\\a" + sub + L"\\" + x.name, base + L"\\b" + sub + L"\\" + x.name, x.size, x.mtime, it->second->mtime });
+    }
+    return out;
+}
+
+// La cache di Windows dei file svuotata riaprendoli senza buffer (FILE_FLAG_NO_BUFFERING). Di una condivisione sullo
+// stesso PC (\\localhost\C$\…) si svuota anche quella del disco, per il percorso locale
+static void freddo(const std::vector<Coppia>& cp) {
+    auto svuota = [](const std::wstring& p) {
+        HANDLE h = CreateFileW(longPath(p).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                               OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, nullptr);
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    };
+    const std::wstring loop = L"\\\\localhost\\";
+    for (const Coppia& c : cp)
+        for (const std::wstring* p : { &c.a, &c.b }) {
+            if (p->size() > loop.size() + 3 && _wcsnicmp(p->c_str(), loop.c_str(), loop.size()) == 0 && (*p)[loop.size() + 1] == L'$')
+                svuota(std::wstring(1, (*p)[loop.size()]) + L":" + p->substr(loop.size() + 2));
+            svuota(*p);
+        }
+}
+
+// Legge le coppie con «thread» insieme: la visita delle cartelle (cmpTree) o, con «sciolti», i file a gruppi di
+// CMP_DEEP_GROUP_N come fa il thread del contenuto (cmpDeepRun) con le righe di una lista
+static int leggiCoppie(const std::wstring& base, size_t thread, bool sfondo, bool cold, bool sciolti) {
+    g_cmpThreads = thread;
+    g_cmpPrio = sfondo ? THREAD_MODE_BACKGROUND_BEGIN : THREAD_PRIORITY_BELOW_NORMAL;
+    std::vector<Coppia> cp;
+    if (cold || sciolti) {
+        cp = coppie(base);
+        if (cp.empty()) { printf("nessuna coppia nella cartella\n"); return 1; } // non «uguali» senza aver letto niente
+    }
+    if (cold) freddo(cp);
+    SetThreadPriority(GetCurrentThread(), g_cmpPrio); // la visita la fa il thread che chiama, come cmpDeepRun
+    auto stop = [] { return false; };
+    CmpGroup grp;
+    CmpTreeStats st;
+    uint8_t r = CMT_SAME;
+    const double t0 = nowMs();
+    if (!sciolti) r = cmpTree(grp, base + L"\\a", base + L"\\b", true, stop, st);
+    else
+        for (size_t i = 0; i < cp.size(); i += ui::CMP_DEEP_GROUP_N) {
+            const size_t n = std::min<size_t>(ui::CMP_DEEP_GROUP_N, cp.size() - i);
+            std::vector<uint8_t> res(n, CMR_STOP);
+            std::vector<uint64_t> got(n, 0);
+            cmpParallel(grp, n, stop, [&](size_t k, CmpIo& w) {
+                const Coppia& c = cp[i + k];
+                res[k] = cmpFilesEqual(w, c.a, c.size, c.ma, c.b, c.size, c.mb, stop, &got[k]);
+            });
+            for (size_t k = 0; k < n; k++) {
+                st.bytes += got[k];
+                if (res[k] != CMR_SAME) r = res[k] == CMR_DIFF ? CMT_DIFF : CMT_OVER;
+            }
+        }
+    const double t = nowMs() - t0;
+    PROCESS_MEMORY_COUNTERS pm{};
+    pm.cb = sizeof pm;
+    GetProcessMemoryInfo(GetCurrentProcess(), &pm, sizeof pm);
+    printf("leggi %zu insieme %s%s%s: %s  %.0f ms  %.1f MB letti per lato  picco %.0f MB in memoria, %.0f MB impegnati\n", thread, sfondo ? "sfondo" : "sotto",
+           cold ? " freddo" : "", sciolti ? " sciolti" : "", tn(r), t, st.bytes / 1048576.0, pm.PeakWorkingSetSize / 1048576.0, pm.PeakPagefileUsage / 1048576.0);
+    return r == CMT_SAME || r == CMT_DIFF ? 0 : 1;
+}
+
 int wmain(int argc, wchar_t** argv) {
     LARGE_INTEGER qf;
     QueryPerformanceFrequency(&qf);
     g_qpcFreq = (double)qf.QuadPart;
     g_cmpOnWins = 1; // una finestra col confronto acceso: senza, cmpVerdictPut non ricorda gli esiti
-    if (getenv("SFONDO")) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // come cmpDeepRun: anche il thread che chiama in sfondo
+    if (argc > 4 && !wcscmp(argv[1], L"leggi")) {
+        bool cold = false, sciolti = false;
+        for (int k = 5; k < argc; k++) { cold |= !wcscmp(argv[k], L"freddo"); sciolti |= !wcscmp(argv[k], L"sciolti"); }
+        return leggiCoppie(argv[2], (size_t)_wtoi(argv[3]), !wcscmp(argv[4], L"sfondo"), cold, sciolti);
+    }
+    if (getenv("SFONDO")) g_cmpPrio = THREAD_MODE_BACKGROUND_BEGIN; // i thread di lettura come prima del 181
+    SetThreadPriority(GetCurrentThread(), g_cmpPrio); // come cmpDeepRun: anche il thread che chiama
     std::wstring base = argc > 1 ? argv[1] : L"";
     if (base.empty()) {
         wchar_t cwd[MAX_PATH];

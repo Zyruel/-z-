@@ -4,7 +4,7 @@ File explorer per Windows, veloce e leggero: C++ con Win32 e Direct3D 11, senza 
 dipendenze. L'obiettivo è che ogni operazione sembri istantanea. È gratuito e il codice è
 libero, con [licenza MIT](../../LICENSE). Fa parte della suite [z] ([README della suite](../../README.md)).
 
-**Versione attuale: 1.0.0-beta.16.** Cosa cambia in ogni versione è in [`NOVITA.md`](../../NOVITA.md).
+**Versione attuale: 1.0.0-beta.17.** Cosa cambia in ogni versione è in [`NOVITA.md`](../../NOVITA.md).
 
 ## Scaricare
 
@@ -108,6 +108,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+A | Seleziona tutto ciò che è visibile |
 | Lettere | Filtra i nomi mentre si scrive |
 | Backspace | Toglie l'ultima lettera del filtro |
+| Clic sul campo del filtro | Modifica il testo del filtro: frecce, selezione e appunti; Su e Giù restano alla lista |
 | Esc | Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima anche quella del testo, poi torna alla lista) |
 
 ### File
@@ -141,7 +142,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+W · clic centrale sulla scheda | Chiude la scheda (l'ultima di un riquadro chiude il riquadro) |
 | Alt+Shift+→ · Alt+Shift+↓ | Divide il riquadro a destra · in basso, sulla stessa cartella |
 | Alt+C | "Confronta con…": apre "Vai a" per scegliere una cartella e la confronta, in una finestra del confronto, con quella del riquadro attivo (la scelta a destra) |
-| Ctrl+Alt+→ · Ctrl+Alt+← | Nella finestra del confronto copia le voci selezionate del riquadro di sinistra (o di sopra) in quello di destra · di destra in quello di sinistra: le "solo qui" nella riga vuota di fronte, le "diverse" al posto di quelle di fronte (che vanno nel Cestino); si annulla con Ctrl+Z |
+| Ctrl+Alt+→ · Ctrl+Alt+← | Nella finestra del confronto copia le voci selezionate del riquadro di sinistra in quello di destra · di destra in quello di sinistra: le "solo qui" nella riga vuota di fronte, le "diverse" al posto di quelle di fronte (che vanno nel Cestino); si annulla con Ctrl+Z |
 | F6 · Shift+F6 · clic nel riquadro | Passa al riquadro successivo · precedente |
 | Trascina il bordo tra due riquadri · doppio clic | Cambia le misure dei riquadri · li fa uguali |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |
@@ -193,6 +194,9 @@ build.bat z-f dev           :: build di prova, che non si aggiorna da sola  -> b
 build_zig.bat z-f           :: senza Visual Studio (winget install zig.zig)  -> build\z-f-dev.exe
 build_zig.bat z-f verifica  :: solo gli avvisi di zig, con e senza ZF_DEV, senza exe
 ```
+
+`build.bat` non usa il PATH né variabili come `CL` e `LINK`, e vuole Visual Studio e il Windows SDK
+sotto Program Files.
 
 Si avvia con `build\z-f.exe [cartella]`; senza argomento si apre la cartella utente. Come è fatto
 il programma (moduli, rendering, misure, differenze tra MSVC e zig) è in

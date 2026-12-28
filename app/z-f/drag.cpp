@@ -70,6 +70,7 @@ struct DragState {
     // uno zip, da pressCancel). -1: non c'era, o la pressione non l'ha mosso
     int curBefore = -1;
     uint64_t curBeforeList = 0;
+    bool movedBefore = false;   // …e se era mosso (TabList::cursorMoved): Esc rimette anche questo
     uint64_t zipWait = 0;       // trascinamento da uno zip: estrazione in corso col tasto premuto (zipout.cpp)
 };
 static thread_local DragState* t_dd = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
@@ -236,6 +237,7 @@ static DWORD dropEffectFor() {
         if (DD.src.empty() || DD.srcZipTemp) return DROPEFFECT_NONE; // da uno zip: copie che si cancellano
         return (a & DROPEFFECT_LINK) ? DROPEFFECT_LINK : (a & DROPEFFECT_COPY) ? DROPEFFECT_COPY : DROPEFFECT_NONE;
     }
+    if (renameInFlight(DD.path)) return DROPEFFECT_NONE; // si sta rinominando: il divieto, come il rilascio
     if (!samePath(DD.selfFor, DD.path) || DD.selfFor.empty()) { // destinazione nuova: un giro solo
         DD.selfFor = DD.path;
         DD.selfHit = false;
@@ -679,6 +681,8 @@ struct DropTarget : IDropTarget {
             else workStartFailed(L"Impossibile aggiungere ai preferiti");
             return S_OK;
         }
+        if (right) renameCommitAll(); // un menu è «fare altro», e da un'altra app non c'è nessuna pressione che lo faccia
+        if (renameInFlight(path)) return S_OK; // la destinazione si sta rinominando: il nome di prima non si usa
         if (right) {
             fx = dropAsk(sp, allowed, fx);
             if (!fx) return S_OK;
@@ -815,7 +819,8 @@ static void dragCursorTo(int r) {
     bool had = A.sel >= 0 && A.sel < (int)A.view.size();
     DD.curBefore = had ? (int)A.view[A.sel] : -1;
     DD.curBeforeList = A.cur ? A.cur->id : 0;
-    A.sel = r;
+    DD.movedBefore = A.cursorMoved;
+    cursorSet(r);
 }
 
 // Tasto sinistro premuto su una riga (dopo aver aggiornato la selezione)
@@ -902,7 +907,7 @@ static void dragCursorRestore() {
     if (DD.curBefore >= 0 && !dragPaneGone()) {
         PaneScope ps(DD.preview ? pvPane() : nullptr);
         int vi = A.cur && A.cur->id == DD.curBeforeList ? viewIndexOf(DD.curBefore) : -1;
-        if (vi >= 0) { A.sel = vi; A.dirty = true; }
+        if (vi >= 0) { A.sel = vi; A.cursorMoved = DD.movedBefore; A.dirty = true; }
     }
     DD.curBefore = -1;
 }
@@ -930,7 +935,7 @@ static void dragRelease() {
         uint32_t ei = A.view[r];
         A.selFlags[ei] = 0;
         A.anchor = (int)ei;
-        A.sel = r;
+        cursorSet(r);
         A.dirty = true;
     } else {
         moveCursorTo(r, false, false);

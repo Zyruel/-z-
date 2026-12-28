@@ -21,6 +21,7 @@
 #include "../app/z-f/listing.cpp"
 static void dirSizeFill(Listing*) {}
 static void linksFind(Listing*) {}
+static void sortListing(const Listing*, std::vector<uint32_t>&, int, bool) {} // quella vera è in columns.cpp: qui non si ordina
 #include "../app/z-f/zip.cpp"  // listing.cpp legge anche gli zip
 #include "../app/z-f/lnk.cpp"
 #include <shobjidl.h>
