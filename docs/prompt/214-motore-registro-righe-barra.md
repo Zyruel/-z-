@@ -1,5 +1,5 @@
 # 214 · Motore: il processo nel registro, la voce più vicina, la riga della barra laterale
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Il motore dà a [z]f ciò che oggi [z]f si scrive a mano, e una riga del registro dice da quale processo viene.
