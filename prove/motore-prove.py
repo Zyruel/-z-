@@ -26,7 +26,10 @@ SORGENTE = os.path.join(QUI, "motore-minimo.cpp")
 FINESTRA = os.path.join(QUI, "finestra-prova.py")
 CLASSE, ID, REGISTRO = "z-motore-minimo", "z-motore-minimo", "z-motore-minimo-log.txt"
 TEMPO_S = 90  # oltre, la prova è bloccata: la più lunga (filtro) ne usa pochi
-RIGA = re.compile(r"^\d\d:\d\d:\d\d\.\d{3}  (.*?)\s+(0x[0-9A-F]+|\d+)\s+-?\d+\.\d\d ms$")
+# Il PID ([00412]) c'è dal prompt 214; le righe di prima non lo hanno e si leggono lo stesso
+RIGA = re.compile(r"^\d\d:\d\d:\d\d\.\d{3}(?: \[(\d+)\])?  (.*?)\s+(0x[0-9A-F]+|\d+)\s+-?\d+\.\d\d ms$")
+CAMPIONI = ("12:00:00.000  prova prova: senza  0x0001     0.00 ms",
+            "12:00:00.000 [00412]  prova prova: senza  0x0001     0.00 ms")
 
 # Come parte una prova: ridotta a icona e poi dietro le altre; davanti (una finestra normale, che si attiva);
 # senza finestra
@@ -49,7 +52,7 @@ def con(prefisso, valori):
 # I numeri di `almeno` sono le righe di oggi: un caso nuovo le fa crescere (si può alzare il numero), uno che si
 # ferma a metà no
 PROVE = (
-    prova("testi", ["--prova-testi"], DIETRO, ("prova testi:",), almeno=11),
+    prova("testi", ["--prova-testi"], DIETRO, ("prova testi:",), almeno=25),
     prova("tooltip", ["--prova-tooltip"], DIETRO, ("prova tooltip:",), almeno=12),
     prova("colonne", ["--prova-colonne"], DIETRO, ("prova colonne:",), almeno=39),
     prova("filtro", ["--prova-filtro"], DIETRO, ("prova filtro:",), almeno=86),
@@ -146,8 +149,8 @@ def vivi(job):
 
 
 def lancia(exe, argomenti, parte, ambiente, basta=lambda: False):
-    """Lancia l'exe e aspetta che finisca, con i suoi figli. Torna (uscita, problema): problema è None, o il testo
-    di un blocco (il processo è stato chiuso). basta(): inutile aspettare oltre, si chiude subito."""
+    """Lancia l'exe e aspetta che finisca, con i suoi figli. Torna (uscita, problema, PID): problema è None, o il
+    testo di un blocco (il processo è stato chiuso). basta(): inutile aspettare oltre, si chiude subito."""
     si = subprocess.STARTUPINFO()
     if parte == DIETRO:
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
@@ -157,7 +160,7 @@ def lancia(exe, argomenti, parte, ambiente, basta=lambda: False):
     fine = time.monotonic() + TEMPO_S
     try:
         if not K.AssignProcessToJobObject(job, int(p._handle)) and p.poll() is None:
-            return None, "il processo non entra nel job: chiuso (PID %d)" % p.pid
+            return None, "il processo non entra nel job: chiuso (PID %d)" % p.pid, p.pid
         if parte == DIETRO:
             while p.poll() is None and time.monotonic() < fine:
                 if any(pid == p.pid for _, pid, _ in F["finestre"]((CLASSE,))):
@@ -172,10 +175,10 @@ def lancia(exe, argomenti, parte, ambiente, basta=lambda: False):
         while (p.poll() is None or vivi(job)) and time.monotonic() < fine:
             time.sleep(0.05)
             if basta():
-                return None, None
+                return None, None, p.pid
         if p.poll() is None or vivi(job):
-            return None, "non è finita in %d s: chiusa (PID %d)" % (TEMPO_S, p.pid)
-        return p.returncode, None
+            return None, "non è finita in %d s: chiusa (PID %d)" % (TEMPO_S, p.pid), p.pid
+        return p.returncode, None, p.pid
     finally:
         K.TerminateJobObject(job, 1)  # niente resta acceso, anche con Ctrl+C
         K.CloseHandle(job)
@@ -188,15 +191,29 @@ def misura(f):
     return os.path.getsize(f) if os.path.exists(f) else 0
 
 
-def righe_nuove(f, da):
-    """(nome, valore) delle righe del registro scritte dopo la posizione da."""
+def letto(f, da):
+    """Le righe del registro scritte dopo la posizione da, riconosciute da RIGA."""
     if not os.path.exists(f):
         return []
     with open(f, "rb") as g:
         g.seek(da)
         testo = g.read().decode("utf-8", "replace")
-    return [(m.group(1), int(m.group(2), 0 if m.group(2).startswith("0x") else 10))
-            for m in (RIGA.match(r) for r in testo.splitlines()) if m]
+    return [m for m in (RIGA.match(r) for r in testo.splitlines()) if m]
+
+
+def righe_nuove(f, da):
+    """(nome, valore) delle righe del registro scritte dopo la posizione da."""
+    return [(m.group(2), int(m.group(3), 0 if m.group(3).startswith("0x") else 10)) for m in letto(f, da)]
+
+
+def difetto_pid(f, da, lanciati):
+    """Il difetto del PID, o "": ogni riga lo porta, e almeno una è di un processo lanciato qui."""
+    visti = [m.group(1) and int(m.group(1)) for m in letto(f, da)]
+    if None in visti:
+        return "righe del registro senza PID"
+    if visti and not set(lanciati) & set(visti):
+        return "nessuna riga col PID lanciato %s (nel registro %s)" % (lanciati, sorted(set(visti)))
+    return ""
 
 
 def controlla(p, righe):
@@ -236,28 +253,33 @@ def scrittura(exe, registro, ambiente, dati):
     cartella = os.path.join(dati, ID)
     os.makedirs(cartella, exist_ok=True)
     f = os.path.join(cartella, "impostazioni.txt")
-    difetti, righe, quante = [], [], 0
+    difetti, righe, quante, lanciati = [], [], 0, []
+    inizio = misura(registro)
     for sola_lettura in (True, False):
         with open(f, "wb") as g:
             g.write(b"prova=0\r\n")
         if sola_lettura:
             os.chmod(f, stat.S_IREAD)
         da = misura(registro)
-        uscita, blocco = lancia(exe, ["--prova-scrittura"], SENZA, ambiente)
+        uscita, blocco, pid = lancia(exe, ["--prova-scrittura"], SENZA, ambiente)
+        lanciati.append(pid)
         os.chmod(f, stat.S_IREAD | stat.S_IWRITE)
         nuove = righe_nuove(registro, da)
         righe += nuove
         codici = [v for n, v in nuove if n == "impostazioni.txt non scritto"]
         quante += len(codici)
         with open(f, "rb") as g:
-            letto = g.read()
+            contenuto = g.read()
         come = "in sola lettura" if sola_lettura else "scrivibile"
         if blocco or uscita:
             difetti.append("%s: %s" % (come, blocco or "uscita %d" % uscita))
         if codici != ([5] if sola_lettura else []):
             difetti.append("%s: «impostazioni.txt non scritto» %s" % (come, codici))
-        if letto != (b"prova=0\r\n" if sola_lettura else b"prova=1\r\n"):
-            difetti.append("%s: il file è %r" % (come, letto))
+        if contenuto != (b"prova=0\r\n" if sola_lettura else b"prova=1\r\n"):
+            difetti.append("%s: il file è %r" % (come, contenuto))
+    d = difetto_pid(registro, inizio, lanciati)
+    if d:
+        difetti.append(d)
     return difetti, righe, quante
 
 
@@ -311,6 +333,8 @@ def main():
     nuove, quante = nuove_nel_sorgente()
     if not voluti:
         esiti.ok("le prove del sorgente sono tutte qui%s", not nuove and quante > 0, ": mancano " + " ".join(nuove) if nuove else "")
+    esiti.ok("il registro: righe con e senza PID si leggono%s",
+             all(m and m.group(2) == "prova prova: senza" for m in map(RIGA.match, CAMPIONI)), "")
     dati = tempfile.mkdtemp(prefix="z-motore-prove-")
     ambiente = {k: v for k, v in os.environ.items() if not k.startswith("ZF_")}
     ambiente["APPDATA"] = dati
@@ -327,11 +351,14 @@ def main():
             if p:
                 da = misura(registro)
                 # i casi del menu a comparsa aspettano ognuno il suo: senza primo piano due minuti per niente
-                uscita, blocco = lancia(exe, p["argomenti"], p["parte"], ambiente,
+                uscita, blocco, pid = lancia(exe, p["argomenti"], p["parte"], ambiente,
                                         (lambda: any(n == NEGATO for n, _ in righe_nuove(registro, da)))
                                         if nome == "popup" else (lambda: False))
                 righe = righe_nuove(registro, da)
                 difetti, saltate, mie = controlla(p, righe)
+                d = difetto_pid(registro, da, [pid])
+                if d:
+                    difetti.append(d)
                 if blocco or uscita:
                     difetti.insert(0, blocco or "uscita %d" % uscita)
             else:

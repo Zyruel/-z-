@@ -87,7 +87,7 @@ NOMI_NORMALI = {
     "icona all'avvio di Windows",
 }
 MESSAGGI_LENTI_NORMALI = {0x8034, 0x0113, 0x0006, 0x0281}
-RIGA = re.compile(r"^(\d\d:\d\d:\d\d\.\d+)\s{2}(.+?)\s+0x([0-9A-Fa-f]+)\s+([\d.,]+) ms\s*$")
+RIGA = re.compile(r"^(\d\d:\d\d:\d\d\.\d+)(?: \[\d+\])?\s{2}(.+?)\s+0x([0-9A-Fa-f]+)\s+([\d.,]+) ms\s*$")  # [PID] dal 214
 
 
 class S:   # lo stato della sessione

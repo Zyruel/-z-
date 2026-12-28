@@ -71,6 +71,10 @@ struct Confirm { int id = -1; };
 // le voci da 0 (hanno il fondo in dissolvenza), i titoli e le frecce con numeri negativi
 struct Sidebar {
     bool visible = true;        // barra_laterale
+    // Che cosa si scrive in barra_laterale (sidebarSettingsText): -1, visible; 0 o 1, questo valore, quando
+    // l'app tiene la barra com'è senza che il file cambi (in [z]f la finestra del confronto, che la tiene
+    // chiusa). Si mette dopo il file (settingsLoaded), e la lettura di una chiave non lo tocca
+    int savedVisible = -1;
     float width = ui::SIDE_W;   // larghezza scelta, px a scala 100% (barra_laterale_larghezza)
     float w = 0;                // larghezza occupata, il bordo compreso (l'ultima colonna): la barra, o la banda se nascosta e l'app ha le opzioni; 0 se non c'è niente
     float top = 0, bottom = 0;  // dall'alto della barra al fondo

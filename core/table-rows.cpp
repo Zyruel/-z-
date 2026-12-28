@@ -354,6 +354,29 @@ static void tableItemsInSpan(const TableState& st, const TableLines& ln, float a
     int vi = tableSlotLower(st, slot);
     return vi < (int)st.slot.size() && (int)st.slot[vi] == slot ? vi : -1;
 }
+// La voce più vicina al posto slot, pieno o vuoto, -1 con la lista vuota: per portare il cursore da una
+// lista all'altra allineata (in [z]f il confronto al cambio di riquadro). A pari distanza la successiva,
+// tranne quando nel gruppo del posto sta solo la precedente (oltre l'intestazione è un'altra cosa). Senza
+// mappa il posto è l'indice della voce, stretto tra la prima e l'ultima
+[[maybe_unused]] static int tableSlotNearest(const TableState& st, const TableLines& ln, int slot) {
+    const int n = (int)st.view.size();
+    if (n == 0) return -1;
+    if (!tableSlotted(st, ln)) return std::max(0, std::min(slot, n - 1));
+    const int next = tableSlotLower(st, slot); // la prima voce con il posto slot o uno dopo
+    const int prev = next - 1;
+    if (next < n && (int)st.slot[next] == slot) return next;
+    if (prev < 0) return next;
+    if (next >= n) return prev;
+    const int dn = (int)st.slot[next] - slot, dp = slot - (int)st.slot[prev];
+    if (dn != dp) return dn < dp ? next : prev;
+    if (st.groups.empty()) return next;
+    // Il gruppo del posto: l'ultimo che comincia prima (quelli chiusi, senza posti, stanno prima di lui).
+    // Fuori dai posti del gruppo (non dovrebbe capitare tra due voci) non c'è niente da preferire
+    const Group& g = st.groups[tableGroupOfSlot(st, slot)];
+    if (slot < (int)g.slot0 || slot >= (int)(g.slot0 + g.slots)) return next;
+    auto here = [&](int v) { return v >= g.first && v < g.first + g.n; };
+    return here(prev) && !here(next) ? prev : next;
+}
 // I posti, anche vuoti, che stanno anche in parte tra a0 e a1 lungo l'asse (contenuto): da first a last
 // escluso, assoluti. Per disegnare le righe vuote e per il clic; con tableSlotItem si sa quali hanno una
 // voce, con tableSlotAlong dove stanno. Senza mappa sono le voci di tableItemsInSpan
