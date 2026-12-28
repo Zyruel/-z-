@@ -1,5 +1,5 @@
 # 212 · La skill /prova sotto le 500 righe, il dettaglio in file accanto
-Stato: pronto · Dopo: 210, 211 · In parallelo con: — · Esecuzione: — · Ramo: dev, nella cartella principale
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: — · Ramo: dev, nella cartella principale
 
 ## Obiettivo
 `.claude/skills/prova/SKILL.md` sta sotto le 500 righe e i 40 KB, e il dettaglio è in file accanto che si leggono
