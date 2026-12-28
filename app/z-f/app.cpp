@@ -510,6 +510,11 @@ static inline bool isSel(uint32_t ei) { return tableIsSel(A, ei); }
 static void selReset() { tableSelReset(A, A.cur ? A.cur->e.size() : 0); }
 static void selClear() { tableSelClear(A); }
 static int viewIndexOf(int ei) { return tableViewIndexOf(A, ei); }
+// Lo stesso nome, con le maiuscole di qualsiasi lingua ("Èlite" ed "èlite"): _wcsicmp nel locale C
+// le riconosce solo per le lettere ASCII
+static bool sameNoCase(const std::wstring& a, const std::wstring& b) {
+    return CompareStringOrdinal(a.c_str(), (int)a.size(), b.c_str(), (int)b.size(), TRUE) == CSTR_EQUAL;
+}
 // La riga della lista con quel nome, -1 se non c'è; senza badare alle maiuscole, salvo exact. Anche delle lettere
 // accentate: _wcsicmp (senza setlocale) pareggia solo A–Z, e un `/select,…\È.txt` non troverebbe `è.txt` su disco.
 // Il nome scritto uguale vince: in una cartella che distingue le maiuscole «a.txt» e «A.txt» sono due file
@@ -909,8 +914,8 @@ static bool remapByName(const Listing* o, const Listing* l, std::vector<uint8_t>
 
 // La stessa cartella riletta (l) nella lista di App: la principale (applyRefresh) o, nel suo
 // PaneScope, l'anteprima (pvPaneSet). Restano filtro e scorrimento; selezione, cursore, ancora e voce
-// in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una rinomina, una
-// nuova cartella, Annulla o una copia "nome (2)", la voce su cui mettere il cursore (renameAfter: da
+// in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una nuova cartella,
+// Annulla o una copia "nome (2)", la voce su cui mettere il cursore (renameAfter: da
 // rinominare; noteIfHidden: l'avviso se c'è ma non si vede; quiet, con la nota: solo l'avviso, il
 // cursore resta dov'è); se la lettura non la contiene ancora, resta per la prossima. partial: la lettura
 // si è fermata prima del fondo (solo l'anteprima)
@@ -954,14 +959,17 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     if (beforeHere) dragCurBeforeSet(beforeEntry, l->id);
     selKeepVisible();
     A.sel = viewIndexOf(curEntry);
+    // La rinominata si segue solo se è ancora selezionata: dopo un clic nel vuoto il cursore resta alla sua riga
+    // (DESIGN §8)
+    const bool follows = renamedHere && A.sel >= 0 && isSel(A.view[A.sel]);
+    if (renamedHere && !follows) A.sel = -1;
     if (A.sel < 0) A.sel = std::max(0, std::min(oldSel, (int)A.view.size() - 1)); // eliminata: resta lì
     clampScroll();
     // Sparita la selezione (eliminata da fuori, Canc): si seleziona la voce che ne prende il posto.
     // Senza selezione prima (Ctrl+clic l'ha tolta) resta senza: la ricarica non sceglie al posto dell'utente, né
     // seleziona una voce che non si vede e che l'utente non ha scelto (cursorActs)
     if (hadSel && !renamedHere && selCount(nullptr) == 0 && cursorActs()) selOnly(A.sel);
-    // La voce rinominata va al suo posto nell'ordine: se ha il cursore ed è selezionata, la si segue
-    if (renamedHere && A.sel >= 0 && A.sel < (int)A.view.size() && (int)A.view[A.sel] == curEntry && isSel(A.view[A.sel])) ensureVisible();
+    if (follows) ensureVisible(); // la rinominata è andata al suo posto nell'ordine
 
     // Prima la rinomina già aperta, poi quella della nuova cartella: beginRename imposta già la voce
     // giusta nella lista nuova, e questo controllo la rimetterebbe su un nome della lista vecchia
@@ -1033,7 +1041,7 @@ static void applyRefresh(Listing* l) {
     A.dirty = true;
 }
 
-// La voce attesa alla prossima rilettura (selectAfterRefresh: nuova cartella, rinomina, Annulla, copia
+// La voce attesa alla prossima rilettura (selectAfterRefresh: nuova cartella, Annulla, copia
 // "nome (2)") era della cartella di prima: si dimentica quando ne arriva un'altra o si cambia scheda,
 // o una rilettura più tardi metterebbe il cursore (o la rinomina, o un avviso) su una voce con lo
 // stesso nome in un'altra cartella

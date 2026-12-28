@@ -14,8 +14,8 @@
 //   renameBlocks    anche a rinomina finita, se il nome l'ha confermato questo clic (fino alla pressione o al
 //                   tasto dopo, non un modificatore da solo): per i gesti che agiscono al rilascio, o che il
 //                   percorso l'hanno deciso prima
-// Ogni gesto fermato lo dice (renameRefuses, shell.cpp): uno solo per gesto. Tace solo la cartella proposta ai
-// dialoghi Apri e Salva, che non è un gesto su [z]f.
+// Ogni gesto fermato lo dice (renameRefuses, shell.cpp): uno solo per gesto. Tacciono solo la cartella proposta ai
+// dialoghi Apri e Salva, che non è un gesto su [z]f, e il rilascio dove il cursore è già il divieto.
 // Quale gesto chiede quale:
 //   navigate (app.cpp)              renameInFlight: è il fondo di tutte le navigazioni (Su, percorso, "Vai a"…)
 //   tabActivate (tabs.cpp)          renameInFlight: la scheda non ancora letta non si rifiuta, si apre a
@@ -52,7 +52,7 @@ struct RenameState {
     std::vector<RenamePaths> running; // le rinomine chieste e non ancora finite
     RenamePaths last;                 // l'ultima chiesta
     bool clicked = false;             // il clic in corso ha confermato un nome (lo spegne la pressione o il tasto dopo,
-                                      // non un modificatore da solo: appInput)
+                                      // non un modificatore da solo: appInput; o una richiesta da fuori)
     // La voce sotto il mouse alla pressione che ha confermato il nome (vuoti: nessuna). Riletta col nome nuovo la
     // lista può riordinarsi prima del rilascio o del secondo clic: il menu del destro e il doppio clic restano di lei
     std::wstring hitDir, hitName;
@@ -98,14 +98,30 @@ static void renameFinished(const std::wstring& from, bool ok) {
 }
 
 // La rilettura può arrivare a rinomina fatta e non ancora finita per [z]f: la voce della lista di prima (old)
-// prende il nome nuovo, così il cursore e la selezione la ritrovano in l (listReload)
+// prende il nome nuovo, così il cursore e la selezione la ritrovano in l (listReload). Fatta vuol dire che in l il
+// nome di prima non c'è, o che quello nuovo è già lei, con lo stesso tipo, data e dimensione (il nome di prima è
+// allora di un file nato intanto). Finché il nome di prima c'è, un altro file col nome nuovo non la riceve: la
+// rinomina sta per non riuscire
 static void renameCatchUp(Listing* old, const Listing* l) {
     for (const RenamePaths& r : g_rename.running) {
         if (!samePath(parentPath(r.from), old->path)) continue;
         const wchar_t* from = leafOf(r.from);
-        bool still = false;
-        for (size_t i = 0; i < l->e.size() && !still; i++) still = !wcscmp(l->name(l->e[i]), from);
-        if (!still) listingRename(old, from, leafOf(r.to));
+        const wchar_t* to = leafOf(r.to);
+        const Entry* was = nullptr;
+        for (size_t i = 0; i < old->e.size() && !was; i++)
+            if (!wcscmp(old->name(old->e[i]), from)) was = &old->e[i];
+        if (!was) continue;
+        const bool dir = was->attr & FILE_ATTRIBUTE_DIRECTORY;
+        bool hasFrom = false, moved = false;
+        for (size_t i = 0; i < l->e.size(); i++) {
+            const Entry& x = l->e[i];
+            const wchar_t* n = l->name(x);
+            hasFrom = hasFrom || !wcscmp(n, from);
+            // Di una cartella la dimensione è il totale calcolato dopo, non quella letta
+            moved = moved || (!wcscmp(n, to) && x.mtime == was->mtime && !!(x.attr & FILE_ATTRIBUTE_DIRECTORY) == dir
+                              && (dir || x.size == was->size));
+        }
+        if (!hasFrom || moved) listingRename(old, from, to);
     }
 }
 
@@ -227,7 +243,8 @@ static bool renameCommitAll() {
     return ok;
 }
 
-// Una pressione o un tasto nuovi: ciò che il clic di prima ha confermato o perso non vale più (appInput)
+// Una pressione o un tasto nuovi (appInput), o una richiesta da fuori (WM_APP_OPENTAB): ciò che il clic di prima
+// ha confermato o perso non vale più
 static void renameForget() {
     g_rename.clicked = g_rename.dropped = g_rename.failed = false;
     g_rename.hitDir.clear();

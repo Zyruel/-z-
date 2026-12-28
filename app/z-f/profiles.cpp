@@ -75,12 +75,6 @@ static std::wstring profName(const std::wstring& s) {
     return a == std::wstring::npos || b == std::wstring::npos || b < a ? std::wstring() : n.substr(a, b - a + 1);
 }
 
-// Lo stesso nome, con le maiuscole di qualsiasi lingua ("Èlite" ed "èlite"): _wcsicmp nel locale C
-// le riconosce solo per le lettere ASCII
-static bool profSame(const std::wstring& a, const std::wstring& b) {
-    return CompareStringOrdinal(a.c_str(), (int)a.size(), b.c_str(), (int)b.size(), TRUE) == CSTR_EQUAL;
-}
-
 // Righe di profili.txt → profili. Anche su un thread (profileFind): non tocca lo stato
 static std::vector<Profile> profilesParse(const std::vector<std::wstring>& lines) {
     std::vector<Profile> out;
@@ -92,7 +86,7 @@ static std::vector<Profile> profilesParse(const std::vector<std::wstring>& lines
     for (Profile& p : out) {
         bool tabs = false, seen = false;
         for (const std::wstring& l : p.lines) if (!l.compare(0, 7, L"scheda=")) tabs = true;
-        for (const Profile& q : ok) if (profSame(q.name, p.name)) seen = true;
+        for (const Profile& q : ok) if (sameNoCase(q.name, p.name)) seen = true;
         if (!p.name.empty() && tabs && !seen) ok.push_back(std::move(p));
     }
     return ok;
@@ -133,7 +127,7 @@ static void profSplitPrev(std::vector<std::wstring>& lines, std::vector<std::wst
 static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name,
                         std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev) {
     for (const Profile& p : profilesParse(lines)) {
-        if (!profSame(p.name, name)) continue;
+        if (!sameNoCase(p.name, name)) continue;
         tabs = profStartLines(p.name, profWins(p.lines));
         profSplitPrev(tabs, prev);
         return true;
@@ -315,7 +309,7 @@ static std::string profilesMake(bool& write) {
     }
     std::vector<Profile> v = profilesParse(lines);
     for (ProfOp& op : ops) {
-        auto it = std::find_if(v.begin(), v.end(), [&](const Profile& p) { return profSame(p.name, op.name); });
+        auto it = std::find_if(v.begin(), v.end(), [&](const Profile& p) { return sameNoCase(p.name, op.name); });
         if (op.del) { if (it != v.end()) v.erase(it); }
         else if (it != v.end()) it->lines = std::move(op.lines);
         else v.push_back(Profile{ op.name, std::move(op.lines) });
@@ -429,7 +423,7 @@ static void profilesWrite(ProfOp op) {
 }
 
 static int profIndex(const std::wstring& name) {
-    for (int i = 0; i < (int)PF.v.size(); i++) if (profSame(PF.v[i].name, name)) return i;
+    for (int i = 0; i < (int)PF.v.size(); i++) if (sameNoCase(PF.v[i].name, name)) return i;
     return -1;
 }
 
@@ -609,7 +603,7 @@ static void profileDelete(int i) {
     if (i < 0 || i >= (int)PF.v.size()) return;
     std::wstring name = PF.v[i].name;
     PF.v.erase(PF.v.begin() + i);
-    if (profSame(A.profile, name)) { A.profile.clear(); layout(); sessionTouch(); }
+    if (sameNoCase(A.profile, name)) { A.profile.clear(); layout(); sessionTouch(); }
     profilesWrite(ProfOp{ true, name, {}, 0, nullptr });
     notice(L"Profilo " + name + L" eliminato", true);
 }
@@ -762,7 +756,7 @@ static void profMenuBuild(double t0, bool fromKeyboard) {
     for (const Profile& p : PF.v) {
         m.labels.push_back(p.name); // deque: l'indirizzo dell'etichetta resta
         menuAdd(m.labels.back().c_str(), M_PROFILE, true, L"");
-        if (profSame(p.name, A.profile)) m.items.back().icon = MI_CHECK;
+        if (sameNoCase(p.name, A.profile)) m.items.back().icon = MI_CHECK;
     }
     // Senza separatore: con molti profili il menu scorre voce per voce, alto un numero intero di voci (menuPlace)
     menuAdd(L"Crea profilo\x2026", M_PROFILE_NEW, true, L"");

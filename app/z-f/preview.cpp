@@ -2214,7 +2214,7 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     if (same && p.cur) { // la geometria dell'ultimo frame resta: serve a tenere in vista il cursore
         PaneScope ps(&PV.pane);
         listReload(l, PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet, partial);
-        // La voce nuova o rinominata può stare oltre il punto dove la lettura si è fermata: non la si
+        // La voce attesa può stare oltre il punto dove la lettura si è fermata: non la si
         // aspetta, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza motivo
         if (partial) { PV.selectAfter.clear(); PV.renameAfter = false; PV.selectNote.clear(); }
         return;

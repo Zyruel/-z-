@@ -28,6 +28,8 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 ### Correzioni
 
 - **Rinomina e comandi:** durante una rinomina, menu, scorciatoie e trascinamento non usano il nome di prima.
+- **Annulla di sole maiuscole:** il nome di prima torna, invece di dire che c'è già un elemento così.
+- **Cartella rinominata nell'altro riquadro:** non esce più l'avviso «Cartella spostata in».
 - **Nome nuovo subito:** dopo una rinomina i comandi lo usano senza aspettare che la cartella si rilegga.
 - **Rinomina in corso, avviso:** ogni gesto fermato lo dice, e un profilo non si salva col nome di prima.
 - **Incolla arrivato tardi:** il testo degli appunti non entra più in una casella aperta dopo, e un avviso lo dice.

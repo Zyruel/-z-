@@ -574,8 +574,8 @@ static bool renameBlocksHere(bool withSel) {
 }
 
 // Un comando sui file fermato da una rinomina lo dice, o Copia e Taglia lascerebbero in silenzio negli appunti ciò
-// che c'era, e l'Incolla dopo metterebbe altri file. Così i gesti che aprono. Un avviso sul nome già dato dallo stesso
-// gesto resta (renameSaid)
+// che c'era, e l'Incolla dopo metterebbe altri file. Lo dicono anche i gesti che aprono. Un avviso sul nome già dato
+// dallo stesso gesto resta (renameSaid)
 static bool renameRefuses(bool blocked) {
     if (blocked && !renameSaid()) notice(L"Rinomina in corso: riprova tra un momento", false);
     return blocked;

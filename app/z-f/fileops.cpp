@@ -161,6 +161,7 @@ struct UndoState {
     int running = 0;   // operazioni sui file in corso: il loro esito non è ancora nella cronologia
     bool busy = false; // annullamento o ripetizione in corso
     uint32_t pushes = 0; // operazioni registrate finora: un annullamento sa se nel frattempo ne è arrivata una
+    std::vector<std::wstring> renaming; // le voci che l'annullamento o la ripetizione in corso sta rinominando
 };
 static thread_local UndoState* t_uh = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
 #define UH ZF_WIN(t_uh, "UH")
@@ -897,7 +898,10 @@ static void runInvert(FileJob* j) {
                     fail(std::wstring(leafOf(it.b)) + L" era stata unita a una cartella che c'era già");
                     break;
                 }
-                if (!placeFree(it.a)) {
+                // Cambiate solo le maiuscole, il posto "occupato" è l'elemento stesso (in una cartella che le
+                // distingue lo ferma MoveFileExW, che non sostituisce)
+                const bool caseOnly = !restore && parentPath(it.a) == parentPath(it.b) && sameNoCase(leafOf(it.a), leafOf(it.b));
+                if (!caseOnly && !placeFree(it.a)) {
                     // La nuova copia di una sostituzione non è stata tolta per un motivo che può passare (file in
                     // uso): resta da annullare, e la vecchia con lei, o al secondo Ctrl+Z la cartella resterebbe senza
                     // (annullando è la nuova rimasta, IK_CREATED; ripetendo è la vecchia, IK_RESTORED)
@@ -923,6 +927,8 @@ static void runInvert(FileJob* j) {
                 } else {
                     DWORD e = GetLastError();
                     if (e == ERROR_ALREADY_EXISTS || e == ERROR_FILE_EXISTS) { fail(L"in " + parentName(it.a) + L" c'è già un elemento chiamato " + leafOf(it.a)); break; }
+                    // Di sole maiuscole niente shell, come la rinomina: sorgente e destinazione per lei sono la stessa
+                    if (caseOnly) { fail(std::wstring(leafOf(it.b)) + L": " + errWhy(e)); keep(it); break; }
                     moves.push_back(FoItem{ it.b, parentPath(it.a), leafOf(it.a) });
                     moveRestore.push_back(restore);
                     moveSrc.push_back(&it);
@@ -1251,7 +1257,16 @@ static void undoRun(bool redo) {
     j->pushMark = UH.pushes;
     j->op = std::move(st.back());
     st.pop_back();
-    if (!fileJobStart(j)) st.push_back(std::move(j->op));
+    for (const UndoItem& it : j->op.items)
+        if (it.kind == IK_MOVED && samePath(parentPath(it.a), parentPath(it.b))) UH.renaming.push_back(it.b);
+    if (!fileJobStart(j)) { UH.renaming.clear(); st.push_back(std::move(j->op)); }
+}
+
+// p, o una cartella sopra, la sta rinominando un Annulla o un Ripeti
+static bool undoRenames(const std::wstring& p) {
+    for (const std::wstring& r : UH.renaming)
+        if (pathIsOrInside(p, r)) return true;
+    return false;
 }
 
 // --- avvisi --------------------------------------------------------------------------------
@@ -1456,7 +1471,7 @@ static void appUpdateSwapEnded() {
     closeIfIdle();
 }
 
-// Un'operazione finita (Nuova cartella, rinomina, Annulla, copia "nome (2)") ha appena chiesto la sua
+// Un'operazione finita (Nuova cartella, Annulla, copia "nome (2)") ha appena chiesto la sua
 // voce attesa alla lista. Se la lettura che la lista ha già la contiene (la rilettura dell'osservatore
 // è arrivata prima dell'esito) vale subito; se no la porta quella rilettura, già partita o in arrivo:
 // chiederne un'altra da qui leggeva la cartella due volte. Vale solo il nome scritto uguale: la
@@ -1580,6 +1595,7 @@ static void onFileJob(FileJob* j) {
         previewRefresh();
     if (j->kind == J_INVERT) {
         UH.busy = false;
+        UH.renaming.clear();
         A.undoMs = j->ms;
         invertNotice(j);
         // Un percorso di rete di Windows tornato dal Cestino (o rimandato con Ripeti): la barra
@@ -1735,8 +1751,9 @@ static void renameApply(const std::wstring& from, const std::wstring& to, bool o
     // prima disferebbe l'annullamento
     auto boxed = [&](const Listing* l, bool renaming, int entry, TextField& f) {
         if (!renaming || entry < 0 || entry >= (int)l->e.size() || oldName != l->name(l->e[(size_t)entry])) return false;
-        // Cambiate solo le maiuscole la rilettura ritrova la voce e la casella resta: il testo non toccato è il nuovo
-        if (f.text == oldName && !_wcsicmp(oldName.c_str(), newName.c_str())) f.set(newName, 0, (int)newName.size());
+        // Cambiate solo le maiuscole la rilettura ritrova la voce e la casella resta: il testo non toccato è il nuovo,
+        // lungo uguale, e la selezione resta dov'è (il nome senza estensione)
+        if (f.text == oldName && sameNoCase(oldName, newName)) f.text = newName;
         return true;
     };
     // La lista della cartella prende la voce nuova, una dentro di lei il percorso nuovo
@@ -1769,8 +1786,9 @@ static void renameApply(const std::wstring& from, const std::wstring& to, bool o
                 // La finestra del confronto non segue una cartella di partenza rinominata: si chiude (watch.cpp), e
                 // non si rilegge un percorso che non c'è più
                 if (here) {
-                    if (boxed(A.cur, A.renaming, A.renameEntry, A.renameField) || moveList(A.cur))
-                        reread = !A.watching || slowPath(A.cur->path) || A.cur->path != dir;
+                    if (!boxed(A.cur, A.renaming, A.renameEntry, A.renameField)) moveList(A.cur);
+                    // Anche se la lista aveva già il nome nuovo: senza osservatore può essere di una voce tolta da fuori
+                    reread = !A.watching || slowPath(A.cur->path) || A.cur->path != dir;
                     if (A.selectAfterRefresh == oldName) A.selectAfterRefresh = newName;
                 } else if (inside && (!A.cmpWin || cmpWinStays(to + A.cur->path.substr(from.size())))) {
                     moved = moveList(A.cur);
@@ -1817,8 +1835,9 @@ static void renameApply(const std::wstring& from, const std::wstring& to, bool o
         if (ListPane* p = pvPane()) {
             const bool here = samePath(p->cur->path, dir);
             if (here && PV.selectAfter == oldName) PV.selectAfter = newName;
-            if (!(here && boxed(p->cur, p->renaming, p->renameEntry, p->renameField)) && moveList(p->cur)) {
-                if (!here) previewWatch(p->cur);
+            if (!(here && boxed(p->cur, p->renaming, p->renameEntry, p->renameField))) {
+                const bool changed = moveList(p->cur);
+                if (!here) { if (changed) previewWatch(p->cur); }
                 // Scritta con altre maiuscole può essere un'altra cartella (dove contano): si rilegge
                 else if (!previewWatching() || !samePath(PV.watch.path, p->cur->path) || p->cur->path != dir) previewRefresh();
             }

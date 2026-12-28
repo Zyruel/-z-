@@ -122,6 +122,12 @@ AVVISI = (
     ("app/z-f/fileops.cpp", "        err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();\n",
      "        err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();\n"
      '        if (j->b.find(L"tardi") != std::wstring::npos) Sleep(3000);\n'),
+    # e quello di un annullamento o di una ripetizione che tocca un nome con «tardi»
+    ("app/z-f/fileops.cpp", "    j->ms = nowMs() - t0;\n",
+     '    j->ms = nowMs() - t0;\n'
+     '    if (j->kind == J_INVERT)\n'
+     '        for (const UndoItem& u : j->op.items)\n'
+     '            if (u.a.find(L"tardi") != std::wstring::npos || u.b.find(L"tardi") != std::wstring::npos) { Sleep(3000); break; }\n'),
     # con un file «lenta.flag» nella cartella, le sottocartelle di «›» arrivano 2 s dopo
     ("app/z-f/crumbs.cpp", "    res->ok = readSubfolders(r->path, res->names, res->hidden);\n",
      '    if (GetFileAttributesW((r->path + L"\\\\lenta.flag").c_str()) != INVALID_FILE_ATTRIBUTES) Sleep(2000);\n'
@@ -1948,6 +1954,19 @@ def main():
                    lambda: rimetti(sul_disco("scelto.txt"), sul_disco("ab.txt")))
 
         @blocco
+        def regola_il_cursore_resta_sul_clic_nel_vuoto():
+            sulla_riga_due(); w.tasto(F2); w.testo("r-nuovo"); w.aspetta_letti(); azzera()
+            w.lontano(); w.clic(700, 760); time.sleep(1.5)  # nella lista, sotto le voci; alla seconda riga sale ab.txt
+            w.tasto(F2); w.testo("scelto"); w.tasto(ENTER)
+            ok("regola: dopo un clic nel vuoto il cursore resta dov'è, non segue il nome applicato",
+               arriva(sul_disco("scelto.txt")) and os.path.exists(sul_disco("r-nuovo.txt"))
+               and not os.path.exists(sul_disco("ab.txt")))
+            # se non passa, «scelto» è il nome nuovo di quella rinominata per prima
+            riapri(lambda: rimetti(sul_disco("scelto.txt"),
+                                   sul_disco("ab cd.txt" if os.path.exists(sul_disco("ab.txt")) else "ab.txt")),
+                   lambda: rimetti(sul_disco("r-nuovo.txt"), sul_disco("ab cd.txt")))
+
+        @blocco
         def regola_il_cursore_segue_con_invio():
             # la rilettura arriva prima dell'esito: il nome di prima non c'è più, e la selezione non va alla vicina
             sulla_riga_due(); w.tasto(F2); w.testo("r-tardi"); w.tasto(ENTER); time.sleep(4.5)
@@ -2259,6 +2278,121 @@ def main():
             ok("finti: annullata con la casella del nome aperta, Invio non disfa l'annullamento",
                fatta and os.path.exists(vecchio) and not os.path.exists(nuovo))
             w.tasto(ESC); riapri(lambda: rimetti(nuovo, vecchio))
+
+        def nomi():
+            """I nomi nella cartella di prova scritti come sul disco (exists non distingue le maiuscole)."""
+            return os.listdir(sul_disco())
+
+        @blocco
+        def annulla_le_sole_maiuscole():
+            vecchio = sul_disco("ab cd.txt")
+            sulla_riga_due(); w.tasto(F2); w.testo("AB CD"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.5)
+            fatta = "AB CD.txt" in nomi(); azzera()
+            w.con([CTRL], ord("Z")); time.sleep(1.5)
+            ok("finti: annullata una rinomina di sole maiuscole, il nome di prima torna (%s)",
+               fatta and "ab cd.txt" in nomi(), ultimo_avviso())
+            riapri(lambda: os.rename(vecchio, vecchio))
+
+        @blocco
+        def annulla_le_sole_maiuscole_col_file_in_uso():
+            vecchio = sul_disco("ab cd.txt")
+            sulla_riga_due(); w.tasto(F2); w.testo("AB CD"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.5)
+            fatta = "AB CD.txt" in nomi()
+            with open(vecchio):  # aperto così non si può rinominare
+                azzera(); w.con([CTRL], ord("Z")); time.sleep(1.5)
+                detto = ultimo_avviso()
+            ok("finti: ...col file in uso lo dice, senza passare dalla shell (%s)",
+               fatta and detto.startswith("Impossibile annullare") and "in uso" in detto, detto)
+            w.con([CTRL], ord("Z")); time.sleep(1.5)
+            ok("finti: ...e resta da annullare: liberato il file, torna il nome di prima (%s)",
+               "ab cd.txt" in nomi(), ultimo_avviso())
+            riapri(lambda: os.rename(vecchio, vecchio))
+
+        @blocco
+        def annulla_le_sole_maiuscole_con_la_casella_aperta():
+            vecchio = sul_disco("ab cd.txt")
+            sulla_riga_due(); w.tasto(F2); w.testo("AB CD"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.5)
+            w.con([CTRL], ord("Z")); w.tasto(F2)  # la casella si apre prima che l'annullamento torni
+            time.sleep(1.5); w.testo("q"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.5)
+            ok("finti: annullate le sole maiuscole con la casella aperta, resta selezionato il nome senza estensione (%s)",
+               "q.txt" in nomi(), [n for n in nomi() if n.casefold().startswith(("q", "ab cd"))])
+            riapri(lambda: rimetti(sul_disco("q.txt"), vecchio), lambda: rimetti(sul_disco("q"), vecchio),
+                   lambda: os.rename(vecchio, vecchio))
+
+        @blocco
+        def file_nuovo_col_nome_di_prima():
+            # «tardi»: l'esito arriva 3 s dopo lo spostamento; intanto da fuori nasce un file col nome di prima e la
+            # cartella si rilegge
+            vecchio, nuovo = sul_disco("ab cd.txt"), sul_disco("r-tardi.txt")
+            sulla_riga_due(); w.tasto(F2); w.testo("r-tardi"); w.aspetta_letti(); w.tasto(ENTER)
+            for _ in range(3000):  # fitto: deve nascere prima della rilettura dello spostamento (WATCH_BATCH)
+                if os.path.exists(nuovo):
+                    break
+                time.sleep(0.001)
+            fatta = os.path.exists(nuovo)
+            open(vecchio, "w").close(); time.sleep(1.2)
+            durante = copiata()
+            ok("finti: un file nuovo col nome di prima non prende il cursore (%s)",
+               fatta and durante == ["r-tardi.txt"], durante)
+            time.sleep(3.0)  # l'esito
+            w.testo("r-tardi"); w.aspetta_letti(); azzera(); w.con([CTRL], ord("A"))
+            w.con([CTRL, SHIFT], ord("C")); time.sleep(0.8)
+            volte = registro_letto(registro).count(nuovo)
+            ok("finti: ...né, a esito arrivato, il nome nuovo due volte nella lista (%s)", volte == 1, volte)
+            riapri(lambda: os.remove(vecchio), lambda: rimetti(nuovo, vecchio))
+
+        @blocco
+        def cartella_rinominata_nessun_avviso_di_spostamento():
+            # la notifica dello spostamento arriva all'altro riquadro prima dell'esito della rinomina («tardi»)
+            nuovo = sul_disco("r-tardi")
+            in_sotto_a_destra(False); w.tasto(END); w.assesta("un file a destra", 1.0)
+            w.tasto(F6); w.assesta("riquadro sinistro", 0.5); w.tasto(HOME); azzera()
+            w.tasto(F2); w.testo("r-tardi"); w.aspetta_letti(); w.tasto(ENTER)
+            fatta = arriva(nuovo); time.sleep(4.5)
+            n = quanti("Cartella spostata")
+            w.tasto(F6); w.tasto(HOME); visto = percorso_copiato()
+            ok("finti: rinominata la cartella aperta nell'altro riquadro, lì niente «Cartella spostata in» (%s)",
+               fatta and n == 0 and visto == [os.path.join(nuovo, "abx.txt")], str((n, visto)))
+            riapri(lambda: rimetti(nuovo, sul_disco("sotto")))
+
+        @blocco
+        def cartella_annullata_nessun_avviso_di_spostamento():
+            nuovo, vecchio = sul_disco("r-tardi"), sul_disco("sotto")
+            in_sotto_a_destra(False); w.tasto(END); w.assesta("un file a destra", 1.0)
+            w.tasto(F6); w.assesta("riquadro sinistro", 0.5); w.tasto(HOME)
+            w.tasto(F2); w.testo("r-tardi"); w.aspetta_letti(); w.tasto(ENTER)
+            fatta = arriva(nuovo); time.sleep(4.5); azzera()
+            w.con([CTRL], ord("Z"))
+            fatta = arriva(vecchio) and fatta; time.sleep(4.5)
+            n = quanti("Cartella spostata")
+            ok("finti: annullata quella rinomina, di nuovo niente «Cartella spostata in» nell'altro riquadro (%s)",
+               fatta and n == 0, n)
+            riapri(lambda: rimetti(nuovo, vecchio))
+
+        @blocco
+        def nome_chiesto_preso_da_un_file_nuovo():
+            # «lento»: lo spostamento parte dopo 3 s; intanto da fuori nasce un file col nome chiesto, e non riesce
+            altro = sul_disco("r-lento.txt")
+            sulla_riga_due(); w.tasto(F2); w.testo("r-lento"); w.aspetta_letti(); w.tasto(ENTER)
+            time.sleep(0.5)
+            with open(altro, "w") as f:
+                f.write("di un altro")
+            time.sleep(4.5)  # la rilettura, poi l'esito
+            visto = copiata()
+            ok("finti: un file nuovo col nome chiesto, la rinomina non riesce e il cursore resta sulla voce (%s)",
+               visto == ["ab cd.txt"], visto)
+            riapri(lambda: os.remove(altro))
+
+        @blocco
+        def annulla_le_sole_maiuscole_accentate():
+            vecchio, prima = sul_disco("ab cd.txt"), sul_disco("è uno.txt")
+            sulla_riga_due(); w.tasto(F2); w.testo("è uno"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.5)
+            w.tasto(F2); w.testo("È uno"); w.aspetta_letti(); w.tasto(ENTER); time.sleep(1.5)
+            fatta = "È uno.txt" in nomi(); azzera()
+            w.con([CTRL], ord("Z")); time.sleep(1.5)
+            ok("finti: annullate le sole maiuscole di una lettera accentata (%s)",
+               fatta and "è uno.txt" in nomi(), ultimo_avviso())
+            riapri(lambda: rimetti(prima, vecchio))
 
         # Ogni gesto fermato dalla rinomina lo dice, una volta per gesto (le altre strade: non_apre, comandi_sulla_…)
         def lo_dice(gesto):

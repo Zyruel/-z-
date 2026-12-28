@@ -712,6 +712,8 @@ static bool renameDroppedShowing();                // rename.cpp: quell'avviso �
 static bool renameSaid();                          // rename.cpp: il gesto in corso ha già il suo avviso sul nome, che resta
 static bool renameBlocks(const std::wstring& p);   // rename.cpp: un gesto non apre p (rinominato o dentro) col nome di prima
 static bool renameInFlight(const std::wstring& p); // rename.cpp: p, o una cartella sopra, si sta rinominando adesso
+static bool undoRenames(const std::wstring& p);    // fileops.cpp: …da un Annulla o un Ripeti in corso
+static bool sameNoCase(const std::wstring& a, const std::wstring& b); // app.cpp: uguali, maiuscole di ogni lingua a parte
 static bool renameActive();                         // rename.cpp: una rinomina in corso, o il clic che l'ha confermata: renameBlocks può dire sì
 static bool renameRefuses(bool blocked);           // shell.cpp: un gesto fermato da una rinomina lo dice (ritorna blocked)
 static void renameCatchUp(Listing* old, const Listing* l); // rename.cpp: la lista di prima prende il nome nuovo

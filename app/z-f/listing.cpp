@@ -237,13 +237,19 @@ static void buildLower(Listing* l) {
 
 // Una rinomina riuscita vale subito, senza aspettare la rilettura: la voce col nome di prima (scritto uguale) prende
 // il nuovo, così nessun comando usa un nome che non c'è più. La riga resta dov'è, e l'ordine la sposta alla
-// rilettura. Un nome o una chiave più lunghi si accodano: names e lower hanno gli stessi offset
+// rilettura. Un nome o una chiave più lunghi si accodano: names e lower hanno gli stessi offset.
+// Una lista che ha già il nome nuovo non si tocca, o avrebbe due voci uguali: letta dopo lo spostamento, la voce col
+// nome di prima è un altro file, nato intanto
 static bool listingRename(Listing* l, const wchar_t* oldName, const wchar_t* newName) {
-    size_t i = 0;
-    while (i < l->e.size() && wcscmp(l->name(l->e[i]), oldName)) i++;
+    const uint32_t len = (uint32_t)wcslen(newName), oldLen = (uint32_t)wcslen(oldName);
+    size_t i = l->e.size();
+    for (size_t k = 0; k < l->e.size(); k++) { // prima le lunghezze: in una cartella enorme si passa da tutte le voci
+        const Entry& e = l->e[k];
+        if (e.nameLen == len && !wmemcmp(l->name(e), newName, len)) return false;
+        if (i == l->e.size() && e.nameLen == oldLen && !wmemcmp(l->name(e), oldName, oldLen)) i = k;
+    }
     if (i == l->e.size()) return false;
     Entry& x = l->e[i];
-    const uint32_t len = (uint32_t)wcslen(newName);
     if (len > x.nameLen) {
         x.nameOff = (uint32_t)l->names.size();
         l->names.resize(x.nameOff + (size_t)len + 1);

@@ -14,6 +14,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **[z]f: nome confermato cliccando sulla sua riga, il secondo clic dice «Rinomina in corso» a rinomina finita**
+  (revisione del 213). F2, nome nuovo, clic sulla riga stessa (fuori dalla casella) e subito un secondo clic, o il
+  destro: su un disco locale il nome nuovo è già a schermo, e compare «Rinomina in corso: riprova tra un momento».
+  Motivo: `renameClicked` (`rename.cpp`) resta vero anche a rinomina finita, finché non arriva un'altra pressione o un
+  tasto, e ogni gesto fermato così lo dice (DESIGN §8). Scelta: resta così, o a rinomina finita il secondo clic e il
+  destro non fanno niente in silenzio.
+
 - [ ] **[z]f: menu chiuso da sé col mouse fermo, il tooltip non torna** (prove a schermo del 27/12, mouse vero). Destro su
   una voce, mouse fermo su un'altra riga, il file della voce rinominato da fuori: il menu si chiude e la riga sotto il
   mouse si riaccende, ma il tooltip non compare (aspettati 5 s); compare appena il mouse si muove. La prova scritta col

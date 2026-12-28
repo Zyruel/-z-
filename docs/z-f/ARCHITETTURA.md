@@ -1398,8 +1398,9 @@ pool e della shell, non un difetto.
       che così non deve sapere della rinomina.
     - **Lo stato della rinomina** (le rinomine in corso, l'ultima, il clic che ha confermato, la voce
       premuta allora, il nome perso, il fallimento) sta in una struttura di `rename.cpp`, che scrivono
-      solo le sue funzioni: `fileops.cpp` chiama `renameStarted`/`renameFinished`, `appInput`
-      `renameForget`/`renameCommitPress`, il doppio clic e il menu `renameDblRow` e `renameMenuRow`.
+      solo le sue funzioni: `fileops.cpp` chiama `renameStarted`/`renameFinished` e `renameHitMoved`,
+      `appInput` `renameForget`/`renameCommitPress` (`renameForget` anche `WM_APP_OPENTAB`), il
+      doppio clic e il menu `renameDblRow` e `renameMenuRow`, `listReload` `renameCatchUp`.
       *Perché:* chi cambia una regola della rinomina trova in un file solo chi scrive quello stato.
     - **Ciò che si sta rinominando:** dalla richiesta a `onFsDone` (`renameInFlight`) `navigate` non
       apre il percorso di prima, né ciò che ha dentro, e `Drop` non ci mette niente. I gesti chiedono
@@ -1408,9 +1409,10 @@ pool e della shell, non un difetto.
       un collegamento agiscono al rilascio, quando la rinomina può essere già finita.
     - **Chi chiede quale** è in testa a `rename.cpp`, con il motivo per cui i controlli non si accorpano
       in `navigate`: ognuno deve venire prima del suo effetto. Ogni gesto fermato passa da
-      `renameRefuses` (`shell.cpp`), che lo dice; tace solo la cartella proposta ai dialoghi Apri e
-      Salva. Non copre un avviso sul nome dato dallo stesso gesto (`renameSaid`). *Perché:* un Ctrl+C
-      fermato in silenzio lascerebbe negli appunti ciò che c'era.
+      `renameRefuses` (`shell.cpp`), che lo dice; tacciono solo la cartella proposta ai dialoghi Apri
+      e Salva e il rilascio di un trascinamento, dove il cursore è già il divieto. Non copre un avviso
+      sul nome dato dallo stesso gesto (`renameSaid`). *Perché:* un Ctrl+C fermato in silenzio
+      lascerebbe negli appunti ciò che c'era.
     - **Il profilo** si salva o no in `profileSaveDone`, con le parti di tutte le finestre: ognuna
       scrive anche le cartelle delle sue schede e ciò che sta rinominando (`profPartCapture`), perché
       lo stato della rinomina è del suo thread.
@@ -1420,7 +1422,8 @@ pool e della shell, non un difetto.
       cartella rinominata, il percorso. Le altre finestre lo prendono dalla loro rilettura.
     - **Con la casella del nome aperta sulla voce** (ci arrivano Annulla e Ripeti) la lista resta com'è
       e la rilettura chiude la casella con «la voce non c'è più». *Perché:* rinominata sotto la casella,
-      confermare il testo di prima disferebbe l'annullamento.
+      confermare il testo di prima disferebbe l'annullamento. Se cambiano solo le maiuscole la casella
+      resta, e il testo non toccato diventa il nome nuovo con la stessa selezione.
     - **La riga non si sposta** fino alla rilettura: `order` e la vista restano, e il confronto rifà il
       suo ordine per nome (`Listing::renamed`). *Perché:* un comando dopo agisce sul nome giusto senza
       aspettare il disco.
@@ -1428,6 +1431,10 @@ pool e della shell, non un difetto.
       riportare il nome di prima: si scartano per generazione e se ne chiede una. Una rilettura con il
       nome nuovo arrivata prima di `onFsDone` rinomina la lista di prima (`renameCatchUp`), così
       cursore e selezione la ritrovano.
+    - **Un file nato col nome di prima** prima di `onFsDone` non si confonde con la rinominata:
+      `renameCatchUp` la riconosce anche dal nome nuovo (stesso tipo, data e dimensione: un altro file
+      con quel nome, che farà fallire la rinomina, non conta), e `listingRename` non tocca una lista
+      che lo ha già (o avrebbe due voci uguali). La rilettura senza osservatore si chiede comunque.
     - **La scheda che aspetta:** `tabActivate` su una scheda non ancora letta, sotto ciò che si
       rinomina, la lascia «in caricamento», e `renameApply` naviga col nome che la cartella ha ora
       (quello di prima se la rinomina è fallita). Le schede non ancora lette lì sotto prendono il
@@ -1441,8 +1448,9 @@ pool e della shell, non un difetto.
       conferma si ricorda la voce sotto il mouse, e il menu del destro e il doppio clic cercano quella.
       *Perché:* la rilettura col nome nuovo arriva prima del rilascio o del secondo clic.
     - **Il cursore dopo la rinomina** resta sulla voce, che cambia nome dov'è: la rilettura la ritrova
-      per nome. `listReload` la segue al suo posto nell'ordine se ha il cursore ed è selezionata, e se
-      non la mostra più non seleziona la vicina.
+      per nome. `listReload` la segue al suo posto nell'ordine se ha il cursore ed è selezionata; se non
+      è selezionata (un clic nel vuoto) il cursore resta alla sua riga, e se non la mostra più non
+      seleziona la vicina.
     - **Due nomi che differiscono solo per le maiuscole** (cartelle NTFS che le distinguono): vince il
       nome scritto uguale, in `viewIndexOfName`, `selectAfterApply`, `remapByName` e `listingRename`;
       senza badare alle maiuscole solo se quello non c'è (un `/select` scritto a mano). *Perché:* il
@@ -1724,7 +1732,9 @@ pool e della shell, non un difetto.
   - **Sole maiuscole:** una rinomina che cambia solo le maiuscole si segue allo stesso modo (i
     confronti di `onDirMoved` e del titolo distinguono le maiuscole), ma senza avviso; l'avviso
     confronta il percorso nuovo con l'ultimo seguito (`A.watchPath`), non con `A.cur`, che con A →
-    A0 → A prima della rilettura è ancora A.
+    A0 → A prima della rilettura è ancora A. Senza avviso anche se la sta rinominando la finestra
+    stessa (`renameInFlight`, e `undoRenames` per Annulla e Ripeti): la notifica può arrivare a un
+    altro riquadro prima dell'esito.
   - **Eventi:** quelli degli osservatori (stop, e per la lista il confronto) nascono in coppia da
     `eventPair`, una copia al thread e una alla finestra.
   - **Rete che cade:** una rilettura che fallisce perché la condivisione non si apre (`netBlocked`:
@@ -2820,6 +2830,9 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     gli altri), così una coppia sullo stesso percorso si disfa e si rifà in ordine; se la nuova non
     si riesce a togliere, resta da annullare con la vecchia (`keep`). Senza Cestino (`binless`) la
     vecchia non si recupera e l'avviso lo dice.
+  - *Annullare le sole maiuscole:* non si guarda se il posto è libero (lo occupa l'elemento stesso):
+    un altro file, dove le maiuscole contano, lo ferma `MoveFileExW`, che non sostituisce. Non passa
+    dalla shell nemmeno se fallisce (un file in uso): l'avviso dice perché e resta da annullare.
   - *Il tasto:* con Ctrl e Alt insieme Windows manda `WM_KEYDOWN`, non `WM_SYSKEYDOWN`: `WM_KEYDOWN`
     dà a `onKey` `alt` se Ctrl e l'Alt sinistro sono premuti (l'Alt destro è AltGr, che nelle
     tastiere italiane è Ctrl+Alt e non deve far partire la scorciatoia). Con AltGr e un tasto che

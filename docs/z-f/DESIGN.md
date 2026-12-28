@@ -1663,6 +1663,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     voce, o una cartella dentro di lei, senza aspettare la rilettura; la riga si sposta al suo posto con la
     rilettura. Una lettura partita prima della rinomina non riporta il nome di prima.
     - *Proposta:* le altre finestre lo prendono dalla loro rilettura.
+    - *Proposta:* con la casella del nome aperta sulla voce (Annulla, Ripeti) la lista aspetta la
+      rilettura, che chiude la casella; se cambiano solo le maiuscole la casella resta.
   - Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu, né quello di
     un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto (*Proposta:* il rilascio
     lì non dà altro avviso). Una scheda che deve per
