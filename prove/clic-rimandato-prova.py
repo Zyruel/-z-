@@ -40,7 +40,7 @@ def avvia():
     si = subprocess.STARTUPINFO()
     si.dwFlags = 1  # STARTF_USESHOWWINDOW
     si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
-    p = subprocess.Popen([exe, "--new-window", radice], startupinfo=si, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen([exe, "--new-window", radice], startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     h = None
     for _ in range(100):
         time.sleep(0.1)

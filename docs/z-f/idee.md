@@ -562,6 +562,102 @@ Zyruel tra le ragioni offerte (nessuno scritto con parole sue). Qui le strade la
   per i file di rete restati «in lettura»; la domanda alla lettura per ogni percorso che non è una lettera fissa conosciuta
   (giunzioni verso la rete); due testi di `iconStop` col valore di `trayQuit` (`dev-core`).
 
+### Voci di da-sistemare decise il 24/12/2026: le strade non prese (Zyruel)
+
+Le scelte sono in `da-sistemare.md`, «Da correggere», e in `DESIGN.md`; ogni motivo è stato proposto da Claude e
+scelto da Zyruel tra le ragioni offerte. Qui le strade lasciate, dalle catene dei prompt 189–192 e 193–195.
+
+- **Cursore nelle altre caselle con un'altra applicazione davanti: toglierlo solo dal filtro.** Nessun giro sul
+  motore; due comportamenti diversi tra caselle.
+- **Per Destinazione, cursore mai mosso finito fuori vista.** Il cursore resta sulla voce e zoom, vista, filtri e
+  intestazione non portano più la lista da lei (la lista non salta mai da sola, ma Canc agisce ancora su una voce non
+  vista); o lasciare com'è.
+- **Per Destinazione, che cosa conta come «mosso».** Indietro, Avanti, schede salvate e Dividi che ritrovano la voce
+  anche se mai mossa (la lista può saltare in fondo su una voce mai scelta); o contare solo tasti e mouse, non
+  `/select` né «Apri percorso file» (la voce richiesta può finire fuori vista).
+- **Per Destinazione, usare la voce senza muovere il cursore.** Contare anche il filtro (dopo un filtro la lista può
+  saltare in fondo); o contare solo muovere e aprire, come prima.
+- **Con la rinomina rimasta aperta, il clic nella casella del nome non ridà i tasti.** Tornano con un clic sulla
+  lista o con Esc; il clic nella casella sembra non fare niente.
+- **Con i tasti nell'anteprima, i comandi della finestra lavorano anche con la rinomina aperta nella lista.**
+  Frena: un comando può chiudere la casella e perdere il nome che si stava correggendo.
+- **Il filtro dell'altra lista perde la casella con qualsiasi rinomina.** Una sola casella alla volta nella finestra;
+  il filtro resta senza cursore né frecce finché la rinomina è aperta.
+- **Clic nel testo dell'anteprima durante la rinomina.** Anche Ctrl+C resta al nome (dall'anteprima non si copia più
+  da tastiera); o Ctrl+A ed Esc vanno al testo, e il DESIGN §8 lo dice.
+
+Dalla catena dei prompt 193–195:
+
+- **Confronto per Destinazione, un lato senza voci in vista.** La lista scorre fino alla voce del cursore (nel confronto
+  muove anche l'altro lato); o lasciare che Canc e Ctrl+C agiscano sulla voce fuori vista.
+- **Confronto, dopo F6 cursore e selezione separati.** La selezione segue il cursore al cambio di lato (cambia una
+  regola di DESIGN §7); o lasciare com'è.
+- **Per Destinazione, clic nel vuoto.** Il clic conta come cursore mosso e la lista segue la voce; o lasciare com'è.
+- **Per Destinazione, collegamento solo rinominato o riscritto uguale: il cursore mai mosso torna in cima.** Resta così
+  (scelto: caso raro, la regola parla delle destinazioni arrivate). Lasciata: una destinazione riletta che non cambia
+  l'ordine non lo sposta.
+- **Per Destinazione, rilettura entro il tempo di un doppio clic: la riga del cursore resta fuori vista.** Resta così
+  (scelto: caso stretto, le righe non si muovono sotto il mouse). Lasciata: scorrere quando il tempo è passato.
+- **Rinomina rimasta aperta nell'anteprima: i comandi della finestra passano.** Il nome scritto si perde.
+- **Indietro e Avanti con la rinomina aperta cambiano cartella subito.** Il nome scritto si perde.
+- **Rinomina dell'anteprima quando la lista cambia voce.** L'anteprima resta sulla sua cartella finché la rinomina è
+  aperta; o sparisce in silenzio.
+- **Due rinomine aperte, clic nella casella dell'anteprima: non conferma quella della lista.** Resta così (scelto:
+  confermare cambierebbe l'anteprima sotto il clic). Lasciata: confermare comunque, con l'anteprima ferma.
+- **Ctrl+C con la rinomina aperta copia solo il testo selezionato dell'anteprima.** Dal nome non si copia da tastiera
+  dopo un clic nel testo.
+
+### Scelte della catena 196–197, decise il 25/12/2026: le strade non prese (Zyruel)
+
+Le scelte da fare sono in `da-sistemare.md`, «Da correggere»; ogni motivo è stato proposto da Claude e scelto da
+Zyruel tra le ragioni offerte. Qui le strade lasciate.
+
+- **Per Destinazione, cursore mai mosso e voce fuori vista: la regola solo per Canc, Ctrl+C, Invio, Ctrl+X e
+  Maiusc+Canc.** Le altre azioni, Esc e Ctrl+Spazio agiscono anche su ciò che non si vede.
+- **Confronto acceso per Destinazione, voce selezionata spinta fuori vista dalle righe: resta com'è.** È un caso
+  stretto; Canc agisce su una voce che non si vede.
+- **Confronto per Destinazione a lotti, la selezione tolta torna quando torna una voce in vista.** Si riseleziona da
+  sola una voce mai scelta. Resta così: il caso è raro, e senza selezione la voce si sceglie prima di agirci.
+- **Anteprima chiusa col mouse con la rinomina aperta: nessun avviso.** La chiusura è chiesta, il nome si perde in
+  silenzio.
+- **Clic che cambiano cartella con la rinomina aperta nella lista: agiscono con un avviso, o restano come sono.** La
+  finestra non sembra bloccata, ma il nome scritto si perde.
+- **La voce in rinomina sparisce da fuori: nessun avviso.** La lista mostra già il cambio.
+- **Anteprima in «caricamento…», i comandi della finestra agiscono.** Niente blocchi senza una casella visibile, ma il
+  nome si perde. Resta così: la lettura è breve, e tornando in tempo sulla cartella di prima il nome è ancora lì.
+- **Avviso «Nome non applicato» non in rosso.** Non è un errore di chi usa il PC; resta rosso perché il nome è perso.
+
+### Scelte della catena 198–199, decise il 25/12/2026: le strade non prese (Zyruel)
+
+Le scelte da fare sono in `da-sistemare.md`, «Da correggere»; ogni motivo è stato proposto da Claude e scelto da
+Zyruel tra le ragioni offerte. Qui le strade lasciate.
+
+- **Chiusura della finestra con la rinomina aperta: la prima volta avvisa e non chiude.** Non si perde niente per
+  sbaglio, ma rischia di fermare lo spegnimento di Windows. Resta così: chiudere è un gesto voluto.
+- **Cartella cambiata senza un clic con la rinomina aperta: il cambio aspetta, o resta com'è.** Aspettando, una
+  richiesta da fuori sembra non fare niente; com'è, il nome si perde in silenzio.
+- **Clic centrale su ciò che si sta rinominando: conferma e apre col nome nuovo.** Era la lettera del prompt 198; se la
+  rinomina non riesce la scheda punta a niente. Resta: non fa niente.
+- **Spazio vuoto delle schede dell'altro riquadro: lo attiva anche con la rinomina aperta.** «Un clic in qualunque
+  punto attiva il riquadro», ma il nome si può perdere.
+- **Copia nella stessa cartella: contare anche l'eliminazione in corso.** Il cursore resterebbe dov'è, ma un Maiusc+Canc
+  annullato dopo la fine della copia l'avrebbe fermata lo stesso. Resta così: conta solo ciò che è avvenuto.
+- **Confronto per Destinazione: la prima voce in vista solo al primo arrivo delle righe.** La selezione non salta dopo,
+  ma Canc può agire su una voce fuori vista.
+
+### Scelte del prompt 200, decise il 25/12/2026: le strade non prese (Zyruel)
+
+Ogni motivo è stato proposto da Claude e scelto da Zyruel tra le ragioni offerte.
+
+- **La stessa cartella riaperta con la rinomina aperta: la casella resta, o l'avviso dice «è stata riaperta».** Il nome
+  non si perderebbe, o l'avviso sarebbe più preciso. Resta così: è un caso raro e l'avviso dice già che il nome è perso.
+- **Spazio vuoto delle schede dell'altro riquadro: attiva anche il destro, o solo il sinistro.** Il destro lì ha già il
+  menu della finestra; col solo sinistro si andava contro «un clic in qualunque punto».
+- **Due avvisi nella stessa occasione: vince l'altro, o uno solo con i due testi.** Il nome perso non si capisce
+  guardando lo schermo, la cartella nuova sì; l'avviso doppio è più lungo.
+- **Clic che confermando un nome porta dentro la cartella rinominata: aprire col nome nuovo.** Il clic farebbe ciò che
+  si è chiesto, ma deve aspettare l'esito della rinomina. Resta: conferma e basta, come il clic centrale.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
@@ -1020,6 +1116,18 @@ scritto sul momento (i pixel dei due PNG uguali o no), e una volta ritagliando e
 l'interruttore. Un comando `confronta <a.png> <b.png> [x0 y0 x1 y1]` dello script direbbe "uguali" o
 il rettangolo che cambia, e salverebbe il ritaglio ingrandito. Serve a ogni prompt che porta un
 componente nel motore con "le catture uguali".
+
+### Le prove a messaggi dopo il modulo comune (26/12/2026, prompt 207; Proposta di Claude)
+
+- **Il modulo nel motore e in [z]t:** finestra di prova, esiti e `--caso`, dati, registro e il meccanismo della
+  copia finta di `prove/finti.py` nascono su `dev-core`; all'app restano nome, cartella dei dati, coordinate e
+  sostituzioni (`FINTI`). `zt-filtro-casella-prova.py` (su `dev-zt`) lo importa. Fatto quando le suite delle due app
+  hanno gli stessi casi di prima.
+- **Le prove del confronto e dei riquadri** (`confronto-*-prova.py`, `correzioni-messaggi-prova.py`,
+  `riquadri-prova.py`) si caricano ancora tra loro con `run_path`: le funzioni comuni potrebbero stare in un modulo
+  anche loro.
+- **`menu-lista-prova.py` in blocchi,** con `letti` e `scegli` di `finti.py`, per rifare un caso solo con `--caso`:
+  oggi si rifà intera.
 
 ### Il lavoro sui thread: le strade non prese (10/12/2026, prompt 060)
 

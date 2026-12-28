@@ -26,7 +26,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_SPLIT_RIGHT, M_SPLIT_DOWN, // menu delle schede: divide il riquadro attivo a destra, in basso (panes.cpp)
               M_CMP_WITH,    // menu delle schede e Alt+C: "Confronta con…", "Vai a" per scegliere la cartella di destra (la scheda del menu, o la cartella del riquadro attivo con Alt+C); goto.cpp
               M_CMP_WITH_SEL, // menu della lista, con una sola cartella selezionata: "Confronta con…" su quella cartella (Alt+C parte invece dalla cartella del riquadro)
-              M_CMP_TO_RIGHT, M_CMP_TO_LEFT, // menu della lista e Ctrl+Alt+→ / ←, col confronto: le voci selezionate del riquadro di sinistra (o sopra) a quello di destra, e viceversa (compare.cpp)
+              M_CMP_TO_RIGHT, M_CMP_TO_LEFT, // menu della lista e Ctrl+Alt+→ / ←, col confronto: le voci selezionate del riquadro di sinistra a quello di destra, e viceversa (compare.cpp)
               M_CMP_NEW,     // menu della lista, con due cartelle selezionate: "Confronta", apre la finestra del confronto (compare.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
@@ -61,8 +61,9 @@ enum { SIDEGRP_FAV, SIDEGRP_PC }; // i gruppi della barra laterale: Preferiti, Q
 enum { CONFIRM_FAV = 0, CONFIRM_PROFILE = 1 << 20 };
 
 // Un passo della cronologia: la cartella e la voce che era sotto il cursore lasciandola, che
-// Indietro e Avanti ritrovano per nome ("" = la prima)
-struct HistStep { std::wstring path, sel; };
+// Indietro e Avanti ritrovano per nome ("" = la prima); untouched: il cursore non era mai stato mosso,
+// e in ordine per Destinazione la voce non si chiede (stepName)
+struct HistStep { std::wstring path, sel; bool untouched = false; };
 
 // La parte di una lista che è anche di una scheda: cartella, voci, e la tabella del motore
 // (core/table.h: ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento). Base di
@@ -74,6 +75,13 @@ struct HistStep { std::wstring path, sel; };
 struct TabList : TableState {
     Listing* cur = nullptr;
     int zoom = 0;        // vista della cartella (thumbs.cpp, ZOOM_*)
+    // Il cursore è stato mosso, o messo su una voce precisa, da quando si è entrati in questa cartella:
+    // quello mai mosso è nato sulla prima voce (cursorHeld, app.cpp)
+    bool cursorMoved = false;
+    // Quanti gesti, in questa cartella, hanno cambiato la selezione senza muovere il cursore (clic nel vuoto, un
+    // rettangolo che non tocca niente, Esc, Ctrl+A): li guarda selMark, perché col cursore mai mosso la selezione la
+    // toglie e la rimette anche il programma
+    uint32_t selGestures = 0;
 };
 
 // Stato di una scheda. Quello della scheda attiva vive direttamente in App (il codice della vista
@@ -304,6 +312,9 @@ struct TabDragState {
 // dal secondo thread). 12 byte per nome
 constexpr uint32_t CMP_NOENT = UINT32_MAX;
 struct CmpRow { uint32_t a = CMP_NOENT, b = CMP_NOENT; uint8_t stato = 0; };
+// Una riga in lettura, con l'anello nella colonna di mezzo (cmpRingsSet): row in cmpRows, a e b le voci dei due lati,
+// from quando è comparso (almeno un giro), live se c'è nell'ultimo messaggio del lavoro
+struct CmpRing { uint32_t row = 0, a = CMP_NOENT, b = CMP_NOENT; double from = 0; bool live = false; };
 
 // Una voce della copia del confronto (Copia → e Copia ←, compare.cpp → fileops.cpp, syncCopyStart): il percorso
 // d'origine e lo stato che aveva (CMP_ONLY: solo qui; CMP_DIFF: diversa, sostituisce quella di fronte; CMP_SAME:
@@ -361,11 +372,6 @@ struct PairState {
     uint32_t cmpLen[2] = {};
     uint64_t cmpId[2] = {};
     uint32_t cmpDirs = 0;
-    // Come stavano i riquadri quando la vista allineata è stata fatta (cmpViewBuild): il lato che sta a sinistra (o in
-    // alto) e se stanno uno sull'altro. Le chiavi «Solo a sinistra» e «Solo a destra» delle righe e le etichette sono di
-    // quel momento; se la disposizione cambia (panesLayout → cmpLayoutMoved) la vista si rifà
-    int cmpFirst = 0;
-    bool cmpVert = false;
     // Il lato (0 o 1) che comanda lo scorrimento comune (ordine, gruppi e filtri sono della coppia): il riquadro
     // attivo se è uno dei due, altrimenti l'ultimo che lo è stato
     int lead = 0;
@@ -379,6 +385,20 @@ struct PairState {
     uint32_t cmpBusy = 0, cmpDeepFiles = 0, cmpDeepDirs = 0;
     uint64_t cmpDeepBytes = 0, cmpDeepEntries = 0;
     double cmpDeepMs = 0, cmpDeepPrepMs = 0; // il thread; e la preparazione dei lavori sul thread UI (cmpDeepStart)
+    // L'avanzamento del lavoro lungo (DESIGN §7, "Confrontare"): quanto c'è da fare (i lavori dei file e delle cartelle,
+    // non le righe decise subito), le coppie di file decise (cmpDeepDirs: le cartelle), quando è partito (0: nessuno) e le
+    // righe in lettura, con l'anello nella colonna di mezzo
+    uint32_t cmpProgFiles = 0, cmpProgDirs = 0;
+    uint64_t cmpDeepPairs = 0;
+    double cmpDeepFrom = 0;
+    std::vector<CmpRing> cmpRings;
+    bool cmpCursorDue = false; // il primo calcolo è finito: la regola della prima voce in vista si rifà con la vista (cmpViewWhenIdle)
+};
+
+// Un'eliminazione chiesta (delAsk, fileops.cpp): la lista che la chiede e il suo numero, per selMark
+struct DelAsk {
+    std::wstring key; // "" se la cartella non si vede
+    uint32_t n = 0;
 };
 
 // Lo stato di una finestra. Lo stato dell'interfaccia (finestra, scala, tema, frame, GPU, F12, menu…)
@@ -387,6 +407,7 @@ struct PairState {
 // (core/table-cols.cpp). Tutte si scrivono anche con A.
 struct App : UiState, PaneState, TableWin {
     TabDragState tdrag;       // scheda trascinata (tabdrag.cpp)
+    bool lnkTimer = false;    // timer 27 armato (links.cpp): riarmarlo a ogni lotto lo rimanderebbe di continuo
     PairState pair;           // i due riquadri collegati (pair.cpp)
 
     double groupMs = 0;               // F12: ultimo raggruppamento (in applyFilter)
@@ -530,6 +551,9 @@ struct App : UiState, PaneState, TableWin {
     double fileOpMs = 0;              // F12: ultima copia, spostamento o eliminazione (sul thread)
     double syncMs[4] = {};            // F12: l'ultima Copia → o ←: il ricontrollo del disco, la copia accanto, il Cestino della vecchia, la rinomina (thread)
     int syncReplaced = 0;             // …e quante sostituzioni
+    uint32_t delAsks = 0;             // le eliminazioni chieste: il numero di ognuna (delAsk)
+    // Per lista e cartella (DelAsk::key), il numero dell'ultima eliminazione avvenuta: selMark
+    std::unordered_map<std::wstring, uint32_t> deletes;
     double copyNamesMs = 0;           // F12: nomi liberi dell'ultima copia nella stessa cartella (thread)…
     int copyNamesN = 0;               // …e quanti
     double undoRecMs = 0, undoMs = 0; // F12: registrazione nella cronologia (UI), ultimo annulla o ripeti (thread)
@@ -570,8 +594,8 @@ struct App : UiState, PaneState, TableWin {
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     // Il percorso che la prossima navigazione apre senza sapere se è una cartella o un file di rete
     // (ListRequest::ask): lo mettono winRun (la finestra che parte), tabActivate (da
-    // TabState::pendingAsk: una scheda da fuori o lasciata a metà) e paneSplit, lo consuma navigate. Con
-    // una cartella già nota la domanda non parte mai: la lettura riesce
+    // TabState::pendingAsk: una scheda da fuori o lasciata a metà), paneSplit e onFsDone (la lettura che riparte
+    // dopo una rinomina), lo consuma navigate. Con una cartella già nota la domanda non parte mai: la lettura riesce
     std::wstring askPath;
     bool startOptions = false; // aperta dal menu del launcher ("Opzioni…", --opzioni): dopo il primo frame il pannello delle opzioni
     std::wstring startNotice;  // …o con un avviso da dare dopo il primo frame (un file del menu del launcher che non si apre, --avviso=)
@@ -676,7 +700,14 @@ static bool paneClickActivate(int x, int y); // panes.cpp: un clic in un riquadr
 static float paneMinW(int n);             // panes.cpp: la larghezza minima del nodo n dell'albero
 static void panesFit();                   // panes.cpp: la finestra si allarga ai minimi dei riquadri (e della barra laterale)
 static void hoverClear();                 // input.cpp: niente più sotto il mouse
-static void renameCommitAll();            // input.cpp: le rinomine aperte si confermano
+static bool renameCommitAll();            // rename.cpp: si fa altro, la casella del nome si chiude (false: il nome non era valido ed è perso)
+static const wchar_t* const kRenameBad = L"Nome non applicato: non può contenere \\ / : * ? \" < > |"; // il suo avviso
+static bool renameDroppedShowing();                // rename.cpp: quell'avviso è del gesto in corso ed è ancora nella barra
+static bool renameBlocks(const std::wstring& p);   // rename.cpp: un gesto non apre p (rinominato o dentro) col nome di prima
+static bool renameInFlight(const std::wstring& p); // rename.cpp: p, o una cartella sopra, si sta rinominando adesso
+static void renameLostNotice();           // rename.cpp: la cartella è cambiata con la casella aperta, il nome è perso
+static bool renameNoKeys();               // input.cpp: una casella del nome nata da sola ora non avrebbe i tasti
+static bool listHasKeys();                // input.cpp: i tasti sono della lista di App che si disegna (il cursore del suo campo e della sua casella)
 static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
 static void dragDisarm();                 // drag.cpp: una pressione che poteva diventare trascinamento non vale più
 static int dragDeferEntry(const Listing* l); // drag.cpp: la voce del clic rimandato in l (-1 se il clic premuto non è su quella lista)
@@ -712,9 +743,16 @@ static bool cmpWinStays(const std::wstring& path); // pair.cpp: nella finestra d
 static void cmpWinSetup(const std::wstring& right); // compare.cpp: la finestra del confronto nasce divisa: la cartella di partenza a sinistra, right a destra, collegate e col confronto acceso (winRun)
 static void cmpWinQuiet();                // compare.cpp: nella finestra del confronto barra laterale e anteprima restano chiuse (layout)
 static void cmpWinOpen(const std::wstring& left, const std::wstring& right); // main.cpp: una finestra del confronto sulle due cartelle
+static bool devDietro();                   // main.cpp: prove a messaggi (ZF_DIETRO, solo build di prova): le finestre non vanno davanti
 static void cmpNewCommand();              // compare.cpp: M_CMP_NEW, "Confronta" con due cartelle selezionate
+static void menuAimCheck();               // menu.cpp: il menu della lista si chiude se cambia ciò su cui agirebbe (ogni frame)
+static void menuAimClose();               // menu.cpp: un menu che si chiude da sé perché sono cambiati i file
+static bool menuAimSwallows(WPARAM vk, bool repeat); // menu.cpp: subito dopo, Invio e Canc non fanno niente
+enum { CMPC_ITEM, CMPC_SAME, CMPC_BUSY, CMPC_HELD }; // cmpCopyKind: si copia; già uguale; non ancora noto; non si tocca
+static int cmpCopyKind(const Listing* l, uint32_t ei); // compare.cpp: che cosa fa "Copia →" di una voce
 static float drawBarCmpSwitch(float right, float left, float y0, double dt); // compare.cpp: l'interruttore «Per contenuto» nella barra in fondo; dà il bordo destro libero per le parti prima
 static bool cmpSwitchAt(int x, int y);    // compare.cpp: il punto è sull'interruttore «Per contenuto»
+static float drawBarCmpProgress(float right, float left, float y0); // compare.cpp: l'avanzamento del confronto a sinistra dell'interruttore; dà il bordo destro libero
 enum { CMC_NONE, CMC_HEAD, CMC_ROW };        // dove cade un punto nella colonna di mezzo: fuori, intestazione, righe
 static void cmpColDraw(double dt);        // compare.cpp: la colonna di mezzo della finestra del confronto (fondo, intestazione, glifi, i suoi due lati)
 static int cmpColAt(int x, int y);        // compare.cpp: CMC_HEAD, CMC_ROW o CMC_NONE per il punto (x, y)
@@ -724,7 +762,7 @@ static bool cmpColMenu(int x, int y);     // compare.cpp: tasto destro sull'inte
 static bool cmpColTip(int x, int y, int& kind, int& index); // compare.cpp: il tooltip della colonna di mezzo (true: il punto è suo)
 static std::wstring cmpColTipTitle(int index, std::wstring* note); // compare.cpp: il titolo (e la riga sotto) del tooltip di un glifo
 static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
-static bool cmpHereSecond();              // compare.cpp: cmpHere, e il riquadro di App sta a destra (o sotto) di com'erano i due quando la vista è stata fatta
+static bool cmpHereSecond();              // compare.cpp: cmpHere, e il riquadro di App è quello di destra (lato 1)
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
 static bool cmpViewBuild();               // compare.cpp: da applyFilter, con il confronto: ordine, filtro e gruppi delle righe unite e la vista dei due riquadri (false: le righe non valgono, vista normale)
@@ -732,21 +770,22 @@ static void cmpLeadChanged();             // compare.cpp: il riquadro attivo è 
 static void cmpCursorFollow(int from);    // compare.cpp: dopo paneActivate, dal riquadro from all'altro dei due: il cursore va alla voce dello stesso posto
 static PaneState* cmpScrollLead();        // compare.cpp: col confronto, in un riquadro che non comanda: lo stato di quello che comanda (lo scorrimento è suo); altrimenti nullptr
 static bool cmpScrollFollow();            // compare.cpp: il riquadro di App prende lo scorrimento di chi comanda (true se lo ha preso)
+static void cmpOtherCursorToView();       // compare.cpp: arrivate le destinazioni o le prime righe, il cursore mai mosso dell'altro lato (cursorToView)
 static bool cmpMenuFilter(int c, float x, double t0); // compare.cpp: il menu del filtro di una colonna con i conteggi delle righe unite (menuOpenFilter); false: il menu di sempre
 #ifdef ZF_DEV
 static void cmpFrameCheck();              // compare.cpp (solo build di prova): il registro dice un fotogramma disegnato con le righe unite cadute (prove\confronto-prova.py rilettura)
 #endif
 static void cmpWithCommand(int id, int tab); // compare.cpp: M_CMP_WITH (tab: la scheda del menu, o quella attiva, A.tab, con Alt+C) e M_CMP_WITH_SEL: apre "Vai a" per scegliere la cartella da confrontare
 static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
-static int cmpFirstSide(bool* vertical = nullptr); // compare.cpp: il lato (0 o 1) dei due collegati che sta a sinistra, o in alto se stanno uno sull'altro
-static bool cmpCopyRight(bool* vertical); // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista); vertical: stanno uno sull'altro
 static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
-static void cmpLayoutMoved();             // compare.cpp: panesLayout: se i riquadri hanno cambiato posto, la vista allineata si rifà (messaggio)
+static bool gestureBusy(bool wheel = false); // input.cpp: un gesto col mouse in corso (wheel: senza il rettangolo, che la rotellina non ferma)
+static bool rowsHeld();                   // input.cpp: le righe non si devono muovere (gesto in corso, destro tenuto, file trascinato sopra la finestra, o il tempo di un doppio clic dall'ultima pressione del sinistro o del destro)
+static void cmpViewWhenIdle(bool viewDone = false); // compare.cpp: la vista allineata si rifà per gli esiti arrivati, e a calcolo finito la prima voce in vista (cmpCursorDue), appena rowsHeld è falso (timer 26)
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static void onCmpDeep(struct CmpDeepRes* r, bool viewNow = true); // compare.cpp: gli esiti del lavoro lungo (contenuto, cartelle), a lotti (WM_APP_CMPDEEP)
 static void cmpContentCommand();          // compare.cpp: l'interruttore «Per contenuto» della finestra del confronto, acceso o spento
-static void cmpOptionChanged();           // compare.cpp: l'opzione è cambiata (anche in un'altra finestra): il confronto acceso si rifà
+static void cmpOptionChanged();           // compare.cpp: l'opzione è cambiata (anche in un'altra finestra, o con impostazioni.txt): il confronto acceso si rifà
 static void panesCollapse();              // panes.cpp: chiude tutti i riquadri tranne l'attivo (un profilo si apre al posto di quelli di prima)
 static void panesRestore(const SavedLayout& L, int how); // panes.cpp: i riquadri salvati (PR_REPLACE, PR_ADD, PR_APPLY)
 static bool tabDragArm(int x, int y, int tab); // tabdrag.cpp: la scheda tab è stata premuta: oltre la soglia si trascina
@@ -797,18 +836,23 @@ enum { LA_NEW = 1, LA_OPTIONS };  // wParam di g_msgLaunch: una finestra nuova, 
 static int fmtDate(uint64_t ft64, wchar_t* buf);   // app.cpp
 static const wchar_t* driveKind(UINT t);           // app.cpp: tipo di unità con le parole di Windows
 static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet); // app.cpp: la voce attesa nella lettura che la lista ha ora
+static int viewIndexOfName(const std::wstring& name, bool exact = false); // app.cpp: la riga della lista con quel nome
+static void cursorSet(int vi);  // app.cpp: il cursore va sulla voce, scelta dall'utente o chiesta per nome
+static void cursorChoose();     // app.cpp: la voce dov'è il cursore conta come scelta
 static const SideItem* driveInfo(const std::wstring& path); // tooltip.cpp: la voce della barra di un'unità
 static void startWatch(const std::wstring& path, const struct Listing* from = nullptr); // watch.cpp
 static void stopWatch(HANDLE* thread = nullptr);                                       // watch.cpp
 static bool watchingPath(const std::wstring& path);                                    // watch.cpp
 static void watchCheck(const struct Listing* l);                                       // watch.cpp
 static bool insidePath(const std::wstring& child, const std::wstring& dir);            // fileops.cpp
+static bool pathIsOrInside(const std::wstring& p, const std::wstring& of);             // fileops.cpp
 static const wchar_t* leafOf(const std::wstring& p);                                   // fileops.cpp: l'ultimo nome del percorso
+static std::wstring joinPath(const std::wstring& dir, const wchar_t* name);             // app.cpp
 static void requestRefresh();                     // watch.cpp
 static void watchTimerStop();                     // watch.cpp
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
 static void folderGone(std::wstring p);           // watch.cpp
-static void beginRename(bool afterNew = false);   // shell.cpp
+static void beginRename(bool afterNew = false);   // rename.cpp
 enum FsOp { FS_RENAME, FS_MKDIR, FS_MKFILE };     // fileops.cpp: operazioni dirette su un thread
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge = false); // fileops.cpp
 static void pasteFiles(const std::wstring& dest = L""); // fileops.cpp: incolla i file degli appunti (vuoto: cartella aperta)
@@ -816,6 +860,8 @@ static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path
 static const wchar_t* errWhy(DWORD err);          // fileops.cpp: perché un elemento non si è potuto usare, per gli avvisi
 static void deleteSelected(bool permanent);       // fileops.cpp: selezione nel Cestino (permanent: Shift+Canc, alla shell)
 static void recyclePaths(std::vector<std::wstring> src); // fileops.cpp: questi percorsi nel Cestino
+static DelAsk delAsk(const std::wstring& dir);    // fileops.cpp: un'eliminazione chiesta nella lista di A che mostra dir
+static void delDone(const DelAsk& ask);           // fileops.cpp: avvenuta: per la copia in corso conta (selMark)
 static bool closeDeferred();                      // fileops.cpp: WM_CLOSE con operazioni sui file in corso o lo scambio dell'exe in corso (l'ultima finestra)
 static bool winsLeaveClaim();                     // main.cpp: questa finestra può uscire senza lasciare il processo senza finestre (una nascosta in attesa conta); prenota l'uscita, con un conto solo
 static void winsLeft();                           // main.cpp: WM_DESTROY, dopo winsClosingState: la prenotazione di winsLeaveClaim finisce
@@ -848,6 +894,10 @@ static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale 
 static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
 static void linksQueueCurrent(bool onlyNew = false); // links.cpp: destinazioni dei collegamenti della cartella aperta (onlyNew: dopo la notifica dell'altro lato)
+static std::vector<size_t> linksKnown(const Listing* l); // links.cpp: le destinazioni note, per sapere se una rilettura ne porta di nuove
+static void linksResort();                // links.cpp: l'ordine per Destinazione, subito o, se le righe non si devono muovere, col timer 27
+static void linksResortDue();             // links.cpp: l'ordine per Destinazione rimandato da un gesto, appena rowsHeld è falso (timer 27)
+static void linksDrivesFill(bool arrived = false, const int* reread = nullptr); // links.cpp: Questo PC, \\server\condivisione delle unità di rete (arrived: lista appena arrivata o, con reread, riletta)
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L"", bool ask = false); // tabs.cpp (ask: ListRequest::ask)
 static bool openedElsewhere(const std::wstring& parent, const std::wstring& select); // tabs.cpp: la cartella di un file da fuori è già in un'altra scheda
 static void updateTitle();                        // tabs.cpp
@@ -866,6 +916,7 @@ static bool listThumbEnd(bool keep);               // input.cpp: fine del trasci
 static void drawMarquee(bool preview);            // listmouse.cpp: il rettangolo, se è di questa lista
 static void mqReload(const Listing* o, const Listing* l); // listmouse.cpp: ricarica della cartella del rettangolo, che continua
 static void mqFollow(bool viewChanged); // listmouse.cpp: vista o geometria rifatte, l'inizio del rettangolo segue la sua voce
+static bool mqHeld();                    // listmouse.cpp: il rettangolo è premuto o in corso
 static void drawChromeTitle(double dt);           // chrome.cpp
 static void drawChromeBg(float x, float y, float w, float h, uint32_t col, float a); // chrome.cpp: fondo dei pulsanti della barra
 static void drawChromeToolbar();                  // chrome.cpp
@@ -895,6 +946,8 @@ static ListPane* pvPaneAt(int x, int y);             // preview.cpp: …se il pu
 static bool listsBusy();                             // preview.cpp: la lista o l'anteprima rinomina o ha la barra trascinata (dentro uno scope o fuori)
 static void previewKeysToggle();                     // preview.cpp: Tab
 static void previewKeysFor(bool preview);            // preview.cpp: la tastiera all'anteprima (true) o alla lista
+static void filterBlur();                             // preview.cpp: la casella del filtro perde la tastiera (cambio di scheda o di riquadro)
+static void filterFocusKeep();                        // preview.cpp: …se i tasti sono passati altrove o a una rinomina sua
 static bool pvViewAt(int x, int y);                  // preview.cpp: il controllo della vista nella banda dell'anteprima
 static int pvNodeHit(int x, int y);                  // preview.cpp: il nodo del JSON o dell'XML sotto il punto (quadratino o "… N voci"), -1 nessuno
 static const void* previewNodeOwner();               // preview.cpp: di chi sono gli indici dei nodi (il contenuto mostrato)

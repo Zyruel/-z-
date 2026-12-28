@@ -59,6 +59,10 @@ static DWORD WINAPI linksThread(void*) {
         if (it != LK.cache.end() && it->second.mtime == j.mtime) t = it->second.t; // letto per un'altra scheda o ricarica
         LeaveCriticalSection(&LK.lock);
         if (!t.known) {
+#ifdef ZF_DEV
+            // Prove a messaggi: ZF_LNK_LENTO=<ms> allunga la lettura di ogni collegamento
+            testDelay(L"ZF_LNK_LENTO");
+#endif
             double t0 = nowMs();
             linkRead(j.path, t.path, t.dir);
             t.known = true; // anche se illeggibile: non si riprova a ogni ricarica
@@ -126,10 +130,47 @@ static const LinkTarget* linkOf(const Listing* l, uint32_t ei) {
     return s >= 0 && !l->lnkTo[s].path.empty() ? &l->lnkTo[s] : nullptr;
 }
 
+// Le destinazioni note di una lista, un numero per collegamento (nome e dove porta), in ordine di numero: per sapere
+// se una rilettura ne porta di nuove (onListing)
+static std::vector<size_t> linksKnown(const Listing* l) {
+    std::vector<size_t> v;
+    for (size_t k = 0; l && k < l->lnk.size(); k++)
+        if (!l->lnkTo[k].path.empty())
+            v.push_back(std::hash<std::wstring>{}(std::wstring(l->lowerName(l->e[l->lnk[k]])) + L'|' + l->lnkTo[k].path));
+    std::sort(v.begin(), v.end());
+    return v;
+}
+
+// Ordinata per destinazione, quelle che arrivano spostano le righe: non sotto il mouse (rowsHeld, come la
+// vista del confronto; DESIGN §7). Sono già nella Listing e la colonna le mostra; l'ordine si rifà col
+// timer 27, in ogni riquadro che lo aspetta (il segno lo toglie resort). Dentro un PaneOn si aspetta
+// sempre il timer: lì barre e campo del filtro sono dell'altro riquadro, e rowsHeld non vedrebbe il gesto
+static void linksResort() {
+    if (A.sortCol != COL_LINK) return;
+    if (!g_paneOther && !rowsHeld()) { resort(true); return; }
+    A.cur->lnkResort = true;
+    if (!A.lnkTimer) { A.lnkTimer = true; SetTimer(A.hwnd, 27, ui::DRAG_TICK, nullptr); }
+}
+
+static void linksResortDue() {
+    if (g_inPane || rowsHeld()) return; // il timer riprova
+    KillTimer(A.hwnd, 27);
+    A.lnkTimer = false;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        PaneOn on(k); // il riquadro attivo non si scambia
+        if (A.cur && A.cur->lnkResort && A.sortCol == COL_LINK) resort(true);
+    }
+    A.dirty = true;
+}
+
 // Questo PC: la destinazione delle unità di rete è \\server\condivisione che la barra laterale ha già
 // letto (SideItem::unc, sideSlowRun: mpr.dll dopo il primo frame), non una seconda lettura sul
 // thread della lista. Si rimette all'arrivo della lista e di ogni voce della barra.
-static void linksDrivesFill() {
+// arrived: la lista è appena arrivata o riletta e non è ancora stata disegnata, quindi si ordina subito, anche
+// col gesto che l'ha chiesta ancora in corso (se no comparirebbe in un ordine e salterebbe in un altro). reread: è
+// la stessa lista riletta (dove il cursore si vedeva prima, resort). Col cursore mai mosso la lista appena arrivata
+// non lo segue (cursorHeld): è lui ad andare alla prima voce in vista (cursorToView)
+static void linksDrivesFill(bool arrived, const int* reread) {
     if (!A.cur || !A.cur->isDrives) return;
     bool any = false;
     for (size_t k = 0; k < A.cur->lnk.size(); k++) {
@@ -140,7 +181,8 @@ static void linksDrivesFill() {
         if (to != A.cur->lnkTo[k].path) { A.cur->lnkTo[k].path.swap(to); any = true; }
     }
     if (!any) return;
-    if (A.sortCol == COL_LINK) resort();
+    if (!arrived) linksResort();
+    else if (A.sortCol == COL_LINK) resort(reread || !cursorHeld(A), reread);
     A.dirty = true;
 }
 
@@ -257,7 +299,7 @@ static void linksApplyHere(std::vector<LinkDone>& d, uint32_t pane) {
         any = true;
     }
     if (!any) return;
-    if (A.sortCol == COL_LINK) resort(); // ordinata per destinazione: ora si sa dove va
+    linksResort(); // ordinata per destinazione: ora si sa dove va
     A.dirty = true;
 }
 
@@ -292,7 +334,7 @@ static void linkReveal(const std::wstring& target, bool newTab) {
 static void linkOpen(int vi, bool newTab) {
     if (!A.cur || vi < 0 || vi >= (int)A.view.size()) return;
     const LinkTarget* t = linkOf(A.cur, A.view[vi]);
-    if (!t) return;
+    if (!t || renameBlocks(t->path)) return; // qui, con la destinazione: linkReveal apre la cartella che la contiene
     if (!A.cur->isDrives) { linkReveal(t->path, newTab); return; }
     // Questo PC: la destinazione di un'unità o di un percorso di rete (listing.cpp) si apre
     std::wstring to = t->path; // navigate cambia A.cur

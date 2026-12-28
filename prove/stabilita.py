@@ -44,6 +44,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 QUI = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(QUI)
+os.environ["ZF_DIETRO"] = "1"  # ogni finestra di prova in fondo, senza prendere il fuoco
 FP = runpy.run_path(os.path.join(QUI, "finestra-prova.py"))   # PostMessage, classi delle finestre
 FZ = runpy.run_path(os.path.join(QUI, "finestre-prova.py"))   # Prova, i dati di z-f-dev, la sessione
 U = ctypes.windll.user32
@@ -1018,7 +1019,7 @@ def main():
         sys.exit("z-f-dev aperti (PID %s): dati e messaggi sono in comune; chiudili per PID" % " ".join(map(str, aperti)))
     if not forza:
         if FZ["libero_s"]() < 20:
-            sys.exit("il PC è fermo da %.0f s (servono 20): le finestre nuove prenderebbero il fuoco a chi lo usa (--forza per saltarlo)" % FZ["libero_s"]())
+            sys.exit("il PC è fermo da %.0f s (servono 20): qualcuno lo sta usando (--forza per partire lo stesso)" % FZ["libero_s"]())
         if a_batteria():
             sys.exit("il PC è a batteria: con il piano attuale va in stand-by dopo 10 minuti (--forza per partire lo stesso)")
     stampa = datetime.datetime.now().strftime("%Y%m%d-%H%M")

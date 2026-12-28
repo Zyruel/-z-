@@ -80,8 +80,8 @@ static void updateTitle() {
 static void tabActivate(int i) {
     if (g_inPane) { g_paneAfter.push_back([i] { tabActivate(i); }); return; } // App è l'anteprima (PaneScope): all'uscita
     if (i < 0 || i >= (int)A.tabs.size() || i == A.tab) return;
-    renameCommitAll(); // la rinomina in corso si conferma come con un clic altrove (paneActivate), non si perde
-    A.renaming = false; // un nome non valido ha lasciato la casella aperta (con l'avviso): la scheda cambia lo stesso
+    renameCommitAll(); // si fa altro (un tasto della finestra non ci arriva: è della casella; un'apertura da fuori sì)
+    filterBlur();      // la casella del filtro è della scheda che si lascia: un Ctrl+V in ritardo non va all'altra
     menuClose();
     A.hover = A.groupHover = -1;
     TabState& old = A.tabs[A.tab];
@@ -114,7 +114,8 @@ static void tabActivate(int i) {
         std::wstring p, sel;
         p.swap(shell.pendingPath);
         sel.swap(shell.pendingSelect);
-        if (shell.pendingAsk) A.askPath = p; // navigate lo consuma subito
+        const bool ask = shell.pendingAsk;
+        if (ask) A.askPath = p; // navigate lo consuma subito
         shell.pendingAsk = false;
         // La cartella della scheda precedente non riguarda questa. Si osserva quella in cui si è,
         // come durante ogni caricamento: se la nuova non si apre ci si resta, e senza osservatore i
@@ -123,7 +124,18 @@ static void tabActivate(int i) {
         A.movedTo.swap(shell.pendingMoved);
         if (A.cur) startWatch(A.movedTo.empty() ? A.cur->path : A.movedTo);
         else stopWatch();
-        navigate(p, shell.pendingHistory, sel);
+        if (renameInFlight(p)) { // il clic che porta qui l'ha appena confermata: si apre a rinomina finita (onFsDone)
+            A.loading = true;
+            A.loadStart = nowMs();
+            A.loadPath = p;
+            A.pendingSelect = sel;
+            A.pendingHistory = shell.pendingHistory;
+            A.loadAsk = ask; // chi la lascia intanto se la ricorda, e onFsDone la richiede
+            A.askPath.clear();
+            SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr);
+        } else {
+            navigate(p, shell.pendingHistory, sel);
+        }
         // Se la cartella non si apre si resta in quella di prima, non osservata mentre la scheda
         // non era attiva: va riletta (onListing, ramo d'errore)
         if (A.cur) A.refreshAgain = true;
@@ -139,15 +151,22 @@ static void tabActivate(int i) {
         requestRefresh(); // mentre non era attiva la cartella può essere cambiata
     }
     layout();
+    // Destinazioni arrivate con un gesto in corso, anche se la scheda ne sta caricando un'altra e la lista di prima
+    // resta a schermo. Dopo layout: prima la geometria è ancora della scheda lasciata e lo scorrimento si perderebbe
+    if (A.cur && A.cur->lnkResort) resort(true);
     clampScroll();
     updateTitle();
     A.dirty = true;
+    // La lettura della scheda lasciata non arriva più qui: se la nuova non ne aspetta una, un avviso da tenere (cartella
+    // sparita, nome perso) resterebbe per la prossima cartella
+    if (!A.loading) A.noticeKeep = false;
 }
 
 // Nuova scheda accanto a quella corrente
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select, bool ask) {
     // Una finestra del confronto è un confronto, non ha schede (DESIGN §10): un altro confronto apre un'altra finestra
     if (A.cmpWin) { notice(L"La finestra del confronto non ha schede", true); return; }
+    if (renameBlocks(path)) return; // nascerebbe col nome di prima
     TabState t;
     t.pending = true;
     t.pendingPath = path;
@@ -230,15 +249,12 @@ static void tabClickClose(int i) {
 
 // Seleziona per nome nella scheda attiva (già caricata)
 static void selectByName(const std::wstring& name) {
-    if (!A.cur || name.empty()) return;
-    for (int i = 0; i < (int)A.view.size(); i++)
-        if (_wcsicmp(A.cur->name(A.cur->e[A.view[i]]), name.c_str()) == 0) {
-            selOnly(i);
-            A.sel = i;
-            ensureVisible();
-            A.dirty = true;
-            return;
-        }
+    const int i = viewIndexOfName(name);
+    if (i < 0) return;
+    selOnly(i);
+    cursorSet(i); // messo su una voce precisa
+    ensureVisible();
+    A.dirty = true;
 }
 
 // La prima scheda che mostra path, o che lo sta aprendo (in caricamento, o in attesa di diventare attiva);
@@ -259,8 +275,8 @@ static int tabAt(const std::wstring& path, bool skipActive = false) {
 // raise false: solo la scheda (openedElsewhere), senza portare la finestra davanti
 static void openFromOutside(const std::wstring& path, const std::wstring& select, bool raise = true) {
     if (raise) {
-        if (IsIconic(A.hwnd)) ShowWindow(A.hwnd, SW_RESTORE);
-        SetForegroundWindow(A.hwnd);
+        if (IsIconic(A.hwnd)) ShowWindow(A.hwnd, devDietro() ? SW_SHOWNOACTIVATE : SW_RESTORE);
+        if (!devDietro()) SetForegroundWindow(A.hwnd);
     }
     if (path.empty() && select.empty()) return; // solo "portami [z]f davanti"
     if (const int i = tabAt(path); i >= 0) {
@@ -274,6 +290,7 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
             return;
         }
         tabActivate(i);
+        if (!select.empty()) renameCommitAll(); // si va su un'altra voce, anche nella scheda che c'è già
         // La voce da mostrare può essere nascosta dai filtri o in un gruppo chiuso: si tolgono i
         // filtri e si riaprono i gruppi, se no selectByName non la trova
         if ((!A.filter.empty() || A.colFilter.any() || !A.groupClosed.empty()) && !select.empty()) {
@@ -345,23 +362,18 @@ ZF_WORK(WM_APP_START, StartTabs)
 // Cartella e voce selezionata della scheda i del riquadro s, come le ritroverebbe chi la riapre.
 // La scheda attiva di un riquadro vive nei suoi campi (quello attivo, quelli di App)
 static bool tabPlace(const PaneState& s, int i, std::wstring& path, std::wstring& select) {
-    auto selName = [](const Listing* l, const std::vector<uint32_t>& view, int sel) {
-        if (!l || sel < 0 || sel >= (int)view.size() || view[sel] >= l->e.size()) return std::wstring();
-        const Entry& e = l->e[view[sel]];
-        return std::wstring(l->name(e), e.nameLen);
-    };
     if (i == s.tab) {
         if (s.loading) { path = s.loadPath; select = s.pendingSelect; return true; }
         if (!s.cur) return false;
         path = s.cur->path;
-        select = selName(s.cur, s.view, s.sel);
+        select = cursorName(s);
         return true;
     }
     const TabState& t = s.tabs[i];
     if (t.pending) { path = t.pendingPath; select = t.pendingSelect; return true; }
     if (!t.cur) return false;
     path = t.cur->path;
-    select = selName(t.cur, t.view, t.sel);
+    select = cursorName(t);
     return true;
 }
 

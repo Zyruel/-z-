@@ -20,11 +20,51 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ## 1.0.0-beta.17 (dicembre 2026)
 
+### Novità
+
+- **Filtro come casella:** un clic sul campo del filtro dà frecce, selezione e appunti nel testo scritto. #27
+- **A che punto è il confronto:** un anello sulla riga in lettura, ⋯ su quelle in coda, e nella barra quanto è fatto.
+
+### Ottimizzazioni
+
+- **Confronto per contenuto più veloce:** soprattutto su cartelle di rete; può rallentare altri programmi su quel disco o rete.
+- **Ordine per Destinazione, cursore:** la voce su cui stavi resta in vista; se non l'avevi toccata, è selezionata la prima visibile.
+- **Ordine per Destinazione, tasti:** senza selezione, Canc, Ctrl+C e Invio non colpiscono una voce che non vedi.
+- **Colonne in poco spazio:** quella con un filtro si nasconde per ultima; nel menu, quelle senza spazio dicono «non ci sta». #28
+- **Rinomina, fare altro:** un clic fuori, una scheda, un riquadro, un pannello o la chiusura applicano il nome e chiudono la casella.
+- **Rinomina, nome non valido:** facendo altro si annulla con un avviso e l'azione avviene; Invio lascia la casella.
+
 ### Correzioni
 
-- **Nel campo del filtro strettissimo la × non c'è** e resta spazio per il testo scritto; Esc toglie il filtro.
-- **Con un menu aperto il campo del filtro non mostra il cursore:** i tasti vanno al menu.
-- **Con un'altra applicazione davanti il campo del filtro non mostra il cursore:** ricompare quando torni nella finestra.
+- **Emoji:** in rinomina, ricerca e filtro un'emoji si cancella e si attraversa intera, senza spezzarsi.
+- **AltGr:** scrivendo €, ], ż e gli altri caratteri con AltGr non partono più le scorciatoie con Ctrl (schede, testo, annulla).
+- **Tasto Menu:** il menu si apre una volta sola; al rilascio del tasto l'evidenziazione non torna sulla prima voce.
+- **Confronto chiuso:** chiudendo la finestra del confronto le letture si fermano subito, anche su cartelle grandi.
+- **Confronto, righe ferme:** con ordine, gruppi o filtri per stato o dimensione, le righe non si muovono durante un clic o un trascinamento.
+- **Confronto, dimensioni:** con decine di migliaia di cartelle, i totali dell'altro lato non spariscono più dalla colonna.
+- **«Vai a» e gli zip:** il percorso di uno zip si apre come cartella (con i parametri si esegue) e ha la sua icona.
+- **Ordine per Destinazione:** le destinazioni che arrivano non spostano le righe durante un clic o un trascinamento.
+- **Confronto per Destinazione:** entrando in una cartella, una voce finita fuori vista tra le righe vuote non resta selezionata.
+- **Confronto, a calcolo finito:** con l'ordine per Destinazione, una voce mai scelta non resta selezionata fuori vista.
+- **Questo PC per Destinazione:** quando si rilegge, la lista non scorre durante un clic o un trascinamento.
+- **Filtro strettissimo:** la × non c'è e resta spazio per il testo scritto; Esc toglie il filtro.
+- **Cursore del filtro:** si vede solo dove va ciò che scrivi, non con menu, pannelli o nell'altra lista.
+- **Cursore con altre app:** con un'altra applicazione davanti nessuna casella mostra il cursore; ricompare quando torni.
+- **Cartella che stai rinominando:** non si apre col nome di prima: il primo clic conferma il nome e basta.
+- **Rinomina confermata con un clic:** il cursore resta dove hai cliccato, non torna sulla voce rinominata.
+- **Clic centrale sulle schede:** sullo spazio vuoto di un riquadro non attivo ora lo attiva.
+- **Anteprima cambiata durante una rinomina:** se passa ad altro o non ci sta più, un avviso dice che il nome non è applicato.
+- **Voce in rinomina sparita:** rinominata o eliminata da fuori, un avviso dice perché la casella non c'è più.
+- **Cartella cambiata durante una rinomina:** se cambia senza un clic, un avviso dice che il nome non è applicato.
+- **Rinomina e tasto Menu:** durante una rinomina non si apre più il menu nell'anteprima di una cartella.
+- **Il menu si chiude se cambiano i suoi file** (rinominati da fuori, nascosti da un filtro): nessuna voce colpisce un file che non avevi davanti.
+- **Menu chiuso da sé:** per un attimo Invio e Canc non fanno niente, così non colpiscono un altro file.
+- **Incolla in ritardo:** con un menu di [z]f aperto non cambia più il filtro.
+- **Tasto Menu tenuto premuto:** il menu resta aperto invece di aprirsi e chiudersi di continuo.
+- **Menu e altro riquadro:** il menu non si chiude più perché l'altro riquadro finisce di leggere la sua cartella.
+- **Avvio a finestra ridotta:** la lista non si apre più scorsa di una riga.
+- **Per contenuto all'apertura:** con l'interruttore salvato acceso, la finestra del confronto confronta davvero i contenuti.
+- **Confronto di cartelle appena create:** il calcolo delle sottocartelle non ricomincia più da capo a ogni cartella visitata.
 
 ## 1.0.0-beta.16 (dicembre 2026)
 

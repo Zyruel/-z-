@@ -478,7 +478,7 @@ static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, uint32_t di
         for (size_t i = 0; i < pass.size(); i++) {
             uint32_t r = pass[i];
             TableValue v;
-            if (c.groupCol == COL_STATE) { // «solo qui» si divide per il lato: senza riquadri il primo (a) è quello di sinistra (CmpRows::first)
+            if (c.groupCol == COL_STATE) { // «solo qui» si divide per il lato: il primo lato (a) è quello di sinistra
                 uint32_t k = rows[r].stato == CMP_BUSY ? (uint32_t)CMP_NONE : rows[r].stato;
                 if (rows[r].stato == CMP_ONLY && rows[r].a == CMP_NOENT) k = CMP_GROUP_ONLY_2;
                 v = TableValue{ k, L"" };
