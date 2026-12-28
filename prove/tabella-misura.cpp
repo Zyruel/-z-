@@ -16,7 +16,7 @@
 // testo del filtro): l'exe di prima e quello di dopo un cambio devono scrivere le stesse righe.
 //
 // Compilare (da Bash, nella cartella del progetto; l'exe va in build\):
-//   cmd //c '.\build.bat prova prove\tabella-misura.cpp /Ibuild'
+//   cmd //c '.\build.bat prova prove\tabella-misura.cpp'
 // Eseguire da una cartella sua, perché il registro dei rallentamenti va accanto all'exe e non deve
 // finire in build\z-f-log.txt:
 //   mkdir -p build/misura && cp build/tabella-misura.exe build/misura/ && build/misura/tabella-misura.exe [verifica]

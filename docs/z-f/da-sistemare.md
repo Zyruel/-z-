@@ -14,9 +14,61 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Nessuna voce aperta: le ha decise Zyruel; chi, quando e il motivo in `locale/scelte-design.md`.
+- [ ] **Con un'altra applicazione davanti le altre caselle tengono il cursore** (revisione del 189; `core/draw.cpp`,
+  `drawField`; in [z]f `render.cpp`, `options.cpp`, `goto.cpp`). Il 189 toglie solo quello del campo del filtro. In
+  [z]f F2 e poi Alt+Tab: la rinomina resta aperta e il suo cursore si vede, mentre ciò che si scrive va altrove; per
+  la ricerca delle opzioni e «Vai a» lo stesso, dal codice (non provato). Da scegliere: sparisce in ogni casella
+  (`drawField` guarda `UI.keysAway`, e DESIGN comune §7 lo dice per le caselle) o solo nel filtro, com'è adesso.
 
 ## Da correggere
+
+Dalla catena 171-176:
+
+- [ ] **[z]f e [z]t: Backspace dalla lista taglia a metà un'emoji nel filtro** (revisione del 174; `app/z-f/input.cpp`,
+  `VK_BACK`, e `app/z-t/input.cpp`, lo stesso). `A.filter.pop_back()` toglie una sola delle due unità UTF-16: nel campo
+  resta un carattere spaiato e serve un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che la casella e
+  il programma minimo usano già: ogni app la usa sul suo ramo, quando collega la casella.
+
+- [ ] **Motore: un Ctrl+X fallito può rimettere il testo in un altro filtro** (controlli del 177 e del 178;
+  `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, uguali
+  tra schede, riquadri, lista e anteprima, parti di [z]t e tra una cartella e la successiva. Ctrl+A, Ctrl+X con gli appunti
+  occupati, prima dell'esito si cambia scheda, parte o cartella e si clicca il campo vuoto: il testo tagliato compare lì.
+  L'incolla tardivo è già scartato (`fltPaste`): al taglio serve lo stesso, un segno che `tableFilterBlur` e il cambio
+  del filtro da fuori (`tableFilterSync`, `onListing`) tolgono.
+
+- [ ] **Motore: un Ctrl+V che non apre gli appunti non dà avviso** (revisione del 178; `core/text.cpp`,
+  `clipGetText`). Un altro programma tiene gli appunti oltre `CLIP_WAIT_MAX`: nella casella non entra niente e nessuno
+  lo dice, mentre Ctrl+C e Ctrl+X avvisano (DESIGN comune §9). `ClipText` porti l'esito di `clipOpen`.
+
+- [ ] **Motore: «Clic per modificare il testo» è scritto in ogni app** (revisione del 178; `tooltip.cpp` di [z]f,
+  `input.cpp` di [z]t; il programma minimo lo dice in un altro modo). La riga è di ogni campo che si clicca: passi in
+  `tableTipFilter` e nel tooltip del campo in DESIGN comune §7.
+
+- [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
+  ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).
+  Programma minimo a 700 px (colonne già cedute a `COL_MIN`): il bordo di Dimensione trascinato di 30 px a sinistra
+  non si muove, ma la larghezza scelta passa da 90 a 48, e allargando la finestra Dimensione resta a 48. Il massimo è
+  `room` meno le altre come si vedono, quindi la richiesta viene tagliata sotto la scelta di prima. Da fare: un
+  trascinamento che allarga non salva meno della scelta di prima.
+
+- [ ] **[z]f: il nascondersi delle colonne è scritto due volte** (175; `app/z-f/app.cpp`, `layoutItems`, il ciclo
+  su `need` prima di `tableColsPlace`). Il motore ora fa lo stesso con `TableCols::hideUnfit`: sul ramo di [z]f,
+  dopo l'unione di `dev-core`, si accende in `kCols` (`columns.cpp`) e il ciclo si toglie. Perché valgano le regole del
+  DESIGN comune §7 (prompt 179) servono anche: `&A.colFilter` a `tableColsPlace` (una colonna con un filtro cede per
+  ultima) e una disposizione nuova dopo ogni cambio dei filtri delle colonne; la lista a `tableMenuCols` (parametro
+  `lay`, per «non ci sta»). Il conto del menu non sa quali colonne l'app non mostrerebbe a nessuna larghezza
+  (`colWanted`: Questo PC, Destinazione senza collegamenti): dopo `tableMenuCols` si svuota `keys` di quelle voci (lì
+  `menuOpenHeader` già ritocca la voce dello Stato, che va compresa). Poi la voce in `NOVITA.md`.
+
+- [ ] **[z]f e [z]t: nel campo del filtro strettissimo il tooltip nomina ancora la ×** (prompt 179). Il motore non la
+  disegna più quando lascerebbe meno di un'altezza di testo, ma `tableTipFilter` la elenca finché l'app non gli dice di
+  no: passare `cross` = `fltClearFits` (in [z]f `tooltip.cpp`; in [z]t dove chiama
+  `tableTipFilter`), dopo l'unione di `dev-core`.
+
+- [ ] **Motore: le prove del programma minimo si lanciano una per una a mano** (179). `--prova-filtro`, `--prova-colonne`,
+  `--prova-testi`, `--prova-tooltip` e `--prova-menu=N` vogliono ciascuna l'avvio ridotto a icona, `finestra-prova.py
+  <pid> dietro`, l'attesa, la chiusura per PID e la conta delle righe a 0 nel registro. Serve uno script in `prove\` che
+  le lanci tutte ed esca con 1 se una riga è a 0 (per `--prova-menu` con i numeri attesi di `/prova`).
 
 - [ ] **«Vai a» col percorso di uno zip: deve aprirlo come cartella** (revisione del 172; `gotoRunAsk` in `goto.cpp`,
   `runAnalyze` in `runcmd.cpp`). Oggi il percorso di un `.zip` scritto in «Vai a» mostra la sola riga `Esegui:` e Invio lo apre
@@ -187,4 +239,18 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Proposta di Claude, non da fare, da decidere con Zyruel
   se mai si vede. Visto il 167: `ERROR_NO_NET_OR_BAD_PATH` (1203) conta come «non risponde» da solo, come in `netDown`,
   anche se Windows lo dà pure per un percorso di rete malformato.
+
+- [ ] **`tabella-misura.exe verifica` va in errore di memoria** (visto al prompt 176; `prove\tabella-misura.cpp` o il
+  motore della tabella, `dev-core`). `build.bat prova prove\tabella-misura.cpp`, poi `build\tabella-misura.exe
+  verifica`: "Segmentation fault" (uscita 139), anche compilato col `build.bat` di prima e anche sul codice di
+  `200728d` (`bash prove\confronto.sh` si ferma lì, sull'exe "prima"). La causa non è cercata: finché c'è, la
+  verifica "prima e dopo" della tabella non si può fare.
+- [ ] **`prove\grafico-misura.cpp` non compila più** (visto al prompt 176, `dev-core`): `core/text.cpp(627)`, errore
+  C2129, `workStartFailed` dichiarata e mai definita nel programma; anche col `build.bat` di prima. Gli manca la
+  parte del motore che la definisce (o il suo stub).
+- [ ] **Le prove delle protezioni di `build.bat` non sono in `prove\`** (prompt 176). Ambiente finto (`PATH`, `CL`,
+  `ComSpec`, `CD`, variabili di Visual Studio), strumenti finti, script piantati nella radice e due compilazioni insieme
+  (release e dev, due release) sono stati provati con script usa e getta: un aggiornamento di Visual Studio o un cambio
+  di `build.bat` li vorrebbe di nuovo. Un `prove\build-ambiente.py` che li rifà, con l'ambiente impostato solo nel
+  processo della prova.
 

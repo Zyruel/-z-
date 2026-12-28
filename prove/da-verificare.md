@@ -11,6 +11,14 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il motore: il campo del filtro come casella (prompt 174, motore-minimo, dicembre 2026)
+
+Provato con i messaggi alla finestra (`motore-minimo.exe --prova-filtro`, con appunti finti). Restano le prove con
+mouse e tastiera veri, in `build\motore-minimo.exe`:
+- sopra il campo del filtro il cursore per scrivere, non sulla ×, e resta mentre si trascina fuori dal campo;
+- un clic nel campo, poi Maiusc e Ctrl con le frecce, AltGr (€, @), un accento con il tasto morto, e Ctrl+C e
+  Ctrl+V con gli appunti veri.
+
 ## Scambio dell'exe, riquadri del confronto e «Vai a»: le correzioni del 165 (z-f-dev, dicembre 2026)
 
 Provato col codice vero fuori dalla finestra (`uscita-scambio-prova.cpp`, `confronto-stato-prova.cpp` con `cmpCarryMatch`,

@@ -19,7 +19,7 @@
 // Esce con 0 se tutto torna.
 //
 // Compilare e eseguire (da Bash, nella cartella del progetto; da una cartella sua, per il registro dei rallentamenti):
-//   cmd //c '.\build.bat prova prove\uscita-scambio-prova.cpp /Ibuild'
+//   cmd //c '.\build.bat prova prove\uscita-scambio-prova.cpp'
 //   mkdir -p build/misura && cp build/uscita-scambio-prova.exe build/misura/ && build/misura/uscita-scambio-prova.exe
 
 #define ZF_NO_MAIN

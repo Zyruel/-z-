@@ -183,9 +183,7 @@ static bool menuInsert(const std::wstring& s) {
     if (c.skipped || c.ok || c.target != &m.field || !m.open || !m.searching || m.field.text != c.after ||
         c.at > (int)m.field.text.size())
         return false;
-    m.field.text.insert((size_t)c.at, c.text);
-    m.field.anchor = c.at;
-    m.field.caret = c.at + (int)c.text.size();
+    m.field.restoreCut(c.at, c.text);
     menuQueryChanged();
     return true;
 }
@@ -221,8 +219,8 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
     // Misura tutte le voci, anche quelle che la ricerca nasconderà: la larghezza non cambia mentre si scrive
     for (const MenuItem& it : m.items) {
         if (!it.id) { body += m.sepH; seps = true; continue; }
-        lw = std::max(lw, (float)textWidth(it.label, (int)wcslen(it.label)));
-        kw = std::max(kw, (float)textWidth(it.keys, (int)wcslen(it.keys)));
+        lw = std::max(lw, (float)textWidth(it.label));
+        kw = std::max(kw, (float)textWidth(it.keys));
         if (it.icon) icons = true;
         body += m.ih;
         rows++;
@@ -366,10 +364,8 @@ static void drawMenu(double dt) {
     if (m.searching) drawField(m.field, m.x + m.vpad, my + m.vpad, m.w - m.vpad * 2, m.ih, L"Cerca…", k);
     float y = my + m.top;
     int n = menuCount();
-    if (m.searching && !n) {
-        static const wchar_t kNone[] = L"Nessun risultato";
-        drawText(m.x + m.pad, y + textOff, kNone, (int)wcslen(kNone), fadeA(C_FAINT, k), m.x + m.w - m.pad);
-    }
+    if (m.searching && !n)
+        drawText(m.x + m.pad, y + textOff, L"Nessun risultato", fadeA(C_FAINT, k), m.x + m.w - m.pad);
     static thread_local std::vector<uint8_t> markLabel, markKeys;
     uint32_t markCol = fadeA(C_ACCENT, k);
     int end = std::min(n, m.first + m.visible);
