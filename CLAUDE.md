@@ -170,7 +170,8 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     test e il clic su ⚙ sono dell'app; le chiavi
     della barra laterale in `impostazioni.txt` e nei dati per profili e riavvio
     (`sidebarSettingsText`, `sidebarSettingsKey`: definite in `core/sidebar.cpp`, le
-    usa `core/settings.cpp`);
+    usa `core/settings.cpp`; l'app che tiene la barra chiusa senza volerlo nel file mette
+    `Sidebar::savedVisible`, 0 o 1, e non corregge il testo a mano);
   - il tooltip (`core/tooltip.cpp`): a ogni movimento del mouse `tipAllowed`, poi l'elemento sotto
     il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
     quelli della tabella con `tableTipHeadAt` (titolo e imbuto di una colonna), `tableTipSort`,
@@ -245,9 +246,9 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     la selezione (`tableSel*`, `tableSelEach`), i
     gruppi nella geometria, lo scorrimento e il cursore in vista (`tableEnsureVisible`, con il
     richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), la mappa dei
-    posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`:
-    la voce di un posto, i posti tra due posizioni, la posizione lungo l'asse; la usa il confronto di
-    due cartelle), il disegno
+    posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`/
+    `tableSlotNearest`: la voce di un posto, i posti tra due posizioni, la posizione lungo l'asse, la voce
+    più vicina a un posto, per il cursore che cambia lista; la usa il confronto di due cartelle), il disegno
     (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, col richiamo `appKeysElsewhere` e con
     `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista
     (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla);
