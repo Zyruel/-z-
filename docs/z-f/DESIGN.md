@@ -1653,15 +1653,15 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   - **Ciò che si sta rinominando non si apre col nome di prima**, né ciò che ha dentro (dalla riga, da
     un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale, «Apri con», il menu
     completo di Windows, il terminale, «Nuova finestra», il confronto in una finestra nuova, «Apri
-    percorso file»): il clic conferma il nome e basta.
-  - *Proposta:* lo stesso per ciò che parte dalla cartella aperta o dalla selezione. «Confronta con…», il
-    trascinamento e la cartella proposta ai dialoghi Apri e Salva non fanno niente. Salvare un profilo
-    resta possibile: salva le schede come sono.
-  - *Proposta:* i comandi sui file invece lo dicono, con «Rinomina in corso: riprova tra un momento»
-    (errore): Copia, Taglia, Incolla, Canc, Maiusc+Canc, Proprietà, Copia percorso, Nuova cartella e
-    Nuovo file, F2, Copia → e ←, i preferiti dalla cartella o dalla selezione, «Esegui» di «Vai a» (che
-    resta aperto col testo). Senza l'avviso Copia e Taglia lascerebbero negli appunti ciò che c'era, e
-    l'Incolla dopo metterebbe altri file.
+    percorso file»): il clic conferma il nome. Lo stesso per ciò che parte dalla cartella aperta o dalla
+    selezione: i comandi sui file (Copia, Taglia, Incolla, Canc, Maiusc+Canc, Proprietà, Copia percorso,
+    Nuova cartella e Nuovo file, F2, Copia → e ←, i preferiti, «Esegui» di «Vai a», che resta aperto col
+    testo), «Confronta con…», il trascinamento, salvare un profilo.
+    - **Ogni gesto fermato così lo dice**, con «Rinomina in corso: riprova tra un momento» (errore).
+      *Proposta:* tace solo la cartella proposta ai dialoghi Apri e Salva, che non è un gesto in [z]f.
+  - **A rinomina riuscita il nome nuovo vale subito** in ogni lista, anteprima e scheda che mostra quella
+    voce, o una cartella dentro di lei, senza aspettare la rilettura; la riga si sposta al suo posto con la
+    rilettura. Una lettura partita prima della rinomina non riporta il nome di prima.
   - Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu, né quello di
     un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto. Una scheda che deve per
     forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
@@ -1670,8 +1670,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   - «Rinomina» scelta dal menu completo di Windows su una voce che nel frattempo non si vede più o non
     c'è più: «Impossibile rinominare X: è nascosta dal filtro», «… è in un gruppo chiuso» o «… la voce
     non c'è più».
-  - *Proposta:* in una cartella che distingue le maiuscole, «a.txt» e «A.txt» sono due file: il cursore
-    e la rinomina vanno al nome scritto uguale.
+  - **In una cartella che distingue le maiuscole** «a.txt» e «A.txt» sono due file: il cursore e la
+    rinomina vanno al nome scritto uguale; all'altro solo se quello non c'è.
   - **Cambio venuto da fuori:** il nome si scarta con un avviso (errore).
     - La voce eliminata o rinominata: «Nome non applicato: la voce non c'è più». *Proposta:* se
       l'anteprima ha riletto la cartella solo in parte, l'avviso è quello dell'anteprima cambiata, perché
@@ -1690,9 +1690,9 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     le operazioni sui file in corso). L'avviso di quello non valido, a comparsa, si vede se restano
     altre finestre: con l'ultima sparisce col processo. Allo spegnimento di Windows la rinomina parte, e
     il suo esito non si aspetta.
-- *Proposta:* **un Incolla arrivato tardi** (gli appunti si leggono su un thread) si scarta se intanto si
-  è aperta una casella: del nome, di «Vai a», delle opzioni o di un profilo, anche la stessa richiusa e
-  riaperta.
+- **Un Incolla arrivato tardi** (gli appunti si leggono su un thread) si scarta, con un avviso (errore),
+  se intanto si è aperta una casella: del nome, di «Vai a», delle opzioni o di un profilo, anche la stessa
+  richiusa e riaperta. *Proposta*, il testo: «Testo non incollato: la casella è cambiata».
 
 ---
 
