@@ -177,7 +177,8 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     `tableTipColFilter` e `tableTipFilter` (il campo del filtro con la sua ×);
   - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`), con un'icona facoltativa prima del testo
     (`IC_SHIELD` per i diritti), disegnati con `drawNotice`; l'app li dà con il suo `notice()`;
-    l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, lo stesso in ogni app;
+    l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, e quello di un Ctrl+V che non li
+    apre, `clipTextNotice` (su `WM_APP_CLIPTEXT`, anche col testo vuoto), gli stessi in ogni app;
     quando un lavoro chiesto dall'utente non parte, `workStartFailed` (subito dopo il
     `workStart` fallito: dà l'avviso con il codice di sistema);
   - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
@@ -185,7 +186,8 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     (`WorkEvery`: `workEveryStart`, `workEveryPause` da ridotta a icona, `workEveryStop`);
   - `TextField` (`core/text.cpp`) e `drawField` (anche il suggerimento a campo vuoto, "Cerca…";
     in `core/draw.cpp`, senza `scale`), `drawTextMarked` per evidenziare le lettere trovate da una ricerca, il testo
-    negli appunti con `clipSetText` e `clipAskText` (su un thread, con l'esito alla finestra), il
+    negli appunti con `clipSetText` e `clipAskText` (su un thread, con l'esito alla finestra; un taglio
+    non riuscito torna nella casella solo se `ClipSet::gen` è il suo `TextField::cutGen`), il
     testo su più righe con `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"`
     per i percorsi), in `core/text.cpp`;
   - il frame e il ciclo dei messaggi (`render`, `loopStep`, `core/loop.cpp`): la classe della
@@ -238,7 +240,8 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
   - la tabella, le righe (`core/table-rows.cpp`): la geometria a linee di una lista `TableLines`
     (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
     `TableFilterBar`, che la lista dell'app eredita (casella dopo un clic, se l'app chiama
-    `tableFilterPress`/`Drag`/`DragEnd`/`Key`/`Char`/`Paste`/`ClipRestore`/`Blur`: DESIGN comune §7);
+    `tableFilterPress`/`Drag`/`DragEnd`/`Key`/`Char`/`Paste`/`ClipRestore`/`Blur`: DESIGN comune §7; `tableFilterForget` dove
+    cambia il filtro di cui la casella è la voce, per esempio al cambio di cartella);
     la selezione (`tableSel*`, `tableSelEach`), i
     gruppi nella geometria, lo scorrimento e il cursore in vista (`tableEnsureVisible`, con il
     richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), la mappa dei
