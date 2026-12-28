@@ -10,8 +10,9 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
-| [210 · Motore: le prove e le misure che non girano](210-motore-prove.md) | in corso | — | — |
-| [212 · La skill /prova sotto le 500 righe, il dettaglio in file accanto](212-skill-prova-divisa.md) | pronto | 210, 211 | — |
+| [214 · Motore: il processo nel registro, la voce più vicina, la riga della barra laterale](214-motore-registro-righe-barra.md) | in corso | — | — |
+| [215 · [z]f: i totali dell'altro lato del confronto, e cinque correzioni piccole](215-zf-confronto-totali-avvisi.md) | pronto | 214 | — |
+| [216 · [z]f: le prove che falliscono a volte, e `da-sistemare.md` ripulito](216-zf-prove-instabili-elenco.md) | pronto | 215 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
