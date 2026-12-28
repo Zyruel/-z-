@@ -468,7 +468,11 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 
 **Come funziona.**
 
-- **Registro dei rallentamenti:** `z-f-log.txt` accanto all'eseguibile, con l'ora di ogni evento:
+- **Registro dei rallentamenti:** `z-f-log.txt` accanto all'eseguibile. Ogni riga comincia con
+  l'ora e il PID del processo (`21:25:01.123 [00412]`, `hitchLogHead`, `core/base.h`): nello stesso
+  file scrivono più processi (il menu a comparsa, l'icona, la build di Zyruel e quella di prova).
+  Gli script di `prove/` leggono il PID come facoltativo, perché le righe vecchie non lo hanno.
+  Ci finiscono:
   - messaggi oltre `LOG_MSG` (25 ms), tranne quelli che entrano in un ciclo modale, il cui tempo
     è dell'utente: spostamento e ridimensionamento (l'elenco in `uiWindowProc`, `core/loop.cpp`), trascinamento e menu
     di Windows (`WM_ENTERMENULOOP`), contati da `g_modalCalls`;
@@ -1623,16 +1627,21 @@ pool e della shell, non un difetto.
       fuori; una ricerca binaria), `tableSlotsInSpan` (i posti, anche vuoti, tra due posizioni: per
       il disegno e il clic) e `tableSlotAlong` (dove sta un posto). I posti sono assoluti anche con
       i gruppi.
+    - **La voce più vicina a un posto** (`tableSlotNearest`), per portare il cursore in una lista
+      allineata: la voce del posto, o la più vicina; a pari distanza la successiva, tranne quando
+      nel gruppo del posto c'è solo la precedente. Senza mappa è l'indice stretto tra la prima e
+      l'ultima voce, -1 con la lista vuota.
     - **Prova:** `prove\tabella-posti-prova.cpp`, senza finestra: ogni funzione con la mappa
       identità contro nessuna mappa, con e senza gruppi; la mappa ignorata (`perLine` 3, `across`) o
       incoerente; righe vuote e gruppi con i valori scritti a mano; 400 stati a caso contro il conto
       voce per voce.
     - **Misurato** (la stessa prova, 100.000 voci, mediana di 20 giri, di 3 esecuzioni; Ryzen 9
       7900, dicembre 2026; ns per chiamata, con 2000 gruppi tra parentesi): senza mappa
-      `tableItemAlong` 2,2 (16,5), `tableItemsInSpan` 4,1 (29,6), `tablePageStep` 322 (1405). Con la
-      mappa (una riga vuota ogni quattro voci) 2,6 (17,3), 34 (65), 281 (1170); `tableSlotItem` 31,
-      `tableSlotsInSpan` 7 (36), `tableSlotAlong` 1,8 (12,5). Il costo è la ricerca binaria per clic
-      e per riga vuota, e due per `tableItemsInSpan`: una chiamata per frame.
+      `tableItemAlong` 1,6 (10), `tableItemsInSpan` 2,7 (17,6), `tablePageStep` 264 (927). Con la
+      mappa (una riga vuota ogni quattro voci) 2 (10,2), 21 (42), 169 (768); `tableSlotItem` 26,
+      `tableSlotsInSpan` 4,4 (22), `tableSlotAlong` 1,8 (9,8), `tableSlotNearest` 24 (28). Il costo
+      è la ricerca binaria: per clic, per riga vuota e in `tableSlotNearest` (al cambio di lista),
+      due in `tableItemsInSpan` (una chiamata per frame).
   - **Clic sull'intestazione** (`groupToggle`): vale al rilascio, come la destinazione di un
     collegamento, e rifiltra con `refilterQuiet`, così la lista non scorre. `A.groupClickAt`: un
     doppio clic non apre la voce che, chiudendo un gruppo in fondo, finisce sotto il mouse.
@@ -3652,7 +3661,9 @@ F12):
     sotto il mouse con la sua `HoverFade`); `barra_laterale` e `barra_laterale_larghezza` sono
     chiavi del motore in `impostazioni.txt`, della finestra e non mandate alle altre, scritte e lette
     solo se l'app compila `sidebar.cpp` (`ZF_SIDEBAR`, che `core/settings.cpp` controlla: il file va
-    incluso prima, altrimenti `#error`);
+    incluso prima, altrimenti `#error`). In `barra_laterale` si scrive `Sidebar::visible`, o
+    `savedVisible` se l'app lo mette (0 o 1): chi tiene la barra chiusa senza volerlo nel file non
+    corregge il testo a mano;
   - layout e geometria: `sidebarLayout` (con `sidebarMaxW`: lo spazio che l'app deve tenere),
     `sidebarShow`, `sidebarContentY`, `sidebarSectionH`, `sidebarChevronX`, `sidebarIn`; lo
     scorrimento con `sidebarWheel` e `sidebarScrollClamp`, con l'altezza del contenuto data dall'app;

@@ -90,8 +90,9 @@
 //     come deve (senza primo piano né mouse: tipTrack si chiama direttamente); poi chiude
 //   - --prova-testi: dopo il primo frame controlla i testi che il motore compone (la data dell'ultimo
 //     controllo degli aggiornamenti, DESIGN §9, con oggi, ieri e dieci giorni fa; l'errore di rete con il
-//     codice tra parentesi; l'avviso d'errore di un thread che non parte, workStartFailed); nel registro «prova testi:
-//     …», 1 se il testo è quello atteso; poi chiude
+//     codice tra parentesi; l'avviso d'errore di un thread che non parte, workStartFailed), la barra laterale che si
+//     salva (savedVisible) e la voce più vicina a un posto (tableSlotNearest); nel registro «prova testi: …», 1 se
+//     è come atteso; poi chiude
 //   - --prova-filtro (prompt 174): un passo per frame, con i messaggi alla finestra e Ctrl/Maiusc nella
 //     tastiera del thread, i casi del campo del filtro (lista, casella, appunti finti, clic altrove, ×,
 //     filtro cambiato dall'app, trascinamento, doppio clic, pannello F12, emoji, incolla che arriva tardi);
@@ -1475,6 +1476,67 @@ static void imgProbeDraw(float W, float H) {
     img(40, UI.tabH + 40, 288, 288, 0, 0, 480, 480);
     img(40 + 288 + 20, UI.tabH + 40, 64, 64, 992, 0, 64, 64);
     img(40 + 288 + 20, UI.tabH + 40 + 64 + 20, 120, 120, 0, 0, 200, 200);
+}
+
+// --- --prova-testi: la barra laterale salvata e la voce più vicina a un posto (prompt 214) -------
+// savedVisible: in barra_laterale si scrive lui al posto di visible (in [z]f la finestra del confronto,
+// che tiene la barra chiusa senza cambiare il file)
+static void savedVisibleProbe() {
+    auto ok = [](const char* what, bool v) { hitchLog(what, v ? 1u : 0u, 0); };
+    const bool vis = UI.sidebar.visible;
+    const float w = UI.sidebar.width;
+    UI.sidebar.width = 250;
+    UI.sidebar.visible = false;
+    UI.sidebar.savedVisible = 1;
+    ok("prova testi: barra laterale, chiusa e salvata mostrata",
+       sidebarSettingsText() == "barra_laterale=1\r\nbarra_laterale_larghezza=250\r\n" &&
+       settingsText().find(sidebarSettingsText()) != std::string::npos && !UI.sidebar.visible);
+    UI.sidebar.visible = true;
+    UI.sidebar.savedVisible = 0;
+    ok("prova testi: barra laterale, aperta e salvata nascosta",
+       sidebarSettingsText() == "barra_laterale=0\r\nbarra_laterale_larghezza=250\r\n");
+    ok("prova testi: barra laterale, la lettura non tocca il salvato",
+       sidebarSettingsKey(L"barra_laterale", L"1") && UI.sidebar.visible && UI.sidebar.savedVisible == 0);
+    UI.sidebar.savedVisible = -1;
+    UI.sidebar.visible = false;
+    ok("prova testi: barra laterale, senza salvato si scrive com'è", sidebarSettingsText().rfind("barra_laterale=0\r\n", 0) == 0);
+    UI.sidebar.visible = vis;
+    UI.sidebar.width = w;
+}
+
+// tableSlotNearest: la voce più vicina a un posto, anche vuoto, di una lista con la mappa dei posti
+static void slotNearestProbe() {
+    auto ok = [](const char* what, bool v) { hitchLog(what, v ? 1u : 0u, 0); };
+    const TableLines ln;
+    auto group = [](int first, int n, uint32_t slot0, uint32_t slots) {
+        Group g;
+        g.first = first; g.n = n; g.slot0 = slot0; g.slots = slots;
+        return g;
+    };
+    // Voci ai posti slot (vuoto: nessuna mappa, n voci), slots posti in tutto
+    auto state = [](std::initializer_list<uint32_t> slot, uint32_t slots, int n = 0) {
+        TableState st;
+        st.slot = slot;
+        st.slots = slots;
+        st.view.resize(st.slot.empty() ? (size_t)n : st.slot.size());
+        return st;
+    };
+    auto near_ = [&](const TableState& st, int s) { return tableSlotNearest(st, ln, s); };
+    const TableState plain = state({}, 0, 3), m = state({ 1, 2, 5, 8, 9 }, 11);
+    ok("prova testi: posto più vicino, senza mappa è l'indice", near_(plain, 1) == 1 && near_(plain, 99) == 2 && near_(plain, -1) == 0);
+    ok("prova testi: posto più vicino, posto pieno", near_(m, 2) == 1 && near_(m, 8) == 3);
+    ok("prova testi: posto più vicino, posto vuoto", near_(m, 4) == 2 && near_(m, 3) == 1);
+    ok("prova testi: posto più vicino, prima della prima", near_(m, 0) == 0 && near_(m, -3) == 0);
+    ok("prova testi: posto più vicino, dopo l'ultima", near_(m, 10) == 4 && near_(m, 50) == 4);
+    ok("prova testi: posto più vicino, pari distanza: la successiva", near_(state({ 1, 5 }, 8), 3) == 1);
+    TableState g = state({ 1, 2, 6, 9 }, 12);
+    g.groups = { group(0, 2, 0, 5), group(2, 2, 5, 7) };
+    ok("prova testi: posto più vicino, a cavallo di un gruppo: la precedente", near_(g, 4) == 1);
+    g.groups = { group(0, 2, 0, 4), group(2, 0, 4, 0), group(2, 2, 4, 8) }; // in mezzo un gruppo chiuso, senza posti
+    ok("prova testi: posto più vicino, a cavallo di un gruppo: la successiva", near_(g, 4) == 2);
+    g.groups = { group(0, 4, 0, 12) };
+    ok("prova testi: posto più vicino, tutte e due nel gruppo: la successiva", near_(g, 4) == 2);
+    ok("prova testi: posto più vicino, lista vuota", near_(TableState{}, 0) == -1);
 }
 
 // --- --prova-colonne: le colonne che non ci stanno nemmeno al minimo (prompt 175) -----------------
@@ -3188,6 +3250,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 hitchLog("prova testi: barra laterale, lettura", read ? 1u : 0u, 0);
                 hitchLog("prova testi: barra laterale, settingsApply le legge", viaApply ? 1u : 0u, 0);
             }
+            savedVisibleProbe();
+            slotNearestProbe();
             PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             continue;
         }

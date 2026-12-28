@@ -134,10 +134,8 @@ static void statsDump() {
         wchar_t w[256];
         _snwprintf(w, 255, s.r[i].head ? L"F12 · · %s" : L"F12 · %s · %s", s.r[i].label, s.r[i].val);
         w[255] = 0;
-        SYSTEMTIME st;
-        GetLocalTime(&st);
         char buf[600];
-        int n = _snprintf(buf, 40, "%02u:%02u:%02u.%03u  ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+        int n = hitchLogHead(buf); // ora e PID, come ogni riga (core/base.h)
         int c = WideCharToMultiByte(CP_UTF8, 0, w, -1, buf + n, (int)sizeof(buf) - 4 - n, nullptr, nullptr);
         if (c <= 0) continue; // non ci sta: si salta
         n += c - 1;

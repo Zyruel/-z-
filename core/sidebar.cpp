@@ -22,7 +22,8 @@
 // restano d'accordo. La lettura dice se la chiave era sua. La larghezza fuori da SIDE_MIN…COL_MAX
 // (un numero scritto a mano sbagliato) si scarta; il massimo vero lo decide la finestra (sidebarLayout)
 [[maybe_unused]] static std::string sidebarSettingsText() {
-    return std::string("barra_laterale=") + (UI.sidebar.visible ? "1" : "0") + "\r\n"
+    const bool shown = UI.sidebar.savedVisible < 0 ? UI.sidebar.visible : UI.sidebar.savedVisible != 0; // ui.h
+    return std::string("barra_laterale=") + (shown ? "1" : "0") + "\r\n"
          + "barra_laterale_larghezza=" + std::to_string(lroundf(UI.sidebar.width)) + "\r\n";
 }
 [[maybe_unused]] static bool sidebarSettingsKey(const std::wstring& k, const std::wstring& v) {

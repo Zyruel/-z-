@@ -43,7 +43,7 @@ if len(sys.argv) < 2 or sys.argv[1] not in ("clic", "destro", "chiudi", "taskbar
     sys.exit(1)
 
 if sys.argv[1] == "uipi":
-    import os, shutil, subprocess, tempfile, time
+    import os, re, shutil, subprocess, tempfile, time
     exe = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "motore-minimo.exe"))
     basso = os.path.join(tempfile.gettempdir(), "z-icona-uipi")  # nessuna cancellazione: la cartella si riusa
     os.makedirs(basso, exist_ok=True)
@@ -64,7 +64,7 @@ if sys.argv[1] == "uipi":
     icona.kill()
     righe = open(log, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(log) else []
     for r in righe:
-        print(r[14:])
+        print(re.sub(r"^[\d:.]+(?: \[\d+\])?  ", "", r))  # via l'ora e, dal 214, il PID
     ok = any("finestra rimasta" in r and "0x0000" in r for r in righe) and any("mutex libero" in r and "0x0001" in r for r in righe)
     print("OK: la chiusura da un processo a integrità bassa arriva (UIPI)" if ok else "NO: la finestra dell'icona è rimasta o il mutex è preso (UIPI blocca il messaggio?)")
     sys.exit(0 if ok else 1)
