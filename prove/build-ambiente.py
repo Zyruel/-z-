@@ -14,7 +14,7 @@
 # una protezione tolta, per vedere che la prova fallisce). Esce con 1 se un caso non torna.
 # Non si provano qui: uno strumento o una cartella di INCLUDE e LIB fuori da Program Files (vorrebbe un Visual Studio
 # spostato) e la prova d'avvio di "build.bat motore avvio".
-import os, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, QUI)
@@ -24,6 +24,7 @@ RADICE = os.path.dirname(QUI)
 CMD = os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe")
 TEMPO_S = 300  # oltre, una compilazione è bloccata
 MARCA = "zf-trappola"  # in ogni valore finto: nell'ambiente di compilazione non ne deve restare uno
+ERRORE = re.compile(r"\berror [A-Z]+\d+")  # un errore di cl, link o rc nell'uscita
 TRAPPOLE = ("cl", "link", "rc", "fxc", "vswhere", "reg", "findstr", "where", "powershell", "cmd")
 # Ciò che build.bat svuota o rifà per nome…
 VARIABILI = ("CL", "_CL_", "LINK", "_LINK_", "INCLUDE", "EXTERNAL_INCLUDE", "LIB", "LIBPATH", "CD", "ERRORLEVEL",
@@ -248,17 +249,33 @@ def release_e_dev(P):
 
 
 def due_release(P):
-    """Due release insieme nella stessa cartella: una può fallire, dicendolo; nessuna riesce senza shader (l'app
-    non compila senza ZF_SHADERS_FXC e senza le intestazioni), e almeno una riesce."""
+    """Due release insieme nella stessa cartella scrivono gli stessi file (build\\gen\\<app> e l'exe), e build.bat
+    non promette che riescano: chi fallisce lo dice, e chi esce con 0 non ha errori; nessuna riesce senza shader
+    (l'app non compila senza ZF_SHADERS_FXC e senza le intestazioni); se riescono tutte e due l'exe c'è. Se una
+    fallisce l'exe può mancare anche con l'altra riuscita (il link che non riesce a scriverlo lo toglie): conta
+    che una compilazione da sola, subito dopo, riesca e lo scriva."""
     difetti = []
     for giro in range(3):
         P.togli_exe()
         esiti = [P.fine(p) for p in [P.avvia(["z-a"]), P.avvia(["z-a"])]]
+        guai = []
         for uscita, testo in esiti:
             if uscita and "Compilazione fallita" not in testo:
-                difetti.append("giro %d: uscita %d senza dire che è fallita\n%s" % (giro + 1, uscita, coda(testo)))
-        if all(u for u, _ in esiti) or not P.c_e("build", "z-a.exe"):
-            difetti.append("giro %d: nessun exe\n%s" % (giro + 1, coda(esiti[0][1])))
+                guai.append("una esce con %d senza dire che è fallita" % uscita)
+            if not uscita and ERRORE.search(testo):
+                guai.append("una esce con 0 dopo un errore")
+        if any(u for u, _ in esiti):
+            if P.c_e("build", "z-a.exe"):
+                os.remove(P.f("build", "z-a.exe"))  # per vedere che è la compilazione da sola a scriverlo
+            esiti.append(P.build("z-a"))
+            if esiti[-1][0] or not P.c_e("build", "z-a.exe"):
+                guai.append("la terza, da sola subito dopo, non scrive l'exe")
+        elif not P.c_e("build", "z-a.exe"):
+            guai.append("riescono tutte e due e l'exe non c'è")
+        if guai:
+            # tutte le uscite: quella che spiega il difetto può essere l'altra
+            uscite = "".join("\n      uscita %d:\n%s" % (u, coda(t)) for u, t in esiti)
+            difetti.append("giro %d: %s%s" % (giro + 1, "; ".join(guai), uscite))
     return difetti
 
 
