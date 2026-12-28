@@ -123,7 +123,8 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   rotellina verso dove la lista può scorrere, e con finestre larghe cambia poco), `esterno
   [separate]` (cartelle consegnate da fuori: scheda della finestra più in alto, o finestra nuova con
   `finestre_separate`; anche con la prima chiusa), `riavvio [icona]` (il riavvio dopo un
-  aggiornamento: finestre e posti di prima, la ridotta a icona resta tale; `esterno`, `riavvio`,
+  aggiornamento: finestre e posti di prima, la ridotta a icona resta tale; `riavvio uno` e
+  `aggiornamento` non mandano tasti e girano in fondo, senza attivarsi (`ZF_DIETRO`); `esterno`, `riavvio`,
   `nascosta`, `crash`, `bloccato` e `aggiornamento` vogliono nessun altro z-f-dev aperto, anche con
   `--forza`), `nascosta` (due finestre, la copia
   di 6000 file nella prima, tutte e due chiuse e una cartella da fuori con `finestre_separate`:

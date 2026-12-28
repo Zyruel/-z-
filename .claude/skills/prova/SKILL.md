@@ -282,8 +282,9 @@ cambi il codice, è in [riferimento.md](riferimento.md).
 Si legge `build\z-f-log.txt` (rallentamenti con l'ora, accanto all'exe). Le righe hanno l'ora ma
 non la data, e nello stesso file scrive anche `build\z-f.exe` di Zyruel: si legge dalla riga
 `--- avvio` col PID della finestra di prova (in esadecimale) in giù, con `tail`, non filtrando per
-ora (prompt 039: un filtro "19:4" ha preso righe di altri giorni). Voci **normali**, da non
-segnalare: [registro.md](registro.md).
+ora (prompt 039: un filtro "19:4" ha preso righe di altri giorni). Nelle build col
+motore dal 214 ogni riga porta il PID tra parentesi quadre (`[00412]`, in decimale): si tengono quelle
+col suo. Voci **normali**, da non segnalare: [registro.md](registro.md).
 
 Tutto il resto si legge e si spiega. "fuori finestra: <nome>" (solo z-f-dev, che poi si chiude)
 è sempre un errore: un thread di lavoro ha usato lo stato di una finestra (ARCHITETTURA, "Stato
