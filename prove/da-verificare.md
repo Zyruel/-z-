@@ -11,6 +11,15 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Rinomina lenta e comandi che usano il percorso (prompt 211, z-f-dev, dicembre 2026)
+
+Provati a messaggi: «Apri con» e il menu completo con la voce in rinomina, l'avviso di «Rinomina» su una voce sparita. Con una
+rinomina lenta (rete o `ZF_FINTI_LOG` con «lento» nel nome), finché la rinomina dura, i comandi non agiscono sul nome di prima:
+- Terminale (`openTerminal`) con la cartella aperta in rinomina da un altro riquadro;
+- «Apri in una nuova finestra» (`M_NEW_WINDOW`) sulla cartella in rinomina;
+- «Confronta in una finestra nuova» (`cmpWinOpen`) con una delle due cartelle in rinomina;
+- «Apri percorso file» (`linkReveal`, `M_LINK_OPEN`, `M_SIDE_REVEAL`) con la destinazione appena rinominata, subito dopo il clic che ha confermato il nome.
+
 ## Il tasto Menu apre il menu una volta (z-f-dev, dicembre 2026)
 
 Provato a messaggi (`prove\filtro-casella-prova.py --caso "tasto Menu"`), con il `WM_CONTEXTMENU` del rilascio mandato

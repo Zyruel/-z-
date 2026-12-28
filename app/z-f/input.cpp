@@ -1303,7 +1303,7 @@ static void msgTimer(HWND hwnd, WPARAM wp) {
     if (wp == 26) { cmpViewWhenIdle(); return; } // confronto: vista e prima voce in vista aspettano la fine di un gesto
     if (wp == 27) { linksResortDue(); return; }  // lo stesso per l'ordine per Destinazione (links.cpp)
     if (wp == 28) { // l'avanzamento del confronto compare dopo LOADING_AFTER (il timer può scattare un po' prima: si ripete)
-        if (nowMs() - A.pair.cmpDeepFrom >= ui::LOADING_AFTER) { KillTimer(hwnd, 28); A.dirty = true; }
+        cmpProgressTick(hwnd);
         return;
     }
     if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo

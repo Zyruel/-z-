@@ -1651,12 +1651,16 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   - **Invio** con un nome non valido lascia la casella, con «Un nome non può contenere…»: i tasti sono
     ancora suoi. **Esc** annulla.
   - **Ciò che si sta rinominando non si apre col nome di prima**, né ciò che ha dentro (dalla riga, da
-    un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale): il clic conferma il
-    nome e basta. Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu,
-    né quello di un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto.
-    Una scheda che deve per forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
+    un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale, «Apri con», il menu
+    completo di Windows, il terminale, «Nuova finestra», il confronto in una finestra nuova, «Apri
+    percorso file»): il clic conferma il nome e basta.
+  - Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu, né quello di
+    un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto. Una scheda che deve per
+    forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
   - Il menu del destro e il doppio clic restano della voce premuta, anche se la lista si riordina col nome
     nuovo prima del rilascio o del secondo clic.
+  - «Rinomina» scelta dal menu completo di Windows su una voce che nel frattempo un filtro nasconde o
+    che non c'è più: «Impossibile rinominare X: è nascosta dal filtro» o «… la voce non c'è più».
   - **Cambio venuto da fuori:** il nome si scarta con un avviso (errore).
     - La voce eliminata o rinominata: «Nome non applicato: la voce non c'è più». *Proposta:* se
       l'anteprima ha riletto la cartella solo in parte, l'avviso è quello dell'anteprima cambiata, perché

@@ -32,13 +32,17 @@
 #                         l'interruttore: stessi byte e data diversa, stessa dimensione e data e byte diversi (glifi e F12)
 #   ricalcolo [vecchie] [grandi|tante] [contenuto]  quante volte riparte il lavoro lungo su 50 (o 2000) sottocartelle
 #                         appena create o già elencate, senza rallentamento (dal registro di z-f-dev)
-#   ferma [naviga] [rete]  con una visita per contenuto in corso (rallentata, ZF_CONFRONTO_FILE_LENTO) si chiude la finestra del
-#                         confronto (o si entra in una sottocartella): il lavoro si ferma subito; «rete» via \\localhost\C$, 32 letture
+#   ferma [naviga] [lenta] [fallita] [rete]  con una visita per contenuto in corso (rallentata, ZF_CONFRONTO_FILE_LENTO) si chiude la finestra del
+#                         confronto (o si entra in una sottocartella): il lavoro si ferma subito; «lenta»: la cartella dove si entra
+#                         arriva dopo 2,5 s (ZF_LETTURA_LENTA) e il lavoro di prima si ferma comunque alla partenza (prompt 211);
+#                         «fallita»: la cartella dove si entra non si apre (giunzione morta) e il lavoro riparte;
+#                         «rete» via \\localhost\C$, 32 letture
 #   riapre [finito]       la finestra del confronto chiusa mentre la conferma della shell la tiene in attesa, e riaperta
 #                         dall'avviso del launcher: il confronto fermato riparte e finisce; a calcolo finito non riparte
-#   avanzamento [cartelle|file|senza|cambi|vedi]  il confronto dice a che punto è (182): conteggi nella barra in fondo, anello
+#   avanzamento [cartelle|file|senza|cambi|ridotta|chiamata|vedi]  il confronto dice a che punto è (182): conteggi nella barra in fondo, anello
 #                         sulla riga in lettura, ⋯ su quelle in coda; «cambi»: entrare in una cartella, l'interruttore e la
-#                         chiusura a metà; «ridotta»: nessun frame continuo a finestra ridotta, nascosta o con le righe
+#                         chiusura a metà; «chiamata»: l'anello su una cartella ferma in una sola chiamata del disco
+#                         (ZF_CARTELLA_LENTA, 211); «ridotta»: nessun frame continuo a finestra ridotta, nascosta o con le righe
 #                         in lettura fuori vista; «vedi [scala=1.75] [chiaro] [stretta=X]»: solo la foto avz-foto-*.png.
 #                         Ritardi: ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO, ZF_CARTELLA_LENTA
 #   vedi                  solo la foto della finestra del confronto
@@ -798,7 +802,15 @@ def prova_ferma(p, args):
     for lato in (a, b):
         for i in range(6000):
             A["scrivi"](os.path.join(lato, "sub", "f%04d.txt" % i), b"x", 100, t)
+    if "fallita" in args:   # «zz»: una giunzione che non porta da nessuna parte, in tutte e due: entrarci non riesce
+        for lato in (a, b):
+            dest = os.path.join(lato, "zz-dest")
+            os.makedirs(dest)
+            subprocess.run(["cmd", "/c", "mklink", "/J", os.path.join(lato, "zz"), dest], check=True, capture_output=True)
+            os.rmdir(dest)
     os.environ["ZF_CONFRONTO_FILE_LENTO"] = "100"   # la finestra la eredita: 6000 coppie, 19 s con 32 letture, 38 s con 16
+    if "lenta" in args:
+        os.environ["ZF_LETTURA_LENTA"] = "2500"     # ogni lettura di una cartella arriva dopo 2,5 s (come una rete lenta)
     Z["imposta_dati"]("confronto_contenuto=1")
     unc = None
     if "rete" in args:
@@ -808,17 +820,25 @@ def prova_ferma(p, args):
 
     def righe(quali):
         return [r for r in p.righe_registro() if quali in r]
+    if "lenta" in args:   # le prime letture sono lente: il lavoro parte dopo
+        t1 = time.time()
+        while time.time() - t1 < 20 and not righe("lavoro partito"):
+            time.sleep(0.1)
 
     def chiusi():   # i lavori arrivati in fondo o superati (all'apertura una rilettura può già averne superato uno)
         return len(righe("lavoro finito")) + len(righe("lavoro superato"))
     ok = esito("ferma: un lavoro è in corso (partito e non ancora finito)", len(righe("lavoro partito")) == chiusi() + 1,
                "%d partiti, %d chiusi" % (len(righe("lavoro partito")), chiusi()))
-    prima, superati = chiusi(), len(righe("lavoro superato"))
+    prima, superati, partiti_prima = chiusi(), len(righe("lavoro superato")), len(righe("lavoro partito"))
     insieme = righe("letture insieme")
     voluti = 32 if "rete" in args else 16
     ok &= esito("ferma: %d letture insieme" % voluti, bool(insieme) and int(insieme[-1].split()[-3]) == voluti, str(insieme[-1:]))
     t0 = time.time()
-    if "naviga" in args:
+    if "fallita" in args:
+        fp(p.pid, "tasto", "0x28")          # Giù: su «zz»
+        time.sleep(0.3)
+        fp(p.pid, "tasto", "0x0D")          # Invio: la cartella non si apre
+    elif "naviga" in args:
         fp(p.pid, "tasto", "0x0D")          # Invio su «sub», l'unica voce: i due riquadri ci entrano
     else:
         fp(p.pid, "msg", "0x10", 0, 0)      # WM_CLOSE alla finestra del confronto (HWND, da apri)
@@ -829,7 +849,15 @@ def prova_ferma(p, args):
         print("  " + r)
     print("  dal comando alla fine del lavoro: %.0f ms (compreso il tempo di lanciare il messaggio)" % (dt * 1000))
     ok &= esito("ferma: il lavoro di prima è «superato» entro 1,5 s", len(righe("lavoro superato")) > superati and dt < 1.5, "%.2f s" % dt)
-    if "naviga" not in args:
+    if "fallita" in args:   # la cartella non si è aperta: le righe non restano «in calcolo», il lavoro riparte
+        t1 = time.time()
+        while time.time() - t1 < 15 and (len(righe("lavoro partito")) == partiti_prima or len(righe("lavoro partito")) != chiusi() + 1):
+            time.sleep(0.1)
+        # un lavoro nuovo è partito e sta andando (partiti = chiusi + 1): quello fermato alla partenza non è l'ultimo
+        ok &= esito("ferma: la cartella che non si apre: il lavoro riparte (non restano righe «in calcolo»)",
+                    len(righe("lavoro partito")) > partiti_prima and len(righe("lavoro partito")) == chiusi() + 1,
+                    "%d partiti (prima %d), %d chiusi" % (len(righe("lavoro partito")), partiti_prima, chiusi()))
+    if "naviga" not in args and "fallita" not in args:
         ok &= esito("ferma: la finestra del confronto non c'è più, quella principale sì", w not in p.finestre() and len(p.finestre()) == 1, str(p.finestre()))
     return ok
 
@@ -891,7 +919,7 @@ def prova_avanzamento(p, args):
     lavoro non lasciano numeri né anelli. «ridotta»: a finestra ridotta o nascosta, o con le righe in lettura fuori vista,
     nessun frame continuo (CPU del processo). Ritardi solo di z-f-dev (ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO,
     ZF_CARTELLA_LENTA); il registro dice conteggi e righe in lettura (ZF_LOG_AVANZAMENTO)"""
-    caso = next((a for a in args if a in ("cartelle", "file", "senza", "cambi", "ridotta", "vedi")), "cartelle")
+    caso = next((a for a in args if a in ("cartelle", "file", "senza", "chiamata", "cambi", "ridotta", "vedi")), "cartelle")
     base = os.path.join(TEMP, "confronto-avanzamento-dati")
     os.environ["ZF_LOG_AVANZAMENTO"] = "1"
 
@@ -961,6 +989,31 @@ def prova_avanzamento(p, args):
         foto(p, "avz-senza-3")
         r = riga_mezzo(p, "avz-senza-r0c", 1)
         ok &= esito("senza contenuto: finito, niente anello", segni_in(r) < 4, "%d punti" % segni_in(r))
+        return ok
+
+    if caso == "chiamata":
+        # una cartella ferma in una sola chiamata (un disco che si sveglia, una condivisione lenta mentre elenca): nessun
+        # tick del thread dal suo interno, e l'anello doveva comparire lo stesso dopo LOADING_AFTER (prompt 211).
+        # ZF_CARTELLA_LENTA=8000 allunga la visita di ogni cartella: apri() torna quando la prima è ancora ferma lì
+        a, b = cartelle_in(base)
+        for lato in (a, b):
+            for k in (1, 2):
+                os.makedirs(os.path.join(lato, "sub-%d" % k))
+        os.environ["ZF_CARTELLA_LENTA"] = "8000"
+        Z["imposta_dati"]("confronto_contenuto=0")
+        apri(p, base)
+        foto(p, "avz-chiamata-1")
+        r0a = riga_mezzo(p, "avz-chiamata-r0a", 0)
+        r1a = riga_mezzo(p, "avz-chiamata-r1a", 1)
+        time.sleep(0.25)
+        r0b = riga_mezzo(p, "avz-chiamata-r0b", 0)
+        r1b = riga_mezzo(p, "avz-chiamata-r1b", 1)
+        ok = esito("chiamata: l'anello sulla cartella ferma in una sola chiamata gira", not uguali(r0a, r0b), r0a + " " + r0b)
+        ok &= esito("chiamata: quella in coda resta ferma (⋯)", uguali(r1a, r1b) and segni_in(r1a) >= 4, r1a + " " + r1b)
+        ok &= esito("chiamata: finisce", finito(60))
+        time.sleep(1.5)
+        r = riga_mezzo(p, "avz-chiamata-r0c", 1)
+        ok &= esito("chiamata: finito, niente anello", segni_in(r) < 4, "%d punti" % segni_in(r))
         return ok
 
     if caso == "cambi":

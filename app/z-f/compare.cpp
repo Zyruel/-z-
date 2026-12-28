@@ -244,6 +244,8 @@ static void cmpProgressDrop() {
     A.pair.cmpDeepFrom = 0;
     A.pair.cmpDeepPairs = 0;
     A.pair.cmpRings.clear();
+    A.pair.cmpVisit.reset();
+    A.pair.cmpTickShown = false;
     A.dirty = true;
 }
 
@@ -313,6 +315,16 @@ static void cmpStart() {
 // collegamento: se lo segue, sta già "leggendo" e il confronto parte quando arriva anche lui)
 static void cmpListingArrived() {
     if (cmpHere()) cmpStart();
+}
+
+// Una navigazione parte nel riquadro di App (navigate): il lavoro lungo di prima smette adesso, non quando la
+// cartella nuova arriva. Se la lettura è lenta (rete) fino ad allora leggerebbe ancora, con fino a 32 thread sulla
+// stessa rete dell'elenco che si aspetta. Le righe restano com'erano, anche «in calcolo»: se la cartella nuova non si
+// apre, o la lettura finisce con un errore, onListing chiede comunque un confronto nuovo (cmpListingArrived), che le
+// ricalcola; con la cartella nuova ne parte uno in ogni caso. cmpGen resta: gli esiti già consegnati valgono
+static void cmpNavStarted() {
+    if (!cmpHere() || !A.pair.cmpLatest) return;
+    InterlockedExchange64(A.pair.cmpLatest.get(), (LONG64)workGen());
 }
 
 // --- la vista allineata: le righe unite, ordinate, filtrate e raggruppate per la coppia ---------------------------
@@ -1006,6 +1018,7 @@ struct CmpDeepReq {
     HWND hwnd = nullptr;
     uint64_t gen = 0, id[2] = {};
     std::shared_ptr<volatile LONG64> latest;
+    std::shared_ptr<CmpVisit> visit; // la cartella in visita, per il timer 28 (anello di una visita ferma)
     std::shared_ptr<WinLive> live;  // la finestra che l'ha chiesto: chiusa, anche se aspetta ancora una copia (WinLive::gone), si smette
     bool byContent = false;
     size_t threads = 0;            // quanti file si leggono insieme (CMP_READ_THREADS o _SLOW, deciso da cmpDeepStart)
@@ -1044,10 +1057,11 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
     CmpDeepRes tot; // i totali, copiati in ogni lotto
     std::unique_ptr<CmpDeepRes> out(new CmpDeepRes());
     double last = t0;
-    // Che cosa si sta leggendo, per l'anello: la cartella in visita (dirRow, da dirSince) e i file del gruppo (i lavori
-    // da grpFrom), ognuno da quando un lettore l'ha preso (since: GetTickCount64; 0 non preso, -1 letto, -2 nel lotto)
-    uint32_t dirRow = 0;
-    ULONGLONG dirSince = 0; // 0: nessuna cartella in visita
+    // Che cosa si sta leggendo, per l'anello: la cartella in visita (r->visit, che legge anche il thread UI) e i file
+    // del gruppo (i lavori da grpFrom), ognuno da quando un lettore l'ha preso (since: GetTickCount64; 0 non preso,
+    // -1 letto, -2 nel lotto)
+    CmpVisit& visit = *r->visit;
+    bool visitLong = false; // l'ultima visita è durata da anello: l'esito parte subito, l'anello non gira su una riga finita
     size_t grpFrom = 0, grpN = 0;
     std::vector<LONG64> since;
     std::vector<uint8_t> res;
@@ -1059,7 +1073,8 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
     // nuovo (un messaggio è un frame: con una lettura lunga e l'anello fuori vista non se ne disegna nessuno)
     auto flush = [&](bool changed = false) -> bool {
         const ULONGLONG now = GetTickCount64();
-        if (dirSince && now - dirSince >= ui::LOADING_AFTER) out->reading.push_back(dirRow);
+        const LONG64 vs = InterlockedCompareExchange64(&visit.since, 0, 0);
+        if (vs && now >= (ULONGLONG)vs + (ULONGLONG)ui::LOADING_AFTER) out->reading.push_back((uint32_t)visit.row);
         for (size_t k = 0; k < grpN; k++) {
             const LONG64 s = InterlockedCompareExchange64(&since[k], 0, 0);
             // In somma e non in differenza: un lettore può aver preso il file dopo che si è letto now
@@ -1132,10 +1147,12 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
         if (r->jobs[i].dir) {
             const CmpJob& j = r->jobs[i++];
             CmpTreeStats ts;
-            dirRow = j.row;
-            dirSince = GetTickCount64();
+            const ULONGLONG visitFrom = GetTickCount64();
+            InterlockedExchange(&visit.row, (LONG)j.row);
+            InterlockedExchange64(&visit.since, (LONG64)visitFrom);
             uint8_t t = cmpTree(grp, r->pathOf(0, j.na), r->pathOf(1, j.nb), r->byContent, stop, ts, watch);
-            dirSince = 0;
+            InterlockedExchange64(&visit.since, 0);
+            visitLong = GetTickCount64() - visitFrom >= (ULONGLONG)ui::LOADING_AFTER;
             if (t == CMT_STOP) return;
             out->upd.emplace_back(j.row, t == CMT_SAME ? CMP_SAME : t == CMT_DIFF ? CMP_DIRDIFF : CMP_OVER);
             tot.entries += ts.entries;
@@ -1177,9 +1194,10 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
         // Prove (confronto-messaggi-prova.py lotto-gesto): ZF_CONTENUTO_LENTO=<ms> allunga ogni gruppo di file o cartella
         testDelay(L"ZF_CONTENUTO_LENTO");
 #endif
-        // Con un anello annunciato l'esito parte subito: la lettura dopo può stare a lungo in una sola chiamata, senza
-        // altri messaggi, e l'anello girerebbe su una riga finita
-        if ((out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS || !sentReading.empty()) && !flush()) return;
+        // Con un anello annunciato (o nato sul thread UI, dopo una visita lunga) l'esito parte subito: la lettura dopo
+        // può stare a lungo in una sola chiamata, senza altri messaggi, e l'anello girerebbe su una riga finita
+        if ((out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS || !sentReading.empty() || visitLong) && !flush()) return;
+        visitLong = false;
     }
 #ifdef ZF_DEV
     deepLog.done = true;
@@ -1263,6 +1281,8 @@ static void cmpDeepStart() {
     r->id[0] = A.pair.cmpId[0];
     r->id[1] = A.pair.cmpId[1];
     r->latest = A.pair.cmpLatest;
+    r->visit = std::make_shared<CmpVisit>();
+    const std::shared_ptr<CmpVisit> visit = r->visit; // dopo workStart la richiesta è del thread
     r->live = WIN_LIVE;
     r->byContent = A.cmpByContent;
     r->threads = slow ? ui::CMP_READ_THREADS_SLOW : ui::CMP_READ_THREADS;
@@ -1278,6 +1298,8 @@ static void cmpDeepStart() {
         A.pair.cmpProgFiles = nFiles;
         A.pair.cmpProgDirs = nDirs;
         A.pair.cmpDeepFrom = nowMs();
+        A.pair.cmpVisit = visit;
+        A.pair.cmpTickShown = false;
         SetTimer(A.hwnd, 28, ui::LOADING_AFTER, nullptr); // l'avanzamento compare anche se non arriva nessun messaggio
         return;
     }
@@ -1299,18 +1321,37 @@ static void cmpDeepEnded(Listing* const l[2]) {
     A.pair.cmpCursorDue = true;
 }
 
+// La riga ha l'anello, ed è quello di adesso (live). Dice se l'anello è nato in questo momento
+static bool cmpRingLive(uint32_t row) {
+    if (row >= A.pair.cmpRows.size()) return false;
+    std::vector<CmpRing>& v = A.pair.cmpRings;
+    auto it = std::find_if(v.begin(), v.end(), [row](const CmpRing& g) { return g.row == row; });
+    if (it != v.end()) { it->live = true; return false; }
+    v.push_back(CmpRing{ row, A.pair.cmpRows[row].a, A.pair.cmpRows[row].b, nowMs(), true });
+    return true; // è nato adesso
+}
+
+// La cartella che il thread visita da almeno LOADING_AFTER, letta da qui: una visita ferma in una sola chiamata del
+// disco non manda messaggi (cmpDeepRun), e l'anello deve nascere lo stesso. Dice se ne è nato uno
+static bool cmpVisitRing() {
+    if (!A.pair.cmpVisit) return false;
+    CmpVisit& v = *A.pair.cmpVisit;
+    const LONG64 since = InterlockedCompareExchange64(&v.since, 0, 0);
+    const LONG row = v.row;
+    // Riletta: se tra le due letture è cominciata un'altra visita, riga e inizio non sono della stessa
+    if (!since || GetTickCount64() < (ULONGLONG)since + (ULONGLONG)ui::LOADING_AFTER
+        || InterlockedCompareExchange64(&v.since, 0, 0) != since) return false;
+    return cmpRingLive((uint32_t)row);
+}
+
 // Le righe in lettura dell'ultimo messaggio prendono l'anello. Chi non si legge più lo tiene fino alla fine del primo
 // giro (DESIGN comune §5: un lavoro breve non è un lampo); senza animazioni nessun frame lo toglierebbe, va via subito
 static void cmpRingsSet(const std::vector<uint32_t>& reading) {
     std::vector<CmpRing>& v = A.pair.cmpRings;
     const double now = nowMs();
     for (CmpRing& g : v) g.live = false;
-    for (uint32_t row : reading) {
-        if (row >= A.pair.cmpRows.size()) continue;
-        auto it = std::find_if(v.begin(), v.end(), [row](const CmpRing& g) { return g.row == row; });
-        if (it != v.end()) { it->live = true; continue; }
-        v.push_back(CmpRing{ row, A.pair.cmpRows[row].a, A.pair.cmpRows[row].b, now, true });
-    }
+    for (uint32_t row : reading) cmpRingLive(row);
+    cmpVisitRing(); // una visita lunga che il messaggio non dice ancora (nato dopo il suo flush) non perde l'anello
     v.erase(std::remove_if(v.begin(), v.end(), [now](const CmpRing& g) { return !g.live && (!A.animations || now >= g.from + ui::SPIN_PERIOD); }), v.end());
 }
 
@@ -1323,6 +1364,21 @@ static bool cmpProgressLive() {
         if (k < 0 || paneSt(k).loading) return false;
     }
     return true;
+}
+
+// Il timer 28 (ogni LOADING_AFTER): l'avanzamento compare anche senza messaggi, e, finché restano cartelle da
+// visitare, l'anello di quella ferma in una sola chiamata del disco nasce a ogni giro. Si spegne a lavoro finito (o
+// senza cartelle: nessuna visita da guardare), così a riposo non gira niente. Il timer può scattare un po' prima
+// dei LOADING_AFTER: si ripete
+static void cmpProgressTick(HWND hwnd) {
+    if (nowMs() - A.pair.cmpDeepFrom < ui::LOADING_AFTER) return;
+    // Un lavoro superato (una navigazione, cmpNavStarted) non ha visite da guardare: il timer si spegne subito
+    const bool visits = A.pair.cmpDeepFrom > 0 && A.pair.cmpBusy > 0 && A.pair.cmpVisit && A.pair.cmpDeepDirs < A.pair.cmpProgDirs
+        && A.pair.cmpLatest && !workGone(A.pair.cmpLatest.get(), A.pair.cmpGen);
+    const bool born = visits && cmpVisitRing();
+    if (!visits) KillTimer(hwnd, 28);
+    if (born || !visits || !A.pair.cmpTickShown) A.dirty = true;
+    A.pair.cmpTickShown = true;
 }
 
 // Un lotto di esiti: le righe e le voci dei due lati prendono il loro stato, e la vista si rifà dal riquadro di App

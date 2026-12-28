@@ -18,6 +18,17 @@ Resta ciò che l'utente vede o preme (menu, tasti, testi dell'interfaccia) e cos
 `#N` delle issue. Cade ciò che serve a chi legge il codice: misure, perché tecnico, com'era prima, nomi
 interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
 
+## 1.0.0-beta.18 (dicembre 2026)
+
+### Correzioni
+
+- **Rinomina e comandi:** durante una rinomina, «Apri con», il menu completo, il terminale e le finestre nuove non usano il nome di prima.
+- **Rinomina dal menu completo:** se la voce non c'è più o un filtro la nasconde, un avviso lo dice invece di non fare niente.
+- **Voce chiesta per nome:** si trova anche con una lettera accentata scritta in maiuscolo o minuscolo diverso.
+- **Confronto, cartella lenta da leggere:** l'anello compare anche su una cartella ferma in una sola lettura del disco.
+- **Confronto, cartella nuova:** entrando in una cartella lenta, il calcolo di prima si ferma subito.
+- **Zip, estrazione:** un file compresso in un blocco solo si ferma con Esc, senza aspettare la fine.
+
 ## 1.0.0-beta.17 (dicembre 2026)
 
 ### Novità

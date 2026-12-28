@@ -108,6 +108,36 @@ AVVISI = (
      '    return true;\n'),
 )
 
+# Solo per i casi del prompt 211 (i comandi che danno il percorso alla shell mentre una voce si rinomina, e «Rinomina»
+# del menu completo di Windows): «Apri con», il menu completo e quel che resta dei comandi della shell scrivono nel
+# registro e non partono (niente OpenWith.exe vero); con il file rinomina-menu.flag accanto al registro il menu completo
+# sceglie da sé «Rinomina», dopo i suoi 4 secondi finti
+COMANDI = (
+    ("app/z-f/shell.cpp", "    SmReq* r = new SmReq;\n    r->main = A.hwnd;\n    r->verb = verb;\n    r->folder = A.cur->path;\n",
+     '    fintiScrivi(L"verbo", std::wstring(verb, verb + strlen(verb)) + L" " + A.cur->name(A.cur->e[items[0]]));\n'
+     '    return;\n'
+     "    SmReq* r = new SmReq;\n    r->main = A.hwnd;\n    r->verb = verb;\n    r->folder = A.cur->path;\n"),
+    ("app/z-f/shell.cpp", '    smSend(r, L"Il menu di Windows è ancora occupato");\n',
+     '    fintiScrivi(L"menu-completo", r->folder);\n'
+     '    smSend(r, L"Il menu di Windows è ancora occupato");\n'),
+    ("app/z-f/shell.cpp", "static void smRun(HWND w, SmCtx& ctx, SmReq* r) {\n",
+     "static UINT fintiScelta(IContextMenu* cm, HMENU m) {\n"
+     "    wchar_t p[MAX_PATH];\n"
+     "    if (!GetEnvironmentVariableW(L\"ZF_FINTI_LOG\", p, MAX_PATH)) return 0u;\n"
+     "    std::wstring f = p;\n"
+     "    f = f.substr(0, f.find_last_of(L'\\\\') + 1) + L\"rinomina-menu.flag\";\n"
+     "    if (GetFileAttributesW(f.c_str()) == INVALID_FILE_ATTRIBUTES) return 0u;\n"
+     "    for (int i = 0; i < GetMenuItemCount(m); i++) {\n"
+     "        const UINT id = GetMenuItemID(m, i);\n"
+     "        wchar_t v[64] = L\"\";\n"
+     "        if (id && id != (UINT)-1 && SUCCEEDED(cm->GetCommandString(id - 1, GCS_VERBW, nullptr, (LPSTR)v, 64)) && !_wcsicmp(v, L\"rename\")) return id;\n"
+     "    }\n"
+     "    return 0u;\n"
+     "}\n"
+     "static void smRun(HWND w, SmCtx& ctx, SmReq* r) {\n"),
+    ("app/z-f/shell.cpp", "(Sleep(4000), 0u)", "(Sleep(4000), fintiScelta(cm, m))"),
+)
+
 # Le zone e i punti dei casi della rinomina (con la barra laterale aperta e, in preferiti.txt, la sola «sotto»)
 PERCORSO = (256, 40, 1290, 66)   # la riga del percorso, fino a ☆
 LATO = (0, 40, 250, 860)         # la barra laterale
@@ -845,6 +875,59 @@ def main():
             ok("finti: confermata con Invio: nessun avviso", fatta and quanti(SPARITA) == 0)
             rimetti(nuovo, sul_disco("ab cd.txt"))
 
+        # I comandi che danno il percorso alla shell, mentre la voce si rinomina e ha ancora il nome di prima (prompt 211).
+        # Un «lento» nel nuovo nome fa aspettare la rinomina 3 s prima di spostare (finti.py)
+        def rinomina_lenta():
+            sulla_riga_due(); w.tasto(F2); w.testo("lento"); w.aspetta_letti(); w.tasto(ENTER); w.aspetta_letti()
+
+        def menu_completo():
+            """Maiusc+F10: il menu completo di Windows, che la copia finta tiene «aperto» 4 secondi."""
+            with w.premuti([SHIFT]):
+                U.SendMessageTimeoutW(w.h, 0x104, 0x79, 1, 2, 3000, ctypes.byref(ctypes.c_size_t()))
+            w.post(0, 0, 0)
+
+        @blocco
+        def apri_con_con_la_voce_in_rinomina():
+            sulla_riga_due(); azzera(); w.tasto(APPS); w.tasto(DOWN); w.tasto(ENTER); time.sleep(0.5)
+            ok("finti: «Apri con» senza rinomine: parte, sulla voce", registro_voci(registro, "verbo") == ["openas ab cd.txt"])
+            riapri()
+            rinomina_lenta(); azzera(); w.tasto(APPS); w.tasto(DOWN); w.tasto(ENTER); time.sleep(0.5)
+            parti = registro_voci(registro, "verbo")
+            time.sleep(3.5)
+            ok("finti: «Apri con» sulla voce che si sta rinominando: non parte col nome di prima", parti == [], ", ".join(parti))
+            riapri(lambda: rimetti(sul_disco("lento.txt"), sul_disco("ab cd.txt")))
+
+        @blocco
+        def menu_completo_con_la_voce_in_rinomina():
+            sulla_riga_due(); azzera(); menu_completo(); time.sleep(0.8)
+            ok("finti: il menu completo senza rinomine: parte", len(registro_voci(registro, "menu-completo")) == 1)
+            time.sleep(4.5)
+            riapri()
+            rinomina_lenta(); azzera(); menu_completo(); time.sleep(0.8)
+            parte = registro_voci(registro, "menu-completo")
+            time.sleep(3.5)
+            ok("finti: il menu completo sulla voce che si sta rinominando: non parte col nome di prima", parte == [])
+            riapri(lambda: rimetti(sul_disco("lento.txt"), sul_disco("ab cd.txt")))
+
+        # «Rinomina» del menu completo di Windows: la voce è sparita (nascosta da un filtro o cambiata da fuori) quando il
+        # comando arriva, e senza un avviso non si saprebbe perché non succede niente (prompt 211)
+        @blocco
+        def rinomina_del_menu_completo_su_una_voce_sparita():
+            flag = os.path.join(os.path.dirname(registro), "rinomina-menu.flag")
+            open(flag, "w").close()
+            try:
+                sulla_riga_due(); azzera(); menu_completo(); time.sleep(4.8)
+                ok("finti: «Rinomina» del menu completo con la voce ancora lì: la casella si apre, senza avviso",
+                   aperte() == 1 and quanti("Impossibile rinominare") == 0)
+                w.tasto(ESC); riapri()
+                sulla_riga_due(); azzera(); menu_completo(); time.sleep(0.8)
+                os.rename(sul_disco("ab cd.txt"), sul_disco("ab cd-fuori.txt")); time.sleep(4.5)
+                ok("finti: «Rinomina» del menu completo su una voce sparita nel frattempo: un avviso col nome",
+                   quanti("Impossibile rinominare ab cd.txt: la voce non c'è più") == 1 and aperte() == 0)
+            finally:
+                os.remove(flag)
+                riapri(lambda: rimetti(sul_disco("ab cd-fuori.txt"), sul_disco("ab cd.txt")))
+
         # la cartella cambia senza un clic con la casella della lista aperta (prompt 200)
         CAMBIATA = "Nome non applicato: la cartella è cambiata"
         AVV = (256, 866, 600, 892)  # dove la barra in fondo mostra l'avviso
@@ -1422,7 +1505,7 @@ def main():
 
     scelti = scegli(blocchi, voluti, tutti)
     if finti:
-        exe = compila_finti(AVVISI)  # dopo la scelta: un --caso scritto male non aspetta la compilazione
+        exe = compila_finti(AVVISI + COMANDI)  # dopo la scelta: un --caso scritto male non aspetta la compilazione
 
     rimetti_dati = salva_dati("impostazioni.txt", "preferiti.txt", "profili.txt")
     scrivi_dati("impostazioni.txt", IMPOSTAZIONI)

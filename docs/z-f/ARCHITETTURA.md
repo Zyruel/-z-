@@ -2511,6 +2511,16 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   si svuotano a ogni generazione nuova (`cmpProgressDrop`) e non si mostrano mentre un lato legge
   un'altra cartella (`cmpProgressLive`). L'avanzamento (`drawBarCmpProgress`, prima del filtro)
   compare col timer 28 dopo `LOADING_AFTER`, con la larghezza di `digitsWidth`.
+- **Una visita ferma in una chiamata:** una cartella che sta in una sola chiamata del disco non fa
+  mandare messaggi al thread, e l'anello non nascerebbe. Per questo il thread scrive in `CmpVisit`
+  (riga e inizio, `A.pair.cmpVisit`, condiviso) la cartella che visita, e `cmpProgressTick` (timer 28,
+  ogni `LOADING_AFTER`) la legge e dà l'anello (`cmpVisitRing`); `cmpRingsSet` lo tiene anche se
+  il messaggio non la dice. Dopo una visita lunga il thread manda subito l'esito.
+  *Perché:* senza, l'anello nascerebbe solo a visita finita.
+- **Il timer 28 si spegne:** resta acceso finché restano cartelle da visitare (`cmpBusy`, `cmpDeepDirs` <
+  `cmpProgDirs`) e il lavoro non è superato (`workGone`), poi si spegne: a riposo non gira niente.
+- **Entrando in un'altra cartella:** `navigate` chiama `cmpNavStarted`, che porta `cmpLatest` a una
+  generazione nuova: il thread del lavoro di prima smette alla partenza, non all'arrivo della lista.
 - **L'anello e i frame:** `cmpColDraw` lo disegna solo con la finestra visibile e non ridotta a
   icona: chiede frame di continuo, e il ciclo del motore disegna anche una finestra che non si vede.
 - *Misurato, a che punto è* (27/12/2026, z-f-dev MSVC, 96 DPI, letture rallentate,
@@ -4586,6 +4596,9 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   CRC-32 a 8 byte per passo) e il metodo "stored"; ogni file estratto si controlla col CRC. Gli
   altri metodi (deflate64, bzip2, LZMA, zstd) e gli zip cifrati si lasciano a Windows: l'avviso lo
   dice e si apre Esplora file su quella voce.
+  *L'annullo dentro un blocco:* un file compresso in un blocco solo non ha confini dove guardare
+  l'annullo, quindi `ZOut::flush` lo chiede ogni ~1 MB di uscita, anche in mezzo al blocco, e
+  `zInflate` risponde `ZE_CANCEL` (non `ZE_STOP`). Prova: `prove\zip-annulla-prova.py`.
 - **Aprire, copiare, trascinare** (`zipJobStart`): si estrae su un thread in `%TEMP%\z-f\<n>`, una
   cartella per estrazione; quelle più vecchie di `ZIP_TEMP_KEEP` (3 giorni) si tolgono
   all'estrazione dopo. Poi il doppio clic apre il file estratto, Ctrl+C mette negli appunti i file

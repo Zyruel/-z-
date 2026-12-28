@@ -192,6 +192,9 @@ def prepara():
         os.makedirs(os.path.join(RADICE, d))
     for n in ["zz.txt"] + ["a%02d.txt" % i for i in range(1, LINK)]:
         open(os.path.join(RADICE, "t", n), "w").close()
+    os.makedirs(os.path.join(RADICE, "acc"))
+    for i in range(1, LINK):  # 59 file con la è: il 20° chiesto con la È (prompt 211, viewIndexOfName)
+        open(os.path.join(RADICE, "acc", "\u00e8%02d.txt" % i), "w").close()
     open(os.path.join(RADICE, "zzlk", "normale.txt"), "w").close()  # senza destinazione: resta in fondo
     for n in ("archivio.zip", "recente.zip"):
         open(os.path.join(RADICE, n), "wb").write(b"PK\x05\x06" + b"\0" * 18)  # uno zip vuoto
@@ -1279,6 +1282,17 @@ def main():
         w.chiudi()
         w.apri(os.path.abspath(exe), "/select," + os.path.join(RADICE, "t", "a20.txt"))
         ok("avviata ridotta a icona con /select: il file è in vista", cursore_in_vista(colore))
+
+    @blocco
+    def select_con_accentata_in_un_altra_cassa():
+        # un'altra app chiede /select,…\È20.txt e su disco c'è è20.txt: _wcsicmp pareggia solo A–Z, e la voce non si
+        # trovava (prompt 211). Il 20° di 59: né in cima né in fondo
+        riferimenti()
+        da_capo()
+        w.apri(os.path.abspath(exe), "/select," + os.path.join(RADICE, "acc", "\u00c820.txt"))
+        time.sleep(0.8)
+        ok("/select con una lettera accentata in un'altra cassa (È per è): la voce è selezionata e in vista",
+           riga_cursore() > prima_riga + 15)
 
     @blocco
     def confronto_rilette():

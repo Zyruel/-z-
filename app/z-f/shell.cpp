@@ -562,8 +562,19 @@ static void smSend(SmReq* r, const wchar_t* busyText) {
     t.busy = true;
 }
 
+// Qualcosa che il comando userebbe per percorso (la cartella aperta e, con withSel, le voci selezionate) si sta
+// rinominando? I comandi che danno il percorso alla shell o a un'altra finestra partono dal nome di prima (rename.cpp)
+static bool renameBlocksHere(bool withSel) {
+    if (!A.cur || !renameActive()) return false; // quasi sempre: niente da guardare, né i percorsi da costruire
+    if (renameBlocks(A.cur->path)) return true;
+    if (withSel)
+        for (uint32_t ei : selectedEntries())
+            if (renameBlocks(joinPath(A.cur->path, A.cur->name(A.cur->e[ei])))) return true;
+    return false;
+}
+
 static void showContextMenu(POINT screenPt, bool background) {
-    if (!A.cur || zipNoShell()) return;
+    if (!A.cur || zipNoShell() || renameBlocksHere(!background)) return;
     if (A.dirty && !g_inPane) render(); // la selezione appena cambiata deve vedersi sotto il menu (nell'anteprima: al prossimo frame)
     std::vector<uint32_t> items;
     if (!background) {
@@ -692,8 +703,16 @@ static void onShellMenu(SmRes* r) {
         case SM_COPY:       clipSetPaths(paths, false); break;
         case SM_CUT:        clipSetPaths(paths, true); break;
         case SM_RENAME:     // nella cartella aperta, se c'è ancora
-            if (here && !A.renaming)
+            if (here && !A.renaming) {
                 if (const int i = viewIndexOfName(r->cursorName); i >= 0) { cursorSet(i); beginRename(); }
+                // Nascosta da un filtro o cambiata da fuori nel frattempo: senza avviso il comando scelto non farebbe niente
+                else if (!r->cursorName.empty()) {
+                    bool exists = false; // c'è su disco (nella lista), solo che non si vede
+                    for (const Entry& x : A.cur->e)
+                        if (CompareStringOrdinal(A.cur->name(x), (int)x.nameLen, r->cursorName.c_str(), (int)r->cursorName.size(), TRUE) == CSTR_EQUAL) { exists = true; break; }
+                    notice(L"Impossibile rinominare " + r->cursorName + (exists ? L": è nascosta dal filtro" : L": la voce non c'è più"), false);
+                }
+            }
             break;
         }
     }
@@ -771,7 +790,7 @@ static void shellOpenStart(const std::wstring& path) {
 // Apri con: il verbo "openas" sul thread del menu, non SHOpenWithDialog sul thread UI, che è modale
 // (con la finestra aperta [z]f non si ridisegnerebbe). La finestra è di OpenWith.exe, un processo a parte.
 static void openWith() {
-    if (!A.cur || selectedEntries().size() != 1 || zipNoShell()) return;
+    if (!A.cur || selectedEntries().size() != 1 || zipNoShell() || renameBlocksHere(true)) return;
     shellVerb("openas");
 }
 
@@ -845,7 +864,7 @@ static void terminalRun(std::unique_ptr<TerminalJob> j) {
 }
 
 static void openTerminal() {
-    if (!A.cur || A.cur->path.empty() || zipNoShell()) return;
+    if (!A.cur || A.cur->path.empty() || zipNoShell() || renameBlocksHere(false)) return; // la cartella aperta, rinominata da un altro riquadro: il nome di prima non esiste più
     std::unique_ptr<TerminalJob> j(new TerminalJob{ A.hwnd, A.cur->path });
     if (!workStart<terminalRun>(j)) workStartFailed(L"Impossibile aprire il terminale");
 }

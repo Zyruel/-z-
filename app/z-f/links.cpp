@@ -323,6 +323,7 @@ static void onLinks() {
 // La cartella che contiene la destinazione, con la destinazione selezionata ("Apri percorso
 // file"). Un'unità si mostra in Questo PC; \\server\condivisione si apre (sopra non si elenca).
 static void linkReveal(const std::wstring& target, bool newTab) {
+    if (renameBlocks(target)) return; // la cartella che la contiene si aprirebbe cercando la voce col nome di prima
     std::wstring parent, child;
     if (uncShareRoot(target)) parent = target;
     else if (!parentOf(target, parent, child)) return;
@@ -334,7 +335,7 @@ static void linkReveal(const std::wstring& target, bool newTab) {
 static void linkOpen(int vi, bool newTab) {
     if (!A.cur || vi < 0 || vi >= (int)A.view.size()) return;
     const LinkTarget* t = linkOf(A.cur, A.view[vi]);
-    if (!t || renameBlocks(t->path)) return; // qui, con la destinazione: linkReveal apre la cartella che la contiene
+    if (!t || renameBlocks(t->path)) return; // anche nel ramo di Questo PC, che non passa da linkReveal (lo chiede anche lui)
     if (!A.cur->isDrives) { linkReveal(t->path, newTab); return; }
     // Questo PC: la destinazione di un'unità o di un percorso di rete (listing.cpp) si apre
     std::wstring to = t->path; // navigate cambia A.cur

@@ -313,8 +313,12 @@ struct TabDragState {
 constexpr uint32_t CMP_NOENT = UINT32_MAX;
 struct CmpRow { uint32_t a = CMP_NOENT, b = CMP_NOENT; uint8_t stato = 0; };
 // Una riga in lettura, con l'anello nella colonna di mezzo (cmpRingsSet): row in cmpRows, a e b le voci dei due lati,
-// from quando è comparso (almeno un giro), live se c'è nell'ultimo messaggio del lavoro
+// from quando è comparso (almeno un giro), live se c'è nell'ultimo messaggio del lavoro o è la visita in corso (CmpVisit)
 struct CmpRing { uint32_t row = 0, a = CMP_NOENT, b = CMP_NOENT; double from = 0; bool live = false; };
+// La cartella che il lavoro lungo sta visitando, scritta dal suo thread e letta dal timer 28 sul thread UI: una
+// visita ferma in una sola chiamata del disco non manda messaggi, e senza questo l'anello non nascerebbe mai
+// (since: GetTickCount64 dell'inizio, 0 nessuna visita; row: la riga di cmpRows)
+struct CmpVisit { volatile LONG64 since = 0; volatile LONG row = 0; };
 
 // Una voce della copia del confronto (Copia → e Copia ←, compare.cpp → fileops.cpp, syncCopyStart): il percorso
 // d'origine e lo stato che aveva (CMP_ONLY: solo qui; CMP_DIFF: diversa, sostituisce quella di fronte; CMP_SAME:
@@ -392,6 +396,8 @@ struct PairState {
     uint64_t cmpDeepPairs = 0;
     double cmpDeepFrom = 0;
     std::vector<CmpRing> cmpRings;
+    std::shared_ptr<CmpVisit> cmpVisit; // la visita in corso del lavoro (nessuna se non c'è il lavoro)
+    bool cmpTickShown = false;          // il timer 28 ha già fatto comparire l'avanzamento di questo lavoro
     bool cmpCursorDue = false; // il primo calcolo è finito: la regola della prima voce in vista si rifà con la vista (cmpViewWhenIdle)
 };
 
@@ -705,6 +711,7 @@ static const wchar_t* const kRenameBad = L"Nome non applicato: non può contener
 static bool renameDroppedShowing();                // rename.cpp: quell'avviso è del gesto in corso ed è ancora nella barra
 static bool renameBlocks(const std::wstring& p);   // rename.cpp: un gesto non apre p (rinominato o dentro) col nome di prima
 static bool renameInFlight(const std::wstring& p); // rename.cpp: p, o una cartella sopra, si sta rinominando adesso
+static bool renameActive();                         // rename.cpp: una rinomina in corso, o il clic che l'ha confermata: renameBlocks può dire sì
 static void renameLostNotice();           // rename.cpp: la cartella è cambiata con la casella aperta, il nome è perso
 static bool renameNoKeys();               // input.cpp: una casella del nome nata da sola ora non avrebbe i tasti
 static bool listHasKeys();                // input.cpp: i tasti sono della lista di App che si disegna (il cursore del suo campo e della sua casella)
@@ -765,6 +772,8 @@ static bool cmpHere();                    // compare.cpp: il confronto è acceso
 static bool cmpHereSecond();              // compare.cpp: cmpHere, e il riquadro di App è quello di destra (lato 1)
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
+static void cmpProgressTick(HWND hwnd);   // compare.cpp: il timer 28, l'avanzamento e l'anello di una visita ferma
+static void cmpNavStarted();              // compare.cpp: il riquadro di App comincia a leggere una cartella nuova (navigate): il lavoro lungo di prima si ferma
 static bool cmpViewBuild();               // compare.cpp: da applyFilter, con il confronto: ordine, filtro e gruppi delle righe unite e la vista dei due riquadri (false: le righe non valgono, vista normale)
 static void cmpLeadChanged();             // compare.cpp: il riquadro attivo è cambiato (paneActivate): lo scorrimento è ora il suo (ordine, gruppi e filtri sono della coppia, non cambiano)
 static void cmpCursorFollow(int from);    // compare.cpp: dopo paneActivate, dal riquadro from all'altro dei due: il cursore va alla voce dello stesso posto

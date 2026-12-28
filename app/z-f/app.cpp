@@ -510,12 +510,15 @@ static inline bool isSel(uint32_t ei) { return tableIsSel(A, ei); }
 static void selReset() { tableSelReset(A, A.cur ? A.cur->e.size() : 0); }
 static void selClear() { tableSelClear(A); }
 static int viewIndexOf(int ei) { return tableViewIndexOf(A, ei); }
-// La riga della lista con quel nome, -1 se non c'è; senza badare alle maiuscole (solo A–Z: _wcsicmp), salvo exact
+// La riga della lista con quel nome, -1 se non c'è; senza badare alle maiuscole, salvo exact. Anche delle lettere
+// accentate: _wcsicmp (senza setlocale) pareggia solo A–Z, e un `/select,…\È.txt` non troverebbe `è.txt` su disco
 static int viewIndexOfName(const std::wstring& name, bool exact) {
     if (!A.cur || name.empty()) return -1; // vuoto: nessuna voce chiesta, la vista non si scorre
     for (int i = 0; i < (int)A.view.size(); i++) {
-        const wchar_t* n = A.cur->name(A.cur->e[A.view[i]]);
-        if (exact ? name == n : _wcsicmp(n, name.c_str()) == 0) return i;
+        const Entry& x = A.cur->e[A.view[i]];
+        const wchar_t* n = A.cur->name(x);
+        if (exact ? name == n
+                  : CompareStringOrdinal(n, (int)x.nameLen, name.c_str(), (int)name.size(), TRUE) == CSTR_EQUAL) return i;
     }
     return -1;
 }
@@ -784,6 +787,7 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
     }
     // Un nome appena perso per «fare altro»: il suo avviso resta quando la cartella nuova arriva
     if (renameDroppedShowing()) A.noticeKeep = true;
+    cmpNavStarted(); // il confronto: il calcolo di prima non aspetta la cartella nuova per fermarsi
     SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr); // per mostrare "caricamento…" se è lento
 }
 
@@ -968,7 +972,7 @@ static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::
     std::wstring want = selectAfter;
     CharLowerBuffW(&want[0], (DWORD)want.size());
     bool found = false;
-    // Un ciclo suo e non viewIndexOfName: lowerName abbassa anche le lettere accentate
+    // Un ciclo suo e non viewIndexOfName: cerca anche tra le voci che la vista non mostra (sotto), e con lowerName
     for (int i = 0; i < (int)A.view.size(); i++)
         if (want == l->lowerName(l->e[A.view[i]])) {
             found = true;

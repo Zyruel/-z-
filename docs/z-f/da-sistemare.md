@@ -57,30 +57,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   blocco da solo, e poi i 19 casi rimasti insieme, passano. La causa non è capita: se si ripete, guardare il registro
   della copia finta prima di cambiare i tempi.
 
-- [ ] **[z]f: nel confronto una cartella ferma in una sola chiamata non ha l'anello finché non torna** (`/controllo`
-  del 182). La cartella in visita si annuncia al primo giro dopo `LOADING_AFTER` (`cmpDeepRun`, `watch.tick`): durante
-  una `FindFirstFileExW` o `FindNextFileW` bloccata (disco che si sveglia, condivisione lenta mentre elenca) non ne
-  arriva nessuno e la riga resta ⋯ «In coda». Con «Per contenuto», appena si leggono i file l'anello compare; senza, in
-  rete le cartelle non si visitano. Strada: un messaggio all'inizio di ogni visita e la soglia contata
-  dall'interfaccia, con il timer 28.
-
-- [ ] **[z]f: nel confronto, entrando in una cartella lenta a leggersi il calcolo di prima continua** (revisione del 181,
-  c'era già prima). `cmpLatest` cambia quando la cartella nuova arriva (`cmpListingArrived`), non quando la navigazione
-  parte: fino ad allora il lavoro di prima legge, e ora con 32 thread a I/O normale sulla stessa rete dell'elenco che si
-  aspetta. Misurato con `ZF_LETTURA_LENTA=2500` e `prove\confronto-messaggi-prova.py ferma naviga`: «superato» dopo
-  2,56 s invece che subito. Da fare: fermare il lavoro alla partenza della navigazione, senza togliere le righe, e
-  vedere che una lettura fallita o annullata non le lasci «in calcolo» per sempre.
-
-- [ ] **[z]f: «Apri con» e altri comandi usano il nome di prima di ciò che si sta rinominando** (prompt 206 e sua
-  revisione, visto leggendo il codice, non provato). Serve una rinomina lenta (rete): riaperto il menu sulla voce che ha
-  ancora il nome di prima, «Apri» non fa niente (`openSelected` chiede `renameBlocks`), «Apri con» passa il percorso alla
-  shell (`openWith`, `shell.cpp`). Da fare: `openWith` chiede `renameBlocks` come fa `openSelected`. Vedere anche, per la
-  stessa cosa: il menu completo di Windows (`M_MORE`), il terminale (`openTerminal`, `shell.cpp`: la cartella aperta,
-  rinominata da un altro riquadro), «Apri in una nuova finestra» (`M_NEW_WINDOW`, `menu.cpp`) e il confronto in una
-  finestra nuova (`cmpWinOpen`, `main.cpp`), che nasce senza sapere della rinomina. E «Apri percorso file»
-  (`M_LINK_OPEN`, `M_SIDE_REVEAL`, `menu.cpp`): `linkReveal` non chiede della destinazione, che il clic sulla colonna
-  (`linkOpen`) invece chiede; si apre la cartella che la contiene, con la voce cercata col nome di prima.
-
 - [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
   usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`. Dal codice, due cause possibili,
   non provate: il filtro rimasto vuoto (la "o" mandata non è arrivata), o la finestra senza il fuoco, che non disegna il
@@ -109,17 +85,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   capire se il totale manca o non è ancora arrivato quando la prova guarda.
   - Nella revisione del 182, confrontando due cartelle di 3 sottocartelle identiche (10 o 3.000 file ognuna), il lato
     destro non ha i totali, nemmeno 6 s dopo, il sinistro sì: con la build del 182 e con quella di prima (foto).
-
-- [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
-  prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la
-  trova e non fa niente, senza avviso. Le altre voci usano i nomi presi all'apertura: non colpiscono un altro file.
-  Dal codice, non provato. Da fare: un avviso col nome.
-
-- [ ] **[z]f: una voce chiesta per nome con una lettera accentata in un'altra cassa non si trova** (revisione del
-  204; c'era già prima). `viewIndexOfName` (`app/z-f/app.cpp`) confronta con `_wcsicmp`, che senza `setlocale` pareggia
-  solo A–Z (misurato su `ucrtbase`: `È.txt` e `è.txt` diversi), mentre `selectAfterApply` abbassa anche le accentate.
-  Scenario: un'altra app chiede `/select,…\È.txt` e su disco c'è `è.txt`: la cartella si apre e la voce non è
-  selezionata. Da fare: `CompareStringOrdinal` senza badare alle maiuscole, con il caso di prova.
 
 Dalla catena 171-176:
 
@@ -271,14 +236,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   ha più (lo stato è la colonna di mezzo): da riscrivere (il filtro per stato e l'ordine per stato non ci sono: prima
   decidere se servono), non da rimisurare; `contenuto-grande` ha perso l'argomento `ordina` per lo stesso motivo.
 
-- [ ] **Estrazione da uno zip che non si ferma se il file è un blocco Deflate solo** (prompt 172, 22/12; `zInflate`,
-  `app/z-f/zip.cpp`). Il controllo di annullamento sta tra un blocco e l'altro (`(++blocks & 15) == 0`): certi compressori veloci
-  scrivono tutto il file in **un blocco solo**, seguito da un blocco finale vuoto (lo `zlib-ng` di Python 3.14 con
-  `compresslevel=1`: BFINAL 0, BTYPE 1, 1 GB; sotto i 16 blocchi il controllo non scatta mai). Con
-  uno zip così Esc, il rilascio del tasto e il trascinamento annullato non fermano l'estrazione: va fino in fondo (1024 MB,
-  2,9–3 s, misurato in `build\z-f-log.txt`, «zip: estrazione») e il file intero resta nella cartella temporanea. Con uno zip
-  normale (zlib livello 6) si ferma subito e il file a metà si toglie (provato lo stesso giorno). Idea: controllare anche dentro il
-  blocco, ogni N byte di uscita (per esempio a ogni `flush`).
 - [ ] **`Prova.davanti`: la stessa modifica in [z]t** (prompt 146b, 162). In [z]f `Prova.davanti` (`prove\finestre-prova.py`) ora
   va davanti senza tasti (`_davanti_senza_tasti`: `AttachThreadInput` e `SetForegroundWindow`, solo a PC fermo da `LIBERO_S`)
   quando davanti non c'è una finestra della prova; `finestre-prova.py` deve restare uguale in [z]f e [z]t: la stessa modifica

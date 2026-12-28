@@ -20,17 +20,20 @@
 //                                   rifiuterebbe a voce già tolta)
 //   openSelected (app.cpp)          renameBlocks: anche un file, che navigate non vede (shell, zip)
 //   il clic su una scheda           renameBlocks sul percorso della scheda, prima di tabActivate (input.cpp)
-//   linkOpen (links.cpp)            renameBlocks sulla destinazione: linkReveal apre la cartella che la contiene
+//   linkOpen, linkReveal (links.cpp) renameBlocks sulla destinazione: linkReveal apre la cartella che la contiene
+//                                   (anche da «Apri percorso file» del menu e della barra laterale)
 //   sideOpen (sidebar.cpp)          renameBlocks prima della verifica del preferito (lo direbbe sparito); un
 //                                   preferito-file non passa da navigate
 //   tabNew (tabs.cpp)               renameBlocks: la scheda nascerebbe col nome di prima
 //   paneSplit (panes.cpp)           renameBlocks: così il riquadro nuovo
+//   i comandi che danno un percorso alla shell o a un'altra finestra, che lo userebbero col nome di prima:
+//     «Apri con» e il menu completo di Windows (renameBlocksHere, shell.cpp: la cartella aperta e la selezione),
+//     il terminale (openTerminal: la cartella aperta), «Nuova finestra» (menu.cpp) e il confronto in una finestra
+//     nuova (cmpWinOpen, main.cpp: le due cartelle)
 // Quasi sempre il risultato è «niente», ma ogni controllo deve venire prima del suo effetto (la cronologia, la
 // verifica del preferito, la scheda nuova, la shell o lo zip): accorpati in navigate, che chiede solo
 // renameInFlight, cambierebbero il comportamento (sideOpen in una nuova scheda lo chiede due volte, lui e
-// tabNew: il doppione non cambia niente). Non chiedono ancora «Apri percorso file» e i comandi che danno il
-// percorso alla shell o a una finestra nuova («Apri con», il terminale, «Apri in una nuova finestra», il
-// confronto): da-sistemare.
+// tabNew: il doppione non cambia niente).
 
 struct RenamePaths { std::wstring from, to; };
 
@@ -56,6 +59,12 @@ static bool renameInFlight(const std::wstring& p) {
 // un collegamento agiscono al rilascio; ← → hanno il percorso deciso prima
 static bool renameBlocks(const std::wstring& p) {
     return renameInFlight(p) || (g_rename.clicked && pathIsOrInside(p, g_rename.last.from));
+}
+
+// C'è qualcosa che renameBlocks potrebbe fermare? Per chi controlla molti percorsi (la selezione intera) e vuole
+// saltare il giro, e le stringhe, quando non si rinomina niente
+static bool renameActive() {
+    return !g_rename.running.empty() || g_rename.clicked;
 }
 
 // La voce che il clic in corso ha appena rinominato, o dentro di lei, col nome di prima o col nuovo: il secondo clic
