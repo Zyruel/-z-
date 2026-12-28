@@ -1,5 +1,5 @@
 # 215 · [z]f: i totali dell'altro lato del confronto, e cinque correzioni piccole
-Stato: pronto · Dopo: 214 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Nel confronto i due lati hanno sempre totali e destinazioni, e le altre cinque voci qui sotto sono chiuse.
@@ -18,8 +18,8 @@ Prima `git merge dev-core` (il 214). Poi, con `/zw:fix`, una voce alla volta:
    e «`cache-altro-lato` fallisce a volte» (con le tre sottocartelle identiche) hanno forse la stessa causa: prima si trova,
    poi si corregge. Regola: una finestra in secondo piano finisce il conto quando si torna da lei (DESIGN §7), quindi
    portarla davanti basta per tutti e due i lati. Se le cause sono due, si dice.
-2. `cmpCursorFollow` usa `tableSlotNearest` e `appSettingsText` il valore del motore per la barra laterale, al posto del codice
-   a mano.
+2. `cmpCursorFollow` usa `tableSlotNearest` e `appSettingsText` il valore del motore per la barra laterale
+   (`Sidebar::savedVisible`, da `A.cmpSideWas`), al posto del codice a mano.
 3. «Icona non tolta» del menu dell'icona usa l'avviso a comparsa del motore (come `popupError`, `pair.cpp`), senza aprire
    una finestra: attenzione a chi vive quanto il processo che lo mostra. Gli altri usi di `launcherNotice` non cambiano.
 4. Con la casella del nome aperta, trascinando sulla sua riga il cursore è il divieto, come dice già il DESIGN: l'etichetta

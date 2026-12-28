@@ -22,7 +22,9 @@ Le voci per intero in `docs/z-f/da-sistemare.md`; `prove/destinazione-vaia-prova
    messaggi (`finestra-prova.py`), senza mouse vero. `menu`, `misura-filtro-stato` e `seguente` provano la colonna Stato, che non
    c'è più: si tolgono, con `STATO_ASSENTE`. Si toglie anche il rimando in `prove/da-verificare.md`, se c'è.
 3. **`da-sistemare.md`**, ogni voce ricontrollata sul codice prima di toglierla:
-   - già fatte, da togliere: le tre di [z]t (Backspace, tooltip della ×, adattarsi al 209) e le due su `finestre-prova.py` uguale in [z]t;
+   - già fatte, da togliere: le tre di [z]t (Backspace, tooltip della ×, adattarsi al 209) , le due su `finestre-prova.py` uguale in [z]t
+     e «`finestre-prova.py` non imposta `ZF_DIETRO`» (214); «Voci lente nel registro» si riscrive: il PID c'è (214), restano il
+     `0x0020` da 45 ms e i «Present lento»;
    - in `docs/z-f/idee.md`: la cartella creata da Copia → che resta dopo Ctrl+Z, la cartella vera chiamata `.zip` nel confronto,
      gli avvisi troncati nei riquadri stretti, `UPD_NET_SLOW_MS`;
    - in `prove/solo-zyruel.md` con la marca `(lavoro)`: il percorso di rete scritto in «Vai a»;
