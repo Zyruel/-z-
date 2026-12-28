@@ -15,7 +15,8 @@
 //                   tasto dopo, non un modificatore da solo): per i gesti che agiscono al rilascio, o che il
 //                   percorso l'hanno deciso prima
 // Ogni gesto fermato lo dice (renameRefuses, shell.cpp): uno solo per gesto. Tacciono solo la cartella proposta ai
-// dialoghi Apri e Salva, che non è un gesto su [z]f, e il rilascio dove il cursore è già il divieto.
+// dialoghi Apri e Salva, che non è un gesto su [z]f, il rilascio dove il cursore è già il divieto, e il clic sulla
+// riga rinominata, sinistro o destro, che è la conferma del nome (il secondo di un doppio clic, a rinomina finita).
 // Quale gesto chiede quale:
 //   navigate (app.cpp)              renameInFlight: è il fondo di tutte le navigazioni (Su, percorso, "Vai a"…)
 //   tabActivate (tabs.cpp)          renameInFlight: la scheda non ancora letta non si rifiuta, si apre a
@@ -83,6 +84,14 @@ static bool renameActive() {
 // di un doppio clic non la apre, e il destro non apre il suo menu
 static bool renameClicked(const std::wstring& p) {
     return g_rename.clicked && (pathIsOrInside(p, g_rename.last.from) || pathIsOrInside(p, g_rename.last.to));
+}
+
+// Il secondo clic di un doppio clic su p si ferma lì? A rinomina finita tace: il clic era la conferma del nome, e
+// «Rinomina in corso» non sarebbe più vero
+static bool renameDblStops(const std::wstring& p) {
+    if (!renameClicked(p)) return false;
+    renameRefuses(renameInFlight(g_rename.last.from));
+    return true;
 }
 
 // La rinomina è chiesta (fsStart). Un nome che cambia solo le maiuscole non sposta niente
@@ -162,7 +171,11 @@ static int renameDblRow(int r) { return g_rename.clicked ? renameHitRow() : r; }
 // o non c'è più)
 static bool renameMenuRow(int& r) {
     if (!g_rename.clicked) return true;
-    if (renameRefuses(renameClicked(joinPath(g_rename.hitDir, g_rename.hitName.c_str())))) return false;
+    // Sulla riga rinominata il destro è la conferma, come Invio: niente avviso. Su una voce dentro di lei
+    // (nell'anteprima) il menu chiesto non si apre, e lo si dice
+    const std::wstring hit = joinPath(g_rename.hitDir, g_rename.hitName.c_str());
+    if (samePath(hit, g_rename.last.from) || samePath(hit, g_rename.last.to)) return false;
+    if (renameRefuses(renameClicked(hit))) return false;
     r = renameHitRow();
     return r >= 0 || g_rename.hitName.empty();
 }

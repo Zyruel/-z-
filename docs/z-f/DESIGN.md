@@ -1658,7 +1658,10 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     Nuova cartella e Nuovo file, F2, Copia → e ←, i preferiti, «Esegui» di «Vai a», che resta aperto col
     testo), «Confronta con…», il trascinamento, salvare un profilo.
     - **Ogni gesto fermato così lo dice**, con «Rinomina in corso: riprova tra un momento» (errore).
-      *Proposta:* tace solo la cartella proposta ai dialoghi Apri e Salva, che non è un gesto in [z]f.
+      *Proposta:* tace la cartella proposta ai dialoghi Apri e Salva, che non è un gesto in [z]f.
+    - **Un clic sulla riga che si sta rinominando, sinistro o destro, conferma il nome** come Invio o un clic
+      su un'altra riga: niente menu e niente avviso. Un doppio clic lì avvisa solo se la rinomina è ancora in
+      corso.
   - **A rinomina riuscita il nome nuovo vale subito** in ogni lista, anteprima e scheda che mostra quella
     voce, o una cartella dentro di lei, senza aspettare la rilettura; la riga si sposta al suo posto con la
     rilettura. Una lettura partita prima della rinomina non riporta il nome di prima.

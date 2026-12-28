@@ -1828,8 +1828,9 @@ def main():
 
         # ciò che si sta rinominando, o dentro di lei, non si apre col nome di prima: il clic conferma il nome e basta.
         # Con «lento» nel nome la rinomina è ancora in corso quando arriva il gesto
-        def non_apre(gesto, da=anteprima, vecchio=("sotto",), nome="r-lento", zone=(PERCORSO, SCHEDE)):
-            """F2 sulla voce, un nome valido e il gesto che l'aprirebbe: "" se il nome si applica e basta."""
+        def non_apre(gesto, da=anteprima, vecchio=("sotto",), nome="r-lento", zone=(PERCORSO, SCHEDE), avvisi=1):
+            """F2 sulla voce, un nome valido e il gesto che l'aprirebbe: "" se il nome si applica e basta. avvisi: quante
+            volte deve uscire «Rinomina in corso» (0: il clic è solo la conferma del nome)."""
             f = sul_disco(*vecchio)
             nuovo = os.path.join(os.path.dirname(f), nome + os.path.splitext(f)[1])
             da(); w.tasto(F2); w.testo(nome); w.aspetta_letti(); azzera()
@@ -1841,8 +1842,8 @@ def main():
             w.post(0x200, 0, lp(*VUOTO))
             if w.resta_zone(*zone) != prima:
                 male.append("si è aperto")
-            if quanti("") != 1 or quanti(IN_CORSO) != 1 or aperti_col_programma():  # nemmeno un tentativo di aprire
-                male.append("tentato di aprire o senza il suo avviso")
+            if quanti("") != avvisi or quanti(IN_CORSO) != avvisi or aperti_col_programma():  # nemmeno un tentativo di aprire
+                male.append("tentato di aprire, o %d avvisi invece di %d" % (quanti(""), avvisi))
             if not arriva(nuovo):
                 male.append("nome")
             riapri(lambda: rimetti(nuovo, f))
@@ -1861,14 +1862,19 @@ def main():
         def non_apre_la_voce_in_rinomina():
             male = non_apre(lambda: w.doppio(*RIGA_SOTTO_TIPO))
             ok("regola: doppio clic sulla cartella in rinomina, non ci entra (%s)", not male, male)
-            male = non_apre(doppio_dopo_il_nome, nome="r-nuovo", zone=(PERCORSO,))
-            ok("regola: ...anche col secondo clic a nome già cambiato (%s)", not male, male)
+            male = non_apre(doppio_dopo_il_nome, nome="r-nuovo", zone=(PERCORSO,), avvisi=0)
+            ok("regola: ...anche col secondo clic a nome già cambiato, senza avviso (%s)", not male, male)
             male = non_apre(lambda: w.clic(*PREFERITO))
             ok("regola: il preferito della cartella in rinomina non si apre (%s)", not male, male)
             male = non_apre(lambda: w.clic(*SCHEDA_1), scheda_dentro, zone=(PERCORSO,))  # la scheda prende il nome nuovo
             ok("regola: una scheda dentro la cartella in rinomina non si attiva (%s)", not male, male)
-            male = non_apre(lambda: w.destro(*RIGA_SOTTO_TIPO), zone=((720, 140, 900, 400),))
-            ok("regola: il destro sulla cartella in rinomina non apre il suo menu (%s)", not male, male)
+            menu = ((720, 140, 900, 400),)
+            male = non_apre(lambda: w.destro(*RIGA_SOTTO_TIPO), zone=menu, avvisi=0)
+            ok("regola: il destro sulla cartella in rinomina conferma e basta, senza menu né avviso (%s)", not male, male)
+            male = non_apre(lambda: w.destro(*RIGA_SOTTO_TIPO), nome="r-nuovo", zone=menu, avvisi=0)
+            ok("regola: ...anche se la rinomina finisce subito (%s)", not male, male)
+            male = non_apre(lambda: w.clic(*RIGA_SOTTO_TIPO), zone=(PERCORSO,), avvisi=0)
+            ok("regola: un clic sulla cartella in rinomina conferma e basta, senza avviso (%s)", not male, male)
             male = non_apre(lambda: w.doppio(*RIGA_PV_TIPO))
             ok("regola: un file dentro di lei, dall'anteprima, non si apre (%s)", not male, male)
             male = non_apre(lambda: w.doppio(*RIGA2_TIPO), sulla_riga_due, ("ab cd.txt",))

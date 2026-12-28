@@ -1024,7 +1024,7 @@ static void msgLeftDblClk(WPARAM wp, LPARAM lp) {
         r = renameDblRow(r); // se il primo clic ha confermato un nome, si apre la sua voce, non quella scivolata qui
     }
     // Se il primo clic ha confermato un nome, il secondo non apre la voce rinominata, né ciò che ha dentro
-    if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !renameRefuses(renameClicked(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[(size_t)r]]))))) {
+    if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !renameDblStops(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[(size_t)r]])))) {
         // Il primo clic non l'ha selezionata (era solo attivazione): come un clic, la voce diventa la sola selezionata
         if (afterActivation || !isSel(A.view[(size_t)r])) moveCursorTo(r, false, false);
         cursorSet(r);

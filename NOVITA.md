@@ -32,6 +32,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Cartella rinominata nell'altro riquadro:** non esce più l'avviso «Cartella spostata in».
 - **Nome nuovo subito:** dopo una rinomina i comandi lo usano senza aspettare che la cartella si rilegga.
 - **Rinomina in corso, avviso:** ogni gesto fermato lo dice, e un profilo non si salva col nome di prima.
+- **Clic sulla riga che stai rinominando:** sinistro o destro conferma il nome come Invio, senza avvisi.
 - **Incolla arrivato tardi:** il testo degli appunti non entra più in una casella aperta dopo, e un avviso lo dice.
 - **Rinomina dal menu completo:** se la voce non c'è più o è nascosta, un avviso lo dice invece di non fare niente.
 - **Voce chiesta per nome:** si trova anche con una lettera accentata scritta in maiuscolo o minuscolo diverso.

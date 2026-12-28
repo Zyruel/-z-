@@ -1444,7 +1444,9 @@ pool e della shell, non un difetto.
       soglia lo scriverebbe il registro dei messaggi lenti. `listingRename`, che passa da tutte le voci,
       da sola: 0,04 ms con i nomi di WinSxS, 0,4 ms con 30.734 nomi lunghi uguali (il caso peggiore).
     - **Il secondo clic e il menu** (`renameClicked`): dopo un clic che ha confermato un nome, il doppio
-      clic e il destro non agiscono sulla voce, col nome di prima o col nuovo.
+      clic e il destro non agiscono sulla voce, col nome di prima o col nuovo. Il destro sulla riga rinominata
+      tace (`renameMenuRow`: è la conferma del nome), su un file dentro di lei avvisa; il secondo clic avvisa solo
+      a rinomina in corso (`renameDblStops`).
     - **La lista che si riordina sotto il mouse** (`renameHitSet`, `renameHitRow`): alla pressione che
       conferma si ricorda la voce sotto il mouse, e il menu del destro e il doppio clic cercano quella.
       *Perché:* la rilettura col nome nuovo arriva prima del rilascio o del secondo clic.
