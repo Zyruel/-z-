@@ -1,5 +1,5 @@
 # 213 · A rinomina riuscita il nome nuovo vale subito, e ogni gesto fermato lo dice
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Dopo una rinomina riuscita nessun comando della finestra usa più il nome di prima, e un gesto fermato da una rinomina o
