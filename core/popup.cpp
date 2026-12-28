@@ -287,7 +287,7 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_ICON:
         onIconResults();
         return 0;
-    case WM_APP_CLIPTEXT: { // Ctrl+V nella casella: il testo arriva da un thread; l'unica casella qui
+    case WM_APP_CLIPTEXT: { // Ctrl+V nella casella: il testo arriva da un thread; l'unica casella qui. Appunti occupati: solo il registro del thread (clipTextNotice qui non ha dove avvisare)
         std::unique_ptr<ClipText> c((ClipText*)lp);
         if (c->gen == g_clipGen && c->target == &m.field) menuInsert(c->text);
         return 0;

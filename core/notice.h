@@ -50,6 +50,27 @@ static void noticeSet(Notice& n, const std::wstring& text, bool info, uint32_t i
     drawText(x, y0 + floorf((h - F.lineH) * 0.5f), n.text, c, maxX);
 }
 
+// Il testo dell'avviso di un'operazione sugli appunti che non è riuscita ad aprirli, uguale per scrivere e
+// leggere: l'errore (fail, "Impossibile copiare il percorso"), chi li tiene aperti se si sa, il codice di Windows
+static std::wstring clipBusyText(const wchar_t* fail, const std::wstring& holder, DWORD err) {
+    std::wstring m = fail;
+    if (!holder.empty()) m += L": gli appunti sono aperti da " + holder;
+    else if (err == ERROR_ACCESS_DENIED) m += L": gli appunti sono aperti da un altro programma";
+    if (err) m += L" (codice " + std::to_wstring(err) + L")";
+    return m;
+}
+
+// L'avviso di un Ctrl+V che non ha potuto leggere gli appunti (clipAskText, core/text.cpp), da chiamare con
+// il testo che arriva alla finestra (WM_APP_CLIPTEXT) anche se è vuoto: un altro programma li teneva aperti
+// oltre CLIP_WAIT_MAX, e nella casella non entra niente. Solo per l'ultima richiesta (g_clipGen: una più
+// recente la sostituisce, e quella dice il suo esito). Nelle finestre a comparsa (UI.popupWin) niente: non
+// hanno dove mostrarlo, e il registro lo scrive già il thread («appunti non letti»). true: dato l'avviso
+[[maybe_unused]] static bool clipTextNotice(const ClipText& c) {
+    if (c.opened || c.gen != g_clipGen || UI.popupWin) return false;
+    notice(clipBusyText(L"Impossibile incollare", c.holder, c.err), false);
+    return true;
+}
+
 // L'avviso dell'esito di una scrittura negli appunti (clipSetText, core/text.cpp), da chiamare con
 // l'esito che arriva alla finestra (WM_APP_CLIPSET). Riuscita: l'avviso di c.done, se c'è. Non riuscita:
 // l'errore, con chi tiene aperti gli appunti se si sa, ma solo se è ancora l'ultima copia chiesta: un
@@ -63,9 +84,5 @@ static void noticeSet(Notice& n, const std::wstring& text, bool info, uint32_t i
         return;
     }
     if (c.gen != g_clipSetGen) return;
-    std::wstring m = c.fail;
-    if (!c.holder.empty()) m += L": gli appunti sono aperti da " + c.holder;
-    else if (c.err == ERROR_ACCESS_DENIED) m += L": gli appunti sono aperti da un altro programma";
-    if (c.err) m += L" (codice " + std::to_wstring(c.err) + L")";
-    notice(m, false);
+    notice(clipBusyText(c.fail, c.holder, c.err), false);
 }
