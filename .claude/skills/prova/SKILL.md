@@ -45,29 +45,21 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     del registro `build\z-motore-minimo-log.txt`. Gli shader li genera nella copia di lavoro.
     A schermo: `Start-Process build\motore-minimo.exe -WindowStyle Minimized -PassThru` dà il PID,
     e `finestra-prova.py` (sezione 4) accetta anche la classe `z-motore-minimo` (dal 093, su
-    `dev-core` finché non si unisce). `build\motore-minimo.exe --prova-scrittura` (senza finestra,
-    dal 118) salva `impostazioni.txt` in `%APPDATA%\z-motore-minimo` e chiude: con il file in sola
-    lettura (`(Get-Item $f).IsReadOnly = $true`) il registro ha "impostazioni.txt non scritto"
-    con il codice di Windows (0x0005), con il file scrivibile nessuna riga; poi si toglie il file.
-    `--prova-scrittura-vuota` (senza finestra, dal 150) toglie `APPDATA` e scrive solo in `%TEMP%`: nel
-    registro `make` 0, `done(false)` 3, `done(true)` 1 e «righe non scritto» 3, «prova rete: codici sbagliati» 0, «righe due fallite» 1, «righe fallita saltata fallita» 2 e
-    «make saltati» 1. `--prova-menu=300` dà
-    anche «modificatori che lasciano aperto» 5, «modificatori che lasciano la conferma» 5, «tasti che
-    annullano la conferma» 2, «modificatore tenuto premuto lascia la conferma» 1 e «opzioni dopo il
-    layout» 0; `motore-minimo --prova-scambio` (dal 156, con una seconda finestra e una già distrutta):
-    un controllo in corso non è uno scambio (0), uno scambio in corso lo è (1), il richiamo
-    `appUpdateSwapEnded` arriva 1 volta dopo il round con finestra e 2 in tutto dopo quello senza (la
-    seconda finestra dà 2), e alla fine lo scambio non è più in corso (0). `motore-minimo` esce 0 anche
-    con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
-    del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
-    `--prova-filtro` (dal 174) dà le righe «prova filtro» e `--prova-colonne` (dal 175) le righe
-    «prova colonne», tutte a 1; quante sono cresce con i casi (86 e 39 dopo la revisione del 209), quindi si
-    guarda che nessuna sia a 0 e che non siano meno di prima. `--prova-animazione` (dal 209) dà 5 righe
-    «prova animazione», tutte a 1: una finestra nascosta o ridotta a icona non chiede frame. Tutte e tre
-    aspettano che la finestra non sia più ridotta a
-    icona: `finestra-prova.py <pid> dietro`; `--colonne-nascoste` accende `TableCols::hideUnfit`
-    per le prove a schermo. Il registro si accumula tra i
-    giorni: di una prova si leggono le righe nuove.
+    `dev-core` finché non si unisce).
+  - **Tutte le prove del programma minimo** (`--prova-…`): `python -I -X utf8 prove/motore-prove.py`
+    (dal 210, su `dev-core` finché non si unisce) compila, le lancia, legge le righe nuove del
+    registro ed esce con 1 se una non va; i numeri attesi stanno nello script (`motore-minimo` esce
+    con 0 anche con numeri sbagliati). `--caso <testo>` ne lancia una, `--righe` mostra le righe. Con
+    Zyruel al PC a schermo intero `--senza-primo-piano`, che salta popup, avviso, avvio, immagine,
+    icona e solo-icona. `popup`, `icona` e `solo-icona` vogliono il primo piano: con un altro
+    programma davanti risultano «non provata» e lo script esce con 1. Lanciandone una a mano serve
+    `finestra-prova.py <pid> dietro` (testi, tooltip, filtro, colonne e animazione aspettano una
+    finestra non ridotta a icona); `--colonne-nascoste` accende `TableCols::hideUnfit` per le prove a
+    schermo.
+  - **Le protezioni di `build.bat`:** dopo un cambio di `build.bat` o un aggiornamento di Visual
+    Studio, `python -I -X utf8 prove/build-ambiente.py` (dal 210; ambiente e strumenti finti in una
+    cartella temporanea; esce con 1 se una protezione manca). Due release della stessa app lanciate
+    insieme possono restare senza exe anche se una dice «Fatto»: si rilancia da sola.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**
