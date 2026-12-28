@@ -615,8 +615,8 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 **Stabilità (140).** Notte del 20/12/2026, build a `bd11cdc`, `prove\stabilita.py`: 8 h 2 min, 3218 giri, nessun crash,
 episodi e finale ok. Dal giro 100 al 3200: memoria privata +0,30 MB per giro (162 → 1081 MB), handle +90 circa a gradino
 al giro ~430 poi fermi, GDI 65, USER 44–47, thread 39. La soglia del 10% (giri 10–100) non scatta: la perdita sta
-sotto il picco del giro 10. Voci in `da-sistemare.md`. PC in stand-by: no (nessun evento, campioni senza buchi). Schermo
-spento o bloccato: non provato, a corrente non si spegne mai.
+sotto il picco del giro 10. La causa principale è corretta («Memoria di una finestra chiusa», sotto). PC in stand-by: no
+(nessun evento, campioni senza buchi). Schermo spento o bloccato: non provato, a corrente non si spegne mai.
 
 **Criterio sulla pendenza.** Oltre alla soglia del 10%, il resoconto dà un verdetto sulla retta dei campioni dal giro 50
 per la memoria privata: oltre 0,10 MB per giro è un SÌ (`SOGLIA_PENDENZA`, con
@@ -628,6 +628,12 @@ la correzione (0,03) no. L'handle resta un'informazione: sale a gradino.
 (`pvFree`). Prima di `panesFree` ogni finestra chiusa lasciava la cartella letta e quella dell'anteprima (circa
 115 KB con 200 voci, 0,15 MB per finestra: in una sessione lunga la memoria cresceva senza fermarsi). Misurato: una
 finestra aperta e chiusa lascia 0,01 MB (con WARP e con GPU); nel giro completo le allocazioni vive restano piatte.
+
+**Il residuo.** In 1000 giri con tutte le operazioni (2 h 20 min) la memoria privata sale di circa 0,03 MB per giro dal
+giro 50 e di 0,018 dal 500 (136,6 MB al giro 500, 145,6 al 1000): in una notte di 8 ore, circa 3400 giri, al più 100 MB.
+
+La causa non è nota: assestamento dello heap e delle cache di miniature e icone, o memoria che non passa da `new` (heap
+di sistema, texture, driver).
 
 **Strumenti per la memoria.** `stabilita.py --solo <operazione>`, `--campione-giri`, `--opzioni` e la pendenza nel
 resoconto; `prove\handle-tipi.py` conta gli handle di un processo per tipo (`--salti N file.csv`: i campioni dove il
@@ -2725,7 +2731,7 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     su rete;
   - prove: `prove\confronto-stato-prova.cpp` (il codice vero contro una tabella hash, circa 2.200
     voci casuali per lato, due ordini, anche gli stati nuovi) e `prove\confronto-prova.py`
-    `stato|menu|misura|contenuto|differenze|contenuto-grande`.
+    `stato|misura|contenuto|differenze|contenuto-grande` (tutte a soli messaggi).
 - **Righe allineate: la rappresentazione, il disegno e i gesti** (DESIGN §7, "Confrontare").
   - La vista di un riquadro (`TableState::view`) resta fatta solo di voci vere (indici di
     `Listing::e`): le 64 righe di 14 file di [z]f che leggono `A.view[i]` non cambiano.

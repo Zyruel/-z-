@@ -69,7 +69,7 @@ static void cmpVerdictDrop(const std::vector<uint64_t>& keys) {
 // Il confronto si è spento in tutte le finestre (cmpOff): gli esiti ricordati sono memoria tenuta per niente (un
 // nodo di unordered_map, qualche decina di byte, fino a CMP_VERDICT_MAX). Il vuoto si prende sotto il lock e i
 // nodi si liberano fuori, su un thread se sono tanti (decine di migliaia di piccole liberazioni). Si chiama dal
-// thread dell'interfaccia: è l'unica funzione di questo file che lo fa (un lock e uno swap)
+// thread dell'interfaccia (un lock e uno swap): in questo file lo fa anche cmpReadThreads, solo aritmetica
 struct CmpVerdictTrash { CmpVerdictMap m; };
 static void cmpVerdictTrashRun(std::unique_ptr<CmpVerdictTrash>) {} // i nodi si liberano quando il parametro esce
 static void cmpVerdictsClear() {

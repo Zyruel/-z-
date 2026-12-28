@@ -8,11 +8,11 @@
 #
 # Uso (da Bash, nella cartella del progetto, con build\z-f-dev.exe compilato):
 #   bash prove/dati-dev.sh salva casella
-#   python -I -X utf8 prove/filtro-casella-prova.py [--exe <file> | --finti] [--caso <testo>]… [--foto]
+#   python -I -X utf8 prove/filtro-casella-prova.py [--exe <file> | --finti] [--caso <testo>]…
 #   bash prove/dati-dev.sh rimetti casella
-# Esce con 1 se un caso non torna; con --foto salva le foto dei casi falliti in build\casella-<numero>.png (e in
-# build\casella-cursore.png quella di quando il cursore del campo o della casella del nome non si trova, che ferma
-# il lancio).
+# Esce con 1 se un caso non torna. Un caso che non torna salva la foto e lo stato in build\casella-<numero>.png e
+# .txt; quando il cursore del campo o della casella del nome non si trova, o la prova si ferma, in
+# build\casella-cursore.* o build\casella-fermata.* (finti.py, salva_stato), con le foto di ciò che confrontava.
 # --caso <testo> (ripetibile, mentre si corregge) fa girare solo i blocchi che hanno un caso il cui nome
 # contiene il testo (maiuscole e minuscole uguali): pochi secondi, e il riepilogo dice «N casi su M».
 # Un blocco è un pezzo che riparte da vuota() o da una finestra riaperta, con uno o più casi che si passano lo
@@ -33,10 +33,12 @@ import ctypes, os, shutil, subprocess, sys, time
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, QUI)
-from finti import (ALT, ALTGR, APPS, BACK, CAMPO, CTRL, DEL, DOWN, END, ENTER, ESC, F2, F6, FINTI_DIR, HOME,
+import finti as FINTI_PY
+from finti import (ALT, ALTGR, APPS, AVVISO, BACK, CAMPO, CTRL, DEL, DOWN, END, ENTER, ESC, F2, F6, FINTI_DIR, HOME,
                    IMPOSTAZIONI, LEFT, LETTI_PRIMA_DI_MANDARE, LISTA, PROVE_DIR, RIGHT, SHIFT, TAB, U, UP, VUOTO, W,
-                   Esiti, Finestra, casi_voluti, compila_finti, disegnato, in_fondo, lascia_andare,
-                   letti, lp, registro_azzera, registro_finto, registro_letto, registro_righe, registro_voci, salva_dati, scegli, scrivi_dati)
+                   Esiti, F, Finestra, casi_voluti, compila_finti, disegnato, in_fondo, lascia_andare,
+                   letti, lp, registro_azzera, registro_finto, registro_letto, registro_righe, registro_voci, ritaglio,
+                   salva_dati, salva_stato, scegli, scrivi_dati)
 
 # Le coordinate dell'area interna che sono solo di questa prova (le comuni sono in finti.py)
 CAMPO_PV = (1088, 866, 1204, 892) # quello dell'anteprima di una cartella
@@ -72,10 +74,7 @@ def cartelle():
 # Il tasto laterale sopra la barra del titolo (WM_APPCOMMAND) legge il punto da wParam (coordinate dello schermo) e
 # non dal mouse vero, e una cartella aperta da fuori non porta la finestra davanti. Non in FINTI: menu-lista-prova.py
 # conta tutte le righe del registro
-AVVISI = (
-    ("app/z-f/shell.cpp", "static void notice(const std::wstring& text, bool info, uint32_t icon) {\n",
-     'static void notice(const std::wstring& text, bool info, uint32_t icon) {\n'
-     '    fintiScrivi(L"avviso", text);\n'),
+AVVISI = AVVISO + (
     ("app/z-f/listing.cpp", "    workPost<WM_APP_LISTING>(r->hwnd, l);\n",
      '    if (!r->refresh && r->path.find(L"lento") != std::wstring::npos) Sleep(2500);\n'
      '    fintiFerma();\n'
@@ -352,12 +351,12 @@ def main():
         exe = a[a.index("--exe") + 1]
     finti = "--finti" in a
     registro = registro_finto(os.path.join(FINTI_DIR, "build"), via=True) if finti else ""
-    foto = "--foto" in a
     voluti = casi_voluti(a)
 
     w = Finestra()
     w.ridotta, w.pronte = 0.1, {}  # nessun caso conta sull'avvio ridotto a icona
-    esiti = Esiti(lambda nome, _: foto and w.foto(os.path.join(QUI, "..", "build", "casella-%d.png" % (tutti.index(nome) + 1))))
+    esiti = Esiti(lambda nome, _: salva_stato(w, "casella-%d" % (tutti.index(nome) + 1), "caso non riuscito: " + nome))
+    FINTI_PY.SALVA = lambda perche: salva_stato(w, "casella-fermata", perche)
     ok = esiti.ok
     blocchi = []  # (funzione, nomi dei casi, testi di riferimento), nell'ordine in cui girano
     tutti = []    # i nomi di tutti i casi
@@ -577,15 +576,16 @@ def main():
     def dove_cursore(zona=CAMPO):
         """Le colonne del cursore nel campo dove ora vanno i tasti: la differenza con lo stesso campo a menu aperto,
         che non lo disegna."""
-        a = colonne(w.resta(zona), zona)
+        senza_menu = F["cattura"](w.h, False, 450)  # intera: se non torna si salva
         w.tasto(APPS)
-        b = colonne(w.resta(zona), zona)
+        col_menu = F["cattura"](w.h, False, 450)
         w.tasto(ESC)
+        a, b = colonne(ritaglio(senza_menu, zona), zona), colonne(ritaglio(col_menu, zona), zona)
         c = [x for x in range(len(a)) if a[x] != b[x]]
-        if not c or c[-1] - c[0] > 3:
-            if foto:  # il lancio si ferma qui, senza un caso fallito da fotografare
-                w.foto(os.path.join(QUI, "..", "build", "casella-cursore.png"))
-            raise SystemExit("il cursore del campo non si trova: colonne %r" % c)
+        if not c or c[-1] - c[0] > 3:  # il lancio si ferma qui, senza un caso fallito da fotografare
+            perche = "il cursore del campo non si trova: colonne %r" % c
+            salva_stato(w, "casella-cursore", perche, (("senza-menu", senza_menu, None), ("col-menu", col_menu, None)))
+            sys.exit(perche)
         return c
 
     def senza_cursore(c, zona=CAMPO):
@@ -615,10 +615,10 @@ def main():
         a, b = colonne(con, zona), colonne(dietro, zona)
         diverse = [x for x in range(larga) if a[x] != b[x]]
         qui = [x for x in diverse if x > (diverse[0] + diverse[-1]) / 2]
-        if not qui or qui[-1] - qui[0] > 1:
-            if foto:  # il lancio si ferma qui, senza un caso fallito da fotografare
-                w.foto(os.path.join(QUI, "..", "build", "casella-cursore.png"))
-            raise SystemExit("il cursore della casella del nome non si trova: colonne %r" % diverse)
+        if not qui or qui[-1] - qui[0] > 1:  # il lancio si ferma qui, senza un caso fallito da fotografare
+            perche = "il cursore della casella del nome non si trova: colonne %r" % diverse
+            salva_stato(w, "casella-cursore", perche, (("cursore", con, zona), ("un-posto-dietro", dietro, zona)))
+            sys.exit(perche)
         senza = bytearray(con)
         for x in qui:
             for y in range(zona[3] - zona[1]):
@@ -1728,6 +1728,10 @@ def main():
                     a_posto = quanti(NONVALIDO) == 1 and os.path.exists(vecchio)
                 if not a_posto:
                     male.append(quale + ": nome")
+                if male and male[-1].startswith(quale + ":"):  # lo stato di adesso: a fine caso è passato un altro nome
+                    # il numero (i casi già passati) serve solo a non riscrivere il file di un'altra strada
+                    salva_stato(w, "casella-strada-%d-%s" % (len(esiti.visti) + 1, quale.replace(" ", "-")), ", ".join(male),
+                                (("prima", prima, zona),) if zona else ())
                 riapri(lambda: rimetti(nuovo, vecchio))
             return ", ".join(male)
 

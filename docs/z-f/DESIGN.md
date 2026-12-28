@@ -1610,8 +1610,9 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   di questo caso).
 
 ### Tastiera
-- **Eccezione alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
-  nell'intestazione); da tastiera Esc toglie i filtri.
+- **Eccezioni alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
+  nell'intestazione; da tastiera Esc toglie i filtri). «Confronta con…» nel menu di una cartella non ha scorciatoia:
+  parte dalla cartella scelta, mentre Alt+C parte da quella aperta.
 - **Eccezione ai modificatori esatti:** Ctrl+Maiusc con +, − o 0 vale come Ctrl. Dove il + vuole
   Maiusc (sul tasto =) Ctrl++ è Ctrl+Maiusc+=, e i tre tasti della dimensione del testo rispondono
   allo stesso modo.

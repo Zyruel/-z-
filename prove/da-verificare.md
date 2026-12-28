@@ -68,13 +68,10 @@ Provato con i messaggi alla finestra (`prove\confronto-messaggi-prova.py`: `loca
 `zip-rifiutato`; `confronto-ordine-prova.py`, `confronto-filtro-prova.py`, `correzioni-messaggi-prova.py esc-ricarica`): la
 copia ←, il primo clic, la chiusura della finestra con una cartella di partenza rinominata da fuori (a o b), il rifiuto di `x.zip`.
 Restano le prove che i messaggi non fanno (tasti e mouse veri, la finestra davanti):
-- le prove a tasti veri riscritte per entrare da «Confronta con…» (Alt+C): (Claude, 21/12, passate: `confronto-prova.py` `stato`,
-  `rilettura`, `vuote`, `contenuto`, `differenze`; `confronto-azioni-prova.py` `copia` e `mancante`; `confronto-messaggi-prova.py`
-  tutte le prove; `confronto-ordine-prova.py`. `confronto-azioni-prova.py rete` fallisce 2 volte su 2, è lo script vecchio: voce di
-  `da-sistemare.md`.) Restano `confronto-prova.py` `menu`, `allineate`, `misura-vista`, `misura-filtro-stato`, `seguente`,
-  `cursore`, `gesti`, `gruppi`, `copia-differenze`, `contenuto-grande`, che si fermano finché le coordinate non sono
-  rimisurate (voce di `da-sistemare.md`), `riquadri-prova.py` e le parti di `finestre-prova.py` che usano `Prova.davanti`
-  (Claude, 21/12, passate alla prima: `finestre-prova.py impostazioni`, `tre`, `menu`, `persa`, `esterno`, `giri 10`);
+- le prove a tasti veri che entrano da «Confronta con…» (Alt+C): `confronto-azioni-prova.py` (Claude, 21/12, passate
+  `copia` e `mancante`), `riquadri-prova.py` e le parti di `finestre-prova.py` che usano `Prova.davanti` (Claude, 21/12,
+  passate alla prima: `finestre-prova.py impostazioni`, `tre`, `menu`, `persa`, `esterno`, `giri 10`). `confronto-prova.py`
+  va tutta a messaggi e le sue prove passano (Claude, 28/12);
 - l'interruttore «Per contenuto» dopo Esc da un menu aperto da tastiera, con il mouse fermo sopra: non resta acceso;
 - Invio senza una voce in «Confronta con…»: l'avviso; («Vai a» con una cartella chiamata `.zip`: Claude, 21/12, messaggi e
   foto, nessuna finestra nuova);
@@ -186,6 +183,10 @@ cursore accanto a righe vuote; la finestra a 100% (da rifare con `prove\dev.bat 
 `ZF_SCALA=1` non basta); il tema chiaro; Pag↑/↓ che con righe vuote tra le voci muovono il cursore di
 una pagina di posti. Il clic sul riquadro non attivo con ordini diversi è deciso e fatto (prompt 157), provato con
 `prove\confronto-messaggi-prova.py primo-clic` e `doppio-clic`.
+
+- [ ] Un file trascinato col mouse vero su una riga vuota dell'altro riquadro del confronto va nella cartella di quel
+  lato (con Ctrl lo copia, senza lo sposta); sulla riga vuota dello stesso lato non fa niente. A messaggi
+  `confronto-prova.py gesti` prova solo che cosa farebbe il rilascio (`dropProbe`), non il gesto (OLE).
 
 ## Il confronto: lo stato di ogni voce (prompt 145, z-f-dev, dicembre 2026)
 

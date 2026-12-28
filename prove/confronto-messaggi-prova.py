@@ -1,6 +1,7 @@
 # [z]f — prove del confronto (Copia → e ←, primo clic su un riquadro non attivo, gruppi per Stato) fatte SOLO con messaggi
 # alla finestra: nessun tasto e nessun mouse veri, la finestra resta dietro alle altre. Per quando Zyruel usa il PC
-# (le prove di confronto-azioni-prova.py e confronto-prova.py mandano tasti veri e vogliono la finestra davanti).
+# (le prove di confronto-azioni-prova.py mandano tasti veri e vogliono la finestra davanti; confronto-prova.py va a
+# messaggi anche lui).
 # Come: una finestra in base\a, Alt+C («Confronta con…») col messaggio WM_SYSKEYDOWN (finestra-prova.py tasto <vk> alt), il
 # percorso di base\b in «Vai a» e Invio: si apre la finestra del confronto (apri), a cui vanno i comandi (--hwnd), i clic con finestra-prova.py, la copia dal menu della lista
 # (clic destro sulla voce, poi la voce «Copia ←/→»), la conferma della shell trovata tra le finestre del processo e
@@ -54,9 +55,11 @@ import ctypes, os, re, runpy, shutil, subprocess, sys, time
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-Z = runpy.run_path(os.path.join(ROOT, "prove", "finestre-prova.py"), run_name="finestre")
 A = runpy.run_path(os.path.join(ROOT, "prove", "confronto-azioni-prova.py"), run_name="azioni")
 R = runpy.run_path(os.path.join(ROOT, "prove", "riferimento.py"), run_name="riferimento")
+# ProvaMsg (la finestra ridotta che resta dietro) è di confronto-prova.py, con la sua copia di finestre-prova.py: Ferma
+# è la stessa classe che lei solleva
+Z, ProvaMsg = A["C"]["Z"], A["C"]["ProvaMsg"]
 Prova, Ferma, esito = Z["Prova"], Z["Ferma"], Z["esito"]
 TEMP, DATI = Z["TEMP"], Z["DATI"]
 PNG = os.environ.get("ZF_PNG", os.path.join(TEMP, "messaggi"))
@@ -78,29 +81,6 @@ def premi(h, risp):
 def testi(h):
     r = subprocess.run(["powershell", "-NoProfile", "-File", PREMI, str(h), "elenco"], capture_output=True, text=True, encoding="cp850", errors="replace")
     return r.stdout
-
-
-class ProvaMsg(Prova):
-    """Come Prova, ma la finestra parte ridotta senza attivarsi e resta dietro: niente SetForegroundWindow, niente tasti veri"""
-    def avvia(self, cartella=None, principale=True, altri=()):
-        si = subprocess.STARTUPINFO()
-        si.dwFlags |= 1          # STARTF_USESHOWWINDOW
-        si.wShowWindow = 7       # SW_SHOWMINNOACTIVE
-        args = [self.exe] + ([] if principale else ["--new-window"]) + list(altri) + ([cartella] if cartella else [])
-        # ZF_DIETRO: anche la finestra del confronto, aperta da dentro, va in fondo senza attivarsi (con --exe di una
-        # build senza la variabile compare ancora sopra le altre)
-        self.proc = subprocess.Popen(args, cwd=ROOT, startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"))
-        self.pid = self.proc.pid
-        for _ in range(200):
-            time.sleep(0.05)
-            if self.finestre():
-                break
-        else:
-            raise Ferma("la prima finestra non compare")
-        time.sleep(1.0)
-        fp(self.pid, "dietro")   # com'era (non ridotta), sotto tutte le altre, senza attivarsi
-        time.sleep(1.5)
-        return self.finestre()[0]
 
 
 ALTRI = []    # opzioni in più per la finestra di apri() (--scala=…)
