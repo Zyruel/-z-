@@ -14,6 +14,9 @@ Dettaglio della sezione 6: da non segnalare. «Sezione N» o «§N» senza altro
   non ritarda più il contenuto (`docs/z-f/ARCHITETTURA.md`, "Avvio, finestra e rendering");
 - `attesa vsync lunga` (40–110 ms) è un debito tecnico noto (CLAUDE.md): si segnala solo se
   cambia;
+- `messaggio lento 0x0005` (`WM_SIZE`) e `0x0047`, 25–95 ms, quando una prova a messaggi ridimensiona la
+  finestra (a volte con un `Present lento` nello stesso istante): è l'attesa del vsync, tenuta così
+  (ARCHITETTURA, "Attese sul thread UI"). Trascinando il bordo col mouse vero non compaiono: lì si segnalano;
 - `chiusura: file salvati` a ogni chiusura della finestra principale (0,2–0,8 ms): si segnala
   solo se supera qualche millisecondo;
 - `chiusura: WM_DESTROY` e `chiusura: resto di DestroyWindow` sono le parti di una chiusura lenta

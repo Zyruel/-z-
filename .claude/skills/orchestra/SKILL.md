@@ -88,6 +88,11 @@ La catena va avanti da sola, senza messaggi di Zyruel. Provato nella catena 179�
 - La coda su `dev` e `.claude/` le scrive l'orchestratrice (dopo `ExitWorktree`); il brief lo dice:
   il subagente non chiama `EnterWorktree`, `update_plan`, `wrap_up`, `start_session`.
 - I brief sono quelli delle sezioni 2 e 4 con queste differenze; `effort` come dice il prompt.
+- Se l'app ha già messo la sessione in una copia, `ExitWorktree` risponde «No-op»: la coda si scrive con i
+  percorsi assoluti e `git -C` sulla cartella principale (catena 214–216: funziona).
+- Una sessione avviata con `cwd` parte da un messaggio di Zyruel, ma da un turno automatico in Remote Control è
+  rifiutata: con Zyruel in Remote Control si propongono subito i subagenti (214–216).
+- Il brief di un prompt di prove ripete la regola di `/prova` §4 sui gesti che cambiano i file (`solo_finti`).
 
 ## 4. La revisione esterna ristretta (un figlio per prompt di codice)
 
