@@ -10,7 +10,6 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
-| [214 · Motore: il processo nel registro, la voce più vicina, la riga della barra laterale](214-motore-registro-righe-barra.md) | in corso | — | — |
 | [215 · [z]f: i totali dell'altro lato del confronto, e cinque correzioni piccole](215-zf-confronto-totali-avvisi.md) | pronto | 214 | — |
 | [216 · [z]f: le prove che falliscono a volte, e `da-sistemare.md` ripulito](216-zf-prove-instabili-elenco.md) | pronto | 215 | — |
 
