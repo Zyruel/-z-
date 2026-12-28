@@ -527,13 +527,15 @@ static void verify() {
     resort();
     colsVerify();
     rowsVerify();
-    static const char* const names[] = { "Nome", "Data", "Dimensione", "Destinazione", "Tipo", "Creazione", "Attributi" };
+    // I nomi nelle etichette sono i titoli di kColDefs: un elenco scritto qui restava corto a ogni colonna
+    // nuova, e il giro su COL_COUNT leggeva oltre la sua fine (con la colonna Stato andava in errore)
+    auto name = [](int c) { return kColDefs[c].title; };
     for (int c = 0; c < COL_COUNT; c++)
         for (int d = 0; d < 2; d++) {
             A.sortCol = c;
             A.sortDesc = d != 0;
             resort();
-            snprintf(buf, sizeof buf, "ordine %s%s", names[c], d ? " desc" : "");
+            snprintf(buf, sizeof buf, "ordine %ls%s", name(c), d ? " desc" : "");
             out(buf, A.order.size(), fnvV(A.order));
         }
     A.sortCol = COL_NAME;
@@ -571,9 +573,9 @@ static void verify() {
         for (int c = 0; c < COL_COUNT; c++) {
             if (!colFilterable(c)) continue;
             std::wstring v = valuesOf(c);
-            snprintf(buf, sizeof buf, "  valori %s", names[c]);
+            snprintf(buf, sizeof buf, "  valori %ls", name(c));
             out(buf, v.size(), fnvS(v));
-            if (A.colFilter.on(c)) { std::wstring t = filterText(c); snprintf(buf, sizeof buf, "  testo del filtro %s", names[c]); out(buf, t.size(), fnvS(t)); }
+            if (A.colFilter.on(c)) { std::wstring t = filterText(c); snprintf(buf, sizeof buf, "  testo del filtro %ls", name(c)); out(buf, t.size(), fnvS(t)); }
         }
     }
     A.colFilter.clear();
@@ -589,7 +591,7 @@ static void verify() {
             A.groupClosed.clear();
             resort();
             std::wstring g = groupsText();
-            snprintf(buf, sizeof buf, "gruppi %s, ordine %s%s", names[c], names[A.sortCol], A.sortDesc ? " desc" : "");
+            snprintf(buf, sizeof buf, "gruppi %ls, ordine %ls%s", name(c), name(A.sortCol), A.sortDesc ? " desc" : "");
             out(buf, A.groups.size(), fnvS(g) ^ fnvV(A.view));
             if (A.groups.size() > 3) {
                 A.groupClosed.push_back(A.groups[1].v);

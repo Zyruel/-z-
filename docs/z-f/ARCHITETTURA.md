@@ -382,7 +382,8 @@ icone 64,5 ms, frame 0,06 ms (90%: 0,10 ms). Il passaggio WARP → GPU nel regis
 che è dell'app lo chiedono i richiami (`appSettingsText`/`appSettingsApply`, `appSettingsSaving`,
 `appFontSize`, `appRestartSave`/`appRestartArgs`, `appSlowPath`, `appShortcuts`, `appTipWait`).
 `prove\motore-minimo.cpp` include solo `core/` e apre una finestra con pannello, menu, tooltip,
-avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
+avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila. `prove\motore-prove.py` lancia
+le sue prove (`--prova-…`) e ne controlla le righe del registro.
 
 | Modulo | Cosa contiene |
 |---|---|
@@ -1531,7 +1532,7 @@ pool e della shell, non un difetto.
     1,53; il resto entro il rumore, la verifica dà le stesse 163 righe. Con `TABLE_COLS` a 16 lo
     stesso codice è tutto entro il rumore: il costo è delle 8 colonne in più, il punto del codice
     non è cercato.
-  - **`tabella-misura.exe verifica`** scrive un'impronta di 163 risultati (ordini in tutte le
+  - **`tabella-misura.exe verifica`** scrive un'impronta di 174 risultati (ordini in tutte le
     colonne e nei due versi, filtri, valori, testi del filtro, gruppi aperti e chiusi, Questo PC;
     le colonne: geometria, bordi, intestazione, imbuto, larghezze impostate, trascinate e adattate,
     i tre menu; le righe in Dettagli, Elenco e Icone, senza e con gruppi: geometria, voci e
@@ -5140,7 +5141,8 @@ usa Zyruel) in `CLAUDE.md` e in `.claude/rules/z-f.md`, "Compilare e provare [z]
 
 - **`build.bat`** non prende dall'ambiente di chi lancia ciò che cambierebbe l'exe, perché ciò che
   entra nell'exe che si firma deve vedersi in git (Issue 29). È una protezione parziale: chi gira
-  come l'utente può ancora cambiare l'exe dopo. *Misurato:* `build.bat firma` 1,8 s.
+  come l'utente può ancora cambiare l'exe dopo. Le protezioni si riprovano con
+  `prove\build-ambiente.py`. *Misurato:* `build.bat firma` 1,8 s.
   - **Ambiente:** la cartella di Windows viene da `__APPDIR__` e Program Files dal registro
     (`reg.exe` di System32); se `ComSpec` non è il `cmd` di Windows (lo usano i `for /f`) si ferma.
     Nel PATH restano il sistema e la cartella dell'Installer (`vcvars64.bat` chiama `vswhere` per
