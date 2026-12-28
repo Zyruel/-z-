@@ -11,6 +11,15 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Trascinare sul nome che si sta scrivendo (prompt 215, z-f-dev, dicembre 2026)
+
+Provato con un messaggio di prova che chiama la destinazione del trascinamento (`prove\filtro-casella-prova.py --caso
+"trascinare sulla cartella"`), senza un trascinamento vero.
+
+- F2 su una cartella, un nome scritto e non confermato, un file trascinato da una finestra di Explorer aperta dalla
+  prova (`Prova.explorer`, `Prova.trascina`) sulla sua riga: cursore di divieto, nessuna etichetta «Sposta in …»; al
+  rilascio non succede niente e la casella resta.
+
 ## Totali al ritorno sulla finestra (prompt 215, z-f-dev, dicembre 2026)
 
 Provato a messaggi (`prove\confronto-messaggi-prova.py cache-altro-lato` e `collegamenti-al-ritorno`, con il

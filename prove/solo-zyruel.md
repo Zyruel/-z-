@@ -29,14 +29,6 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
-## Trascinare sul nome che si sta scrivendo (prompt 215, z-f-dev, dicembre 2026)
-
-Provato con un messaggio di prova che chiama la destinazione del trascinamento (`prove\filtro-casella-prova.py --caso
-"trascinare sulla cartella"`), senza un trascinamento vero.
-
-- (Zyruel) F2 su una cartella, un nome scritto e non confermato, un file trascinato da un'altra app sulla sua riga:
-  cursore di divieto, nessuna etichetta «Sposta in …»; al rilascio non succede niente e la casella resta.
-
 ## A che punto è il confronto (prompt 182, z-f-dev, dicembre 2026)
 
 - (Zyruel) il giudizio sui testi: «In lettura» / «Si sta leggendo il contenuto» (o «Si sta guardando dentro la
