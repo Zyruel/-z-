@@ -139,7 +139,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - **Una finestra nuova prende la tastiera:** se Zyruel sta scrivendo (anche in chat a Claude),
   i suoi tasti finiscono nel filtro della finestra di prova (29/11: "o chi" di "ho chiuso"). Per le
   prove a messaggi (sezione 4) non succede: la finestra si avvia ridotta da PowerShell,
-  `Start-Process build\z-f-dev.exe -ArgumentList "--new-window" -WindowStyle Minimized -PassThru`
+  `$env:ZF_DIETRO='1'; Start-Process build\z-f-dev.exe -ArgumentList "--new-window" -WindowStyle Minimized -PassThru`
   (dà il PID), e `finestra-prova.py <pid> dietro` la rimette com'era sotto tutte le altre, senza
   attivarla. Non con `cmd //c 'start …'` da Bash con un titolo tra virgolette, vuoto o no (nel 173 `start /wait "x"` non ha lanciato niente): Git Bash rovina le virgolette del titolo
   e Windows mostra a Zyruel "Impossibile trovare '\\'" (successo più volte, l'ultima nel 099 e il 18/12/2026: dal 20/12/2026 lo ferma `.claude/hooks/regole.sh`, anche da PowerShell). Con lo strumento dello schermo, prima di avviarla uno screenshot; se c'è testo che non
@@ -148,7 +148,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   si chiude. Si rinomina l'exe (`mv build/z-f-dev.exe build/z-f-dev-in-uso-<pid>.exe`: Windows lo
   permette e la finestra continua) e si ricompila; la copia si toglie quando quella finestra è chiusa.
 - Si annota il **PID** della finestra di prova appena avviata: serve per chiuderla.
-  `bash prove/cartella.sh <nome> --apri` prepara la cartella di prova, avvia la finestra e stampa
+  `bash prove/cartella.sh <nome> --apri` prepara la cartella di prova, avvia la finestra in fondo (con tasti veri o lo strumento dello schermo: `--apri --davanti`) e stampa
   il PID, senza pipe (`| tail`): Bash aspetterebbe la finestra, che eredita l'uscita (prompt 040,
   due minuti fermi); `powershell -NoProfile -File prove/finestre.ps1` dice PID, posizione, misura e riga di
   comando di tutte le finestre di z-f-dev (sezione 3).
@@ -158,7 +158,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 
 ## 3. Le altre prove in `prove\`
 
-- `cartella.sh <nome> [numero di file] [--apri [--misura L A]]`: la cartella di prova con file finti (file-NN,
+- `cartella.sh <nome> [numero di file] [--apri [--davanti] [--scala N] [--misura L A]]`: la cartella di prova con file finti (file-NN,
   testo, JSON, XML, Markdown, un binario, sottocartelle, uno zip, un collegamento, file e cartella
   nascosti) in `%LOCALAPPDATA%\Temp\z-f-prova\<nome>`, rifatta da capo; stampa il percorso Windows
   e, con `--apri`, il PID della finestra di prova (con `--misura L A` portata a L × A pixel veri, come
@@ -177,6 +177,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   appena scritte, NTFS le corregge nella cartella sopra al primo accesso (ARCHITETTURA,
   "Sottocartelle appena scritte"). Per contare notifiche e ricariche in F12 serve una cartella con
   solo qualche `.txt`;
+- `ZF_DIETRO=1` (variabile d'ambiente, solo z-f-dev): le finestre di [z]f stanno in fondo senza
+  attivarsi, anche quelle aperte da dentro, e non prendono la tastiera. La impostano gli script a
+  messaggi di `prove\`; mai con tasti o mouse veri. Il menu a comparsa e le finestre di Windows
+  vanno davanti lo stesso;
 - `ZF_LETTURA_LENTA=<ms>` (variabile d'ambiente, solo z-f-dev): ogni lettura di una cartella dura
   `<ms>` in più dopo l'ultima voce, come una rete lenta. Per i cambiamenti durante un'apertura
   (cartella creata o rinominata da Bash mentre la lista legge):
@@ -324,7 +328,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `GetDpiForSystem()`: a 96 le prove a 175% si fanno con `--scala=1.75` (`motore-minimo`; in [z]f dal prompt 136), tranne ciò che disegna Windows (menu della shell, dialoghi, ombra di DWM);
 - **Un'opzione a schermo con i tasti veri, senza lo strumento dello schermo** (i messaggi di
   `finestra-prova.py` non tengono Ctrl, sezione 4; Zyruel in remoto: `request_access` non si può
-  approvare, `libero.ps1` dice migliaia di secondi): `cartella.sh <nome> --apri` per il PID,
+  approvare, `libero.ps1` dice migliaia di secondi): `cartella.sh <nome> --apri --davanti` per il PID,
   `Prova()` con `p.pid = <pid>` (non serve `avvia`), `davanti`, `tasto(0xBC, CTRL)` per le opzioni, `rotella`
   e `png`; il clic vero con `clic.py <pid> x y` (la x del PNG di `png()` meno 8, il bordo di DWM; la y
   uguale). Il guard non lascia cancellare chiavi di registro, nemmeno quelle di prova di z-f-dev
@@ -334,20 +338,24 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   chiede di cancellarla e la voce `Run` che Claude legge può essere solo quella vera di Zyruel;
 - **Senza la finestra davanti** (PC fermo da ore, o davanti una finestra di sistema da non toccare:
   prompt 068): è il modo normale di provare a schermo, `finestra-prova.py` (sezione 4). Dopo
-  `Prova().avvia(cartella)` `foto`, `clic`, `tasto` e `testo` valgono con il suo PID, e così si
+  `os.environ["ZF_DIETRO"] = "1"` e `Prova().avvia(cartella)`, `foto`, `clic`, `tasto` e `testo` valgono con il suo PID, e così si
   confrontano i pixel di due build (menu col tasto Menu, voce attiva, avvisi, la tendina dei profili
   dal suo pulsante, il menu del launcher con `icona-prova.py destro X Y` e poi
   `finestra-prova.py <pid> --classe popup foto|muovi|clic`: il PID è quello che dice `elenco` o
   `finestre.ps1`, di solito [z]f acceso; senza `--classe` i comandi vanno alla finestra principale);
 - `prove\confronto-messaggi-prova.py <vedi|menu|rete-conferma no|si|locale|grande no|si|primo-clic|doppio-clic
-  [stesso-ordine]|gruppi-stato|rete-elimina|lotto-gesto [premuto] [fine]|lotto-gesto doppio [destro]|lotto-totali|cache-altro-lato|ferma [naviga] [rete]|riapre [finito]>`
+  [stesso-ordine]|gruppi-stato|rete-elimina|lotto-gesto [premuto] [fine]|lotto-gesto doppio [destro]|lotto-totali|cache-altro-lato|ferma [naviga] [rete]|riapre [finito]|avanzamento [cartelle|file|senza|cambi|ridotta|vedi]>`
   (dal 157): le prove del confronto a soli messaggi, con una
   finestra ridotta e senza tasti veri; alla finestra della shell si risponde con `prove\premi-shell.ps1`.
   `--exe <file>` prova una build di prima. `lotto-gesto`, `lotto-totali` e `cache-altro-lato` (dal 171)
   usano `ZF_CONTENUTO_LENTO=<ms>` (ogni gruppo del confronto per contenuto dura di più),
   `ZF_TOTALE_LENTO=<ms>` (ogni conto di una cartella dura di più) e `ZF_CACHE_PIENA` (cache delle
   dimensioni piena, ogni totale scaduto), solo z-f-dev. `ferma` e `riapre` (dal 181) usano
-  `ZF_CONFRONTO_FILE_LENTO=<ms>` (ogni coppia di una visita dura di più). Le prove con tasti veri
+  `ZF_CONFRONTO_FILE_LENTO=<ms>` (ogni coppia di una visita dura di più). `avanzamento` (dal 182) usa
+  anche `ZF_CONTENUTO_FILE_LENTO=<ms>` (ogni file di un gruppo dura di più), `ZF_CARTELLA_LENTA=<ms>`
+  (ogni cartella visitata dura di più) e `ZF_LOG_AVANZAMENTO` (il registro dice coppie e righe in
+  lettura). Per dire "nessun frame continuo" si contano i frame alla chiusura con due attese
+  diverse. Le prove con tasti veri
   (`confronto-azioni-prova.py`, `confronto-prova.py`, `riquadri-prova.py`) vogliono il PC fermo;
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo

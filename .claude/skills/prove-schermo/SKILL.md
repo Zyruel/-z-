@@ -27,7 +27,7 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
 - **Lavoro non committato nella cartella:** `git status --short`. Se c'è lavoro di un'altra
   sessione, si dice e si chiede se provare sopra quello (la build lo contiene) o aspettare.
 - **Build:** `cmd //c '.\build.bat z-f dev'`, zero avvisi.
-- **Cartella e dati:** `bash prove/cartella.sh <nome> --apri` (cartella con file finti, finestra
+- **Cartella e dati:** `bash prove/cartella.sh <nome> --apri --davanti` (cartella con file finti, finestra
   di prova, PID); se le prove cambiano profili, preferiti o impostazioni,
   `bash prove/dati-dev.sh salva` prima. I casi particolari (anteprima, griglia, formattata) con gli
   script `*-prova.py` di `prove\`.
