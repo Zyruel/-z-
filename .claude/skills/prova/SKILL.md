@@ -61,9 +61,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
     del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
     `--prova-filtro` (dal 174) dà le righe «prova filtro» e `--prova-colonne` (dal 175) le righe
-    «prova colonne», tutte a 1; quante sono cresce con i casi (85 e 39 dopo il 209), quindi si
-    guarda che nessuna sia a 0 e che non siano meno di prima (tutte e due aspettano che la finestra non sia più ridotta a
-    icona: `finestra-prova.py <pid> dietro`); `--colonne-nascoste` accende `TableCols::hideUnfit`
+    «prova colonne», tutte a 1; quante sono cresce con i casi (86 e 39 dopo la revisione del 209), quindi si
+    guarda che nessuna sia a 0 e che non siano meno di prima. `--prova-animazione` (dal 209) dà 5 righe
+    «prova animazione», tutte a 1: una finestra nascosta o ridotta a icona non chiede frame. Tutte e tre
+    aspettano che la finestra non sia più ridotta a
+    icona: `finestra-prova.py <pid> dietro`; `--colonne-nascoste` accende `TableCols::hideUnfit`
     per le prove a schermo. Il registro si accumula tra i
     giorni: di una prova si leggono le righe nuove.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
