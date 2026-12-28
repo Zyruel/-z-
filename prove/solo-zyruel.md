@@ -29,6 +29,14 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## Trascinare sul nome che si sta scrivendo (prompt 215, z-f-dev, dicembre 2026)
+
+Provato con un messaggio di prova che chiama la destinazione del trascinamento (`prove\filtro-casella-prova.py --caso
+"trascinare sulla cartella"`), senza un trascinamento vero.
+
+- (Zyruel) F2 su una cartella, un nome scritto e non confermato, un file trascinato da un'altra app sulla sua riga:
+  cursore di divieto, nessuna etichetta «Sposta in …»; al rilascio non succede niente e la casella resta.
+
 ## A che punto è il confronto (prompt 182, z-f-dev, dicembre 2026)
 
 - (Zyruel) il giudizio sui testi: «In lettura» / «Si sta leggendo il contenuto» (o «Si sta guardando dentro la
@@ -96,7 +104,7 @@ percorso consegnati mentre il primo, di rete muta, sta ancora leggendo aprono og
   ci mette e se gli altri programmi e il server rallentano. La misura su questo PC è sul loopback (27/12/2026,
   2.000 coppie da 16 KB: 1,2–1,9 s con file nuovi, con le 32 letture insieme della rete), e una rete vera ha più
   latenza. Anche su un disco rotativo, dove 16 letture insieme possono costare più di una alla volta, e su un
-  disco ottico, che ne prende 32.
+  disco ottico, che ne legge una alla volta.
 - (Zyruel) Le sei scelte prese al posto tuo nel 148: contenuto a blocchi e non un hash, file grandi per intero,
   tetti della visita (200.000 voci, 8 GiB), rete senza guardia, Copia → e ← che saltano le cartelle con
   differenze, esiti ricordati.

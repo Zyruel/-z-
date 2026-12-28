@@ -11,6 +11,13 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Totali al ritorno sulla finestra (prompt 215, z-f-dev, dicembre 2026)
+
+Provato a messaggi (`prove\confronto-messaggi-prova.py cache-altro-lato` e `collegamenti-al-ritorno`, con il
+`WM_ACTIVATE` mandato dalla prova). Con il primo piano vero:
+- due finestre di z-f-dev su cartelle con sottocartelle grandi e la «Dimensione cartelle» accesa, passando dall'una
+  all'altra col mouse prima che il conto finisca: quella davanti riprende a contare senza altri gesti.
+
 ## Le prove del programma minimo che vogliono il primo piano (motore, dicembre 2026)
 
 Le altre di `prove\motore-prove.py` passano; queste tre Windows non le lascia passare davanti a un programma di un
