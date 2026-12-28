@@ -60,8 +60,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     seconda finestra dà 2), e alla fine lo scambio non è più in corso (0). `motore-minimo` esce 0 anche
     con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
     del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
-    `--prova-filtro` (dal 174) dà 66 righe «prova filtro», tutte a 1. `--prova-colonne` (dal 175)
-    dà 36 righe «prova colonne», tutte a 1 (tutte e due aspettano che la finestra non sia più ridotta a
+    `--prova-filtro` (dal 174) dà le righe «prova filtro» e `--prova-colonne` (dal 175) le righe
+    «prova colonne», tutte a 1; quante sono cresce con i casi (85 e 39 dopo il 209), quindi si
+    guarda che nessuna sia a 0 e che non siano meno di prima (tutte e due aspettano che la finestra non sia più ridotta a
     icona: `finestra-prova.py <pid> dietro`); `--colonne-nascoste` accende `TableCols::hideUnfit`
     per le prove a schermo. Il registro si accumula tra i
     giorni: di una prova si leggono le righe nuove.
@@ -924,6 +925,10 @@ segnalare:
   (l'area di notifica non è pronta, fino a `ui::TRAY_RETRY_MAX` righe) se poi l'icona compare;
 - `avvio: è un file?` (solo z-f-dev, prompt 154): la misura della domanda sul thread di lettura, codice 1
   se è un file, 0 se no: è una misura, non si segnala;
+- `confronto: lavoro partito`, `confronto: lavoro finito`, `confronto: lavoro superato` e
+  `confronto: cartelle toccate` (solo z-f-dev, prompt 201): il lavoro lungo del confronto, col numero
+  di lavori o di cartelle in esadecimale: sono misure, si segnalano solo se a un'apertura partono più
+  di 2 lavori;
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
   posto di `0x8034`): è il timer che lo rimanda se l'interfaccia è occupata (`core/hybrid.cpp`).
 

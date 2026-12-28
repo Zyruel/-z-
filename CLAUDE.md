@@ -286,6 +286,15 @@ Prima di cominciare una funzione: rileggere `docs/core/DESIGN.md`, il DESIGN del
 fallita): prima i casi che la modifica tocca, poi il codice. Nella 1.0.0-beta.13 nessuna delle 8
 sessioni di correzioni l'ha usata, e 6 sessioni hanno avuto bisogno di due o più ricontrolli.
 
+**Al terzo prompt sullo stesso tema ci si ferma e si cerca la regola** (Zyruel, 28/12/2026). Prima di
+scrivere o lanciare un prompt di correzioni si contano quelli già fatti nel ciclo sullo stesso
+comportamento (coda e `git log`): se sarebbe il terzo, non si scrive. Si fa un'analisi senza codice (lo
+stato da cui nascono i casi, la regola che li copre, il codice che toglie) e a Zyruel si chiede la
+regola, con i casi come esempi. Un caso di confine senza perdita di dati lo decide Claude, segnato come
+*Proposta*, senza una domanda. Nella 1.0.0-beta.17 tredici prompt su tre temi (cursore di testo, ordine
+per Destinazione, rinomina) sono costati 451 M token e 41 scelte in due giorni; la regola sulla
+rinomina, cercata solo quando l'ha chiesta Zyruel, ha sostituito 17 decisioni.
+
 **Una funzione grande in più sessioni.** Con un piano di 3 o più fasi, dopo ogni fase compilata
 senza avvisi si propone una sessione nuova (contesto "fresh", nella stessa cartella e sullo stesso
 ramo, senza un worktree nuovo) con il percorso del piano, le fasi fatte e i file toccati: il lavoro non committato resta
@@ -305,8 +314,8 @@ non "qui" uno dopo l'altro. Se `start_session` non parte nella copia dell'area (
 una sessione in un'altra cartella è rifiutata), si avvia nella cartella principale con il percorso
 della copia nel brief. Nella 1.0.0-beta.15 undici gruppi in una sessione sola hanno letto 296 M
 token più 69 M nei subagenti (il 27% del ciclo), con 8 compattazioni. Una catena di prompt che
-Zyruel lascia correre da sola, con una revisione esterna dopo ognuno, si orchestra con
-`/orchestra` (brief pronti, primo passo `EnterWorktree`, i tre numeri della revisione).
+Zyruel lascia correre da sola, con una revisione esterna ristretta dopo ogni prompt di codice, si
+orchestra con `/orchestra` (brief pronti, primo passo `EnterWorktree`, i tre numeri della revisione).
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
 

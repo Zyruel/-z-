@@ -11,6 +11,7 @@
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
 | [210 · Motore: le prove e le misure che non girano](210-motore-prove.md) | pronto | 209 | — |
+| [212 · La skill /prova sotto le 500 righe, il dettaglio in file accanto](212-skill-prova-divisa.md) | pronto | 210, 211 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
