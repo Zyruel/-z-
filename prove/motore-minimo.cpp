@@ -2770,6 +2770,18 @@ static bool filterProbeStep() {
         ok("prova filtro: il taglio non torna se l'app ha cambiato cartella", e && !tableFilterClipRestore(M, M, c) && M.filter == L"xz");
         tableFilterBlur(M);
         M.filter.clear(); viewRebuild();
+        // Ctrl+V con gli appunti occupati nella casella di un menu con ricerca: il testo è vuoto, e la selezione resta
+        {
+            PopupMenu& pm = UI.menu;
+            bool wasOpen = pm.open, wasSearching = pm.searching;
+            pm.open = pm.searching = true;
+            pm.field.set(L"abc", 0, 3); // tutto selezionato
+            menuInsert(L"");
+            ok("prova filtro: Ctrl+V senza testo nel menu non toglie la selezione", pm.field.text == L"abc");
+            pm.field.set(L"", 0, 0);
+            pm.open = wasOpen;
+            pm.searching = wasSearching;
+        }
         break;
     }
     case 25: // Ctrl+V con gli appunti occupati da un altro programma: il testo non arriva e l'avviso lo dice (209)
@@ -3072,7 +3084,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             continue;
         }
-        if (animProbe && !first && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-animazione (209): una finestra che non si vede non chiede frame
+        // --prova-animazione (209): una finestra che non si vede non chiede frame. Come le altre prove aspetta che non sia ridotta
+        // a icona (avviata con `start /min` e poi `finestra-prova.py <pid> dietro`): la guardia «visibile» ne ha bisogno
+        if (animProbe && !first && drew && !IsIconic(UI.hwnd) && (UI.switched || g_gpuPref == GPU_WARP)) {
             animProbe = false;
             auto ok = [](const char* what, bool v) { hitchLog(what, v ? 1u : 0u, 0); };
             // Un giro vero del ciclo (loopStep) con un messaggio in coda, che sveglia GetMessageW: disegna un frame o no?
@@ -3095,6 +3109,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             UI.dirty = false;
             ShowWindow(UI.hwnd, SW_SHOWNOACTIVATE);
             ok("prova animazione: tornata visibile, si ridisegna", UI.dirty && animating());
+            UI.dirty = false; // il WM_SHOWWINDOW di sopra l'ha acceso: qui conta solo l'animazione
             ShowWindow(UI.hwnd, SW_SHOWMINNOACTIVE);
             UI.animActive = true;
             ok("prova animazione: ridotta a icona, nessun frame", IsIconic(UI.hwnd) && !animating() && !drawsOnce());

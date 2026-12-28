@@ -165,6 +165,7 @@ static void menuQueryChanged() {
 static bool menuInsert(const std::wstring& s) {
     PopupMenu& m = UI.menu;
     if (!m.open || !m.searching) return false;
+    if (s.empty()) return true; // appunti occupati o senza testo (Ctrl+V): insert toglierebbe la selezione senza mettere niente
     m.field.insert(s);
     menuQueryChanged();
     return true;

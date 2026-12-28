@@ -120,7 +120,7 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   (`main.cpp`) col tipo della lettera (`GetDriveTypeW`, senza rete);
 - **Niente lavoro a vuoto:** un frame si disegna solo se `A.dirty` o se un'animazione ha impostato
   `A.animActive`; a riposo [z]f non usa CPU. Una finestra nascosta o ridotta a icona non chiede frame
-  (`windowSeen` in `animating`, `core/loop.cpp`); `WM_SHOWWINDOW` e `WM_SIZE` la ridisegnano al ritorno;
+  (`windowSeen` in `animating`, `core/loop.cpp`); `WM_SHOWWINDOW` e `WM_SIZE` la ridisegnano al ritorno.
 - **DLL al primo uso:** shell32, ole32, WIC, mpr, winhttp e bcrypt non si pagano all'avvio, o si
   pagano su un altro thread (dettagli in "Compilare: MSVC e zig").
 - **Ogni funzione si misura:** i tempi vanno nel pannello F12, i casi lenti nel registro (vedi
@@ -1452,8 +1452,8 @@ pool e della shell, non un difetto.
     - Il testo di un Taglia non riuscito invece è solo lì: torna, se la casella ha ancora la tastiera
       (menu aperto da tastiera) e l'esito è quello dell'ultimo Ctrl+X della casella (`ClipSet::gen`
       contro `TextField::cutGen`: la tastiera persa, un testo messo da fuori e `tableFilterForget`,
-      che l'app chiama al cambio di cartella o di riquadro, lo azzerano); se nasconde ciò su cui il menu agirebbe, il menu si chiude ("Menu e
-      comandi della shell").
+      che l'app chiama al cambio di cartella o di riquadro, lo azzerano); se nasconde ciò su cui il
+      menu agirebbe, il menu si chiude ("Menu e comandi della shell").
     - Le ripetizioni del tasto Menu non fanno niente. Gli appunti in ritardo li prova
       `filtro-casella-prova.py --finti`, su una copia con gli appunti finti.
     - Misurato (programma minimo, 2000 disegni della barra per stato, due giri): 0,3–0,9 µs a
