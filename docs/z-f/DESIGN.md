@@ -1463,7 +1463,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - **[z]f spento:** il clic avvia [z]f in sola modalità menu: nessuna finestra, solo il menu, con
     WARP (nessun driver della GPU: il menu è piccolo).
     - Il processo finisce quando il menu si chiude, o quando se ne va l'avviso a comparsa di «Icona
-      non tolta» (fino ad allora un altro clic sull'icona non fa niente).
+      non tolta» (*Proposta:* fino ad allora un altro clic sull'icona non fa niente).
     - Con una scelta che apre una finestra avvia prima un [z]f normale (con il suo avvio grafico, il
       mutex e `schede.txt`) e finisce, senza diventare lui il processo principale.
     - Con [z]f acceso il menu lo disegna il processo che c'è, in una finestra in più sua.
