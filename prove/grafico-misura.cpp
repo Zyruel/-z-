@@ -26,6 +26,9 @@ struct WinLiveExtra {};
 #include "../core/theme.h"
 #include "../core/gfx.cpp"
 #include "../core/text.cpp"
+// core/text.cpp dichiara workStartFailed (un Ctrl+V in una casella il cui thread non parte), che è di
+// core/notice.h: qui non c'è né una casella né dove avvisare, e basta il sostituto
+static void workStartFailed(const wchar_t*) {}
 #include "../core/table.h"
 struct MenuExtra {};
 #include "../core/ui.h"
