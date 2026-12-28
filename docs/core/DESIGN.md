@@ -205,7 +205,9 @@ cambiata. Mai per decorazione, mai così lente da farsi aspettare.
 - **Un'eccezione, l'anello di punti** (`drawSpinner`, `core/draw.cpp`): l'unica animazione continua.
   - solo mentre un lavoro è davvero in corso, e almeno per un giro (`SPIN_PERIOD`), così un lavoro
     breve non è un lampo;
-  - solo dove l'utente guarda (il controllo degli aggiornamenti accanto alla versione);
+  - solo dove l'utente guarda (il controllo degli aggiornamenti accanto alla versione): in una finestra
+    nascosta o ridotta a icona il motore non chiede frame, per questo e per ogni altra animazione, e
+    quando la finestra torna si ridisegna;
   - `SPIN_DOTS` (8) punti tondi fermi su un cerchio: gira solo la luminosità (dal 100% della testa
     a `SPIN_MIN_ALPHA` della scia); niente glifi ruotati, che con l'atlante rasterizzato diritto si
     vedrebbero male;
@@ -295,6 +297,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - copiare negli appunti non riesce sempre (un altro programma li tiene aperti): l'esito arriva da
     un thread e l'avviso lo dà `clipSetNotice` (il testo è quello comune: "Impossibile copiare il
     percorso: gli appunti sono aperti da rdpclip.exe (codice 5)"), solo per l'ultima copia chiesta.
+  - Lo stesso per incollare: se gli appunti restano occupati, Ctrl+V in una casella lo dice con
+    `clipTextNotice` ("Impossibile incollare: gli appunti sono aperti da …"), solo per l'ultima richiesta.
 - **Conferma sul posto** (`confirm*`, `UI.confirm`, `core/draw.cpp`): niente finestre di dialogo
   (§1, "Mai interrompere"). Il primo gesto cambia l'elemento in una domanda in `C_ERR` ("Elimina?",
   "Togli?"), a destra del nome o accanto al glifo, che l'app disegna con `confirmDraw`; il secondo la
@@ -506,6 +510,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   ogni campo futuro. Il suggerimento a casella vuota è in `C_FAINT`, `GAP_S` dopo il cursore.
   In un pannello compare e sparisce con lui: la dissolvenza (`drawField`, `alpha`) vale per fondo,
   testo, selezione e cursore.
+  - **Senza la tastiera della finestra** (davanti c'è altro: un'applicazione, un dialogo, un menu a
+    comparsa) nessuna casella disegna il cursore: rinomina, ricerca, "Vai a", nome del profilo, ricerca
+    dei menu, campo del filtro. Il cursore dice dove va ciò che si scrive; testo e selezione restano, e
+    torna con la tastiera (`drawField`, `UI.keysAway`).
   - **Col mouse** come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic
     mette il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
     seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
@@ -665,13 +673,16 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       resta, `GAP_S` dopo il cursore, senza i puntini; un campo che non si disegna la perde;
     - **quando ciò che si scrive non va nel campo, il suo cursore non si disegna**, né nella casella
       né quello dopo il testo scritto dalla lista: con un menu o un menu a comparsa aperto, con un
-      pannello (le opzioni, «Vai a»), durante una rinomina, e nel campo dell'altro riquadro o
-      dell'altra lista. Un solo cursore dice dove finisce quello che scrivi. Se ne va solo il cursore:
-      per questa regola il campo non perde la tastiera, e il cursore torna quando tornano i tasti.
-      Durante un gesto del mouse (un bordo, una barra di scorrimento) e con «Sposta» e «Ridimensiona»
+      pannello (le opzioni, «Vai a»), durante una rinomina (se i tasti sono suoi), nel campo dell'altro
+      riquadro o dell'altra lista, e con la finestra senza tastiera (un'altra applicazione davanti).
+      Un solo cursore dice dove finisce quello che scrivi. Se ne va solo il cursore: per questa regola
+      il campo non perde la tastiera, e il cursore torna quando tornano i tasti;
+    - durante un gesto del mouse (un bordo, una barra di scorrimento) e con «Sposta» e «Ridimensiona»
       del menu di sistema il cursore resta, anche se ciò che si scrive si scarta;
-  - **tooltip del campo:** "Filtro" ("Filtro: …" con il filtro scritto), come si filtra, "Togli il
-    filtro" con i tasti e la ×, salvo quando il campo è troppo stretto per averla.
+  - **tooltip del campo:** "Filtro" ("Filtro: …" con il filtro scritto), come si filtra, «Clic per
+    modificare il testo» su una riga sua (lo scrive `tableTipFilter`, non l'app: con il resto della
+    frase passerebbe la larghezza del tooltip), "Togli il filtro" con i tasti e la ×, salvo quando il
+    campo è troppo stretto per averla.
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto
   centrato, con il resto della finestra attenuato da `C_SHADOW`.
   - barra del titolo con ×; sezioni col titolo in `C_DIM`, sul bordo sinistro del fondo delle righe (`GAP_M` prima delle etichette);

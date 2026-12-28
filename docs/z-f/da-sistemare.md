@@ -27,14 +27,41 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `C_DIM_SEL`. Le strade: un accento per la selezione in `theme.h`, o 3,5:1 accettato e scritto in
   DESIGN di [z]t §7. Vale anche per i collegamenti del pannello di dettaglio? Lì non c'è selezione.
 
+- [ ] **[z]f: menu chiuso da sé col mouse fermo, il tooltip non torna** (prove a schermo del 27/12, mouse vero). Destro su
+  una voce, mouse fermo su un'altra riga, il file della voce rinominato da fuori: il menu si chiude e la riga sotto il
+  mouse si riaccende, ma il tooltip non compare (aspettati 5 s); compare appena il mouse si muove. La prova scritta col
+  menu che si chiude da sé si aspettava il tooltip; il DESIGN comune (§7, "Tooltip") non dice niente di questo caso.
+  Deduzione dal codice: `tipTrack` (`core/tooltip.cpp`) parte dai movimenti del mouse, e `menuAimClose` (`menu.cpp`) non
+  lo richiama. Scelta: deve tornare da solo, o resta così (come dopo Esc: non provato).
+
+- [ ] **[z]f: con la casella del nome aperta, trascinando sulla sua riga l'etichetta dice «Sposta in …»** (prove a
+  schermo del 27/12, prompt 202). F2 su una cartella, nome nuovo scritto e non confermato, un file trascinato col destro
+  da Explorer sulla riga: l'etichetta dice «Sposta in sotto» (il nome di prima); al rilascio il nome si applica e non
+  succede altro (nessun menu, nessuna copia). Il DESIGN ("Ciò che si sta rinominando non si apre col nome di prima")
+  dice che trascinandoci sopra il cursore è il divieto; il codice lo dà solo a rinomina partita (`renameInFlight`,
+  `drag.cpp`). Scelta: divieto anche a casella aperta, o così (il rilascio conferma il nome).
+
+- [ ] **[z]f: il confronto «Per contenuto» legge con 32 thread anche un disco ottico** (revisione del 181). `cmpDeepStart`
+  (`compare.cpp`) usa `slowPath`, che tiene insieme rete e ottiche: con un lato su CD o DVD sono 32 letture insieme, e
+  una testina che salta tra 32 file può andare molto più piano di una che ne legge uno alla volta (deduzione, non
+  misurato: non c'è un disco da provare). Il motivo scritto in DESIGN §10 («ogni file costa un'attesa») vale per la
+  rete. Che le ottiche contino come la rete era una scelta di Claude da confermare. Scelta: 32 (così), 16 come in
+  locale, o poche (1–2) solo per le ottiche.
+
+- [ ] **[z]f: nel confronto il filtro vuoto si stringe per far posto all'avanzamento** (prompt 182). Il prompt dice che
+  filtro, conteggi e interruttore hanno la precedenza, e anche che «il filtro si adatta a ciò che resta»: com'è, il
+  filtro vuoto e non in uso si stringe fino al minimo (a 100%, con la finestra di partenza, si legge «Filtra …») e
+  l'avanzamento sta intero più spesso; mentre si usa tiene la sua larghezza. Scelta: così (consiglio di Claude: il
+  filtro vuoto non dice niente di più), oppure il filtro tiene sempre la sua larghezza e l'avanzamento si accorcia o
+  va via prima.
+
 ## Da correggere
 
-- [ ] **Motore: con un'altra applicazione davanti il cursore del filtro resta** (prompt 185; deciso da Zyruel il
-  24/12/2026: sparisce; motivo: un solo cursore dice dove finisce quello che scrivi, come nelle caselle di Windows).
-  Dal codice, non provato: `core/table-rows.cpp`, `tableFilterBarDraw`. Filtro scritto in [z]f, poi si passa a
-  un'altra app: il cursore del campo si vede ancora, ma ciò che si scrive va altrove. Da fare nel solo motore, senza
-  le app: con la finestra senza tastiera il cursore non si disegna, e torna quando torna; la regola va in DESIGN
-  comune §7.
+- [ ] **[z]f: `destinazione-vaia-prova.py`, un blocco si è fermato nella suite intera** (prompt 182, 27/12, una volta su
+  una). Dopo «confronto, cursore e selezione su due righe» la prova è uscita con «nessuna copia finta aspettava di
+  essere lasciata andare» (il blocco «copia mentre il lato resta senza voci in vista», deduzione dall'ordine). Lo stesso
+  blocco da solo, e poi i 19 casi rimasti insieme, passano. La causa non è capita: se si ripete, guardare il registro
+  della copia finta prima di cambiare i tempi.
 
 - [ ] **[z]t: dopo un file trascinato la finestra può non avere la tastiera** (controllo del prompt 187; deciso da
   Zyruel il 24/12/2026: prima la prova a mano, in `prove\solo-zyruel.md`; se succede, al rilascio [z]t viene in primo
@@ -49,6 +76,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   dopo letture buone `GetIfTable2` fallisce a ogni giro, o nessun disco risponde più a
   `IOCTL_DISK_PERFORMANCE`, Rete o I/O restano per sempre sull'ultimo numero. Proposta: contare i
   giri di fila senza valore e, oltre `NET_RESCAN`, tornare a "non ancora".
+
+- [ ] **[z]f: nel confronto una cartella ferma in una sola chiamata non ha l'anello finché non torna** (`/controllo`
+  del 182). La cartella in visita si annuncia al primo giro dopo `LOADING_AFTER` (`cmpDeepRun`, `watch.tick`): durante
+  una `FindFirstFileExW` o `FindNextFileW` bloccata (disco che si sveglia, condivisione lenta mentre elenca) non ne
+  arriva nessuno e la riga resta ⋯ «In coda». Con «Per contenuto», appena si leggono i file l'anello compare; senza, in
+  rete le cartelle non si visitano. Strada: un messaggio all'inizio di ogni visita e la soglia contata
+  dall'interfaccia, con il timer 28.
 
 - [ ] **[z]t: la domanda del nome di un handle può fermare il thread** (controllo del prompt 075, il
   12/12, probabile, mai visto). `handlePath` (`app/z-t/aperti.cpp`) chiama
@@ -67,56 +101,73 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   browser) possono fare qualche MB di stringhe. La strada: i file solo nella voce del processo col
   cursore, o un tetto per voce; prima misurare.
 
+- [ ] **[z]f: nel confronto, entrando in una cartella lenta a leggersi il calcolo di prima continua** (revisione del 181,
+  c'era già prima). `cmpLatest` cambia quando la cartella nuova arriva (`cmpListingArrived`), non quando la navigazione
+  parte: fino ad allora il lavoro di prima legge, e ora con 32 thread a I/O normale sulla stessa rete dell'elenco che si
+  aspetta. Misurato con `ZF_LETTURA_LENTA=2500` e `prove\confronto-messaggi-prova.py ferma naviga`: «superato» dopo
+  2,56 s invece che subito. Da fare: fermare il lavoro alla partenza della navigazione, senza togliere le righe, e
+  vedere che una lettura fallita o annullata non le lasci «in calcolo» per sempre.
+
+- [ ] **[z]f: «Apri con» e altri comandi usano il nome di prima di ciò che si sta rinominando** (prompt 206 e sua
+  revisione, visto leggendo il codice, non provato). Serve una rinomina lenta (rete): riaperto il menu sulla voce che ha
+  ancora il nome di prima, «Apri» non fa niente (`openSelected` chiede `renameBlocks`), «Apri con» passa il percorso alla
+  shell (`openWith`, `shell.cpp`). Da fare: `openWith` chiede `renameBlocks` come fa `openSelected`. Vedere anche, per la
+  stessa cosa: il menu completo di Windows (`M_MORE`), il terminale (`openTerminal`, `shell.cpp`: la cartella aperta,
+  rinominata da un altro riquadro), «Apri in una nuova finestra» (`M_NEW_WINDOW`, `menu.cpp`) e il confronto in una
+  finestra nuova (`cmpWinOpen`, `main.cpp`), che nasce senza sapere della rinomina. E «Apri percorso file»
+  (`M_LINK_OPEN`, `M_SIDE_REVEAL`, `menu.cpp`): `linkReveal` non chiede della destinazione, che il clic sulla colonna
+  (`linkOpen`) invece chiede; si apre la cartella che la contiene, con la voce cercata col nome di prima.
+
+- [ ] **[z]f: la prova della casella del filtro si è fermata una volta, causa non trovata** (prompt 190, mentre si
+  usava il PC). «il cursore del campo non si trova» al blocco `cursore_altra_lista`. Dal codice, due cause possibili,
+  non provate: il filtro rimasto vuoto (la "o" mandata non è arrivata), o la finestra senza il fuoco, che non disegna il
+  cursore (la finestra ora è disabilitata e non lo prende più). Non si è ripetuta nei 12 lanci interi dopo, a PC fermo.
+  Da fare: se ricapita, guardare `build\casella-cursore.png` (`--foto`): dice quale delle due.
+
+- [ ] **[z]f: `finestre-prova.py` non imposta `ZF_DIETRO`** (prompt 190). Le sue finestre possono andare in primo
+  piano, ricevere ciò che si scrive e coprire chi usa il PC, a differenza delle altre prove a messaggi (non provato).
+  Da fare: impostarlo dove il caso non ha bisogno del fuoco; il file deve restare uguale in [z]t.
+
+- [ ] **[z]f: la prova dell'ordine per Destinazione si ferma a volte su «zzlk non si è aperta», causa non trovata**
+  (revisione del 200, mentre si usava il PC). `destinazione-vaia-prova.py` intera: 3 lanci su 4 fermi in tre punti
+  diversi, il quarto senza falliti. In uno l'intestazione era ordinata per Nome invece che per Destinazione, al caso
+  dopo Ctrl+1, Ctrl+2 e Ctrl+W: forse un tasto con Ctrl letto dopo che `con` ha già rimesso la tastiera (non
+  provato). Da fare: se ricapita, far salvare la foto ad `apri_zzlk` prima di uscire, e negli altri due casi
+  guardare che cosa distingue l'intestazione. Stesso giro: `filtro-casella-prova.py --finti` intera ha dato un
+  fallito su 189 («il clic sul vuoto delle schede dell'altro riquadro non lo attiva»), passato 3 volte su 3 da solo;
+  la foto del fallimento mostra il riquadro giusto attivo e la casella aperta.
+
+- [ ] **[z]f: nella prova dell'ordine per Destinazione, due casi falliti una volta sola** (prompt 201): «cursore mosso,
+  destinazioni arrivate con la rilettura» e «Maiusc+Canc annullato». Non si sono ripetuti; causa non cercata.
+
+- [ ] **[z]f: la prova `cache-altro-lato` fallisce a volte nel lato destro** (prompt 201;
+  `prove/confronto-messaggi-prova.py`). «I totali delle cartelle restano», 0 punti chiari a destra: 2 lanci su 4 col
+  codice del 201 e 1 su 3 con quello di prima. Causa non cercata. Da fare: guardare la foto di un lancio fallito e
+  capire se il totale manca o non è ancora arrivato quando la prova guarda.
+  - Nella revisione del 182, confrontando due cartelle di 3 sottocartelle identiche (10 o 3.000 file ognuna), il lato
+    destro non ha i totali, nemmeno 6 s dopo, il sinistro sì: con la build del 182 e con quella di prima (foto).
+
+- [ ] **[z]f: «Rinomina» del menu completo di Windows su una voce sparita non dice niente** (23/12/2026; c'era già
+  prima). Se intanto un filtro l'ha nascosta, o ha cambiato nome da fuori, `onShellMenu` (`app/z-f/shell.cpp`) non la
+  trova e non fa niente, senza avviso. Le altre voci usano i nomi presi all'apertura: non colpiscono un altro file.
+  Dal codice, non provato. Da fare: un avviso col nome.
+
+- [ ] **[z]f: una voce chiesta per nome con una lettera accentata in un'altra cassa non si trova** (revisione del
+  204; c'era già prima). `viewIndexOfName` (`app/z-f/app.cpp`) confronta con `_wcsicmp`, che senza `setlocale` pareggia
+  solo A–Z (misurato su `ucrtbase`: `È.txt` e `è.txt` diversi), mentre `selectAfterApply` abbassa anche le accentate.
+  Scenario: un'altra app chiede `/select,…\È.txt` e su disco c'è `è.txt`: la cartella si apre e la voce non è
+  selezionata. Da fare: `CompareStringOrdinal` senza badare alle maiuscole, con il caso di prova.
+
 Dalla catena 171-176:
-
-- [ ] **Motore: un Ctrl+X fallito può rimettere il testo in un altro filtro** (controlli del 177 e del 178;
-  `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, uguali
-  tra schede, riquadri, lista e anteprima, parti di [z]t e tra una cartella e la successiva. Ctrl+A, Ctrl+X con gli appunti
-  occupati, prima dell'esito si cambia scheda, parte o cartella e si clicca il campo vuoto: il testo tagliato compare lì.
-  L'incolla tardivo è già scartato (`fltPaste`): al taglio serve lo stesso, un segno che `tableFilterBlur` e il cambio
-  del filtro da fuori (`tableFilterSync`, `onListing`) tolgono.
-
-- [ ] **Motore: un Ctrl+V che non apre gli appunti non dà avviso** (revisione del 178; `core/text.cpp`,
-  `clipGetText`). Un altro programma tiene gli appunti oltre `CLIP_WAIT_MAX`: nella casella non entra niente e nessuno
-  lo dice, mentre Ctrl+C e Ctrl+X avvisano (DESIGN comune §9). `ClipText` porti l'esito di `clipOpen`.
-
-- [ ] **Motore: «Clic per modificare il testo» è scritto in ogni app** (revisione del 178; `tooltip.cpp` di [z]f,
-  `input.cpp` di [z]t; il programma minimo lo dice in un altro modo). La riga è di ogni campo che si clicca: passi in
-  `tableTipFilter` e nel tooltip del campo in DESIGN comune §7.
-
-- [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
-  ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).
-  Programma minimo a 700 px (colonne già cedute a `COL_MIN`): il bordo di Dimensione trascinato di 30 px a sinistra
-  non si muove, ma la larghezza scelta passa da 90 a 48, e allargando la finestra Dimensione resta a 48. Il massimo è
-  `room` meno le altre come si vedono, quindi la richiesta viene tagliata sotto la scelta di prima. Da fare: un
-  trascinamento che allarga non salva meno della scelta di prima.
-
-- [ ] **[z]f: il nascondersi delle colonne è scritto due volte** (175; `app/z-f/app.cpp`, `layoutItems`, il ciclo
-  su `need` prima di `tableColsPlace`). Il motore ora fa lo stesso con `TableCols::hideUnfit`: sul ramo di [z]f,
-  dopo l'unione di `dev-core`, si accende in `kCols` (`columns.cpp`) e il ciclo si toglie. Perché valgano le regole del
-  DESIGN comune §7 (prompt 179) servono anche: `&A.colFilter` a `tableColsPlace` (una colonna con un filtro cede per
-  ultima) e una disposizione nuova dopo ogni cambio dei filtri delle colonne; la lista a `tableMenuCols` (parametro
-  `lay`, per «non ci sta»). Il conto del menu non sa quali colonne l'app non mostrerebbe a nessuna larghezza
-  (`colWanted`: Questo PC, Destinazione senza collegamenti): dopo `tableMenuCols` si svuota `keys` di quelle voci (lì
-  `menuOpenHeader` già ritocca la voce dello Stato, che va compresa). Poi la voce in `NOVITA.md`.
-
-- [ ] **Motore: le prove del programma minimo si lanciano una per una a mano** (179). `--prova-filtro`, `--prova-colonne`,
-  `--prova-testi`, `--prova-tooltip` e `--prova-menu=N` vogliono ciascuna l'avvio ridotto a icona, `finestra-prova.py
-  <pid> dietro`, l'attesa, la chiusura per PID e la conta delle righe a 0 nel registro. Serve uno script in `prove\` che
-  le lanci tutte ed esca con 1 se una riga è a 0 (per `--prova-menu` con i numeri attesi di `/prova`).
-
-- [ ] **«Vai a» col percorso di uno zip: deve aprirlo come cartella** (revisione del 172; `gotoRunAsk` in `goto.cpp`,
-  `runAnalyze` in `runcmd.cpp`). Oggi il percorso di un `.zip` scritto in «Vai a» mostra la sola riga `Esegui:` e Invio lo apre
-  col programma associato (nella prova del 172 il [z]f installato, da `z-f-dev`). **Deciso da Zyruel il 22/12/2026:** il
-  percorso di uno zip da solo, senza parametri, si apre come cartella; motivo: uno zip si comporta allo stesso modo da ogni
-  via. Con parametri dopo il percorso resta «Esegui». Aggiornare DESIGN §7.
 
 - [ ] **Voci lente nel registro durante le prove del 170 (21/12/2026, 21:25–21:48)**, `build\z-f-log.txt` è condiviso da tutti i
   processi e la riga non dice quale: `messaggio lento 0x0020` (`WM_SETCURSOR`) 45,30 ms alle 21:25:01 e 46,10 / 46,29 ms alle 21:27:22–24,
   25,81 ms alle 21:28:06; `oggetto della shell lento 0x0001` 27,16 ms alle 21:28:10 (queste prima o durante il primo avvio di
   `motore-minimo.exe`: da attribuire); alle 21:48:21 la riga F12 «messaggio più lento 0x8034 21,15 ms, 1 sopra 8 ms» (z-f-dev ridotto a icona).
   Nessun `0x0201` né «frame lento» / «Present lento» in quel periodo. Da fare: dire da quale processo vengono (il PID nel registro?)
-  e se `0x0020` da 45 ms ricorre col mouse sulle liste di z-f-dev.
+  e se `0x0020` da 45 ms ricorre col mouse sulle liste di z-f-dev. Nel 195 (24/12), durante le prove a messaggi: quattro
+  «Present lento» di 42–47 ms, circa 60 ms dopo un «finestra chiusa: liberata» (16:34, 16:52, 17:07, 17:49; i primi tre
+  prima delle modifiche del 195), causa non cercata.
 
 Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte consigliate le ha confermate senza un motivo suo, le altre le ha scelte lui):
 
@@ -134,8 +185,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   25–95 ms non sono comparsi: la breve di stabilità (`PostMessage`, senza trascinamento vero) ha invece 3 volte «messaggio
   lento 0x0005» e 3 «0x0047» da circa 70 ms e 2 «Present lento» da 69 ms nello stesso istante, al giro 3 (da che gesto
   nascano non è stato cercato). La scelta resta a Zyruel.
-- [ ] **`prove\finestre-prova.py` è cambiato in [z]f e deve restare uguale in [z]t** (162: `Prova.davanti`, `porta_davanti` portata lì). Una sessione di
-  [z]t (`dev-zt`) copia il file dal ramo di [z]f; da qui non si tocca la copia di [z]t.
 
 - [ ] **La coda delle dimensioni e delle destinazioni non conta l'altro riquadro se la finestra del confronto nasce dietro**
   (dubbio, prove a schermo del 21/12/2026; `dirsize.cpp`, `dirSizeQueueCurrent`/`dsMayQueue`). Passi: cartelle a e b con
@@ -147,14 +196,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   vero) i due riquadri sono pieni entro qualche secondo, quindi è un caso di finestra in secondo piano: DESIGN §7 dice
   che la coda segue la finestra attiva e finisce il conto quando si torna da lei. Da decidere se «portata davanti» deve
   bastare a far ripartire la coda per l'altro riquadro, o se è un limite voluto.
-- [ ] **Il confronto: due nit del controllo del 162** (`dirsize.cpp`, `compare.cpp`/`menu.cpp`). (a) `DS.keep` (per `dsTrim`) protegge
-  solo le sottocartelle dell'attivo: i totali dell'altro lato, nella finestra del confronto, possono essere tolti dalla cache oltre
-  `kDsCacheMax` (caso raro, solo con cache piena) e si rifanno al giro dopo. (b) `cmpCopyRight(&vertical)` e le voci «Copia ↓/↑»
-  (`menu.cpp`) servivano ai riquadri uno sopra l'altro: la finestra del confronto ha sempre i due lati affiancati, quindi il ramo
-  verticale è forse irraggiungibile (si può dividere una finestra del confronto? **verificato il 21/12: no**, `cmpWinRefuses` in
-  `menu.cpp` rifiuta «Dividi a destra» e «Dividi in basso» e Alt+Maiusc+→ e ↓ danno «Questo comando non c'è nella finestra del
-  confronto», senza schede né trascinamento di riquadri: i due lati non cambiano mai posto, quindi `cmpLayoutMoved` e il ramo
-  verticale non sono raggiungibili nella finestra del confronto); si toglie.
 - [ ] **«Chiudi» dal menu dell'icona, se l'icona non si toglie, apre una finestra completa solo per dirlo** (dubbio;
   `launcher.cpp`, `launcherAct` `LCH_QUIT`). Senza finestre di [z]f, `launcherNotice` lancia un processo con `--avviso=`:
   per questo avviso va meglio l'avviso a comparsa del motore (`popupNoticeShow`).
@@ -190,12 +231,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   8 ore (circa 3400 giri) cresce di 100 MB al massimo, contro oltre 1 GB di prima. Prompt 165 (21/12/2026): la prova da
   3000 giri non è stata lanciata (circa 7 ore, il PC resta occupato): Zyruel ha detto no (21/12/2026), non si lancia; la
   voce resta aperta solo se la memoria torna a salire.
-- [ ] **Un lotto di esiti rifà la vista durante un gesto, se la vista dipende dallo Stato** (controllo del prompt 148,
-  dubbio; `onCmpDeep`). Ora `onCmpDeep` rifà la vista solo con ordinamento, gruppo o filtro per Stato
-  (`cmpViewUsesState`): negli altri casi solo `A.dirty`, e la prova `contenuto-grande ordina` lo mostra giusto.
-  Resta il caso con l'ordine per Stato e un gesto in corso (rettangolo, trascinamento): ogni lotto (100 ms)
-  riordina e le voci si muovono sotto il mouse. Da provare con una visita lunga; se serve, tenere il lotto finché
-  il gesto dura.
 - [ ] **Copia → e Copia ←: la cartella di arrivo creata dalla copia resta, vuota, dopo Ctrl+Z** (prompt 147, 19/12; documentata
   in DESIGN §7 dal 162, che la tiene com'è: resta l'idea di toglierla). Quando la cartella di fronte «manca» la crea `runSync`
   (`dirsCreate`) e non è nell'operazione d'annullamento, perché potrebbe aver preso altro nel frattempo. Registrarla come
@@ -243,11 +278,6 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   2,9–3 s, misurato in `build\z-f-log.txt`, «zip: estrazione») e il file intero resta nella cartella temporanea. Con uno zip
   normale (zlib livello 6) si ferma subito e il file a metà si toglie (provato lo stesso giorno). Idea: controllare anche dentro il
   blocco, ogni N byte di uscita (per esempio a ogni `flush`).
-- [ ] **`Prova.davanti`: la stessa modifica in [z]t** (prompt 146b, 162). In [z]f `Prova.davanti` (`prove\finestre-prova.py`) ora
-  va davanti senza tasti (`_davanti_senza_tasti`: `AttachThreadInput` e `SetForegroundWindow`, solo a PC fermo da `LIBERO_S`)
-  quando davanti non c'è una finestra della prova; `finestre-prova.py` deve restare uguale in [z]f e [z]t: la stessa modifica
-  nel repository di [z]t. Stesso file, anche `Prova.rotella(h, scatti, fx=None, fy=None)` (prompt 168): la rotellina in un punto dell'area
-  interna a frazioni fx, fy; senza, al centro della finestra come prima.
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
   `\\server\condivisione\sub` e Invio si apriva "sub" vuota; con `\\server\condivisione\` e Invio
@@ -275,22 +305,8 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   se mai si vede. Visto il 167: `ERROR_NO_NET_OR_BAD_PATH` (1203) conta come «non risponde» da solo, come in `netDown`,
   anche se Windows lo dà pure per un percorso di rete malformato.
 
-- [ ] **`tabella-misura.exe verifica` va in errore di memoria** (visto al prompt 176; `prove\tabella-misura.cpp` o il
-  motore della tabella, `dev-core`). `build.bat prova prove\tabella-misura.cpp`, poi `build\tabella-misura.exe
-  verifica`: "Segmentation fault" (uscita 139), anche compilato col `build.bat` di prima e anche sul codice di
-  `200728d` (`bash prove\confronto.sh` si ferma lì, sull'exe "prima"). La causa non è cercata: finché c'è, la
-  verifica "prima e dopo" della tabella non si può fare.
-- [ ] **`prove\grafico-misura.cpp` non compila più** (visto al prompt 176, `dev-core`): `core/text.cpp(627)`, errore
-  C2129, `workStartFailed` dichiarata e mai definita nel programma; anche col `build.bat` di prima. Gli manca la
-  parte del motore che la definisce (o il suo stub).
-- [ ] **Le prove delle protezioni di `build.bat` non sono in `prove\`** (prompt 176). Ambiente finto (`PATH`, `CL`,
-  `ComSpec`, `CD`, variabili di Visual Studio), strumenti finti, script piantati nella radice e due compilazioni insieme
-  (release e dev, due release) sono stati provati con script usa e getta: un aggiornamento di Visual Studio o un cambio
-  di `build.bat` li vorrebbe di nuovo. Un `prove\build-ambiente.py` che li rifà, con l'ambiente impostato solo nel
-  processo della prova.
 - [ ] **Le due prove della casella del filtro rifanno le stesse parti** (controllo del prompt 184).
   `filtro-casella-prova.py` ([z]f, su `dev-zf` dal prompt 183) e `zt-filtro-casella-prova.py` hanno ciascuna la
   sua `Finestra` (messaggi, `lontano`, `vedi`, `resta`), `ritaglio`, `letti` e il giro di `--caso`. Una correzione
   a una non arriva all'altra. Proposta: portare queste parti in `finestra-prova.py`, uguale nelle due app, e far
   usare quelle ai due script.
-

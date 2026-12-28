@@ -20,6 +20,7 @@ static void appFrameBegin(double dt) {
     // gruppo aperto: i glifi della banda non ci sono più, il menu resterebbe senza il suo
     if (A.sidebar.visible && A.menu.open && A.menu.kind == MENU_SIDEGROUP) menuClose();
     previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
+    menuAimCheck(); // un menu sui file di prima si chiude; prima dell'hover, che a menu aperto non segue la lista
     hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
 }
 
@@ -160,6 +161,11 @@ static void drawGroupHeads(float s0, float ox, float oy) {
     tableGroupHeadsDraw(A, lines(), s0, ox, oy, g_paneOther ? -1 : A.groupHover, [gc](const Group& g) { return colValueLabel(gc, g.v); });
 }
 
+// La casella del nome, al posto del nome della voce in rinomina
+static void drawRenameField(float x, float y, float w, float h) {
+    drawField(A.renameField, x, y, w, h, nullptr, 1.0f, listHasKeys());
+}
+
 // Voci della lista di App (virtualizzate: solo quelle visibili), cursore, rettangolo e barra di
 // scorrimento: la lista principale e, nel suo PaneScope, l'anteprima di una cartella (preview:
 // niente copertura a destra in Elenco, il ritaglio lo fa chi chiama; le colonne le decide
@@ -206,7 +212,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             float dy = A.listTop - oy;
             drawThumb(i, Box{ p.thumb.x, p.thumb.y + dy, p.thumb.w, p.thumb.h }, hidden, now, preview);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
-                drawField(A.renameField, p.name.x, p.name.y + dy, p.name.w, A.rowH);
+                drawRenameField(p.name.x, p.name.y + dy, p.name.w, A.rowH);
             else {
                 int n;
                 const wchar_t* nm = shownName(A.cur, e, n);
@@ -228,7 +234,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             float nx = p.nameX - ox, ne = p.nameEnd - ox;
             drawRowIcon(e, p.iconX - ox, y + floorf((A.rowH - iconS) * 0.5f), now);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
-                drawField(A.renameField, nx - px(ui::FIELD_PAD), y + 1, ne + px(ui::GAP_S) - nx, A.rowH - 2);
+                drawRenameField(nx - px(ui::FIELD_PAD), y + 1, ne + px(ui::GAP_S) - nx, A.rowH - 2);
             else {
                 int n, keep;
                 const wchar_t* nm = shownName(A.cur, e, n, &keep);
@@ -249,7 +255,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             bool hidden = (e.attr & FILE_ATTRIBUTE_HIDDEN) != 0;
             uint32_t dimC = isSel(A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
             if (A.renaming && (int)A.view[i] == A.renameEntry)
-                drawField(A.renameField, nameX - px(ui::FIELD_PAD), y + 1, A.nameEnd + A.padX - nameX, A.rowH - 2);
+                drawRenameField(nameX - px(ui::FIELD_PAD), y + 1, A.nameEnd + A.padX - nameX, A.rowH - 2);
             else {
                 int n, keep;
                 const wchar_t* nm = shownName(A.cur, e, n, &keep);
@@ -393,7 +399,6 @@ static void paneDraw(double dt, double now) {
         }
     }
     {
-        wchar_t buf[256];
         float y = sy0 + textOff;
         float fx = A.fltX;
         // A destra la vista con lo zoom; prima, dopo una barretta, contatori di cartelle e file (della
@@ -421,23 +426,40 @@ static void paneDraw(double dt, double now) {
             int dirs = viewDirs();
             rightX = drawBarCounts(rightX, sy0, dirs, (int)A.view.size() - dirs, false);
         }
-        // Finestra del confronto, riquadro di destra: «Per contenuto». Il filtro ha la precedenza: nel riquadro stretto
-        // cade prima l'etichetta, poi la pillola
-        rightX = drawBarCmpSwitch(rightX, A.fltX + (A.statusH - px(ui::GAP_XS) * 2) * ui::FILTER_MIN + px(ui::GAP_L), sy0, dt);
-        drawBarFilter(rightX, sy0, dt, false);
-        float leftX = fx + A.fltW + px(ui::GAP_L);
+        // La selezione si conta prima di ciò che sta nel mezzo: l'avanzamento del confronto le lascia il posto
+        wchar_t selText[128];
+        int selN = 0;
         if (A.cur) {
             uint64_t bytes = 0;
             int k = selCount(&bytes);
             if (k > 1) {
                 wchar_t sz[32];
                 fmtSize(bytes, sz);
-                int n = _snwprintf(buf, 255, L"%s selezionati%s%s   \x00B7   ", withThousands((uint64_t)k).c_str(),
-                                   bytes ? L"  " : L"", bytes ? sz : L"");
-                float sx = std::max(leftX, rightX - textWidth(buf, n));
-                drawText(sx, y, buf, n, C_ACCENT, rightX);
-                rightX = sx;
+                selN = _snwprintf(selText, 127, L"%s selezionati%s%s   \x00B7   ", withThousands((uint64_t)k).c_str(),
+                                  bytes ? L"  " : L"", bytes ? sz : L"");
             }
+        }
+        // Finestra del confronto, riquadro di destra: «Per contenuto». Il filtro ha la precedenza: nel riquadro stretto
+        // cade prima l'etichetta, poi la pillola
+        const float fltMin = (A.statusH - px(ui::GAP_XS) * 2) * ui::FILTER_MIN;
+        rightX = drawBarCmpSwitch(rightX, A.fltX + fltMin + px(ui::GAP_L), sy0, dt);
+        // L'avanzamento del confronto sta nel posto che resta: un filtro in uso tiene la sua larghezza, uno vuoto si
+        // stringe fino al minimo; un avviso nella barra ha la precedenza
+        float fltRight = rightX;
+        if (A.note.text.empty()) {
+            const float keep = !A.filter.empty() || A.fltFocus ? A.fltWant : fltMin;
+            const float selW = selN ? (float)textWidth(selText, selN) : 0.0f;
+            const float r = drawBarCmpProgress(rightX, A.fltX + keep + px(ui::GAP_L) + selW, sy0);
+            // Con l'avanzamento il filtro non si allarga nel posto contato per la selezione
+            fltRight = r < rightX ? r - selW : r;
+            rightX = r;
+        }
+        drawBarFilter(fltRight, sy0, dt, false);
+        float leftX = fx + A.fltW + px(ui::GAP_L);
+        if (selN) {
+            float sx = std::max(leftX, rightX - textWidth(selText, selN));
+            drawText(sx, y, selText, selN, C_ACCENT, rightX);
+            rightX = sx;
         }
         float leftMax = rightX - px(ui::GAP_L);
         // L'avviso è del riquadro: si legge nella sua barra, anche se non è attivo (DESIGN §7)
@@ -627,6 +649,7 @@ static void appStatsRows(StatsRows& s, int part) {
 // dal fondo già pulito e dai quad già mappati (render)
 static void appDrawWindow(double dt, double now) {
     thumbsBeginFrame(); // risultati arrivati e potature delle miniature: della finestra, una volta per frame
+    filterFocusKeep();  // la casella del filtro non resta accesa se i tasti sono passati altrove
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
     sidebarFootDraw(dt, updBadge()); // dopo le voci: ⚙ in fondo alla barra le copre; chiusa, la banda (pallino: versione nuova pronta)

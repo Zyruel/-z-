@@ -1,6 +1,6 @@
 ---
 name: orchestra
-description: Orchestrare una catena di prompt della coda con sessioni figlie, una per prompt e una revisione esterna dopo ognuno, mentre Zyruel non c'è. Brief pronti per il figlio e per il revisore, primo passo EnterWorktree, regole da sessione figlia, resoconti, scelte che passano da una sola lista, e i tre numeri della revisione (punti veri di codice, di prove o documenti, falsi allarmi). Da usare quando Zyruel chiede «orchestra i /next dal N al M» o di chiudere in autonomia un gruppo di prompt.
+description: Orchestrare una catena di prompt della coda con sessioni figlie, una per prompt e una revisione esterna ristretta dopo ogni prompt di codice, mentre Zyruel non c'è. Brief pronti per il figlio e per il revisore, primo passo EnterWorktree, regole da sessione figlia, resoconti, scelte che passano da una sola lista, e i tre numeri della revisione (punti veri di codice, di prove o documenti, falsi allarmi). Da usare quando Zyruel chiede «orchestra i /next dal N al M» o di chiudere in autonomia un gruppo di prompt.
 ---
 
 # /orchestra — una catena di prompt in sessioni figlie
@@ -20,9 +20,12 @@ difetto vero.
 - L'ordine viene dal README della coda (`docs/prompt/README.md`, colonna «Dopo»): due prompt che
   toccano gli stessi file, documenti compresi, vanno uno dopo l'altro; sul motore un solo figlio per
   volta. Un prompt di correzioni oltre circa 6 voci si divide prima (regola del README).
-- Una riga a Zyruel: l'ordine, quanti figli e quante revisioni. Se vuole cambiare, ora.
-- Se `coda.py start` non riconosce la riga perché il link è `[NNN · titolo](…)` (zw#18, aperta),
-  il figlio marca «in corso» con Edit; i file di `zw` non si toccano.
+- **Al terzo prompt sullo stesso tema ci si ferma** (`CLAUDE.md`, "Il lavoro"): si conta prima di
+  lanciare, e di nuovo prima di scrivere prompt dalle scelte che una catena ha lasciato. Nella
+  1.0.0-beta.17 cinque giri «scelte → prompt → catena» di fila, fermati da Zyruel.
+- Una riga a Zyruel: l'ordine, quanti figli e quante revisioni. Se vuole cambiare, ora. Nella stessa
+  domanda il modo: **subagenti** (la catena va avanti da sola) o **sessioni** (si aprono e si
+  seguono, ma l'app può chiedere un «avanti» per ognuna: 10 nella catena 203–208).
 
 ## 2. Il figlio (un prompt)
 
@@ -40,7 +43,8 @@ autonomia», le decisioni già prese sono nel prompt. Brief:
 > principale. Comincia con `git merge dev` (e `git merge <altro ramo>`
 > se serve: `<perché>`). Per ogni punto `/zw:fix` (prima il caso che fallisce), zero avvisi MSVC e zig,
 > `/controllo` sul codice toccato, ogni rilievo corretto o scritto in `da-sistemare.md` (mai solo in
-> chat), ARCHITETTURA e NOVITA, `/zw:close`. Alla chiusura commit senza chiedere sul ramo dell'area e
+> chat), ARCHITETTURA e NOVITA, `/zw:close`. Mentre correggi lancia solo il caso toccato (`--caso`); le
+> suite intere una volta sola, alla fine (`CLAUDE.md`, "Provare"). Alla chiusura commit senza chiedere sul ramo dell'area e
 > la «Coda:» su `dev`, push dei rami committati (mai `main`).
 > Non toccare: `<prompt in parallelo o dopo>`, `<aree>`.
 > Regole da sessione figlia: non cambiare `.claude/` della cartella principale; scrivi nel resoconto
@@ -57,8 +61,9 @@ autonomia», le decisioni già prese sono nel prompt. Brief:
 ## 3. Alla nota del figlio
 
 Una nota è il resoconto del figlio, non una prova: guarda `git log` del ramo, il diff e la coda prima
-di dire «fatto». Applica le modifiche a `.claude/` che il resoconto elenca. Le voci «Da decidere» si
-raccolgono in un elenco unico per Zyruel (nella beta.16 `locale/scelte-da-decidere-2026-12-20.md`),
+di dire «fatto». Applica le modifiche a `.claude/` che il resoconto elenca. Le voci «Da decidere»
+(regole, perdita di dati, gusto; un caso di confine senza perdita di dati lo decidi tu, segnato come
+*Proposta*) si raccolgono in un elenco unico per Zyruel (nella beta.16 `locale/scelte-da-decidere-2026-12-20.md`),
 da far decidere con `/zw:decide` quando c'è: un figlio non lo interrompe. Una domanda che un figlio
 deve per forza fare passa da te con `SendMessage`, non da uno screenshot di Zyruel (4 messaggi così
 nella beta.16). Niente polling: il figlio ti richiama da solo.
@@ -84,7 +89,12 @@ La catena va avanti da sola, senza messaggi di Zyruel. Provato nella catena 179�
   il subagente non chiama `EnterWorktree`, `update_plan`, `wrap_up`, `start_session`.
 - I brief sono quelli delle sezioni 2 e 4 con queste differenze; `effort` come dice il prompt.
 
-## 4. La revisione esterna (un figlio per prompt chiuso)
+## 4. La revisione esterna ristretta (un figlio per prompt di codice)
+
+**Ristretta, e solo sul codice** (Zyruel, 28/12/2026). Un prompt che tocca solo `prove/` e documenti
+non ha revisione esterna: chi lo fa lancia una volta ogni script che importa ciò che ha cambiato (nel
+183 `menu-lista-prova.py` non partiva più). Nella 1.0.0-beta.17, 38 revisioni: 71 punti di codice,
+170 di prove o documenti, 74 falsi allarmi; sui cinque prompt di sole prove, 72 M token e 0 di codice.
 
 Contesto pulito: **senza il resoconto del figlio**, apposta; il prompt si legge dalla storia di git
 (`git show <commit>:docs/prompt/NNN-….md`), il lavoro dal diff dei commit. Stessi parametri di avvio,
@@ -96,23 +106,31 @@ titolo «Revisione esterna del prompt NNN (…)». Brief:
 > In ordine: (1) confronta punto per punto «Da fare» e «Fatto quando» con ciò che il codice fa, senza
 > fidarti di commenti e messaggi di commit; (2) cerca difetti di correttezza, in particolare `<l'area
 > a rischio: thread, attese sul thread dell'interfaccia, cancellazioni, rete, …>`, e usa `/controllo`;
-> (3) rifai le prove, e per ogni correzione vedi che la prova **fallisce senza**, in una copia
+> (3) rifai le prove dei casi toccati (`--caso`; le suite intere le ha già lanciate chi ha fatto il
+> prompt, non rilanciarle), e per ogni correzione vedi che la prova **fallisce senza**, in una copia
 > temporanea fuori dal ramo (`git worktree add` fuori dal repository, poi `git worktree remove
 > --force`); se il prompt cambia il motore, unisci `dev-core` in copie temporanee delle app e
 > compila (non committare); (4) controlla ARCHITETTURA, NOVITA e DESIGN contro il codice; (5) correggi
-> sul ramo ogni rilievo, i nit compresi; ciò che chiede una scelta di Zyruel o è fuori area va in
-> `da-sistemare.md` (da `dev-zf`) o nel resoconto con file, scenario e motivo; commit «Revisione NNN:
-> …» e push (mai `main`). Stesse regole da sessione figlia del prompt.
+> sul ramo **solo** ciò che viola una regola scritta (`CLAUDE.md`, DESIGN), perde dati, fa agire un
+> comando sul file sbagliato, non compila o dà avvisi, fa fallire una prova o la fa passare a torto,
+> o rende falso un documento. Il resto (stile, un nome, un caso di confine che rispetta le regole) è
+> una riga nel resoconto: niente correzione, niente voce, niente scelta. Un difetto vero fuori area o
+> una regola che manca va in `da-sistemare.md` (da `dev-zf`) con file, scenario e motivo; commit
+> «Revisione NNN: …» e push (mai `main`). Stesse regole da sessione figlia del prompt.
 > **Resoconto finale:** 5 righe di sintesi che cominciano con «Punti veri di codice N, di prove o
 > documenti M, falsi allarmi K», poi i rilievi numerati (gravità, `file:riga`, scenario, «corretto» /
 > «scritto in …» / «non corretto perché …»), poi cosa hai provato e cosa no, con gli hash.
 
-I tre numeri servono a `/zw:review`: token della revisione divisi per N. Saltare una revisione non è
-una scelta dell'orchestratrice: la pratica la decide Zyruel.
+I tre numeri servono a `/zw:review`: token della revisione divisi per N. Saltare la revisione di un
+prompt di codice, anche di un riordino, non è una scelta dell'orchestratrice: nella 1.0.0-beta.17 due
+riordini su quattro (204 e 208) avevano difetti veri.
 
 ## 5. Chiusura
 
 Un riepilogo a Zyruel in italiano: per prompt, figlio e revisione (hash, i tre numeri, token dalla
 nota), cosa non è provato e perché, cosa resta in `da-sistemare.md` o nell'elenco delle scelte.
+Una modifica a `.claude/` approvata e non applicata (l'orchestratrice può essere a sua volta una
+sessione figlia) non resta nel riepilogo: va in `da-sistemare.md` con il testo esatto. Nella
+1.0.0-beta.17 due si sono perse «per la sessione madre».
 Le sessioni dei figli si archiviano solo con il sì di Zyruel. Se un passo si è ripetuto a mano (un
 errore, un brief da correggere), la correzione va in questo file, non in memoria.

@@ -26,9 +26,16 @@ static int wheelSteps(float lines) {
     return n;
 }
 
-// Qualcosa si muove ancora: un'animazione del motore (UI.animActive) o dell'app (appAnimating). Il menu a
-// comparsa e l'avviso a comparsa (UI.popupWin) non hanno un'app dietro: solo le loro
-static bool animating() { return UI.animActive || (!UI.popupWin && appAnimating()); }
+// La finestra si vede: non è nascosta né ridotta a icona. Un'animazione continua (drawSpinner) lì non ha
+// niente da mostrare: a icona render userebbe le misure di prima (gfxResize ignora 0×0) e disegnerebbe
+// a vuoto a ogni vsync, con la CPU che brucia. WM_SHOWWINDOW e WM_SIZE (uiWndProc) ridisegnano quando torna
+static bool windowSeen() { return UI.hwnd && IsWindowVisible(UI.hwnd) && !IsIconic(UI.hwnd); }
+
+// Qualcosa si muove ancora, in una finestra che si vede: un'animazione del motore (UI.animActive) o dell'app
+// (appAnimating). Il menu a comparsa e l'avviso a comparsa (UI.popupWin) non hanno un'app dietro: solo le
+// loro. Una finestra che non si vede non anima: UI.animActive e lo stato dell'app restano dov'erano e
+// ripartono da lì quando torna
+static bool animating() { return (UI.animActive || (!UI.popupWin && appAnimating())) && windowSeen(); }
 
 // Il disegno dell'avviso a comparsa (core/popup.cpp, dopo)
 static void popupNoticeDraw(double dt);
@@ -266,6 +273,12 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     case WM_ACTIVATE:
         if (LOWORD(wp) == WA_INACTIVE) tipPressClear();
         break;
+    case WM_SETFOCUS: case WM_KILLFOCUS: // la tastiera va e viene con un'altra applicazione, un dialogo, un menu a comparsa
+        UI.keysAway = msg == WM_KILLFOCUS;
+        UI.dirty = true;
+        // Sono messaggi mandati: GetMessageW li esegue senza ritornare, e il frame aspetterebbe il prossimo in coda
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+        break;
     }
     if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
         msg == WM_NCLBUTTONDOWN) {
@@ -301,6 +314,10 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     case WM_ENTERSIZEMOVE:
         UI.inSizeMove = true;
         return false;
+    case WM_SHOWWINDOW: // da nascosta a visibile (la ripresa da icona è WM_SIZE): il frame che le animazioni non hanno disegnato
+        UI.prevAnimating = false; // nascosta, nessun frame ha avanzato il tempo: il primo di dopo avanza di un vsync, non della pausa
+        if (wp) { UI.dirty = true; PostMessageW(hwnd, WM_NULL, 0, 0); } // il ciclo aspetta in GetMessageW: un messaggio lo sveglia
+        return false;
     case WM_EXITSIZEMOVE:
         UI.inSizeMove = false;
         UI.dirty = true; // in [z]f l'anteprima di un'immagine si rifà alla misura finale
@@ -310,7 +327,14 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
         if (UI.viewWnd) MoveWindow(UI.viewWnd, 0, 0, LOWORD(lp), HIWORD(lp), FALSE);
         gfxResize(LOWORD(lp), HIWORD(lp));
         appResized();
-        if (G.swap && LOWORD(lp) > 0) { UI.dirty = true; render(); } // ridimensionamento fluido
+        if (wp == SIZE_MINIMIZED) UI.prevAnimating = false; // come nascosta (WM_SHOWWINDOW): al ritorno il tempo riparte da un vsync
+        if (G.swap && LOWORD(lp) > 0) {
+            UI.dirty = true; // ridimensionamento fluido
+            render();
+            // Il messaggio è mandato: se il ciclo aspettava in GetMessageW (la ripresa da icona senza WM_PAINT né fuoco)
+            // non ritorna, e l'animazione che questo frame ha chiesto aspetterebbe il messaggio dopo
+            if (animating()) PostMessageW(hwnd, WM_NULL, 0, 0);
+        }
         return true;
     case WM_PAINT: {
         PAINTSTRUCT ps;

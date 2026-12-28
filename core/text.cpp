@@ -595,9 +595,35 @@ static bool clipOpen(HWND owner) {
     }
 }
 
-static std::wstring clipGetText(HWND h) {
+// Il programma che tiene aperti gli appunti, per l'avviso; vuoto se non si sa (aperti senza finestra)
+static std::wstring clipHolder() {
+    DWORD pid = 0;
+    HWND w = GetOpenClipboardWindow();
+    if (!w || !GetWindowThreadProcessId(w, &pid)) return L"";
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return L"";
+    wchar_t buf[MAX_PATH];
+    DWORD n = MAX_PATH;
+    std::wstring r;
+    if (QueryFullProcessImageNameW(h, 0, buf, &n)) {
+        const wchar_t* s = wcsrchr(buf, L'\\');
+        r = s ? s + 1 : buf;
+    }
+    CloseHandle(h);
+    return r;
+}
+
+// Il testo (la prima riga). opened: gli appunti si sono aperti; se no err è il codice di Windows e holder
+// chi li teneva, se si sa: chi chiede lo dice (clipTextNotice), perché «niente testo» e «appunti vuoti» non
+// sono la stessa cosa
+static std::wstring clipGetText(HWND h, bool& opened, DWORD& err, std::wstring& holder) {
     std::wstring t;
-    if (!clipOpen(h)) return t;
+    opened = clipOpen(h);
+    if (!opened) {
+        err = GetLastError();
+        holder = clipHolder();
+        return t;
+    }
     HANDLE d = GetClipboardData(CF_UNICODETEXT);
     if (d) {
         const wchar_t* p = (const wchar_t*)GlobalLock(d);
@@ -612,12 +638,22 @@ static std::wstring clipGetText(HWND h) {
 // Ctrl+V legge il testo su un thread: GetClipboardData, se chi possiede gli appunti li prepara solo
 // quando servono (rendering ritardato: Office, per esempio), aspetta un altro processo senza limite.
 // Il testo arriva alla finestra qualche millisecondo dopo (WM_APP_CLIPTEXT, onClipText in input.cpp).
-struct ClipText { HWND hwnd; uint64_t gen; void* target; std::wstring text; };
+// opened, err e holder: l'esito dell'apertura degli appunti (clipTextNotice, core/notice.h, dice quando non si sono aperti)
+struct ClipText {
+    HWND hwnd;
+    uint64_t gen;
+    void* target;
+    std::wstring text;
+    bool opened = true;
+    DWORD err = 0;
+    std::wstring holder;
+};
 ZF_WORK(WM_APP_CLIPTEXT, ClipText)
 static thread_local uint64_t g_clipGen = 0; // vale solo l'ultima richiesta
 
 static void clipTextRun(std::unique_ptr<ClipText> c) {
-    c->text = clipGetText(nullptr);
+    c->text = clipGetText(nullptr, c->opened, c->err, c->holder);
+    if (!c->opened) hitchLog("appunti non letti", c->err, 0); // come «appunti non scritti»: chi legge il registro lo trova
     HWND h = c->hwnd;
     workPost<WM_APP_CLIPTEXT>(h, c.release());
 }
@@ -662,24 +698,6 @@ ZF_WORK(WM_APP_CLIPSET, ClipSet)
 // perché gli appunti sono uno solo (non nella parte della finestra che leggono i thread)
 static volatile LONG g_clipSetGen = 0;
 
-// Il programma che tiene aperti gli appunti, per l'avviso; vuoto se non si sa (aperti senza finestra)
-static std::wstring clipHolder() {
-    DWORD pid = 0;
-    HWND w = GetOpenClipboardWindow();
-    if (!w || !GetWindowThreadProcessId(w, &pid)) return L"";
-    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!h) return L"";
-    wchar_t buf[MAX_PATH];
-    DWORD n = MAX_PATH;
-    std::wstring r;
-    if (QueryFullProcessImageNameW(h, 0, buf, &n)) {
-        const wchar_t* s = wcsrchr(buf, L'\\');
-        r = s ? s + 1 : buf;
-    }
-    CloseHandle(h);
-    return r;
-}
-
 static void clipSetRun(std::unique_ptr<ClipSet> c) {
     double t0 = nowMs();
     // Proprietaria degli appunti è la finestra di [z]f, anche se li apre questo thread
@@ -722,14 +740,16 @@ static void clipSetRun(std::unique_ptr<ClipSet> c) {
     workPost<WM_APP_CLIPSET>(h, c.release());
 }
 
-// Prende raw (new ClipSet con hwnd, text, done, fail e, per Taglia, target/at/after)
-static void clipSetText(ClipSet* raw) {
+// Prende raw (new ClipSet con hwnd, text, done, fail e, per Taglia, target/at/after). Restituisce la
+// generazione della copia (ClipSet::gen), che chi taglia tiene per riconoscere il suo esito (TextField::cutGen)
+static LONG clipSetText(ClipSet* raw) {
     std::unique_ptr<ClipSet> c(raw);
-    c->gen = InterlockedIncrement(&g_clipSetGen);
-    if (workStart<clipSetRun>(c)) return;
+    LONG gen = c->gen = InterlockedIncrement(&g_clipSetGen);
+    if (workStart<clipSetRun>(c)) return gen;
     c->err = GetLastError(); // senza thread l'avviso dice comunque che il testo non è negli appunti
     HWND h = c->hwnd;
     workPost<WM_APP_CLIPSET>(h, c.release());
+    return gen;
 }
 
 // Frame disegnato per ultimo (lo conta render): una casella che non c'era nell'ultimo frame (pannello
@@ -748,11 +768,15 @@ struct TextField {
     // compreso) e il frame
     float bx = 0, by = 0, bw = 0, bh = 0, ox = 0;
     uint64_t frame = 0;
+    // L'ultimo Ctrl+X di questa casella (ClipSet::gen), 0 se non ce n'è uno che aspetta l'esito: solo il suo
+    // esito «non riuscito» rimette il testo, e solo se la casella è ancora quella del taglio: un testo nuovo
+    // (set), il fuoco perso o un'altra cartella (tableFilterForget) lo tolgono
+    LONG cutGen = 0;
 
     int selA() const { return std::min(anchor, caret); }
     int selB() const { return std::max(anchor, caret); }
     bool hasSel() const { return anchor != caret; }
-    void set(const std::wstring& t, int a, int c) { text = t; anchor = a; caret = c; scroll = 0; }
+    void set(const std::wstring& t, int a, int c) { text = t; anchor = a; caret = c; scroll = 0; cutGen = 0; }
     void eraseSel() {
         if (!hasSel()) return;
         int a = selA();
@@ -767,6 +791,7 @@ struct TextField {
     }
     // Un Taglia che gli appunti non hanno preso: il testo torna in at, di nuovo selezionato
     void restoreCut(int at, const std::wstring& s) {
+        cutGen = 0;
         text.insert((size_t)at, s);
         anchor = at;
         caret = at + (int)s.size();
@@ -860,8 +885,8 @@ struct TextField {
                         c->target = this;
                         c->at = caret;
                         c->after = text;
-                    }
-                    clipSetText(c);
+                        cutGen = clipSetText(c);
+                    } else clipSetText(c);
                 }
                 return true;
             }

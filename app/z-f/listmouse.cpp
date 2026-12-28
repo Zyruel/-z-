@@ -35,6 +35,8 @@ struct Marquee {
     bool preview = false;       // partito nell'anteprima: si aggiorna nel suo PaneScope (mqScope)
     std::vector<uint8_t> base;  // selezione prima del clic (per indice di voce)
     int sel = 0, anchor = -1;   // cursore e ancora prima del clic
+    bool moved = false;         // …e se il cursore era mosso (TabList::cursorMoved): torna con lui
+    uint32_t selGestures = 0;   // …e TabList::selGestures: Esc annulla anche il gesto contato
     bool lost = false;          // chiuso col tasto ancora premuto (un'altra cartella, Esc): fino al rilascio niente hover né tooltip
 };
 static thread_local Marquee* t_mq = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
@@ -133,8 +135,11 @@ static void mqAnchor(int r) {
     }
 }
 
+// Il rettangolo premuto o in corso (una rilettura con l'ordine per Destinazione: onListing)
+static bool mqHeld() { return MQ.armed || MQ.active; }
+
 static void mqEnd() {
-    bool was = MQ.armed || MQ.active;
+    bool was = mqHeld();
     MQ.armed = MQ.active = false;
     if (!was) return;
     // Col tasto ancora premuto il WM_MOUSEMOVE che segue ReleaseCapture rimetterebbe hover e tooltip
@@ -153,6 +158,8 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl, bool blank) {
     MQ.base = A.selFlags;
     MQ.sel = A.sel;
     MQ.anchor = A.anchor;
+    MQ.moved = A.cursorMoved;
+    MQ.selGestures = A.selGestures;
     MQ.cur = A.cur ? A.cur->id : 0;
     MQ.preview = g_inPane > 0;
     MQ.armed = true;
@@ -165,11 +172,12 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl, bool blank) {
             uint32_t ei = A.view[r];
             A.selFlags[ei] = !A.selFlags[ei];
             A.anchor = (int)ei;
-            A.sel = r;
+            cursorSet(r);
         } else {
             moveCursorTo(r, shift, ctrl);
         }
     } else if (!shift && !ctrl && !blank && groupHeadAt(x, y) < 0) {
+        if (selCount(nullptr)) A.selGestures++;
         selClear(); // clic sullo spazio vuoto: toglie la selezione, il cursore resta (come Explorer). Sull'intestazione di un gruppo il clic chiude o apre e basta
     }
     SetCapture(A.hwnd);
@@ -215,7 +223,11 @@ static void mqUpdate() {
     }
     if (any) { // ancora dove è partito, cursore dove è il mouse: Shift+frecce continua da qui
         A.anchor = (int)A.view[cellAt(MQ.x0, MQ.y0)];
-        A.sel = std::min(std::max(i0, cellAt(xc, yc)), i1 - 1);
+        cursorSet(std::min(std::max(i0, cellAt(xc, yc)), i1 - 1));
+    } else if (MQ.mode == MQ_REPLACE && std::find(MQ.base.begin(), MQ.base.end(), 1) != MQ.base.end()) {
+        // Partito dove il clic non toglie la selezione (un'intestazione di gruppo, una riga vuota del confronto), il
+        // rettangolo che non tocca niente la toglie lo stesso
+        A.selGestures = MQ.selGestures + 1;
     }
     A.dirty = true;
     A.mqMs = nowMs() - t0;
@@ -229,6 +241,7 @@ static void mqStart() {
     A.selFlags = MQ.base; // si riparte dalla selezione di prima del clic
     A.sel = MQ.sel;
     A.anchor = MQ.anchor;
+    A.cursorMoved = MQ.moved;
     A.hover = A.linkHover = A.groupHover = -1;
     tipHide();
     SetTimer(A.hwnd, 10, ui::DRAG_TICK, nullptr); // scorrimento vicino ai bordi
@@ -326,6 +339,8 @@ static bool mqCancel() {
         A.selFlags = MQ.base;
         A.sel = MQ.sel;
         A.anchor = MQ.anchor;
+        A.cursorMoved = MQ.moved;
+        A.selGestures = MQ.selGestures;
     }
     mqEnd();
     return true;

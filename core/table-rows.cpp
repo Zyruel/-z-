@@ -508,10 +508,20 @@ static void tableFilterBarPlace(TableFilterBar& b, const TableLines& ln) {
     b.fltWant = floorf(std::min(px(ui::FILTER_W), (ln.listR - ln.listX) * ui::FILTER_MAX));
 }
 static bool tableFilterDragEnd(TableFilterBar& b);
+// Il filtro è un altro anche se il testo è lo stesso e la casella ha ancora la tastiera (cambio di scheda,
+// di riquadro, di parte o di cartella), o la casella l'ha persa: ciò che aspettava dagli appunti, un Ctrl+V
+// o l'esito di un Ctrl+X, era per quello di prima. L'app lo chiama dove cambia il filtro di cui la casella
+// è la voce (in [z]f onListing e il cambio di riquadro) al posto di scrivere fltPaste a mano; il testo
+// diverso lo vede da sé tableFilterSync
+[[maybe_unused]] static void tableFilterForget(TableFilterBar& b) {
+    b.fltPaste = false;
+    b.fltField.cutGen = 0;
+}
 // Toglie la tastiera alla casella, col filtro com'è
 static void tableFilterBlur(TableFilterBar& b) {
     if (!b.fltFocus) return;
-    b.fltFocus = b.fltPaste = false;
+    b.fltFocus = false;
+    tableFilterForget(b);
     tableFilterDragEnd(b);
     UI.dirty = true;
 }
@@ -521,7 +531,7 @@ static void tableFilterSync(TableFilterBar& b, const TableState& st) {
     if (b.fltField.text == st.filter) return;
     int n = (int)st.filter.size();
     b.fltField.set(st.filter, n, n);
-    b.fltPaste = false; // il testo in arrivo era per il filtro di prima
+    tableFilterForget(b); // il testo in arrivo e l'esito di un taglio erano per il filtro di prima
 }
 
 // Il campo del filtro nella barra in fondo, alta la barra in y0: sempre visibile (si scrive ovunque
@@ -530,9 +540,10 @@ static void tableFilterSync(TableFilterBar& b, const TableState& st) {
 // quella dei nomi: il campo, che comincia come lo sfondo delle righe, si legge allineato alla lista.
 // Senza filtro dice quante voci si filtrano; con il fuoco è la casella. Con un filtro c'è la × che lo
 // toglie, ma non se lascerebbe al testo meno di un'altezza di testo (il testo conta più di lei: Esc
-// toglie il filtro). Col menu aperto, o se l'app dice che i tasti vanno altrove (appKeysElsewhere), niente
-// cursore, né nella casella né dopo il testo: il resto, fuoco compreso, resta com'è. loaded: la lista ha
-// delle righe da mostrare (in [z]f una cartella aperta); more: righe lette in parte, il numero è un minimo
+// toglie il filtro). Col menu aperto, con la finestra senza tastiera (UI.keysAway), o se l'app dice che i
+// tasti vanno altrove (appKeysElsewhere), niente cursore, né nella casella né dopo il testo: il resto,
+// fuoco compreso, resta com'è. loaded: la lista ha delle righe da mostrare (in [z]f una cartella aperta);
+// more: righe lette in parte, il numero è un minimo
 static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const TableLines& ln, float right, float y0,
                                double dt, bool loaded, bool more) {
     wchar_t buf[96];
@@ -551,7 +562,7 @@ static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const Ta
     b.fltClearW = filtering && b.fltClearFits ? fh : 0;
     hoverFadeUpdate(b.fltFade, b.fltClearW > 0 && b.fltClearHover ? 0 : -1, dt); // × in dissolvenza come ogni hover
     if (b.fltW <= 0) return;
-    bool caret = !UI.menu.open && !appKeysElsewhere(b); // un solo cursore dice dove finisce ciò che si scrive
+    bool caret = !UI.menu.open && !UI.keysAway && !appKeysElsewhere(b); // un solo cursore dice dove finisce ciò che si scrive
     float textR = fx + b.fltW - (b.fltClearW > 0 ? b.fltClearW : px(ui::GAP_S)); // il filtro scritto finisce qui
     rrect(fx, fy, b.fltW, fh, px(ui::R_S), C_INPUT);
     drawUiIcon(ln.iconX, fy, (float)I.size, fh, IC_FILTER, filtering ? C_ACCENT : C_FAINT);
@@ -687,9 +698,13 @@ enum FilterKey { FILTER_KEY_PASS, FILTER_KEY_TAKEN, FILTER_KEY_CHANGED };
     return tableFilterApply(b, st);
 }
 // Ctrl+X nella casella: il testo è già tolto; se gli appunti non lo prendono (WM_APP_CLIPSET) torna, se la
-// casella ha ancora il fuoco e il filtro è quello rimasto dopo il taglio. L'avviso (clipSetNotice) è dell'app
+// casella ha ancora il fuoco, il filtro è quello rimasto dopo il taglio e di quel taglio la casella non ha
+// perso niente: il segno è l'ultimo Ctrl+X della casella (TextField::cutGen), che il fuoco perso, un testo
+// diverso dal fuori (tableFilterSync) e tableFilterForget tolgono: il testo uguale e vuoto di un'altra
+// scheda o cartella non lo riceve. L'avviso (clipSetNotice) è dell'app
 [[maybe_unused]] static bool tableFilterClipRestore(TableFilterBar& b, TableState& st, const ClipSet& c) {
     if (c.skipped || c.ok || c.target != &b.fltField || !b.fltFocus || st.filter != c.after || c.at > (int)c.after.size()) return false;
+    if (!c.gen || c.gen != b.fltField.cutGen) return false;
     tableFilterSync(b, st);
     b.fltField.restoreCut(c.at, c.text);
     UI.dirty = true;

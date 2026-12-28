@@ -482,7 +482,11 @@ static bool favAdopt(std::vector<SideItem>& loaded) {
 static void onSideLoaded(SideLoad* L) {
     if (L->fast) {
         A.sideFastDone = true;
+        const bool byContent = A.cmpByContent;
         if (settingsLoaded(L->settings)) fontCreate(A.scale);
+        // Le liste della finestra del confronto possono arrivare prima del file: il confronto chiesto finora ha il
+        // «Per contenuto» predefinito e si rifà
+        if (A.cmpByContent != byContent) cmpOptionChanged();
         if (A.cmpWin) { // com'erano nel file la barra laterale e l'anteprima, che la finestra del confronto tiene chiuse (cmpWinQuiet)
             A.cmpSideWas = A.sidebar.visible;
             A.cmpPrevWas = A.prevOpen;
@@ -754,6 +758,7 @@ static void onFavOpen(FavOpen* o) {
 // app, come il doppio clic nella lista, e in una nuova scheda la cartella che lo contiene, con il
 // file selezionato (scelta di Zyruel: "nuova scheda" vuol dire la stessa cosa ovunque)
 static void sideOpen(const SideItem& it, bool newTab) {
+    if (renameBlocks(it.path)) return; // prima della verifica del preferito, che lo troverebbe già sparito
     if (favPlain(it)) {
         if (newTab) linkReveal(it.path, true);
         else favOpenStart(it.path);

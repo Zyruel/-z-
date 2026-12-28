@@ -78,19 +78,24 @@ static std::wstring pairTarget(const std::wstring& path, int me) {
     return ro.substr(0, m) + path.substr(n); // path[n] è il '\' che insidePath ha già verificato
 }
 
-// La finestra del confronto non può restare com'è (una cartella di partenza sparita o rinominata da fuori, il
-// collegamento che non riesce): si chiude, e il perché lo dice un avviso a comparsa del motore, che resta quando la
-// finestra se n'è andata (notice() sparirebbe con lei). DESIGN §7, «Confrontare». Una volta sola
-static void cmpWinClose(const wchar_t* why) {
-    if (!A.cmpWin || A.cmpClosing) return;
-    A.cmpClosing = true;
+// Un errore che deve restare quando la finestra se ne va (notice() sparirebbe con lei): l'avviso a comparsa del
+// motore. Vive quanto il processo: chiusa l'ultima finestra sparisce con lui
+static void popupError(const wchar_t* text) {
     PopupNoticeReq r;
-    r.text = why;
+    r.text = text;
     r.info = false;
     r.fontPx = F.px;
     r.face = F.face;
     r.animations = UI.animations;
     popupNoticeShow(r); // false: il thread non parte, e la finestra si chiude senza dirlo (nel registro lo scrive il motore)
+}
+
+// La finestra del confronto non può restare com'è (una cartella di partenza sparita o rinominata da fuori, il
+// collegamento che non riesce): si chiude, e il perché lo dice popupError. DESIGN §7, «Confrontare». Una volta sola
+static void cmpWinClose(const wchar_t* why) {
+    if (!A.cmpWin || A.cmpClosing) return;
+    A.cmpClosing = true;
+    popupError(why);
     PostMessageW(A.hwnd, WM_CLOSE, 0, 0);
 }
 // Una cartella di partenza non c'è più (eliminata, spostata o rinominata da fuori). Il testo è corto di

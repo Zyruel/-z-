@@ -2104,10 +2104,14 @@ static void pvPump() {
     }
     std::unique_ptr<PvReq> r(PV.pending);
     PV.pending = nullptr;
+    // Prima di workStart (workStartFailed legge subito il suo codice). Con una rinomina aperta il pannello che si
+    // svuota la toglie: l'avviso lo dice insieme al motivo
+    const wchar_t* fail = PV.pane.renaming ? L"Nome non applicato: impossibile aprire l'anteprima"
+                                           : L"Impossibile aprire l'anteprima";
     if (!workStart<pvRun>(r)) {
         // Senza thread nessun risultato arriverà: «caricamento…» non finirebbe mai. Si dice perché e il
         // pannello torna vuoto; il prossimo cambio di voce riprova
-        workStartFailed(L"Impossibile aprire l'anteprima");
+        workStartFailed(fail);
         pvClear();
         return;
     }
@@ -2172,10 +2176,20 @@ static void pvThumbDragStop() {
     tableScrollBarEnd(PV.pane, PV.pane, true);
 }
 
+// La casella di rinomina dell'anteprima sta per sparire perché la voce della lista è cambiata (un'altra cartella,
+// un file, o niente da mostrare), la cartella non si legge più o il pannello si chiude (why): il nome scritto non si
+// applica, e un avviso lo dice (DESIGN §8). Non per la stessa cartella riletta: lì la casella resta, se la voce c'è
+// ancora
+static const wchar_t* const kPvRenameClosed = L"Nome non applicato: l'anteprima è chiusa";
+static void pvRenameLost(const wchar_t* why = L"Nome non applicato: l'anteprima è cambiata") {
+    if (PV.pane.renaming) notice(why, false);
+}
+
 // La cartella non è più mostrata: via la sua lista (e la tastiera torna alla lista principale)
 static void pvPaneClear() {
     previewWatch(nullptr);
     pvThumbDragStop();
+    tableFilterBlur(PV.pane); // un trascinamento nella sua casella lascia il mouse
     delete PV.pane.cur;
     PV.pane = ListPane();
     PV.keys = false;
@@ -2199,7 +2213,7 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     p.zoom = A.prevZoom;
     if (same && p.cur) { // la geometria dell'ultimo frame resta: serve a tenere in vista il cursore
         PaneScope ps(&PV.pane);
-        listReload(l, PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet);
+        listReload(l, PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet, partial);
         // La voce nuova o rinominata può stare oltre il punto dove la lettura si è fermata: non la si
         // aspetta, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza motivo
         if (partial) { PV.selectAfter.clear(); PV.renameAfter = false; PV.selectNote.clear(); }
@@ -2210,11 +2224,14 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     p.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order); // come la lista (listReload): non resta l'ordine della cartella di prima
     p.filter.clear(); // i filtri sono della cartella mostrata
+    p.fltPaste = false; // un Ctrl+V chiesto per la cartella di prima non entra in questa
     p.colFilter.clear();
     p.view = p.order;
     p.counts.dirty = true; // l può stare all'indirizzo del Listing di prima
     p.selFlags.assign(l->e.size(), 0);
     p.sel = 0;
+    p.cursorMoved = false;
+    p.selGestures = 0;
     p.anchor = -1;
     p.renaming = false;
     pvThumbDragStop();
@@ -2252,7 +2269,7 @@ static void pvClear() {
 
 static void previewSync() {
     if (A.prevW <= 0) { // chiuso o senza spazio: niente letture, niente osservatore; torna con lo spazio
-        if (PV.want) { pvClear(); PV.keyList = nullptr; PV.keyEntry = -2; }
+        if (PV.want) { pvRenameLost(kPvRenameClosed); pvClear(); PV.keyList = nullptr; PV.keyEntry = -2; }
         return;
     }
     const Listing* l = A.cur;
@@ -2262,7 +2279,7 @@ static void previewSync() {
         PV.keyGen = l ? l->gen : 0;
         PV.keyEntry = ei;
         if (ei < 0) {
-            if (PV.want) pvClear();
+            if (PV.want) { pvRenameLost(); pvClear(); }
         } else {
             const Entry& e = l->e[ei];
             PvItem it;
@@ -2315,7 +2332,9 @@ static void onPreviewResult(PvRes* o) {
     }
     PV.shown = PV.item;
     // Una cartella: il suo Listing passa alla lista dell'anteprima (PvRes resta per contatori ed errore)
-    if (o->kind == PV_DIR && o->dir && !o->err) { pvPaneSet(o->dir, same, o->more); o->dir = nullptr; }
+    const bool folder = o->kind == PV_DIR && o->dir && !o->err;
+    if (!folder || !same) pvRenameLost();
+    if (folder) { pvPaneSet(o->dir, same, o->more); o->dir = nullptr; }
     else pvPaneClear();
     // Lo stesso file riletto (un log che cresce, l'anteprima formattata accesa): i nodi chiusi restano,
     // per la riga dove cominciano. Un altro file si mostra tutto aperto
@@ -2362,6 +2381,7 @@ static void previewToggle() {
     if (A.cmpWin) { notice(L"La finestra del confronto non ha l'anteprima", true); return; }
     A.prevOpen = !A.prevOpen;
     if (!A.prevOpen) { // niente resta in memoria; riaprendo si rilegge
+        pvRenameLost(kPvRenameClosed);
         pvClear();
         PV.keyList = nullptr;
         PV.keyEntry = -2;
@@ -3053,6 +3073,21 @@ static void pvSelTick() {
 // La tastiera è del testo dell'anteprima, e il testo si vede
 static bool previewTextHasKeys() { return PV.keys && PV.textShown && !g_inPane; }
 static bool pvTextHasSel() { return PV.selAnchor != PV.selCaret; }
+
+// La casella del campo del filtro (lista o anteprima, DESIGN comune §7) perde la tastiera
+static void filterBlur() {
+    tableFilterBlur(A);
+    tableFilterBlur(PV.pane);
+}
+// La casella è della lista che ha i tasti: passati all'altra o al testo dell'anteprima, o con la rinomina di
+// quella lista, la perde. Prima di tasti, caratteri e appunti e a ogni frame, così non resta un secondo cursore.
+// Fuori da un PaneScope
+static void filterFocusKeep() {
+    if (g_inPane) return;
+    const bool pv = previewHasKeys();
+    if (A.renaming || pv || previewTextHasKeys() || !A.cur) tableFilterBlur(A); // senza una lista, niente da filtrare
+    if (PV.pane.renaming || !pv) tableFilterBlur(PV.pane);
+}
 
 // Copia (Ctrl+C e il menu del testo): la parte selezionata, com'è nel file (del Markdown letto il testo
 // che si vede, mdCopy), sul thread degli appunti
@@ -4077,6 +4112,7 @@ static void drawPreview(double dt) {
     // "caricamento…", tooltip e clic (tableFilterFieldAt) non lo trovano dov'era all'ultimo disegno
     PV.pane.fltW = 0;
     drawPreviewBody(dt);
+    if (PV.pane.fltW <= 0) tableFilterBlur(PV.pane); // un campo che non si disegna perde la tastiera
     if (!PV.paneShown) thumbsPreviewIdle(); // in Icone la sua lista chiede miniature solo quando si vede
 }
 

@@ -13,6 +13,83 @@ static thread_local int g_dropChoice = 0; // voce scelta nel menu del trasciname
 // GT.closedAt per "Vai a" e OP.closedAt per le opzioni)
 static thread_local double g_menuClickAt = -1e18;
 
+// --- il menu della lista e ciò su cui agisce ----------------------------------------------------
+// Le voci agiscono al clic sulla selezione, il cursore e la cartella di quel momento: se intanto cambiano
+// (una rilettura, un filtro che ne nasconde una), il menu si chiude, e nessuna colpisce un file che
+// all'apertura non c'era. Il resto della cartella può cambiare
+static bool selectedTwoFolders(std::wstring& first, std::wstring& second); // sotto
+
+// La cartella (col confronto anche quella di fronte, dove va "Copia →") e l'impronta di selezione e cursore.
+// Sullo sfondo le voci agiscono sulla cartella; di più lontano solo Annulla e Ripeti, se erano accese
+static std::wstring menuAimNow() {
+    std::wstring s = A.cur->path;
+    if (cmpHere()) {
+        int k = paneIndex(A.pair.pane[cmpHereSecond() ? 0 : 1]);
+        if (k >= 0 && paneSt(k).cur) s += L'\n' + paneSt(k).cur->path;
+    }
+    if (!A.menu.background) {
+        s += L'\n' + selPrint(true);
+        // "Confronta" mette a sinistra la prima delle due cartelle nell'ordine della lista: anche quello conta
+        if (std::wstring l, r; selectedTwoFolders(l, r)) s += L'\n' + l;
+        return s;
+    }
+    int undo, redo;
+    undoCounts(undo, redo);
+    if (A.menu.aim.undo) s += L"\nA" + std::to_wstring(undo) + L'.' + std::to_wstring(UH.pushes);
+    if (A.menu.aim.redo) s += L"\nR" + std::to_wstring(redo) + L'.' + std::to_wstring(UH.pushes);
+    return s;
+}
+static void menuAimTake() {
+    MenuAim& a = A.menu.aim;
+    a = MenuAim();
+    if (!A.cur) return;
+    if (A.menu.background && !A.cur->isDrives) {
+        int undo, redo;
+        undoCounts(undo, redo);
+        a.undo = undo > 0;
+        a.redo = redo > 0;
+    }
+    a.what = menuAimNow();
+}
+// Ciò su cui il menu della lista agirebbe è cambiato da quando si è aperto. Fuori da ogni PaneScope
+static bool menuAimMoved() {
+    PopupMenu& m = A.menu;
+    if (!m.open || m.kind != MENU_LIST) return false;
+    ListPane* p = m.preview ? previewPaneFor(m.forPath) : nullptr;
+    if (m.preview && !p) return true; // l'anteprima non mostra più quella cartella
+    PaneScope ps(p);
+    if (!A.cur) return true;
+    const double t0 = nowMs();
+    const bool moved = menuAimNow() != m.aim.what;
+    const double ms = nowMs() - t0;
+    if (ms > ui::LOG_FRAME) hitchLog("controllo del menu lento", (unsigned)A.view.size(), ms);
+    return moved;
+}
+// Il menu chiuso da sé: quando, e il tasto ignorato che è ancora giù (le sue ripetizioni non agiscono nemmeno dopo)
+static thread_local double g_aimClosedAt = -1e18;
+static thread_local WPARAM g_aimHeld = 0;
+static void menuAimClose() {
+    menuClose();
+    g_aimClosedAt = nowMs();
+    // Un Invio o un Canc già giù conta come premuto nell'attimo: la prima ripetizione arriva dopo il ritardo
+    // della tastiera, che può superare l'attimo
+    g_aimHeld = GetKeyState(VK_RETURN) < 0 ? VK_RETURN : GetKeyState(VK_DELETE) < 0 ? VK_DELETE : 0;
+}
+// Appena chiuso da sé, chi stava per scegliere una voce non colpisce un file che non aveva davanti: per
+// ui::MENU_AIM_HOLD Invio e Canc non fanno niente (DESIGN §7, "Menu contestuale")
+static bool menuAimSwallows(WPARAM vk, bool repeat) {
+    if (vk != VK_RETURN && vk != VK_DELETE) return false;
+    if (repeat && vk == g_aimHeld) return true;
+    g_aimHeld = 0;
+    if (nowMs() - g_aimClosedAt >= ui::MENU_AIM_HOLD) return false;
+    g_aimHeld = vk;
+    return true;
+}
+// A ogni frame: ogni cambio della lista ne chiede uno
+static void menuAimCheck() {
+    if (menuAimMoved()) menuAimClose();
+}
+
 // --- i richiami del menu del motore (core/menu.cpp) -------------------------------------------
 // Il menu si apre (menuPlace): aperto nel PaneScope dell'anteprima (sue voci, suo sfondo, sua vista),
 // lì si eseguirà; sotto il menu niente resta acceso
@@ -21,6 +98,7 @@ static void appMenuOpened() {
     m.preview = g_inPane > 0;
     m.forPath = m.preview && A.cur ? A.cur->path : L""; // il percorso: una rilettura della cartella cambia il Listing
     A.hover = A.groupHover = -1;
+    if (m.kind == MENU_LIST) menuAimTake();
 }
 // Il testo della ricerca di un menu è cambiato: nessun menu di [z]f ha la casella di ricerca
 static void appMenuQuery() {}
@@ -55,9 +133,10 @@ static bool cmpFolderOk(const std::wstring& path) {
 // percorsi completi; false se la selezione non è di esattamente due cartelle da confrontare (cmpFolderOk), o la lista
 // è Questo PC o uno zip
 static bool selectedTwoFolders(std::wstring& first, std::wstring& second) {
-    if (!A.cur || A.cur->isDrives || A.cur->zipLen) return false;
-    std::vector<uint32_t> sel = selectedEntries();
-    if (sel.size() != 2) return false;
+    // Il conto prima delle voci: questa gira a ogni frame di un menu aperto, e il vettore di tutte le selezionate
+    // costa. Senza selezione selectedEntries dà il cursore, una voce sola: mai due
+    if (!A.cur || A.cur->isDrives || A.cur->zipLen || selCount(nullptr) != 2) return false;
+    const std::vector<uint32_t> sel = selectedEntries();
     for (uint32_t ei : sel) if (!(A.cur->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY)) return false;
     first = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
     second = joinPath(A.cur->path, A.cur->name(A.cur->e[sel[1]]));
@@ -279,10 +358,11 @@ static void menuOpenPreview(float right, float top) {
     if (m.x + m.w > right) m.x = std::max(px(ui::GAP_XS), floorf(right - m.w));
 }
 
-// Le colonne che si vedono ora (bit per COL_*): nella lista le colonne di Dettagli o, in Elenco e
+// Le colonne che questa vista mostra (bit per COL_*): nella lista le colonne di Dettagli o, in Elenco e
 // Icone, le etichette per ordinare; nell'anteprima di una cartella le sue colonne di Dettagli (senza
 // Destinazione, a destra solo Dimensione). Il menu delle colonne le confronta prima e dopo un clic:
-// un clic che non cambia niente sullo schermo lo dice un avviso (DESIGN §7, Avvisi)
+// un clic che qui non cambia niente lo dice un avviso (DESIGN §7, Avvisi). Lo spazio non conta: per le
+// colonne che non ci stanno non c'è avviso, lo dice già il menu («non ci sta»)
 static uint32_t colShownNow() {
     uint32_t m = 0;
     for (int c : kColOrder)
@@ -298,16 +378,25 @@ static uint32_t colShownNow() {
 // I tre menu delle colonne di Dettagli sono del motore (core/table-cols.cpp); qui le voci di [z]f.
 // Tasto destro sull'intestazione: le colonne con la spunta su quelle scelte. In Questo PC Tipo (il
 // tipo di unità) c'è sempre (colWanted): lì è spuntato e spento; le altre valgono per le cartelle.
-// L'anteprima di una cartella non ha gruppi: niente "Raggruppa per…"
+// L'anteprima di una cartella non ha gruppi: niente "Raggruppa per…". In Dettagli la voce di una colonna
+// che non si vedrebbe per lo spazio dice «non ci sta» (DESIGN comune §7); in Elenco e Icone le colonne
+// sono etichette per ordinare
 static void menuOpenHeader(float cx, float cy) {
     double t0 = nowMs();
     uint32_t fixed = A.cur && A.cur->isDrives ? 1u << COL_TYPE : 0;
     // Nella finestra del confronto lo Stato non è una colonna dei riquadri (sta in mezzo, con i suoi menu): niente voce
     tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0,
-                  A.cmpWin ? 1u << COL_STATE : 0);
-    if (!A.cmpWin) { // senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
-        for (MenuItem& it : UI.menu.items) if (it.id == M_COLUMN + COL_STATE) it.enabled = false;
+                  A.cmpWin ? 1u << COL_STATE : 0, A.zoom == ZOOM_DETAILS ? &A : nullptr);
+    // Il conto del motore non sa quali colonne [z]f non mostra a nessuna larghezza (colApplies): lì niente
+    // nota, e il menu si rimisura senza
+    bool cleared = false;
+    for (MenuItem& it : UI.menu.items) {
+        if (it.id < M_COLUMN || it.id >= M_COLUMN_END) continue;
+        if (*it.keys && !colApplies(it.id - M_COLUMN, false)) { it.keys = shortcutFor(it.id); cleared = true; }
+        // Senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
+        if (it.id == M_COLUMN + COL_STATE && !A.cmpWin) it.enabled = false;
     }
+    if (cleared) menuPlace(cx, cy, false, t0);
 }
 
 // "Raggruppa per…": "Nessun gruppo" (M_GROUP + COL_NAME) e le colonne per cui si raggruppa
@@ -368,10 +457,8 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(L"Copia percorso", M_COPYPATH);
         menuSep();
         if (!drives && cmpHere()) { // col confronto: la selezione nell'altro riquadro collegato (compare.cpp, DESIGN §10), in una sezione sua (scelta di Zyruel, 21/12/2026); dentro uno zip resta, spenta come Taglia
-            bool vertical = false;
-            bool right = cmpCopyRight(&vertical);
-            menuAdd(vertical ? (right ? L"Copia \x2193 nell'altro riquadro" : L"Copia \x2191 nell'altro riquadro")
-                             : (right ? L"Copia \x2192 nell'altro riquadro" : L"Copia \x2190 nell'altro riquadro"), right ? M_CMP_TO_RIGHT : M_CMP_TO_LEFT, !zip);
+            const bool right = !cmpHereSecond(); // dal riquadro di sinistra la copia va a destra
+            menuAdd(right ? L"Copia \x2192 nell'altro riquadro" : L"Copia \x2190 nell'altro riquadro", right ? M_CMP_TO_RIGHT : M_CMP_TO_LEFT, !zip);
             menuSep();
         }
         // Le azioni che tolgono qualcosa vanno da sole, in fondo alle nostre e prima di Proprietà e
@@ -520,7 +607,7 @@ static void menuRun(int id, const CmdCtx& c) {
     std::wstring sidePath = si ? si->path : L"";
     if (id >= M_COLUMN && id < M_COLUMN_END) { // menu delle colonne: mostra o nasconde, per tutte le cartelle
         int col = id - M_COLUMN;
-        if (col == COL_STATE) return; // non si sceglie: c'è col confronto acceso (colWanted); la voce è spenta (menuOpenHeader)
+        if (col == COL_STATE) return; // non si sceglie, non è una colonna dei riquadri: voce spenta o assente (menuOpenHeader)
         uint32_t shown = colShownNow();
         A.colOn ^= 1u << col;
         if (!(A.colOn >> col & 1)) colHidden(col);
@@ -661,6 +748,7 @@ static void menuRun(int id, const CmdCtx& c) {
 static void appMenuExec(int i) {
     PopupMenu& m = A.menu;
     if (m.kind == MENU_PROFILE) { profMenuExec(i); return; } // voce, glifi e casella del nome: profiles.cpp
+    if (menuAimMoved()) { menuAimClose(); return; } // il clic è arrivato prima del frame che lo avrebbe chiuso
     if (m.items[i].keep) { // voce a spunta: cambia e il menu resta, con la voce attiva
         m.hot = i;
         if (m.kind == MENU_FILTER) menuFilterToggle(i);
@@ -708,8 +796,9 @@ static void appMenuExec(int i) {
 // Con Shift si va dritti al menu completo della shell, come in Windows 11. Con l'opzione "Menu
 // completo di Windows" è il contrario: il tasto destro apre quello della shell, Shift il nostro.
 static void onContextMenu(POINT pt) {
-    if (A.renaming) return;
-    if (ListPane* p = pvPane(); p && p->renaming) return; // come nella lista: durante la rinomina niente menu
+    // Durante una rinomina niente menu, di nessuna delle due liste: PV.pane è l'altra anche dentro un PaneScope (il
+    // tasto Menu con i tasti nell'anteprima), dove A è l'anteprima
+    if (A.renaming || PV.pane.renaming) return;
     if (pt.x != -1 || pt.y != -1) { // schede e barra laterale hanno i loro menu
         POINT c = pt;
         ScreenToClient(A.hwnd, &c);
@@ -748,7 +837,10 @@ static void onContextMenu(POINT pt) {
     bool background;
     if (keyboard) {
         background = A.view.empty();
-        if (!background) ensureVisible();
+        if (!background) {
+            ensureVisible();
+            cursorChoose(); // il menu è della voce del cursore: si è agito su di lei (tasto Menu, Maiusc+F10)
+        }
         Box b = background ? Box{ A.listX, 0, 0, A.rowH } : itemRect(A.sel);
         float ox, oy;
         scrollOffset(ox, oy);
@@ -765,10 +857,11 @@ static void onContextMenu(POINT pt) {
         if (A.menu.open && menuInside(c.x, c.y)) return;
         if (c.y < A.listTop || c.y >= A.listTop + A.listH || c.x < A.listX || c.x >= itemsRight()) return;
         int r = itemAt(c.x, c.y);
+        if (!renameMenuRow(r)) return; // se la pressione ha confermato un nome, il menu è della voce premuta, anche se si è spostata
         background = r < 0;
         if (!background) {
             if (!isSel(A.view[r])) moveCursorTo(r, false, false); // fuori dalla selezione: seleziona quella voce
-            else A.sel = r;
+            else cursorSet(r);
         }
     }
     if (shift != A.shellMenu && !A.cur->zipLen) { menuClose(); showContextMenu(pt, background); } // l'opzione inverte il ruolo di Shift; dentro uno zip c'è solo il nostro

@@ -6,7 +6,8 @@
 //   3. cmpWinGone (chiusura o spegnimento di una finestra) svuota gli esiti solo quando l'ultima se n'è andata;
 //   4. cmpFilesEqual ricorda l'esito di una coppia di file solo con una finestra accesa;
 //   5. cmpParallel dà ogni elemento a un thread una volta sola, a giri ripetuti sullo stesso gruppo (i thread restano
-//      quelli, non ne nascono di nuovi), e il chiamante non legge: gli elementi girano tutti sui thread del gruppo.
+//      quelli, non ne nascono di nuovi), e il chiamante non legge: gli elementi girano tutti sui thread del gruppo;
+//   6. lo stop annulla tutte le letture appese anche con i 32 thread della rete (prompt 181).
 // Esce con 0 se tutti i controlli tornano.
 //
 // Compilare e eseguire (da Bash, nella cartella del progetto):
@@ -142,6 +143,30 @@ int wmain(int argc, wchar_t** argv) {
         t_chiusura = nowMs();
     } // ~CmpGroup: i thread si fermano e si chiudono
     check(nowMs() - t_chiusura < 3000, "il gruppo si chiude senza bloccarsi");
+
+    printf("\n== 6. fermarsi con tante letture appese (in rete, CMP_READ_THREADS_SLOW) ==\n");
+    {
+        CmpGroup grp(ui::CMP_READ_THREADS_SLOW);
+        const size_t n = ui::CMP_READ_THREADS_SLOW;
+        // Una pipe per lettura: su un handle sincrono Windows fa passare una lettura alla volta, e le altre aspettano
+        // il file, non l'I/O (CancelSynchronousIo le prenderebbe una per giro). Ogni lettura di un confronto ha il suo
+        std::vector<HANDLE> pr(n), pw(n);
+        bool pipe = true;
+        for (size_t k = 0; k < n; k++) pipe &= CreatePipe(&pr[k], &pw[k], nullptr, 0) != 0;
+        check(pipe, "le pipe per letture che non finiscono");
+        volatile LONG annullate = 0;
+        const double t0 = nowMs();
+        cmpParallel(grp, n, [&] { return nowMs() - t0 > 150; }, [&](size_t i, CmpIo&) {
+            char b[1];
+            DWORD r = 0;
+            if (!ReadFile(pr[i], b, 1, &r, nullptr) && GetLastError() == ERROR_OPERATION_ABORTED) InterlockedIncrement(&annullate);
+        });
+        const double dt = nowMs() - t0;
+        printf("      %ld annullate su %zu, giro finito in %.0f ms\n", annullate, n, dt);
+        check(annullate == (LONG)n, "tutte le letture bloccate sono annullate");
+        check(dt < 1000, "il giro finisce subito dopo lo stop");
+        for (size_t k = 0; k < n; k++) { CloseHandle(pr[k]); CloseHandle(pw[k]); }
+    }
 
     printf("\n%s (%d controlli falliti)\n", g_fail ? "FALLITA" : "TUTTO OK", g_fail);
     return g_fail ? 1 : 0;

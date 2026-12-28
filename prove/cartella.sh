@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # [z]f — cartella di prova con file finti, sempre nello stesso posto, per le prove a schermo.
 # Uso (da Bash, nella cartella del progetto):
-#   bash prove/cartella.sh <nome> [numero di file-NN.txt, predefinito 40] [--fissa] [--apri [--scala N] [--misura L A]]
+#   bash prove/cartella.sh <nome> [numero di file-NN.txt, predefinito 40] [--fissa] [--apri [--davanti] [--scala N] [--misura L A]]
 #   bash prove/cartella.sh --via <nome>
 #   bash prove/cartella.sh <nome> --vuota
 # Con --vuota la cartella è solo vuota: la destinazione di una copia. Con la cartella di prova piena
 # le voci uguali (file-01…, nota.txt) fanno comparire la finestra di Windows "Sostituisci o ignora",
 # che blocca la finestra che copia: una copia lunga si prova su una destinazione vuota.
+# La finestra di --apri parte in fondo, senza prendere il fuoco (ZF_DIETRO); per lo strumento dello schermo, che la
+# deve vedere davanti, --davanti.
 # Con --apri --scala N la finestra si apre a quella scala (prove\dev.bat --scala=N, anche col PC a 96 DPI). Con --misura
 # sta in (40, 40): se il mouse vero è lì sopra, per le foto di riferimento si sposta con prove\sposta.ps1.
 # Con --fissa la cartella è sempre uguale a se stessa, anche rifatta: la stessa data di creazione, modifica e
@@ -48,6 +50,7 @@ fi
 
 numero=40
 apri=0
+davanti=0
 fissa=0
 vuota=0
 scala=""
@@ -59,6 +62,7 @@ while [ "$i" -lt "${#resto[@]}" ]; do
     a="${resto[$i]}"
     case "$a" in
         --apri) apri=1 ;;
+        --davanti) davanti=1 ;;
         --fissa) fissa=1 ;;
         --vuota) vuota=1 ;;
         --scala)
@@ -81,6 +85,10 @@ if [ -n "$scala" ] && [ "$apri" = 0 ]; then
 fi
 if [ -n "$larg" ] && [ "$apri" = 0 ]; then
     echo "--misura serve con --apri" >&2
+    exit 1
+fi
+if [ "$davanti" = 1 ] && [ "$apri" = 0 ]; then
+    echo "--davanti serve con --apri" >&2
     exit 1
 fi
 if [ "$vuota" = 1 ] && { [ "$apri" = 1 ] || [ -n "$scala" ] || [ -n "$larg" ]; }; then
@@ -133,6 +141,8 @@ echo "$w"
 if [ "$apri" = 1 ]; then
     pids() { tasklist //FI "IMAGENAME eq z-f-dev.exe" //FO CSV //NH | cut -d'"' -f4 | grep -E '^[0-9]+$' || true; }
     prima="$(pids)"
+    [ "$davanti" = 1 ] || export ZF_DIETRO=1
+    [ "$davanti" = 1 ] || echo "finestra in fondo, per i messaggi (ZF_DIETRO); per lo strumento dello schermo o i tasti veri: --davanti"
     cmd //c ".\\prove\\dev.bat ${scala:+--scala=$scala }$w"
     # La finestra nuova è il PID che prima non c'era; z-f-dev parte in meno di un secondo.
     for _ in $(seq 1 20); do

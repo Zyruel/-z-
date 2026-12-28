@@ -40,6 +40,7 @@ static TabState tabTake(int i) {
             sh.pendingHistory = A.pendingHistory;
             sh.pendingMoved.swap(A.movedTo);
         }
+        filterBlur(); // come tabActivate: la casella del filtro non passa a un'altra scheda
         tabSwap(sh); // lo stato vivo nel guscio…
         out = std::move(sh);
         sh = TabState(); // …che esce, e il riquadro resta con un guscio vuoto

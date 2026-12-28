@@ -358,6 +358,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_APP_CLIPTEXT: { // Ctrl+V nella casella del filtro: il testo degli appunti, letto su un thread
         std::unique_ptr<ClipText> c((ClipText*)lp);
+        clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu scarta il testo
         if (!UI.menu.open && c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) filterChanged(); // una richiesta più recente la sostituisce
         return 0;
     }
@@ -777,7 +778,7 @@ static void appInput(UINT msg, WPARAM, LPARAM lp) {
     if (msg == WM_LBUTTONDBLCLK && nowMs() - g_menuClickAt < GetDoubleClickTime()) return;
     if (!appBusy() && !filterFieldAt(x, y)) tableFilterBlur(A);
 }
-// Ridotta a icona non si disegna (la finestra è di 0 pixel: render esce subito), ma i processi si leggono
+// Ridotta a icona non si anima (windowSeen, core/loop.cpp), ma i processi si leggono
 // con il ritmo di sempre: i grafici di Prestazioni e del pannello non hanno buchi quando la finestra torna
 // (DESIGN §2). Della lettura si tengono solo totali e grafici: la tabella, il dettaglio e le letture lente si
 // rifanno al ripristino (onProcs). I servizi invece si fermano: servono solo al numero della barra laterale e
@@ -956,12 +957,10 @@ static bool appTipBuild() {
         return ok;
     }
     case TIP_TABLE_FILTER: {
-        InfoRows rows; // su una riga sua: con il resto della frase passerebbe la larghezza del tooltip
-        infoRow(rows, L"", L"Clic per modificare il testo");
         tableTipFilter(A, procsShown() ? L"Scrivi in qualsiasi punto per filtrare per nome o PID; un percorso, o un file trascinato, mostra chi lo tiene aperto"
                                        : A.part == PART_RUN ? L"Scrivi in qualsiasi punto per filtrare per nome"
                                                             : L"Scrivi in qualsiasi punto per filtrare per nome o PID", shortcutsOf(CMD_FILTER_CLEAR),
-                       &rows, A.fltClearFits); // il campo strettissimo non disegna la ×: il tooltip non la nomina
+                       nullptr, A.fltClearFits); // il campo strettissimo non disegna la ×: il tooltip non la nomina
         return true;
     }
     }

@@ -1,0 +1,510 @@
+# [z]f — le funzioni di appoggio delle prove a messaggi (filtro-casella, destinazione-vaia e menu-lista): la
+# finestra di prova, i dati di z-f-dev, il conto dei casi e la loro scelta con --caso, la copia temporanea con appunti
+# e Cestino finti e il suo registro. Le prove importano questo modulo: con `python -I` la loro cartella non è in
+# sys.path, quindi la aggiungono prima.
+# I tasti con Ctrl, Maiusc o Alt: lo stato della tastiera del solo thread della finestra di prova
+# (AttachThreadInput + SetKeyboardState), non quello della tastiera vera. Windows può non tenere premuto lì un tasto
+# (sul PC di prova restano i modificatori e Invio; non le lettere, le frecce, Canc o il tasto Menu): premuti si ferma,
+# o il caso passerebbe o fallirebbe a torto.
+# La copia finta (compila_finti, con MSVC) è una copia temporanea di app\ e core\ con i cambi di FINTI. Gli appunti
+# veri non si leggono né si scrivono: il testo da incollare è "cab" e arriva tardi, il taglio non riesce; nella copia
+# non si apre nessun file e "Sposta nel Cestino" scrive solo i nomi nel registro. I due menu di Windows (il completo e
+# quello del launcher) non compaiono, restano «aperti» 4 secondi, e il registro segna ogni menu nostro chiuso da sé.
+import ast, contextlib, ctypes, hashlib, inspect, os, runpy, shutil, subprocess, sys, textwrap, time
+from ctypes import wintypes as W
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+F = runpy.run_path(os.path.join(QUI, "finestra-prova.py"))  # cattura, cattura_ferma, png, lp, finestre
+sys.stdout.reconfigure(encoding="utf-8")
+U = ctypes.windll.user32
+K = ctypes.windll.kernel32
+U.AttachThreadInput.argtypes = [W.DWORD, W.DWORD, W.BOOL]
+U.SetKeyboardState.argtypes = [ctypes.c_void_p]
+U.GetKeyboardState.argtypes = [ctypes.c_void_p]
+lp = F["lp"]
+
+CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
+ALTGR = 0xA5  # VK_RMENU: AltGr è Ctrl più l'Alt destro, e arriva come WM_KEYDOWN
+ENTER = 13
+BACK, TAB, ESC, END, HOME, LEFT, UP, RIGHT, DOWN, DEL, F2, F6 = 8, 9, 27, 35, 36, 37, 38, 39, 40, 46, 113, 117
+APPS = 93  # il tasto del menu
+PREMUTI = (0x201, 0x203, 0x204, 0x207)  # i messaggi di un tasto del mouse premuto: da lì conta il doppio clic
+# Coordinate dell'area interna 1384 x 892 a 96 DPI, con le impostazioni scritte qui sotto
+MISURA = (1400, 900)
+CAMPO = (256, 866, 556, 892)      # il campo del filtro della lista
+LISTA = (256, 98, 1080, 860)      # le righe della lista
+VUOTO = (700, 879)                # barra di stato tra filtro e contatori: niente da cliccare, la casella perde la tastiera
+LETTI = 0.15                      # quanto si dà alla finestra, dall'ultimo messaggio in coda, per averlo letto
+LETTI_PRIMA_DI_MANDARE = 0.3      # di più prima di un messaggio mandato: se non li ha letti, l'ordine cambia
+PROVE_DIR = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova")  # le cartelle di prova; il nome lo cerca anche FINTI_DI_QUI (destinazione)
+FINTI_DIR = os.path.join(PROVE_DIR, "finti")  # la copia finta
+IMPOSTAZIONI = """dimensione=13
+carattere=Segoe UI
+tema=scuro
+animazioni=0
+barra_laterale=1
+barra_laterale_larghezza=252
+barra_tempi=0
+colonne=tipo,data,dimensione
+estensioni=1
+anteprima=1
+anteprima_larghezza=300
+anteprima_posizione=destra
+anteprima_vista=dettagli
+dimensione_cartelle=0
+riapri_schede=0
+finestre_separate=0
+aggiornamenti=0
+"""
+DATI = os.path.join(os.environ["APPDATA"], "z-f-dev")  # i file della build di prova
+
+
+def lp_tasto(vk, esteso=False):
+    """Il lParam di WM_KEYDOWN di un tasto (una ripetizione, lo scan code di Windows); WM_KEYUP ha anche 0xC0000000.
+    esteso: il tasto della tastiera estesa, dove Windows dà lo scan code di quello del tastierino (Canc)."""
+    sc = U.MapVirtualKeyW(vk, 4)
+    return 1 | (sc & 0xFF) << 16 | (1 << 24 if esteso or (sc & 0xFF00) in (0xE000, 0xE100) else 0)
+
+
+def in_fondo(h, larga=MISURA[0], alta=MISURA[1]):
+    """La finestra sotto tutte le altre, con quella misura, senza attivarsi."""
+    U.SetWindowPos(h, W.HWND(1), 60, 60, larga, alta, 0x0010)  # HWND_BOTTOM, SWP_NOACTIVATE
+
+
+class Finestra:
+    p = h = None
+    ultimo_clic = 0.0  # quando è partito l'ultimo tasto del mouse premuto (time.monotonic)
+    ultimo_post = 0.0  # e l'ultimo messaggio in coda, di qualsiasi tipo
+    ridotta = 0.5      # quanto resta ridotta a icona prima di essere mostrata: la lista si legge senza altezza
+    pronte = None      # con un dict (lo dà la suite), gli schermi già a cose fatte di assesta()
+
+    def apri(self, exe, cartella):
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
+        self.h = None
+        self.ultimo_clic = self.ultimo_post = 0.0  # un processo nuovo non ha visto i clic di prima
+        # ZF_DIETRO: anche le finestre aperte da dentro (il confronto, "Nuova finestra") vanno in fondo senza attivarsi
+        self.p = subprocess.Popen([exe, "--new-window", cartella], startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"),
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(500):
+            time.sleep(0.02)
+            mie = self.mie()
+            if mie:
+                self.h = mie[0]
+                break
+        if not self.h:
+            self.chiudi()
+            sys.exit("la finestra di prova non è partita")
+        time.sleep(self.ridotta)
+        U.ShowWindow(self.h, 4)  # SW_SHOWNOACTIVATE
+        in_fondo(self.h)
+        # disabilitata: i messaggi le arrivano lo stesso, ma senza ZF_DIETRO (--exe di un'altra build) l'app a ogni
+        # clic chiama SetFocus e va in primo piano: ciò che si scrive al PC finirebbe lì
+        U.EnableWindow(self.h, False)
+        r = W.RECT()
+        U.GetClientRect(self.h, ctypes.byref(r))
+        if (r.right, r.bottom) != (MISURA[0] - 16, MISURA[1] - 8) or U.GetDpiForWindow(self.h) != 96:
+            self.chiudi()
+            sys.exit("area interna %d x %d a %d DPI: le coordinate sono per 1384 x 892 a 96" % (r.right, r.bottom, U.GetDpiForWindow(self.h)))
+        self.assesta(("apri", cartella), 1.5)
+
+    def mie(self):
+        """Le finestre di prova del processo avviato qui, dall'alto."""
+        return [t[0] for t in F["finestre"](("z-f-dev",)) if t[1] == self.p.pid]
+
+    def altra_finestra(self, note):
+        """La prima finestra del processo che non è tra quelle note (una finestra del confronto); None se in 6 s non
+        compare."""
+        for _ in range(60):
+            time.sleep(0.1)
+            nuove = [h for h in self.mie() if h not in note]
+            if nuove:
+                return nuove[0]
+        return None
+
+    def chiedi(self, msg, se_muta=0):
+        """La risposta della copia finta a un messaggio mandato, se_muta se non arriva entro 3 s."""
+        r = ctypes.c_size_t()
+        if not U.SendMessageTimeoutW(self.h, msg, 0, 0, 2, 3000, ctypes.byref(r)):
+            return se_muta
+        return r.value
+
+    def sullo_schermo(self, x, y):
+        """Il punto dell'area interna in coordinate dello schermo, per i messaggi che le vogliono così."""
+        p = W.POINT(x, y)
+        U.ClientToScreen(self.h, ctypes.byref(p))
+        return lp(p.x, p.y)
+
+    def impronta(self, passo_ms):
+        return hashlib.sha1(F["cattura"](self.h, False, passo_ms)[0]).digest()
+
+    def assesta(self, chiave, massimo):
+        """Aspetta che la finestra abbia finito dopo un passaggio (l'avvio, una cartella, una scheda, un riquadro):
+        `massimo` secondi, meno se lo schermo è già, per due foto di fila, uno di quelli che per la stessa chiave si
+        sono visti almeno due volte dopo l'attesa intera (una sola potrebbe essere il PC carico, a cose non fatte).
+        Uno schermo diverso, anche di un punto, aspetta tutto: la prova non va avanti prima su uno schermo che non
+        ha visto a cose fatte. Solo dove si aspetta ciò che si vede: non dove l'attesa lascia arrivare un esito in
+        ritardo."""
+        if self.pronte is None:
+            time.sleep(massimo)
+            return
+        visti = self.pronte.setdefault(chiave, {})  # schermo -> quante volte dopo l'attesa intera
+        fine = time.monotonic() + massimo
+        if any(n > 1 for n in visti.values()):
+            self.aspetta_letti()
+            prima = None
+            while time.monotonic() < fine:
+                ora = self.impronta(40)
+                if ora == prima and visti.get(ora, 0) > 1:
+                    return
+                prima = ora
+        time.sleep(max(0, fine - time.monotonic()))
+        ora = self.impronta(0)
+        visti[ora] = visti.get(ora, 0) + 1
+
+    def chiudi(self):
+        if not self.p:
+            return
+        if self.h and self.p.poll() is None:
+            U.PostMessageW(self.h, 0x10, 0, 0)
+        try:
+            self.p.wait(5)
+        except subprocess.TimeoutExpired:
+            self.p.kill()  # per PID: è il processo avviato qui
+
+    def post(self, m, wp, lpar):
+        U.PostMessageW(self.h, m, wp, lpar)
+        self.ultimo_post = time.monotonic()
+        if m in PREMUTI:
+            self.ultimo_clic = self.ultimo_post
+
+    def aspetta_letti(self, quanto=LETTI):
+        """Aspetta che la finestra abbia letto i messaggi in coda: `quanto` dall'ultimo messo in coda. Un messaggio
+        mandato li scavalca (un SendMessage di WM_NULL non dice che sono stati letti), e due foto di una finestra
+        che non li ha ancora letti sono uguali."""
+        time.sleep(max(0, self.ultimo_post + quanto - time.monotonic()))
+
+    def clic(self, x, y, mk=0):
+        self.post(0x200, 0, lp(x, y))
+        self.post(0x201, 1 | mk, lp(x, y))
+        self.post(0x202, 0, lp(x, y))
+
+    def lontano(self):
+        """Il clic dopo non è il secondo di un doppio clic: aspetta ciò che manca, dall'ultimo mandato, al tempo
+        del doppio clic di Windows più 0,1 s."""
+        time.sleep(max(0, self.ultimo_clic + U.GetDoubleClickTime() / 1000 + 0.1 - time.monotonic()))
+
+    def doppio(self, x, y):
+        self.clic(x, y)
+        self.post(0x203, 1, lp(x, y))
+        self.post(0x202, 0, lp(x, y))
+
+    def destro(self, x, y):
+        self.post(0x200, 0, lp(x, y))
+        self.post(0x204, 2, lp(x, y))
+        self.post(0x205, 0, lp(x, y))
+
+    def testo(self, t):
+        b = t.encode("utf-16-le")  # un WM_CHAR per unità UTF-16, come Windows per un'emoji
+        for i in range(0, len(b), 2):
+            self.post(0x102, b[i] | b[i + 1] << 8, 0)
+
+    def tasto(self, vk):
+        base = lp_tasto(vk)
+        self.post(0x100, vk, base)
+        self.post(0x101, vk, base | 0xC0000000)
+
+    def vuota(self):
+        """Filtro vuoto, tastiera alla lista, cursore sulla prima voce."""
+        self.tasto(ESC)
+        self.lontano()
+        self.clic(*VUOTO)
+        self.tasto(ESC)
+        self.tasto(HOME)
+
+    @contextlib.contextmanager
+    def premuti(self, mods):
+        """Nel blocco lo stato di tastiera del thread della finestra ha premuti questi tasti; i messaggi in coda da
+        prima sono già stati letti."""
+        # o si leggerebbero coi modificatori premuti, o quello mandato nel blocco li scavalcherebbe
+        self.aspetta_letti(LETTI_PRIMA_DI_MANDARE)
+        tid, me = U.GetWindowThreadProcessId(self.h, None), K.GetCurrentThreadId()
+        if not U.AttachThreadInput(me, tid, True):
+            sys.exit("AttachThreadInput non riuscita")
+        prima, stato = (ctypes.c_ubyte * 256)(), (ctypes.c_ubyte * 256)()
+        U.GetKeyboardState(prima)
+        ctypes.memmove(stato, prima, 256)
+        for m in mods:
+            stato[m] = 0x80
+            if m == ALT:
+                stato[0xA4] = 0x80  # VK_LMENU
+            if m == ALTGR:
+                stato[CTRL] = stato[ALT] = 0x80
+        U.SetKeyboardState(stato)
+        try:
+            letto = (ctypes.c_ubyte * 256)()
+            U.GetKeyboardState(letto)
+            persi = [m for m in mods if not letto[m] & 0x80]
+            if persi:
+                sys.exit("lo stato della tastiera non tiene premuto il tasto %s: il caso non direbbe niente" % persi)
+            yield
+        finally:
+            U.SetKeyboardState(prima)
+            U.AttachThreadInput(me, tid, False)
+
+    def con(self, mods, vk):
+        """Un tasto con i modificatori: mandato (SendMessage) mentre lo stato di tastiera del thread li ha premuti."""
+        with self.premuti(mods):
+            alt = ALT in mods
+            U.SendMessageTimeoutW(self.h, 0x104 if alt else 0x100, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
+                                  ctypes.byref(ctypes.c_size_t()))
+        self.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna
+
+    def vedi(self, zona):
+        """I pixel di una zona dell'area interna, per ciò che deve cambiare e per i testi di riferimento."""
+        self.aspetta_letti()
+        return ritaglio(F["cattura_ferma"](self.h), zona)
+
+    def resta(self, zona):
+        """Gli stessi pixel dopo l'attesa intera: per ciò che non deve cambiare (un risultato in ritardo
+        passerebbe a torto) e per il «prima» di un confronto: preso presto, farebbe passare a torto un «è
+        cambiato» e fallire a torto un «non è cambiato»."""
+        return ritaglio(F["cattura"](self.h, False, 450), zona)
+
+    def resta_zone(self, *zone):
+        """Più zone come resta(), ritagliate dalla stessa foto: un'attesa sola."""
+        foto = F["cattura"](self.h, False, 450)
+        return [ritaglio(foto, z) for z in zone]
+
+    def foto(self, out):
+        raw, w, hh = F["cattura"](self.h, False, 100)
+        F["png"](out, w, hh, raw)
+
+
+def ritaglio(cattura, zona):
+    raw, w, hh = cattura
+    x0, y0, x1, y1 = zona
+    return b"".join(raw[(y * w + x0) * 4:(y * w + x1) * 4] for y in range(y0, y1))
+
+
+def salva_dati(*nomi):
+    """Tiene com'erano i file di z-f-dev con questi nomi, che la prova riscrive; torna la funzione che li rimette
+    (quelli che non c'erano si tolgono), da chiamare a finestre di prova chiuse: chiudendosi li salvano."""
+    os.makedirs(DATI, exist_ok=True)
+    prima = {}
+    for n in nomi:
+        f = os.path.join(DATI, n)
+        prima[f] = None
+        if os.path.exists(f):
+            with open(f, "rb") as g:
+                prima[f] = g.read()
+
+    def rimetti():
+        for f, b in prima.items():
+            if b is not None:
+                with open(f, "wb") as g:
+                    g.write(b)
+            elif os.path.exists(f):
+                os.remove(f)
+    return rimetti
+
+
+def scrivi_dati(nome, testo):
+    """Un file di z-f-dev, come lo scrive l'app."""
+    with open(os.path.join(DATI, nome), "w", encoding="utf-8", newline="\r\n") as f:
+        f.write(testo)
+
+
+class Esiti:
+    """I casi di una suite: ok() li stampa e li conta, chiudi() ne fa il riepilogo. Le suite chiamano ok per nome
+    (ok = esiti.ok): letti() lo cerca così nel sorgente dei blocchi."""
+
+    def __init__(self, al_fallito=None):
+        self.visti = []
+        self.al_fallito = al_fallito  # (nome, numero del caso che gira): di solito la foto
+
+    def ok(self, nome, vero, nota=""):
+        self.visti.append(bool(vero))
+        print("%s  %s" % ("ok  " if vero else "NO  ", nome % nota if "%s" in nome else nome), flush=True)
+        if not vero and self.al_fallito:
+            self.al_fallito(nome, len(self.visti))
+
+    def chiudi(self, tutti=None):
+        """La riga finale, ed esce: 1 se un caso non torna o non ne è girato nessuno. tutti: i nomi di tutti i casi,
+        quando se n'è fatta una parte (--caso)."""
+        quanti = "%d casi su %d" % (len(self.visti), len(tutti)) if tutti else "%d casi" % len(self.visti)
+        print("%s, %d falliti" % (quanti, self.visti.count(False)))
+        sys.exit(0 if self.visti and all(self.visti) else 1)
+
+
+def letti(f, chiamate=("ok",)):
+    """I nomi dei casi (il primo argomento di ok, o delle altre `chiamate`) e i testi di riferimento (rif["…"]) di
+    un blocco, letti dal suo sorgente: così stanno in un posto solo e si sanno prima di farlo girare."""
+    casi, testi = [], set()
+    for n in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(f)))):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in chiamate:
+            casi.append((n.lineno, n.args[0].value))
+        elif isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "rif":
+            testi.add(n.slice.value)
+    return [nome for _, nome in sorted(casi)], testi
+
+
+def casi_voluti(argomenti):
+    """I testi di --caso (ripetibile)."""
+    voluti = []
+    for i, x in enumerate(argomenti):
+        if x == "--caso":
+            if i + 1 == len(argomenti):
+                sys.exit("--caso vuole un testo")
+            voluti.append(argomenti[i + 1].casefold())
+    return voluti
+
+
+def scegli(blocchi, voluti, tutti):
+    """I blocchi (funzione, nomi dei casi, …) con un caso che contiene uno dei testi; senza testi, tutti."""
+    scelti = [b for b in blocchi if not voluti or any(v in n.casefold() for v in voluti for n in b[1])]
+    if not scelti:
+        nomi = "\n  ".join(n.replace(" (%s)", "") for n in tutti)  # il %s è il posto di ciò che il caso ha visto
+        sys.exit("nessun caso contiene %s. I casi:\n  %s" % (" né ".join('"%s"' % v for v in voluti), nomi))
+    return scelti
+
+
+# --- la copia finta -------------------------------------------------------------------------------
+# Che cosa cambia nella copia temporanea: (file, testo di oggi, testo della copia). Ognuno deve esserci una
+# volta sola: se il codice cambia, la prova si ferma invece di toccare gli appunti veri
+FINTI = (
+    # L'esito finto del testo (e del taglio, sotto) arriva quando la prova lo lascia andare: crea il file di
+    # ZF_FINTI_VIA, che qui si toglie (al più dopo 30 s). Senza la variabile (menu-lista-prova.py) dopo 2,5 s
+    ("core/text.cpp", "static void clipTextRun(std::unique_ptr<ClipText> c) {\n    c->text = clipGetText(nullptr);",
+     'static void fintiAspetta() {\n'
+     '    wchar_t p[MAX_PATH];\n'
+     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_VIA", p, MAX_PATH)) { Sleep(2500); return; }\n'
+     '    for (int i = 0; i < 1500 && !DeleteFileW(p); i++) Sleep(20);\n'
+     '}\n'
+     'static void clipTextRun(std::unique_ptr<ClipText> c) {\n'
+     '    fintiAspetta(); c->text = L"cab";'),
+    ("core/text.cpp", "static void clipSetRun(std::unique_ptr<ClipSet> c) {\n    double t0 = nowMs();\n",
+     'static void fintiScrivi(const wchar_t* che, const std::wstring& t) {\n'
+     '    wchar_t p[MAX_PATH];\n'
+     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_LOG", p, MAX_PATH)) return;\n'
+     # condiviso (0x40, _SH_DENYNO): le prove lo rileggono di continuo, e un lettore aperto farebbe perdere la riga
+     '    FILE* f = _wfsopen(p, L"a, ccs=UTF-8", 0x40);\n'
+     '    if (!f) return;\n'
+     '    fwprintf(f, L"%s %s\\n", che, t.c_str()); fclose(f);\n'
+     '}\n'
+     'static void clipSetRun(std::unique_ptr<ClipSet> c) {\n'
+     '    if (c->target) { fintiAspetta(); c->err = 5; } else c->ok = true;\n'
+     '    fintiScrivi(L"testo", c->text);\n'
+     '    HWND to = c->hwnd;\n'
+     '    workPost<WM_APP_CLIPSET>(to, c.release());\n'
+     '    return;\n'
+     '    double t0 = nowMs();\n'),
+    ("app/z-f/shell.cpp", "static bool clipHasFiles() {\n", "static bool clipHasFiles() {\n    return false;\n"),
+    ("app/z-f/shell.cpp", "static bool clipSetPaths(const std::vector<std::wstring>& paths, bool cut) {\n",
+     "static bool clipSetPaths(const std::vector<std::wstring>& paths, bool cut) {\n    return true;\n"),
+    ("app/z-f/shell.cpp", "static void shellOpenStart(const std::wstring& path) {\n",
+     'static void shellOpenStart(const std::wstring& path) {\n    fintiScrivi(L"apre", path.substr(path.find_last_of(L\'\\\\\') + 1));\n'
+     '    return;\n'),
+    # I menu di Windows non compaiono: restano «aperti» per 4 secondi, per il cursore del filtro
+    ("app/z-f/launcher.cpp", "popupMenuRun(req)", "(Sleep(4000), 0)"),
+    ("app/z-f/shell.cpp", "if (m && current() && GetForegroundWindow() == r->main) {", "if (m && current()) {"),
+    ("app/z-f/shell.cpp", "        SetForegroundWindow(w);\n", ""),
+    ("app/z-f/shell.cpp", "(UINT)TrackPopupMenuEx(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, r->pt.x, r->pt.y, w, nullptr)",
+     "(Sleep(4000), 0u)"),
+    # menu-lista-prova.py: il momento in cui il menu si chiude da sé
+    ("app/z-f/menu.cpp", "static void menuAimClose() {\n", 'static void menuAimClose() {\n    fintiScrivi(L"menu", L"chiuso");\n'),
+    # La finestra del confronto (menu-lista-prova.py) non è disabilitata e può prendere il fuoco: quando lo perde
+    # (chi usa il PC) il menu si chiuderebbe in mezzo a un caso, che qui non prova il fuoco
+    ("app/z-f/input.cpp", "    case WM_KILLFOCUS:\n        tipHide();\n        menuClose();\n",
+     "    case WM_KILLFOCUS:\n        tipHide();\n"),
+    ("app/z-f/fileops.cpp", "static void fsRun(std::unique_ptr<FsJob> own) {\n    FsJob* j = own.get();\n",
+     'static void fsRun(std::unique_ptr<FsJob> own) {\n    FsJob* j = own.get();\n'
+     '    if (j->b.find(L"lento") != std::wstring::npos) Sleep(3000); // menu-lista-prova.py\n'),
+    ("app/z-f/fileops.cpp", "static void recyclePaths(std::vector<std::wstring> src) {\n",
+     'static void recyclePaths(std::vector<std::wstring> src) {\n'
+     '    for (const std::wstring& s : src) fintiScrivi(L"cestino", s.substr(s.find_last_of(L\'\\\\\') + 1));\n'
+     '    return;\n'),
+)
+
+
+def compila_finti(altri=()):
+    """altri: cambi in più, come quelli di FINTI, della suite che li chiede."""
+    shutil.rmtree(FINTI_DIR, ignore_errors=True)
+    for d in ("app", "core"):
+        shutil.copytree(os.path.join(QUI, "..", d), os.path.join(FINTI_DIR, d))
+    shutil.copy(os.path.join(QUI, "..", "build.bat"), FINTI_DIR)
+    for nome, vecchio, nuovo in FINTI + tuple(altri):
+        f = os.path.join(FINTI_DIR, nome)
+        t = open(f, encoding="utf-8", newline="").read()
+        crlf = "\r\n" in t
+        t = t.replace("\r\n", "\n")
+        if t.count(vecchio) != 1:
+            sys.exit("copia finta: in %s non c'è (una volta) %r" % (nome, vecchio))
+        t = t.replace(vecchio, nuovo)
+        open(f, "w", encoding="utf-8", newline="\r\n" if crlf else "\n").write(t)
+    r = subprocess.run(["cmd", "/c", ".\\build.bat", "z-f", "dev"], cwd=FINTI_DIR, capture_output=True)
+    exe = os.path.join(FINTI_DIR, "build", "z-f-dev.exe")
+    if r.returncode or not os.path.exists(exe):
+        sys.exit("copia finta: compilazione fallita\n" + r.stdout.decode("cp850", "replace")[-3000:])
+    return exe
+
+
+def registro_finto(cartella, via=False):
+    """Il registro della copia finta nella cartella del suo exe, detto alle finestre avviate da qui (lo ereditano).
+    Con via anche il file che lascia_andare() crea: senza, la copia aspetta 2,5 s e va avanti da sé."""
+    registro = os.path.join(cartella, "appunti-finti.txt")
+    os.environ["ZF_FINTI_LOG"] = registro
+    if via:
+        os.environ["ZF_FINTI_VIA"] = os.path.join(cartella, "via-finto")
+    return registro
+
+
+def lascia_andare():
+    """La copia finta che aspetta (il testo incollato, il taglio non riuscito, la copia di
+    destinazione-vaia-prova.py) va avanti: crea il file di ZF_FINTI_VIA, che lei toglie."""
+    via = os.environ["ZF_FINTI_VIA"]
+    open(via, "w").close()
+    for _ in range(250):
+        if not os.path.exists(via):
+            return
+        time.sleep(0.02)
+    os.remove(via)
+    # un caso che guarda che non succeda niente passerebbe senza che l'esito sia mai arrivato
+    sys.exit("nessuna copia finta aspettava di essere lasciata andare")
+
+
+def registro_letto(registro):
+    """Il registro della copia finta, tutto; vuoto se non c'è ancora."""
+    return open(registro, encoding="utf-8-sig").read() if os.path.exists(registro) else ""
+
+
+def registro_righe(registro):
+    return registro_letto(registro).split("\n")[:-1]
+
+
+def registro_agite(registro):
+    """Ciò che i tasti hanno fatto (Cestino, appunti, comandi della shell, file aperti), senza i menu chiusi da sé."""
+    return [r for r in registro_righe(registro) if r != "menu chiuso"]
+
+
+def registro_voci(registro, che):
+    """I testi delle righe di un tipo («apre», «cestino», «avviso»)."""
+    return [r[len(che) + 1:] for r in registro_righe(registro) if r.startswith(che + " ")]
+
+
+def registro_azzera(registro):
+    for _ in range(50):  # l'app può star scrivendo la sua riga, e Windows non toglie un file aperto
+        try:
+            if os.path.exists(registro):
+                os.remove(registro)
+            return
+        except PermissionError:
+            time.sleep(0.1)
+    sys.exit("il registro finto resta occupato: " + registro)
+
+
+def disegnato(pix):
+    """La zona ha più di due colori: due zone vuote sarebbero uguali qualunque cosa succeda (un'icona che non
+    c'è; il campo dell'anteprima, che senza una cartella non c'è)."""
+    return len({pix[i:i + 4] for i in range(0, len(pix), 4)}) > 2

@@ -591,7 +591,8 @@ aggiornamento con il prefisso `z-t-v`.
 - **Conferma sul posto** del motore (`confirm*`, `core/draw.cpp`): lo stato per riga e "Chiusura…" sono
   di [z]t (`Proc::act`, `kConfirmText`, `actCancel`).
 - **A capo, avviso degli appunti e icona grande** del motore: `textLineEnd`, `clipSetNotice` (il
-  ramo di `WM_APP_CLIPSET` è una riga), `iconBigForKey`/`drawIconBig`.
+  ramo di `WM_APP_CLIPSET` è una riga) e `clipTextNotice` (un Ctrl+V che non apre gli appunti, anche
+  a menu aperto), `iconBigForKey`/`drawIconBig`.
 - **Lavoro periodico** nel componente dei thread: `WorkEvery` in `core/work.h` (la lettura dei
   processi).
 - **Icone degli exe** da `icons.cpp` per percorso. La descrizione dalla versione dell'exe si legge

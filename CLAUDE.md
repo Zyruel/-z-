@@ -105,6 +105,13 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
   in una finestra separata con `prove\dev.bat`; le finestre di prova si chiudono per PID, mai per
   nome); le prove col mouse nella lista in una cartella di prova con file finti
   (`prove/cartella.sh`).
+- **Le suite lunghe una volta per prompt** (D-038). Mentre si corregge si lancia solo il caso toccato
+  (`--caso <testo>`), anche per vedere che fallisce senza la correzione; le suite intere
+  (`prove/filtro-casella-prova.py`, `prove/destinazione-vaia-prova.py`: circa 10 e 9 minuti) una
+  volta sola per prompt, alla fine, dopo la revisione se è nella stessa sessione e prima di
+  chiuderlo. Vale anche per `/zw:fix` ("tutti i controlli dell'area") e per i subagenti. Una suite
+  senza `--caso` si lancia solo lì. Il prezzo scelto: un caso rotto altrove si scopre più tardi.
+  Il 25/12/2026 le attese sulle prove erano 7,1 ore contro 3,1 di risposte del modello.
 
 ## Convenzioni del codice
 
@@ -170,7 +177,8 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     `tableTipColFilter` e `tableTipFilter` (il campo del filtro con la sua ×);
   - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`), con un'icona facoltativa prima del testo
     (`IC_SHIELD` per i diritti), disegnati con `drawNotice`; l'app li dà con il suo `notice()`;
-    l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, lo stesso in ogni app;
+    l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, e quello di un Ctrl+V che non li
+    apre, `clipTextNotice` (su `WM_APP_CLIPTEXT`, anche col testo vuoto), gli stessi in ogni app;
     quando un lavoro chiesto dall'utente non parte, `workStartFailed` (subito dopo il
     `workStart` fallito: dà l'avviso con il codice di sistema);
   - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
@@ -178,7 +186,8 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     (`WorkEvery`: `workEveryStart`, `workEveryPause` da ridotta a icona, `workEveryStop`);
   - `TextField` (`core/text.cpp`) e `drawField` (anche il suggerimento a campo vuoto, "Cerca…";
     in `core/draw.cpp`, senza `scale`), `drawTextMarked` per evidenziare le lettere trovate da una ricerca, il testo
-    negli appunti con `clipSetText` e `clipAskText` (su un thread, con l'esito alla finestra), il
+    negli appunti con `clipSetText` e `clipAskText` (su un thread, con l'esito alla finestra; un taglio
+    non riuscito torna nella casella solo se `ClipSet::gen` è il suo `TextField::cutGen`), il
     testo su più righe con `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"`
     per i percorsi), in `core/text.cpp`;
   - il frame e il ciclo dei messaggi (`render`, `loopStep`, `core/loop.cpp`): la classe della
@@ -231,14 +240,15 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
   - la tabella, le righe (`core/table-rows.cpp`): la geometria a linee di una lista `TableLines`
     (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
     `TableFilterBar`, che la lista dell'app eredita (casella dopo un clic, se l'app chiama
-    `tableFilterPress`/`Drag`/`DragEnd`/`Key`/`Char`/`Paste`/`ClipRestore`/`Blur`: DESIGN comune §7);
+    `tableFilterPress`/`Drag`/`DragEnd`/`Key`/`Char`/`Paste`/`ClipRestore`/`Blur`: DESIGN comune §7; `tableFilterForget` dove
+    cambia il filtro di cui la casella è la voce, per esempio al cambio di cartella);
     la selezione (`tableSel*`, `tableSelEach`), i
     gruppi nella geometria, lo scorrimento e il cursore in vista (`tableEnsureVisible`, con il
     richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), la mappa dei
     posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`:
     la voce di un posto, i posti tra due posizioni, la posizione lungo l'asse; la usa il confronto di
     due cartelle), il disegno
-    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con
+    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, col richiamo `appKeysElsewhere` e con
     `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista
     (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla);
   - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con
@@ -279,6 +289,15 @@ Prima di cominciare una funzione: rileggere `docs/core/DESIGN.md`, il DESIGN del
 fallita): prima i casi che la modifica tocca, poi il codice. Nella 1.0.0-beta.13 nessuna delle 8
 sessioni di correzioni l'ha usata, e 6 sessioni hanno avuto bisogno di due o più ricontrolli.
 
+**Al terzo prompt sullo stesso tema ci si ferma e si cerca la regola** (Zyruel, 28/12/2026). Prima di
+scrivere o lanciare un prompt di correzioni si contano quelli già fatti nel ciclo sullo stesso
+comportamento (coda e `git log`): se sarebbe il terzo, non si scrive. Si fa un'analisi senza codice (lo
+stato da cui nascono i casi, la regola che li copre, il codice che toglie) e a Zyruel si chiede la
+regola, con i casi come esempi. Un caso di confine senza perdita di dati lo decide Claude, segnato come
+*Proposta*, senza una domanda. Nella 1.0.0-beta.17 tredici prompt su tre temi (cursore di testo, ordine
+per Destinazione, rinomina) sono costati 451 M token e 41 scelte in due giorni; la regola sulla
+rinomina, cercata solo quando l'ha chiesta Zyruel, ha sostituito 17 decisioni.
+
 **Una funzione grande in più sessioni.** Con un piano di 3 o più fasi, dopo ogni fase compilata
 senza avvisi si propone una sessione nuova (contesto "fresh", nella stessa cartella e sullo stesso
 ramo, senza un worktree nuovo) con il percorso del piano, le fasi fatte e i file toccati: il lavoro non committato resta
@@ -298,8 +317,8 @@ non "qui" uno dopo l'altro. Se `start_session` non parte nella copia dell'area (
 una sessione in un'altra cartella è rifiutata), si avvia nella cartella principale con il percorso
 della copia nel brief. Nella 1.0.0-beta.15 undici gruppi in una sessione sola hanno letto 296 M
 token più 69 M nei subagenti (il 27% del ciclo), con 8 compattazioni. Una catena di prompt che
-Zyruel lascia correre da sola, con una revisione esterna dopo ognuno, si orchestra con
-`/orchestra` (brief pronti, primo passo `EnterWorktree`, i tre numeri della revisione).
+Zyruel lascia correre da sola, con una revisione esterna ristretta dopo ogni prompt di codice, si
+orchestra con `/orchestra` (brief pronti, primo passo `EnterWorktree`, i tre numeri della revisione).
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
 

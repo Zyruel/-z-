@@ -76,6 +76,14 @@ def manda(flags, sx=0, sy=0):
     if u.SendInput(1, ctypes.byref(i), ctypes.sizeof(INPUT)) != 1:
         sys.exit("SendInput rifiutato (UIPI o desktop bloccato)")
 
+# Davanti non basta: con ZF_DIETRO la finestra resta in fondo, e il clic vero andrebbe in quella che la copre
+u.WindowFromPoint.restype = W.HWND
+u.WindowFromPoint.argtypes = [W.POINT]
+sotto = W.DWORD()
+u.GetWindowThreadProcessId(W.HWND(u.WindowFromPoint(W.POINT(*schermo(x, y)))), ctypes.byref(sotto))
+if sotto.value != pid:
+    sys.exit("nel punto c'è la finestra di un altro processo: niente clic (finestra aperta con ZF_DIETRO? cartella.sh --davanti)")
+
 if da:
     manda(MOVE, *schermo(*da))
     time.sleep(0.15)   # la finestra vede il mouse fermo lì, fuori dal punto del clic

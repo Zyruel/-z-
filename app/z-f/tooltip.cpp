@@ -466,13 +466,14 @@ static bool tipBuild() {
                                     : L"«diverso» vuol dire che dimensione o data non sono le stesse");
         tipRow(L"", L"Clic per cambiare: il confronto si rifà da capo; vale anche per le altre finestre");
         break;
-    case TIP_TABLE_FILTER:
-        if (g_inPane) { // nel suo PaneScope (tipBuild)
-            InfoRows keys;
-            infoRow(keys, L"Tastiera qui", shortcutsOf(M_PANE_KEYS));
-            tableTipFilter(A, L"Con la tastiera nell'anteprima scrivi per filtrare i nomi", shortcutsOf(M_FILTER_CLEAR), &keys);
-        } else tableTipFilter(A, L"Scrivi in qualsiasi punto della lista per filtrare i nomi", shortcutsOf(M_FILTER_CLEAR));
+    case TIP_TABLE_FILTER: {
+        InfoRows rows; // su una riga sua: con il resto della frase passerebbe la larghezza del tooltip
+        infoRow(rows, L"", L"Clic per modificare il testo");
+        if (g_inPane) infoRow(rows, L"Tastiera qui", shortcutsOf(M_PANE_KEYS)); // nel suo PaneScope (tipBuild)
+        tableTipFilter(A, g_inPane ? L"Con la tastiera nell'anteprima scrivi per filtrare i nomi" : L"Scrivi in qualsiasi punto della lista per filtrare i nomi",
+                       shortcutsOf(M_FILTER_CLEAR), &rows, A.fltClearFits);
         break;
+    }
     case TIP_STATS:
         T.title = L"Tempi misurati";
         tipRow(L"lettura", L"elenco dei file dal disco");
@@ -601,6 +602,21 @@ static void tipGroupFollow() {
         if (!tipBuild()) tipHide();
         A.dirty = true;
     }
+}
+
+// Il tooltip di un glifo della colonna di mezzo col mouse fermo: la riga passa da «In coda» a «In lettura» e poi al
+// suo stato. Senza più niente sotto il mouse si chiude. Da hoverFollowList, solo se si vede
+static void tipCmpFollow(int x, int y) {
+    if (T.kind != TIP_CMPSTATE || !T.visible) return;
+    int kind = TIP_NONE, index = -1;
+    cmpColTip(x, y, kind, index);
+    if (kind == TIP_CMPSTATE && index == T.index) return;
+    if (kind != TIP_CMPSTATE) tipHide();
+    else {
+        T.index = T.underIndex = index; // underIndex: il clic blocca il tooltip che c'è adesso (tipPress)
+        if (!tipBuild()) tipHide();
+    }
+    A.dirty = true;
 }
 
 // Il tooltip di una voce è legato alla voce, l'hover alla posizione nella vista: una ricarica col

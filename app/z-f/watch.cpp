@@ -495,6 +495,8 @@ static void onDirChanged(uint64_t gen, int what) {
 
 // La cartella corrente non esiste più: si risale alla superiore
 static void folderGone(std::wstring p) {
+    // Un menu aperto si chiude da sé (lo chiuderebbe l'arrivo della cartella sopra, dove il cursore è su un'altra voce)
+    if (A.menu.open && !g_paneOther) menuAimClose();
     stopWatch();
     recentForget(p); // non va più proposta da "Vai a"
     notice(L"La cartella è stata eliminata o spostata", false);

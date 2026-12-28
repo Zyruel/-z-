@@ -80,6 +80,31 @@ static bool cursorInView(float s, bool whole);
 static void ensureVisible();
 static void groupsPlace();
 
+// Si sta davvero sulla voce del cursore. Conta solo nell'ordine per Destinazione: lì quello mai mosso, nato sulla
+// prima voce, non trattiene la lista quando le destinazioni la portano altrove (DESIGN §7, colonna Destinazione)
+static bool cursorHeld(const TabList& l) { return l.cursorMoved || l.sortCol != COL_LINK; }
+// Il cursore scelto: chi lo porta su una voce, per scelta dell'utente o perché quella voce è chiesta per nome
+// (selectAfterApply, pendingSelect, selectByName), passa da cursorSet; chi apre la voce dov'è, la rinomina, la alterna
+// o ne apre il menu, da cursorChoose (DESIGN §7, colonna Destinazione). Se lo sposta il programma di suo (filtro,
+// rilettura, destinazioni arrivate) si scrive solo A.sel; chi rimette o copia un cursore rimette anche il suo cursorMoved
+static void cursorChoose() { A.cursorMoved = true; }
+static void cursorSet(int vi) { A.sel = vi; cursorChoose(); }
+// La voce del cursore può fare da sola: Canc, Ctrl+C e le altre senza selezione, e Invio. Per Destinazione quella di un
+// cursore mai mosso non l'ha scelta l'utente, e conta solo se è selezionata o si vede, anche in parte (DESIGN §7,
+// colonna Destinazione)
+static bool cursorActs() {
+    return A.sel >= 0 && A.sel < (int)A.view.size() &&
+           (cursorHeld(A) || tableIsSel(A, A.view[A.sel]) || cursorInView(A.scrollTarget, false));
+}
+// Il nome della voce sotto il cursore, "" se non ce n'è
+static std::wstring cursorEntry(const TabList& l) {
+    if (!l.cur || l.sel < 0 || l.sel >= (int)l.view.size() || l.view[l.sel] >= l.cur->e.size()) return std::wstring();
+    const Entry& e = l.cur->e[l.view[l.sel]];
+    return std::wstring(l.cur->name(e), e.nameLen);
+}
+// La voce che le schede salvate e Dividi ritrovano: "" (la prima) se non ci si sta sopra
+static std::wstring cursorName(const TabList& l) { return cursorHeld(l) ? cursorEntry(l) : std::wstring(); }
+
 // La geometria di prima, presa prima di cambiare i bordi: il cursore che si vedeva resta in vista
 // anche con quella nuova (l'anteprima che si apre stringe Elenco e la colonna del cursore uscirebbe
 // a destra). Se l'utente ha scorso lontano dal cursore la lista non si muove.
@@ -91,25 +116,16 @@ static LayoutKeep layoutKeep() { return { cursorInView(A.scrollY, false), A.perL
 // PaneScope), che in Dettagli non ha Destinazione e, a destra, solo Dimensione (noDate).
 static void layoutItems(bool noDate, const LayoutKeep& k) {
     // Colonne, solo in Dettagli: Nome prende quello che avanza, le altre stanno a destra nell'ordine
-    // di kColOrder. Se la finestra è stretta cedono nell'ordine di kColYield, ognuna fino al minimo
-    // (senza salvare: tableColsPlace); Destinazione inoltre non supera Nome (linkMax).
-    float mn = px(ui::COL_MIN);
+    // di kColOrder. Il nome è ciò che serve di più e resta leggibile (DESIGN §7, "Lista"): se la lista è
+    // stretta le altre cedono nell'ordine di kColYield, ognuna fino al minimo, e quelle che non ci stanno
+    // nemmeno così si nascondono, con un filtro per ultime (tableColsPlace; senza salvare: a ogni layout si
+    // riparte dalle colonne scelte). Destinazione inoltre non supera Nome (linkMax).
     for (int c = 0; c < COL_COUNT; c++)
         A.colWd[c] = A.zoom == ZOOM_DETAILS && c != COL_NAME && colWanted(c, noDate) ? px(A.colW[c]) : 0;
-    // Il nome è ciò che serve di più e resta leggibile (DESIGN §7, "Lista"): una colonna che non ci sta
-    // nemmeno al minimo si nasconde, nell'ordine in cui le colonne cedono, e torna quando lo spazio c'è
-    // (a ogni layout si riparte dalle colonne scelte). Vale anche per un riquadro stretto o la finestra
-    // alla misura minima
-    float need = 0;
-    for (int c = 1; c < COL_COUNT; c++) if (A.colWd[c] > 0) need += mn;
-    for (int i = 0; i < COL_COUNT - 1 && need > colRoom(); i++) {
-        int c = kColYield[i];
-        if (A.colWd[c] > 0) { A.colWd[c] = 0; need -= mn; }
-    }
-    tableColsPlace(kCols, A, A.listR - A.sbW - A.padX, colRoom());
+    tableColsPlace(kCols, A, A.listR - A.sbW - A.padX, colRoom(), &A.colFilter);
     if (A.colWd[COL_LINK] > 0) { // Destinazione è la prima da sinistra: si stringe verso destra
         float next = A.colX[COL_LINK] + A.colWd[COL_LINK];
-        A.colWd[COL_LINK] = std::max(mn, std::min(A.colWd[COL_LINK], linkMax(next)));
+        A.colWd[COL_LINK] = std::max(px(ui::COL_MIN), std::min(A.colWd[COL_LINK], linkMax(next)));
         A.colX[COL_LINK] = next - A.colWd[COL_LINK];
     }
     A.nameEnd = A.colX[kColOrder[0]] - A.padX;
@@ -145,7 +161,10 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
     groupsPlace();
     mqFollow(false); // un rettangolo in corso: il suo inizio resta sulla sua voce nella geometria nuova
     bool changed = A.perLine != k.perLine || lineLen() != k.line || viewLen() != k.view;
-    if (k.cursor && changed && viewLen() > 0 && !cursorInView(A.scrollTarget, true)) ensureVisible();
+    // La lista di una finestra avviata ridotta a icona compare adesso: il cursore di allora (/select) non si
+    // è potuto mostrare, quindi si va da lui. Uno scorrimento non a zero (salvato con la scheda) resta
+    bool first = k.view <= 0 && A.scrollTarget == 0;
+    if ((first || (k.cursor && changed)) && viewLen() > 0 && !cursorInView(A.scrollTarget, true)) ensureVisible();
 }
 
 // Filtro all'inizio della barra in fondo, allineato alla lista di App (anche l'anteprima, nel suo
@@ -474,8 +493,9 @@ static int firstVisibleItem() { return tableFirstVisible(A, lines()); }
 static void scrollToItem(int vi) { tableScrollToItem(A, lines(), vi); }
 // Il cursore, con lo scorrimento s, si vede tutto (whole) o almeno in parte
 static bool cursorInView(float s, bool whole) { return tableCursorInView(A, lines(), s, whole); }
-// Il cursore in vista, da tastiera e a ogni cambio di geometria (layoutItems)
-static void ensureVisible() { tableEnsureVisible(A, lines()); }
+// Il cursore in vista, da tastiera e a ogni cambio di geometria (layoutItems). Senza spazio (finestra
+// avviata ridotta a icona) non si scorre: la lista, mostrata, si troverebbe una riga più giù
+static void ensureVisible() { if (viewLen() > 0) tableEnsureVisible(A, lines()); }
 // Il richiamo di tableEnsureVisible: una voce in rinomina più alta della lista (Icone grandi in una
 // lista bassa) si mostra dal fondo, dove sta la casella sul nome
 static bool appRowShowEnd(uint32_t row) { return A.renaming && gridView() && (int)row == A.renameEntry; }
@@ -490,6 +510,15 @@ static inline bool isSel(uint32_t ei) { return tableIsSel(A, ei); }
 static void selReset() { tableSelReset(A, A.cur ? A.cur->e.size() : 0); }
 static void selClear() { tableSelClear(A); }
 static int viewIndexOf(int ei) { return tableViewIndexOf(A, ei); }
+// La riga della lista con quel nome, -1 se non c'è; senza badare alle maiuscole (solo A–Z: _wcsicmp), salvo exact
+static int viewIndexOfName(const std::wstring& name, bool exact) {
+    if (!A.cur || name.empty()) return -1; // vuoto: nessuna voce chiesta, la vista non si scorre
+    for (int i = 0; i < (int)A.view.size(); i++) {
+        const wchar_t* n = A.cur->name(A.cur->e[A.view[i]]);
+        if (exact ? name == n : _wcsicmp(n, name.c_str()) == 0) return i;
+    }
+    return -1;
+}
 static void selOnly(int vi) { tableSelOnly(A, vi); }
 static void selRange(int a, int b) { tableSelRange(A, a, b); } // indici di vista, inclusi
 // Le voci selezionate che si vedono e, con bytes, la loro dimensione (le cartelle non contano)
@@ -570,7 +599,8 @@ static void rebuildView(bool keepSelection) {
 // Il cursore uscito dalla vista resta allo stesso indice, o con closed (indice in A.groups, che
 // chiudere un gruppo non cambia) va alla prima voce dei gruppi dopo quel gruppo: all'ultima voce
 // prima, se dopo non ce ne sono di aperti. Se la selezione esce tutta dalla vista, si seleziona la
-// voce al cursore, come rebuildView e listReload: non si resta senza nessuna voce selezionata
+// voce al cursore, come rebuildView e listReload: non si resta senza nessuna voce selezionata, salvo
+// che quella del cursore non si veda e non l'abbia scelta l'utente (cursorActs)
 static void viewKeepSel(bool hadSel, uint32_t selEntry, int closed = -1) {
     int sel = -1;
     for (int i = 0; selEntry != UINT32_MAX && i < (int)A.view.size(); i++)
@@ -578,8 +608,8 @@ static void viewKeepSel(bool hadSel, uint32_t selEntry, int closed = -1) {
     if (sel < 0) sel = closed >= 0 && closed < (int)A.groups.size() ? A.groups[closed].first : A.sel;
     A.sel = std::max(0, std::min(sel, (int)A.view.size() - 1));
     selKeepVisible();
-    if (hadSel && selCount(nullptr) == 0) selOnly(A.sel);
     clampScroll();
+    if (hadSel && selCount(nullptr) == 0 && cursorActs()) selOnly(A.sel);
 }
 // (viewKeepSel sopra è la parte che tiene cursore e selezione: refilterQuiet è applyFilter e lei)
 static void refilterQuiet(int closed = -1) {
@@ -617,13 +647,80 @@ static void groupToggle(int g) {
     refilterQuiet(g);
 }
 
-static void resort() {
+// Il posto del cursore su cui si sta (cursorHeld) se si vede, anche in parte; -1 se no
+static int cursorSeenAt() { return cursorHeld(A) && cursorInView(A.scrollTarget, false) ? A.sel : -1; }
+
+// La prima voce che comincia in vista con lo scorrimento di adesso; se nessuna, quella che spunta in cima; -1 se non
+// se ne vede nessuna (nel confronto solo righe vuote, o solo intestazioni di gruppi chiusi)
+static int firstShownItem() {
+    int first, last;
+    const float top = A.scrollTarget, view = viewLen(), len = lineLen();
+    itemsInSpan(top, top + view, first, last); // first…last possono comprendere una linea oltre il bordo
+    if (view <= 0 || len <= 0) return std::min(first, (int)A.view.size() - 1); // senza spazio (ridotta a icona) non si sa
+    int part = -1;
+    for (int i = first; i < last; i++) {
+        const float at = itemAlong(i);
+        if (at >= top + view || at + len <= top) continue;
+        if (at >= top) return i;
+        if (part < 0) part = i;
+    }
+    return part;
+}
+
+// Il cursore mai mosso e al più una voce selezionata, sua o di un'altra riga (dopo F6 nel confronto): né il
+// cursore né la voce li ha scelti l'utente (selMark e cursorToView)
+static bool cursorUntouched() { return !A.cursorMoved && selCount(nullptr) <= 1; }
+
+// Arrivate le destinazioni (resort, o una rilettura che le porta), le prime righe del confronto o la fine del suo primo
+// calcolo lungo: il cursore mai mosso non resta dove l'ordine l'ha portato, forse fuori vista: passa alla prima voce in
+// vista, con la selezione se è di una voce sola, perché Canc e Ctrl+C agiscano solo su ciò che si vede (DESIGN §7,
+// colonna Destinazione). Senza selezione (un clic nel vuoto) si sposta il solo cursore; senza voci in vista niente
+// resta selezionato. Resta mai mosso
+static void cursorToView() {
+    if (cursorHeld(A) || !cursorUntouched()) return;
+    const bool selected = selCount(nullptr) > 0;
+    cmpScrollFollow(); // nel confronto, il riquadro che non comanda ha lo scorrimento dell'altro solo al frame dopo
+    const int vi = firstShownItem();
+    if (vi >= 0) A.sel = vi;
+    if (selected && vi >= 0) { selOnly(vi); return; }
+    selClear();
+    // Maiusc+freccia parte dal cursore, non dalla voce selezionata prima
+    if (A.sel >= 0 && A.sel < (int)A.view.size()) A.anchor = (int)A.view[A.sel];
+}
+
+// cursorToView (nel confronto nei due lati), subito anche col tasto giù: Canc deve trovarlo in vista appena si
+// rilascia. Non col rettangolo, che rimette la selezione di prima lasciando il cursore altrove; con un gesto in mano
+// si rifà a gesto finito (timer 27): la pressione lo tiene mosso, ma Esc lo rimette mai mosso
+static void cursorToViewNow() {
+    if (!mqHeld()) {
+        cursorToView();
+        cmpOtherCursorToView();
+    }
+    if (gestureBusy()) linksResort();
+}
+
+// quiet: per valori arrivati da soli (le destinazioni). Lo scorrimento segue la riga del cursore solo se ci si stava
+// sopra ed era in vista (non si perde la voce su cui si stava; DESIGN §7, "Lista", colonna Destinazione), se no resta
+// dov'è, e nel confronto resta sempre; un ordine chiesto dall'utente tiene in vista il cursore comunque. seenBefore: per la
+// stessa cartella riletta, il posto visto prima della rilettura, perché l'ordine senza destinazioni che questa ha in
+// mezzo non si è mai disegnato
+static void resort(bool quiet = false, const int* seenBefore = nullptr) {
     if (!A.cur) return;
     double t0 = nowMs();
+    const int at = seenBefore ? *seenBefore : quiet && !cmpHere() ? cursorSeenAt() : -1; // con l'ordine di prima
     if (A.sortCol == COL_SIZE) dirSizeFill(A.cur); // le cartelle col totale già contato
     sortListing(A.cur, A.order, A.sortCol, A.sortDesc);
+    A.cur->lnkResort = false; // con le destinazioni arrivate fin qui
     A.sortMs = nowMs() - t0;
-    rebuildView(true);
+    if (!quiet) { rebuildView(true); return; }
+    refilterQuiet();
+    // Una riga che non ha cambiato posto non si sposta per finire di comparire; una rinomina la tiene in vista
+    // comunque (si sta scrivendo il suo nome). Riletta (Questo PC), sotto un gesto la lista non scorre
+    if (A.renaming || (at >= 0 && A.sel != at && !cursorInView(A.scrollTarget, true) && !(seenBefore && rowsHeld()))) ensureVisible();
+    if (!seenBefore) { // la stessa cartella riletta la guarda onListing, che sa se ha portato destinazioni nuove
+        cursorToView();
+        cmpOtherCursorToView();
+    }
 }
 
 // Il clic sul titolo di una colonna: ordina per lei, o inverte il verso se è già quella (date e dimensioni
@@ -651,6 +748,7 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         g_paneAfter.push_back([p, history, s, refresh] { navigate(p, history, s, refresh); });
         return;
     }
+    if (!refresh && renameInFlight(path)) return; // si sta rinominando: il nome di prima non si apre
     // La finestra del confronto non esce dalle due cartelle di partenza (pair.cpp, cmpWinStays): Su, un segmento
     // del percorso, "Vai a" non fanno niente. Quello che il collegamento porta all'altro lato (PairFollow) è già dentro
     if (A.cmpWin && !refresh && !g_pairFollow && !g_navFromDisk && !cmpWinStays(path)) {
@@ -684,6 +782,8 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         A.loading = false;
         return;
     }
+    // Un nome appena perso per «fare altro»: il suo avviso resta quando la cartella nuova arriva
+    if (renameDroppedShowing()) A.noticeKeep = true;
     SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr); // per mostrare "caricamento…" se è lento
 }
 
@@ -799,8 +899,9 @@ static bool remapByName(const Listing* o, const Listing* l, std::vector<uint8_t>
 // in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una rinomina, una
 // nuova cartella, Annulla o una copia "nome (2)", la voce su cui mettere il cursore (renameAfter: da
 // rinominare; noteIfHidden: l'avviso se c'è ma non si vede; quiet, con la nota: solo l'avviso, il
-// cursore resta dov'è); se la lettura non la contiene ancora, resta per la prossima
-static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet) {
+// cursore resta dov'è); se la lettura non la contiene ancora, resta per la prossima. partial: la lettura
+// si è fermata prima del fondo (solo l'anteprima)
+static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet, bool partial = false) {
     int oldSel = A.sel;
     Listing* old = A.cur; // vive fino a remapByName e mqReload
     // Cursore (una posizione nella vista) e voce in rinomina come voci, da ritrovare per nome. La voce in
@@ -817,6 +918,8 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     // Il cursore di prima della pressione (Esc lo rimette): anche lui una voce, non di un Listing::id che la ricarica cambia
     int beforeEntry = dragCurBeforeEntry(old);
     bool beforeHere = beforeEntry >= 0;
+    // La voce al cursore la sta rinominando [z]f: sparito il nome di prima, la selezione non va alla vicina
+    const bool ownRename = curEntry >= 0 && renameInFlight(joinPath(old->path, old->name(old->e[(size_t)curEntry])));
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
@@ -837,16 +940,21 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     selKeepVisible();
     A.sel = viewIndexOf(curEntry);
     if (A.sel < 0) A.sel = std::max(0, std::min(oldSel, (int)A.view.size() - 1)); // eliminata: resta lì
-    // Sparita la selezione (eliminata da fuori, Canc): si seleziona la voce che ne prende il posto.
-    // Senza selezione prima (Ctrl+clic l'ha tolta) resta senza: la ricarica non sceglie al posto dell'utente
-    if (hadSel && !A.view.empty() && selCount(nullptr) == 0) selOnly(A.sel);
     clampScroll();
+    // Sparita la selezione (eliminata da fuori, Canc): si seleziona la voce che ne prende il posto.
+    // Senza selezione prima (Ctrl+clic l'ha tolta) resta senza: la ricarica non sceglie al posto dell'utente, né
+    // seleziona una voce che non si vede e che l'utente non ha scelto (cursorActs)
+    if (hadSel && !ownRename && selCount(nullptr) == 0 && cursorActs()) selOnly(A.sel);
 
     // Prima la rinomina già aperta, poi quella della nuova cartella: beginRename imposta già la voce
     // giusta nella lista nuova, e questo controllo la rimetterebbe su un nome della lista vecchia
     if (A.renaming) { // la voce in rinomina esiste ancora? Il nome che si sta scrivendo resta
         A.renameEntry = renameEntry;
-        if (A.renameEntry < 0) A.renaming = false;
+        if (A.renameEntry < 0) { // eliminata o rinominata da fuori: la casella se ne va, e un avviso dice perché
+            A.renaming = false;
+            // Di una lettura parziale non si può dire che la voce non c'è più: può stare oltre il taglio
+            notice(partial ? L"Nome non applicato: l'anteprima è cambiata" : L"Nome non applicato: la voce non c'è più", false);
+        }
     }
     selectAfterApply(selectAfter, renameAfter, noteIfHidden, quiet);
 }
@@ -860,11 +968,12 @@ static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::
     std::wstring want = selectAfter;
     CharLowerBuffW(&want[0], (DWORD)want.size());
     bool found = false;
+    // Un ciclo suo e non viewIndexOfName: lowerName abbassa anche le lettere accentate
     for (int i = 0; i < (int)A.view.size(); i++)
         if (want == l->lowerName(l->e[A.view[i]])) {
             found = true;
             if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
-            A.sel = i;
+            cursorSet(i); // messo su una voce precisa
             selOnly(i);
             ensureVisible();
             if (renameAfter) { renameAfter = false; beginRename(true); }
@@ -935,10 +1044,30 @@ static void onListing(Listing* l) {
         }
         sideNetResult(l->path, 0); // riletta (F5 dopo un errore di rete): la sua voce di rete è tornata
         std::wstring oldPath = A.cur ? A.cur->path : L"";
+        const int seenAt = cursorSeenAt(); // con la lista a schermo, per l'ordine per Destinazione di Questo PC
+        // Le destinazioni lette a scheda non attiva arrivano con la rilettura, già in ordine e senza resort. Lo
+        // stesso quelle arrivate con un gesto in corso, se l'ordine le aspettava ancora (lnkResort, linksResort): la
+        // lista di prima le ha già, ma non in ordine
+        const bool byLink = A.sortCol == COL_LINK;
+        const bool due = byLink && A.cur && A.cur->lnkResort;
+        const std::vector<size_t> had = byLink ? linksKnown(A.cur) : std::vector<size_t>();
         applyRefresh(l);
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
         // Le sottocartelle già contate restano com'erano, anche scadute (F5 le fa scadere comunque)
         dirSizeQueueCurrent(true);
+        linksDrivesFill(true, &seenAt); // riletta: la selezione resta, lo scorrimento segue il cursore solo se si vedeva
+        if (byLink) {
+            const std::vector<size_t> has = linksKnown(A.cur);
+            // Solo se ha portato un ordine che a schermo non c'era (destinazioni che la lista di prima non aveva, o
+            // non ancora ordinate): una rilettura di sole voci non sposta né la lista né il cursore mai mosso
+            if (due || !std::includes(had.begin(), had.end(), has.begin(), has.end())) {
+                // Come in resort: la riga del cursore mosso, se era in vista, resta in vista, e con una rinomina aperta
+                // comunque, anche nel confronto (non se le righe non si devono muovere: un gesto, un file trascinato)
+                if (!rowsHeld() && (A.renaming || (!cmpHere() && seenAt >= 0 && A.sel != seenAt && !cursorInView(A.scrollTarget, true))))
+                    ensureVisible();
+                cursorToViewNow();
+            }
+        }
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)
         // L'osservatore partito senza una lettura (cambio di scheda, F5 dopo un osservatore perso,
         // cartella seguita dopo uno spostamento: onDirMoved) confronta la data con questa, senza
@@ -1003,6 +1132,7 @@ static void onListing(Listing* l) {
             std::wstring home = userHome();
             navigate(home.empty() ? L"C:\\" : home, 0, L"");
         }
+        if (!A.loading) A.noticeKeep = false; // si resta dov'era: senza, l'avviso da tenere resterebbe per la prossima cartella
         cmpListingArrived(); // l'altro lato può aver aspettato questo (pairNavigated): senza, la colonna resterebbe vuota
         return;
     }
@@ -1062,8 +1192,7 @@ static void onListing(Listing* l) {
     }
     if (A.cur) {
         // Spostata durante il caricamento (onDirMoved): Indietro porta dove è andata
-        HistStep from{ A.movedTo.empty() ? A.cur->path : A.movedTo, L"" };
-        if (A.sel >= 0 && A.sel < (int)A.view.size()) from.sel = A.cur->name(A.cur->e[A.view[A.sel]]);
+        HistStep from{ A.movedTo.empty() ? A.cur->path : A.movedTo, cursorEntry(A), !A.cursorMoved };
         if (A.pendingHistory == 1) { A.back.push_back(std::move(from)); A.fwd.clear(); }
         else if (A.pendingHistory == 2) { A.fwd.push_back(std::move(from)); }
         else if (A.pendingHistory == 3) { A.back.push_back(std::move(from)); }
@@ -1088,21 +1217,25 @@ static void onListing(Listing* l) {
     if (A.noticeKeep) A.noticeKeep = false; // l'avviso spiega proprio questo cambio di cartella
     else if (A.noticeGen != l->gen) A.note.text.clear(); // non se è arrivato durante questo caricamento
     A.filter.clear();
+    A.fltPaste = false;  // un Ctrl+V chiesto per la cartella di prima non entra in questa (la casella resta)
     A.colFilter.clear(); // i filtri sono della cartella: cambiandola si tolgono tutti
     int zoomOf = viewZoomOf(readPath, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
     A.zoom = cmpHere() ? ZOOM_DETAILS : zoomOf; // col confronto la vista è fissa in Dettagli: quella della cartella torna spegnendolo
     A.groupClosed.clear(); // i gruppi chiusi sono della scheda finché resta nella cartella
     applyFilter();
     A.sel = 0;
+    A.cursorMoved = false; // cartella nuova: il cursore nasce sulla prima voce, salvo una chiesta per nome
+    A.selGestures = 0;     // i gesti di un'altra cartella non contano qui (selMark)
     A.scrollY = A.scrollTarget = 0;
-    if (!A.pendingSelect.empty()) {
-        for (int i = 0; i < (int)A.view.size(); i++)
-            if (_wcsicmp(l->name(l->e[A.view[i]]), A.pendingSelect.c_str()) == 0) { A.sel = i; break; }
-    }
+    if (const int i = viewIndexOfName(A.pendingSelect); i >= 0) cursorSet(i);
     selReset();
     selOnly(A.sel);
+    const bool renameLost = A.renaming; // la casella era sulla cartella che si lascia: l'avviso in fondo
     A.renaming = false;
-    menuClose(); // non a mano: azzera anche il tasto premuto e chiude una finestra che è solo un menu
+    // Un menu aperto sulla lista di prima, mentre questa si leggeva, si chiude da sé, qualunque sia (come in
+    // folderGone): un Invio o un Canc mandati per lui andrebbero alla lista nuova. La lettura di un riquadro non
+    // attivo invece lo lascia: se cambia ciò su cui agirebbe (nel confronto, il lato di fronte) lo vede menuAimCheck
+    if (A.menu.open && !g_paneOther) menuAimClose();
     layout();
     ensureVisible();
     // Sole maiuscole cambiate (onDirMoved segue anche quelle): niente avviso
@@ -1118,6 +1251,7 @@ static void onListing(Listing* l) {
     else if (!A.watchChecked) watchCheck(l);
     updateTitle();
     dirSizeQueueCurrent();
+    linksDrivesFill(true); // prima del primo disegno della lista nuova, senza aspettare il gesto che l'ha chiesta
     linksQueueCurrent();
     // Se manca, questa lettura è partita prima che la voce ci fosse (Nuova cartella e subito il clic sul
     // preferito): l'osservatore appena ripartito non ha visto il cambiamento, si rilegge. Lo stesso
@@ -1133,7 +1267,8 @@ static void onListing(Listing* l) {
     }
     A.dirty = true;
     pairNavigated(pairSel); // l'avviso di uno scioglimento resta, e l'altro riquadro parte da una lista a posto
-    cmpListingArrived();    // l'ultima cosa: il confronto vede l'altro lato già in lettura (pairNavigated), non la cartella di prima
+    cmpListingArrived();    // il confronto vede l'altro lato già in lettura (pairNavigated), non la cartella di prima
+    if (renameLost) renameLostNotice();
 }
 
 static std::wstring joinPath(const std::wstring& dir, const wchar_t* name) {
@@ -1209,30 +1344,39 @@ static void goUp() {
     navigate(parent, 1, child);
 }
 
+// La voce che Indietro e Avanti chiedono. Di un cursore mai mosso, in ordine per Destinazione nessuna: l'ordine della
+// scheda può essere cambiato da quando si è lasciata la cartella, e il nome porterebbe la lista via dalla cima
+static std::wstring stepName(const HistStep& s) { return s.untouched && A.sortCol == COL_LINK ? std::wstring() : s.sel; }
+
 static void goBack() {
-    if (A.back.empty()) return;
+    if (A.back.empty() || renameBlocks(A.back.back().path)) return; // la voce della cronologia resta
     HistStep s = std::move(A.back.back()); A.back.pop_back();
-    navigate(s.path, 2, s.sel);
+    navigate(s.path, 2, stepName(s));
 }
 
 static void goForward() {
-    if (A.fwd.empty()) return;
+    if (A.fwd.empty() || renameBlocks(A.fwd.back().path)) return;
     HistStep s = std::move(A.fwd.back()); A.fwd.pop_back();
-    navigate(s.path, 3, s.sel);
+    navigate(s.path, 3, stepName(s));
+}
+
+// La voce si apre come una cartella: una cartella, o uno zip (dentro uno zip, uno zip è un file: si estrae)
+static bool opensAsFolder(const Listing* l, const Entry& e) {
+    if (e.attr & FILE_ATTRIBUTE_DIRECTORY) return true;
+    std::wstring n(l->name(e), e.nameLen);
+    return !l->zipLen && zipNameEnd(n, n.size());
 }
 
 static void openSelected() {
-    if (!A.cur || A.sel < 0 || A.sel >= (int)A.view.size()) return;
+    if (!A.cur || !cursorActs()) return;
+    cursorChoose(); // chi apre una voce ci stava sopra, anche se ce l'ha portato il filtro: Indietro la ritrova
     const Entry& e = A.cur->e[A.view[A.sel]];
     std::wstring full = joinPath(A.cur->path, A.cur->name(e));
-    if (e.attr & FILE_ATTRIBUTE_DIRECTORY) {
-        navigate(full, 1, L"");
-    } else if (g_inPane && !A.cur->zipLen && zipNameEnd(full, full.size())) { // uno zip nell'anteprima: in una nuova scheda, come una cartella
-        navigate(full, 1, L""); // (dentro uno zip, uno zip è un file: si estrae, qui sotto)
+    if (renameBlocks(full)) return; // Invio di nuovo, o un clic, con la rinomina ancora in corso
+    if (opensAsFolder(A.cur, e)) {
+        navigate(full, 1, L""); // nell'anteprima in una nuova scheda (dal PaneScope)
     } else if (A.cur->zipLen) { // un file dentro uno zip: si estrae su un thread, poi si apre (zipout.cpp)
         zipJobStart(ZJ_OPEN, { A.view[A.sel] });
-    } else if (zipNameEnd(full, full.size())) { // uno zip si apre come una cartella
-        navigate(full, 1, L"");
     } else {
         shellOpenStart(full);
     }
@@ -1298,7 +1442,7 @@ static void moveCursorTo(int vi, bool shift, bool ctrl) {
     } else if (!ctrl) {
         selOnly(vi);
     }
-    A.sel = vi;
+    cursorSet(vi);
     ensureVisible();
     A.dirty = true;
 }

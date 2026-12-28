@@ -338,7 +338,6 @@ static void panesLayout() {
         PaneOn on(k);
         paneLayout();
     }
-    cmpLayoutMoved(); // il lato «a sinistra» del confronto: se è cambiato, la vista allineata si rifà
 }
 
 // Durante WM_DPICHANGED la scala nuova non è ancora in A.scale (uiWndProc rifà la scala dopo il SetWindowPos che
@@ -440,7 +439,8 @@ static void paneActivate(int i) {
     hoverClear(); // l'hover del riquadro che si lascia non resta acceso
     titleHoldRelease(); // la tenuta delle schede chiuse col mouse è della sua fila
     if (A.menu.open) menuClose();
-    renameCommitAll(); // come un clic altrove: la rinomina si conferma, non si perde
+    renameCommitAll(); // si fa altro: la casella del nome si chiude
+    filterBlur();      // prima di paneEnter: un Ctrl+V in ritardo non va al filtro dell'altro riquadro
     // Un gesto in corso finisce dov'è. Oggi non dovrebbe essercene: col tasto premuto gestureBusy
     // (input.cpp) blocca F6 e i clic che attivano un riquadro, rightGesture il sinistro durante un file
     // premuto col destro; resta per prudenza, perché col mouse catturato andrebbe avanti nel riquadro
@@ -555,7 +555,7 @@ static Pane paneNewFrom(int k) {
 }
 
 // Dividi a destra, Dividi in basso (DESIGN §7): il riquadro attivo lascia metà del suo spazio a uno
-// nuovo, che apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e diventa
+// nuovo, che apre la stessa cartella con la stessa voce (cursorName), eredita le scelte dell'anteprima e diventa
 // attivo. Se una delle due metà scenderebbe sotto la misura minima non si divide, e lo si dice
 static void paneSplit(bool down) {
     if (g_inPane) { g_paneAfter.push_back([down] { paneSplit(down); }); return; }
@@ -569,10 +569,8 @@ static void paneSplit(bool down) {
     std::wstring path = A.loading ? A.loadPath : A.cur ? A.cur->path : std::wstring(), sel;
     const bool ask = A.loading && A.loadAsk; // un file di rete da fuori ancora in lettura: il riquadro nuovo lo chiede a sua volta
     if (A.loading) sel = A.pendingSelect;
-    else if (A.cur && A.sel >= 0 && A.sel < (int)A.view.size()) {
-        const Entry& e = A.cur->e[A.view[(size_t)A.sel]];
-        sel.assign(A.cur->name(e), e.nameLen);
-    }
+    else sel = cursorName(A);
+    if (renameBlocks(path)) return; // il riquadro nuovo nascerebbe col nome di prima (come una scheda, tabNew)
     paneTreeSplit(id, false, down, paneNewFrom(A.pane));
     paneActivate((int)A.panes.size() - 1);
     if (ask) A.askPath = path;
@@ -622,6 +620,8 @@ static bool paneClose(uint32_t id) {
     int sib = A.paneTree[(size_t)parent].a == leaf ? A.paneTree[(size_t)parent].b : A.paneTree[(size_t)parent].a;
     std::vector<uint32_t> ids;
     paneLeaves(sib, ids);
+    // Il nome appena perso nel riquadro che si chiude (il clic sulla sua ×): l'avviso va in uno che resta
+    const bool lost = A.panes[(size_t)A.pane].id == id && renameDroppedShowing();
     if (A.panes[(size_t)A.pane].id == id) paneActivate(paneIndex(ids[0]));
     // Il padre prende il posto del fratello (la frazione e i figli sono i suoi); poi l'albero compatto
     A.paneTree[(size_t)parent] = A.paneTree[(size_t)sib];
@@ -647,6 +647,7 @@ static bool paneClose(uint32_t id) {
         if (A.pane > k) A.pane--;
     }
     layout();
+    if (lost) notice(kRenameBad, false);
     sessionTouch();
     A.dirty = true;
     return true;
