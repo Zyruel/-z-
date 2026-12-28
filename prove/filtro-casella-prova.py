@@ -140,6 +140,10 @@ COMANDI = (
     ("app/z-f/fileops.cpp", '    if (j->b.find(L"lento") != std::wstring::npos) Sleep(3000); // menu-lista-prova.py\n',
      '    if (j->b.find(L"lento") != std::wstring::npos) Sleep(3000); // menu-lista-prova.py\n'
      '    if (j->b.find(L"fermo") != std::wstring::npos) fintiAspetta();\n'),
+    # il testo incollato in una casella (del nome, di «Vai a», delle opzioni, di un profilo): lo schermo da solo non lo
+    # dice, perché i risultati di «Vai a» e le righe dei profili possono arrivare dopo
+    ("app/z-f/input.cpp", "    if (TextField* f = clipField(target)) {\n        f->insert(t);\n",
+     '    if (TextField* f = clipField(target)) {\n        f->insert(t);\n        fintiScrivi(L"incollato", t);\n'),
     # ciò che i comandi farebbero si scrive nel registro e non parte: appunti, trascinamento, Proprietà della cartella,
     # terminale, «Confronta con…», «Esegui», Incolla (che c'è solo col file incolla.flag accanto al registro)
     ("app/z-f/shell.cpp", "static bool clipSetPaths(const std::vector<std::wstring>& paths, bool cut) {\n    return true;\n",
@@ -163,6 +167,15 @@ COMANDI = (
     ("app/z-f/fileops.cpp", "    auto j = std::make_unique<FileJob>();\n    j->kind = J_PASTE;\n",
      '    fintiScrivi(L"incolla", dest.empty() ? A.cur->path : dest);\n    return;\n'
      "    auto j = std::make_unique<FileJob>();\n    j->kind = J_PASTE;\n"),
+    # col file verifica.flag accanto al registro la verifica di «Esegui» aspetta che la prova lo tolga (al più 3 s)
+    ("app/z-f/goto.cpp", "        r->found = runAnalyze(r->text, r->cwd, r->prog, r->params, r->slow);\n",
+     "        wchar_t fp[MAX_PATH];\n"
+     "        if (GetEnvironmentVariableW(L\"ZF_FINTI_LOG\", fp, MAX_PATH)) {\n"
+     "            std::wstring ff = fp;\n"
+     "            ff = ff.substr(0, ff.find_last_of(L'\\\\') + 1) + L\"verifica.flag\";\n"
+     "            for (int i = 0; i < 300 && GetFileAttributesW(ff.c_str()) != INVALID_FILE_ATTRIBUTES; i++) Sleep(10);\n"
+     "        }\n"
+     "        r->found = runAnalyze(r->text, r->cwd, r->prog, r->params, r->slow);\n"),
     ("app/z-f/goto.cpp", "static void gotoOpenCompare(const std::wstring& from) {\n",
      'static void gotoOpenCompare(const std::wstring& from) {\n    fintiScrivi(L"confronta-con", from);\n    return;\n'),
     ("app/z-f/goto.cpp", "    std::unique_ptr<GoRun> r(new GoRun);\n    r->hwnd = A.hwnd;\n    r->launch = true;\n",
@@ -1211,6 +1224,24 @@ def main():
             w.tasto(ESC); w.tasto(ESC)
             riapri(lambda: rimetti(sul_disco("r-fermo"), sul_disco("sotto")))
 
+        @blocco
+        def esegui_in_attesa_e_rinomina_finita():
+            # Invio prima dell'esito, e la rinomina finisce durante l'attesa (al più GOTO_RUN_WAIT_MAX, 1,5 s)
+            flag = os.path.join(os.path.dirname(registro), "verifica.flag")
+            in_sotto_a_destra(True)
+            open(flag, "w").close()
+            try:
+                azzera(); w.con([CTRL], ord("P")); w.testo("where x"); w.aspetta_letti(); w.tasto(ENTER); w.aspetta_letti()
+                lascia_andare(); arriva(sul_disco("r-fermo")); time.sleep(0.4)
+            finally:
+                os.remove(flag)
+            time.sleep(1.0)
+            dove = registro_voci(registro, "esegui")
+            ok("finti: Invio in attesa della verifica e la rinomina finisce: parte nella cartella col nome nuovo (%s)",
+               dove == [sul_disco("r-fermo")], "; ".join(dove))
+            w.tasto(ESC); w.tasto(ESC)
+            riapri(lambda: rimetti(sul_disco("r-fermo"), sul_disco("sotto")))
+
         DUE = os.path.join(PROVE_DIR, "casella-due")
 
         def due_cartelle():
@@ -1315,14 +1346,14 @@ def main():
         # aperta (la copia tiene il testo finché la prova non lo lascia andare)
         def tardi(apri, chiudi, riapri_casella):
             """(entrato, scartato): il testo entra nella casella che l'ha chiesto, e non in quella aperta dopo."""
-            apri(); w.aspetta_letti(); prima = w.resta((0, 0, 1384, 860))
+            apri(); w.aspetta_letti(); azzera()
             w.con([CTRL], ord("V")); w.aspetta_letti(); lascia_andare(); time.sleep(0.5)
-            entrato = w.resta((0, 0, 1384, 860)) != prima
+            entrato = registro_voci(registro, "incollato") == ["cab"]
             chiudi(); w.assesta("tardi chiusa", 0.8)
             apri(); w.con([CTRL], ord("V")); chiudi(); w.assesta("tardi richiusa", 0.8)
-            riapri_casella(); time.sleep(0.8); prima = w.resta((0, 0, 1384, 860))
+            riapri_casella(); time.sleep(0.8); azzera()
             lascia_andare(); time.sleep(0.8)
-            return entrato, w.resta((0, 0, 1384, 860)) == prima
+            return entrato, not registro_voci(registro, "incollato")
 
         @blocco
         def incolla_tardivo_nella_rinomina():

@@ -989,6 +989,8 @@ static void gotoWaitDone(bool timedOut) {
     gotoWaitCancel();
     if (timedOut) hitchLog("vai a: Invio senza esito della verifica, si apre la voce scelta", 0, ms);
     else if (ms > ui::LOG_RUN_WAIT) hitchLog("vai a: Invio ha aspettato la verifica del comando", X.have ? 1 : 0, ms);
+    // Anche dopo un'attesa: la cartella aperta può essere cambiata mentre si aspettava (una rinomina finita)
+    if (!timedOut && first && gotoRunReask()) { gotoWaitStart(-1, tab); return; }
     if (!timedOut && X.have && X.forText == X.asked && first) {
         if (X.zip) { gotoGo(std::wstring(X.prog), tab); return; } // uno zip da solo si apre come cartella
         if (gotoRunLaunch()) gotoClose();
