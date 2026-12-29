@@ -480,6 +480,10 @@ static void runSetRun(std::unique_ptr<RunSet> r) {
             GetSystemTimeAsFileTime(&ft);
             memcpy(v + 4, &ft, sizeof(ft));
         }
+#ifdef ZF_DEV
+        // Anche sul thread, subito prima di scrivere: la chiave è di prova (runSet ha già rifiutato)
+        if (!devRunKeyOk(k.root, k.path)) { d->errs.push_back(ERROR_ACCESS_DENIED); continue; }
+#endif
         HKEY h;
         DWORD e = (DWORD)RegCreateKeyExW(k.root, k.path.c_str(), 0, nullptr, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, nullptr, &h, nullptr);
         if (!e) {
@@ -510,6 +514,13 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
         if (runAllUsers(v) && !A.elevated) { denied++; continue; }
         r->items.push_back(RunSetOne{ v.id, v.entry, v.src, on });
     }
+#ifdef ZF_DEV
+    // Senza --avvio-prova le chiavi sono quelle vere: la riga resta com'è
+    for (const RunSetOne& it : r->items) {
+        RunKey k = runKeyOf(kRunSrc[it.src], kRunSrc[it.src].approved);
+        if (!devRunKeyOk(k.root, k.path)) { devRefuse(kDevRefusedRun); return; }
+    }
+#endif
     // Lo scudo come icona dell'avviso (drawNotice), come per i Servizi: il 🛡 nel font del testo è un quadratino
     if (denied) notice(L"App di avvio di tutti gli utenti: servono i diritti di amministratore", false, IC_SHIELD);
     else if (busy && r->items.empty()) notice(L"Una scrittura è già in corso", true);

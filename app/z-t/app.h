@@ -501,6 +501,9 @@ static void detailTick();
 static void detGraphTipFollow();                    // dettaglio.cpp: il tooltip di un grafico dopo una lettura
 static void viewRebuild(int curRow, bool refilter = true); // procs.cpp (refilter false: i gruppi sulla vista di prima)
 static void actCancel();                            // azioni.cpp
+#ifdef ZF_DEV
+static HANDLE actOpenId(DWORD pid, uint64_t created, DWORD access); // (serve a devguard.cpp, che viene prima)
+#endif
 static void actConfirmCheck();
 static void actHover(int vi);
 static void filterChanged();                        // input.cpp: un filtro è cambiato, la vista da capo

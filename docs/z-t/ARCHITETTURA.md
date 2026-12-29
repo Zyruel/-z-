@@ -449,6 +449,39 @@ Il registro scrive una lettura dei servizi oltre `LOG_SVC` (200 ms), un'azione s
 `LOG_SVC_ACT` (2 s), una lettura delle App di avvio oltre `LOG_RUN` (300 ms) e una scrittura oltre
 `LOG_RUN_SET` (200 ms); F12 ha le sezioni Servizi e App di avvio.
 
+## La build di prova (`devguard.cpp`)
+
+**`z-t-dev.exe` agisce solo sui processi di prova, e non cambia servizi né app di avvio vere**
+(tutto `ZF_DEV`: in `z-t.exe` non resta niente). *Perché:* le prove mandano gesti veri (Canc, menu),
+e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo negli script non basta.
+
+- **Di prova** è un processo il cui eseguibile, chiesto a Windows sull'handle aperto
+  (`QueryFullProcessImageNameW`), è `processo-prova.exe` nella cartella di `z-t-dev.exe`. Il nome
+  della riga non conta: una copia con un altro nome, o in un'altra cartella, non è di prova. Se il
+  processo non si apre o il percorso non si sa, no.
+- **Prima di ogni gesto** (chiusura gentile, termina, albero, sospendi, riprendi, priorità,
+  affinità, efficienza) `devRows` guarda tutte le righe: ne basta una non di prova e non parte
+  niente, e nessuna resta in «Terminare?» o «Chiusura…». La chiusura può comprendere `z-t-dev`
+  stesso. Le righe dei processi finiti escono dal gesto.
+- **Gli handle controllati** (`DevHold`) restano aperti fino alla fine del gesto: intanto Windows non
+  dà il loro PID a un altro processo, nemmeno per le finestre a cui va `WM_CLOSE`. Il controllo si
+  rifà sull'handle su cui si agisce (`actEach`, e sul thread `suspendRun`).
+- **Servizi** (`devServiceOk`): avvia, ferma e riavvia sono sempre rifiutati, prima dell'avviso dei
+  diritti e di nuovo subito prima di `ControlService` e `StartServiceW`.
+- **App di avvio** (`devRunKeyOk`): si scrive solo sotto `HKCU\Software\z-t-prova`, cioè con
+  `--avvio-prova=<chiave>`. Senza, le voci si leggono e l'interruttore è rifiutato; il controllo si
+  rifà sul thread subito prima di scrivere.
+- Un rifiuto dà l'avviso «Build di prova: …» e una riga in `build\z-t-log.txt`, senza il nome del
+  processo.
+- **`--processi-veri`** toglie il blocco dei processi, e solo quello, per quel processo. È un
+  argomento d'avvio: `elevateRun` non lo passa e nessuno script lo usa.
+- **Prova:** `prove\zt-blocco-prova.py`, gesti veri su copie di `processo-prova.exe` avviate dallo
+  script; per servizi e app di avvio vere chiede solo alla funzione che giudica. Le sue domande al
+  programma (messaggio registrato `z-t-dev.prova-chiede`, `devAsk` in `input.cpp`) non toccano
+  niente fuori da `z-t-dev`.
+- **Non provato con un gesto:** che `svcAct` passi da `devServiceOk`. Un gesto vero su un servizio,
+  con il blocco rotto, lo fermerebbe davvero.
+
 ## Moduli
 
 | File | Cosa fa |
@@ -462,6 +495,7 @@ Il registro scrive una lettura dei servizi oltre `LOG_SVC` (200 ms), un'azione s
 | `app/z-t/totali.cpp` | i totali del sistema per la barra laterale e per Prestazioni (`SysTotals`, `sysRead`; CPU per processore `sysCpuEach`, GPU da PDH `sysGpuOpen`/`sysGpuRead`/`sysGpuNames`, i costi `SysCost`), letti dal thread dei processi |
 | `app/z-t/prestazioni.cpp` | Prestazioni: la storia dei grafici (`perfPush`), il costo delle letture (`perfCost`), la pagina (`perfPlace`, `perfDraw`), lo scorrimento, il mouse e i tooltip, "Per processore", il clic su un totale (`perfFocus`) |
 | `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo |
+| `app/z-t/devguard.cpp` | il blocco della build di prova (`ZF_DEV`): quali processi, servizi e chiavi di avvio si possono toccare, il rifiuto con avviso e registro |
 | `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e i template comuni alle parti (`partCompact`, `partViewRebuild`) |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio) |
@@ -470,7 +504,7 @@ Il registro scrive una lettura dei servizi oltre `LOG_SVC` (200 ms), un'azione s
 | `app/z-t/barra.cpp` | la barra laterale con il componente del motore: le voci delle parti con il conteggio (`sidePartAt`), i totali con la barra d'uso, il loro tooltip e il clic (`sideTotalAt`, l'hover `sideHoverAt`), lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip |
 | `app/z-t/render.cpp` | misure della finestra (`layout`), righe, totali dei gruppi, barra in fondo con lo scudo, frame |
 | `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
-| `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la parte di partenza (`--parte=`), le chiavi di prova delle App di avvio (`--avvio-prova=`), la prova d'avvio (`--prova-avvio`) |
+| `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la parte di partenza (`--parte=`), le chiavi di prova delle App di avvio (`--avvio-prova=`), `--processi-veri` (build di prova), la prova d'avvio (`--prova-avvio`) |
 
 ## Cosa si legge dei processi
 

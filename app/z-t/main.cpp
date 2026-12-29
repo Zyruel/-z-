@@ -76,6 +76,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             for (wchar_t c : k) ok = ok && (iswalnum(c) || c == L'-' || c == L'_');
             if (ok) g_runTest = k;
         }
+        // Il blocco della build di prova (devguard.cpp), tolto per i processi: solo a mano, mai in uno script
+        else if (!wcscmp(__wargv[i], L"--processi-veri")) g_devRealProcs = true;
 #endif
         // --dopo=<pid>: il [z]t che ha chiesto i diritti è ancora aperto; si aspetta che finisca (e
         // abbia scritto impostazioni.txt, e lasciato il mutex dell'istanza unica), al più ELEVATE_WAIT

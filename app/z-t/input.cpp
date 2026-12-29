@@ -306,7 +306,55 @@ static void menuAfter() {
     unfreezeCheck();
 }
 
+#ifdef ZF_DEV
+// Le domande di prove\zt-blocco-prova.py (messaggio registrato "z-t-dev.prova-chiede"): prima di un gesto lo script
+// controlla su quali processi agirebbe e quale voce del menu è accesa, e dopo che nessuna riga aspetta. Non toccano
+// niente fuori da z-t-dev: 4 e 5 danno il rifiuto vero (avviso e registro), 8 rende chi giudica più severo
+static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
+    static const UINT ask = RegisterWindowMessageW(ZF_ID L".prova-chiede");
+    if (msg != ask) return false;
+    r = 0;
+    if (wp == 0) { // il PID + 1 della riga lp di quelle su cui agirebbe un gesto, 0 oltre l'ultima
+        if (!procsShown()) return true;
+        std::vector<uint32_t> t = actRows(true);
+        if ((size_t)lp < t.size()) r = (LRESULT)A.procs[t[(size_t)lp]].pid + 1;
+    } else if (wp == 1) { // le righe in "Terminare?" o "Chiusura…", + 1
+        r = 1;
+        for (const Proc& p : A.procs) r += p.act != ACT_NONE;
+    } else if (wp == 2) { // il comando della voce accesa del menu aperto, + 1
+        if (UI.menu.open && UI.menu.hot >= 0) r = UI.menu.items[(size_t)UI.menu.hot].id + 1;
+    } else if (wp == 3) { // 2 se si vede l'avviso del blocco, se no 1
+        r = A.note.until > nowMs() && !A.note.text.compare(0, 14, L"Build di prova") ? 2 : 1;
+    } else if (wp == 4) { // servizi: solo la funzione che giudica (mai ControlService o StartService): 1 sì, 2 no
+        r = 1;
+        if (!devServiceOk()) { devRefuse(kDevRefusedSvc); r = 2; }
+    } else if (wp == 5) { // App di avvio: la chiave in cui scriverebbe la sorgente lp, senza scriverci: 1 sì, 2 no
+        if (lp >= 0 && lp < RUN_SRC_COUNT) {
+            RunKey k = runKeyOf(kRunSrc[lp], kRunSrc[lp].approved);
+            r = 1;
+            if (!devRunKeyOk(k.root, k.path)) { devRefuse(kDevRefusedRun); r = 2; }
+        }
+    } else if (wp == 8) { // lp 1: chi giudica le app di avvio rifiuta anche le chiavi finte (devguard.cpp); 0: come prima
+        g_devRunRefuse = lp != 0;
+        r = 1;
+    } else if (wp == 7) { // il PID + 1 della riga del cursore (il menu delle righe legge da lei); 0 se è finito
+        if (procsShown() && A.sel >= 0 && A.sel < (int)A.view.size() && !A.procs[A.view[(size_t)A.sel]].gone)
+            r = (LRESULT)A.procs[A.view[(size_t)A.sel]].pid + 1;
+    } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1
+        r = 1;
+        if (!g_runTest.empty() && A.part == PART_RUN && A.sel >= 0 && A.sel < (int)A.view.size()) {
+            std::vector<uint32_t> t = runRows(true);
+            if (t.size() == 1 && A.runs[t[0]].entry == L"zqj-finta") r = 2;
+        }
+    }
+    return true;
+}
+#endif
+
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+#ifdef ZF_DEV
+    if (LRESULT r; devAsk(msg, wp, lp, r)) return r;
+#endif
     switch (msg) {
     case WM_APP_PROCS: onProcs((ProcSnap*)lp); return 0;
     case WM_APP_SETLOAD: onSetLoad((SetLoad*)lp); return 0;

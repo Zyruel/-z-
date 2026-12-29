@@ -2,11 +2,13 @@
 // Le prove di [z]t agiscono solo su questi, mai sui processi di chi usa il PC: si riconoscono dal nome
 // (processo-prova.exe) e finiscono da soli dopo 15 minuti.
 //
-// Uso:  processo-prova.exe dorme|ignora|chiude|albero
+// Uso:  processo-prova.exe dorme|ignora|chiude|albero|padre
 //   dorme   nessuna finestra, aspetta
 //   ignora  una finestra "z-t prova ignora" che non si chiude con WM_CLOSE (chiede la conferma di [z]t)
 //   chiude  una finestra "z-t prova chiude" che si chiude con WM_CLOSE (la chiusura gentile)
 //   albero  aspetta e lancia un figlio "albero2", che lancia un nipote "dorme": padre, figlio, nipote
+//   padre <exe>  aspetta e lancia <exe> in "dorme": l'albero misto, con un figlio che non è di prova
+//           (prove\zt-blocco-prova.py gli dà una sua copia)
 //   protetto  come dorme, ma nega a tutti di terminarlo, sospenderlo e cambiargli priorità e affinità:
 //           il caso "senza diritti" (accesso negato). Finisce quando esiste build\processo-prova.fine
 //
@@ -27,9 +29,11 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 
-static void spawn(const wchar_t* mode) {
+// other: un altro exe al posto di questo (il figlio di "padre")
+static void spawn(const wchar_t* mode, const wchar_t* other = nullptr) {
     wchar_t exe[MAX_PATH * 2], cmd[MAX_PATH * 2 + 32];
     GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+    if (other) wcscpy_s(exe, other);
     _snwprintf_s(cmd, _TRUNCATE, L"\"%s\" %s", exe, mode);
     STARTUPINFOW si = { sizeof(si) };
     PROCESS_INFORMATION pi = {};
@@ -70,6 +74,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (!wcscmp(g_mode, L"protetto")) protect();
     if (!wcscmp(g_mode, L"albero")) spawn(L"albero2");
     else if (!wcscmp(g_mode, L"albero2")) spawn(L"dorme");
+    else if (!wcscmp(g_mode, L"padre") && __argc > 2) spawn(L"dorme", __wargv[2]);
     if (!wcscmp(g_mode, L"ignora") || !wcscmp(g_mode, L"chiude")) {
         WNDCLASSW wc = {};
         wc.lpfnWndProc = proc;

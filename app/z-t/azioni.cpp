@@ -97,6 +97,10 @@ template <class Fn> static ActRes actEach(const std::vector<uint32_t>& rows, DWO
         const Proc& p = A.procs[row];
         HANDLE h = actOpen(p, access);
         if (!h) { actCount(r, p, false, GetLastError()); continue; }
+#ifdef ZF_DEV
+        // Il controllo anche sull'handle su cui si agisce (devRows ha già guardato tutte le righe)
+        if (!devProcOk(h)) { CloseHandle(h); actCount(r, p, false, ERROR_ACCESS_DENIED); continue; }
+#endif
         BOOL ok = fn(h);
         DWORD e = ok ? 0 : GetLastError();
         CloseHandle(h);
@@ -167,6 +171,10 @@ static void actTerminate() {
         if (A.procs[r].pid == GetCurrentProcessId()) self = true;
         else rows.push_back(r);
     }
+#ifdef ZF_DEV
+    DevHold hold;
+    if (!devRows(rows, hold, false)) return;
+#endif
     ActRes res = actEach(rows, PROCESS_TERMINATE, [](HANDLE h) { return TerminateProcess(h, 1); });
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE; // un processo che non è riuscito non resta in attesa
     confirmCancel();
@@ -195,6 +203,10 @@ static void actCloseCmd(bool tree) {
         else if (std::find(rows.begin(), rows.end(), r) == rows.end()) rows.push_back(r);
     }
     if (rows.empty()) return;
+#ifdef ZF_DEV
+    DevHold hold; // vive fino alla fine di EnumWindows: i PID a cui si scrive sono quelli controllati
+    if (!devRows(rows, hold, true) || rows.empty()) return;
+#endif
     double t0 = nowMs();
     std::unordered_map<DWORD, int> windows; // PID → finestre a cui si è chiesto di chiudersi
     for (uint32_t r : rows) windows[A.procs[r].pid] = 0;
@@ -276,6 +288,10 @@ static void suspendRun(std::unique_ptr<ActSusp> r) {
         DWORD err = 0;
         HANDLE h = actOpenId(t.pid, t.created, PROCESS_SUSPEND_RESUME);
         if (!h) err = GetLastError();
+#ifdef ZF_DEV
+        // Il lavoro è passato sul thread: il controllo si rifà sul suo handle, quello su cui si agisce
+        else if (!devProcOk(h)) { CloseHandle(h); err = ERROR_ACCESS_DENIED; }
+#endif
         else {
             LONG st = fn(h);
             CloseHandle(h);
@@ -302,6 +318,10 @@ static void actSuspend(bool resume) {
     std::unique_ptr<ActSusp> r(new ActSusp{ A.hwnd, resume, {} });
     bool self = false;
     std::vector<uint32_t> rows = actRows(true);
+#ifdef ZF_DEV
+    DevHold hold;
+    if (!devRows(rows, hold, false)) return;
+#endif
     for (uint32_t row : rows) {
         const Proc& p = A.procs[row];
         if (p.pid == GetCurrentProcessId()) { self = true; continue; } // sospendere [z]t ferma anche la sua finestra, e nessuno lo riprende
@@ -337,6 +357,10 @@ static void onSuspendDone(const ActDone& d) {
 static void actPriority(int level) {
     if (level < 0 || level > 4) return;
     std::vector<uint32_t> rows = actRows(true);
+#ifdef ZF_DEV
+    DevHold hold;
+    if (!devRows(rows, hold, false)) return;
+#endif
     ActRes res = actEach(rows, PROCESS_SET_INFORMATION, [&](HANDLE h) { return SetPriorityClass(h, kPrioClass[level]); });
     for (uint32_t r : rows) if (!res.fail) A.procs[r].basePrio = kPrioBase[level];
     std::wstring who = res.ok == 1 ? res.okName : std::to_wstring(res.ok) + L" processi";
@@ -357,6 +381,10 @@ static bool procAffinity(const Proc& p, DWORD_PTR& mask, DWORD_PTR& sys) {
 // l'ha acceso si spegne per tutti, altrimenti si accende per tutti). all: tutti i processori
 static void actAffinity(int cpu, bool all) {
     std::vector<uint32_t> rows = actRows(true);
+#ifdef ZF_DEV
+    DevHold hold;
+    if (!devRows(rows, hold, false)) return;
+#endif
     if (rows.empty()) return;
     DWORD_PTR cur = 0, sys = 0;
     if (!procAffinity(A.procs[rows.front()], cur, sys)) { notice(L"Accesso negato a " + A.procs[rows.front()].name, false, A.elevated ? 0 : IC_SHIELD); return; }
@@ -387,6 +415,10 @@ static bool procEfficiency(const Proc& p) {
 }
 static void actEfficiency() {
     std::vector<uint32_t> rows = actRows(true);
+#ifdef ZF_DEV
+    DevHold hold;
+    if (!devRows(rows, hold, false)) return;
+#endif
     if (rows.empty()) return;
     bool on = !(A.sel >= 0 && A.sel < (int)A.view.size() ? procEfficiency(A.procs[A.view[(size_t)A.sel]]) : false);
     ActRes res = actEach(rows, PROCESS_SET_INFORMATION, [&](HANDLE h) {

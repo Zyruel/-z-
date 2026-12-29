@@ -575,6 +575,9 @@ ZF_WORK(WM_APP_SVCDONE, SvcDone)
 // Ferma il servizio aperto in h; wait: aspetta che sia fermo (Riavvia). Uno già fermo va bene
 static DWORD svcStopOne(SC_HANDLE h, bool wait) {
     SERVICE_STATUS st = {};
+#ifdef ZF_DEV
+    if (!devServiceOk()) return ERROR_ACCESS_DENIED; // anche qui, subito prima di ControlService (svcAct ha già rifiutato)
+#endif
     if (!ControlService(h, SERVICE_CONTROL_STOP, &st)) {
         DWORD e = GetLastError();
         if (e != ERROR_SERVICE_NOT_ACTIVE) return e;
@@ -606,6 +609,9 @@ static void svcActRun(std::unique_ptr<SvcAct> r) {
                 e = GetLastError();
             } else {
                 if (r->verb != SVA_START) e = svcStopOne(h, r->verb == SVA_RESTART);
+#ifdef ZF_DEV
+                if (!devServiceOk()) e = ERROR_ACCESS_DENIED; // e subito prima di StartServiceW
+#endif
                 if (!e && r->verb != SVA_STOP && !StartServiceW(h, 0, nullptr)) {
                     e = GetLastError();
                     if (e == ERROR_SERVICE_ALREADY_RUNNING) e = 0; // partito da solo nel frattempo: lo stato chiesto c'è
@@ -637,6 +643,9 @@ static bool svcActChanges(const Svc& v, int verb) {
 static void svcAct(int verb) {
     std::vector<uint32_t> rows = svcRows(true);
     if (rows.empty()) return;
+#ifdef ZF_DEV
+    if (!devServiceOk()) { devRefuse(kDevRefusedSvc); return; }
+#endif
     // Lo scudo come icona dell'avviso (drawNotice): il carattere 🛡 nel font del testo esce come un quadratino
     if (!A.elevated) { notice(L"Servizi: servono i diritti di amministratore", false, IC_SHIELD); return; }
     std::unique_ptr<SvcAct> r(new SvcAct{ A.hwnd, verb, {} });

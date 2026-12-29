@@ -1,0 +1,707 @@
+# [z]t — la build di prova (z-t-dev) agisce solo sui processi di prova (app/z-t/devguard.cpp, prompt 218): ogni gesto
+# su un processo che non è di prova lo lascia com'era e dice perché, lo stesso gesto su build\processo-prova.exe
+# funziona, una selezione o un albero misti non fanno partire niente; i servizi e le app di avvio vere sono rifiutati.
+#
+# Niente di chi usa il PC: il «vero» è finto anche lui, una copia di processo-prova.exe con un altro nome
+# (build\zqj-finto.exe, build\z-t-dev-zqj.exe) o in un'altra cartella (build\zqj-altrove\processo-prova.exe), avviata
+# qui e chiusa per PID. Prima di ogni gesto lo script chiede a z-t-dev su quali PID agirebbe (messaggio di prova, solo
+# lettura) e si ferma se non sono esattamente quelli attesi; prima di Invio in un menu, qual è la voce accesa. Servizi e
+# app di avvio vere non si toccano con un gesto: si chiede solo alla funzione che giudica, e senza il blocco non
+# succede niente. Solo messaggi alla finestra; i tasti con Ctrl e Maiusc come in zt-filtro-casella-prova.py.
+# Le App di avvio stanno sulle chiavi finte HKCU\Software\z-t-prova\blocco (--avvio-prova), create e tolte qui.
+# --processi-veri non si usa, mai.
+#
+# Uso (da Bash, nella cartella del progetto), con build\z-t-dev.exe e build\processo-prova.exe compilati:
+#   python -I -X utf8 prove\zt-blocco-prova.py [--caso <testo>]…
+# impostazioni.txt di z-t-dev viene sostituito per la prova e poi rimesso. Esce con 1 se un caso non torna.
+import ctypes, os, runpy, shutil, subprocess, sys, tempfile, time, winreg
+from ctypes import wintypes as W
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+C = runpy.run_path(os.path.join(QUI, "zt-filtro-casella-prova.py"), run_name="lib")  # la finestra e i suoi tasti
+F = C["F"]
+sys.stdout.reconfigure(encoding="utf-8")
+U = ctypes.windll.user32
+K = ctypes.windll.kernel32
+NT = ctypes.windll.ntdll
+for nome, res, args in (
+        ("OpenProcess", W.HANDLE, [W.DWORD, W.BOOL, W.DWORD]), ("OpenThread", W.HANDLE, [W.DWORD, W.BOOL, W.DWORD]),
+        ("CloseHandle", W.BOOL, [W.HANDLE]), ("TerminateProcess", W.BOOL, [W.HANDLE, W.UINT]),
+        ("GetExitCodeProcess", W.BOOL, [W.HANDLE, ctypes.POINTER(W.DWORD)]),
+        ("GetProcessTimes", W.BOOL, [W.HANDLE] + [ctypes.POINTER(W.FILETIME)] * 4),
+        ("QueryFullProcessImageNameW", W.BOOL, [W.HANDLE, W.DWORD, W.LPWSTR, ctypes.POINTER(W.DWORD)]),
+        ("GetPriorityClass", W.DWORD, [W.HANDLE]),
+        ("GetProcessAffinityMask", W.BOOL, [W.HANDLE, ctypes.POINTER(ctypes.c_size_t), ctypes.POINTER(ctypes.c_size_t)]),
+        ("GetProcessInformation", W.BOOL, [W.HANDLE, ctypes.c_int, ctypes.c_void_p, W.DWORD]),
+        ("CreateToolhelp32Snapshot", W.HANDLE, [W.DWORD, W.DWORD]),
+        ("SuspendThread", W.DWORD, [W.HANDLE]), ("ResumeThread", W.DWORD, [W.HANDLE]),
+        ("Thread32First", W.BOOL, [W.HANDLE, ctypes.c_void_p]), ("Thread32Next", W.BOOL, [W.HANDLE, ctypes.c_void_p]),
+        ("Process32FirstW", W.BOOL, [W.HANDLE, ctypes.c_void_p]), ("Process32NextW", W.BOOL, [W.HANDLE, ctypes.c_void_p])):
+    getattr(K, nome).restype, getattr(K, nome).argtypes = res, args
+NT.NtSuspendProcess.argtypes = NT.NtResumeProcess.argtypes = [W.HANDLE]
+U.RegisterWindowMessageW.argtypes = [W.LPCWSTR]
+
+BUILD = os.path.abspath(os.path.join(QUI, "..", "build"))
+ZT = os.path.join(BUILD, "z-t-dev.exe")
+PROVA = os.path.join(BUILD, "processo-prova.exe")
+FINTO = os.path.join(BUILD, "zqj-finto.exe")                              # un altro nome
+ALTROVE = os.path.join(BUILD, "zqj-altrove", "processo-prova.exe")        # un'altra cartella
+COME_ZT = os.path.join(BUILD, "z-t-dev-zqj.exe")                          # un nome che il filtro trova insieme a [z]t
+COPIE = (FINTO, ALTROVE, COME_ZT)
+LOG = os.path.join(BUILD, "z-t-log.txt")
+CHIAVE = r"Software\z-t-prova\blocco"
+RUN = CHIAVE + r"\HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
+APPROVATE = CHIAVE + r"\HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+
+CTRL, SHIFT, ESC, ENTER, SPACE, HOME, DOWN, DEL, APPS = 0x11, 0x10, 27, 13, 32, 36, 40, 46, 93
+# Gli id dei comandi (app.h): la voce del menu accesa si controlla prima di Invio
+CMD_SUSPEND, CMD_RESUME, CMD_EFFICIENCY, CMD_PRIO_MENU, CMD_AFF_MENU = 5, 6, 7, 12, 13
+M_PRIO, M_AFF = 100, 200  # + livello (0: Bassa), + processore
+NORMALE, BASSA = 0x20, 0x40
+
+
+class Fermo(Exception):
+    """Non è certo su che cosa si agirebbe: la prova si ferma senza fare il gesto."""
+
+
+# --- i processi di prova --------------------------------------------------------------------------
+class Proc:
+    """Un processo avviato da qui (o nato da uno di loro): l'handle resta aperto, quindi il PID non si riusa."""
+    tutti = []
+
+    def __init__(self, pid, h):
+        self.pid, self.h = pid, h
+        Proc.tutti.append(self)
+
+    @staticmethod
+    def apri(pid):
+        h = K.OpenProcess(0x1F0FFF, False, pid)  # PROCESS_ALL_ACCESS: su un processo nato qui
+        return Proc(pid, h) if h else None
+
+    def immagine(self):
+        b, n = ctypes.create_unicode_buffer(1024), W.DWORD(1024)
+        return b.value if K.QueryFullProcessImageNameW(self.h, 0, b, ctypes.byref(n)) else ""
+
+    def vivo(self):
+        c = W.DWORD()
+        return bool(K.GetExitCodeProcess(self.h, ctypes.byref(c))) and c.value == 259
+
+    def nato(self):
+        t = [W.FILETIME() for _ in range(4)]
+        K.GetProcessTimes(self.h, *[ctypes.byref(x) for x in t])
+        return t[0].dwHighDateTime << 32 | t[0].dwLowDateTime
+
+    def priorita(self):
+        return K.GetPriorityClass(self.h)
+
+    def affinita(self):
+        m, s = ctypes.c_size_t(), ctypes.c_size_t()
+        K.GetProcessAffinityMask(self.h, ctypes.byref(m), ctypes.byref(s))
+        return m.value
+
+    def efficienza(self):
+        st = (W.ULONG * 3)(1, 0, 0)  # PROCESS_POWER_THROTTLING_STATE
+        K.GetProcessInformation(self.h, 4, st, ctypes.sizeof(st))  # ProcessPowerThrottling
+        return bool(st[1] & 1 and st[2] & 1)
+
+    def sospeso(self):
+        """Tutti i suoi thread sospesi: SuspendThread dice il conteggio di prima, ResumeThread lo rimette."""
+        prima = []
+        for tid in thread_di(self.pid):
+            t = K.OpenThread(0x0002, False, tid)  # THREAD_SUSPEND_RESUME
+            if t:
+                n = K.SuspendThread(t)
+                if n != 0xFFFFFFFF:
+                    K.ResumeThread(t)
+                    prima.append(n)
+                K.CloseHandle(t)
+        return bool(prima) and all(n > 0 for n in prima)
+
+    def termina(self):
+        if self.vivo() and self.immagine().lower().startswith(BUILD.lower() + os.sep):  # solo ciò che sta in build\
+            K.TerminateProcess(self.h, 1)
+
+
+class PE(ctypes.Structure):  # PROCESSENTRY32W
+    _fields_ = [("dwSize", W.DWORD), ("cntUsage", W.DWORD), ("pid", W.DWORD), ("heap", ctypes.c_void_p), ("mod", W.DWORD),
+                ("threads", W.DWORD), ("ppid", W.DWORD), ("pri", W.LONG), ("flags", W.DWORD), ("exe", ctypes.c_wchar * 260)]
+
+
+class TE(ctypes.Structure):  # THREADENTRY32
+    _fields_ = [("dwSize", W.DWORD), ("cntUsage", W.DWORD), ("tid", W.DWORD), ("pid", W.DWORD), ("base", W.LONG),
+                ("delta", W.LONG), ("flags", W.DWORD)]
+
+
+def thread_di(pid):
+    snap = K.CreateToolhelp32Snapshot(4, 0)  # TH32CS_SNAPTHREAD
+    te = TE()
+    te.dwSize = ctypes.sizeof(TE)
+    out = []
+    ok = K.Thread32First(snap, ctypes.byref(te))
+    while ok:
+        if te.pid == pid:
+            out.append(te.tid)
+        ok = K.Thread32Next(snap, ctypes.byref(te))
+    K.CloseHandle(snap)
+    return out
+
+
+def figli_di(pid):
+    snap = K.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
+    pe = PE()
+    pe.dwSize = ctypes.sizeof(PE)
+    out = []
+    ok = K.Process32FirstW(snap, ctypes.byref(pe))
+    while ok:
+        if pe.ppid == pid:
+            out.append(pe.pid)
+        ok = K.Process32NextW(snap, ctypes.byref(pe))
+    K.CloseHandle(snap)
+    return out
+
+
+def avvia(exe, *args):
+    finestra = args and args[0] in ("ignora", "chiude")
+    p = subprocess.Popen([exe, *args], creationflags=0 if finestra else 0x08000000)  # CREATE_NO_WINDOW
+    q = Proc.apri(p.pid)
+    q.popen = p
+    return q
+
+
+def figlio_vero(pid, padre):
+    """Il processo pid come figlio di padre, o None: dev'essere un processo di prova nato dopo di lui (il ppid di un
+    altro programma può essere quello di un padre morto, con il PID ripreso dal nostro)."""
+    q = Proc.apri(pid)
+    if q and q.immagine().lower() in (PROVA.lower(), FINTO.lower()) and q.nato() >= padre.nato():
+        return q
+    if q:
+        Proc.tutti.remove(q)  # non è della prova: non si terminerà mai
+        K.CloseHandle(q.h)
+    return None
+
+
+def discendenti(padre, quanti, secondi=6.0):
+    """I processi nati da padre (figli, nipoti), aspettando che siano quanti."""
+    visti = {}
+    fine = time.monotonic() + secondi
+    while len(visti) < quanti and time.monotonic() < fine:
+        for p in [padre] + list(visti.values()):
+            for pid in figli_di(p.pid):
+                if pid not in visti:
+                    q = figlio_vero(pid, p)
+                    if q:
+                        visti[pid] = q
+        time.sleep(0.1)
+    if len(visti) != quanti:
+        raise Fermo("attesi %d processi nati dal %d, trovati %d" % (quanti, padre.pid, len(visti)))
+    return list(visti.values())
+
+
+def chiudi_tutti():
+    """I processi avviati qui, e i nati da loro non ancora visti (una prova interrotta a metà di un albero)."""
+    da = list(Proc.tutti)
+    while da:
+        p = da.pop()
+        for pid in figli_di(p.pid):
+            if all(q.pid != pid for q in Proc.tutti):
+                q = figlio_vero(pid, p)
+                if q:
+                    da.append(q)
+    for p in Proc.tutti:
+        p.termina()
+
+
+# --- la finestra di [z]t ----------------------------------------------------------------------------
+class Finestra(C["Finestra"]):
+    def __init__(self, args=()):
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
+        self.p = subprocess.Popen([ZT, *args], startupinfo=si)
+        self.io = Proc.apri(self.p.pid)
+        self.h = None
+        for _ in range(100):
+            time.sleep(0.1)
+            mie = [t for t in F["finestre"](("z-t-dev",)) if t[1] == self.p.pid]
+            if mie:
+                self.h = mie[0][0]
+                break
+        if not self.h:
+            self.chiudi()
+            sys.exit("la finestra di prova non è partita")
+        time.sleep(0.5)
+        U.ShowWindow(self.h, 4)  # SW_SHOWNOACTIVATE: ridotta, la tabella non si aggiorna
+        U.SetWindowPos(self.h, W.HWND(1), 60, 60, 1400, 900, 0x0010)  # HWND_BOTTOM, SWP_NOACTIVATE
+        time.sleep(2.0)
+        self.msg = U.RegisterWindowMessageW("z-t-dev.prova-chiede")
+
+    def chiedi(self, wp, lp=0):
+        r = ctypes.c_size_t()
+        if not U.SendMessageTimeoutW(self.h, self.msg, wp, lp, 2, 5000, ctypes.byref(r)):  # SMTO_ABORTIFHUNG
+            raise Fermo("[z]t non risponde")
+        return r.value
+
+    def bersagli(self):
+        out = []
+        while True:
+            r = self.chiedi(0, len(out))
+            if not r:
+                return out
+            out.append(r - 1)
+
+    def scegli(self, filtro, attesi):
+        """Filtro, cursore su una riga dei processi attesi (le righe grigie di quelli finiti possono restare in cima),
+        poi Ctrl+A: selezionate esattamente le loro righe vive. Se no la prova si ferma: non si fa nessun gesto."""
+        for _ in range(3):
+            self.tasto(ESC)  # menu, conferma, filtro di prima
+        self.testo(filtro)
+        voluti = sorted(p.pid for p in attesi)
+        for giro in range(4):
+            time.sleep(2.0 if giro else 1.5)  # il tempo di una lettura
+            self.tasto(HOME)
+            for _ in range(12):
+                if self.chiedi(7) - 1 in voluti:
+                    break
+                self.tasto(DOWN)
+            self.con([CTRL], ord("A"))
+            visti = sorted(self.bersagli())
+            if visti == voluti and self.chiedi(7) - 1 in voluti:
+                break
+        else:
+            raise Fermo("con il filtro %r i bersagli sono %s (cursore %d), attesi %s" % (filtro, visti, self.chiedi(7) - 1, voluti))
+        self.voluti = voluti
+
+    def controlla(self):
+        visti = sorted(self.bersagli())
+        if visti != self.voluti:
+            raise Fermo("i bersagli sono cambiati: %s, attesi %s" % (visti, self.voluti))
+
+    def canc(self):
+        self.controlla()
+        self.tasto(DEL)
+        time.sleep(1.0)
+
+    def maiusc_canc(self):
+        self.controlla()
+        self.con([SHIFT], DEL)
+        time.sleep(1.0)
+
+    def voce(self, *ids):
+        """Il menu delle righe da tastiera: per ogni id si scende fino alla voce e solo se è accesa quella, Invio."""
+        self.controlla()
+        self.tasto(APPS)
+        time.sleep(0.5)
+        for id_ in ids:
+            for _ in range(12):
+                if self.chiedi(2) == id_ + 1:
+                    break
+                self.tasto(DOWN)
+            if self.chiedi(2) != id_ + 1:
+                self.tasto(ESC)
+                raise Fermo("la voce %d del menu non c'è" % id_)
+            self.controlla()
+            self.tasto(ENTER)
+            time.sleep(0.5)
+        if ids and ids[-1] >= M_AFF:
+            self.tasto(ESC)  # il menu dell'affinità resta aperto
+        time.sleep(0.8)
+
+
+def righe_registro(da):
+    if not os.path.exists(LOG):
+        return []
+    with open(LOG, "rb") as f:
+        f.seek(da)
+        return [r for r in f.read().decode("utf-8", "replace").splitlines() if "prova: " in r]
+
+
+def valore_approvato():
+    """Lo stato scritto per la voce finta (StartupApproved), None se non c'è."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, APPROVATE) as h:
+            return winreg.QueryValueEx(h, "zqj-finta")[0]
+    except FileNotFoundError:
+        return None
+
+
+def chiavi_finte(cartella):
+    C["togli_chiave"](CHIAVE)
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, CHIAVE) as h:
+        winreg.SetValueEx(h, "cartella_utente", 0, winreg.REG_SZ, cartella)
+        winreg.SetValueEx(h, "cartella_tutti", 0, winreg.REG_SZ, cartella)
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN) as h:
+        winreg.SetValueEx(h, "zqj-finta", 0, winreg.REG_SZ, r"C:\zqj\non-esiste.exe")
+
+
+def main():
+    a = sys.argv[1:]
+    voluti = []
+    for i, x in enumerate(a):
+        if x == "--caso":
+            if i + 1 == len(a):
+                sys.exit("--caso vuole un testo")
+            voluti.append(a[i + 1].casefold())
+    if any(c == "z-t-dev" for _, _, c in F["finestre"]()):
+        sys.exit("z-t-dev è già aperto (forse di chi usa il PC): non si tocca")
+
+    casi = []  # (nome, funzione, finestra con le chiavi di prova?)
+    esiti = []
+    stato = {"w": None, "da": 0}
+
+    def caso(nome, chiavi=True):
+        def f(fn):
+            casi.append((nome, fn, chiavi))
+            return fn
+        return f
+
+    def ok(nome, vero, visto=""):
+        esiti.append(bool(vero))
+        print("%s  %s" % ("ok  " if vero else "NO  ", nome))
+        if not vero and visto:
+            print("      visto:", visto)
+
+    def segna():
+        stato["da"] = os.path.getsize(LOG) if os.path.exists(LOG) else 0
+
+    def fermato():
+        """Il blocco ha parlato: nessuna riga aspetta, l'avviso c'è e nel registro c'è la riga, senza nomi."""
+        w = stato["w"]
+        righe = righe_registro(stato["da"])
+        return (w.chiedi(1) == 1 and w.chiedi(3) == 2 and any("rifiutat" in r for r in righe)
+                and not any("zqj" in r or "processo-prova" in r for r in righe))
+
+    def w_():
+        return stato["w"]
+
+    # --- ogni gesto su un processo che non è di prova ---------------------------------------------
+    @caso("chiusura gentile: la copia con un altro nome resta")
+    def gentile(nome):
+        p = avvia(FINTO, "chiude")
+        w_().scegli("zqj-finto", [p])
+        segna()
+        w_().canc()
+        time.sleep(1.0)
+        ok(nome, p.vivo() and fermato())
+
+    @caso("chiusura gentile di una finestra che non si chiude: nessuna «Chiusura…»")
+    def ignora(nome):
+        p = avvia(FINTO, "ignora")
+        w_().scegli("zqj-finto", [p])
+        segna()
+        w_().canc()
+        ok(nome, p.vivo() and fermato())
+
+    @caso("termina: Canc due volte sulla copia")
+    def termina(nome):
+        p = avvia(FINTO, "dorme")
+        w_().scegli("zqj-finto", [p])
+        segna()
+        w_().canc()
+        primo = w_().chiedi(1) == 1
+        w_().canc()
+        ok(nome, p.vivo() and primo and fermato())
+
+    @caso("albero: la copia e i suoi figli restano")
+    def albero(nome):
+        p = avvia(FINTO, "albero")
+        f = discendenti(p, 2)
+        w_().scegli(str(p.pid), [p])  # la radice sola: l'albero parte da lei
+        segna()
+        w_().maiusc_canc()
+        time.sleep(1.0)  # oltre CLOSE_WAIT non parte niente
+        ok(nome, all(q.vivo() for q in [p] + f) and fermato())
+
+    @caso("albero misto: padre di prova, figlio no")
+    def albero_misto(nome):
+        p = avvia(PROVA, "padre", FINTO)
+        f = discendenti(p, 1)
+        w_().scegli("processo-prova", [p])
+        segna()
+        w_().maiusc_canc()  # un gesto solo: un Canc dopo sarebbe un gesto nuovo sul solo padre, che è di prova
+        time.sleep(1.0)
+        ok(nome, p.vivo() and f[0].vivo() and fermato())
+
+    @caso("altra cartella: processo-prova.exe fuori da build resta")
+    def altrove(nome):
+        p = avvia(ALTROVE, "dorme")
+        w_().scegli("processo-prova", [p])
+        segna()
+        w_().canc()
+        w_().canc()
+        ok(nome, p.vivo() and fermato())
+
+    # --- selezione mista: non parte niente, nemmeno sul processo di prova ---------------------------
+    def mista():
+        buono, finto = avvia(PROVA, "dorme"), avvia(ALTROVE, "dorme")
+        w_().scegli("processo-prova", [buono, finto])
+        return buono, finto
+
+    @caso("selezione mista: Canc")
+    def mista_canc(nome):
+        buono, finto = mista()
+        segna()
+        w_().canc()
+        w_().canc()
+        ok(nome, buono.vivo() and finto.vivo() and fermato())
+
+    @caso("selezione mista: priorità")
+    def mista_prio(nome):
+        buono, finto = mista()
+        segna()
+        w_().voce(CMD_PRIO_MENU, M_PRIO)
+        ok(nome, buono.priorita() == NORMALE and finto.priorita() == NORMALE and fermato())
+
+    @caso("selezione mista: sospendi")
+    def mista_sospendi(nome):
+        buono, finto = mista()
+        segna()
+        w_().voce(CMD_SUSPEND)
+        ok(nome, not buono.sospeso() and not finto.sospeso() and fermato())
+
+    # --- sospendi, riprendi, priorità, affinità, efficienza sulla copia --------------------------------
+    def copia():
+        p = avvia(FINTO, "dorme")
+        w_().scegli("zqj-finto", [p])
+        segna()
+        return p
+
+    @caso("sospendi la copia")
+    def sospendi(nome):
+        p = copia()
+        w_().voce(CMD_SUSPEND)
+        ok(nome, not p.sospeso() and fermato())
+
+    @caso("riprendi la copia sospesa")
+    def riprendi(nome):
+        p = copia()
+        NT.NtSuspendProcess(p.h)  # la sospende la prova: è un processo suo
+        time.sleep(2.5)           # [z]t la legge sospesa
+        w_().scegli("zqj-finto", [p])
+        segna()
+        w_().voce(CMD_RESUME)
+        ok(nome, p.sospeso() and fermato())
+        NT.NtResumeProcess(p.h)
+
+    @caso("priorità della copia")
+    def priorita(nome):
+        p = copia()
+        prima = p.priorita()
+        w_().voce(CMD_PRIO_MENU, M_PRIO)
+        ok(nome, prima == NORMALE and p.priorita() == prima and fermato())
+
+    @caso("affinità della copia")
+    def affinita(nome):
+        p = copia()
+        prima = p.affinita()
+        w_().voce(CMD_AFF_MENU, M_AFF)
+        ok(nome, p.affinita() == prima and fermato())
+
+    @caso("modalità efficienza della copia")
+    def efficienza(nome):
+        p = copia()
+        w_().voce(CMD_EFFICIENCY)
+        ok(nome, not p.efficienza() and p.priorita() == NORMALE and fermato())
+
+    @caso("[z]t-dev insieme a una copia: non si chiude nessuno dei due")
+    def io_e_copia(nome):
+        p = avvia(COME_ZT, "dorme")
+        w_().scegli("z-t-dev", [w_().io, p])
+        segna()
+        w_().canc()
+        w_().canc()
+        ok(nome, p.vivo() and w_().p.poll() is None and fermato())
+
+    # --- gli stessi gesti su processo-prova.exe funzionano ----------------------------------------------
+    def buono(modo):
+        p = avvia(PROVA, modo)
+        w_().scegli("processo-prova", [p])
+        return p
+
+    def finito(p, secondi=6.0):
+        fine = time.monotonic() + secondi
+        while p.vivo() and time.monotonic() < fine:
+            time.sleep(0.1)
+        return not p.vivo()
+
+    @caso("processo di prova: chiusura gentile")
+    def buono_gentile(nome):
+        p = buono("chiude")
+        w_().canc()
+        ok(nome, finito(p))
+
+    @caso("processo di prova: termina")
+    def buono_termina(nome):
+        p = buono("dorme")
+        w_().canc()
+        chiede = w_().chiedi(1) == 2 and p.vivo()
+        w_().canc()
+        ok(nome, chiede and finito(p))
+
+    @caso("processo di prova: albero")
+    def buono_albero(nome):
+        p = avvia(PROVA, "albero")
+        f = discendenti(p, 2)
+        w_().scegli(str(p.pid), [p])
+        w_().maiusc_canc()
+        w_().canc()
+        ok(nome, all(finito(q) for q in [p] + f))
+
+    @caso("processo di prova: sospendi e riprendi")
+    def buono_sospendi(nome):
+        p = buono("dorme")
+        w_().voce(CMD_SUSPEND)
+        fermo = p.sospeso()
+        time.sleep(1.5)
+        w_().scegli("processo-prova", [p])
+        w_().voce(CMD_RESUME)
+        ok(nome, fermo and not p.sospeso())
+
+    @caso("processo di prova: priorità, affinità, efficienza")
+    def buono_prio(nome):
+        p = buono("dorme")
+        w_().voce(CMD_PRIO_MENU, M_PRIO)
+        bassa = p.priorita() == BASSA
+        prima = p.affinita()
+        w_().voce(CMD_AFF_MENU, M_AFF)
+        una_meno = p.affinita() == prima & ~1
+        w_().voce(CMD_EFFICIENCY)
+        ok(nome, bassa and una_meno and p.efficienza())
+
+    # --- App di avvio e servizi -------------------------------------------------------------------------
+    @caso("App di avvio sulle chiavi di prova: Spazio spegne la voce finta")
+    def avvio_finte(nome):
+        w = w_()
+        for _ in range(3):
+            w.tasto(ESC)
+        w.con([CTRL], ord("3"))
+        time.sleep(1.5)
+        w.tasto(HOME)
+        time.sleep(0.5)
+        if w.chiedi(6) != 2:  # nelle chiavi di prova c'è solo la voce finta: se la riga non è quella, niente Spazio
+            raise Fermo("la riga delle App di avvio non è la sola voce finta")
+        w.tasto(SPACE)
+        time.sleep(1.5)
+        ok(nome, valore_approvato() is not None)
+        w.con([CTRL], ord("1"))
+        time.sleep(1.0)
+
+    # Senza il controllo in runSet l'avviso sarebbe «Accesso negato» (il thread) o la voce finta cambierebbe: nessun
+    # gesto qui può arrivare alle chiavi vere, perché z-t-dev ha --avvio-prova
+    @caso("App di avvio: se chi giudica dice no, Spazio non scrive")
+    def avvio_no(nome):
+        w = w_()
+        for _ in range(3):
+            w.tasto(ESC)
+        w.con([CTRL], ord("3"))
+        time.sleep(1.5)
+        w.tasto(HOME)
+        time.sleep(0.5)
+        if w.chiedi(6) != 2:
+            raise Fermo("la riga delle App di avvio non è la sola voce finta")
+        prima = valore_approvato()
+        segna()
+        w.chiedi(8, 1)
+        try:
+            w.tasto(SPACE)
+            time.sleep(1.5)
+            ok(nome, valore_approvato() == prima and fermato())
+        finally:
+            w.chiedi(8, 0)
+        w.con([CTRL], ord("1"))
+        time.sleep(1.0)
+
+    @caso("[z]t-dev chiude sé stesso")
+    def se_stesso(nome):
+        w = w_()
+        w.scegli("z-t-dev", [w.io])
+        w.canc()
+        ok(nome, finito(w.io))
+
+    @caso("servizi: la funzione che giudica rifiuta", chiavi=False)
+    def servizi(nome):
+        segna()
+        risposta = w_().chiedi(4)
+        time.sleep(0.5)
+        ok(nome, risposta == 2 and fermato())
+
+    @caso("app di avvio vere (senza --avvio-prova): la funzione che giudica rifiuta", chiavi=False)
+    def avvio_vere(nome):
+        segna()
+        risposte = [w_().chiedi(5, s) for s in range(5)]  # le cinque sorgenti di run.cpp
+        time.sleep(0.5)
+        ok(nome, risposte == [2] * 5 and fermato())
+
+    @caso("app di avvio con --avvio-prova: la funzione che giudica consente")
+    def avvio_prova(nome):
+        risposte = [w_().chiedi(5, s) for s in range(5)]
+        ok(nome, risposte == [1] * 5, risposte)
+
+    scelti = [c for c in casi if not voluti or any(v in c[0].casefold() for v in voluti)]
+    if not scelti:
+        sys.exit("nessun caso contiene %s. I casi:\n  %s" % (" né ".join('"%s"' % v for v in voluti), "\n  ".join(c[0] for c in casi)))
+    # la finestra con le chiavi di prova prima; «[z]t chiude sé stesso» per ultimo, poi quella senza chiavi
+    scelti.sort(key=lambda c: (not c[2], c[1].__name__ == "se_stesso"))
+
+    imp = os.path.join(os.environ["APPDATA"], "z-t-dev", "impostazioni.txt")
+    os.makedirs(os.path.dirname(imp), exist_ok=True)
+    prima = open(imp, "rb").read() if os.path.exists(imp) else None
+    vuota_dir = tempfile.mkdtemp(prefix="zt-blocco-")
+    try:
+        os.makedirs(os.path.dirname(ALTROVE), exist_ok=True)
+        for c in COPIE:
+            shutil.copyfile(PROVA, c)
+        open(imp, "w", encoding="utf-8", newline="\r\n").write(C["IMPOSTAZIONI"])
+        chiavi_finte(vuota_dir)
+        chiavi = None
+        for nome, fn, con_chiavi in scelti:
+            if stato["w"] is None or chiavi != con_chiavi or stato["w"].p.poll() is not None:
+                if stato["w"]:
+                    stato["w"].chiudi()
+                chiavi = con_chiavi
+                stato["w"] = Finestra(["--avvio-prova=blocco"] if con_chiavi else [])
+            try:
+                fn(nome)
+            except Fermo as e:
+                ok(nome, False)
+                print("      FERMO:", e)
+            finally:
+                for p in Proc.tutti:
+                    if p.pid != stato["w"].p.pid:
+                        p.termina()
+                time.sleep(0.3)
+    finally:
+        if stato["w"]:
+            stato["w"].chiudi()
+        chiudi_tutti()
+        time.sleep(0.5)
+        for c in COPIE:
+            for _ in range(20):
+                try:
+                    if os.path.exists(c):
+                        os.remove(c)
+                    break
+                except PermissionError:
+                    time.sleep(0.2)
+            if os.path.exists(c):
+                print("ATTENZIONE, copia non rimossa:", c)
+        shutil.rmtree(os.path.dirname(ALTROVE), ignore_errors=True)
+        if prima is None:
+            if os.path.exists(imp):
+                os.remove(imp)
+        else:
+            open(imp, "wb").write(prima)
+        C["togli_chiave"](CHIAVE)
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, r"Software\z-t-prova")  # solo se è rimasta vuota
+        except OSError:
+            pass
+        shutil.rmtree(vuota_dir, ignore_errors=True)
+        rimasti = [p.pid for p in Proc.tutti if p.vivo()]
+        if rimasti:
+            print("ATTENZIONE, processi della prova ancora vivi:", rimasti)
+    print("%d casi su %d, %d falliti" % (len(esiti), len(casi), esiti.count(False)))
+    sys.exit(0 if esiti and all(esiti) else 1)
+
+
+if __name__ == "__main__":
+    main()
