@@ -1663,8 +1663,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   - **Ciò che si sta rinominando non si apre col nome di prima**, né ciò che ha dentro (dalla riga, da
     un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale, «Apri con», il menu
     completo di Windows, il terminale, «Nuova finestra», il confronto in una finestra nuova, «Apri
-    percorso file»): il clic conferma il nome. Lo stesso per ciò che parte dalla cartella aperta o dalla
-    selezione: i comandi sui file (Copia, Taglia, Incolla, Canc, Maiusc+Canc, Proprietà, Copia percorso,
+    percorso file»): il clic conferma il nome.
+  - **Lo stesso per ciò che parte dalla cartella aperta o dalla selezione:** i comandi sui file (Copia, Taglia, Incolla, Canc, Maiusc+Canc, Proprietà, Copia percorso,
     Nuova cartella e Nuovo file, F2, Copia → e ←, i preferiti, «Esegui» di «Vai a», che resta aperto col
     testo), «Confronta con…», il trascinamento, salvare un profilo.
     - **Ogni gesto fermato così lo dice**, con «Rinomina in corso: riprova tra un momento» (errore).

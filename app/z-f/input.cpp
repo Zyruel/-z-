@@ -1501,7 +1501,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_NET: onNetDone((NetJob*)lp); return 0;
     case WM_APP_OPENTAB: {
         std::wstring* p = (std::wstring*)lp;
-        renameForget(); // viene da fuori: non è il clic che ha confermato un nome, e un rifiuto lo dice
+        renameForget(); // arriva da un thread (la cartella delle impostazioni): non è il clic che ha confermato un nome
         tabNew(*p, true);
         delete p;
         return 0;

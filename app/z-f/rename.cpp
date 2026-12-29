@@ -256,8 +256,8 @@ static bool renameCommitAll() {
     return ok;
 }
 
-// Una pressione o un tasto nuovi (appInput), o una richiesta da fuori (WM_APP_OPENTAB): ciò che il clic di prima
-// ha confermato o perso non vale più
+// Una pressione o un tasto nuovi (appInput), o una cartella che arriva senza un gesto in [z]f (onCopyData,
+// WM_APP_OPENTAB): ciò che il clic di prima ha confermato o perso non vale più
 static void renameForget() {
     g_rename.clicked = g_rename.dropped = g_rename.failed = false;
     g_rename.hitDir.clear();
