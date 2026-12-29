@@ -41,7 +41,7 @@ basta.
   (`GetFinalPathNameByHandleW`, poi si risale confrontando volume e numero del file, così valgono
   nomi 8.3, `\\?\`, maiuscole e `\\localhost\C$`). Di una destinazione che c'è già contano anche il
   bersaglio di un collegamento, i collegamenti verso fuori dentro una cartella e i collegamenti
-  fisici di un file. Se qualcosa non si riesce a sapere, no.
+  fisici dei file (anche di quelli dentro la cartella). Se qualcosa non si riesce a sapere, no.
 - **Dove si fa:** `foRun` (origine e destinazione; per una copia solo la destinazione, per un
   ripristino solo il posto dove torna), `newEmpty`, `dirsCreate`, la rinomina di `fsRun`,
   `runSync`, `runInvert`, `shellDropInto` e, prima di `InvokeCommand`, `devVerbAllowed`

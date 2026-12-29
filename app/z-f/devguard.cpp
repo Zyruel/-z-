@@ -119,8 +119,8 @@ static bool devTargetInRoot(const std::wstring& p) {
     return k != std::wstring::npos && devDirInRoot(t.substr(0, k));
 }
 
-// Dentro la cartella non ci sono collegamenti che portano fuori: unendo una copia o uno spostamento a una cartella che
-// c'è già la shell ci passerebbe dentro
+// Dentro la cartella non ci sono collegamenti che portano fuori, né file con altri nomi (collegamenti fisici): unendo
+// una copia o uno spostamento a una cartella che c'è già la shell ci passerebbe dentro, o li riscriverebbe
 static bool devTreeInRoot(const std::wstring& dir) {
     std::vector<std::wstring> todo{ dir };
     while (!todo.empty()) {
@@ -135,6 +135,10 @@ static bool devTreeInRoot(const std::wstring& dir) {
             const std::wstring p = d + L"\\" + fd.cFileName;
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ok = devTargetInRoot(p);
             else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) todo.push_back(p);
+            else {
+                DevId id;
+                ok = devOpen(p, id) && id.links <= 1;
+            }
         } while (ok && FindNextFileW(h, &fd));
         FindClose(h);
         if (!ok) return false;

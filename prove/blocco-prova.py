@@ -639,6 +639,23 @@ def forme(p):
          aspetta(lambda: not os.path.exists(os.path.join(dentro, "altro.txt"))))
 
 
+def fisico(p):
+    """Un collegamento fisico dentro, a un file fuori: unendo a quella cartella una con lo stesso nome la shell
+    riscriverebbe il contenuto di fuori."""
+    f = fuori_con("fisico")
+    prima = istantanea(f)
+    d = dentro_con("fisico")
+    os.makedirs(solo(os.path.join(d, "unita")))
+    os.link(os.path.join(f, "vittima.txt"), solo(os.path.join(d, "unita", "vittima.txt")))
+    s = dentro_con("fisico-sorgente")
+    scrivi(os.path.join(s, "unita", "vittima.txt"), "altro contenuto, più lungo")
+    p.apri(d)
+    p.segna()
+    p.incolla(os.path.join(s, "unita"))
+    intatto(p, "collegamento fisico verso fuori, incolla una cartella con lo stesso nome", f, prima)
+    chiudi_dialoghi(p.w)
+
+
 def unc(p):
     f = fuori_con("unc")
     prima = istantanea(f)
@@ -773,8 +790,8 @@ def registro(p):
 
 
 CASI = (canc_fuori, canc_dentro, maiusc_canc, rinomina_fuori, rinomina_dentro, nuovi, incolla, rilascio, taglia,
-        trascina, menu_fuori, menu_dentro, proprieta, giunzione, forme, unc, confronto, annulla_e_ripeti, anteprima,
-        registro)
+        trascina, menu_fuori, menu_dentro, proprieta, giunzione, forme, fisico, unc, confronto, annulla_e_ripeti,
+        anteprima, registro)
 
 
 def main():
