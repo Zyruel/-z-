@@ -42,6 +42,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Lo stesso messaggio si era fermato una volta nel 182 (blocco «copia mentre il lato resta senza voci in vista», dedotto
   dall'ordine); che la causa fosse questa è una deduzione.
 
+- [ ] **[z]f: le suite a messaggi vanno avanti anche se un passo di preparazione non è riuscito** (217, suite intere con il
+  PC in uso; rilanciati da soli i casi passano). Tre casi, il primo pericoloso:
+  - `filtro-casella-prova.py`, `scheda_dentro`/`non_apre`: la finestra stava una cartella più su, e F2 ha rinominato la
+    cartella di prova stessa (`casella` in `r-lento`). Alla riapertura il percorso mancava, [z]f ha aperto la cartella
+    dell'utente e i casi dopo hanno premuto F2 lì: 16 rifiuti di `devguard.cpp`, nessun file toccato. Dal 217 `apri`
+    (`finti.py`) e `avvia` (`finestre-prova.py`) si fermano se la cartella non c'è. Resta da fare: prima di F2, Canc e
+    Ctrl+V controllare il titolo della finestra (la cartella aperta), come `blocco-prova.py`.
+  - `copia_del_confronto_con_la_voce_in_rinomina`: Copia → con «Niente di selezionato». Ipotesi: i 2 s fissi dopo
+    l'apertura del confronto non bastano.
+  - `destinazione-vaia-prova.py`, `lista_scorsa` e `piu_voci_selezionate` (una volta ciascuno): causa non trovata.
+
 - [ ] **[z]f: `destinazione-vaia-prova.py`, «zzlk non si è aperta» con la cartella aperta** (216, una volta, blocco
   `piu_voci_selezionate`). La foto mostra «zzlk» aperta e in ordine per Destinazione, l'Invio letto senza modificatori:
   `apri_zzlk` non ha riconosciuto l'intestazione in 200 foto. Causa non trovata. Se ricapita, `destinazione-fermata-testa-attesa.png`

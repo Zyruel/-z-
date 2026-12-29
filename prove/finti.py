@@ -158,7 +158,11 @@ class Finestra:
 
     def apri(self, exe, cartella, altri=()):
         """altri: argomenti d'avvio in più, prima della cartella."""
-        si = subprocess.STARTUPINFO()
+        # Se la cartella non c'è, [z]f apre quella dell'utente e i tasti dopo vanno sui suoi file: il 29/12/2026 una
+        # suite aveva rinominato la propria cartella di prova, e 16 rinomine lì le ha fermate solo devguard.cpp
+        if os.path.isabs(cartella) and not os.path.exists(cartella):
+            sys.exit("FERMO: la cartella di prova non c'è più: %s" % cartella)
+        si =subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
         self.h = None

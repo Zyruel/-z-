@@ -206,7 +206,9 @@ class Prova:
         principale è il processo che riceve le cartelle aperte da fuori (senza --new-window: la
         prova parte solo senza altri z-f-dev aperti, quindi non consegna a nessuno). altri: argomenti
         in più (--aggiorna-da=…)"""
-        args = [self.exe] + ([] if principale else ["--new-window"]) + list(altri) + ([cartella] if cartella else [])
+        if cartella and os.path.isabs(cartella) and not os.path.exists(cartella):
+            raise Ferma("la cartella di prova non c'è più: %s (al suo posto si aprirebbe quella dell'utente)" % cartella)
+        args =[self.exe] + ([] if principale else ["--new-window"]) + list(altri) + ([cartella] if cartella else [])
         self.proc = subprocess.Popen(args, cwd=ROOT)
         self.pid = self.proc.pid
         for _ in range(100):
