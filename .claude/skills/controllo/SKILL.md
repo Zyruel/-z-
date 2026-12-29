@@ -288,7 +288,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 
 - **Codice duplicato o componenti rifatti** invece di riusati. L'elenco è in
   `.claude/rules/z-f.md` ("Componenti da riusare"), le primitive e i componenti del motore in
-  CLAUDE.md ("Componenti da riusare del motore"): primitive (`rect`, `rrect`, `drawText`, `drawUiIcon`, `drawIcon`),
+  `.claude/rules/motore.md`: primitive (`rect`, `rrect`, `drawText`, `drawUiIcon`, `drawIcon`),
   `panelEnter`/`drawPanel`, `menuAdd`/`menuPlace`, `drawPanelItem`/`drawPanelScroll`,
   `drawTextMarked`, `readSubfolders`, `tipRow`, `readInfo`/`fileRows`/`driveRows`,
   `pvImage`/`pvText`/`pvBigIcon`, `itemRect`/`itemBg`/`itemAt`/`gridParts`,

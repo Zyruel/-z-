@@ -43,8 +43,8 @@ autonomia», le decisioni già prese sono nel prompt. Brief:
 > principale. Comincia con `git merge dev` (e `git merge <altro ramo>`
 > se serve: `<perché>`). Per ogni punto `/zw:fix` (prima il caso che fallisce), zero avvisi MSVC e zig,
 > `/controllo` sul codice toccato, ogni rilievo corretto o scritto in `da-sistemare.md` (mai solo in
-> chat), ARCHITETTURA e NOVITA, `/zw:close`. Mentre correggi lancia solo il caso toccato (`--caso`); le
-> suite intere una volta sola, alla fine (`CLAUDE.md`, "Provare"). Alla chiusura commit senza chiedere sul ramo dell'area e
+> chat), ARCHITETTURA e NOVITA, `/zw:close`. Lancia solo i casi toccati (`--caso`): le suite intere le lancia
+> il revisore (`CLAUDE.md`, "Provare"). `<in un prompt senza revisione: «le suite intere una volta sola, alla fine»>` Alla chiusura commit senza chiedere sul ramo dell'area e
 > la «Coda:» su `dev`, push dei rami committati (mai `main`).
 > Non toccare: `<prompt in parallelo o dopo>`, `<aree>`.
 > Regole da sessione figlia: non cambiare `.claude/` della cartella principale; scrivi nel resoconto
@@ -61,7 +61,8 @@ autonomia», le decisioni già prese sono nel prompt. Brief:
 ## 3. Alla nota del figlio
 
 Una nota è il resoconto del figlio, non una prova: guarda `git log` del ramo, il diff e la coda prima
-di dire «fatto». Applica le modifiche a `.claude/` che il resoconto elenca. Le voci «Da decidere»
+di dire «fatto». Le suite intere non si rilanciano qui: le ha lanciate chi ha toccato per ultimo il codice
+(nella 1.0.0-beta.18 almeno 13 lanci di ognuna per 10 prompt). Applica le modifiche a `.claude/` che il resoconto elenca. Le voci «Da decidere»
 (regole, perdita di dati, gusto; un caso di confine senza perdita di dati lo decidi tu, segnato come
 *Proposta*) si raccolgono in un elenco unico per Zyruel (nella beta.16 `locale/scelte-da-decidere-2026-12-20.md`),
 da far decidere con `/zw:decide` quando c'è: un figlio non lo interrompe. Una domanda che un figlio
@@ -111,14 +112,14 @@ titolo «Revisione esterna del prompt NNN (…)». Brief:
 > In ordine: (1) confronta punto per punto «Da fare» e «Fatto quando» con ciò che il codice fa, senza
 > fidarti di commenti e messaggi di commit; (2) cerca difetti di correttezza, in particolare `<l'area
 > a rischio: thread, attese sul thread dell'interfaccia, cancellazioni, rete, …>`, e usa `/controllo`;
-> (3) rifai le prove dei casi toccati (`--caso`; le suite intere le ha già lanciate chi ha fatto il
-> prompt, non rilanciarle), e per ogni correzione vedi che la prova **fallisce senza**, in una copia
+> (3) rifai le prove dei casi toccati (`--caso`), e per ogni correzione vedi che la prova **fallisce senza**, in una copia
 > temporanea fuori dal ramo (`git worktree add` fuori dal repository, poi `git worktree remove
 > --force`); se il prompt cambia il motore, unisci `dev-core` in copie temporanee delle app e
 > compila (non committare); (4) controlla ARCHITETTURA, NOVITA e DESIGN contro il codice; (5) correggi
 > sul ramo **solo** ciò che viola una regola scritta (`CLAUDE.md`, DESIGN), perde dati, fa agire un
 > comando sul file sbagliato, non compila o dà avvisi, fa fallire una prova o la fa passare a torto,
-> o rende falso un documento. Il resto (stile, un nome, un caso di confine che rispetta le regole) è
+> o rende falso un documento; (6) alla fine, sul codice definitivo, lancia una volta le suite intere dell'area
+> toccata (chi ha fatto il prompt ha lanciato solo i casi toccati). Il resto (stile, un nome, un caso di confine che rispetta le regole) è
 > una riga nel resoconto: niente correzione, niente voce, niente scelta. Un difetto vero fuori area o
 > una regola che manca va in `da-sistemare.md` (da `dev-zf`) con file, scenario e motivo; commit
 > «Revisione NNN: …» e push (mai `main`). Stesse regole da sessione figlia del prompt.
