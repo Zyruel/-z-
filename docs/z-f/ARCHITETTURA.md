@@ -32,9 +32,8 @@ ne riscrivono i file. Restano in comune:
   toglierebbe l'integrazione vera.
 
 **La build di prova modifica i file solo sotto `%LOCALAPPDATA%\Temp\z-f-prova\`** (`devguard.cpp`,
-tutto `ZF_DEV`: in `z-f.exe` non resta niente). *Perché:* le prove vedono i dischi veri, e il
-Canc di uno script ha già mandato nel Cestino una cartella vera; il controllo negli script non
-basta.
+tutto `ZF_DEV`: in `z-f.exe` non resta niente). *Perché:* le prove vedono i dischi veri, e
+il controllo negli script non basta.
 
 - **La domanda** (`devAllowed`) si fa su un thread di lavoro, subito prima di scrivere. Conta la
   cartella che contiene la voce, quindi la radice stessa non si tocca; si guarda dove porta davvero
@@ -123,11 +122,11 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   - l'attesa del vsync nel `render()` chiamato da `WM_SIZE` durante il ridimensionamento (`core/loop.cpp`):
     al massimo `VSYNC_WAIT` (100 ms), perché il ridimensionamento fluido disegna a ogni
     `WM_SIZE`; se il vsync non arriva (finestra coperta) si disegna comunque. Misurata come ogni attesa
-    del vsync: F12 «attesa vsync più lunga» e il registro «attesa vsync lunga». Resta così: trascinando il
-    bordo col mouse vero (700 movimenti in 6,3 s, a 100% e 175%) nessun «messaggio lento» `0x0005` o `0x0047`,
-    frame mediana 0,05–0,08 ms, 99% 0,20; i 25–95 ms compaiono solo nelle prove a messaggi. Se si sentissero
-    a mano, l'alternativa è `render()` senza vsync durante il ridimensionamento. La stessa attesa nel
-    `render()` di `WM_ENTERMENULOOP` e `WM_EXITMENULOOP` (il menu di sistema, `input.cpp`), dove il
+    del vsync: F12 «attesa vsync più lunga» e il registro «attesa vsync lunga».
+    - Misurato trascinando il bordo col mouse vero (700 movimenti in 6,3 s, a 100% e 175%): nessun
+      «messaggio lento» `0x0005` o `0x0047`, frame mediana 0,05–0,08 ms, 99% 0,20; i 25–95 ms compaiono solo
+      nelle prove a messaggi.
+  - La stessa attesa nel `render()` di `WM_ENTERMENULOOP` e `WM_EXITMENULOOP` (il menu di sistema, `input.cpp`), dove il
     ciclo della finestra non gira;
   - la scrittura dei file in coda (`saveFlush`) quando la finestra non c'è più: alla fine del
     processo, in `WM_ENDSESSION` e nel `WM_DESTROY` dell'ultima finestra del processo principale, prima di liberare il mutex
@@ -649,7 +648,7 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 **Stabilità (140).** Notte del 20/12/2026, build a `bd11cdc`, `prove\stabilita.py`: 8 h 2 min, 3218 giri, nessun crash,
 episodi e finale ok. Dal giro 100 al 3200: memoria privata +0,30 MB per giro (162 → 1081 MB), handle +90 circa a gradino
 al giro ~430 poi fermi, GDI 65, USER 44–47, thread 39. La soglia del 10% (giri 10–100) non scatta: la perdita sta
-sotto il picco del giro 10. La causa principale è corretta («Memoria di una finestra chiusa», sotto). PC in stand-by: no
+sotto il picco del giro 10 (vedi «Memoria di una finestra chiusa», sotto). PC in stand-by: no
 (nessun evento, campioni senza buchi). Schermo spento o bloccato: non provato, a corrente non si spegne mai.
 
 **Criterio sulla pendenza.** Oltre alla soglia del 10%, il resoconto dà un verdetto sulla retta dei campioni dal giro 50

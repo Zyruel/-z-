@@ -16,6 +16,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z]f: `/code-review` e `/controllo` della 1.0.0-beta.18, rilievi minori non corretti** (rilascio della beta.18).
+  - `goto.cpp` (`gotoExec`): la riga di uno zip (`dir == -2`) non rifà la verifica se la cartella aperta cambia nome.
+    Invio dopo la rinomina darebbe «percorso non trovato»; caso stretto, non provato.
+  - `launcher.cpp` (`launcherNoticeWait`) legge lo stato privato di `core/popup.cpp` (`NoticeLock`,
+    `g_noticeRunning`): serve un richiamo del motore (`dev-core`).
+  - `devguard.cpp`, solo build di prova: `devOpen` somiglia a `finalPathOf` (`watch.cpp`); il costo di
+    `devListedInside` non ha una riga «Misurato:» in ARCHITETTURA.
+  - `drag.cpp` (`dropProbe`, solo build di prova) legge il file di `ZF_PROVA_RILASCIO` sul thread dell'interfaccia:
+    scrivere l'eccezione in `/controllo`, o passare il percorso nel messaggio.
+  - `/controllo`, «Eccezioni scritte»: manca `CmpVisit` (memoria condivisa tra il lavoro del confronto e il timer 28).
+
 - [ ] **[z]t: la riga grigia di un processo finito resta in una vista filtrata** (218, visto da `zt-blocco-prova.py`; ramo
   `dev-zt`). Con un filtro attivo e dopo aver usato la tastiera, la riga è rimasta oltre 15 secondi. Causa non cercata:
   può essere l'ordine fermo mentre si usa la lista (`procs.cpp`). Lo script la salta.

@@ -1565,11 +1565,12 @@ static void cmpCopyCommand(bool right) {
     bool renaming = renameActive() && renameBlocks(dst->path);
     {
         PaneOn on(kf); // la selezione è del riquadro di partenza; il cursore senza selezione non vale (anche l'altro riquadro ne ha uno)
-        renaming = renaming || renameBlocksHere(true);
+        renaming = renaming || renameBlocksHere(false);
         for (uint32_t ei : A.view) {
             if (!A.selFlags[ei]) continue;
             const Entry& x = src->e[ei];
-            if (renameActive()) renaming = renaming || renameBlocks(joinPath(dst->path, src->name(x)));
+            if (renameActive())
+                renaming = renaming || renameBlocks(joinPath(src->path, src->name(x))) || renameBlocks(joinPath(dst->path, src->name(x)));
             const int k = cmpCopyKind(src, ei);
             if (k != CMPC_ITEM) { (k == CMPC_SAME ? same : k == CMPC_BUSY ? busy : held)++; continue; }
             items.push_back(SyncItem{ joinPath(src->path, src->name(x)), src->cmp[ei] });

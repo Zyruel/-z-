@@ -235,6 +235,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     if (A.separateWindows || A.cmpWin) { winOpenNew(msg.substr(bar + 1), msg.substr(0, bar)); return 1; }
     // Chiusa ma ancora in attesa di un'operazione sui file: riaprire [z]f la fa tornare
     if (A.closePending) closePendingUndo();
+    renameForget(); // viene da fuori: non è il clic che ha confermato un nome, e un rifiuto lo dice
     openFromOutside(msg.substr(bar + 1), msg.substr(0, bar));
     // WM_COPYDATA arriva con SendMessage: GetMessageW lo esegue dentro di sé e non torna al ciclo, che
     // disegnerebbe solo al prossimo messaggio (la scheda già aperta con la voce scelta restava ferma

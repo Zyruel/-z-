@@ -978,6 +978,8 @@ static void gotoWaitStart(int i, bool newTab) {
     A.dirty = true;
 }
 
+static void gotoWaitTimer();
+
 // L'esito è arrivato (o è scaduto il tetto): si fa quello che Invio avrebbe fatto con l'esito in mano. Se la scelta
 // era la prima voce, "Esegui" (uno zip da solo invece si apre); altrimenti la voce scelta, o la prima dell'elenco
 // se la scelta era la riga di prima. Allo scadere, la voce senza "Esegui"
@@ -990,7 +992,13 @@ static void gotoWaitDone(bool timedOut) {
     if (timedOut) hitchLog("vai a: Invio senza esito della verifica, si apre la voce scelta", 0, ms);
     else if (ms > ui::LOG_RUN_WAIT) hitchLog("vai a: Invio ha aspettato la verifica del comando", X.have ? 1 : 0, ms);
     // Anche dopo un'attesa: la cartella aperta può essere cambiata mentre si aspettava (una rinomina finita)
-    if (!timedOut && first && gotoRunReask()) { gotoWaitStart(-1, tab); return; }
+    if (!timedOut && first && gotoRunReask()) { // la stessa attesa: l'anello resta e il tetto non riparte
+        const double at = X.waitAt;
+        gotoWaitStart(-1, tab);
+        X.waitAt = at;
+        gotoWaitTimer(); // il timer sul tempo che resta, non di nuovo da capo
+        return;
+    }
     if (!timedOut && X.have && X.forText == X.asked && first) {
         if (X.zip) { gotoGo(std::wstring(X.prog), tab); return; } // uno zip da solo si apre come cartella
         if (gotoRunLaunch()) gotoClose();

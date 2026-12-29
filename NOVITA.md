@@ -24,10 +24,10 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 - **Finestra ridotta o nascosta:** un'animazione in corso, come l'anello di attesa, non fa più lavorare il processore.
 - **Confronto chiuso durante una copia:** mentre aspetta la fine, la finestra nascosta non consuma più processore.
-- **Confronto su disco ottico:** «Per contenuto» legge un file alla volta.
 
 ### Correzioni
 
+- **Confronto su disco ottico:** «Per contenuto» legge un file alla volta, e la testina non salta più tra i file.
 - **Rinomina e comandi:** durante una rinomina, menu, scorciatoie e trascinamento non usano il nome di prima.
 - **Annulla di sole maiuscole:** il nome di prima torna, invece di dire che c'è già un elemento così.
 - **Cartella rinominata nell'altro riquadro:** non esce più l'avviso «Cartella spostata in».
@@ -40,11 +40,11 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 - **Cartelle che distinguono le maiuscole:** dopo una rinomina il cursore non passa al file con lo stesso nome.
 - **Confronto, cartella lenta da leggere:** l'anello compare anche su una cartella ferma in una sola lettura del disco.
 - **Confronto, cartella nuova:** entrando in una cartella lenta, il calcolo di prima si ferma subito.
-- **Zip, estrazione:** un file compresso in un blocco solo si ferma con Esc, senza aspettare la fine.
+- **Zip, trascinamento:** con Esc l'estrazione si ferma subito anche su un file compresso in un blocco solo.
 - **Incolla con gli appunti occupati:** Ctrl+V in una casella dice che gli appunti sono aperti da un altro programma.
 - **Taglia non riuscito:** il testo tagliato che gli appunti non prendono torna solo nel campo da cui è uscito.
 - **Colonne, finestra stretta:** allargare una colonna dove non c'è posto non fa perdere la larghezza scelta prima.
-- **Confronto, i due lati:** tornando sulla finestra arrivano le dimensioni delle cartelle e le destinazioni di entrambi i riquadri.
+- **Finestra appena attivata:** dimensioni delle cartelle e destinazioni arrivano subito (nel confronto, di entrambi i riquadri).
 - **«Chiudi» dell'icona non riuscito:** un avviso a comparsa lo dice, senza aprire una finestra di [z]f.
 - **Trascinare sul nome che scrivi:** sulla cartella con la casella aperta il cursore è il divieto, non «Sposta in».
 
