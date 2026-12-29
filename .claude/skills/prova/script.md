@@ -91,6 +91,12 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   contiene nel nome, in 3–15 s invece di circa 2 minuti); vuole `build\processo-prova.exe` (`build.bat prova
   prove\processo-prova.cpp user32.lib advapi32.lib`), usa chiavi finte in `HKCU\Software\z-t-prova` e rimette
   `impostazioni.txt` di `z-t-dev`;
+- `blocco-prova.py` (217): il blocco della build di prova (`app/z-f/devguard.cpp`), a soli messaggi: ogni
+  gesto su una voce fuori dalla cartella delle prove la lascia com'era e dà l'avviso, lo stesso gesto
+  dentro funziona; giunzione, collegamento fisico, percorsi scritti in altri modi, `--file-veri`, la
+  lista dell'anteprima. Compila da sé la copia di `finti.py` (`--exe <file>` per un'altra copia finta);
+  cartelle in `%LOCALAPPDATA%\Temp\z-f-prova\blocco` e `…\Temp\z-f-fuori\blocco`. `--caso <testo>`
+  (ripetibile); intero circa 3 minuti;
 - `clic-rimandato-prova.py` (155): il clic rimandato su una voce già selezionata con la cartella che
   cambia a tasto premuto (messaggi alla finestra, foto in `build\clic-rimandato-N.png`);
 - `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
