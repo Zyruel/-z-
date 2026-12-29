@@ -125,11 +125,12 @@ scriverne uno nuovo.
   `ZF_ICONA_FALLISCI`, `ZF_CONTENUTO_LENTO`, `ZF_TOTALE_LENTO`, `ZF_CACHE_PIENA`, `ZF_CONFRONTO_FILE_LENTO`,
   `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`.
 - **Suite e prove a soli messaggi:** `filtro-casella-prova.py` (circa 10 minuti), `destinazione-vaia-prova.py` (circa 9),
-  `zt-filtro-casella-prova.py`, `menu-lista-prova.py`, `clic-rimandato-prova.py`, `confronto-messaggi-prova.py`,
+  `blocco-prova.py` (circa 3),
+  `zt-filtro-casella-prova.py`, `menu-lista-prova.py`, `clic-rimandato-prova.py`, `confronto-messaggi-prova.py`, `confronto-prova.py`,
   `correzioni-messaggi-prova.py`, `giunzione-prova.py`, `icona-prova.py`, `rotella.py`, `rete-avvio.py`,
   `preferiti-formato.sh`.
 - **Con tasti o mouse veri, solo a PC libero:** `finestre-prova.py`, `riquadri-prova.py`, `confronto-azioni-prova.py`,
-  `confronto-prova.py`, `clic.py`, `rotella-cattura.ps1`, `avvio.bat`, `tema-avvio.cpp`.
+  `clic.py`, `rotella-cattura.ps1`, `avvio.bat`, `tema-avvio.cpp`.
 - **Rete, aggiornamenti, file particolari:** `rete.ps1`, `rete-prova.sh`, `aggiornamenti-prova.py`, `aggiornamenti-casi.py`,
   `winhttp-giri.cpp`, `online-prova.cpp`, `appunti-prova.cpp`, `osservatore-prova.cpp`, `accesso-prova.cpp`,
   `griglia-prova.py`, `anteprima-prova.py`, `formattata-prova.py`, `formattata-tokenizer.py`.
@@ -168,6 +169,15 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
     z-t-dev, in finestre separate. `finestra-prova.py` rifiuta le finestre vere (classi `z-f` e
     `z-t`). Su [z]t si agisce solo sui processi di `prove\processo-prova.cpp`, mai su quelli di
     chi usa il PC (`zt-prova.py avvia`, su `dev-zt`).
+- **Un gesto che cambia i file (Canc, F2, Ctrl+V, trascinare, Copia →) solo dopo aver controllato dove
+  si è**, anche in uno script usa e getta: la cartella aperta e la selezione stanno nella cartella di prova
+  (`solo_finti` in `prove/confronto-prova.py`), altrimenti ci si ferma. z-f-dev mostra i dischi veri: nel 216
+  un clic a coordinate fisse è caduto su «Documenti» nella barra laterale e il Canc dopo ha mandato nel
+  Cestino una cartella vera (rimessa con Ctrl+Z). Dal 217 z-f-dev rifiuta da sé ogni modifica fuori da
+  `%LOCALAPPDATA%\Temp\z-f-prova\`, con l'avviso «Build di prova: …» (`app/z-f/devguard.cpp`): le cartelle di
+  prova che si cambiano stanno lì sotto. `--file-veri` spegne il blocco per quel processo: lo usa solo
+  `prove/blocco-prova.py`, su cartelle finte. Il blocco non ferma i programmi aperti da [z]f né la finestra
+  Proprietà, una build fatta prima del 217 non ce l'ha, e z-t-dev non ha niente di simile: il controllo resta.
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
   Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`). Unica eccezione
   (D-025): le chiavi finte delle prove di [z]t con `--avvio-prova=<chiave>`, sotto
@@ -282,8 +292,9 @@ cambi il codice, è in [riferimento.md](riferimento.md).
 Si legge `build\z-f-log.txt` (rallentamenti con l'ora, accanto all'exe). Le righe hanno l'ora ma
 non la data, e nello stesso file scrive anche `build\z-f.exe` di Zyruel: si legge dalla riga
 `--- avvio` col PID della finestra di prova (in esadecimale) in giù, con `tail`, non filtrando per
-ora (prompt 039: un filtro "19:4" ha preso righe di altri giorni). Voci **normali**, da non
-segnalare: [registro.md](registro.md).
+ora (prompt 039: un filtro "19:4" ha preso righe di altri giorni). Nelle build col
+motore dal 214 ogni riga porta il PID tra parentesi quadre (`[00412]`, in decimale): si tengono quelle
+col suo. Voci **normali**, da non segnalare: [registro.md](registro.md).
 
 Tutto il resto si legge e si spiega. "fuori finestra: <nome>" (solo z-f-dev, che poi si chiude)
 è sempre un errore: un thread di lavoro ha usato lo stato di una finestra (ARCHITETTURA, "Stato
