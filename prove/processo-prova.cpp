@@ -1,6 +1,7 @@
 // Processi di prova per [z]t (prompt 073): chiudere, terminare, sospendere, priorità, affinità, albero.
-// Le prove di [z]t agiscono solo su questi, mai sui processi di chi usa il PC: si riconoscono dal nome
-// (processo-prova.exe) e finiscono da soli dopo 15 minuti.
+// Le prove di [z]t agiscono solo su questi, mai sui processi di chi usa il PC: gli script li riconoscono dal
+// nome (processo-prova.exe), z-t-dev dal percorso (solo quello nella sua cartella, app/z-t/devguard.cpp).
+// Finiscono da soli dopo 15 minuti.
 //
 // Uso:  processo-prova.exe dorme|ignora|chiude|albero|padre
 //   dorme   nessuna finestra, aspetta

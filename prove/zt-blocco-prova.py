@@ -50,7 +50,6 @@ COME_ZT = os.path.join(BUILD, "z-t-dev-zqj.exe")                          # un n
 COPIE = (FINTO, ALTROVE, COME_ZT)
 LOG = os.path.join(BUILD, "z-t-log.txt")
 CHIAVE = r"Software\z-t-prova\blocco"
-RUN = CHIAVE + r"\HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
 APPROVATE = CHIAVE + r"\HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 
 CTRL, SHIFT, ESC, ENTER, SPACE, HOME, DOWN, DEL, APPS = 0x11, 0x10, 27, 13, 32, 36, 40, 46, 93
@@ -322,15 +321,6 @@ def valore_approvato():
             return winreg.QueryValueEx(h, "zqj-finta")[0]
     except FileNotFoundError:
         return None
-
-
-def chiavi_finte(cartella):
-    C["togli_chiave"](CHIAVE)
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, CHIAVE) as h:
-        winreg.SetValueEx(h, "cartella_utente", 0, winreg.REG_SZ, cartella)
-        winreg.SetValueEx(h, "cartella_tutti", 0, winreg.REG_SZ, cartella)
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN) as h:
-        winreg.SetValueEx(h, "zqj-finta", 0, winreg.REG_SZ, r"C:\zqj\non-esiste.exe")
 
 
 def main():
@@ -651,7 +641,7 @@ def main():
         for c in COPIE:
             shutil.copyfile(PROVA, c)
         open(imp, "w", encoding="utf-8", newline="\r\n").write(C["IMPOSTAZIONI"])
-        chiavi_finte(vuota_dir)
+        C["chiavi_finte"](vuota_dir, CHIAVE)
         chiavi = None
         for nome, fn, con_chiavi in scelti:
             if stato["w"] is None or chiavi != con_chiavi or stato["w"].p.poll() is not None:

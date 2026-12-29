@@ -92,12 +92,13 @@ def togli_chiave(path):
     winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
 
 
-def chiavi_finte(cartella):
-    togli_chiave(CHIAVE)
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, CHIAVE) as h:
+def chiavi_finte(cartella, chiave=CHIAVE):
+    """Le chiavi finte di --avvio-prova, con la sola voce zqj-finta (le usa anche zt-blocco-prova.py, con la sua)."""
+    togli_chiave(chiave)
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, chiave) as h:
         winreg.SetValueEx(h, "cartella_utente", 0, winreg.REG_SZ, cartella)
         winreg.SetValueEx(h, "cartella_tutti", 0, winreg.REG_SZ, cartella)
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN) as h:
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, chiave + RUN[len(CHIAVE):]) as h:
         winreg.SetValueEx(h, "zqj-finta", 0, winreg.REG_SZ, r"C:\zqj\non-esiste.exe")
 
 
