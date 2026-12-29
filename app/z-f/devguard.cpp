@@ -57,7 +57,8 @@ static bool devOpen(const std::wstring& p, DevId& id, std::wstring* truePath = n
 }
 
 // Un percorso intero senza nomi che finiscono con punto o spazio: Windows li toglierebbe in alcune chiamate e non in
-// altre, e si giudicherebbe una cartella diversa da quella scritta
+// altre, e si giudicherebbe una cartella diversa da quella scritta. Nemmeno «file:nome» (i due punti solo dopo la
+// lettera dell'unità): scrive dentro il file, che con un collegamento sta anche altrove
 static bool devPathPlain(const std::wstring& p) {
     const bool drive = p.size() >= 3 && p[1] == L':' && p[2] == L'\\';
     const bool unc = p.size() > 2 && p[0] == L'\\' && p[1] == L'\\';
@@ -67,6 +68,7 @@ static bool devPathPlain(const std::wstring& p) {
         if (b == std::wstring::npos) b = p.size();
         const std::wstring_view c(p.data() + a, b - a);
         if (!c.empty() && (c.back() == L'.' || c.back() == L' ') && c != L"." && c != L"..") return false;
+        if (c.find(L':') != std::wstring_view::npos && !(c.size() == 2 && c[1] == L':')) return false;
         a = b + 1;
     }
     return true;
@@ -100,6 +102,9 @@ static bool devDirInRoot(const std::wstring& dir) {
         }
     }
     for (;;) {
+        // Una «cartella collegamento» di Windows (target.lnk con desktop.ini): la shell scrive dove porta il
+        // collegamento, non dentro. Basta il collegamento: in dubbio no
+        if (GetFileAttributesW(longPath(t + L"\\target.lnk").c_str()) != INVALID_FILE_ATTRIBUTES) return false;
         for (const DevId& r : roots)
             if (r.volume == id.volume && r.index == id.index) return true;
         const size_t k = t.find_last_of(L'\\');
@@ -120,9 +125,11 @@ static bool devTargetInRoot(const std::wstring& p) {
 }
 
 // Dentro la cartella non ci sono collegamenti che portano fuori, né file con altri nomi (collegamenti fisici): unendo
-// una copia o uno spostamento a una cartella che c'è già la shell ci passerebbe dentro, o li riscriverebbe
+// una copia o uno spostamento a una cartella che c'è già la shell ci passerebbe dentro, o li riscriverebbe. Vale anche
+// oltre i collegamenti che restano dentro: la shell li passa, e il secondo può portare fuori
 static bool devTreeInRoot(const std::wstring& dir) {
     std::vector<std::wstring> todo{ dir };
+    std::vector<DevId> seen; // le cartelle raggiunte da un collegamento, una volta sola: un anello non gira per sempre
     while (!todo.empty()) {
         const std::wstring d = std::move(todo.back());
         todo.pop_back();
@@ -133,12 +140,19 @@ static bool devTreeInRoot(const std::wstring& dir) {
         do {
             if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
             const std::wstring p = d + L"\\" + fd.cFileName;
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ok = devTargetInRoot(p);
-            else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) todo.push_back(p);
-            else {
-                DevId id;
-                ok = devOpen(p, id) && id.links <= 1;
+            DevId id; // devOpen segue il collegamento: chi è e quanti nomi ha ciò che sta in fondo
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+                ok = devTargetInRoot(p) && devOpen(p, id);
+                if (!ok) break;
+                if (!(id.attr & FILE_ATTRIBUTE_DIRECTORY)) ok = id.links <= 1;
+                else if (std::none_of(seen.begin(), seen.end(),
+                                      [&](const DevId& s) { return s.volume == id.volume && s.index == id.index; })) {
+                    seen.push_back(id);
+                    todo.push_back(p);
+                }
             }
+            else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) todo.push_back(p);
+            else ok = devOpen(p, id) && id.links <= 1;
         } while (ok && FindNextFileW(h, &fd));
         FindClose(h);
         if (!ok) return false;
@@ -172,6 +186,15 @@ static bool devAllowed(const std::wstring& path, bool into = false) {
     if (g_devRealFiles || devWritable(path, into)) return true;
     devRefuse();
     return false;
+}
+
+// Il posto di un elemento nel Cestino: un $R… subito sotto $Recycle.Bin\<utente> di un'unità. Un ripristino lo toglie
+// da lì, e annulla.txt è un file di testo: con un'origine altrove sposterebbe il file che c'è scritto
+static bool devBinItem(const std::wstring& p) {
+    if (!devPathPlain(p) || p.size() < 18 || p[1] != L':' || _wcsnicmp(p.c_str() + 2, L"\\$Recycle.Bin\\S-", 16) != 0)
+        return false;
+    const size_t k = p.find(L'\\', 16);
+    return k != std::wstring::npos && p.compare(k, 3, L"\\$R") == 0 && p.find(L'\\', k + 1) == std::wstring::npos;
 }
 
 // Per Listing::devInside, sul thread della lettura. Prima il testo: fuori dalla radice non si apre niente, e il dubbio

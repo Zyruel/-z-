@@ -403,7 +403,12 @@ static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& 
     IFileOperation* fo = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&fo)))) return out;
     fo->SetOwnerWindow(hwnd);
-    fo->SetOperationFlags(kind == FK_RECYCLE ? recycleFlags() : FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR);
+    DWORD flags = kind == FK_RECYCLE ? recycleFlags() : FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR;
+#ifdef ZF_DEV
+    // Con «pagina.htm» Windows porta anche la cartella «pagina_files», di cui qui nessuno guarda la destinazione
+    if (kind != FK_RECYCLE && !g_devRealFiles) flags |= FOF_NO_CONNECTED_ELEMENTS;
+#endif
+    fo->SetOperationFlags(flags);
     OpSink* sink = new OpSink(items.size());
     std::unordered_map<std::wstring, IShellItem*> dirs;
     int queued = 0;
@@ -944,8 +949,10 @@ static void runInvert(FileJob* j) {
                     break;
                 }
 #ifdef ZF_DEV
-                // Il Cestino è fuori dalla cartella delle prove: di un ripristino conta il posto dove torna
-                if ((!restore && !devAllowed(it.b)) || !devAllowed(it.a, true)) {
+                // Il Cestino è fuori dalla cartella delle prove: di un ripristino conta il posto dove torna, se ciò che
+                // si toglie sta davvero nel Cestino
+                const bool fromBin = restore && devBinItem(it.b);
+                if ((!fromBin && !devAllowed(it.b)) || !devAllowed(it.a, true)) {
                     fail(std::wstring(leafOf(it.a)) + L": rifiutato");
                     keep(it);
                     break;
@@ -971,7 +978,7 @@ static void runInvert(FileJob* j) {
                     if (caseOnly) { fail(std::wstring(leafOf(it.b)) + L": " + errWhy(e)); keep(it); break; }
                     moves.push_back(FoItem{ it.b, parentPath(it.a), leafOf(it.a) });
 #ifdef ZF_DEV
-                    moves.back().fromBin = restore;
+                    moves.back().fromBin = fromBin;
 #endif
                     moveRestore.push_back(restore);
                     moveSrc.push_back(&it);

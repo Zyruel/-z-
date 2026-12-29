@@ -1,12 +1,14 @@
 # [z]f — la build di prova modifica i file solo sotto %LOCALAPPDATA%\Temp\z-f-prova\ (app/z-f/devguard.cpp, prompt
 # 217): ogni gesto su una voce fuori la lascia com'era (nome, data, contenuto) e dice perché, lo stesso gesto dentro
-# funziona, una giunzione che porta fuori non fa passare, --file-veri sblocca.
+# funziona, una giunzione che porta fuori non fa passare (nemmeno dietro un'altra), e così un collegamento fisico, una
+# «cartella collegamento», gli elementi collegati di Windows, «file:nome» e un annulla.txt scritto a mano; --file-veri
+# sblocca.
 # Solo messaggi alla finestra, mai tastiera, mouse o appunti veri. Le voci «fuori» sono file finti creati qui, in
 # %LOCALAPPDATA%\Temp\z-f-fuori\blocco; prima di ogni gesto che cambia file si controllano il titolo della finestra (la
 # cartella aperta) e la selezione (Ctrl+A, Ctrl+C negli appunti finti), e la prova si ferma se non sono quelle finte.
 # Il Cestino è quello vero, solo per file finti che Ctrl+Z rimette. --file-veri si prova solo su z-f-fuori.
 # Uso:  python -I -X utf8 prove\blocco-prova.py [--caso <testo>]... [--exe <z-f-dev.exe di una copia finta di prima>]
-import _winapi, ctypes, os, shutil, sys, time
+import _winapi, ctypes, os, shutil, subprocess, sys, time
 from ctypes import wintypes as W
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -656,6 +658,98 @@ def fisico(p):
     chiudi_dialoghi(p.w)
 
 
+def scorciatoia_cartella(p):
+    """Una «cartella collegamento» di Windows (desktop.ini e target.lnk): per la shell, ciò che si scrive lì dentro va
+    dove porta il collegamento."""
+    f = fuori_con("scorciatoia")
+    prima = istantanea(f)
+    s = os.path.join(DENTRO, "scorciatoia", "cartella")
+    if os.path.isdir(s):
+        ctypes.windll.kernel32.SetFileAttributesW(solo(s), 16)  # rimasta in sola lettura non si cancella
+    cartella(DENTRO, "scorciatoia")
+    os.makedirs(s)
+    subprocess.run(["powershell", "-NoProfile", "-Command",
+                    "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:DA); $l.TargetPath = $env:A; $l.Save()"],
+                   env=dict(os.environ, DA=os.path.join(s, "target.lnk"), A=f), check=True)
+    with open(solo(os.path.join(s, "desktop.ini")), "w", encoding="utf-16") as o:
+        o.write("[.ShellClassInfo]\nCLSID2={0AFACED1-E828-11D1-9187-B532F1E9575D}\nFlags=2\n")
+    ctypes.windll.kernel32.SetFileAttributesW(solo(s), 1)  # sola lettura: così Windows legge desktop.ini
+    sorgente = dentro_con("scorciatoia-sorgente", "intrusa.txt")
+    p.apri(s)
+    p.segna()
+    p.incolla(os.path.join(sorgente, "intrusa.txt"))
+    intatto(p, "cartella collegamento verso fuori, incolla", f, prima)
+    chiudi_dialoghi(p.w)
+    ctypes.windll.kernel32.SetFileAttributesW(solo(s), 16)
+
+
+def flusso(p):
+    """«file:nome» scrive dentro il file: con un collegamento fisico verso fuori è il file di fuori. Un nome così lo
+    può chiedere solo un annulla.txt scritto a mano."""
+    f = fuori_con("flusso")
+    nel_file = os.path.join(f, "vittima.txt") + ":flusso"
+    d = dentro_con("flusso", "altro.txt")
+    os.link(os.path.join(f, "vittima.txt"), solo(os.path.join(d, "legato.txt")))
+    scrivi_dati("annulla.txt", "u\t6\ni\t4\t0\t0\t0\t%s\t\n" % os.path.join(d, "legato.txt:flusso"))
+    p.apri(d)
+    p.segna()
+    time.sleep(STORIA)
+    p.annulla()
+    p.ok("file:nome su un collegamento fisico verso fuori: avviso del blocco", p.rifiutato())
+    p.ok("file:nome su un collegamento fisico verso fuori: nessun flusso nel file di fuori", not os.path.exists(nel_file))
+
+
+def doppia_giunzione(p):
+    """Nella destinazione una giunzione porta a un'altra cartella di prova, e lì una seconda giunzione porta fuori:
+    unendo, la shell le passa tutte e due."""
+    f = fuori_con("doppia")
+    prima = istantanea(f)
+    d = dentro_con("doppia")
+    altro = dentro_con("doppia-altro")
+    os.makedirs(solo(os.path.join(d, "unita")))
+    _winapi.CreateJunction(solo(altro), solo(os.path.join(d, "unita", "prima")))
+    _winapi.CreateJunction(f, solo(os.path.join(altro, "seconda")))
+    s = dentro_con("doppia-sorgente")
+    scrivi(os.path.join(s, "unita", "prima", "seconda", "intrusa.txt"), "dentro")
+    p.apri(d)
+    p.segna()
+    p.incolla(os.path.join(s, "unita"))
+    intatto(p, "due giunzioni in fila nella destinazione, incolla", f, prima)
+    chiudi_dialoghi(p.w)
+
+
+def collegati(p):
+    """Con «pagina.htm» Windows porta anche la cartella «pagina_files» (elementi collegati): lì nessuno guarderebbe la
+    destinazione, e una giunzione la porterebbe fuori."""
+    f = fuori_con("collegati")
+    prima = istantanea(f)
+    s = dentro_con("collegati-sorgente", "pagina.htm")
+    scrivi(os.path.join(s, "pagina_files", "collegata", "intrusa.txt"), "dentro")
+    d = dentro_con("collegati")
+    os.makedirs(solo(os.path.join(d, "pagina_files")))
+    _winapi.CreateJunction(f, solo(os.path.join(d, "pagina_files", "collegata")))
+    p.apri(d)
+    p.incolla(os.path.join(s, "pagina.htm"))
+    p.ok("pagina.htm con la sua cartella: la pagina arriva", aspetta(lambda: os.path.exists(os.path.join(d, "pagina.htm"))))
+    time.sleep(2.0)
+    p.ok("pagina.htm con la sua cartella: fuori resta com'era", istantanea(f) == prima)
+    chiudi_dialoghi(p.w)
+
+
+def annulla_dal_cestino(p):
+    """annulla.txt è un file: un «ripristino» la cui origine non sta nel Cestino sposterebbe il file che c'è scritto."""
+    f = fuori_con("finto-cestino")
+    prima = istantanea(f)
+    d = dentro_con("finto-cestino", "altro.txt")
+    scrivi_dati("annulla.txt", "u\t2\ni\t2\t0\t0\t0\t%s\t%s\n" % (os.path.join(d, "tornata.txt"),
+                                                               os.path.join(f, "vittima.txt")))
+    p.apri(d)
+    p.segna()
+    time.sleep(STORIA)
+    p.annulla()
+    intatto(p, "annulla.txt con un ripristino che non viene dal Cestino", f, prima)
+
+
 def unc(p):
     f = fuori_con("unc")
     prima = istantanea(f)
@@ -790,8 +884,8 @@ def registro(p):
 
 
 CASI = (canc_fuori, canc_dentro, maiusc_canc, rinomina_fuori, rinomina_dentro, nuovi, incolla, rilascio, taglia,
-        trascina, menu_fuori, menu_dentro, proprieta, giunzione, forme, fisico, unc, confronto, annulla_e_ripeti,
-        anteprima, registro)
+        trascina, menu_fuori, menu_dentro, proprieta, giunzione, forme, fisico, scorciatoia_cartella, flusso,
+        doppia_giunzione, collegati, unc, confronto, annulla_e_ripeti, annulla_dal_cestino, anteprima, registro)
 
 
 def main():

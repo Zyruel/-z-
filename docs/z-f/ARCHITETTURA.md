@@ -39,15 +39,20 @@ basta.
 - **La domanda** (`devAllowed`) si fa su un thread di lavoro, subito prima di scrivere. Conta la
   cartella che contiene la voce, quindi la radice stessa non si tocca; si guarda dove porta davvero
   (`GetFinalPathNameByHandleW`, poi si risale confrontando volume e numero del file, così valgono
-  nomi 8.3, `\\?\`, maiuscole e `\\localhost\C$`). Di una destinazione che c'è già contano anche il
-  bersaglio di un collegamento, i collegamenti verso fuori dentro una cartella e i collegamenti
-  fisici dei file (anche di quelli dentro la cartella). Se qualcosa non si riesce a sapere, no.
+  nomi 8.3, `\\?\`, maiuscole e `\\localhost\C$`). Se qualcosa non si riesce a sapere, no, e
+  nemmeno un percorso «file:nome» o una «cartella collegamento» di Windows (con `target.lnk`: la
+  shell scriverebbe dove porta).
+- **Di una destinazione che c'è già** contano anche il bersaglio di un collegamento, i collegamenti
+  verso fuori dentro una cartella (anche oltre un collegamento che resta dentro) e i collegamenti
+  fisici dei file (anche di quelli dentro la cartella). A copie e spostamenti `foRun` toglie gli
+  elementi collegati della shell (`FOF_NO_CONNECTED_ELEMENTS`): «pagina.htm» non porta con sé
+  «pagina_files», di cui nessuno guarderebbe la destinazione.
 - **Dove si fa:** `foRun` (origine e destinazione; per una copia solo la destinazione, per un
-  ripristino solo il posto dove torna), `newEmpty`, `dirsCreate`, la rinomina di `fsRun`,
-  `runSync`, `runInvert`, `shellDropInto` e, prima di `InvokeCommand`, `devVerbAllowed`
-  (`shell.cpp`): fuori passano solo apri, esplora, nuova finestra e nuovo processo, Apri con,
-  Proprietà, copia, copia come percorso e cerca. Incolla, Annulla, Ripeti della shell e le voci senza
-  nome non passano da nessuna parte.
+  ripristino da un `$R…` del Cestino solo il posto dove torna), `newEmpty`, `dirsCreate`, la
+  rinomina di `fsRun`, `runSync`, `runInvert`, `shellDropInto` e, prima di `InvokeCommand`,
+  `devVerbAllowed` (`shell.cpp`): fuori passano solo apri, esplora, nuova finestra e nuovo processo,
+  Apri con, Proprietà, copia, copia come percorso e cerca. Incolla, Annulla, Ripeti della shell e le
+  voci senza nome non passano da nessuna parte.
 - **Sul thread dell'interfaccia**, per Taglia e per il «sposta» del trascinamento, non si apre
   niente: la lettura della cartella lo ha già saputo (`Listing::devInside`). Lì il testo del percorso
   deve cominciare dalla radice: scritto in un altro modo (anche `\\localhost\C$`) conta come fuori.
