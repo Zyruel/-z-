@@ -6,7 +6,9 @@
 # (AttachThreadInput + SetKeyboardState), non quello della tastiera vera. Windows può non tenere premuto lì un tasto
 # (sul PC di prova restano i modificatori e Invio; non le lettere, le frecce, Canc o il tasto Menu): premuti si ferma,
 # o il caso passerebbe o fallirebbe a torto. La finestra di prova legge però anche Maiusc, Ctrl e Alt che chi usa il PC
-# tiene premuti: un tasto mandato senza aspetta che non ce ne sia nessuno (senza_modificatori_veri).
+# tiene premuti: un tasto mandato senza aspetta che non ce ne sia nessuno (senza_modificatori_veri). La copia finta
+# invece legge quelli che le dice la prova (mods_finti), non la tastiera.
+# Prima di un tasto che cambia i file la cartella aperta deve stare dentro quella delle prove (controlla_gesto).
 # La copia finta (compila_finti, con MSVC) è una copia temporanea di app\ e core\ con i cambi di FINTI. Gli appunti
 # veri non si leggono né si scrivono: il testo da incollare è "cab" e arriva tardi, il taglio non riesce; nella copia
 # non si apre nessun file e "Sposta nel Cestino" scrive solo i nomi nel registro. I due menu di Windows (il completo e
@@ -24,6 +26,7 @@ U = ctypes.windll.user32
 K = ctypes.windll.kernel32
 U.AttachThreadInput.argtypes = [W.DWORD, W.DWORD, W.BOOL]
 U.SetKeyboardState.argtypes = [ctypes.c_void_p]
+U.SetPropW.argtypes = [W.HWND, W.LPCWSTR, W.HANDLE]
 U.GetKeyboardState.argtypes = [ctypes.c_void_p]
 lp = F["lp"]
 
@@ -148,7 +151,25 @@ def salva_stato(w, nome, perche, ritagli=()):
     print("       salvato in build\\%s.png e .txt" % nome, flush=True)
 
 
+def dentro_prove(p):
+    """p sta dentro la cartella delle prove, non è lei: nel 217 un F2 dato lì ha rinominato una cartella di prova."""
+    return os.path.isabs(p) and os.path.normcase(os.path.abspath(p)).startswith(os.path.normcase(PROVE_DIR) + os.sep)
+
+
+def mods_finti(h, mods):
+    """I modificatori che la copia finta legge al posto di quelli della tastiera (fintiGetKeyState, in FINTI): 1 Ctrl,
+    2 Maiusc, 4 Alt, 8 AltGr. La proprietà va sulla finestra h e su tutte le altre di prova del suo processo, che può
+    averne più di una per thread. Una build vera non la guarda."""
+    v = 0x10000 | sum(b for m, b in ((CTRL, 1), (SHIFT, 2), (ALT, 4), (ALTGR, 8)) if m in mods)
+    pid = W.DWORD()
+    U.GetWindowThreadProcessId(h, ctypes.byref(pid))
+    for x in {h, *(t[0] for t in F["finestre"](("z-f-dev",)) if t[1] == pid.value)}:
+        U.SetPropW(x, "ZF_FINTI_MODS", v)
+
+
 class Finestra:
+    ammessa = staticmethod(dentro_prove)  # dove un tasto che cambia i file si può dare; blocco-prova.py la allarga
+    mods_fissi = False  # dentro premuti(): i modificatori della copia finta sono già quelli del blocco
     p = h = None
     exe = ""
     ultimo_clic = 0.0  # quando è partito l'ultimo tasto del mouse premuto (time.monotonic)
@@ -257,7 +278,36 @@ class Finestra:
         except subprocess.TimeoutExpired:
             self.p.kill()  # per PID: è il processo avviato qui
 
+    def cartella(self):
+        """La cartella aperta secondo il titolo («[z]f — percorso», quella del riquadro attivo, anche nella finestra del
+        confronto); "" se il titolo non ne dice una (Questo PC compreso)."""
+        self.aspetta_letti()  # i gesti di prima, che possono cambiarla
+        b = ctypes.create_unicode_buffer(700)
+        U.GetWindowTextW(self.h, b, 700)
+        p = b.value[len("[z]f — "):] if b.value.startswith("[z]f — ") else ""
+        return p if os.path.isabs(p) else ""
+
+    def deve(self, cartella):
+        """La preparazione è riuscita: la finestra mostra proprio questa cartella."""
+        ora = self.cartella()
+        if os.path.normcase(ora) != os.path.normcase(cartella):
+            fermati("FERMO: la preparazione non è riuscita: la finestra mostra %r, non %s" % (ora, cartella))
+
+    def controlla_gesto(self, mods, vk):
+        """Prima di un tasto che cambia i file (F2, Canc, Ctrl+V, Ctrl+Z, Ctrl+Y, Ctrl+Maiusc+N, Copia → e ←) la cartella
+        aperta è di prova: se un passo di preparazione non è riuscito, il tasto andrebbe sui file di qualcun altro. Si
+        guarda il riquadro attivo: Copia → e ← scrivono nell'altro, che non si vede dal titolo."""
+        ctrl = CTRL in mods
+        if not (vk == DEL or (vk == F2 and not mods) or (ctrl and vk in (ord("V"), ord("Z"), ord("Y")))
+                or (ctrl and SHIFT in mods and vk == ord("N")) or (ctrl and ALT in mods and vk in (LEFT, RIGHT))):
+            return
+        p = self.cartella()
+        if not p or not self.ammessa(p):
+            fermati("FERMO: il tasto %d coi modificatori %s con la finestra in %r, fuori dalle cartelle di prova" % (vk, mods, p))
+
     def post(self, m, wp, lpar):
+        if not self.mods_fissi:
+            mods_finti(self.h, ())
         U.PostMessageW(self.h, m, wp, lpar)
         self.ultimo_post = time.monotonic()
         if m in PREMUTI:
@@ -295,7 +345,8 @@ class Finestra:
             self.post(0x102, b[i] | b[i + 1] << 8, 0)
 
     def tasto(self, vk):
-        senza_modificatori_veri()
+        senza_modificatori_veri()  # prima del controllo: può durare, e la cartella intanto cambiare
+        self.controlla_gesto((), vk)
         base = lp_tasto(vk)
         self.post(0x100, vk, base)
         self.post(0x101, vk, base | 0xC0000000)
@@ -330,6 +381,8 @@ class Finestra:
             if m == ALTGR:
                 stato[CTRL] = stato[ALT] = 0x80
         U.SetKeyboardState(stato)
+        mods_finti(self.h, mods)
+        self.mods_fissi = True
         try:
             letto = (ctypes.c_ubyte * 256)()
             U.GetKeyboardState(letto)
@@ -338,11 +391,15 @@ class Finestra:
                 fermati("lo stato della tastiera non tiene premuto il tasto %s: il caso non direbbe niente" % persi)
             yield
         finally:
+            self.mods_fissi = False
+            mods_finti(self.h, ())
             U.SetKeyboardState(prima)
             U.AttachThreadInput(me, tid, False)
 
     def con(self, mods, vk):
         """Un tasto con i modificatori: mandato (SendMessage) mentre lo stato di tastiera del thread li ha premuti."""
+        self.aspetta_letti(LETTI_PRIMA_DI_MANDARE)  # premuti() aspetta tanto: il controllo viene dopo, non prima
+        self.controlla_gesto(mods, vk)
         with self.premuti(mods):
             alt = ALT in mods
             letto = U.SendMessageTimeoutW(self.h, 0x104 if alt else 0x100, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
@@ -464,6 +521,30 @@ def scegli(blocchi, voluti, tutti):
 # Che cosa cambia nella copia temporanea: (file, testo di oggi, testo della copia). Ognuno deve esserci una
 # volta sola: se il codice cambia, la prova si ferma invece di toccare gli appunti veri
 FINTI = (
+    # I modificatori di un tasto della prova li dice la prova (Finestra.mods_finti), non la tastiera: chi scrive al PC
+    # azzera quelli messi nello stato del thread, e un Ctrl+V arrivava come V (216)
+    ("app/z-f/z-f.cpp", "// include di sistema, tempo, registro dei rallentamenti, messaggi del motore\n",
+     "// include di sistema, tempo, registro dei rallentamenti, messaggi del motore\n"
+     "static SHORT fintiGetKeyState(int vk) {\n"
+     "    UINT_PTR m = 0;\n"
+     "    EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM p) -> BOOL {\n"
+     '        if (HANDLE v = GetPropW(h, L"ZF_FINTI_MODS")) { *(UINT_PTR*)p = (UINT_PTR)v; return FALSE; }\n'
+     "        return TRUE;\n"
+     "    }, (LPARAM)&m);\n"
+     "    if (!m) return GetKeyState(vk);\n"
+     "    int bit;\n"
+     "    switch (vk) {\n"
+     "    case VK_CONTROL: case VK_LCONTROL: bit = 1 | 8; break;\n"
+     "    case VK_SHIFT: case VK_LSHIFT: bit = 2; break;\n"
+     "    case VK_MENU: bit = 4 | 8; break;\n"
+     "    case VK_LMENU: bit = 4; break;\n"
+     "    case VK_RMENU: bit = 8; break;\n"
+     "    case VK_RCONTROL: case VK_RSHIFT: case VK_LWIN: case VK_RWIN: bit = 0; break;\n"
+     "    default: return GetKeyState(vk);\n"
+     "    }\n"
+     "    return (m & bit) ? (SHORT)0x8000 : 0;\n"
+     "}\n"
+     "#define GetKeyState fintiGetKeyState\n"),
     # L'esito finto del testo (e del taglio, sotto) arriva quando la prova lo lascia andare: crea il file di
     # ZF_FINTI_VIA, che qui si toglie (al più dopo 30 s). Senza la variabile (menu-lista-prova.py) dopo 2,5 s
     ("core/text.cpp", "static void clipTextRun(std::unique_ptr<ClipText> c) {\n    c->text = clipGetText(nullptr, c->opened, c->err, c->holder);",

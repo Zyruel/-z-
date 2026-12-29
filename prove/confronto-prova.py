@@ -144,9 +144,14 @@ class ProvaMsg(Prova):
             if m == ALT:
                 stato[0xA4] = 0x80  # VK_LMENU
         _u.SetKeyboardState(stato)
+        finti = sys.modules.get("finti")  # c'è solo con la copia finta: lì i modificatori li dice la prova
+        if finti:
+            finti.mods_finti(self.w, mods)
         try:
             yield
         finally:
+            if finti:
+                finti.mods_finti(self.w, ())
             _u.SetKeyboardState(prima)
             _u.AttachThreadInput(me, tid, False)
 

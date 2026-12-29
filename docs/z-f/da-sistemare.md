@@ -51,26 +51,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `core/popup.cpp`: un cambio del motore lì romperebbe l'attesa di «Icona non tolta» senza avvisi. Da fare sul
   ramo `dev-core`: una funzione del motore che dice se un avviso è ancora a schermo (o che lo aspetta), e [z]f la usa.
 
-- [ ] **[z]f: una prova a messaggi perde un Ctrl se intanto si scrive sulla tastiera vera** (216, suite intere con il PC
-  in uso). La finestra di prova, anche dietro le altre, legge i modificatori veri: un F2 è arrivato con Maiusc
-  (`[vera: maiusc]` nel registro dei tasti) e dal 216 un tasto mandato senza modificatori aspetta che non ce ne sia
-  premuto nessuno. Resta il verso opposto: un Ctrl+V di `con` è stato letto come V e la suite si è fermata su «nessuna
-  copia finta aspettava di essere lasciata andare». Deduzione: chi scrive intanto azzera il tasto che la prova ha messo.
-  Da fare: nella copia finta i modificatori li dice la prova, non la tastiera.
+- [ ] **[z]f: la fermata delle suite a messaggi guarda solo i tasti** (219, `/code-review`). `controlla_gesto`
+  (`prove/finti.py`) non copre il rilascio finto di file (`filtro-casella-prova.py`), le voci di menu che eliminano o
+  rinominano, né la cartella di arrivo di Copia → (il titolo dice solo il riquadro attivo). Dopo un passo di
+  preparazione fallito, lì resta solo `devguard.cpp`.
 
-  Lo stesso messaggio si era fermato una volta nel 182 (blocco «copia mentre il lato resta senza voci in vista», dedotto
-  dall'ordine); che la causa fosse questa è una deduzione.
-
-- [ ] **[z]f: le suite a messaggi vanno avanti anche se un passo di preparazione non è riuscito** (217, suite intere con il
-  PC in uso; rilanciati da soli i casi passano). Tre casi, il primo pericoloso:
-  - `filtro-casella-prova.py`, `scheda_dentro`/`non_apre`: la finestra stava una cartella più su, e F2 ha rinominato la
-    cartella di prova stessa (`casella` in `r-lento`). Alla riapertura il percorso mancava, [z]f ha aperto la cartella
-    dell'utente e i casi dopo hanno premuto F2 lì: 16 rifiuti di `devguard.cpp`, nessun file toccato. Dal 217 `apri`
-    (`finti.py`) e `avvia` (`finestre-prova.py`) si fermano se la cartella non c'è. Resta da fare: prima di F2, Canc e
-    Ctrl+V controllare il titolo della finestra (la cartella aperta), come `blocco-prova.py`.
-  - `copia_del_confronto_con_la_voce_in_rinomina`: Copia → con «Niente di selezionato». Ipotesi: i 2 s fissi dopo
-    l'apertura del confronto non bastano.
-  - `destinazione-vaia-prova.py`, `lista_scorsa` e `piu_voci_selezionate` (una volta ciascuno): causa non trovata.
+- [ ] **[z]f: due fermate delle suite a messaggi senza causa trovata** (217, suite intere con il PC in uso):
+  - `copia_del_confronto_con_la_voce_in_rinomina`: Copia → con «Niente di selezionato». Nel 219 non si è riprodotto,
+    nemmeno senza nessuna attesa dopo l'apertura del confronto; i 2 s fissi ora sono un'attesa sulla voce scelta
+    («Copia percorso»), quindi che fossero loro la causa non è dimostrato.
+  - `destinazione-vaia-prova.py`, `lista_scorsa` e `piu_voci_selezionate` (una volta ciascuno); nel 219 la suite intera
+    è passata al primo lancio.
 
 - [ ] **[z]f: `destinazione-vaia-prova.py`, «zzlk non si è aperta» con la cartella aperta** (216, una volta, blocco
   `piu_voci_selezionate`). La foto mostra «zzlk» aperta e in ordine per Destinazione, l'Invio letto senza modificatori:

@@ -112,6 +112,9 @@ def mio(p):
     return any(q == r or q.startswith(r + os.sep) for r in (os.path.normcase(DENTRO), os.path.normcase(FUORI)))
 
 
+Finestra.ammessa = staticmethod(mio)  # qui F2 e Canc si danno anche fuori dalla cartella delle prove: è il blocco
+
+
 def solo(p):
     if not mio(p):
         sys.exit("FERMO: %s non è una cartella finta della prova" % p)

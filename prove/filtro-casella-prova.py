@@ -38,7 +38,7 @@ from finti import (ALT, ALTGR, APPS, AVVISO, BACK, CAMPO, CTRL, DEL, DOWN, END, 
                    IMPOSTAZIONI, LEFT, LETTI_PRIMA_DI_MANDARE, LISTA, PROVE_DIR, RIGHT, SHIFT, TAB, U, UP, VUOTO, W,
                    Esiti, F, Finestra, casi_voluti, compila_finti, disegnato, in_fondo, lascia_andare,
                    letti, lp, registro_azzera, registro_finto, registro_letto, registro_righe, registro_voci, ritaglio,
-                   salva_dati, salva_stato, scegli, scrivi_dati)
+                   salva_dati, salva_stato, scegli, scrivi_dati, fermati)
 
 # Le coordinate dell'area interna che sono solo di questa prova (le comuni sono in finti.py)
 CAMPO_PV = (1088, 866, 1204, 892) # quello dell'anteprima di una cartella
@@ -1335,6 +1335,15 @@ def main():
 
         @blocco
         def copia_del_confronto_con_la_voce_in_rinomina():
+            def scelta(nome):
+                """La lista del confronto è arrivata e la voce scelta è primo\\nome: lo dice «Copia percorso». Prima di
+                allora HOME non sceglie niente, e Copia → direbbe «Niente di selezionato»."""
+                fine = time.monotonic() + 10
+                while percorso_copiato() != [os.path.join(DUE, "primo", nome)]:
+                    if time.monotonic() > fine:
+                        fermati("nel confronto la voce scelta non è %s dopo 10 s" % nome)
+                    w.tasto(HOME)
+
             riapri(due_cartelle, cartella=DUE)
             nuova = confronta_le_due()
             ok("finti: «Confronta» senza rinomine: la finestra si apre", bool(nuova))
@@ -1343,13 +1352,14 @@ def main():
                 return
             prima_h, w.h = w.h, nuova
             try:
-                in_fondo(w.h); U.EnableWindow(w.h, False); time.sleep(2.0)
-                w.tasto(HOME); rinomina_ferma(); azzera()
+                in_fondo(w.h); U.EnableWindow(w.h, False)
+                w.tasto(HOME); scelta("solo.txt"); rinomina_ferma(); azzera()
                 w.con([CTRL, ALT], RIGHT); time.sleep(1.5)
                 copiati = os.listdir(os.path.join(DUE, "secondo"))
                 ok("finti: Copia → della voce che si sta rinominando: non copia il nome di prima, e lo dice (%s)",
                    copiati == [] and quanti(IN_CORSO) == 1, copiati)
-                lascia_andare(); arriva(os.path.join(DUE, "primo", "r-fermo.txt")); time.sleep(2.0)
+                lascia_andare(); arriva(os.path.join(DUE, "primo", "r-fermo.txt"))
+                scelta("r-fermo.txt")
                 w.con([CTRL, ALT], RIGHT)
                 ok("finti: ...e a rinomina finita copia col nome nuovo", arriva(os.path.join(DUE, "secondo", "r-fermo.txt")))
                 time.sleep(1.0)
@@ -1859,7 +1869,8 @@ def main():
             volte deve uscire «Rinomina in corso» (0: il clic è solo la conferma del nome)."""
             f = sul_disco(*vecchio)
             nuovo = os.path.join(os.path.dirname(f), nome + os.path.splitext(f)[1])
-            da(); w.tasto(F2); w.testo(nome); w.aspetta_letti(); azzera()
+            da(); w.deve(os.path.dirname(f))  # la voce sta nella cartella aperta: F2 non va su quella sopra
+            w.tasto(F2); w.testo(nome); w.aspetta_letti(); azzera()
             w.post(0x200, 0, lp(*VUOTO)); prima = w.resta_zone(*zone)
             w.lontano(); gesto(); time.sleep(4.0)
             male = []
