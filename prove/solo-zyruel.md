@@ -96,7 +96,7 @@ percorso consegnati mentre il primo, di rete muta, sta ancora leggendo aprono og
   ci mette e se gli altri programmi e il server rallentano. La misura su questo PC è sul loopback (27/12/2026,
   2.000 coppie da 16 KB: 1,2–1,9 s con file nuovi, con le 32 letture insieme della rete), e una rete vera ha più
   latenza. Anche su un disco rotativo, dove 16 letture insieme possono costare più di una alla volta, e su un
-  disco ottico, che ne prende 32.
+  disco ottico, che ne legge una alla volta.
 - (Zyruel) Le sei scelte prese al posto tuo nel 148: contenuto a blocchi e non un hash, file grandi per intero,
   tetti della visita (200.000 voci, 8 GiB), rete senza guardia, Copia → e ← che saltano le cartelle con
   differenze, esiti ricordati.
@@ -145,3 +145,17 @@ un'unità di rete (18/12, prompt 138, `Z:` → `\\127.0.0.1\prova` con la condiv
 Ricollega…, Disconnetti, Proprietà; «Disconnetti» da solo tra separatori, prima di Proprietà.
 (Con la condivisione tolta l'errore è immediato; col server che non risponde il glifo è lo stesso
 stato, ma non si prova.)
+
+## Percorso di rete scritto in «Vai a»: si apre una cartella vuota (z-f, visto al lavoro il 30/11/2026)
+
+- (lavoro) Visto da Zyruel su un Windows Server, non riprodotto. Scrivendo `\\server\condivisione\sub` e Invio si apriva
+  «sub» vuota; con `\\server\condivisione\` e Invio la condivisione si apriva e mostrava SUB. Da guardare, se ricapita: se
+  aprendo SUB dalla condivisione si vedono i suoi file; che cosa dicono titolo, barra di stato e avviso della cartella
+  vuota; le righe di `z-f-log.txt` di quel momento (in particolare «elenco: cartella vuota senza «.»», con il codice 2, di
+  `enumFindFirst`: è proprio questo caso, ma la scrive anche un volume montato in una cartella, vuoto); se si ripete
+  riscrivendo il percorso intero (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato).
+  Ciò che si sa: se le sottocartelle della condivisione non sono ancora arrivate, `gotoSearchPath` (`goto.cpp`) ha solo
+  la voce col testo scritto e Invio apre il percorso così com'è scritto; `FindFirstFileExW` su `\\localhost\c$` non fa
+  differenza di maiuscole, e una sottocartella che non c'è dà 3 (`ERROR_PATH_NOT_FOUND`, «Percorso non trovato»), non il
+  2 che `enumFindFirst` scambia per «radice vuota». `ERROR_FILE_NOT_FOUND` vale «vuota» per ogni cartella, non solo per
+  una radice. `prove\rete.ps1` chiede il consenso di Windows e non è stata lanciata.

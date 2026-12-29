@@ -234,7 +234,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       contenuto» solo le cartelle. I file dentro le cartelle non hanno un totale: niente «di».
       Compare dopo `LOADING_AFTER` e va via alla fine.
     - Se non ci sta si accorcia in «3 di 10», poi va via: conteggi, interruttore e filtro hanno la
-      precedenza. Il filtro vuoto e non in uso si stringe fino al suo minimo per fargli posto, e
+      precedenza. Il filtro vuoto e non in uso si stringe fino al suo minimo per fargli posto, perché
+      vuoto non dice niente di più (*Proposta*; mentre si usa tiene la sua larghezza), e
       «N selezionati» tiene il suo. La larghezza è quella delle cifre più larghe, così non salta a
       ogni cifra.
     - Un avviso nella barra di quel riquadro ha la precedenza sull'avanzamento, finché c'è.
@@ -1456,13 +1457,16 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       apre al suo posto (mai un dialogo); un errore della shell lo dice Windows da sé;
     - **Nuova finestra** apre una finestra di [z]f come Ctrl+N; **Opzioni…** una finestra con il
       pannello delle opzioni aperto; **Chiudi** toglie solo l'icona, le finestre di [z]f restano; se
-      l'icona non sparisce (la sua finestra non risponde), compare nella finestra di [z]f che si apre
-      l'avviso "Icona non tolta: c'è ancora (accesa con più diritti?)".
+      l'icona non sparisce (la sua finestra non risponde), l'avviso a comparsa del motore (in basso a
+      destra, `docs/core/DESIGN.md` §7) dice "Icona non tolta: c'è ancora (accesa con più
+      diritti?)", senza aprire né portare davanti una finestra.
   - **[z]f spento:** il clic avvia [z]f in sola modalità menu: nessuna finestra, solo il menu, con
-    WARP (nessun driver della GPU: il menu è piccolo). Il processo finisce quando il menu si chiude;
-    con una scelta che apre una finestra avvia prima un [z]f normale (con il suo avvio grafico, il
-    mutex e `schede.txt`) e finisce, senza diventare lui il processo principale. Con [z]f acceso il
-    menu lo disegna il processo che c'è, in una finestra in più sua.
+    WARP (nessun driver della GPU: il menu è piccolo).
+    - Il processo finisce quando il menu si chiude, o quando se ne va l'avviso a comparsa di «Icona
+      non tolta» (*Proposta:* fino ad allora un altro clic sull'icona non fa niente).
+    - Con una scelta che apre una finestra avvia prima un [z]f normale (con il suo avvio grafico, il
+      mutex e `schede.txt`) e finisce, senza diventare lui il processo principale.
+    - Con [z]f acceso il menu lo disegna il processo che c'è, in una finestra in più sua.
   - **Il menu è piatto**: niente cartelle di preferiti né sottomenu.
 - **Pannello delle opzioni** di [z]f (il pannello in `docs/core/DESIGN.md` §7):
   - sezioni: Aspetto (tema, dimensione del testo, carattere, animazioni), Finestra (barra laterale,
@@ -1600,9 +1604,15 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 | rotellina orizzontale, Maiusc+rotellina | sopra una tabella del Markdown letto più larga del pannello, la fa scorrere di lato (Maiusc+rotellina in giù: verso destra); altrove la rotellina orizzontale non fa niente e Maiusc+rotellina è la rotellina |
 | tasti laterali; tasti Indietro/Avanti della tastiera; gesti del touchpad "Spostamento indietro/avanti" di Windows | indietro / avanti (sopra le opzioni e "Vai a": niente) |
 
+- **Tooltip dopo un menu che si chiude da sé** (*Proposta*): se il menu contestuale si
+  chiude col mouse fermo (la sua voce rinominata da fuori), la riga sotto il mouse si riaccende ma il
+  tooltip non torna da solo: compare al primo movimento (il DESIGN comune, "Tooltip", non dice niente
+  di questo caso).
+
 ### Tastiera
-- **Eccezione alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
-  nell'intestazione); da tastiera Esc toglie i filtri.
+- **Eccezioni alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
+  nell'intestazione; da tastiera Esc toglie i filtri). «Confronta con…» nel menu di una cartella non ha scorciatoia:
+  parte dalla cartella scelta, mentre Alt+C parte da quella aperta.
 - **Eccezione ai modificatori esatti:** Ctrl+Maiusc con +, − o 0 vale come Ctrl. Dove il + vuole
   Maiusc (sul tasto =) Ctrl++ è Ctrl+Maiusc+=, e i tre tasti della dimensione del testo rispondono
   allo stesso modo.
@@ -1651,12 +1661,39 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   - **Invio** con un nome non valido lascia la casella, con «Un nome non può contenere…»: i tasti sono
     ancora suoi. **Esc** annulla.
   - **Ciò che si sta rinominando non si apre col nome di prima**, né ciò che ha dentro (dalla riga, da
-    un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale): il clic conferma il
-    nome e basta. Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu,
-    né quello di un file rilasciato col destro. Trascinandoci sopra, il cursore è il divieto.
-    Una scheda che deve per forza mostrarsi (se ne chiude un'altra) la apre col nome nuovo, a rinomina finita.
+    un preferito, una scheda, un collegamento, il percorso, ← →, col clic centrale, «Apri con», il menu
+    completo di Windows, il terminale, «Nuova finestra», il confronto in una finestra nuova, «Apri
+    percorso file»): il clic conferma il nome. Lo stesso per ciò che parte dalla cartella aperta o dalla
+    selezione: i comandi sui file (Copia, Taglia, Incolla, Canc, Maiusc+Canc, Proprietà, Copia percorso,
+    Nuova cartella e Nuovo file, F2, Copia → e ←, i preferiti, «Esegui» di «Vai a», che resta aperto col
+    testo), «Confronta con…», il trascinamento, salvare un profilo.
+    - **Ogni gesto fermato così lo dice**, con «Rinomina in corso: riprova tra un momento» (errore).
+      *Proposta:* tace la cartella proposta ai dialoghi Apri e Salva, che non è un gesto in [z]f.
+    - **Un clic sulla riga che si sta rinominando, sinistro o destro, conferma il nome** come Invio o un clic
+      su un'altra riga: niente menu e niente avviso. Un doppio clic lì avvisa solo se la rinomina è ancora in
+      corso.
+  - **A rinomina riuscita il nome nuovo vale subito** in ogni lista, anteprima e scheda che mostra quella
+    voce, o una cartella dentro di lei, senza aspettare la rilettura; la riga si sposta al suo posto con la
+    rilettura. Una lettura partita prima della rinomina non riporta il nome di prima.
+    - *Proposta:* le altre finestre lo prendono dalla loro rilettura.
+    - *Proposta:* con la casella del nome aperta sulla voce (Annulla, Ripeti) la lista aspetta la
+      rilettura, che chiude la casella; se cambiano solo le maiuscole la casella resta.
+  - Il secondo clic di un doppio clic non la apre, e il destro su di lei non apre il menu, né quello di
+    un file rilasciato col destro. Una scheda che deve per forza mostrarsi (se ne chiude un'altra) la
+    apre col nome nuovo, a rinomina finita.
+  - **Trascinandoci sopra, il cursore è il divieto** (*Proposta:* il rilascio lì non dà altro avviso).
+    - Lo è già a casella del nome aperta, sulla riga di una cartella (nella lista e nell'anteprima),
+      perché l'azione non prometta il nome di prima: il rilascio non fa niente e la casella resta
+      (*Proposta*).
+    - *Proposta:* le altre strade verso quella cartella (la sua anteprima, un preferito, una scheda)
+      a casella aperta restano destinazioni.
   - Il menu del destro e il doppio clic restano della voce premuta, anche se la lista si riordina col nome
     nuovo prima del rilascio o del secondo clic.
+  - «Rinomina» scelta dal menu completo di Windows su una voce che nel frattempo non si vede più o non
+    c'è più: «Impossibile rinominare X: è nascosta dal filtro», «… è in un gruppo chiuso» o «… la voce
+    non c'è più».
+  - **In una cartella che distingue le maiuscole** «a.txt» e «A.txt» sono due file: il cursore e la
+    rinomina vanno al nome scritto uguale; all'altro solo se quello non c'è.
   - **Cambio venuto da fuori:** il nome si scarta con un avviso (errore).
     - La voce eliminata o rinominata: «Nome non applicato: la voce non c'è più». *Proposta:* se
       l'anteprima ha riletto la cartella solo in parte, l'avviso è quello dell'anteprima cambiata, perché
@@ -1675,6 +1712,10 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
     le operazioni sui file in corso). L'avviso di quello non valido, a comparsa, si vede se restano
     altre finestre: con l'ultima sparisce col processo. Allo spegnimento di Windows la rinomina parte, e
     il suo esito non si aspetta.
+- **Un Incolla arrivato tardi** (gli appunti si leggono su un thread) si scarta, con un avviso (errore),
+  se intanto si è aperta una casella: del nome, di «Vai a», delle opzioni o di un profilo, anche la stessa
+  richiusa e riaperta. *Proposta*, il testo: «Testo non incollato: la casella è cambiata»; non copre l'avviso
+  del nome appena perso.
 
 ---
 
@@ -1717,12 +1758,13 @@ la tinta; qui resta ciò che sta sotto, cioè le scelte di misura e di copia.
     contenuto dei file, che resta quello che si confronta a blocchi (sopra). Dopo una copia si
     tolgono le coppie copiate; gli esiti si liberano con l'ultima finestra che ha il confronto.
   - **Più file si leggono insieme** (`CMP_READ_THREADS`, 16 in locale; `CMP_READ_THREADS_SLOW`, 32 se
-    uno dei due lati è in rete o su disco ottico, `slowPath`), con **CPU sotto il normale e I/O
-    normale**. Motivo: il confronto lo ha chiesto l'utente e lo sta aspettando, deve finire presto; in
+    uno dei due lati è in rete), con **CPU sotto il normale e I/O normale**. Motivo: il confronto lo ha chiesto l'utente e lo sta aspettando, deve finire presto; in
     rete ogni file costa un'attesa e più richieste insieme la coprono. Prezzo: può rallentare altri
     programmi che usano lo stesso disco o la stessa rete (non misurato). Misure in ARCHITETTURA,
     «Letture insieme, misura». Non misurati: rete vera, disco rotativo e disco ottico
     (`prove/solo-zyruel.md`).
+  - **Con un lato su disco ottico si legge un file alla volta** (`CMP_READ_THREADS_OPTICAL`), perché la
+    testina salterebbe da un file all'altro (*Proposta*; deduzione, non misurata).
   - **«Per contenuto» non ha scorciatoia:** è un interruttore nella barra in fondo, non un comando.
   - **Il file si legge per intero**, anche se è grande: nessun campione (che direbbe «uguale» di due
     file diversi). Costa la lettura dei due file; la riga dice «in calcolo» finché non è pronta.

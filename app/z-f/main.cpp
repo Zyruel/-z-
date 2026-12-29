@@ -663,6 +663,7 @@ static void winOpenNew(const std::wstring& path, const std::wstring& select, con
 // "Confronta": una finestra del confronto sulle due cartelle, a sinistra e a destra (DESIGN §7, "Confrontare").
 // Nasce nel processo, come "Nuova finestra", e non si salva né si riapre
 static void cmpWinOpen(const std::wstring& left, const std::wstring& right) {
+    if (renameRefuses(renameBlocks(left) || renameBlocks(right))) return; // la finestra nuova non sa della rinomina: partirebbe dal nome di prima
     WinStart* s = new WinStart;
     s->start = left;
     s->cmpRight = right;
@@ -755,6 +756,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (!wcsncmp(argv[i], L"--profilo=", 10)) s.profile = argv[i] + 10; // profiles.cpp, profileFind
         else if (!wcsncmp(argv[i], L"--finestra=", 11)) placeParse(argv[i] + 11, s);
         else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: un server locale o una cartella invece di GitHub
+#ifdef ZF_DEV
+        // Solo per questo processo (il riavvio non lo passa): la build di prova modifica i file dappertutto
+        if (!wcscmp(argv[i], L"--file-veri")) { g_devRealFiles = true; hitchLog("prova: --file-veri, blocco dei file spento", 0, 0); }
+#endif
         if (argv[i][0] == L'-' && argv[i][1] == L'-') newWindow = true; // --new-window, --gpu=..., prove
         else resolveStartArg(argv[i], s.start, s.select);
     }

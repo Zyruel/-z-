@@ -16,6 +16,7 @@
 #include "../../core/gfx.cpp" // D3D11: device, swapchain, shader, quad
 #include "../../core/text.cpp" // glifi, testo, casella di testo, appunti
 #include "../../core/table.h" // la tabella, i dati: ordine, filtri, valori, gruppi su righe qualsiasi (prima di core/ui.h: il menu del filtro ha i suoi valori)
+#include "devguard.cpp" // solo build di prova: i file si modificano solo sotto la cartella delle prove
 #include "listing.cpp"// lettura cartelle e ordinamento
 #include "zip.cpp"    // archivi zip in sola lettura: elenco, inflate, estrazione
 #include "lnk.cpp"    // lettore dei collegamenti (.lnk), senza la shell

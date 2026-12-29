@@ -31,12 +31,6 @@ static TextField* fieldAt(int x, int y) {
 // Casella in cui si sta selezionando col mouse premuto (fieldMouseDown), fino al rilascio
 static thread_local TextField* g_fieldDrag = nullptr;
 
-// Il destro premuto durante un gesto non ha fatto niente: neppure il suo rilascio, a gesto finito (senza
-// questo DefWindowProc manda WM_CONTEXTMENU e si apre un menu su un clic mai elaborato). Si rimette a ogni
-// pressione, così un rilascio perso non lo lascia acceso. Lo accende anche Esc che annulla un gesto del
-// destro (pressCancel): annullato il gesto, il rilascio non apre il menu della voce
-static thread_local bool g_rightIgnored = false;
-
 // Il tasto Menu ha già agito alla pressione (aperto il menu, chiuso, o niente): il WM_CONTEXTMENU che Windows
 // manda al suo rilascio non conta. Aprirebbe il menu due volte, con l'evidenziazione di nuovo sulla prima voce,
 // o lo riaprirebbe appena chiuso
@@ -169,7 +163,8 @@ static void onClipSet(ClipSet* c) {
         if (tableFilterClipRestore(A, A, *c)) rebuildView(true);
     } else if (!c->skipped && !c->ok) { // skipped: una copia più recente l'ha sostituita prima di provarci
         TextField* f = clipField(c->target);
-        if (f && f->text == c->after && c->at <= (int)f->text.size()) {
+        // cutGen: la casella è ancora quella di questo taglio (un altro taglio l'ha sostituita, un testo messo da fuori l'ha azzerata)
+        if (f && c->gen && c->gen == f->cutGen && f->text == c->after && c->at <= (int)f->text.size()) {
             f->restoreCut(c->at, c->text);
             clipFieldChanged(f);
         }
@@ -856,7 +851,7 @@ static void msgLeftDown(HWND hwnd, WPARAM wp, LPARAM lp) {
         int t = tabHit(x, y, &closeHit, &plusHit);
         if (plusHit) tabNew(A.cur ? A.cur->path : L"", true);
         else if (t >= 0 && closeHit) tabClickClose(t);
-        else if (t >= 0 && !renameBlocks(tabPath(t))) { tabActivate(t); tabDragArm(x, y, t); } // si attiva subito; oltre la soglia si trascina
+        else if (t >= 0 && !renameRefuses(renameBlocks(tabPath(t)))) { tabActivate(t); tabDragArm(x, y, t); } // si attiva subito; oltre la soglia si trascina
         return;
     }
     if (onPath) { // segmento → ci va; "›" → sottocartelle; spazio vuoto → "Vai a" dalla cartella aperta
@@ -1029,7 +1024,7 @@ static void msgLeftDblClk(WPARAM wp, LPARAM lp) {
         r = renameDblRow(r); // se il primo clic ha confermato un nome, si apre la sua voce, non quella scivolata qui
     }
     // Se il primo clic ha confermato un nome, il secondo non apre la voce rinominata, né ciò che ha dentro
-    if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !renameClicked(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[(size_t)r]])))) {
+    if (r >= 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && !renameDblStops(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[(size_t)r]])))) {
         // Il primo clic non l'ha selezionata (era solo attivazione): come un clic, la voce diventa la sola selezionata
         if (afterActivation || !isSel(A.view[(size_t)r])) moveCursorTo(r, false, false);
         cursorSet(r);
@@ -1303,7 +1298,7 @@ static void msgTimer(HWND hwnd, WPARAM wp) {
     if (wp == 26) { cmpViewWhenIdle(); return; } // confronto: vista e prima voce in vista aspettano la fine di un gesto
     if (wp == 27) { linksResortDue(); return; }  // lo stesso per l'ordine per Destinazione (links.cpp)
     if (wp == 28) { // l'avanzamento del confronto compare dopo LOADING_AFTER (il timer può scattare un po' prima: si ripete)
-        if (nowMs() - A.pair.cmpDeepFrom >= ui::LOADING_AFTER) { KillTimer(hwnd, 28); A.dirty = true; }
+        cmpProgressTick(hwnd);
         return;
     }
     if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
@@ -1472,6 +1467,12 @@ static void msgDestroy(HWND hwnd) {
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un altro processo
     if (msg == g_msgMenu && msg) { winOpenMenu((int)(short)LOWORD(lp), (int)(short)HIWORD(lp), wp == 1); return 0; } // il menu del launcher (l'icona, --menu; wp 1: dalla tastiera)
+#ifdef ZF_DEV
+    static const UINT msgRilascio = RegisterWindowMessageW(ZF_ID L".prova-rilascio");
+    if (msg == msgRilascio) return dropProbe((DWORD)wp, (int)(short)LOWORD(lp), (int)(short)HIWORD(lp));
+    static const UINT msgTrascina = RegisterWindowMessageW(ZF_ID L".prova-trascina");
+    if (msg == msgTrascina) return dragProbe();
+#endif
     if (msg == g_msgLaunch && msg) { launcherCommand((int)wp); return 0; } // una voce fissa del menu del launcher: Nuova finestra, Opzioni…
     switch (msg) {
     case WM_NCRBUTTONDOWN: case WM_NCMBUTTONDOWN: // il motore dà ad appInput solo il sinistro dell'area non client
@@ -1500,6 +1501,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_NET: onNetDone((NetJob*)lp); return 0;
     case WM_APP_OPENTAB: {
         std::wstring* p = (std::wstring*)lp;
+        renameForget(); // viene da fuori: non è il clic che ha confermato un nome, e un rifiuto lo dice
         tabNew(*p, true);
         delete p;
         return 0;
@@ -1507,7 +1509,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_DIRSIZE: onDirSize(); return 0;
     case WM_APP_CLIPTEXT: {
         ClipText* c = (ClipText*)lp;
-        if (c->gen == g_clipGen) onClipText(c->target, c->text); // una richiesta più recente la sostituisce
+        const bool noted = clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu scarta il testo
+        // Una richiesta più recente la sostituisce, e una casella aperta dopo la scarta, anche quella della lista o del
+        // filtro: cambierebbe la cartella o il filtro sotto di lei. Lo si dice (non sopra l'avviso degli appunti), o il
+        // testo sparirebbe in silenzio
+        if (c->gen == g_clipGen) {
+            if (c->gen != g_clipBoxGen) onClipText(c->target, c->text);
+            else if (!noted && !c->text.empty() && !renameDroppedShowing())
+                notice(L"Testo non incollato: la casella è cambiata", false);
+        }
         delete c;
         A.dirty = true;
         return 0;

@@ -570,7 +570,7 @@ static void paneSplit(bool down) {
     const bool ask = A.loading && A.loadAsk; // un file di rete da fuori ancora in lettura: il riquadro nuovo lo chiede a sua volta
     if (A.loading) sel = A.pendingSelect;
     else sel = cursorName(A);
-    if (renameBlocks(path)) return; // il riquadro nuovo nascerebbe col nome di prima (come una scheda, tabNew)
+    if (renameRefuses(renameBlocks(path))) return; // il riquadro nuovo nascerebbe col nome di prima (come una scheda, tabNew)
     paneTreeSplit(id, false, down, paneNewFrom(A.pane));
     paneActivate((int)A.panes.size() - 1);
     if (ask) A.askPath = path;

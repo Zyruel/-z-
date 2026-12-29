@@ -568,8 +568,9 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
     // Cambiate solo le maiuscole ("Foto" → "foto") si segue lo stesso, perché titolo e percorso
     // mostrino il nome vero, ma senza avviso: la cartella non è andata da nessuna parte. Il confronto
     // è con l'ultimo percorso seguito (quello che l'osservatore guardava), non con A.cur: con A → A0
-    // → A prima della rilettura A.cur è ancora A, e il ritorno lascerebbe l'avviso di A0
-    bool moved = _wcsicmp(n.c_str(), A.watchPath.c_str()) != 0;
+    // → A prima della rilettura A.cur è ancora A, e il ritorno lascerebbe l'avviso di A0. Senza avviso anche se la
+    // sta rinominando questa finestra (la notifica può arrivare prima dell'esito, a un altro riquadro)
+    bool moved = _wcsicmp(n.c_str(), A.watchPath.c_str()) != 0 && !renameInFlight(A.watchPath) && !undoRenames(A.watchPath);
     startWatch(n);
     if (moved) notice(L"Cartella spostata in " + n, true);
     A.refreshStart = nowMs();
