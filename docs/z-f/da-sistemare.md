@@ -44,13 +44,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z] (motore): un'animazione continua chiede frame anche a finestra ridotta o nascosta** (revisione del 182).
-  `render` (`core/loop.cpp`) non guarda se la finestra si vede e usa le misure che aveva (`gfxResize` ignora 0×0),
-  quindi un `drawSpinner` in attesa continua a disegnare. Misurato con l'anello del confronto: 94 ms di CPU al secondo
-  a icona, 59 nascosta; lì è corretto in `cmpColDraw`. Per gli altri anelli (una voce di «Vai a», una condivisione che
-  si riapre nella barra laterale, il controllo degli aggiornamenti) è una deduzione, non misurata. Da fare da
-  `dev-core`: non animare una finestra che non si vede.
-
 - [ ] **[z]f: `destinazione-vaia-prova.py`, un blocco si è fermato nella suite intera** (prompt 182, 27/12, una volta su
   una). Dopo «confronto, cursore e selezione su due righe» la prova è uscita con «nessuna copia finta aspettava di
   essere lasciata andare» (il blocco «copia mentre il lato resta senza voci in vista», deduzione dall'ordine). Lo stesso
@@ -128,36 +121,17 @@ Dalla catena 171-176:
   un secondo Backspace. Il motore ha `textPrevPos` (`core/text.cpp`), che [z]f usa dal 177: [z]t la usa sul suo ramo,
   quando collega la casella.
 
-- [ ] **Motore: un Ctrl+X fallito può rimettere il testo in un altro filtro** (controlli del 177 e del 178;
-  `core/table-rows.cpp`, `tableFilterClipRestore`). La casella si riconosce da indirizzo, tastiera e testo rimasto, uguali
-  tra schede, riquadri, lista e anteprima, parti di [z]t e tra una cartella e la successiva. Ctrl+A, Ctrl+X con gli appunti
-  occupati, prima dell'esito si cambia scheda, parte o cartella e si clicca il campo vuoto: il testo tagliato compare lì.
-  L'incolla tardivo è già scartato (`fltPaste`): al taglio serve lo stesso, un segno che `tableFilterBlur` e il cambio
-  del filtro da fuori (`tableFilterSync`, `onListing`) tolgono.
-
-- [ ] **Motore: un Ctrl+V che non apre gli appunti non dà avviso** (revisione del 178; `core/text.cpp`,
-  `clipGetText`). Un altro programma tiene gli appunti oltre `CLIP_WAIT_MAX`: nella casella non entra niente e nessuno
-  lo dice, mentre Ctrl+C e Ctrl+X avvisano (DESIGN comune §9). `ClipText` porti l'esito di `clipOpen`.
-
-- [ ] **Motore: «Clic per modificare il testo» è scritto in ogni app** (revisione del 178; `tooltip.cpp` di [z]f,
-  `input.cpp` di [z]t; il programma minimo lo dice in un altro modo). La riga è di ogni campo che si clicca: passi in
-  `tableTipFilter` e nel tooltip del campo in DESIGN comune §7.
-
-- [ ] **Motore: con la finestra stretta, trascinare un bordo per allargare una colonna ne salva la larghezza
-  ristretta** (trovato provando il 175, c'era già prima; `core/table-cols.cpp`, `tableColSetWidth` con `tableColMax`).
-  Programma minimo a 700 px (colonne già cedute a `COL_MIN`): il bordo di Dimensione trascinato di 30 px a sinistra
-  non si muove, ma la larghezza scelta passa da 90 a 48, e allargando la finestra Dimensione resta a 48. Il massimo è
-  `room` meno le altre come si vedono, quindi la richiesta viene tagliata sotto la scelta di prima. Da fare: un
-  trascinamento che allarga non salva meno della scelta di prima.
-
 - [ ] **[z]t: nel campo del filtro strettissimo il tooltip nomina ancora la ×** (prompt 179). Il motore non la
   disegna più quando lascerebbe meno di un'altezza di testo, ma `tableTipFilter` la elenca finché l'app non gli dice di
   no: passare `cross` = `fltClearFits` dove chiama `tableTipFilter` ([z]f lo fa dal 177), dopo l'unione di `dev-core`.
 
-- [ ] **Motore: le prove del programma minimo si lanciano una per una a mano** (179). `--prova-filtro`, `--prova-colonne`,
-  `--prova-testi`, `--prova-tooltip` e `--prova-menu=N` vogliono ciascuna l'avvio ridotto a icona, `finestra-prova.py
-  <pid> dietro`, l'attesa, la chiusura per PID e la conta delle righe a 0 nel registro. Serve uno script in `prove\` che
-  le lanci tutte ed esca con 1 se una riga è a 0 (per `--prova-menu` con i numeri attesi di `/prova`).
+- [ ] **App: adattarsi al 209 unendo `dev-core`** (code review del 209). In [z]f (`app/z-f`) e [z]t: togliere la
+  propria riga «Clic per modificare il testo» (ora la scrive `tableTipFilter`: `tooltip.cpp` di [z]f, `input.cpp` di [z]t);
+  al posto di `fltPaste = false` (`app.cpp` `onListing`, `preview.cpp`) chiamare `tableFilterForget`; su `WM_APP_CLIPTEXT`
+  chiamare `clipTextNotice(*c)` anche prima del ritorno anticipato di `onClipText` per «menu aperto»; in `onClipSet`, il ramo
+  delle altre caselle (rinomina, «Vai a») rimette il taglio solo con `c->gen == f->cutGen`; togliere i commenti che dicono
+  che il motore disegna a finestra ridotta (`compare.cpp` `cmpColDraw`, `main.cpp`) e il controllo `shown` su `drawSpinner`.
+  `CLAUDE.md` (su `dev`): nominare `clipTextNotice`, `tableFilterForget` e `TextField::cutGen` in «Componenti da riusare».
 
 - [ ] **Voci lente nel registro durante le prove del 170 (21/12/2026, 21:25–21:48)**, `build\z-f-log.txt` è condiviso da tutti i
   processi e la riga non dice quale: `messaggio lento 0x0020` (`WM_SETCURSOR`) 45,30 ms alle 21:25:01 e 46,10 / 46,29 ms alle 21:27:22–24,
@@ -310,18 +284,3 @@ Decise da Zyruel il 21/12/2026 (i motivi sono proposti da Claude: le scelte cons
   (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Proposta di Claude, non da fare, da decidere con Zyruel
   se mai si vede. Visto il 167: `ERROR_NO_NET_OR_BAD_PATH` (1203) conta come «non risponde» da solo, come in `netDown`,
   anche se Windows lo dà pure per un percorso di rete malformato.
-
-- [ ] **`tabella-misura.exe verifica` va in errore di memoria** (visto al prompt 176; `prove\tabella-misura.cpp` o il
-  motore della tabella, `dev-core`). `build.bat prova prove\tabella-misura.cpp`, poi `build\tabella-misura.exe
-  verifica`: "Segmentation fault" (uscita 139), anche compilato col `build.bat` di prima e anche sul codice di
-  `200728d` (`bash prove\confronto.sh` si ferma lì, sull'exe "prima"). La causa non è cercata: finché c'è, la
-  verifica "prima e dopo" della tabella non si può fare.
-- [ ] **`prove\grafico-misura.cpp` non compila più** (visto al prompt 176, `dev-core`): `core/text.cpp(627)`, errore
-  C2129, `workStartFailed` dichiarata e mai definita nel programma; anche col `build.bat` di prima. Gli manca la
-  parte del motore che la definisce (o il suo stub).
-- [ ] **Le prove delle protezioni di `build.bat` non sono in `prove\`** (prompt 176). Ambiente finto (`PATH`, `CL`,
-  `ComSpec`, `CD`, variabili di Visual Studio), strumenti finti, script piantati nella radice e due compilazioni insieme
-  (release e dev, due release) sono stati provati con script usa e getta: un aggiornamento di Visual Studio o un cambio
-  di `build.bat` li vorrebbe di nuovo. Un `prove\build-ambiente.py` che li rifà, con l'ambiente impostato solo nel
-  processo della prova.
-

@@ -119,7 +119,8 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   scaricarlo. Prima della finestra, quando l'elenco delle unità non c'è, decide `startArgSlow`
   (`main.cpp`) col tipo della lettera (`GetDriveTypeW`, senza rete);
 - **Niente lavoro a vuoto:** un frame si disegna solo se `A.dirty` o se un'animazione ha impostato
-  `A.animActive`; a riposo [z]f non usa CPU.
+  `A.animActive`; a riposo [z]f non usa CPU. Una finestra nascosta o ridotta a icona non chiede frame
+  (`windowSeen` in `animating`, `core/loop.cpp`); `WM_SHOWWINDOW` e `WM_SIZE` la ridisegnano al ritorno.
 - **DLL al primo uso:** shell32, ole32, WIC, mpr, winhttp e bcrypt non si pagano all'avvio, o si
   pagano su un altro thread (dettagli in "Compilare: MSVC e zig").
 - **Ogni funzione si misura:** i tempi vanno nel pannello F12, i casi lenti nel registro (vedi
@@ -381,7 +382,8 @@ icone 64,5 ms, frame 0,06 ms (90%: 0,10 ms). Il passaggio WARP → GPU nel regis
 che è dell'app lo chiedono i richiami (`appSettingsText`/`appSettingsApply`, `appSettingsSaving`,
 `appFontSize`, `appRestartSave`/`appRestartArgs`, `appSlowPath`, `appShortcuts`, `appTipWait`).
 `prove\motore-minimo.cpp` include solo `core/` e apre una finestra con pannello, menu, tooltip,
-avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
+avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila. `prove\motore-prove.py` lancia
+le sue prove (`--prova-…`) e ne controlla le righe del registro.
 
 | Modulo | Cosa contiene |
 |---|---|
@@ -466,7 +468,11 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 
 **Come funziona.**
 
-- **Registro dei rallentamenti:** `z-f-log.txt` accanto all'eseguibile, con l'ora di ogni evento:
+- **Registro dei rallentamenti:** `z-f-log.txt` accanto all'eseguibile. Ogni riga comincia con
+  l'ora e il PID del processo (`21:25:01.123 [00412]`, `hitchLogHead`, `core/base.h`): nello stesso
+  file scrivono più processi (il menu a comparsa, l'icona, la build di Zyruel e quella di prova).
+  Gli script di `prove/` leggono il PID come facoltativo, perché le righe vecchie non lo hanno.
+  Ci finiscono:
   - messaggi oltre `LOG_MSG` (25 ms), tranne quelli che entrano in un ciclo modale, il cui tempo
     è dell'utente: spostamento e ridimensionamento (l'elenco in `uiWindowProc`, `core/loop.cpp`), trascinamento e menu
     di Windows (`WM_ENTERMENULOOP`), contati da `g_modalCalls`;
@@ -1449,8 +1455,10 @@ pool e della shell, non un difetto.
       casella del filtro e per la lista (`smartPasteText`, anche un percorso); la casella del nome di un
       profilo lo riceve. *Perché:* cambierebbe il filtro, o la cartella, sotto le voci.
     - Il testo di un Taglia non riuscito invece è solo lì: torna, se la casella ha ancora la tastiera
-      (menu aperto da tastiera); se nasconde ciò su cui il menu agirebbe, il menu si chiude ("Menu e
-      comandi della shell").
+      (menu aperto da tastiera) e l'esito è quello dell'ultimo Ctrl+X della casella (`ClipSet::gen`
+      contro `TextField::cutGen`: la tastiera persa, un testo messo da fuori e `tableFilterForget`,
+      che l'app chiama al cambio di cartella o di riquadro, lo azzerano); se nasconde ciò su cui il
+      menu agirebbe, il menu si chiude ("Menu e comandi della shell").
     - Le ripetizioni del tasto Menu non fanno niente. Gli appunti in ritardo li prova
       `filtro-casella-prova.py --finti`, su una copia con gli appunti finti.
     - Misurato (programma minimo, 2000 disegni della barra per stato, due giri): 0,3–0,9 µs a
@@ -1502,6 +1510,8 @@ pool e della shell, non un difetto.
       dell'ultima disposizione.
     - L'app disegna solo le colonne con `colWd` > 0, e `tableDragMove` non tocca il bordo di una
       colonna che non si vede (senza posto, il massimo sarebbe il minimo e la scelta si perderebbe).
+      Un trascinamento che allarga non salva mai meno della scelta di prima: a finestra stretta il
+      massimo sta sotto di lei, la colonna non si muove e la scelta torna a `colDragSaved`.
     - Nel programma minimo la regola la accende `--colonne-nascoste`; `--prova-colonne` la controlla,
       anche sulla finestra vera.
     - [z]f l'ha accesa in `kCols` (`columns.cpp`): `layoutItems` mette in `colWd` le colonne
@@ -1520,7 +1530,7 @@ pool e della shell, non un difetto.
     1,53; il resto entro il rumore, la verifica dà le stesse 163 righe. Con `TABLE_COLS` a 16 lo
     stesso codice è tutto entro il rumore: il costo è delle 8 colonne in più, il punto del codice
     non è cercato.
-  - **`tabella-misura.exe verifica`** scrive un'impronta di 163 risultati (ordini in tutte le
+  - **`tabella-misura.exe verifica`** scrive un'impronta di 174 risultati (ordini in tutte le
     colonne e nei due versi, filtri, valori, testi del filtro, gruppi aperti e chiusi, Questo PC;
     le colonne: geometria, bordi, intestazione, imbuto, larghezze impostate, trascinate e adattate,
     i tre menu; le righe in Dettagli, Elenco e Icone, senza e con gruppi: geometria, voci e
@@ -1617,16 +1627,21 @@ pool e della shell, non un difetto.
       fuori; una ricerca binaria), `tableSlotsInSpan` (i posti, anche vuoti, tra due posizioni: per
       il disegno e il clic) e `tableSlotAlong` (dove sta un posto). I posti sono assoluti anche con
       i gruppi.
+    - **La voce più vicina a un posto** (`tableSlotNearest`), per portare il cursore in una lista
+      allineata: la voce del posto, o la più vicina; a pari distanza la successiva, tranne quando
+      nel gruppo del posto c'è solo la precedente. Senza mappa è l'indice stretto tra la prima e
+      l'ultima voce, -1 con la lista vuota.
     - **Prova:** `prove\tabella-posti-prova.cpp`, senza finestra: ogni funzione con la mappa
       identità contro nessuna mappa, con e senza gruppi; la mappa ignorata (`perLine` 3, `across`) o
       incoerente; righe vuote e gruppi con i valori scritti a mano; 400 stati a caso contro il conto
       voce per voce.
     - **Misurato** (la stessa prova, 100.000 voci, mediana di 20 giri, di 3 esecuzioni; Ryzen 9
       7900, dicembre 2026; ns per chiamata, con 2000 gruppi tra parentesi): senza mappa
-      `tableItemAlong` 2,2 (16,5), `tableItemsInSpan` 4,1 (29,6), `tablePageStep` 322 (1405). Con la
-      mappa (una riga vuota ogni quattro voci) 2,6 (17,3), 34 (65), 281 (1170); `tableSlotItem` 31,
-      `tableSlotsInSpan` 7 (36), `tableSlotAlong` 1,8 (12,5). Il costo è la ricerca binaria per clic
-      e per riga vuota, e due per `tableItemsInSpan`: una chiamata per frame.
+      `tableItemAlong` 1,6 (10), `tableItemsInSpan` 2,7 (17,6), `tablePageStep` 264 (927). Con la
+      mappa (una riga vuota ogni quattro voci) 2 (10,2), 21 (42), 169 (768); `tableSlotItem` 26,
+      `tableSlotsInSpan` 4,4 (22), `tableSlotAlong` 1,8 (9,8), `tableSlotNearest` 24 (28). Il costo
+      è la ricerca binaria: per clic, per riga vuota e in `tableSlotNearest` (al cambio di lista),
+      due in `tableItemsInSpan` (una chiamata per frame).
   - **Clic sull'intestazione** (`groupToggle`): vale al rilascio, come la destinazione di un
     collegamento, e rifiltra con `refilterQuiet`, così la lista non scorre. `A.groupClickAt`: un
     doppio clic non apre la voce che, chiudendo un gruppo in fondo, finisce sotto il mouse.
@@ -3646,7 +3661,9 @@ F12):
     sotto il mouse con la sua `HoverFade`); `barra_laterale` e `barra_laterale_larghezza` sono
     chiavi del motore in `impostazioni.txt`, della finestra e non mandate alle altre, scritte e lette
     solo se l'app compila `sidebar.cpp` (`ZF_SIDEBAR`, che `core/settings.cpp` controlla: il file va
-    incluso prima, altrimenti `#error`);
+    incluso prima, altrimenti `#error`). In `barra_laterale` si scrive `Sidebar::visible`, o
+    `savedVisible` se l'app lo mette (0 o 1): chi tiene la barra chiusa senza volerlo nel file non
+    corregge il testo a mano;
   - layout e geometria: `sidebarLayout` (con `sidebarMaxW`: lo spazio che l'app deve tenere),
     `sidebarShow`, `sidebarContentY`, `sidebarSectionH`, `sidebarChevronX`, `sidebarIn`; lo
     scorrimento con `sidebarWheel` e `sidebarScrollClamp`, con l'altezza del contenuto data dall'app;
@@ -4530,7 +4547,9 @@ misura del costo normale, solo il registro oltre `LOG_FS`.
 - **L'esito negli appunti** torna con `WM_APP_CLIPSET` (`onClipSet`, con l'avviso del motore
   `clipSetNotice`): "Percorso copiato" arriva solo se il testo è negli appunti, altrimenti un
   avviso dice perché ("gli appunti sono aperti da rdpclip.exe"), e un Taglia non riuscito rimette
-  il testo nella casella, selezionato.
+  il testo nella casella, selezionato. Anche Ctrl+V: `ClipText` porta l'esito dell'apertura
+  (`opened`, `err`, `holder`) e `WM_APP_CLIPTEXT` chiama `clipTextNotice` ("Impossibile incollare: gli
+  appunti sono aperti da …"); nel registro "appunti non letti".
 - **Rinomina nella riga:** una casella di testo vera (`TextField`, la stessa della barra del
   percorso: cursore, selezione, Ctrl+frecce, appunti), con il nome preselezionato senza
   estensione; lo spostamento avviene su un thread (`fsStart`). La tastiera va alla lista che
@@ -5103,7 +5122,8 @@ usa Zyruel) in `CLAUDE.md` e in `.claude/rules/z-f.md`, "Compilare e provare [z]
 
 - **`build.bat`** non prende dall'ambiente di chi lancia ciò che cambierebbe l'exe, perché ciò che
   entra nell'exe che si firma deve vedersi in git (Issue 29). È una protezione parziale: chi gira
-  come l'utente può ancora cambiare l'exe dopo. *Misurato:* `build.bat firma` 1,8 s.
+  come l'utente può ancora cambiare l'exe dopo. Le protezioni si riprovano con
+  `prove\build-ambiente.py`. *Misurato:* `build.bat firma` 1,8 s.
   - **Ambiente:** la cartella di Windows viene da `__APPDIR__` e Program Files dal registro
     (`reg.exe` di System32); se `ComSpec` non è il `cmd` di Windows (lo usano i `for /f`) si ferma.
     Nel PATH restano il sistema e la cartella dell'Installer (`vcvars64.bat` chiama `vswhere` per

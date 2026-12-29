@@ -18,6 +18,18 @@ Resta ciò che l'utente vede o preme (menu, tasti, testi dell'interfaccia) e cos
 `#N` delle issue. Cade ciò che serve a chi legge il codice: misure, perché tecnico, com'era prima, nomi
 interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
 
+## 1.0.0-beta.18 (dicembre 2026)
+
+### Ottimizzazioni
+
+- **Finestra ridotta o nascosta:** un'animazione in corso, come l'anello di attesa, non fa più lavorare il processore.
+
+### Correzioni
+
+- **Incolla con gli appunti occupati:** Ctrl+V in una casella dice che gli appunti sono aperti da un altro programma.
+- **Taglia non riuscito:** il testo tagliato che gli appunti non prendono torna solo nel campo da cui è uscito.
+- **Colonne, finestra stretta:** allargare una colonna dove non c'è posto non fa perdere la larghezza scelta prima.
+
 ## 1.0.0-beta.17 (dicembre 2026)
 
 ### Novità

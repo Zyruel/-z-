@@ -11,6 +11,13 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Le prove del programma minimo che vogliono il primo piano (motore, dicembre 2026)
+
+Le altre di `prove\motore-prove.py` passano; queste tre Windows non le lascia passare davanti a un programma di un
+altro, e lo script le dà per non provate:
+- da un terminale in primo piano, `python -I -X utf8 prove/motore-prove.py`: `popup`, `icona` e `solo-icona` `ok`
+  (`popup` provata solo sulle righe di giri vecchi del registro, `icona` mai per intero).
+
 ## Il tasto Menu apre il menu una volta (z-f-dev, dicembre 2026)
 
 Provato a messaggi (`prove\filtro-casella-prova.py --caso "tasto Menu"`), con il `WM_CONTEXTMENU` del rilascio mandato
