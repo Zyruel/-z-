@@ -59,6 +59,9 @@ struct Listing {
     // cmpDone: lo stesso per la fine del primo calcolo lungo (cmpDeepEnded)
     bool                    cmpPlaced = false, cmpDone = false;
     uint32_t                renamed = UINT32_MAX; // la voce rinominata da [z]f in questa lettura (listingRename)
+#ifdef ZF_DEV
+    bool                    devInside = false; // la cartella sta sotto quella delle prove (devguard.cpp, devListedInside)
+#endif
     const wchar_t* name(const Entry& x) const { return names.data() + x.nameOff; }
     const wchar_t* lowerName(const Entry& x) const { return lower.data() + x.nameOff; }
 };
@@ -482,6 +485,9 @@ static void listRun(std::unique_ptr<ListRequest> r) {
     if (r->sortCol == COL_SIZE) dirSizeFill(l);
     sortListing(l, l->order, r->sortCol, r->sortDesc);
     l->sortMs = nowMs() - t1;
+#ifdef ZF_DEV
+    if (!l->isDrives && !l->zipLen) l->devInside = devListedInside(l->path); // fuori dai tempi di F12
+#endif
 
     workPost<WM_APP_LISTING>(r->hwnd, l);
 }

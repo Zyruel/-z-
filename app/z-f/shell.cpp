@@ -240,6 +240,9 @@ struct SmRes {
     std::vector<std::wstring> names;
     DelAsk del;
     bool removed = false;                        // «delete»: qualcosa è stato eliminato davvero (smGone)
+#ifdef ZF_DEV
+    bool devNo = false;                          // la build di prova ha rifiutato (devguard.cpp)
+#endif
 };
 ZF_WORK(WM_APP_SHELLMENU, SmRes)
 struct SmCtx { IContextMenu2* cm2 = nullptr; IContextMenu3* cm3 = nullptr; }; // sottomenu delle estensioni
@@ -339,8 +342,38 @@ static IContextMenu* smMenuFor(HWND w, const std::wstring& folder, const std::ve
     return (IContextMenu*)obj;
 }
 
+#ifdef ZF_DEV
+// Build di prova (devguard.cpp): quali comandi della shell possono partire. Quelli che non cambiano niente sempre;
+// gli altri solo se ciò su cui agiscono sta sotto la cartella delle prove. Incolla, Annulla e Ripeti della shell mai:
+// agli appunti veri e alla cronologia di Windows può esserci un file dell'utente. Senza nome no: "Invia a" scrive
+// altrove
+static bool devVerbAllowed(const SmReq* r, const wchar_t* verb) {
+    if (g_devRealFiles) return true;
+    for (const wchar_t* safe : { L"open", L"explore", L"opennewwindow", L"opennewprocess", L"openas", L"properties",
+                                 L"copy", L"copyaspath", L"find" })
+        if (!_wcsicmp(verb, safe)) return true;
+    const bool never = !verb[0] || !_wcsicmp(verb, L"paste") || !_wcsicmp(verb, L"undo") || !_wcsicmp(verb, L"redo");
+    if (never || (r->path.empty() && (r->drives || r->folder.empty()))) { devRefuse(); return false; }
+    if (!r->path.empty()) return devAllowed(r->path, true);
+    if (r->names.empty()) { // lo sfondo: si scrive dentro la cartella (Nuovo…)
+        if (devDirInRoot(r->folder)) return true;
+        devRefuse();
+        return false;
+    }
+    for (const std::wstring& n : r->names)
+        if (!devAllowed(joinPath(r->folder, n.c_str()), true)) return false;
+    return true;
+}
+#endif
+
 // Esegue un comando della shell sul thread del menu, con la finestra di [z]f come proprietaria dei dialoghi
 static void smInvoke(IContextMenu* cm, const SmReq* r, LPCSTR verbA, LPCWSTR verbW, bool shift, bool ctrl, bool atPoint) {
+#ifdef ZF_DEV
+    wchar_t verb[64] = L"";
+    if (!IS_INTRESOURCE(verbA)) wcsncpy_s(verb, verbW, _TRUNCATE);
+    else if (FAILED(cm->GetCommandString((UINT_PTR)verbA, GCS_VERBW, nullptr, (LPSTR)verb, 63))) verb[0] = 0;
+    if (!devVerbAllowed(r, verb)) return;
+#endif
     CMINVOKECOMMANDINFOEX ici = {};
     ici.cbSize = sizeof(ici);
     ici.fMask = CMIC_MASK_UNICODE | (atPoint ? CMIC_MASK_PTINVOKE : 0) | (shift ? CMIC_MASK_SHIFT_DOWN : 0) |
@@ -412,8 +445,14 @@ static void smRun(HWND w, SmCtx& ctx, SmReq* r) {
     res->pasteDest = r->pasteDest;
     res->names = r->names;
     res->del = r->del;
+#ifdef ZF_DEV
+    t_devRefused = false; // il thread dei menu vive a lungo
+#endif
     if (!r->verb.empty()) {
         smRunVerb(w, r, res);
+#ifdef ZF_DEV
+        res->devNo = t_devRefused;
+#endif
         if (!PostMessageW(r->main, WM_APP_SHELLMENU, 0, (LPARAM)res)) delete res;
         delete r;
         return;
@@ -470,6 +509,11 @@ static void smRun(HWND w, SmCtx& ctx, SmReq* r) {
             if (!_wcsicmp(verb, L"delete")) res->removed = smGone(r); // Maiusc+Elimina del menu completo
         }
     }
+#ifdef ZF_DEV
+    // Taglia lo fa [z]f sugli appunti, sul thread dell'interfaccia: la domanda si fa qui
+    if (res->cmd == SM_CUT && !devVerbAllowed(r, L"cut")) res->cmd = SM_NONE;
+    res->devNo = t_devRefused;
+#endif
     if (m) DestroyMenu(m);
     if (cm) cm->Release();
     if (!PostMessageW(r->main, WM_APP_SHELLMENU, 0, (LPARAM)res)) delete res;
@@ -628,6 +672,10 @@ static void shellVerb(const char* verb, bool shift = false) {
         else zipNoShell();
         return;
     }
+#ifdef ZF_DEV
+    // Tagliate, un'altra app le sposterebbe. Il thread dell'interfaccia non apre niente: lo sa la lettura della cartella
+    if (cut && !g_devRealFiles && !A.cur->devInside) { devRefuse(); notice(kDevRefused, false); return; }
+#endif
     if ((cut || !strcmp(verb, "copy")) && clipSetFiles(items, cut)) { A.dirty = true; return; }
     SmReq* r = new SmReq;
     r->main = A.hwnd;
@@ -728,6 +776,9 @@ static void onShellMenu(SmRes* r) {
             break;
         }
     }
+#ifdef ZF_DEV
+    if (r->devNo) notice(kDevRefused, false);
+#endif
     delete r;
     A.dirty = true;
     closeIfIdle();

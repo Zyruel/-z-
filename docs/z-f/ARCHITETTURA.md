@@ -31,6 +31,31 @@ ne riscrivono i file. Restano in comune:
   `integration.cpp`), perché registrerebbe `z-f-dev.exe` al posto di `z-f.exe`, o spegnendolo
   toglierebbe l'integrazione vera.
 
+**La build di prova modifica i file solo sotto `%LOCALAPPDATA%\Temp\z-f-prova\`** (`devguard.cpp`,
+tutto `ZF_DEV`: in `z-f.exe` non resta niente). *Perché:* le prove vedono i dischi veri, e il
+Canc di uno script ha già mandato nel Cestino una cartella vera; il controllo negli script non
+basta.
+
+- **La domanda** (`devAllowed`) si fa su un thread di lavoro, subito prima di scrivere. Conta la
+  cartella che contiene la voce, quindi la radice stessa non si tocca; si guarda dove porta davvero
+  (`GetFinalPathNameByHandleW`, poi si risale confrontando volume e numero del file, così valgono
+  nomi 8.3, `\\?\`, maiuscole e `\\localhost\C$`). Di una destinazione che c'è già contano anche il
+  bersaglio di un collegamento, i collegamenti verso fuori dentro una cartella e i collegamenti
+  fisici di un file. Se qualcosa non si riesce a sapere, no.
+- **Dove si fa:** `foRun` (origine e destinazione; per una copia solo la destinazione, per un
+  ripristino solo il posto dove torna), `newEmpty`, `dirsCreate`, la rinomina di `fsRun`,
+  `runSync`, `runInvert`, `shellDropInto` e, prima di `InvokeCommand`, `devVerbAllowed`
+  (`shell.cpp`): fuori passano solo apri, esplora, nuova finestra e nuovo processo, Apri con,
+  Proprietà, copia, copia come percorso e cerca. Incolla, Annulla, Ripeti della shell e le voci senza
+  nome non passano da nessuna parte.
+- **Sul thread dell'interfaccia**, per Taglia e per il «sposta» del trascinamento, non si apre
+  niente: la lettura della cartella lo ha già saputo (`Listing::devInside`). Lì il testo del percorso
+  deve cominciare dalla radice: scritto in un altro modo (anche `\\localhost\C$`) conta come fuori.
+- Un rifiuto dà l'avviso «Build di prova: fuori dalla cartella delle prove…» e una riga nel
+  registro, senza il percorso.
+- **`--file-veri`** spegne il blocco per quel processo (argomento d'avvio; il riavvio non lo passa).
+  Tra gli script di `prove\` lo usa solo `blocco-prova.py`, che prova il blocco, su cartelle finte.
+
 Il vecchio nome è zx (le copie `build\zx-0.N.exe`). Al primo avvio `migrateLegacyData`
 (`settings.cpp`) sposta `%APPDATA%\zx` in `%APPDATA%\z-f`; quando si attiva o disattiva "[z]f al
 posto di Explorer", `cleanupLegacyZx` (`integration.cpp`) toglie l'integrazione di zx rimettendo
@@ -399,6 +424,7 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 | `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo (`drawText` e `textWidth` di puntatore e lunghezza o di una `std::wstring`; `drawText` anche di un testo terminato da 0, senza la lunghezza), casella di testo, testo negli appunti; la larghezza di un testo con le cifre più larghe (`digitsWidth`, per adattare una colonna); `textLineEnd` con i caratteri di rottura (spazio, o anche `\` per i percorsi) |
 | `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; `TABLE_COLS` (24) è il massimo delle colonne di una tabella, ad array fissi (il tetto vero è 32: le maschere di colonna sono `uint32_t`); prima di `core/ui.h` (il menu del filtro tiene i suoi `TableValue`) |
+| `devguard.cpp` | solo build di prova: la domanda «questo percorso si può modificare?» (`devAllowed`), sotto la cartella delle prove ("Nome tecnico") |
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
 | `zip.cpp` | archivi zip in sola lettura: directory centrale (zip64), albero delle cartelle in memoria, inflate e CRC nostri, estrazione su un thread |
 | `lnk.cpp` | lettore dei collegamenti di Windows (.lnk), senza la shell; percorsi di rete di Windows |

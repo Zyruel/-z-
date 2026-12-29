@@ -145,6 +145,9 @@ enum : uint8_t {
 // sovrascrive). Del file, dimensione e data per l'annullamento: si riconosce se poi viene scritto.
 // 0 se riuscito, altrimenti il codice di Windows. Solo su un thread
 static DWORD newEmpty(const std::wstring& p, bool dir, uint64_t& size, uint64_t& mtime) {
+#ifdef ZF_DEV
+    if (!devAllowed(p)) return ERROR_ACCESS_DENIED;
+#endif
     if (dir) return CreateDirectoryW(longPath(p).c_str(), nullptr) ? 0 : GetLastError();
     HANDLE h = CreateFileW(longPath(p).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) return GetLastError();
@@ -301,7 +304,12 @@ static void undoPersistToggle() {
 }
 
 // --- IFileOperation con l'esito di ogni elemento ---------------------------------------------
-struct FoItem { std::wstring path, dir, name; }; // dir, name: destinazione (name vuoto = lo stesso)
+struct FoItem {
+    std::wstring path, dir, name; // dir, name: destinazione (name vuoto = lo stesso)
+#ifdef ZF_DEV
+    bool fromBin = false;         // un ripristino: l'origine sta nel Cestino, conta il posto dove torna (devguard.cpp)
+#endif
+};
 struct FoOut { bool done = false; std::wstring path; }; // path: dov'è ora; per l'eliminazione, nel Cestino ("" = definitiva)
 enum { FK_COPY, FK_MOVE, FK_RECYCLE };
 
@@ -382,6 +390,16 @@ static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& 
     std::vector<FoOut> out(items.size());
     hr = E_FAIL;
     aborted = false;
+#ifdef ZF_DEV
+    // Build di prova (devguard.cpp): prima di dare qualcosa alla shell si guarda tutto ciò che cambierebbe, origine
+    // (tranne per una copia) e destinazione. Un solo no, e non parte niente
+    for (const FoItem& it : items) {
+        bool ok = kind == FK_COPY || it.fromBin || devAllowed(it.path);
+        if (ok && kind != FK_RECYCLE)
+            ok = devAllowed(joinPath(it.dir, it.name.empty() ? leafOf(it.path) : it.name.c_str()), true);
+        if (!ok) { hr = E_ACCESSDENIED; return out; }
+    }
+#endif
     IFileOperation* fo = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&fo)))) return out;
     fo->SetOwnerWindow(hwnd);
@@ -470,6 +488,9 @@ struct FileJob {
     double syncMs[4] = {};          // J_SYNC, F12: il ricontrollo del disco, la copia accanto, il Cestino della vecchia, la rinomina
     std::shared_ptr<WinLive> live;  // J_SYNC: la finestra che l'ha chiesto, per smettere quando si chiude (WinLive::gone)
     double ms = 0;
+#ifdef ZF_DEV
+    bool devNo = false;             // la build di prova ha rifiutato qualcosa (devguard.cpp)
+#endif
 };
 ZF_WORK(WM_APP_FILEOP, FileJob)
 
@@ -610,6 +631,9 @@ static bool dirsCreate(const std::wstring& p) {
     if (p.size() < 3 || pathExists(p)) return pathExists(p);
     std::wstring up = parentPath(p);
     if (up.size() < p.size() && !dirsCreate(up)) return false;
+#ifdef ZF_DEV
+    if (!devAllowed(p)) return false;
+#endif
     return CreateDirectoryW(longPath(p).c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS;
 }
 
@@ -722,7 +746,12 @@ static void runSync(FileJob* j) {
     std::vector<int> swapAt(copies.size(), -1);
     for (size_t s = 0; s < swaps.size(); s++) swapAt[swaps[s].ci] = (int)s;
     // Il nome temporaneo che la copia ha lasciato (a metà, o una copia riuscita da non tenere): è nostro, si toglie
-    auto dropTemp = [&](const Swap& w) { if (pathExists(w.tmp)) DeleteFileW(longPath(w.tmp).c_str()); };
+    auto dropTemp = [&](const Swap& w) {
+#ifdef ZF_DEV
+        if (!devAllowed(w.tmp)) return;
+#endif
+        if (pathExists(w.tmp)) DeleteFileW(longPath(w.tmp).c_str());
+    };
     bool aborted = false;
     const double tCopy = nowMs();
     std::vector<FoOut> out = foRun(j->hwnd, FK_COPY, copies, j->hr, aborted);
@@ -787,6 +816,9 @@ static void runSync(FileJob* j) {
             old.b = rout[r].path;
             j->op.items.push_back(std::move(old));
         }
+#ifdef ZF_DEV
+        if (!devAllowed(w.tmp) || !devAllowed(w.to, true)) continue;
+#endif
         const double tMove = nowMs();
         const BOOL moved = MoveFileExW(longPath(w.tmp).c_str(), longPath(w.to).c_str(), 0);
         renameMs += nowMs() - tMove;
@@ -911,6 +943,14 @@ static void runInvert(FileJob* j) {
                     }
                     break;
                 }
+#ifdef ZF_DEV
+                // Il Cestino è fuori dalla cartella delle prove: di un ripristino conta il posto dove torna
+                if ((!restore && !devAllowed(it.b)) || !devAllowed(it.a, true)) {
+                    fail(std::wstring(leafOf(it.a)) + L": rifiutato");
+                    keep(it);
+                    break;
+                }
+#endif
                 // Sullo stesso volume è un cambio di nome: immediato e senza sostituire niente.
                 // Altrimenti (o se serve un permesso, o un file è in uso) lo fa la shell, con le sue finestre.
                 if (MoveFileExW(longPath(it.b).c_str(), longPath(it.a).c_str(), 0)) {
@@ -930,6 +970,9 @@ static void runInvert(FileJob* j) {
                     // Di sole maiuscole niente shell, come la rinomina: sorgente e destinazione per lei sono la stessa
                     if (caseOnly) { fail(std::wstring(leafOf(it.b)) + L": " + errWhy(e)); keep(it); break; }
                     moves.push_back(FoItem{ it.b, parentPath(it.a), leafOf(it.a) });
+#ifdef ZF_DEV
+                    moves.back().fromBin = restore;
+#endif
                     moveRestore.push_back(restore);
                     moveSrc.push_back(&it);
                 }
@@ -953,6 +996,9 @@ static void runInvert(FileJob* j) {
                     fail(std::wstring(leafOf(it.b)) + L" è stato modificato dopo");
                     break;
                 }
+#ifdef ZF_DEV
+                if (!devAllowed(it.b)) { fail(std::wstring(leafOf(it.b)) + L": rifiutato"); keep(it); break; }
+#endif
                 // Cartella o file nuovi ancora vuoti: via direttamente. Il Cestino non serve (non c'è niente
                 // da recuperare) e in rete non c'è: la shell chiederebbe l'eliminazione definitiva
                 if ((it.flags & IF_EMPTYOK) && (dir ? RemoveDirectoryW(longPath(it.b).c_str()) : DeleteFileW(longPath(it.b).c_str()))) {
@@ -1037,6 +1083,9 @@ static void fileJobRun(std::unique_ptr<FileJob> own) {
     }
     if (SUCCEEDED(ci)) OleUninitialize();
     j->ms = nowMs() - t0;
+#ifdef ZF_DEV
+    j->devNo = t_devRefused;
+#endif
     workPost<WM_APP_FILEOP>(j->hwnd, own.release());
 }
 
@@ -1660,13 +1709,21 @@ static void onFileJob(FileJob* j) {
         }
         undoPush(std::move(j->op));
     }
+#ifdef ZF_DEV
+    if (j->devNo) notice(kDevRefused, false); // al posto dell'esito: è il perché
+#endif
     delete j;
     A.dirty = true;
 }
 
 // --- rinomina, nuova cartella, nuovo file: chiamate dirette, l'esito è certo ----------------
 // merge: la rinomina partita da sola dopo una creazione, che con lei diventa una voce sola (undoPush)
-struct FsJob { HWND hwnd; int op; std::wstring a, b, name; bool merge = false; uint64_t size = 0, mtime = 0; uint32_t pane = 0; /* il riquadro che l'ha chiesto */ };
+struct FsJob {
+    HWND hwnd; int op; std::wstring a, b, name; bool merge = false; uint64_t size = 0, mtime = 0; uint32_t pane = 0; /* il riquadro che l'ha chiesto */
+#ifdef ZF_DEV
+    bool devNo = false; // la build di prova ha rifiutato (devguard.cpp)
+#endif
+};
 ZF_WORK(WM_APP_FSDONE, FsJob) // wParam: l'errore di Windows, 0 se riuscito
 
 // "Nuovo file (2).txt" → "Nuovo file", ".txt" (l'estensione solo per i file)
@@ -1685,6 +1742,10 @@ static void fsRun(std::unique_ptr<FsJob> own) {
     double t0 = nowMs();
     DWORD err;
     if (j->op == FS_RENAME) {
+#ifdef ZF_DEV
+        if (!devAllowed(j->a) || !devAllowed(j->b)) err = ERROR_ACCESS_DENIED;
+        else
+#endif
         err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();
     } else {
         // Il nome libero è stato scelto sulla lettura che la lista aveva: due comandi di fila prima
@@ -1701,6 +1762,9 @@ static void fsRun(std::unique_ptr<FsJob> own) {
         }
     }
     double ms = nowMs() - t0;
+#ifdef ZF_DEV
+    j->devNo = t_devRefused;
+#endif
     if (ms > ui::LOG_FS) hitchLog(j->op == FS_RENAME ? "rinomina lenta" : j->op == FS_MKDIR ? "cartella nuova lenta" : "file nuovo lento", err, ms);
     workPost<WM_APP_FSDONE>(j->hwnd, own.release(), err);
 }
@@ -1921,6 +1985,9 @@ static void onFsDone(DWORD err, FsJob* j) {
             }
         }
     }
+#ifdef ZF_DEV
+    if (j->devNo) notice(kDevRefused, false); // al posto dell'errore di Windows: è il perché
+#endif
     delete j;
     A.dirty = true;
 }

@@ -1470,6 +1470,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 #ifdef ZF_DEV
     static const UINT msgRilascio = RegisterWindowMessageW(ZF_ID L".prova-rilascio");
     if (msg == msgRilascio) return dropProbe((DWORD)wp, (int)(short)LOWORD(lp), (int)(short)HIWORD(lp));
+    static const UINT msgTrascina = RegisterWindowMessageW(ZF_ID L".prova-trascina");
+    if (msg == msgTrascina) return dragProbe();
 #endif
     if (msg == g_msgLaunch && msg) { launcherCommand((int)wp); return 0; } // una voce fissa del menu del launcher: Nuova finestra, Opzioni…
     switch (msg) {

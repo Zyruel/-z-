@@ -14,13 +14,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **[z]f: z-f-dev può modificare i file veri durante una prova** (216, successo il 28/12: un Canc di uno script usa e
-  getta ha mandato nel Cestino una cartella vera, rimessa con Ctrl+Z). *Proposta*, prima di ogni altro lavoro e di ogni
-  altra prova che cambia file: la build di prova rifiuta da sé, con un avviso, ogni modifica fuori dalla cartella di prova
-  (elimina, sposta, copia, rinomina, crea, annulla e ripeti: `foRun`, `fsRun`, `runSync`, `runInvert`, `fileops.cpp`; il menu
-  completo di Windows, `InvokeCommand`, `shell.cpp`; il trascinamento verso un'altra app), e si sblocca solo con un'opzione
-  d'avvio esplicita. Solo `ZF_DEV`: [z]f non cambia. La si prova su una cartella finta fuori da quella di prova.
-
 ## Da correggere
 
 - [ ] **[z]f: nel confronto Canc e Ctrl+Z portano le due liste in fondo** (prompt 216, a messaggi, tre volte su tre). Due

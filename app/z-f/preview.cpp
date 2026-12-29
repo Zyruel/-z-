@@ -1738,6 +1738,9 @@ static void pvDir(const PvReq& r, PvRes& o) {
     buildLower(l);
     sortListing(l, l->order, COL_NAME, false);
     o.decodeMs = nowMs() - t1;
+#ifdef ZF_DEV
+    l->devInside = devListedInside(l->path); // Ctrl+X e il trascinamento dalla lista dell'anteprima
+#endif
 }
 
 // Tutto il resto: le informazioni del tooltip e l'icona grande

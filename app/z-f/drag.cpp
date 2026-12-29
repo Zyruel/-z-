@@ -19,6 +19,9 @@ struct DragState {
     bool registered = false;
     bool over = false;          // un trascinamento (nostro o di un'altra app) è sopra la finestra
     bool own = false;           // il trascinamento è partito da qui (ciclo modale di SHDoDragDrop)
+#ifdef ZF_DEV
+    bool devNoMove = false;     // «sposta» tolto a questo trascinamento (dragPrepare): vale per le altre app
+#endif
     IDataObject* obj = nullptr;
     IDropTargetHelper* helper = nullptr;
     DWORD allowed = 0;          // effetti permessi dalla sorgente
@@ -451,6 +454,9 @@ struct ShellDrop {
     int done = -1;             // collegamenti comparsi davvero; -1 se non si sa (elementi senza percorso)
     UndoOp op;                 // collegamenti creati, per Annulla
     double ms = 0;
+#ifdef ZF_DEV
+    bool devNo = false;        // la build di prova ha rifiutato (devguard.cpp)
+#endif
 };
 ZF_WORK(WM_APP_DROPDONE, ShellDrop)
 
@@ -510,6 +516,21 @@ static std::vector<std::wstring> listLinks(const std::wstring& dir) {
 // conflitti, avanzamento ed estrazione da archivi e telefoni sono quelli di Explorer. Solo su un
 // thread con OLE: torna a operazione finita. Lo usano il rilascio e Incolla senza percorsi.
 static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path, DWORD fx, POINTL pt, HRESULT& hr) {
+#ifdef ZF_DEV
+    // Build di prova (devguard.cpp): si scrive dentro path, e con «sposta» cambiano anche le origini. I nomi li sceglie
+    // la shell: nella destinazione non ci dev'essere nessun collegamento verso fuori. Elementi senza percorso non si
+    // spostano: non si sa da dove verrebbero tolti
+    if (!g_devRealFiles) {
+        if (!devDirInRoot(path) || !devTreeInRoot(path)) { devRefuse(); return false; }
+        if (fx == DROPEFFECT_MOVE) {
+            std::vector<std::wstring> from;
+            hdropPaths(data, from);
+            if (from.empty()) { devRefuse(); return false; }
+            for (const std::wstring& s : from)
+                if (!devAllowed(s)) return false;
+        }
+    }
+#endif
     bool ok = false;
     IDataObject* obj = new SyncData(data);
     PIDLIST_ABSOLUTE pidl = nullptr;
@@ -569,6 +590,9 @@ static void shellDropRun(std::unique_ptr<ShellDrop> j) {
     }
     OleUninitialize();
     j->ms = nowMs() - t0;
+#ifdef ZF_DEV
+    j->devNo = t_devRefused;
+#endif
     HWND h = j->hwnd;
     workPost<WM_APP_DROPDONE>(h, j.release());
 }
@@ -617,6 +641,9 @@ static void onShellDrop(ShellDrop* j) {
     // rileggendola qui, come dopo le operazioni di [z]f (onFileJob)
     if (ListPane* p = previewPaneFor(j->path); p && j->ok && slowPath(p->cur->path)) previewRefresh();
     undoPush(std::move(j->op));
+#ifdef ZF_DEV
+    if (j->devNo) notice(kDevRefused, false); // dopo transferNotice: è il perché
+#endif
     delete j;
     A.dirty = true;
 }
@@ -646,6 +673,10 @@ struct DropTarget : IDropTarget {
         DD.obj = obj;
         obj->AddRef();
         DD.allowed = *pe;
+#ifdef ZF_DEV
+        // Il rilascio su [z]f resta quello di sempre: il «sposta» lo giudica chi lo fa, file per file
+        if (DD.own && DD.devNoMove) DD.allowed |= DROPEFFECT_MOVE;
+#endif
         DD.right = false;
         DD.descType = -2;
         DD.descOk = false;
@@ -801,18 +832,36 @@ static void dragRun(IDataObject* obj, DWORD allowed) {
 }
 
 #ifdef ZF_DEV
-// Per la prova (prove\filtro-casella-prova.py): il file di ZF_PROVA_RILASCIO tenuto sopra il punto x, y dell'area
-// interna come da un'altra app, col tasto di keys, e portato via senza rilasciarlo. Torna l'effetto + 1 (0: niente)
+// Per le prove (prove\filtro-casella-prova.py, blocco-prova.py): il file di ZF_PROVA_RILASCIO tenuto sopra il punto
+// x, y dell'area interna come da un'altra app, coi tasti di keys, e portato via; con DROP_PROBE_RELEASE rilasciato lì.
+// Il valore può essere un file di testo ("@percorso"), che la prova riscrive tra un caso e l'altro. Torna l'effetto + 1
+// (0: niente)
+static const DWORD DROP_PROBE_RELEASE = 0x10000;
 static LRESULT dropProbe(DWORD keys, int x, int y) {
     wchar_t p[MAX_PATH] = {};
     if (!GetEnvironmentVariableW(L"ZF_PROVA_RILASCIO", p, MAX_PATH)) return 0;
+    if (p[0] == L'@') {
+        wchar_t file[MAX_PATH];
+        wcscpy(file, p + 1);
+        p[0] = 0;
+        if (FILE* f = _wfsopen(file, L"r, ccs=UTF-8", 0x40)) { fgetws(p, MAX_PATH, f); fclose(f); }
+        p[wcscspn(p, L"\r\n")] = 0;
+        if (!p[0]) return 0;
+    }
     IDataObject* obj = hdropObject({ p }, 0);
     if (!obj) return 0;
     POINT c = { x, y };
     ClientToScreen(A.hwnd, &c);
     DWORD fx = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
+    const bool release = (keys & DROP_PROBE_RELEASE) != 0;
+    keys &= ~DROP_PROBE_RELEASE;
     g_dropTarget.DragEnter(obj, keys, { c.x, c.y }, &fx);
-    g_dropTarget.DragLeave();
+    if (release) {
+        fx = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
+        g_dropTarget.Drop(obj, keys, { c.x, c.y }, &fx);
+    } else {
+        g_dropTarget.DragLeave();
+    }
     obj->Release();
     return (LRESULT)fx + 1;
 }
@@ -825,6 +874,9 @@ static LRESULT dropProbe(DWORD keys, int x, int y) {
 static IDataObject* dragPrepare(DWORD& allowed) {
     DD.armed = false;
     DD.deferEntry = -1; // si trascina la selezione così com'è
+#ifdef ZF_DEV
+    DD.devNoMove = false; // anche per il trascinamento da uno zip, che parte dopo (zipout.cpp)
+#endif
     if (renameRefuses(renameBlocksHere(true))) { // chi riceve userebbe il nome di prima
         if (DD.armButton == MK_RBUTTON) g_rightIgnored = true; // col sinistro resta il destro premuto intanto
         ReleaseCapture();
@@ -849,8 +901,30 @@ static IDataObject* dragPrepare(DWORD& allowed) {
     if (!obj) obj = (IDataObject*)shellObjectFor(items, IID_IDataObject);
     // Le unità di "Questo PC" non si spostano né si copiano: si può solo crearne un collegamento
     allowed = A.cur->isDrives ? DROPEFFECT_LINK : DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
+#ifdef ZF_DEV
+    // Un'altra app sposterebbe i file: fuori dalla cartella delle prove «sposta» non si offre (Listing::devInside,
+    // niente disco sul thread dell'interfaccia)
+    DD.devNoMove = obj && !g_devRealFiles && (allowed & DROPEFFECT_MOVE) && !A.cur->devInside;
+    if (DD.devNoMove) {
+        allowed &= ~(DWORD)DROPEFFECT_MOVE;
+        devRefuse();
+        notice(kDevNoMove, false);
+    }
+#endif
     return obj;
 }
+
+#ifdef ZF_DEV
+// Per le prove (prove\blocco-prova.py): gli effetti che il trascinamento della selezione offrirebbe, senza farlo
+// partire (il suo ciclo modale guarda il mouse vero). Torna gli effetti + 1 (0: niente da trascinare)
+static LRESULT dragProbe() {
+    DWORD allowed = 0;
+    IDataObject* obj = dragPrepare(allowed);
+    if (!obj) return 0;
+    obj->Release();
+    return (LRESULT)allowed + 1;
+}
+#endif
 
 // Premuto su una voce già selezionata: la selezione resta com'è e il cursore va lì; Esc prima del
 // rilascio lo rimette dov'era (come il rettangolo, mqCancel). Da chiamare subito prima di dragArm, nello

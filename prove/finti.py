@@ -156,7 +156,8 @@ class Finestra:
     ridotta = 0.5      # quanto resta ridotta a icona prima di essere mostrata: la lista si legge senza altezza
     pronte = None      # con un dict (lo dà la suite), gli schermi già a cose fatte di assesta()
 
-    def apri(self, exe, cartella):
+    def apri(self, exe, cartella, altri=()):
+        """altri: argomenti d'avvio in più, prima della cartella."""
         si = subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
@@ -164,7 +165,7 @@ class Finestra:
         self.exe = exe
         self.ultimo_clic = self.ultimo_post = 0.0  # un processo nuovo non ha visto i clic di prima
         # ZF_DIETRO: anche le finestre aperte da dentro (il confronto, "Nuova finestra") vanno in fondo senza attivarsi
-        self.p = subprocess.Popen([exe, "--new-window", cartella], startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"),
+        self.p = subprocess.Popen([exe, "--new-window", *altri, cartella], startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(500):
             time.sleep(0.02)
