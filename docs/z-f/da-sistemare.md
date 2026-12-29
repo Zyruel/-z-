@@ -14,6 +14,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **[z]t: z-t-dev può terminare processi veri durante una prova** (217; `app/z-t/azioni.cpp`, ramo `dev-zt`). È lo stesso
+  rischio che z-f-dev aveva coi file: oggi lo impedisce solo la regola di `/prova` §4 (agire solo su
+  `prove\processo-prova.cpp`). *Proposta*: la build di prova rifiuta ogni azione su un processo che non è
+  `processo-prova.exe`, con un argomento d'avvio per sbloccarla. Scelta di Zyruel: farlo, e quando.
+
+- [ ] **Due build di prova vecchie, senza il blocco dei file veri** (217): `build\z-f-dev-prima.exe` e
+  `build\z-f-dev-icona-prima.exe`, del 18/12, fuori da git. Scelta di Zyruel: cancellarle (consigliato) o tenerle.
+
 ## Da correggere
 
 - [ ] **[z]f: nel confronto Canc e Ctrl+Z portano le due liste in fondo** (prompt 216, a messaggi, tre volte su tre). Due
