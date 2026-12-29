@@ -125,6 +125,7 @@ scriverne uno nuovo.
   `ZF_ICONA_FALLISCI`, `ZF_CONTENUTO_LENTO`, `ZF_TOTALE_LENTO`, `ZF_CACHE_PIENA`, `ZF_CONFRONTO_FILE_LENTO`,
   `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`.
 - **Suite e prove a soli messaggi:** `filtro-casella-prova.py` (circa 10 minuti), `destinazione-vaia-prova.py` (circa 9),
+  `blocco-prova.py` (circa 3), `zt-blocco-prova.py` (circa 3),
   `zt-filtro-casella-prova.py`, `menu-lista-prova.py`, `clic-rimandato-prova.py`, `confronto-messaggi-prova.py`, `confronto-prova.py`,
   `correzioni-messaggi-prova.py`, `giunzione-prova.py`, `icona-prova.py`, `rotella.py`, `rete-avvio.py`,
   `preferiti-formato.sh`.
@@ -172,7 +173,17 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
   si è**, anche in uno script usa e getta: la cartella aperta e la selezione stanno nella cartella di prova
   (`solo_finti` in `prove/confronto-prova.py`), altrimenti ci si ferma. z-f-dev mostra i dischi veri: nel 216
   un clic a coordinate fisse è caduto su «Documenti» nella barra laterale e il Canc dopo ha mandato nel
-  Cestino una cartella vera (rimessa con Ctrl+Z).
+  Cestino una cartella vera (rimessa con Ctrl+Z). Dal 217 z-f-dev rifiuta da sé ogni modifica fuori da
+  `%LOCALAPPDATA%\Temp\z-f-prova\`, con l'avviso «Build di prova: …» (`app/z-f/devguard.cpp`): le cartelle di
+  prova che si cambiano stanno lì sotto. `--file-veri` spegne il blocco per quel processo: lo usa solo
+  `prove/blocco-prova.py`, su cartelle finte. Il blocco non ferma i programmi aperti da [z]f né la finestra
+  Proprietà, e una build fatta prima del 217 non ce l'ha: il controllo resta.
+- **z-t-dev agisce solo sul `processo-prova.exe` della sua cartella** (dal 218, `app/z-t/devguard.cpp`): chiudi,
+  termina, albero, sospendi, priorità, affinità ed efficienza su altro, anche una sua copia con un altro nome o
+  altrove, sono rifiutati con «Build di prova: …»; i servizi sempre; le app di avvio si cambiano solo sulle chiavi di
+  `--avvio-prova`. `--processi-veri` toglie il blocco dei soli processi: nessuno script lo usa. Non ferma Apri
+  percorso, Copia (appunti veri) né la richiesta dei diritti, e una build fatta prima del 218 non ce l'ha: prima di
+  un gesto lo script controlla comunque la riga.
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
   Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`). Unica eccezione
   (D-025): le chiavi finte delle prove di [z]t con `--avvio-prova=<chiave>`, sotto
