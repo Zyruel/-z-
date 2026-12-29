@@ -35,22 +35,27 @@
 # impostazioni.txt, preferiti.txt e viste.txt di z-f-dev e li rimette; il resto (recenti) con dati-dev.sh:
 #
 #   bash prove/dati-dev.sh salva destinazione
-#   python -I -X utf8 prove/destinazione-vaia-prova.py [--exe <file>] [--caso <testo>]… [--foto] [--nuovi]
+#   python -I -X utf8 prove/destinazione-vaia-prova.py [--exe <file>] [--caso <testo>]… [--nuovi]
 #   bash prove/dati-dev.sh rimetti destinazione
 # --caso <testo> (ripetibile, mentre si corregge) fa girare solo i blocchi con un caso il cui nome contiene il testo;
-# ogni blocco riparte da capo (finestra, impostazioni, viste). Con --foto salva le foto dei casi falliti in
-# build\destinazione-<numero>.png. Con --nuovi solo i casi dei prompt 199 e 200. Esce con 1 se un caso non torna.
+# ogni blocco riparte da capo (finestra, impostazioni, viste). Con --nuovi solo i casi dei prompt 199 e 200. Esce con 1
+# se un caso non torna. Un caso che non torna salva la foto e lo stato in build\destinazione-<numero>.png e .txt; una
+# prova che si ferma, in build\destinazione-fermata.png e .txt (finti.py, salva_stato).
 # Nella copia finta le attese guardano la finestra: WM_USER + 78 dice quante destinazioni e righe del confronto le
 # mancano, e finita la parte in cui devono arrivare piano il resto si legge più in fretta (ZF_FINTI_RITMO_LNK e
-# _CMP, file col numero di millisecondi). Con --exe restano le attese intere.
+# _CMP, file col numero di millisecondi). Nei blocchi che agiscono prima che arrivi la prima destinazione, il thread
+# che le legge è tenuto fermo (il file del ritmo con «fermo») finché i gesti non sono fatti, e un'eliminazione aspetta
+# che la copia finta l'abbia decisa: con le attese a tempo, su un PC carico, il caso falliva a torto (prompt 216).
+# Con --exe restano le attese intere.
 import ctypes, os, shutil, subprocess, sys, time
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, QUI)
+import finti as FINTI_PY
 from finti import (ALT, APPS, CTRL, DATI, DEL, DOWN, ENTER, ESC, F, F2, F6, FINTI_DIR, HOME, IMPOSTAZIONI, K, LEFT, LISTA,
-                   PROVE_DIR, RIGHT, SHIFT, U, UP, VUOTO, Esiti, Finestra, casi_voluti, compila_finti, disegnato,
-                   in_fondo, lascia_andare, letti, lp, registro_agite, registro_finto, ritaglio, salva_dati, scegli,
-                   scrivi_dati)
+                   INCOLLA, PROVE_DIR, RIGHT, SHIFT, U, UP, VUOTO, Esiti, Finestra, casi_voluti, compila_finti, disegnato,
+                   SALVATE, fermati, in_fondo, lascia_andare, letti, lp, registro_agite, registro_finto, registro_righe,
+                   ritaglio, salva_dati, salva_stato, scegli, scrivi_dati)
 
 RADICE = os.path.join(PROVE_DIR, "destinazione")
 LINK = 60                         # collegamenti nella cartella "zzlk": il doppio di quelli che si vedono
@@ -92,7 +97,9 @@ FINTI_DI_QUI = (
      '    if (r->verb != "delete") smInvoke(cm, r, r->verb.c_str(), verbW.c_str(), r->shift, false, false);\n'
      '    else if (wchar_t m[MAX_PATH]; GetEnvironmentVariableW(L"ZF_FINTI_ELIMINA", m, MAX_PATH) && GetFileAttributesW(m) != INVALID_FILE_ATTRIBUTES)\n'
      '        for (const std::wstring& n : r->names)\n'
-     '            if (std::wstring p = r->folder + L"\\\\" + n; p.find(L"\\\\z-f-prova\\\\") != std::wstring::npos) DeleteFileW(p.c_str());\n'),
+     '            if (std::wstring p = r->folder + L"\\\\" + n; p.find(L"\\\\z-f-prova\\\\") != std::wstring::npos) DeleteFileW(p.c_str());\n'
+     # la marca è letta: la prova la può togliere (attende questa riga)
+     '    if (r->verb == "delete") fintiScrivi(L"fatto", L"delete");\n'),
     # lo stesso per il Cestino: con il file, il lavoro parte davvero (sulla copia finta) e toglie i file; senza, si
     # ferma lì, come in FINTI di finti.py
     ("app/z-f/fileops.cpp", '    for (const std::wstring& s : src) fintiScrivi(L"cestino", s.substr(s.find_last_of(L\'\\\\\') + 1));\n    return;\n',
@@ -130,19 +137,6 @@ FINTI_DI_QUI = (
     ("app/z-f/input.cpp", "    case WM_DEVICECHANGE: // unità collegata o scollegata, disco inserito o tolto\n",
      "    case WM_DEVICECHANGE: // unità collegata o scollegata, disco inserito o tolto\n"
      "        if (wp == 0x7F01) { panesDrivesChanged(); return TRUE; }\n"),
-    # Incolla (Ctrl+V) senza gli appunti veri: il file il cui percorso sta nel file di ZF_FINTI_INCOLLA
-    ("app/z-f/shell.cpp", "static bool clipHasFiles() {\n    return false;\n",
-     'static bool clipHasFiles() {\n    return GetEnvironmentVariableW(L"ZF_FINTI_INCOLLA", nullptr, 0) != 0;\n'),
-    ("app/z-f/fileops.cpp", '    if (FAILED(OleGetClipboard(&d)) || !d) return;\n    hdropPaths(d, j->src);\n',
-     '    wchar_t fp[MAX_PATH], s[MAX_PATH] = {};\n'
-     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_INCOLLA", fp, MAX_PATH)) return;\n'
-     '    if (FILE* f = _wfsopen(fp, L"r, ccs=UTF-8", 0x40)) { fgetws(s, MAX_PATH, f); fclose(f); }\n'
-     '    if (!s[0]) return;\n'
-     '    fintiAspetta();\n'
-     '    j->src = { s };\n'
-     '    runTransfer(j, false);\n'
-     '    return;\n'
-     '    hdropPaths(d, j->src);\n'),
     # Le attese della prova. fintiRallenta è il testDelay del rallentamento var, ma se il file della variabile ritmo c'è
     # ogni collegamento (o gruppo del confronto) si rallenta del numero scritto lì invece che del solito
     ("core/text.cpp", "static void fintiAspetta() {\n",
@@ -155,7 +149,24 @@ FINTI_DI_QUI = (
      '    Sleep(d);\n'
      '}\n'
      'static void fintiAspetta() {\n'),
+    # «fermo» nel file del ritmo: la lettura aspetta che la prova lo cambi o lo tolga (al più 30 s), così i gesti che
+    # devono arrivare prima della destinazione non dipendono da quanto è carico il PC
+    ("core/text.cpp", '    if (GetEnvironmentVariableW(ritmo, p, MAX_PATH))\n'
+     '        if (FILE* f = _wfsopen(p, L"r", 0x40)) { fgetws(s, 16, f); fclose(f); d = (DWORD)_wtoi(s); }\n',
+     '    const DWORD solito = d;\n'
+     '    if (GetEnvironmentVariableW(ritmo, p, MAX_PATH))\n'
+     '        for (int i = 0; i < 1500; i++) {\n'
+     '            s[0] = 0;\n'
+     '            d = solito;\n'
+     '            if (FILE* f = _wfsopen(p, L"r", 0x40)) { fgetws(s, 16, f); fclose(f); d = (DWORD)_wtoi(s); }\n'
+     '            if (wcscmp(s, L"fermo")) break;\n'
+     '            Sleep(20);\n'
+     '        }\n'),
     ("app/z-f/links.cpp", 'testDelay(L"ZF_LNK_LENTO");', 'fintiRallenta(L"ZF_LNK_LENTO", L"ZF_FINTI_RITMO_LNK");'),
+    # ogni giro del timer 28 del confronto, contato solo quando il caso lo chiede (ZF_FINTI_TIC)
+    ("app/z-f/compare.cpp", "static void cmpProgressTick(HWND hwnd) {\n",
+     "static void cmpProgressTick(HWND hwnd) {\n"
+     "    if (GetEnvironmentVariableW(L\"ZF_FINTI_TIC\", nullptr, 0)) fintiScrivi(L\"tic\", L\"\");\n"),
     ("app/z-f/compare.cpp", 'testDelay(L"ZF_CONTENUTO_LENTO");',
      'fintiRallenta(L"ZF_CONTENUTO_LENTO", L"ZF_FINTI_RITMO_CMP");'),
     # il collegamento che il thread sta leggendo, fuori dalla coda e non ancora consegnato
@@ -192,6 +203,9 @@ def prepara():
         os.makedirs(os.path.join(RADICE, d))
     for n in ["zz.txt"] + ["a%02d.txt" % i for i in range(1, LINK)]:
         open(os.path.join(RADICE, "t", n), "w").close()
+    os.makedirs(os.path.join(RADICE, "acc"))
+    for i in range(1, LINK):  # 59 file con la è: il 20° chiesto con la È (prompt 211, viewIndexOfName)
+        open(os.path.join(RADICE, "acc", "\u00e8%02d.txt" % i), "w").close()
     open(os.path.join(RADICE, "zzlk", "normale.txt"), "w").close()  # senza destinazione: resta in fondo
     for n in ("archivio.zip", "recente.zip"):
         open(os.path.join(RADICE, n), "wb").write(b"PK\x05\x06" + b"\0" * 18)  # uno zip vuoto
@@ -227,7 +241,6 @@ def main():
         os.environ["ZF_FINTI_ELIMINA"] = marca
         os.environ["ZF_FINTI_RITMO_LNK"], os.environ["ZF_FINTI_RITMO_CMP"] = ritmo_lnk, ritmo_cmp
     solo_nuovi = "--nuovi" in a
-    foto = "--foto" in a
     # Finestra.pronte resta None: l'avvio aspetta l'attesa intera. Uscendo prima sugli schermi già visti (come nella
     # suite del filtro) il caso «un riconfronto dopo il primo calcolo finito» falliva nel giro intero
     nuovi = {
@@ -238,7 +251,9 @@ def main():
     viste = os.path.join(DATI, "viste.txt")  # la vista di Questo PC
     os.environ["ZF_LNK_LENTO"] = str(LENTO)  # lo eredita la finestra di prova
     w = Finestra()
-    esiti = Esiti(lambda _, n: foto and w.foto(os.path.join(QUI, "..", "build", "destinazione-%d.png" % n)))
+    esiti = Esiti(lambda nome, n: salva_stato(w, "destinazione-%d" % n, "caso non riuscito: " + nome))
+    FINTI_PY.SALVA = lambda perche: salva_stato(w, "destinazione-fermata", "%s (blocco %s)" % (perche, blocco_ora))
+    blocco_ora = ""
     ok = esiti.ok
     blocchi, tutti = [], []  # (funzione, nomi dei suoi casi) e tutti i nomi, nell'ordine in cui girano
     colore = prima_riga = selezionata = testa_zzlk = None  # li prende riferimenti()
@@ -328,7 +343,7 @@ def main():
             elif time.monotonic() - da >= quiete:
                 return
             time.sleep(0.05)
-        sys.exit("la finestra dopo %d s non ha finito: ciò che si guarderebbe non direbbe niente" % massimo)
+        fermati("la finestra dopo %d s non ha finito: ciò che si guarderebbe non direbbe niente" % massimo)
 
     def arrivate():
         """Le destinazioni tutte lette e a schermo. Nella copia finta i gesti di prima si leggono al passo di sempre
@@ -351,23 +366,47 @@ def main():
         non c'è): i tasti e il mouse mandati dopo trovano lei, con quasi tutte le destinazioni ancora da leggere."""
         entra("zzlk")
         for _ in range(200):
-            if ritaglio(F["cattura"](w.h, False, 10), TESTA) == testa_zzlk:
+            ora = ritaglio(F["cattura"](w.h, False, 10), TESTA)
+            if ora == testa_zzlk:
                 return
-        sys.exit("zzlk non si è aperta")
+        # le due intestazioni confrontate: la foto presa dopo non dice se la lista è arrivata tardi o è diversa
+        os.makedirs(SALVATE, exist_ok=True)
+        for nome, pix in (("testa-attesa", testa_zzlk), ("testa-ora", ora)):
+            F["png"](os.path.join(SALVATE, "destinazione-fermata-%s.png" % nome), TESTA[2] - TESTA[0],
+                     TESTA[3] - TESTA[1], pix)
+        fermati("zzlk non si è aperta")
+
+    def apri_zzlk_fermo():
+        """apri_zzlk() col thread delle destinazioni fermo: i gesti dopo arrivano di sicuro prima della prima
+        destinazione. arrivate() lo lascia andare."""
+        if finti:
+            scrivi(ritmo_lnk, "fermo")
+        apri_zzlk()
 
     def riparti_in_zzlk():
         """riparti(), poi in «zzlk» con quasi tutte le destinazioni ancora da leggere."""
         riparti()
         rileggi()
-        apri_zzlk()
+        apri_zzlk_fermo()
 
     def su():
         w.con([ALT], UP)  # Alt+↑: la cartella sopra
-        time.sleep(0.8)
+        pronta()
+
+    def pronta():
+        """La lista di adesso è arrivata: i gesti dopo (il filtro, un clic sull'intestazione) non cadono su una lista in
+        lettura. Con --exe non si può chiedere, e si aspetta."""
+        if finti:
+            fermo()
+        else:
+            time.sleep(0.8)
 
     def da_capo(testo=None):
         """La finestra chiusa, le impostazioni riscritte e le viste tolte: un blocco parte uguale da solo e dopo gli
         altri."""
+        for f in (ritmo_lnk, ritmo_cmp):  # prima di chiudere: una lettura tenuta ferma la farebbe aspettare
+            if os.path.exists(f):
+                os.remove(f)
         w.chiudi()
         for f in (viste, marca):
             if os.path.exists(f):
@@ -379,9 +418,14 @@ def main():
         w.apri(os.path.abspath(exe), os.path.join(RADICE, "primi"))
 
     def ordine_destinazione():
-        """Per Destinazione, con un clic sulla sua intestazione: resta della scheda, anche nelle cartelle dopo."""
+        """Per Destinazione, con un clic sulla sua intestazione: resta della scheda, anche nelle cartelle dopo. Il clic
+        solo a lista arrivata (prima non c'è la colonna), e l'intestazione deve cambiare."""
+        pronta()
+        prima = w.resta(TESTA)
         w.clic(*TESTA_DESTINAZIONE)
         w.post(0x200, 0, lp(*FUORI))  # via il mouse dall'intestazione
+        if w.resta(TESTA) == prima:
+            fermati("il clic sull'intestazione di Destinazione non ha cambiato l'intestazione")
 
     def riferimenti():
         """I colori della riga col cursore e di quella selezionata, e l'intestazione di «zzlk»: una volta."""
@@ -418,7 +462,7 @@ def main():
         w.tasto(ENTER)
         nuova_finestra = w.altra_finestra(note)
         if not nuova_finestra:
-            sys.exit("la finestra del confronto non si è aperta")
+            fermati("la finestra del confronto non si è aperta")
         origine, w.h = w.h, nuova_finestra
         in_fondo(w.h)
         U.EnableWindow(w.h, False)
@@ -477,7 +521,7 @@ def main():
         w.aspetta_letti()
         t = K.OpenThread(0x0002, False, U.GetWindowThreadProcessId(w.h, None))  # THREAD_SUSPEND_RESUME
         if not t:
-            sys.exit("il thread della finestra non si ferma")
+            fermati("il thread della finestra non si ferma")
         K.SuspendThread(t)
         try:
             w.clic(x, y)
@@ -503,6 +547,21 @@ def main():
                 open(marca, "w").close()
             elif os.path.exists(marca):
                 os.remove(marca)
+
+        def elimina(gesto, davvero, segno):
+            """Un'eliminazione: la marca resta finché la copia finta non ha deciso (segno nel registro). Il menu della
+            shell di «delete» si costruisce su un thread e può durare più di 1,5 s: con l'attesa a tempo la marca si
+            toglieva prima, e una conferma diventava un annullamento (prompt 216)."""
+            elimina_davvero(davvero)
+            prima = len(registro_righe(registro))
+            gesto()
+            fine = time.monotonic() + 30
+            while not any(r.startswith(segno) for r in registro_righe(registro)[prima:]):
+                if time.monotonic() > fine:
+                    fermati("l'eliminazione non è arrivata: nel registro non c'è «%s»" % segno)
+                time.sleep(0.05)
+            time.sleep(1.5)  # l'esito arriva alla finestra prima di quello della copia
+            elimina_davvero(False)
 
         # --- confronto: al primo arrivo delle righe la voce spinta fuori vista non resta selezionata ---------------
         def in_sotto(sinistra, destra):
@@ -579,21 +638,20 @@ def main():
             da_capo()
             rimetti_elim()
             w.apri(os.path.abspath(exe), elim)
+            pronta()
             w.clic(*TESTA_DESTINAZIONE)
             fermo(1.0)
             nuova_lista()
             incolla_l05()
-            w.con([SHIFT], DEL)  # annullato: la shell finta non elimina
-            time.sleep(1.5)  # il suo esito arriva prima della copia: contato per sbaglio, il cursore non ci andrebbe
+            # annullato: la shell finta non elimina. Il suo esito arriva prima della copia: contato per sbaglio, il
+            # cursore non ci andrebbe
+            elimina(lambda: w.con([SHIFT], DEL), False, "fatto delete")
             primo = canc_dopo()
             ok1 = primo == ["cestino l05 (2).lnk"]
             rimetti_elim()
             nuova_lista()
             incolla_l05()
-            elimina_davvero(True)
-            w.con([SHIFT], DEL)  # confermato: il file selezionato se ne va
-            time.sleep(1.5)
-            elimina_davvero(False)
+            elimina(lambda: w.con([SHIFT], DEL), True, "fatto delete")  # confermato: il file selezionato se ne va
             secondo = canc_dopo()
             ok2 = len(secondo) == 1 and secondo[0].startswith("cestino l0") and "(2)" not in secondo[0]
             ok("Maiusc+Canc annullato: il cursore va sulla copia; confermato, no", ok1 and ok2)
@@ -611,10 +669,7 @@ def main():
             w.tasto(F6)  # a sinistra
             incolla_l05()
             w.tasto(F6)  # a destra
-            elimina_davvero(True)
-            w.tasto(DEL)
-            time.sleep(1.5)
-            elimina_davvero(False)
+            elimina(lambda: w.tasto(DEL), True, "cestino ")
             tolto = not os.path.exists(os.path.join(RADICE, "altro.txt"))
             w.tasto(F6)  # a sinistra
             primo = canc_dopo()
@@ -622,10 +677,7 @@ def main():
             rimetti_elim()
             nuova_lista()
             incolla_l05()
-            elimina_davvero(True)
-            w.tasto(DEL)  # nel Cestino, qui: avvenuto
-            time.sleep(1.5)
-            elimina_davvero(False)
+            elimina(lambda: w.tasto(DEL), True, "cestino ")  # nel Cestino, qui: avvenuto
             secondo = canc_dopo()
             ok2 = len(secondo) == 1 and secondo[0].startswith("cestino l0") and "(2)" not in secondo[0]
             ok("Canc nell'altro riquadro: il cursore va lo stesso sulla copia; in questo, no", ok1 and ok2)
@@ -804,7 +856,7 @@ def main():
                 da = None if pendenti() else da or time.monotonic()
             os.remove(ritmo_cmp)
             if da is None or time.monotonic() - da < 1.0:
-                sys.exit("il calcolo con un gesto in corso non è finito: il caso non direbbe niente")
+                fermati("il calcolo con un gesto in corso non è finito: il caso non direbbe niente")
             time.sleep(1.5)
             canc("calcolo finito con un gesto in corso: la regola vale quando la vista si rifà", prima_in_vista)
 
@@ -876,6 +928,7 @@ def main():
         # l'ordine per Destinazione si chiede con un clic sulla sua intestazione, in una cartella con un
         # collegamento: resta della scheda, e la cartella dopo si apre già in quell'ordine
         apri_primi()
+        pronta()
         senza = w.resta(TESTA)
         w.clic(*TESTA_DESTINAZIONE)
         ok("l'ordine per Destinazione si chiede dall'intestazione", w.vedi(TESTA) != senza)
@@ -966,7 +1019,7 @@ def main():
             riparti()
             for nome, mosso, attesa in (("mai mosso", False, "cestino l01.lnk"), ("mosso", True, "cestino l00.lnk")):
                 rileggi()
-                apri_zzlk()
+                apri_zzlk_fermo()
                 w.testo("l0")
                 if mosso:
                     w.tasto(DOWN)
@@ -1281,6 +1334,17 @@ def main():
         ok("avviata ridotta a icona con /select: il file è in vista", cursore_in_vista(colore))
 
     @blocco
+    def select_con_accentata_in_un_altra_cassa():
+        # un'altra app chiede /select,…\È20.txt e su disco c'è è20.txt: _wcsicmp pareggia solo A–Z, e la voce non si
+        # trovava (prompt 211). Il 20° di 59: né in cima né in fondo
+        riferimenti()
+        da_capo()
+        w.apri(os.path.abspath(exe), "/select," + os.path.join(RADICE, "acc", "\u00c820.txt"))
+        time.sleep(0.8)
+        ok("/select con una lettera accentata in un'altra cassa (È per è): la voce è selezionata e in vista",
+           riga_cursore() > prima_riga + 15)
+
+    @blocco
     def confronto_rilette():
         # nel confronto, rilette le destinazioni del solo lato attivo: anche l'altro, col cursore mai mosso, seleziona
         # la prima voce in vista. Senza barra laterale e con la sola Destinazione, per le coordinate
@@ -1422,12 +1486,66 @@ def main():
             if not ridotta or fatto:
                 print("      ", ridotta, fatto)
 
+    def avviso_del_launcher(h):
+        """Il WM_COPYDATA di un avviso del launcher: una finestra chiusa in attesa torna visibile."""
+        class CDS(ctypes.Structure):
+            _fields_ = [("dwData", ctypes.c_size_t), ("cbData", ctypes.c_uint32), ("lpData", ctypes.c_void_p)]
+        buf = ctypes.create_unicode_buffer("prova")
+        cds = CDS(0x7A67, ctypes.sizeof(buf), ctypes.cast(buf, ctypes.c_void_p))
+        U.SendMessageTimeoutW(h, 0x4A, 0, ctypes.addressof(cds), 2, 3000, ctypes.byref(ctypes.c_size_t()))
+
+    def tic():
+        """I giri del timer 28 in un secondo e mezzo."""
+        prima = registro_agite(registro).count("tic ")
+        time.sleep(1.5)
+        return registro_agite(registro).count("tic ") - prima
+
+    if finti:
+        @blocco
+        def confronto_nascosto_in_attesa():
+            # la finestra del confronto chiusa mentre una sua copia è in corso resta nascosta: il lavoro lungo si ferma,
+            # e con lui il timer dell'anello; riaperta, riparte (revisione del 211)
+            da_capo(del_confronto.replace("animazioni=0", "animazioni=1"))  # l'anello che gira
+            base = os.path.join(RADICE, "tic")
+            shutil.rmtree(base, ignore_errors=True)
+            for lato in "ab":
+                for n in ("s1", "s2", "s3"):
+                    os.makedirs(os.path.join(base, lato, n))
+                    open(os.path.join(base, lato, n, "f.txt"), "w").close()
+            os.environ["ZF_CARTELLA_LENTA"], os.environ["ZF_FINTI_TIC"] = "20000", "1"
+            try:
+                apri_confronto(os.path.join("tic", "a"), os.path.join("tic", "b"))
+                time.sleep(1.5)
+                da_incollare("zzlk", "normale.txt")
+                w.con([CTRL], ord("V"))
+                time.sleep(0.5)
+                visibile = tic()
+                U.PostMessageW(w.h, 0x10, 0, 0)
+                time.sleep(1.0)
+                nascosta = tic()
+                chiusa = not U.IsWindowVisible(w.h)
+                avviso_del_launcher(w.h)
+                time.sleep(1.0)
+                riaperta = tic()
+                giri = set()  # l'anello della prima riga: foto diverse se gira (w.resta aspetta che stia ferma)
+                for _ in range(8):
+                    giri.add(ritaglio(F["cattura"](w.h, False, 10), (678, 98, 706, 124)))
+                    time.sleep(0.07)
+                gira = len(giri) > 2
+                ok("finti: confronto chiuso con una copia in corso: il timer 28 è fermo (giri in 1,5 s: %s)",
+                   visibile > 0 and chiusa and nascosta == 0, "%d da visibile, %d nascosta" % (visibile, nascosta))
+                ok("finti: ...e riaperto riparte, con l'anello che gira (%s giri)", riaperta > 0 and gira, riaperta)
+                lascia_andare()  # non copia_fatta: il confronto lavora ancora, con le visite rallentate
+                time.sleep(1.0)
+            finally:
+                del os.environ["ZF_CARTELLA_LENTA"], os.environ["ZF_FINTI_TIC"]
+
     primi_nuovi = len(blocchi)  # --nuovi: da qui i casi dei prompt 199 e 200
     casi_199()
     casi_200()
     scelti = scegli(blocchi[primi_nuovi if solo_nuovi else 0:], voluti, tutti)
     if finti:
-        compila_finti(FINTI_DI_QUI)  # dopo la scelta: un --caso scritto male non aspetta la compilazione
+        compila_finti(FINTI_DI_QUI + INCOLLA)  # dopo la scelta: un --caso scritto male non aspetta la compilazione
     prepara()
 
     rimetti_dati = salva_dati("viste.txt", *nuovi)
@@ -1435,6 +1553,7 @@ def main():
         for n, testo in nuovi.items():
             scrivi_dati(n, testo)
         for f, _ in scelti:
+            blocco_ora = f.__name__
             f()
     finally:
         w.chiudi()

@@ -596,12 +596,16 @@ struct ZOut {
     uint32_t crc = 0;
     ZipSink sink;
     bool stop = false;
+    bool cancelled = false;            // chi ha chiesto non vuole più i byte: l'esito è ZE_CANCEL, non ZE_STOP
     bool flush() {
         if (pos > flushed) {
             crc = crc32Update(crc, &w[flushed], pos - flushed);
             total += pos - flushed;
             if (!sink.put(sink.ctx, &w[flushed], pos - flushed)) stop = true;
             flushed = pos;
+            // Ogni megabyte di uscita, anche dentro un blocco: certi compressori veloci scrivono il file in un
+            // blocco solo, e il controllo tra un blocco e l'altro (zInflate) non scatterebbe mai
+            if (!stop && sink.cancel && sink.cancel(sink.ctx)) stop = cancelled = true;
         }
         if (pos > kZipWindow) {
             memmove(w.data(), &w[pos - kZipWindow], kZipWindow);
@@ -610,6 +614,9 @@ struct ZOut {
         return !stop;
     }
 };
+
+// Perché l'uscita si ferma: il destinatario non vuole altro (ZE_STOP, un esito buono) o non vuole più il file (ZE_CANCEL)
+static inline int zStopCode(const ZOut& out) { return out.cancelled ? ZE_CANCEL : ZE_STOP; }
 
 static int zInflate(ZBits& in, ZOut& out, const ZipSink& sink) {
     static const uint16_t lenBase[29] = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
@@ -634,7 +641,7 @@ static int zInflate(ZBits& in, ZOut& out, const ZipSink& sink) {
             uint32_t len = in.take(16), nlen = in.take(16);
             if ((len ^ 0xFFFF) != nlen) return ZE_DATA;
             while (len) {
-                if (out.pos == cap && !out.flush()) return ZE_STOP;
+                if (out.pos == cap && !out.flush()) return zStopCode(out);
                 size_t room = std::min<size_t>(len, cap - out.pos);
                 size_t k = 0;
                 while (k < room && in.nb >= 8) { out.w[out.pos + k++] = (uint8_t)in.take(8); } // prima i byte già nel buffer a bit
@@ -684,7 +691,7 @@ static int zInflate(ZBits& in, ZOut& out, const ZipSink& sink) {
                 int s = zDecode(in, lit);
                 if (s < 0) return ZE_DATA;
                 if (s < 256) {
-                    if (out.pos == cap && !out.flush()) return ZE_STOP;
+                    if (out.pos == cap && !out.flush()) return zStopCode(out);
                     out.w[out.pos++] = (uint8_t)s;
                     continue;
                 }
@@ -695,7 +702,7 @@ static int zInflate(ZBits& in, ZOut& out, const ZipSink& sink) {
                 int ds = zDecode(in, dist);
                 if (ds < 0 || ds >= 30) return ZE_DATA;
                 size_t d = distBase[ds] + in.take(distExtra[ds]);
-                if (out.pos + 258 > cap && !out.flush()) return ZE_STOP;
+                if (out.pos + 258 > cap && !out.flush()) return zStopCode(out);
                 if (d > out.pos) return ZE_DATA; // prima dell'inizio dei dati
                 uint8_t* dst = &out.w[out.pos];
                 const uint8_t* srcp = dst - d;
@@ -709,7 +716,7 @@ static int zInflate(ZBits& in, ZOut& out, const ZipSink& sink) {
         if (final) break;
     }
     if (in.over * 8 > in.nb) return in.ioErr ? ZE_IO : ZE_DATA; // ha usato byte che non c'erano
-    return out.flush() ? ZE_OK : ZE_STOP;
+    return out.flush() ? ZE_OK : zStopCode(out);
 }
 
 // Estrae il file node dell'archivio aperto in f verso sink, con il controllo del CRC

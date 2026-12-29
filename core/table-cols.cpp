@@ -296,7 +296,12 @@ template <class E> static void tableDragMove(TableWin& win, E& e, int x, int y) 
     // perderebbe
     if (e.shown(b) <= 0) return;
     float d = (float)(win.colDragX0 - at);
-    e.set(b, win.colDragW0 + (e.before(b) ? -d : d));
+    float want = win.colDragW0 + (e.before(b) ? -d : d);
+    e.set(b, want);
+    // Un trascinamento che allarga non salva meno della scelta di prima: a finestra stretta il massimo (lo spazio
+    // meno le altre colonne) può stare sotto la scelta, la colonna non si muove e la scelta, tagliata al massimo,
+    // resterebbe a quel valore anche allargando la finestra. Restringere invece la cambia, com'è giusto
+    if (want >= win.colDragW0 && e.chosen(b) < win.colDragSaved) e.chosen(b) = win.colDragSaved;
 }
 // keep false (Esc): la scelta di prima. false se non si trascinava niente
 template <class E> static bool tableDragEnd(TableWin& win, E& e, bool keep) {

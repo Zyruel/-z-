@@ -166,7 +166,7 @@ static void tabActivate(int i) {
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select, bool ask) {
     // Una finestra del confronto è un confronto, non ha schede (DESIGN §10): un altro confronto apre un'altra finestra
     if (A.cmpWin) { notice(L"La finestra del confronto non ha schede", true); return; }
-    if (renameBlocks(path)) return; // nascerebbe col nome di prima
+    if (renameRefuses(renameBlocks(path))) return; // nascerebbe col nome di prima
     TabState t;
     t.pending = true;
     t.pendingPath = path;

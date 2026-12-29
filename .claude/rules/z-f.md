@@ -63,7 +63,9 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   - `notice` (`shell.cpp`: l'avviso nella barra del riquadro, con `noticeSet` del motore);
   - la rinomina nella riga (`rename.cpp`): la casella (`beginRename`; `renameCommitAll` quando si fa altro) e
     le due domande prima di aprire un percorso, `renameInFlight` e `renameBlocks` (quale usare è in testa al
-    file); lo stato si legge e si scrive solo con le sue funzioni;
+    file); lo stato si legge e si scrive solo con le sue funzioni. A rinomina riuscita il nome nuovo va in ogni
+    lista, scheda e anteprima con `renameApply` (`fileops.cpp`): chi tiene un percorso in memoria si aggiunge lì;
+  - due nomi uguali a parte le maiuscole, anche accentate: `sameNoCase` (`app.cpp`), non `_wcsicmp`;
   - aprire un file con la sua app o un indirizzo con la shell: `shellOpenStart` (`shell.cpp`, su un
     thread);
   - nelle barre in fondo, della lista e dell'anteprima, le parti di [z]f: `drawBarCounts` (file e

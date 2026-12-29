@@ -467,8 +467,7 @@ static bool tipBuild() {
         tipRow(L"", L"Clic per cambiare: il confronto si rifà da capo; vale anche per le altre finestre");
         break;
     case TIP_TABLE_FILTER: {
-        InfoRows rows; // su una riga sua: con il resto della frase passerebbe la larghezza del tooltip
-        infoRow(rows, L"", L"Clic per modificare il testo");
+        InfoRows rows; // le righe di [z]f: tableTipFilter le mette dopo quella del clic, che scrive lui
         if (g_inPane) infoRow(rows, L"Tastiera qui", shortcutsOf(M_PANE_KEYS)); // nel suo PaneScope (tipBuild)
         tableTipFilter(A, g_inPane ? L"Con la tastiera nell'anteprima scrivi per filtrare i nomi" : L"Scrivi in qualsiasi punto della lista per filtrare i nomi",
                        shortcutsOf(M_FILTER_CLEAR), &rows, A.fltClearFits);

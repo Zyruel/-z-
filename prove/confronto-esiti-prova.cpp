@@ -7,7 +7,8 @@
 //   4. cmpFilesEqual ricorda l'esito di una coppia di file solo con una finestra accesa;
 //   5. cmpParallel dà ogni elemento a un thread una volta sola, a giri ripetuti sullo stesso gruppo (i thread restano
 //      quelli, non ne nascono di nuovi), e il chiamante non legge: gli elementi girano tutti sui thread del gruppo;
-//   6. lo stop annulla tutte le letture appese anche con i 32 thread della rete (prompt 181).
+//   6. lo stop annulla tutte le letture appese anche con i 32 thread della rete (prompt 181);
+//   7. quanti file si leggono insieme (cmpReadThreads) secondo le unità dei due lati: locali, rete, disco ottico.
 // Esce con 0 se tutti i controlli tornano.
 //
 // Compilare e eseguire (da Bash, nella cartella del progetto):
@@ -167,6 +168,12 @@ int wmain(int argc, wchar_t** argv) {
         check(dt < 1000, "il giro finisce subito dopo lo stop");
         for (size_t k = 0; k < n; k++) { CloseHandle(pr[k]); CloseHandle(pw[k]); }
     }
+
+    printf("\n== 7. quanti file si leggono insieme secondo le unità dei due lati (cmpReadThreads) ==\n");
+    check(cmpReadThreads(DRIVE_FIXED, DRIVE_FIXED) == 16 && cmpReadThreads(DRIVE_REMOVABLE, DRIVE_RAMDISK) == 16, "due lati locali: 16");
+    check(cmpReadThreads(DRIVE_REMOTE, DRIVE_FIXED) == 32 && cmpReadThreads(DRIVE_FIXED, DRIVE_REMOTE) == 32, "un lato in rete: 32");
+    check(cmpReadThreads(DRIVE_CDROM, DRIVE_FIXED) == 1 && cmpReadThreads(DRIVE_FIXED, DRIVE_CDROM) == 1, "un lato su disco ottico: 1");
+    check(cmpReadThreads(DRIVE_CDROM, DRIVE_REMOTE) == 1 && cmpReadThreads(DRIVE_CDROM, DRIVE_CDROM) == 1, "ottico e rete, o due ottici: 1");
 
     printf("\n%s (%d controlli falliti)\n", g_fail ? "FALLITA" : "TUTTO OK", g_fail);
     return g_fail ? 1 : 0;

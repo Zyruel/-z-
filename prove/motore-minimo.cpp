@@ -90,15 +90,20 @@
 //     come deve (senza primo piano né mouse: tipTrack si chiama direttamente); poi chiude
 //   - --prova-testi: dopo il primo frame controlla i testi che il motore compone (la data dell'ultimo
 //     controllo degli aggiornamenti, DESIGN §9, con oggi, ieri e dieci giorni fa; l'errore di rete con il
-//     codice tra parentesi; l'avviso d'errore di un thread che non parte, workStartFailed); nel registro «prova testi:
-//     …», 1 se il testo è quello atteso; poi chiude
+//     codice tra parentesi; l'avviso d'errore di un thread che non parte, workStartFailed), la barra laterale che si
+//     salva (savedVisible) e la voce più vicina a un posto (tableSlotNearest); nel registro «prova testi: …», 1 se
+//     è come atteso; poi chiude
 //   - --prova-filtro (prompt 174): un passo per frame, con i messaggi alla finestra e Ctrl/Maiusc nella
 //     tastiera del thread, i casi del campo del filtro (lista, casella, appunti finti, clic altrove, ×,
 //     filtro cambiato dall'app, trascinamento, doppio clic, pannello F12, emoji, incolla che arriva tardi);
 //     il campo strettissimo senza ×, il cursore che manca con un menu aperto, con i tasti altrove (prompt
 //     185) e con la finestra senza tastiera (189, col ciclo che si sveglia; dal 193 in ogni casella,
 //     drawField), e il tooltip senza ×;
-//     «prova filtro: …» nel registro, 1 se va come deve; poi chiude
+//     «prova filtro: …» nel registro, 1 se va come deve; poi chiude. Dal 209: il taglio che non riesce
+//     non torna in un altro filtro (Blur, filtro cambiato da fuori), Ctrl+V con gli appunti occupati dà
+//     l'avviso (appunti finti «occupati»: g_fakeClipBusy), il tooltip porta «Clic per modificare il testo»
+//   - --prova-animazione (prompt 209): un'animazione continua (UI.animActive) non chiede frame con la
+//     finestra nascosta o ridotta a icona, e tornata visibile si ridisegna; «prova animazione: …», poi chiude
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
@@ -207,11 +212,15 @@ struct WinLiveExtra {};
 // quelli di chi usa il PC. Senza la prova sono quelli veri; le funzioni di Windows si ridefiniscono solo
 // mentre si compila core/text.cpp
 static bool g_fakeClip = false;
+// Occupati: un altro programma li tiene aperti (OpenClipboard fallisce con ERROR_ACCESS_DENIED). Quel
+// thread aspetta CLIP_WAIT_MAX e rinuncia, come con rdpclip
+static volatile bool g_fakeClipBusy = false;
 static HGLOBAL g_fakeClipData = nullptr;
 // Come quelli veri, gli appunti finti li ha uno per volta: li leggono e scrivono thread diversi
 static SRWLOCK g_fakeClipLock = SRWLOCK_INIT;
 static BOOL miniOpenClipboard(HWND h) {
     if (!g_fakeClip) return OpenClipboard(h);
+    if (g_fakeClipBusy) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
     AcquireSRWLockExclusive(&g_fakeClipLock);
     return TRUE;
 }
@@ -1469,6 +1478,67 @@ static void imgProbeDraw(float W, float H) {
     img(40 + 288 + 20, UI.tabH + 40 + 64 + 20, 120, 120, 0, 0, 200, 200);
 }
 
+// --- --prova-testi: la barra laterale salvata e la voce più vicina a un posto (prompt 214) -------
+// savedVisible: in barra_laterale si scrive lui al posto di visible (in [z]f la finestra del confronto,
+// che tiene la barra chiusa senza cambiare il file)
+static void savedVisibleProbe() {
+    auto ok = [](const char* what, bool v) { hitchLog(what, v ? 1u : 0u, 0); };
+    const bool vis = UI.sidebar.visible;
+    const float w = UI.sidebar.width;
+    UI.sidebar.width = 250;
+    UI.sidebar.visible = false;
+    UI.sidebar.savedVisible = 1;
+    ok("prova testi: barra laterale, chiusa e salvata mostrata",
+       sidebarSettingsText() == "barra_laterale=1\r\nbarra_laterale_larghezza=250\r\n" &&
+       settingsText().find(sidebarSettingsText()) != std::string::npos && !UI.sidebar.visible);
+    UI.sidebar.visible = true;
+    UI.sidebar.savedVisible = 0;
+    ok("prova testi: barra laterale, aperta e salvata nascosta",
+       sidebarSettingsText() == "barra_laterale=0\r\nbarra_laterale_larghezza=250\r\n");
+    ok("prova testi: barra laterale, la lettura non tocca il salvato",
+       sidebarSettingsKey(L"barra_laterale", L"1") && UI.sidebar.visible && UI.sidebar.savedVisible == 0);
+    UI.sidebar.savedVisible = -1;
+    UI.sidebar.visible = false;
+    ok("prova testi: barra laterale, senza salvato si scrive com'è", sidebarSettingsText().rfind("barra_laterale=0\r\n", 0) == 0);
+    UI.sidebar.visible = vis;
+    UI.sidebar.width = w;
+}
+
+// tableSlotNearest: la voce più vicina a un posto, anche vuoto, di una lista con la mappa dei posti
+static void slotNearestProbe() {
+    auto ok = [](const char* what, bool v) { hitchLog(what, v ? 1u : 0u, 0); };
+    const TableLines ln;
+    auto group = [](int first, int n, uint32_t slot0, uint32_t slots) {
+        Group g;
+        g.first = first; g.n = n; g.slot0 = slot0; g.slots = slots;
+        return g;
+    };
+    // Voci ai posti slot (vuoto: nessuna mappa, n voci), slots posti in tutto
+    auto state = [](std::initializer_list<uint32_t> slot, uint32_t slots, int n = 0) {
+        TableState st;
+        st.slot = slot;
+        st.slots = slots;
+        st.view.resize(st.slot.empty() ? (size_t)n : st.slot.size());
+        return st;
+    };
+    auto near_ = [&](const TableState& st, int s) { return tableSlotNearest(st, ln, s); };
+    const TableState plain = state({}, 0, 3), m = state({ 1, 2, 5, 8, 9 }, 11);
+    ok("prova testi: posto più vicino, senza mappa è l'indice", near_(plain, 1) == 1 && near_(plain, 99) == 2 && near_(plain, -1) == 0);
+    ok("prova testi: posto più vicino, posto pieno", near_(m, 2) == 1 && near_(m, 8) == 3);
+    ok("prova testi: posto più vicino, posto vuoto", near_(m, 4) == 2 && near_(m, 3) == 1);
+    ok("prova testi: posto più vicino, prima della prima", near_(m, 0) == 0 && near_(m, -3) == 0);
+    ok("prova testi: posto più vicino, dopo l'ultima", near_(m, 10) == 4 && near_(m, 50) == 4);
+    ok("prova testi: posto più vicino, pari distanza: la successiva", near_(state({ 1, 5 }, 8), 3) == 1);
+    TableState g = state({ 1, 2, 6, 9 }, 12);
+    g.groups = { group(0, 2, 0, 5), group(2, 2, 5, 7) };
+    ok("prova testi: posto più vicino, a cavallo di un gruppo: la precedente", near_(g, 4) == 1);
+    g.groups = { group(0, 2, 0, 4), group(2, 0, 4, 0), group(2, 2, 4, 8) }; // in mezzo un gruppo chiuso, senza posti
+    ok("prova testi: posto più vicino, a cavallo di un gruppo: la successiva", near_(g, 4) == 2);
+    g.groups = { group(0, 4, 0, 12) };
+    ok("prova testi: posto più vicino, tutte e due nel gruppo: la successiva", near_(g, 4) == 2);
+    ok("prova testi: posto più vicino, lista vuota", near_(TableState{}, 0) == -1);
+}
+
 // --- --prova-colonne: le colonne che non ci stanno nemmeno al minimo (prompt 175) -----------------
 // Gira dentro un frame, per contare i quad dell'intestazione; lavora su copie, salvo il menu, che richiude
 static int g_colProbe = 0; // 0 niente, 1 da fare nel prossimo frame, 2 fatta
@@ -1852,6 +1922,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_CLIPTEXT: { // Ctrl+V in una casella (il menu, il filtro): il testo arriva da un thread
         std::unique_ptr<ClipText> c((ClipText*)lp);
         if (c->gen != g_clipGen) return 0; // una richiesta più recente la sostituisce
+        clipTextNotice(*c); // gli appunti non si sono aperti: l'avviso, e niente testo da inserire
         if (c->target == &UI.menu.field) menuInsert(c->text);
         else if (tableFilterPaste(M, M, c->target, c->text)) viewRebuild();
         return 0;
@@ -2186,7 +2257,7 @@ static bool appTipBuild() {
     switch (T.kind) {
     case TIP_TABLE_SORT: return tableTipSort(kCols, M, T.index, TIP_MENU_COLS); // qui il menu delle colonne non ha "Raggruppa per…"
     case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, M, MiniRows(), T.index, std::wstring()); // qui nessuna colonna filtra
-    case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe, clic per modificare il testo", shortcutsOf(CMD_FILTER_CLEAR), nullptr, M.fltClearFits); return true;
+    case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe", shortcutsOf(CMD_FILTER_CLEAR), nullptr, M.fltClearFits); return true;
     case TIP_SIDE_OPTIONS: sidebarTipOptions(shortcutsOf(CMD_OPTIONS), updBadge() ? updMenuLabel() : std::wstring()); return true;
     case TIP_PANEL:
         T.rows.clear(); // tipShow non le svuota: ogni volta si rifanno
@@ -2420,6 +2491,17 @@ static void filterDrawProbe() {
         T.rows.clear();
         return s;
     };
+    // «Clic per modificare il testo» è del motore (209): una riga sua dopo il suggerimento, una volta sola
+    auto clickRows = [&] {
+        tableTipFilter(st, L"x", L"Esc", nullptr, true);
+        int n = 0, at = -1;
+        for (size_t i = 0; i < T.rows.size(); i++)
+            if (T.rows[i].first.empty() && T.rows[i].second == L"Clic per modificare il testo") { n++; at = (int)i; }
+        bool after = at == 1 && T.rows[0].second == L"x"; // dopo il suggerimento, prima del come si toglie
+        T.rows.clear();
+        return n == 1 && after;
+    };
+    ok("prova filtro: tooltip, la riga «Clic per modificare il testo» c'è una volta, dopo il suggerimento", clickRows());
     ok("prova filtro: tooltip con la ×", howTo(true, L"Esc") == L"Esc \x00B7 \x00D7");
     ok("prova filtro: tooltip senza la ×", howTo(false, L"Esc") == L"Esc");
     ok("prova filtro: tooltip senza × né tasti, nessuna riga", howTo(false, L"").empty());
@@ -2457,6 +2539,9 @@ static std::wstring probeClip() {
     miniCloseClipboard();
     return t;
 }
+
+// La generazione dell'ultimo Taglia della casella del filtro (ClipSet::gen), che l'esito finto deve portare
+static LONG probeCutGen() { return M.fltField.cutGen; }
 
 // Un passo per volta; false: finita. Un passo che aspetta gli appunti (che passano da un thread) resta
 // fermo finché ci sono o scade
@@ -2645,6 +2730,7 @@ static bool filterProbeStep() {
         c.target = &M.fltField;
         c.at = 1;
         c.after = L"xz";
+        c.gen = M.fltField.cutGen = 7; // un taglio a mano: la generazione che la casella si ricorda e quella dell'esito
         ok("prova filtro: il taglio non riuscito torna", tableFilterClipRestore(M, M, c) && M.filter == L"xyz");
         break;
     }
@@ -2713,6 +2799,71 @@ static bool filterProbeStep() {
         tableFilterBlur(M);
         break;
     }
+    case 24: { // un Taglia che gli appunti non prendono torna solo nel filtro e nella casella da cui è uscito (209)
+        // Il taglio vero (Ctrl+X) e l'esito finto «non riuscito» con la sua generazione: quella dell'ultimo taglio della casella
+        auto cut = [&](ClipSet& c) {
+            M.filter = L"xyz"; viewRebuild();
+            tableFilterFocus(M, M);
+            M.fltField.set(L"xyz", 2, 1); // «y» scelta
+            probeKey('X', KC);
+            c = ClipSet{ UI.hwnd, L"y", nullptr, L"" };
+            c.target = &M.fltField;
+            c.at = 1;
+            c.after = L"xz";
+            c.gen = probeCutGen();
+            return M.filter == L"xz";
+        };
+        ClipSet c;
+        bool a = cut(c) && tableFilterClipRestore(M, M, c) && M.filter == L"xyz";
+        ok("prova filtro: il taglio non riuscito torna nel suo filtro", a);
+        bool b = cut(c);
+        tableFilterBlur(M); // la tastiera va via e un clic la riporta sul campo (un'altra scheda, un'altra cartella)
+        ok("prova filtro: la tastiera persa toglie il segno del taglio", M.fltField.cutGen == 0);
+        tableFilterFocus(M, M);
+        ok("prova filtro: il taglio non torna se la casella ha perso la tastiera", b && !tableFilterClipRestore(M, M, c) && M.filter == L"xz");
+        bool d = cut(c);
+        M.filter = L"q"; // il filtro cambiato da fuori (scheda, cartella) e poi tornato uguale
+        tableFilterSync(M, M);
+        M.filter = L"xz";
+        tableFilterSync(M, M);
+        ok("prova filtro: il taglio non torna se il filtro è cambiato da fuori", d && !tableFilterClipRestore(M, M, c) && M.filter == L"xz");
+        bool e = cut(c);
+        tableFilterForget(M); // l'app lo dice quando cambia cartella con lo stesso testo e la stessa tastiera
+        ok("prova filtro: il taglio non torna se l'app ha cambiato cartella", e && !tableFilterClipRestore(M, M, c) && M.filter == L"xz");
+        tableFilterBlur(M);
+        M.filter.clear(); viewRebuild();
+        // Ctrl+V con gli appunti occupati nella casella di un menu con ricerca: il testo è vuoto, e la selezione resta
+        {
+            PopupMenu& pm = UI.menu;
+            bool wasOpen = pm.open, wasSearching = pm.searching;
+            pm.open = pm.searching = true;
+            pm.field.set(L"abc", 0, 3); // tutto selezionato
+            menuInsert(L"");
+            ok("prova filtro: Ctrl+V senza testo nel menu non toglie la selezione", pm.field.text == L"abc");
+            pm.field.set(L"", 0, 0);
+            pm.open = wasOpen;
+            pm.searching = wasSearching;
+        }
+        break;
+    }
+    case 25: // Ctrl+V con gli appunti occupati da un altro programma: il testo non arriva e l'avviso lo dice (209)
+        M.filter = L"abc"; viewRebuild(); // un filtro che si vede cambiare, se il testo arrivasse
+        tableFilterFocus(M, M);
+        M.note.text.clear();
+        g_fakeClipBusy = true;
+        probeKey('V', KC);
+        break;
+    case 26:
+        if (!ready(!M.note.text.empty())) return true; // il thread riprova per CLIP_WAIT_MAX, poi l'esito torna alla finestra
+        g_fakeClipBusy = false;
+        ok("prova filtro: gli appunti occupati, Ctrl+V dà l'avviso", M.note.text.compare(0, 21, L"Impossibile incollare") == 0 && !M.note.info);
+        ok("prova filtro: gli appunti occupati, il filtro resta com'era", M.filter == L"abc");
+        ok("prova filtro: gli appunti occupati, l'avviso dice il codice di Windows",
+           M.note.text.find(L"(codice " + std::to_wstring(ERROR_ACCESS_DENIED) + L")") != std::wstring::npos);
+        tableFilterBlur(M);
+        M.note.text.clear();
+        M.filter.clear(); viewRebuild();
+        break;
     default:
         ok("prova filtro: finita", true);
         return false;
@@ -2735,7 +2886,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     double swapAt = 0;
     bool cleanProbe = false; // --prova-pulizia
     bool updAdmin = false, updAdminAsked = false; // --prova-admin (con --prova-aggiorna): se l'exe è in una cartella protetta (stato 6), lo scambio con il consenso, senza riavvio
-    bool tipProbe = false, textProbe = false; // --prova-tooltip, --prova-testi
+    bool tipProbe = false, textProbe = false, animProbe = false; // --prova-tooltip, --prova-testi, --prova-animazione
     bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false, trayMutexProbe = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona, --prova-icona-mutex
     int soloX = 120, soloY = 120; // --solo-popup=x,y[,k]
     bool soloKey = false;         // k = 1: aperto dalla tastiera (Invio o il tasto Menu sull'icona)
@@ -2754,6 +2905,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-tooltip")) tipProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-testi")) textProbe = true;
+        if (!wcscmp(__wargv[i], L"--prova-animazione")) animProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-filtro")) g_fltProbe = g_fakeClip = true;
         if (!wcscmp(__wargv[i], L"--parola")) wordRows = true; // la parola del conteggio dell'app: "riga", "righe"
         if (!wcscmp(__wargv[i], L"--colonne-nascoste")) kCols.hideUnfit = true;
@@ -2994,6 +3146,43 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             continue;
         }
+        // --prova-animazione (209): una finestra che non si vede non chiede frame. Come le altre prove aspetta che non sia ridotta
+        // a icona (avviata con `start /min` e poi `finestra-prova.py <pid> dietro`): la guardia «visibile» ne ha bisogno
+        if (animProbe && !first && drew && !IsIconic(UI.hwnd) && (UI.switched || g_gpuPref == GPU_WARP)) {
+            animProbe = false;
+            auto ok = [](const char* what, bool v) { hitchLog(what, v ? 1u : 0u, 0); };
+            // Un giro vero del ciclo (loopStep) con un messaggio in coda, che sveglia GetMessageW: disegna un frame o no?
+            // Con l'animazione il ciclo aspetta il vsync (un messaggio lo sveglia senza disegnare: fino a 3 giri); senza
+            // dorme in GetMessageW, e un messaggio mandato prima lo fa uscire
+            auto drawsOnce = [] {
+                bool d = false;
+                if (!animating()) PostMessageW(UI.hwnd, WM_NULL, 0, 0);
+                for (int i = 0; i < 3 && !d; i++) {
+                    loopStep(&d);
+                    if (!animating() && !d) break;
+                }
+                return d;
+            };
+            UI.animActive = true; // come un drawSpinner a metà giro: l'ultimo frame ha chiesto il prossimo
+            ok("prova animazione: visibile, l'animazione chiede un altro frame", animating() && drawsOnce()); // guardia
+            UI.animActive = true;
+            ShowWindow(UI.hwnd, SW_HIDE);
+            ok("prova animazione: nascosta, nessun frame", !animating() && !drawsOnce());
+            UI.dirty = false;
+            ShowWindow(UI.hwnd, SW_SHOWNOACTIVATE);
+            ok("prova animazione: tornata visibile, si ridisegna", UI.dirty && animating());
+            UI.dirty = false; // il WM_SHOWWINDOW di sopra l'ha acceso: qui conta solo l'animazione
+            ShowWindow(UI.hwnd, SW_SHOWMINNOACTIVE);
+            UI.animActive = true;
+            ok("prova animazione: ridotta a icona, nessun frame", IsIconic(UI.hwnd) && !animating() && !drawsOnce());
+            ShowWindow(UI.hwnd, SW_SHOWNOACTIVATE); // WM_SIZE la ridisegna da sé (render, che azzera UI.animActive): se ne chiede un'altra
+            UI.animActive = true;
+            ok("prova animazione: ripristinata, l'animazione chiede di nuovo frame", !IsIconic(UI.hwnd) && IsWindowVisible(UI.hwnd) && animating());
+            // Un'animazione dell'app (appAnimating) vale lo stesso: il programma minimo non ne ha, la regola è una sola
+            UI.animActive = false;
+            PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            continue;
+        }
         if (textProbe && !first) { // --prova-testi: i testi del motore, scritti come li vuole DESIGN §9
             textProbe = false;
             // La data dell'ultimo controllo: sempre gg/mm/aaaa hh:mm, anche oggi e ieri. L'atteso si compone da
@@ -3061,6 +3250,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 hitchLog("prova testi: barra laterale, lettura", read ? 1u : 0u, 0);
                 hitchLog("prova testi: barra laterale, settingsApply le legge", viaApply ? 1u : 0u, 0);
             }
+            savedVisibleProbe();
+            slotNearestProbe();
             PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             continue;
         }
@@ -3130,6 +3321,30 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 hitchLog("prova colonne: il menu le tiene spuntate e allargando tornano", ticked && back && M.colOn == was ? 1u : 0u, 0);
                 kCols.hideUnfit = hid;
                 layout();
+                // Finestra stretta, colonne già cedute a COL_MIN (senza la regola che le nasconde): trascinare il bordo
+                // di Dimensione per allargarla non si muove, ma non deve salvare meno della larghezza scelta prima (209)
+                {
+                    kCols.hideUnfit = false;
+                    tableWinInit(kCols, M);
+                    layout();
+                    float mn = px(ui::COL_MIN);
+                    auto atMin = [&] { return M.colWd[COL_NUM] <= mn + 0.5f && M.colWd[COL_KIND] <= mn + 0.5f && M.colWd[COL_SIZE] <= mn + 0.5f; };
+                    int w = wr.right - wr.left;
+                    while (!atMin() && w > (int)px(300)) { w -= (int)px(20); resizeTo(w); }
+                    float chosen = M.colW[COL_SIZE];
+                    hitchLog("prova colonne: stretta, le tre colonne cedute a COL_MIN", atMin() ? 1u : 0u, 0);
+                    x = borderX(COL_SIZE);
+                    SendMessageW(UI.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
+                    bool took = M.colDrag == COL_SIZE;
+                    SendMessageW(UI.hwnd, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(x - (int)px(30), y));
+                    SendMessageW(UI.hwnd, WM_LBUTTONUP, 0, MAKELPARAM(x - (int)px(30), y));
+                    hitchLog("prova colonne: allargando a finestra stretta la larghezza scelta non cala", took && M.colW[COL_SIZE] == chosen ? 1u : 0u, 0);
+                    resizeTo(wr.right - wr.left);
+                    hitchLog("prova colonne: allargata la finestra, la colonna torna alla scelta", fabsf(M.colWd[COL_SIZE] - px(SIZE_W)) < 1.0f ? 1u : 0u, 0);
+                    kCols.hideUnfit = hid;
+                    tableWinInit(kCols, M);
+                    layout();
+                }
                 colProbe = false;
                 PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             }

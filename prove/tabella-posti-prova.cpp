@@ -7,10 +7,11 @@
 //   2. la mappa ignorata: con perLine > 1 o con across la geometria è quella senza mappa;
 //   3. righe vuote e gruppi, con i valori attesi scritti a mano (anche un gruppo senza voci e uno chiuso);
 //   4. proprietà su stati a caso (seme fisso): le voci e i posti di un tratto contro il conto voce per
-//      voce, tableSlotItem contro la mappa, il cursore che dopo tableEnsureVisible si vede tutto;
+//      voce, tableSlotItem contro la mappa, tableSlotNearest contro la ricerca voce per voce, il cursore che
+//      dopo tableEnsureVisible si vede tutto;
 //   5. misura (principio 2, §1.2): tableItemAlong, tableItemsInSpan e tablePageStep su 100.000 voci senza
 //      mappa, che non devono peggiorare rispetto al codice di prima del prompt (-DPROVA_PRIMA, con il core/
-//      di prima: vedi sotto), e con la mappa: tableItemAlong, tableSlotItem, tableSlotsInSpan.
+//      di prima: vedi sotto), e con la mappa: tableItemAlong, tableSlotItem, tableSlotsInSpan, tableSlotNearest.
 //
 // Compilare (da Bash, nella cartella del progetto; l'exe va in build\):
 //   cmd //c '.\build.bat prova prove\tabella-posti-prova.cpp user32.lib'
@@ -501,6 +502,24 @@ static void testRandom() {
         for (size_t vi = 0; vi < st.slot.size(); vi++) itemAt[st.slot[vi]] = (int)vi;
         for (uint32_t s = 0; s < st.slots; s++) CHECK(tableSlotItem(st, ln, (int)s) == itemAt[s], "round %d: tableSlotItem(%u)", round, s);
         CHECK(tableSlotItem(st, ln, (int)st.slots) == -1 && tableSlotItem(st, ln, -1) == -1, "round %d: fuori dai posti", round);
+        // La voce più vicina a un posto contro il conto voce per voce (prompt 214): la distanza minima, e a pari
+        // distanza la successiva, tranne quando nel gruppo del posto c'è solo la precedente
+        for (int s = -2; s < (int)st.slots + 3; s++) {
+            int want = -1, dist = 0;
+            for (int vi = 0; vi < (int)st.slot.size(); vi++) {
+                int d = std::abs((int)st.slot[vi] - s);
+                if (want < 0 || d < dist) { want = vi; dist = d; }
+                else if (d == dist) { // la seconda a pari distanza è la successiva
+                    bool precedente = false;
+                    for (const Group& g : st.groups)
+                        if (s >= (int)g.slot0 && s < (int)(g.slot0 + g.slots))
+                            precedente = want >= g.first && want < g.first + g.n && !(vi >= g.first && vi < g.first + g.n);
+                    if (!precedente) want = vi;
+                }
+            }
+            CHECK(tableSlotNearest(st, ln, s) == want, "round %d: tableSlotNearest(%d) = %d invece di %d", round, s,
+                  tableSlotNearest(st, ln, s), want);
+        }
         // La posizione di un posto è quella della sua voce
         for (size_t vi = 0; vi < st.slot.size(); vi++)
             CHECK(tableSlotAlong(st, ln, (int)st.slot[vi]) == tableItemAlong(st, ln, (int)vi), "round %d: tableSlotAlong del posto %u", round, st.slot[vi]);
@@ -649,6 +668,12 @@ static void measure() {
     printf("  tableSlotItem (per posto):  senza gruppi %6.2f   2000 gruppi %6.2f\n", median([&] { slotItem(gp); }) * 1000 / gp.slots, median([&] { slotItem(gg); }) * 1000 / gg.slots);
     printf("  tableSlotsInSpan:           senza gruppi %6.2f   2000 gruppi %6.2f\n", median([&] { slotSpan(gp); }) * 1000 / N, median([&] { slotSpan(gg); }) * 1000 / N);
     printf("  tableSlotAlong (per posto): senza gruppi %6.2f   2000 gruppi %6.2f\n", median([&] { slotAlong(gp); }) * 1000 / gp.slots, median([&] { slotAlong(gg); }) * 1000 / gg.slots);
+    auto slotNearest = [&](const TableState& st) {
+        int sum = 0;
+        for (uint32_t s = 0; s < st.slots; s++) sum += tableSlotNearest(st, ln, (int)s);
+        g_sink = (float)sum;
+    };
+    printf("  tableSlotNearest (per posto): senza gruppi %6.2f   2000 gruppi %6.2f\n", median([&] { slotNearest(gp); }) * 1000 / gp.slots, median([&] { slotNearest(gg); }) * 1000 / gg.slots);
 #endif
 }
 

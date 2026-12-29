@@ -1,6 +1,7 @@
 # [z]f — prove del confronto (Copia → e ←, primo clic su un riquadro non attivo, gruppi per Stato) fatte SOLO con messaggi
 # alla finestra: nessun tasto e nessun mouse veri, la finestra resta dietro alle altre. Per quando Zyruel usa il PC
-# (le prove di confronto-azioni-prova.py e confronto-prova.py mandano tasti veri e vogliono la finestra davanti).
+# (le prove di confronto-azioni-prova.py mandano tasti veri e vogliono la finestra davanti; confronto-prova.py va a
+# messaggi anche lui).
 # Come: una finestra in base\a, Alt+C («Confronta con…») col messaggio WM_SYSKEYDOWN (finestra-prova.py tasto <vk> alt), il
 # percorso di base\b in «Vai a» e Invio: si apre la finestra del confronto (apri), a cui vanno i comandi (--hwnd), i clic con finestra-prova.py, la copia dal menu della lista
 # (clic destro sulla voce, poi la voce «Copia ←/→»), la conferma della shell trovata tra le finestre del processo e
@@ -27,29 +28,38 @@
 #                         clic dall'altro: le righe non si muovono, dopo sì
 #   lotto-totali          gruppi per Dimensione coi totali delle cartelle in arrivo (rallentati, ZF_TOTALE_LENTO) e un tasto
 #                         tenuto: le righe non si muovono finché è premuto, al rilascio sì
-#   cache-altro-lato      la cache delle dimensioni piena (ZF_CACHE_PIENA): i totali delle cartelle restano nei due lati (foto)
+#   cache-altro-lato      la cache delle dimensioni piena (ZF_CACHE_PIENA): i totali delle cartelle restano nei due lati, al
+#                         ritorno sulla finestra del confronto nata dietro (WM_ACTIVATE) (foto)
+#   collegamenti-al-ritorno  lo stesso per le destinazioni dei collegamenti (F12: letti) (215)
+#   barra-salvata         la finestra del confronto salva le impostazioni («Per contenuto»): barra_laterale resta com'era (215)
 #   contenuto-salvato [spento]  la finestra aperta con «Per contenuto» salvato acceso (o spento), senza toccare
 #                         l'interruttore: stessi byte e data diversa, stessa dimensione e data e byte diversi (glifi e F12)
 #   ricalcolo [vecchie] [grandi|tante] [contenuto]  quante volte riparte il lavoro lungo su 50 (o 2000) sottocartelle
 #                         appena create o già elencate, senza rallentamento (dal registro di z-f-dev)
-#   ferma [naviga] [rete]  con una visita per contenuto in corso (rallentata, ZF_CONFRONTO_FILE_LENTO) si chiude la finestra del
-#                         confronto (o si entra in una sottocartella): il lavoro si ferma subito; «rete» via \\localhost\C$, 32 letture
+#   ferma [naviga] [lenta] [fallita] [rete]  con una visita per contenuto in corso (rallentata, ZF_CONFRONTO_FILE_LENTO) si chiude la finestra del
+#                         confronto (o si entra in una sottocartella): il lavoro si ferma subito; «lenta»: la cartella dove si entra
+#                         arriva dopo 2,5 s (ZF_LETTURA_LENTA) e il lavoro di prima si ferma comunque alla partenza (prompt 211);
+#                         «fallita»: la cartella dove si entra non si apre (giunzione morta) e il lavoro riparte;
+#                         «rete» via \\localhost\C$, 32 letture
 #   riapre [finito]       la finestra del confronto chiusa mentre la conferma della shell la tiene in attesa, e riaperta
 #                         dall'avviso del launcher: il confronto fermato riparte e finisce; a calcolo finito non riparte
-#   avanzamento [cartelle|file|senza|cambi|vedi]  il confronto dice a che punto è (182): conteggi nella barra in fondo, anello
+#   avanzamento [cartelle|file|senza|cambi|ridotta|chiamata|vedi]  il confronto dice a che punto è (182): conteggi nella barra in fondo, anello
 #                         sulla riga in lettura, ⋯ su quelle in coda; «cambi»: entrare in una cartella, l'interruttore e la
-#                         chiusura a metà; «ridotta»: nessun frame continuo a finestra ridotta, nascosta o con le righe
+#                         chiusura a metà; «chiamata»: l'anello su una cartella ferma in una sola chiamata del disco
+#                         (ZF_CARTELLA_LENTA, 211); «ridotta»: nessun frame continuo a finestra ridotta, nascosta o con le righe
 #                         in lettura fuori vista; «vedi [scala=1.75] [chiaro] [stretta=X]»: solo la foto avz-foto-*.png.
 #                         Ritardi: ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO, ZF_CARTELLA_LENTA
 #   vedi                  solo la foto della finestra del confronto
 # --exe: un altro z-f-dev.exe (la build di prima, per il caso che fallisce): build\prima\z-f-dev.exe
-import ctypes, os, runpy, shutil, subprocess, sys, time
+import ctypes, os, re, runpy, shutil, subprocess, sys, time
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-Z = runpy.run_path(os.path.join(ROOT, "prove", "finestre-prova.py"), run_name="finestre")
 A = runpy.run_path(os.path.join(ROOT, "prove", "confronto-azioni-prova.py"), run_name="azioni")
 R = runpy.run_path(os.path.join(ROOT, "prove", "riferimento.py"), run_name="riferimento")
+# ProvaMsg (la finestra ridotta che resta dietro) è di confronto-prova.py, con la sua copia di finestre-prova.py: Ferma
+# è la stessa classe che lei solleva
+Z, ProvaMsg = A["C"]["Z"], A["C"]["ProvaMsg"]
 Prova, Ferma, esito = Z["Prova"], Z["Ferma"], Z["esito"]
 TEMP, DATI = Z["TEMP"], Z["DATI"]
 PNG = os.environ.get("ZF_PNG", os.path.join(TEMP, "messaggi"))
@@ -71,29 +81,6 @@ def premi(h, risp):
 def testi(h):
     r = subprocess.run(["powershell", "-NoProfile", "-File", PREMI, str(h), "elenco"], capture_output=True, text=True, encoding="cp850", errors="replace")
     return r.stdout
-
-
-class ProvaMsg(Prova):
-    """Come Prova, ma la finestra parte ridotta senza attivarsi e resta dietro: niente SetForegroundWindow, niente tasti veri"""
-    def avvia(self, cartella=None, principale=True, altri=()):
-        si = subprocess.STARTUPINFO()
-        si.dwFlags |= 1          # STARTF_USESHOWWINDOW
-        si.wShowWindow = 7       # SW_SHOWMINNOACTIVE
-        args = [self.exe] + ([] if principale else ["--new-window"]) + list(altri) + ([cartella] if cartella else [])
-        # ZF_DIETRO: anche la finestra del confronto, aperta da dentro, va in fondo senza attivarsi (con --exe di una
-        # build senza la variabile compare ancora sopra le altre)
-        self.proc = subprocess.Popen(args, cwd=ROOT, startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"))
-        self.pid = self.proc.pid
-        for _ in range(200):
-            time.sleep(0.05)
-            if self.finestre():
-                break
-        else:
-            raise Ferma("la prima finestra non compare")
-        time.sleep(1.0)
-        fp(self.pid, "dietro")   # com'era (non ridotta), sotto tutte le altre, senza attivarsi
-        time.sleep(1.5)
-        return self.finestre()[0]
 
 
 ALTRI = []    # opzioni in più per la finestra di apri() (--scala=…)
@@ -648,9 +635,19 @@ def prova_lotto_totali(p, args):
     return ok
 
 
+def torna(p):
+    """Il ritorno alla finestra del confronto senza portarla davanti: WM_ACTIVATE (WA_ACTIVE), come quando la si clicca;
+    il bit «ridotta a icona» (parola alta) evita che DefWindowProc le dia la tastiera. Nel ritorno vero il primo piano può
+    essere ancora di un'altra finestra quando il messaggio arriva (215, misurato)"""
+    fp(p.pid, "msg", "0x6", 0x10001, 0)
+    time.sleep(2.0)
+
+
 def prova_cache_altro_lato(p, args):
     """La cache delle dimensioni delle cartelle piena (ZF_CACHE_PIENA, solo z-f-dev): i totali delle cartelle restano in tutti
-    e due i lati del confronto (171). La colonna Dimensione, a sinistra (riquadro non attivo) come a destra, ha le scritte"""
+    e due i lati del confronto (171). La colonna Dimensione, a sinistra (riquadro non attivo) come a destra, ha le scritte.
+    La finestra del confronto nasce dietro e la coda è della finestra di partenza: conta quando si torna da lei (DESIGN §7,
+    215)"""
     base = os.path.join(TEMP, "confronto-cache-dati")
     a, b = cartelle_in(base)
     for lato in (a, b):
@@ -658,7 +655,7 @@ def prova_cache_altro_lato(p, args):
             A["scrivi"](os.path.join(lato, "cartella-%d" % i, "f.bin"), b"x", 1000 * (i + 1), time.time() - 86400)
     os.environ["ZF_CACHE_PIENA"] = "1"   # la finestra la eredita
     apri(p, base)
-    time.sleep(2.0)
+    torna(p)
     print("foto:", foto(p, "cache-altro-lato"))
     # le celle delle quattro cartelle nella colonna Dimensione dei due lati (84 punti chiari o più: c'è un totale)
     ok = True
@@ -667,6 +664,53 @@ def prova_cache_altro_lato(p, args):
         w, _, righe, _ = R["png_leggi"](f)
         n = sum(r[i] + r[i + 1] + r[i + 2] > 330 for r in righe for i in range(0, 3 * w, 3))
         ok &= esito("a %s i totali delle cartelle restano" % lato, n >= 80, "%d punti chiari" % n)
+    return ok
+
+
+def prova_collegamenti_al_ritorno(p, args):
+    """Come cache-altro-lato per le destinazioni dei collegamenti (215): un collegamento in ogni cartella, la finestra del
+    confronto nasce dietro e al ritorno legge anche il suo. Si conta con F12: letti dal disco, nel processo"""
+    base = os.path.join(TEMP, "confronto-collegamenti-dati")
+    a, b = cartelle_in(base)
+    A["scrivi"](os.path.join(base, "meta.txt"), b"x", 10, time.time() - 86400)
+    for lato in (a, b):
+        r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%s'); $s.TargetPath='%s'; $s.Save()"
+                            % (os.path.join(lato, "meta.lnk"), os.path.join(base, "meta.txt"))],
+                           capture_output=True, text=True, encoding="cp850", errors="replace")
+        if r.returncode:
+            raise Ferma("il collegamento non si crea: " + r.stderr)
+    apri(p, base)
+    def letti():
+        righe = [x for x in fp(p.pid, "statistiche").splitlines() if "collegamenti (thread)" in x]
+        m = re.search(r"(\d+) letti", righe[-1]) if righe else None
+        return int(m.group(1)) if m else 0
+    prima = letti()
+    torna(p)
+    dopo = letti()
+    foto(p, "collegamenti-al-ritorno")
+    print("  letti in secondo piano: %d, al ritorno: %d" % (prima, dopo))
+    return esito("al ritorno si leggono i collegamenti dei due lati", dopo == 2, "%d letti" % dopo)
+
+
+def prova_barra_salvata(p, args):
+    """La finestra del confronto tiene chiusa la barra laterale, ma quando salva le impostazioni (qui l'interruttore
+    «Per contenuto») scrive com'era: aperta resta aperta, chiusa resta chiusa (215)"""
+    base = A["cartelle"]()
+    f = os.path.join(DATI, "impostazioni.txt")
+    ok = True
+    for com in ("1", "0"):
+        Z["imposta_dati"]("barra_laterale=" + com)
+        apri(p, base)
+        prima = open(f, encoding="utf-8").read()
+        fp(p.pid, "clic", 887, 659)     # l'interruttore, nella barra in fondo del riquadro destro (area 984 × 672)
+        time.sleep(1.5)
+        dopo = open(f, encoding="utf-8").read()
+        righe = [r for r in dopo.splitlines() if r.startswith("barra_laterale=")]
+        ok &= esito("la finestra del confronto ha salvato (barra %s)" % com, dopo != prima)
+        ok &= esito("barra_laterale resta %s" % com, righe == ["barra_laterale=" + com], str(righe))
+        p.chiudi_tutte()
+        time.sleep(1.0)
     return ok
 
 
@@ -798,7 +842,15 @@ def prova_ferma(p, args):
     for lato in (a, b):
         for i in range(6000):
             A["scrivi"](os.path.join(lato, "sub", "f%04d.txt" % i), b"x", 100, t)
+    if "fallita" in args:   # «zz»: una giunzione che non porta da nessuna parte, in tutte e due: entrarci non riesce
+        for lato in (a, b):
+            dest = os.path.join(lato, "zz-dest")
+            os.makedirs(dest)
+            subprocess.run(["cmd", "/c", "mklink", "/J", os.path.join(lato, "zz"), dest], check=True, capture_output=True)
+            os.rmdir(dest)
     os.environ["ZF_CONFRONTO_FILE_LENTO"] = "100"   # la finestra la eredita: 6000 coppie, 19 s con 32 letture, 38 s con 16
+    if "lenta" in args:
+        os.environ["ZF_LETTURA_LENTA"] = "2500"     # ogni lettura di una cartella arriva dopo 2,5 s (come una rete lenta)
     Z["imposta_dati"]("confronto_contenuto=1")
     unc = None
     if "rete" in args:
@@ -808,17 +860,25 @@ def prova_ferma(p, args):
 
     def righe(quali):
         return [r for r in p.righe_registro() if quali in r]
+    if "lenta" in args:   # le prime letture sono lente: il lavoro parte dopo
+        t1 = time.time()
+        while time.time() - t1 < 20 and not righe("lavoro partito"):
+            time.sleep(0.1)
 
     def chiusi():   # i lavori arrivati in fondo o superati (all'apertura una rilettura può già averne superato uno)
         return len(righe("lavoro finito")) + len(righe("lavoro superato"))
     ok = esito("ferma: un lavoro è in corso (partito e non ancora finito)", len(righe("lavoro partito")) == chiusi() + 1,
                "%d partiti, %d chiusi" % (len(righe("lavoro partito")), chiusi()))
-    prima, superati = chiusi(), len(righe("lavoro superato"))
+    prima, superati, partiti_prima = chiusi(), len(righe("lavoro superato")), len(righe("lavoro partito"))
     insieme = righe("letture insieme")
     voluti = 32 if "rete" in args else 16
     ok &= esito("ferma: %d letture insieme" % voluti, bool(insieme) and int(insieme[-1].split()[-3]) == voluti, str(insieme[-1:]))
     t0 = time.time()
-    if "naviga" in args:
+    if "fallita" in args:
+        fp(p.pid, "tasto", "0x28")          # Giù: su «zz»
+        time.sleep(0.3)
+        fp(p.pid, "tasto", "0x0D")          # Invio: la cartella non si apre
+    elif "naviga" in args:
         fp(p.pid, "tasto", "0x0D")          # Invio su «sub», l'unica voce: i due riquadri ci entrano
     else:
         fp(p.pid, "msg", "0x10", 0, 0)      # WM_CLOSE alla finestra del confronto (HWND, da apri)
@@ -829,7 +889,15 @@ def prova_ferma(p, args):
         print("  " + r)
     print("  dal comando alla fine del lavoro: %.0f ms (compreso il tempo di lanciare il messaggio)" % (dt * 1000))
     ok &= esito("ferma: il lavoro di prima è «superato» entro 1,5 s", len(righe("lavoro superato")) > superati and dt < 1.5, "%.2f s" % dt)
-    if "naviga" not in args:
+    if "fallita" in args:   # la cartella non si è aperta: le righe non restano «in calcolo», il lavoro riparte
+        t1 = time.time()
+        while time.time() - t1 < 15 and (len(righe("lavoro partito")) == partiti_prima or len(righe("lavoro partito")) != chiusi() + 1):
+            time.sleep(0.1)
+        # un lavoro nuovo è partito e sta andando (partiti = chiusi + 1): quello fermato alla partenza non è l'ultimo
+        ok &= esito("ferma: la cartella che non si apre: il lavoro riparte (non restano righe «in calcolo»)",
+                    len(righe("lavoro partito")) > partiti_prima and len(righe("lavoro partito")) == chiusi() + 1,
+                    "%d partiti (prima %d), %d chiusi" % (len(righe("lavoro partito")), partiti_prima, chiusi()))
+    if "naviga" not in args and "fallita" not in args:
         ok &= esito("ferma: la finestra del confronto non c'è più, quella principale sì", w not in p.finestre() and len(p.finestre()) == 1, str(p.finestre()))
     return ok
 
@@ -891,7 +959,7 @@ def prova_avanzamento(p, args):
     lavoro non lasciano numeri né anelli. «ridotta»: a finestra ridotta o nascosta, o con le righe in lettura fuori vista,
     nessun frame continuo (CPU del processo). Ritardi solo di z-f-dev (ZF_CONFRONTO_FILE_LENTO, ZF_CONTENUTO_FILE_LENTO,
     ZF_CARTELLA_LENTA); il registro dice conteggi e righe in lettura (ZF_LOG_AVANZAMENTO)"""
-    caso = next((a for a in args if a in ("cartelle", "file", "senza", "cambi", "ridotta", "vedi")), "cartelle")
+    caso = next((a for a in args if a in ("cartelle", "file", "senza", "chiamata", "cambi", "ridotta", "vedi")), "cartelle")
     base = os.path.join(TEMP, "confronto-avanzamento-dati")
     os.environ["ZF_LOG_AVANZAMENTO"] = "1"
 
@@ -961,6 +1029,31 @@ def prova_avanzamento(p, args):
         foto(p, "avz-senza-3")
         r = riga_mezzo(p, "avz-senza-r0c", 1)
         ok &= esito("senza contenuto: finito, niente anello", segni_in(r) < 4, "%d punti" % segni_in(r))
+        return ok
+
+    if caso == "chiamata":
+        # una cartella ferma in una sola chiamata (un disco che si sveglia, una condivisione lenta mentre elenca): nessun
+        # tick del thread dal suo interno, e l'anello doveva comparire lo stesso dopo LOADING_AFTER (prompt 211).
+        # ZF_CARTELLA_LENTA=8000 allunga la visita di ogni cartella: apri() torna quando la prima è ancora ferma lì
+        a, b = cartelle_in(base)
+        for lato in (a, b):
+            for k in (1, 2):
+                os.makedirs(os.path.join(lato, "sub-%d" % k))
+        os.environ["ZF_CARTELLA_LENTA"] = "8000"
+        Z["imposta_dati"]("confronto_contenuto=0")
+        apri(p, base)
+        foto(p, "avz-chiamata-1")
+        r0a = riga_mezzo(p, "avz-chiamata-r0a", 0)
+        r1a = riga_mezzo(p, "avz-chiamata-r1a", 1)
+        time.sleep(0.25)
+        r0b = riga_mezzo(p, "avz-chiamata-r0b", 0)
+        r1b = riga_mezzo(p, "avz-chiamata-r1b", 1)
+        ok = esito("chiamata: l'anello sulla cartella ferma in una sola chiamata gira", not uguali(r0a, r0b), r0a + " " + r0b)
+        ok &= esito("chiamata: quella in coda resta ferma (⋯)", uguali(r1a, r1b) and segni_in(r1a) >= 4, r1a + " " + r1b)
+        ok &= esito("chiamata: finisce", finito(60))
+        time.sleep(1.5)
+        r = riga_mezzo(p, "avz-chiamata-r0c", 1)
+        ok &= esito("chiamata: finito, niente anello", segni_in(r) < 4, "%d punti" % segni_in(r))
         return ok
 
     if caso == "cambi":
@@ -1167,7 +1260,7 @@ def prova_riapre(p, args):
     return ok
 
 
-PROVE = {"avanzamento": prova_avanzamento, "riapre": prova_riapre,"ferma": prova_ferma,"contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
+PROVE = {"avanzamento": prova_avanzamento, "riapre": prova_riapre,"ferma": prova_ferma,"contenuto-salvato": prova_contenuto_salvato, "ricalcolo": prova_ricalcolo, "lotto-gesto": prova_lotto_gesto, "lotto-totali": prova_lotto_totali, "cache-altro-lato": prova_cache_altro_lato, "collegamenti-al-ritorno": prova_collegamenti_al_ritorno, "barra-salvata": prova_barra_salvata, "chiude-rinomina": prova_chiude_rinomina, "zip-rifiutato": prova_zip_rifiutato, "doppio-clic": prova_doppio_clic, "gruppi-stato": prova_gruppi_stato, "debug": prova_debug, "primo-clic": prova_primo_clic, "rete-elimina": prova_rete_elimina, "locale-elimina": prova_locale_elimina, "vedi": prova_vedi, "menu": prova_menu, "rete-conferma": prova_rete_conferma, "locale": prova_locale, "grande": prova_grande}
 
 
 def main():

@@ -227,7 +227,7 @@ static void sideStartFast() {
     if (!workStart<sideFastRun>(L)) {
         A.sideFastDone = true;
         A.setRead = true;
-        if (A.cmpWin) { A.cmpSideWas = A.sidebar.visible; A.cmpPrevWas = A.prevOpen; A.cmpLoaded = true; } // come onSideLoaded: senza il file la finestra del confronto tiene chiuse barra e anteprima lo stesso (il layout di cmpWinSetup, dopo il font, le chiude)
+        if (A.cmpWin) { A.sidebar.savedVisible = A.sidebar.visible; A.cmpPrevWas = A.prevOpen; A.cmpLoaded = true; } // come onSideLoaded: senza il file la finestra del confronto tiene chiuse barra e anteprima lo stesso (il layout di cmpWinSetup, dopo il font, le chiude)
         if (readsSession) InterlockedExchange(&g_sessionStartWait, 0); // schede.txt non si legge: si può scrivere
         // impostazioni.txt non letto: i valori di adesso sono il punto di partenza, e alle altre
         // finestre vanno solo quelli cambiati dopo, non i predefiniti (settingsShare)
@@ -488,7 +488,7 @@ static void onSideLoaded(SideLoad* L) {
         // «Per contenuto» predefinito e si rifà
         if (A.cmpByContent != byContent) cmpOptionChanged();
         if (A.cmpWin) { // com'erano nel file la barra laterale e l'anteprima, che la finestra del confronto tiene chiuse (cmpWinQuiet)
-            A.cmpSideWas = A.sidebar.visible;
+            A.sidebar.savedVisible = A.sidebar.visible; // barra_laterale si scrive com'era (sidebarSettingsText)
             A.cmpPrevWas = A.prevOpen;
             A.cmpLoaded = true;
             layout();
@@ -758,7 +758,7 @@ static void onFavOpen(FavOpen* o) {
 // app, come il doppio clic nella lista, e in una nuova scheda la cartella che lo contiene, con il
 // file selezionato (scelta di Zyruel: "nuova scheda" vuol dire la stessa cosa ovunque)
 static void sideOpen(const SideItem& it, bool newTab) {
-    if (renameBlocks(it.path)) return; // prima della verifica del preferito, che lo troverebbe già sparito
+    if (renameRefuses(renameBlocks(it.path))) return; // prima della verifica del preferito, che lo troverebbe già sparito
     if (favPlain(it)) {
         if (newTab) linkReveal(it.path, true);
         else favOpenStart(it.path);

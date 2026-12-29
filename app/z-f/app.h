@@ -188,7 +188,7 @@ struct ListNav {
     // (onDirMoved, listSelectNow durante un'apertura). onListing sa se è arrivato dopo l'inizio della lettura
     double changeLast = 0;
     int refreshCount = 0, notifyCount = 0, watchMissed = 0; // watchMissed: WATCH_MISSED (F12)
-    std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
+    std::wstring selectAfterRefresh; // dopo nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
     std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)…
     bool selectAfterQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
     bool renameAfterRefresh = false; // nuova cartella o nuovo file: rinomina appena compare
@@ -313,8 +313,12 @@ struct TabDragState {
 constexpr uint32_t CMP_NOENT = UINT32_MAX;
 struct CmpRow { uint32_t a = CMP_NOENT, b = CMP_NOENT; uint8_t stato = 0; };
 // Una riga in lettura, con l'anello nella colonna di mezzo (cmpRingsSet): row in cmpRows, a e b le voci dei due lati,
-// from quando è comparso (almeno un giro), live se c'è nell'ultimo messaggio del lavoro
+// from quando è comparso (almeno un giro), live se c'è nell'ultimo messaggio del lavoro o è la visita in corso (CmpVisit)
 struct CmpRing { uint32_t row = 0, a = CMP_NOENT, b = CMP_NOENT; double from = 0; bool live = false; };
+// La cartella che il lavoro lungo sta visitando, scritta dal suo thread e letta dal timer 28 sul thread UI: una
+// visita ferma in una sola chiamata del disco non manda messaggi, e senza questo l'anello non nascerebbe mai
+// (since: GetTickCount64 dell'inizio, 0 nessuna visita; row: la riga di cmpRows)
+struct CmpVisit { volatile LONG64 since = 0; volatile LONG row = 0; };
 
 // Una voce della copia del confronto (Copia → e Copia ←, compare.cpp → fileops.cpp, syncCopyStart): il percorso
 // d'origine e lo stato che aveva (CMP_ONLY: solo qui; CMP_DIFF: diversa, sostituisce quella di fronte; CMP_SAME:
@@ -392,6 +396,8 @@ struct PairState {
     uint64_t cmpDeepPairs = 0;
     double cmpDeepFrom = 0;
     std::vector<CmpRing> cmpRings;
+    std::shared_ptr<CmpVisit> cmpVisit; // la visita in corso del lavoro (nessuna se non c'è il lavoro)
+    bool cmpTickShown = false;          // il timer 28 ha già fatto comparire l'avanzamento di questo lavoro
     bool cmpCursorDue = false; // il primo calcolo è finito: la regola della prima voce in vista si rifà con la vista (cmpViewWhenIdle)
 };
 
@@ -582,7 +588,7 @@ struct App : UiState, PaneState, TableWin {
     // con il confronto acceso, senza barra laterale, anteprima e schede, che non si salva né si riapre
     bool cmpWin = false;
     bool cmpLoaded = false;             // impostazioni.txt letto: da qui barra laterale e anteprima si tengono chiuse (cmpWinQuiet)…
-    bool cmpSideWas = false, cmpPrevWas = false; // …e com'erano nel file, perché lì restino quelle (appSettingsText): il confronto non le cambia alle altre finestre
+    bool cmpPrevWas = false;            // …e com'era l'anteprima nel file, perché lì resti quella (appSettingsText): il confronto non la cambia alle altre finestre; la barra laterale la tiene il motore (UI.sidebar.savedVisible)
     float cmpSwX = 0, cmpSwY = 0, cmpSwW = 0, cmpSwH = 0; // l'interruttore «Per contenuto» nella barra in fondo (drawBarCmpSwitch): dove sta, per il clic e il tooltip
     bool cmpSwHover = false;
     bool cmpClosing = false;            // la finestra si sta chiudendo con un avviso (cmpWinClose): una volta sola
@@ -594,7 +600,7 @@ struct App : UiState, PaneState, TableWin {
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     // Il percorso che la prossima navigazione apre senza sapere se è una cartella o un file di rete
     // (ListRequest::ask): lo mettono winRun (la finestra che parte), tabActivate (da
-    // TabState::pendingAsk: una scheda da fuori o lasciata a metà), paneSplit e onFsDone (la lettura che riparte
+    // TabState::pendingAsk: una scheda da fuori o lasciata a metà), paneSplit e renameApply (la lettura che riparte
     // dopo una rinomina), lo consuma navigate. Con una cartella già nota la domanda non parte mai: la lettura riesce
     std::wstring askPath;
     bool startOptions = false; // aperta dal menu del launcher ("Opzioni…", --opzioni): dopo il primo frame il pannello delle opzioni
@@ -703,9 +709,18 @@ static void hoverClear();                 // input.cpp: niente più sotto il mou
 static bool renameCommitAll();            // rename.cpp: si fa altro, la casella del nome si chiude (false: il nome non era valido ed è perso)
 static const wchar_t* const kRenameBad = L"Nome non applicato: non può contenere \\ / : * ? \" < > |"; // il suo avviso
 static bool renameDroppedShowing();                // rename.cpp: quell'avviso è del gesto in corso ed è ancora nella barra
+static bool renameSaid();                          // rename.cpp: il gesto in corso ha già il suo avviso sul nome, che resta
 static bool renameBlocks(const std::wstring& p);   // rename.cpp: un gesto non apre p (rinominato o dentro) col nome di prima
 static bool renameInFlight(const std::wstring& p); // rename.cpp: p, o una cartella sopra, si sta rinominando adesso
+static bool undoRenames(const std::wstring& p);    // fileops.cpp: …da un Annulla o un Ripeti in corso
+static bool sameNoCase(const std::wstring& a, const std::wstring& b); // app.cpp: uguali, maiuscole di ogni lingua a parte
+static bool renameActive();                         // rename.cpp: una rinomina in corso, o il clic che l'ha confermata: renameBlocks può dire sì
+static bool renameRefuses(bool blocked);           // shell.cpp: un gesto fermato da una rinomina lo dice (ritorna blocked)
+static void renameCatchUp(Listing* old, const Listing* l); // rename.cpp: la lista di prima prende il nome nuovo
 static void renameLostNotice();           // rename.cpp: la cartella è cambiata con la casella aperta, il nome è perso
+// L'ultimo Incolla chiesto quando si è aperta l'ultima casella (del nome, di «Vai a», delle opzioni, di un profilo):
+// quel testo non è suo, anche se la casella sta allo stesso indirizzo di quella che l'ha chiesto (input.cpp)
+static thread_local uint64_t g_clipBoxGen = 0;
 static bool renameNoKeys();               // input.cpp: una casella del nome nata da sola ora non avrebbe i tasti
 static bool listHasKeys();                // input.cpp: i tasti sono della lista di App che si disegna (il cursore del suo campo e della sua casella)
 static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
@@ -762,9 +777,12 @@ static bool cmpColMenu(int x, int y);     // compare.cpp: tasto destro sull'inte
 static bool cmpColTip(int x, int y, int& kind, int& index); // compare.cpp: il tooltip della colonna di mezzo (true: il punto è suo)
 static std::wstring cmpColTipTitle(int index, std::wstring* note); // compare.cpp: il titolo (e la riga sotto) del tooltip di un glifo
 static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
+static uint64_t cmpGenNew();              // compare.cpp: gli esiti del confronto chiesti prima di adesso non valgono
 static bool cmpHereSecond();              // compare.cpp: cmpHere, e il riquadro di App è quello di destra (lato 1)
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
+static void cmpProgressTick(HWND hwnd);   // compare.cpp: il timer 28, l'avanzamento e l'anello di una visita ferma
+static void cmpNavStarted();              // compare.cpp: il riquadro di App comincia a leggere una cartella nuova (navigate): il lavoro lungo di prima si ferma
 static bool cmpViewBuild();               // compare.cpp: da applyFilter, con il confronto: ordine, filtro e gruppi delle righe unite e la vista dei due riquadri (false: le righe non valgono, vista normale)
 static void cmpLeadChanged();             // compare.cpp: il riquadro attivo è cambiato (paneActivate): lo scorrimento è ora il suo (ordine, gruppi e filtri sono della coppia, non cambiano)
 static void cmpCursorFollow(int from);    // compare.cpp: dopo paneActivate, dal riquadro from all'altro dei due: il cursore va alla voce dello stesso posto
@@ -835,7 +853,7 @@ enum { LA_NEW = 1, LA_OPTIONS };  // wParam di g_msgLaunch: una finestra nuova, 
 // Funzioni usate prima della loro definizione (l'ordine dei moduli è in z-f.cpp)
 static int fmtDate(uint64_t ft64, wchar_t* buf);   // app.cpp
 static const wchar_t* driveKind(UINT t);           // app.cpp: tipo di unità con le parole di Windows
-static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet); // app.cpp: la voce attesa nella lettura che la lista ha ora
+static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet, bool exact = false); // app.cpp: la voce attesa nella lettura che la lista ha ora
 static int viewIndexOfName(const std::wstring& name, bool exact = false); // app.cpp: la riga della lista con quel nome
 static void cursorSet(int vi);  // app.cpp: il cursore va sulla voce, scelta dall'utente o chiesta per nome
 static void cursorChoose();     // app.cpp: la voce dov'è il cursore conta come scelta
@@ -847,6 +865,7 @@ static void watchCheck(const struct Listing* l);                                
 static bool insidePath(const std::wstring& child, const std::wstring& dir);            // fileops.cpp
 static bool pathIsOrInside(const std::wstring& p, const std::wstring& of);             // fileops.cpp
 static const wchar_t* leafOf(const std::wstring& p);                                   // fileops.cpp: l'ultimo nome del percorso
+static std::wstring parentPath(const std::wstring& p);                                 // fileops.cpp: la cartella che contiene p
 static std::wstring joinPath(const std::wstring& dir, const wchar_t* name);             // app.cpp
 static void requestRefresh();                     // watch.cpp
 static void watchTimerStop();                     // watch.cpp
@@ -855,6 +874,7 @@ static void folderGone(std::wstring p);           // watch.cpp
 static void beginRename(bool afterNew = false);   // rename.cpp
 enum FsOp { FS_RENAME, FS_MKDIR, FS_MKFILE };     // fileops.cpp: operazioni dirette su un thread
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge = false); // fileops.cpp
+static void renameApply(const std::wstring& from, const std::wstring& to, bool ok); // fileops.cpp: il nome nuovo, subito
 static void pasteFiles(const std::wstring& dest = L""); // fileops.cpp: incolla i file degli appunti (vuoto: cartella aperta)
 static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path, DWORD fx, POINTL pt, HRESULT& hr); // drag.cpp: rilascio alla shell, su un thread
 static const wchar_t* errWhy(DWORD err);          // fileops.cpp: perché un elemento non si è potuto usare, per gli avvisi
@@ -887,13 +907,13 @@ static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza dell
 static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)
 static void dirSizeQueueAfterOther(bool onlyNew); // dirsize.cpp: all'uscita di ~PaneOn, solo se l'altro lato ha cartelle da contare
-static void dirSizeQueueCurrent(bool onlyNew = false); // dirsize.cpp: colonna Dimensione (onlyNew: solo le mai contate)
+static void dirSizeQueueCurrent(bool onlyNew = false, bool activated = false); // dirsize.cpp: colonna Dimensione (onlyNew: solo le mai contate; activated: dal WM_ACTIVATE)
 static void dirSizeWantFull();                         // dirsize.cpp: la prossima coda conta anche le scadute
 static void dirSizeForget(const std::wstring& path); // dirsize.cpp: totale non più valido (e quelli sopra)
 static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale vale più (operazioni su migliaia di voci)
 static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
-static void linksQueueCurrent(bool onlyNew = false); // links.cpp: destinazioni dei collegamenti della cartella aperta (onlyNew: dopo la notifica dell'altro lato)
+static void linksQueueCurrent(bool onlyNew = false, bool activated = false); // links.cpp: destinazioni dei collegamenti della cartella aperta (onlyNew: dopo la notifica dell'altro lato; activated: come dirSizeQueueCurrent)
 static std::vector<size_t> linksKnown(const Listing* l); // links.cpp: le destinazioni note, per sapere se una rilettura ne porta di nuove
 static void linksResort();                // links.cpp: l'ordine per Destinazione, subito o, se le righe non si devono muovere, col timer 27
 static void linksResortDue();             // links.cpp: l'ordine per Destinazione rimandato da un gesto, appena rowsHeld è falso (timer 27)

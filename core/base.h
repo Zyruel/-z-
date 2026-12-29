@@ -178,14 +178,24 @@ static DWORD WINAPI logThread(void*) { logFlush(); return 0; }
 
 static void hitchLogQueue(const char* buf, int len);
 
-// La riga con il campo del codice già scritto ("0x0042" o "  1042"): in coda e, se serve, al thread di scrittura
-static void hitchLogRow(const char* what, const char* code, double ms) {
+// L'inizio di ogni riga del registro: l'ora e il processo ("12:00:00.000 [00412]  "). Nello stesso file
+// scrivono più processi (il menu a comparsa, l'icona, la build di Zyruel e quella di prova) e senza il PID
+// una riga non dice da quale viene. Gli script di prove/ lo leggono come facoltativo: le righe vecchie non lo hanno. Scrive in buf
+// (almeno 32 byte) e torna quanto
+static int hitchLogHead(char* buf) {
     SYSTEMTIME st;
     GetLocalTime(&st);
-    char buf[256];
-    int len = _snprintf(buf, 255, "%02u:%02u:%02u.%03u  %-22s %s  %7.2f ms\r\n", st.wHour, st.wMinute, st.wSecond,
-                        st.wMilliseconds, what, code, ms);
-    hitchLogQueue(buf, std::max(0, std::min(len, 255)));
+    return _snprintf(buf, 31, "%02u:%02u:%02u.%03u [%05lu]  ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds,
+                     GetCurrentProcessId());
+}
+
+// La riga con il campo del codice già scritto ("0x0042" o "  1042"): in coda e, se serve, al thread di scrittura.
+// Una riga che non sta nei 240 caratteri dopo l'inizio si perde (come prima del PID)
+static void hitchLogRow(const char* what, const char* code, double ms) {
+    char buf[272];
+    int head = hitchLogHead(buf);
+    int len = _snprintf(buf + head, 240, "%-22s %s  %7.2f ms\r\n", what, code, ms);
+    if (len > 0) hitchLogQueue(buf, head + len);
 }
 
 // Una riga già scritta (con il suo \r\n) in coda al registro e, se serve, al thread di scrittura

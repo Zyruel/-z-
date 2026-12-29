@@ -79,16 +79,18 @@ static std::wstring pairTarget(const std::wstring& path, int me) {
 }
 
 // Un errore che deve restare quando la finestra se ne va (notice() sparirebbe con lei): l'avviso a comparsa del
-// motore. Vive quanto il processo: chiusa l'ultima finestra sparisce con lui
-static void popupError(const wchar_t* text) {
+// motore. Vive quanto il processo: chiusa l'ultima finestra sparisce con lui. Con l'aspetto passato lo usa anche chi
+// non ha una finestra (il launcher)
+static void popupError(const wchar_t* text, int fontPx, const std::wstring& face, bool animations) {
     PopupNoticeReq r;
     r.text = text;
     r.info = false;
-    r.fontPx = F.px;
-    r.face = F.face;
-    r.animations = UI.animations;
-    popupNoticeShow(r); // false: il thread non parte, e la finestra si chiude senza dirlo (nel registro lo scrive il motore)
+    r.fontPx = fontPx;
+    r.face = face;
+    r.animations = animations;
+    popupNoticeShow(r); // false: il thread non parte, e non si dice niente (nel registro lo scrive il motore)
 }
+static void popupError(const wchar_t* text) { popupError(text, F.px, F.face, UI.animations); }
 
 // La finestra del confronto non può restare com'è (una cartella di partenza sparita o rinominata da fuori, il
 // collegamento che non riesce): si chiude, e il perché lo dice popupError. DESIGN §7, «Confrontare». Una volta sola

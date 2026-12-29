@@ -75,12 +75,6 @@ static std::wstring profName(const std::wstring& s) {
     return a == std::wstring::npos || b == std::wstring::npos || b < a ? std::wstring() : n.substr(a, b - a + 1);
 }
 
-// Lo stesso nome, con le maiuscole di qualsiasi lingua ("Èlite" ed "èlite"): _wcsicmp nel locale C
-// le riconosce solo per le lettere ASCII
-static bool profSame(const std::wstring& a, const std::wstring& b) {
-    return CompareStringOrdinal(a.c_str(), (int)a.size(), b.c_str(), (int)b.size(), TRUE) == CSTR_EQUAL;
-}
-
 // Righe di profili.txt → profili. Anche su un thread (profileFind): non tocca lo stato
 static std::vector<Profile> profilesParse(const std::vector<std::wstring>& lines) {
     std::vector<Profile> out;
@@ -92,7 +86,7 @@ static std::vector<Profile> profilesParse(const std::vector<std::wstring>& lines
     for (Profile& p : out) {
         bool tabs = false, seen = false;
         for (const std::wstring& l : p.lines) if (!l.compare(0, 7, L"scheda=")) tabs = true;
-        for (const Profile& q : ok) if (profSame(q.name, p.name)) seen = true;
+        for (const Profile& q : ok) if (sameNoCase(q.name, p.name)) seen = true;
         if (!p.name.empty() && tabs && !seen) ok.push_back(std::move(p));
     }
     return ok;
@@ -133,7 +127,7 @@ static void profSplitPrev(std::vector<std::wstring>& lines, std::vector<std::wst
 static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name,
                         std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev) {
     for (const Profile& p : profilesParse(lines)) {
-        if (!profSame(p.name, name)) continue;
+        if (!sameNoCase(p.name, name)) continue;
         tabs = profStartLines(p.name, profWins(p.lines));
         profSplitPrev(tabs, prev);
         return true;
@@ -315,7 +309,7 @@ static std::string profilesMake(bool& write) {
     }
     std::vector<Profile> v = profilesParse(lines);
     for (ProfOp& op : ops) {
-        auto it = std::find_if(v.begin(), v.end(), [&](const Profile& p) { return profSame(p.name, op.name); });
+        auto it = std::find_if(v.begin(), v.end(), [&](const Profile& p) { return sameNoCase(p.name, op.name); });
         if (op.del) { if (it != v.end()) v.erase(it); }
         else if (it != v.end()) it->lines = std::move(op.lines);
         else v.push_back(Profile{ op.name, std::move(op.lines) });
@@ -429,7 +423,7 @@ static void profilesWrite(ProfOp op) {
 }
 
 static int profIndex(const std::wstring& name) {
-    for (int i = 0; i < (int)PF.v.size(); i++) if (profSame(PF.v[i].name, name)) return i;
+    for (int i = 0; i < (int)PF.v.size(); i++) if (sameNoCase(PF.v[i].name, name)) return i;
     return -1;
 }
 
@@ -500,13 +494,29 @@ struct ProfGather {
     HWND saver;
     std::vector<std::vector<std::wstring>> parts; // 0 chi salva, poi le altre dall'alto; ognuna scrive la sua
     std::vector<HWND> wins;                       // le finestre delle parti, nello stesso ordine
-    volatile LONG left;                           // parti ancora da preparare
+    // Di ogni parte, per fermare il salvataggio con una rinomina in corso: le cartelle delle schede e le voci che
+    // la sua finestra sta rinominando (lo stato è del suo thread)
+    std::vector<std::vector<std::wstring>> folders, renaming;
+    volatile LONG left;                          // parti ancora da preparare
     double t0;                                    // la partenza: nel registro il tempo della raccolta
 };
 static const WPARAM PROF_GATHERED = (WPARAM)-1, PROF_NAMED = (WPARAM)-2;
 static bool profGatherIsPart(WPARAM wp) { return wp != PROF_GATHERED && wp != PROF_NAMED; }
 
 static void profGatherPart(const std::shared_ptr<ProfGather>& g);
+
+// La parte k: le righe della finestra di adesso, con le sue cartelle e le sue rinomine
+static void profPartCapture(ProfGather& g, size_t k) {
+    g.parts[k] = profileCapture();
+    renameRunning(g.renaming[k]);
+    for (int i = 0; i < (int)A.panes.size(); i++) {
+        const PaneState& s = paneSt(i);
+        for (int t = 0; t < (int)s.tabs.size(); t++) {
+            std::wstring path, select;
+            if (tabPlace(s, t, path, select)) g.folders[k].push_back(path);
+        }
+    }
+}
 // Una parte non preparata (la finestra chiude con il messaggio in coda, o è già chiusa): il
 // salvataggio va avanti senza
 ZF_WORK_FREE(WM_APP_PROFGATHER, std::shared_ptr<ProfGather>, [](WPARAM wp, LPARAM p) {
@@ -523,6 +533,13 @@ static void profGatherPart(const std::shared_ptr<ProfGather>& g) {
 // Tutte le parti ci sono: il profilo name, nuovo o aggiornato se il nome c'è già; il nome passa alle
 // finestre che hanno dato la loro parte
 static void profileSaveDone(const std::shared_ptr<ProfGather>& g) {
+    // Una scheda in una cartella che si sta rinominando, anche da un'altra finestra, si salverebbe col nome di prima
+    bool renaming = false;
+    for (const std::vector<std::wstring>& r : g->renaming)
+        for (const std::wstring& from : r)
+            for (const std::vector<std::wstring>& f : g->folders)
+                for (const std::wstring& path : f) renaming = renaming || pathIsOrInside(path, from);
+    if (renameRefuses(renaming)) return;
     std::vector<std::wstring> lines;
     unsigned n = 0;
     for (const std::vector<std::wstring>& p : g->parts) {
@@ -559,9 +576,11 @@ static void profileSave(const std::wstring& raw) {
     g->saver = A.hwnd;
     g->t0 = nowMs();
     g->parts.resize(others.size() + 1);
+    g->folders.resize(g->parts.size());
+    g->renaming.resize(g->parts.size());
     g->wins.push_back(A.hwnd);
     g->wins.insert(g->wins.end(), others.begin(), others.end());
-    g->parts[0] = profileCapture();
+    profPartCapture(*g, 0);
     g->left = (LONG)others.size();
     if (others.empty()) { profileSaveDone(g); return; }
     // Chiusa intanto: senza la sua parte (la liberazione di ZF_WORK la conta come persa)
@@ -576,7 +595,7 @@ static void onProfGather(WPARAM part, std::shared_ptr<ProfGather>* m) {
     delete m;
     if (part == PROF_GATHERED) { profileSaveDone(g); return; }
     if (part == PROF_NAMED) { profileShow(g->name); return; }
-    if (part < g->parts.size()) g->parts[part] = profileCapture();
+    if (part < g->parts.size()) profPartCapture(*g, part);
     profGatherPart(g);
 }
 
@@ -584,7 +603,7 @@ static void profileDelete(int i) {
     if (i < 0 || i >= (int)PF.v.size()) return;
     std::wstring name = PF.v[i].name;
     PF.v.erase(PF.v.begin() + i);
-    if (profSame(A.profile, name)) { A.profile.clear(); layout(); sessionTouch(); }
+    if (sameNoCase(A.profile, name)) { A.profile.clear(); layout(); sessionTouch(); }
     profilesWrite(ProfOp{ true, name, {}, 0, nullptr });
     notice(L"Profilo " + name + L" eliminato", true);
 }
@@ -737,7 +756,7 @@ static void profMenuBuild(double t0, bool fromKeyboard) {
     for (const Profile& p : PF.v) {
         m.labels.push_back(p.name); // deque: l'indirizzo dell'etichetta resta
         menuAdd(m.labels.back().c_str(), M_PROFILE, true, L"");
-        if (profSame(p.name, A.profile)) m.items.back().icon = MI_CHECK;
+        if (sameNoCase(p.name, A.profile)) m.items.back().icon = MI_CHECK;
     }
     // Senza separatore: con molti profili il menu scorre voce per voce, alto un numero intero di voci (menuPlace)
     menuAdd(L"Crea profilo\x2026", M_PROFILE_NEW, true, L"");
@@ -809,7 +828,7 @@ static void profMenuExec(int i) {
     // casella del nome, se la voce accanto è "Crea profilo…"
     if (A.menu.pressedDbl && !g_menuByKey) return;
     if (id == M_PROFILE_NEW) {
-        if (!PM.naming) { PM.naming = true; PM.field.set(L"", 0, 0); }
+        if (!PM.naming) { PM.naming = true; PM.field.set(L"", 0, 0); g_clipBoxGen = g_clipGen; }
         m.hot = i;
         A.dirty = true;
         return;
