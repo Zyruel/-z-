@@ -226,6 +226,19 @@ finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread.
 
 Ogni app include `core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le
 funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
+
+- **L'ombra è quella di `drawPanel`** (`popupWindow`, menu e avviso): finestra
+  `WS_EX_NOREDIRECTIONBITMAP` con la swapchain di composizione (`gfxCreateSwapchain(…, alpha)`,
+  DirectComposition, alfa premoltiplicato), senza figlia `-view`, più grande del pannello di
+  `SHADOW_X`/`SHADOW_Y` (`UI.shadowW`/`shadowH`); il frame parte vuoto (`UI.alphaWin`). `dcomp.dll`
+  si carica alla prima finestra a comparsa: un processo con la sola icona non la carica.
+- **Niente angoli di Windows 11:** con gli angoli arrotondati DWM mette una sua ombra, larga e
+  morbida, che `DWMWA_NCRENDERING_POLICY` non toglie; `CS_DROPSHADOW` lì non cambia un pixel. Il
+  confronto si rifà con `prove\ombra-menu-misura.cpp`.
+- **Ripiego:** se DirectComposition non va, finestra opaca grande quanto il pannello, con la figlia
+  `-view`, gli angoli e l'ombra di Windows («finestra a comparsa: senza trasparenza» nel registro).
+- **Misurato** (30/12/2026, `motore-minimo --solo-popup`, 25 lanci): primo frame di un processo solo
+  menu 48,1 ms di mediana, 18,8 MB di memoria privata.
 - **Dalla tastiera** (`PopupMenuReq::byKey`): la prima voce attiva è evidenziata (`menuPlace`). Il
   `WM_MOUSEMOVE` nello stesso punto dello schermo (`t_popupMouse`), che Windows manda col mouse
   fermo, non la toglie, né la rotellina col mouse fuori dal menu; Invio, o Spazio senza la ricerca,
@@ -235,7 +248,9 @@ funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
   `appFrameBegin`, `appFrameHold`, `appAnimating`, `appAnimEnd`, `appMenuOpened`, `appMenuQuery`,
   `appMenuKey`, `appMenuFrame`, `appMenuItemDraw`, `appItemIcon` e `appMenuExec`: la scelta passa da
   `popupChosen`, le icone da `popupItemIcon` (cartella, unità, file, spunta: più semplici delle regole
-  dell'elenco di un'app).
+  dell'elenco di un'app). Un file con l'icona per file che la shell non dà (non c'è più) ripiega su
+  `iconExt`: `popupItemIcon` lo vede con `iconFailed` (`core/icons.cpp`, stato 3 della cache), senza
+  guardare il disco.
 - **Grafica:** il device del processo (`devCurrent`) se c'è, se no un WARP creato per la finestra
   (`gdevCreate(true)`, non pubblicato, liberato da `gfxRelease`); nessun cambio di GPU né recupero:
   persa la scheda video il menu si chiude.
@@ -245,7 +260,8 @@ funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
   Ctrl+Maiusc+P, o dal menu della finestra), `--prova-popup` (con la finestra e il device del processo:
   i tasti mandati alla finestra del menu, «prova popup: …» nel registro) e `--solo-popup=x,y[,k]` (k = 1:
   dalla tastiera; un processo che parte solo per il menu, WARP, come il launcher con [z]f spento, chiuso
-  da sé dopo 0,6 s).
+  da sé dopo 0,6 s). `--prova-icone-menu` disegna le icone delle voci-file in un frame della finestra
+  principale, senza primo piano (programma, testo, .exe e .lnk che non ci sono).
 - **Misurato** (18/12/2026, 175%, `motore-minimo --solo-popup`), primo frame con il processo che parte
   solo per il menu: mediana 46,5 ms su 12 (35,8–52,3); quasi tutto è la creazione del device WARP
   (14–44 ms su 50). Con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo; a PC
@@ -287,6 +303,9 @@ spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non
   solo la propria richiesta (il suo posto è fisso: senza thread nessuno prende dalla coda). Se altri
   thread hanno messo la loro dopo, vedendo il thread «in corso», riprova una volta a far partire il
   thread per loro; se fallisce anche quello restano in coda per il prossimo avviso, col `t0` rifatto.
+- **Chi aspetta gli avvisi:** `popupNoticeBusy` è true dalla richiesta alla fine del thread
+  (`g_noticeRunning`, sotto lo stesso lock): chi sta per finire, e con lui il processo, lo guarda ogni
+  `POPNOTICE_POLL`.
 - **Perché ogni app include `core/popup.cpp`** (a differenza di `tray.cpp`): `core/loop.cpp` chiama
   `popupNoticeDraw`, `core/menu.cpp` e `core/draw.cpp` `popupChosen` e `popupItemIcon`, con chiamate
   dirette (CLAUDE.md). Per non includerlo ci vorrebbero tre `#ifdef` nel motore e un interruttore in
@@ -425,7 +444,7 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 | `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni; `WinLive` (`WIN_LIVE`), lo stato di una finestra che i thread possono leggere dopo la sua chiusura |
 | `core/theme.h` | colori, misure e tempi dell'interfaccia della suite con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
 | `theme.h` | misure e tempi degli elementi solo di [z]f (schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
-| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
+| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra (o di composizione, trasparente, per le finestre a comparsa), shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo (`drawText` e `textWidth` di puntatore e lunghezza o di una `std::wstring`; `drawText` anche di un testo terminato da 0, senza la lunghezza), casella di testo, testo negli appunti; la larghezza di un testo con le cifre più larghe (`digitsWidth`, per adattare una colonna); `textLineEnd` con i caratteri di rottura (spazio, o anche `\` per i percorsi) |
 | `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; `TABLE_COLS` (24) è il massimo delle colonne di una tabella, ad array fissi (il tetto vero è 32: le maschere di colonna sono `uint32_t`); prima di `core/ui.h` (il menu del filtro tiene i suoi `TableValue`) |
 | `devguard.cpp` | solo build di prova: la domanda «questo percorso si può modificare?» (`devAllowed`), sotto la cartella delle prove ("Nome tecnico") |
@@ -4373,7 +4392,7 @@ di comando.
     cioè il nuovo exe: un clic lancia il [z]f nuovo con l'icona di prima.
 
 - **La finestra è del motore:** il menu a comparsa di `core/popup.cpp` (`popupMenuRun`, «Il menu a
-  comparsa» più su: `WS_POPUP`, classe `z-f-popup` con `CS_DROPSHADOW`, angoli e bordo di Windows 11,
+  comparsa» più su: `WS_POPUP`, classe `z-f-popup`, l'ombra di `drawPanel`,
   il posto dentro l'area di lavoro dello schermo del clic, Esc, clic fuori e perdita del fuoco). Gira
   su un thread **senza lo stato di una finestra di [z]f** (`A` non c'è, `UI.popupWin`): le icone
   (`popupItemIcon`) e la scelta (`popupChosen`) sono del motore.

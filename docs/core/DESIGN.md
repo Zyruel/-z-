@@ -414,9 +414,11 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   una finestra sua senza bordo, per quando l'app non ha una finestra dove aprirlo (il menu
   dell'icona nell'area di notifica). Stesso pannello, stesse voci e stesso disegno degli altri menu,
   con la ricerca se l'app la chiede (`PopupMenuReq::search`); cambia solo il contorno:
-  - **la finestra:** palette e fondo del menu (`C_MENU`), angoli arrotondati e nessun bordo di Windows
-    (DWM), l'ombra della classe, sempre sopra le altre e fuori dalla barra delle applicazioni. Compare
-    già disegnata, senza dissolvenza: è la finestra a comparire, non il pannello;
+  - **la finestra:** palette e fondo del menu (`C_MENU`), angoli arrotondati e nessun bordo di Windows,
+    l'ombra di `drawPanel` come gli altri pannelli (la finestra è trasparente intorno al pannello),
+    sempre sopra le altre e fuori dalla barra delle applicazioni. Compare già disegnata, senza
+    dissolvenza: è la finestra a comparire, non il pannello. Se Windows non dà la trasparenza, la
+    finestra è opaca, con gli angoli e l'ombra che Windows 11 dà loro;
   - **dove sta:** a destra e sotto il punto dello schermo, o dall'altra parte del punto se non ci sta,
     dentro l'area di lavoro dello **schermo del punto** (scala e DPI di quello); le voci che non ci
     stanno scorrono come in ogni menu lungo;
@@ -438,7 +440,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     dell'app (il suo stato su quel thread non c'è: `UI.popupWin`). Le icone di una voce sono semplici
     (`PopupItem::icon`: cartella, unità, spunta, file, con il percorso; `slow` per un'unità di rete o
     ottica); i dettagli di un'app (le
-    icone del suo elenco) non ci sono;
+    icone del suo elenco) non ci sono. Un file con l'icona sua che la shell non dà (di solito non c'è
+    più) mostra quella del tipo, come nella barra laterale; mentre la sua arriva il posto resta vuoto;
   - **grafica:** il dispositivo del processo se c'è, se no un WARP creato per la finestra e liberato con
     lei. Il primo frame si conta dalla
     richiesta, o dalla creazione del processo se il processo è partito solo per il menu: nel
@@ -450,9 +453,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   chi scrive altrove continua a scrivere). Il contenuto è quello di `notice()`, stesso testo, stessi
   colori e stessa durata (`C_ACCENT` 2,5 s per un'informazione, `C_ERR` 4 s per un errore, icona
   facoltativa), disegnato da `drawNotice`:
-  - **la finestra:** palette, fondo e contorno di un pannello (`drawPanel`), angoli arrotondati e
-    nessun bordo di Windows (DWM), l'ombra della classe, sempre sopra le altre e fuori dalla barra
-    delle applicazioni; `WS_EX_NOACTIVATE` e `WM_MOUSEACTIVATE` che la rifiuta, nessuna cattura del mouse.
+  - **la finestra:** palette, fondo, contorno e ombra di un pannello (`drawPanel`), angoli
+    arrotondati e nessun bordo di Windows, come il menu a comparsa (trasparente intorno, opaca se
+    Windows non dà la trasparenza), sempre sopra le altre e fuori dalla barra delle applicazioni;
+    `WS_EX_NOACTIVATE` e `WM_MOUSEACTIVATE` che la rifiuta, nessuna cattura del mouse.
     Compare già disegnata, senza dissolvenza (è la finestra a comparire, come il menu a comparsa);
   - **dove sta:** in basso a destra dell'area di lavoro dello **schermo principale**, a
     `POPNOTICE_MARGIN` (16) dall'angolo. L'angolo è uno solo nel codice (`popupNoticePlace`): in futuro
@@ -473,7 +477,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     l'ultima; il testo comincia a `PAD_X`. La finestra non ha il pannello F12: la misura è nel registro;
   - **chi lo chiede:** un thread qualsiasi, anche quello dell'interfaccia: `popupNoticeShow` mette la
     richiesta in coda e non aspetta niente (nessun lock tenuto più del tempo di spostare un vettore). La
-    finestra ha un thread suo, che nasce col primo avviso e finisce con l'ultimo. Il carattere, la
+    finestra ha un thread suo, che nasce col primo avviso e finisce con l'ultimo. La finestra sparisce col
+    processo: chi sta per finire aspetta che `popupNoticeBusy` sia falso (un avviso a schermo, o in
+    attesa di comparire), senza leggere lo stato del motore. Il carattere, la
     dimensione e le animazioni sono quelli della richiesta con cui nasce la finestra (`PopupNoticeReq`);
   - **niente di quello dell'app:** nessun tooltip né richiamo (il suo stato su quel thread non c'è: `UI.popupWin`,
     `UI.noticeWin`); grafica come il menu a comparsa (il dispositivo del processo se c'è, se no un WARP suo).
@@ -702,7 +708,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     "Scorciatoia" (per la dimensione del testo anche "Predefinita", Ctrl+0), come in §8;
   - etichette, spiegazioni e descrizioni delle scorciatoie come in §9 (*Opzioni*, *Scorciatoie*);
   - in fondo la versione in `C_DIM` (collegamento alla sua Release), seguita dall'icona di stato
-    dell'aggiornamento (cliccabile, vedi `docs/z-f/DESIGN.md` §7, "Versione e aggiornamento");
+    dell'aggiornamento (cliccabile, vedi `docs/z-f/DESIGN.md` §7, "Versione e aggiornamento"). La
+    riga è del motore (`updRowLayout`, `updRowDraw`, `updRowAt`, `updClick`, `updOpenRelease`): un'app
+    senza pannello delle opzioni la mette in un pannellino suo sopra il ⚙;
   - si chiude con Esc (prima svuota la ricerca), con la × o cliccando fuori.
 - **Titolo che apre e chiude** (`drawFoldArrow`, `drawFoldName`, `drawFold`, `core/draw.cpp`):
   l'intestazione di un gruppo della tabella, il titolo di una sezione della barra laterale, un titolo
