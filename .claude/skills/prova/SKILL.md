@@ -120,15 +120,16 @@ Le voci, una per script, sono in [script.md](script.md): si cerca il nome prima 
 scriverne uno nuovo.
 
 - **Cartella, finestra e dati di prova:** `cartella.sh`, `dati-dev.sh`, `finestre.ps1`, `sposta.ps1`, `libero.ps1`,
-  `finti.py` (funzioni comuni delle prove a messaggi).
+  `finti.py` (funzioni comuni delle prove a messaggi), `gesti.py` (gesti a messaggi e cattura).
 - **Variabili solo di z-f-dev:** `ZF_DIETRO` (qui sotto), `ZF_LETTURA_LENTA`, `ZF_LNK_LENTO`, `ZF_GPU_PERSA`,
   `ZF_ICONA_FALLISCI`, `ZF_CONTENUTO_LENTO`, `ZF_TOTALE_LENTO`, `ZF_CACHE_PIENA`, `ZF_CONFRONTO_FILE_LENTO`,
-  `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`.
+  `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`, `ZF_VERIFICA_LENTA`.
 - **Suite e prove a soli messaggi:** `filtro-casella-prova.py` (circa 10 minuti), `destinazione-vaia-prova.py` (circa 9),
-  `blocco-prova.py` (circa 3), `zt-blocco-prova.py` (circa 3),
+  `blocco-prova.py` (circa 3), `zt-blocco-prova.py` (circa 3; i casi
+  «riga grigia» spostano la finestra sotto il mouse vero),
   `zt-filtro-casella-prova.py`, `menu-lista-prova.py`, `clic-rimandato-prova.py`, `confronto-messaggi-prova.py`, `confronto-prova.py`,
   `correzioni-messaggi-prova.py`, `giunzione-prova.py`, `icona-prova.py`, `rotella.py`, `rete-avvio.py`,
-  `preferiti-formato.sh`.
+  `preferiti-formato.sh`, `fermata-prova.py`.
 - **Con tasti o mouse veri, solo a PC libero:** `finestre-prova.py`, `riquadri-prova.py`, `confronto-azioni-prova.py`,
   `clic.py`, `rotella-cattura.ps1`, `avvio.bat`, `tema-avvio.cpp`.
 - **Rete, aggiornamenti, file particolari:** `rete.ps1`, `rete-prova.sh`, `aggiornamenti-prova.py`, `aggiornamenti-casi.py`,
@@ -172,9 +173,10 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
 - **Un gesto che cambia i file (Canc, F2, Ctrl+V, trascinare, Copia →) solo dopo aver controllato dove
   si è**, anche in uno script usa e getta: la cartella aperta e la selezione stanno nella cartella di prova
   (`solo_finti` in `prove/confronto-prova.py`), altrimenti ci si ferma. Nelle prove che usano `finti.Finestra`
-  lo fa `tasto` e `con` (219): prima di F2, Canc, Ctrl+V, Ctrl+Z, Ctrl+Y, Ctrl+Maiusc+N e Copia → il titolo deve dire
-  una cartella dentro quella delle prove, non lei, altrimenti «FERMO» (è quella del riquadro attivo: Copia → scrive
-  nell'altro, che non si vede dal titolo); `deve(cartella)`
+  lo fanno `tasto` e `con` (prima di F2, Canc, Ctrl+V, Ctrl+Z, Ctrl+Y, Ctrl+Maiusc+N e F, Copia → e ←), la scelta di
+  una voce quando un menu può essere aperto e `rilascio` (il file rilasciato come da un'altra app): il titolo deve
+  dire una cartella dentro quella delle prove, non lei, altrimenti «FERMO»; per Copia → e un rilascio anche il posto
+  d'arrivo, che dice la copia finta (con una build vera il gesto non parte). `deve(cartella)`
   ferma se un passo di preparazione non ha portato proprio lì. z-f-dev mostra i dischi veri: nel 216
   un clic a coordinate fisse è caduto su «Documenti» nella barra laterale e il Canc dopo ha mandato nel
   Cestino una cartella vera (rimessa con Ctrl+Z). Dal 217 z-f-dev rifiuta da sé ogni modifica fuori da
