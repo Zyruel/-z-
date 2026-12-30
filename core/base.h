@@ -288,6 +288,7 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_ICON       (WM_APP + 55) // icone della shell pronte per la finestra (icons.cpp): un messaggio per lotto
 #define WM_APP_NOTICE     (WM_APP + 56) // un avviso nuovo per la finestra dell'avviso a comparsa (popup.cpp): nessun dato, sta in g_noticePending
 #define WM_APP_UPDSWAP    (WM_APP + 57) // lo scambio dell'exe con i diritti è finito, in qualunque modo (update.cpp, updSwapEnded): nessun dato; ogni finestra chiama appUpdateSwapEnded
+#define WM_APP_UPDOPEN    (WM_APP + 58) // la pagina di una Release non si è aperta (update.cpp, updOpenUrl): wParam il codice di errore
 #define WM_APP_LAST       (WM_APP + 63) // l'ultimo, del motore e delle app: workDrain libera quelli fino a qui
 
 // I timer di una finestra: l'app usa i numeri da 1 a 99, il motore da 101. Li gestisce uiWndProc

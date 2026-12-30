@@ -1098,6 +1098,33 @@ static void updCleanRun(std::unique_ptr<UpdClean> c) {
     if (removed || left || c->restartPid) PostMessageW(c->hwnd, WM_APP_UPDCLEAN, left ? 1 : 0, 0);
 }
 
+// La pagina di una Release nel browser, o la cartella degli aggiornamenti: ShellExecute aspetta la shell,
+// quindi su un thread; se non va lo dice la finestra (WM_APP_UPDOPEN)
+struct UpdUrl { HWND hwnd; std::wstring url; };
+static void updUrlRun(std::unique_ptr<UpdUrl> u) {
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    INT_PTR r = (INT_PTR)ShellExecuteW(nullptr, L"open", u->url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    DWORD err = r <= 32 ? GetLastError() : 0;
+    if (SUCCEEDED(co)) CoUninitialize();
+    if (err) PostMessageW(u->hwnd, WM_APP_UPDOPEN, err, 0);
+}
+static void updOpenUrl(const std::wstring& url) {
+    std::unique_ptr<UpdUrl> u(new UpdUrl{ UI.hwnd, url });
+    if (!workStart<updUrlRun>(u)) workStartFailed(L"Impossibile aprire la pagina");
+}
+// Il clic sulla versione: le novità e il download di questa
+[[maybe_unused]] static void updOpenRelease() { updOpenUrl(kUpdThisRelease); }
+
+// Il clic sul glifo (o sulla riga con una versione nuova): aggiorna, apre la Release, o controlla di nuovo
+[[maybe_unused]] static void updClick() {
+    std::wstring page;
+    int st = updRead(nullptr, nullptr, &page); // lo stato è del processo, con il suo lock
+    if (st == UP_READY) updRestartAll();
+    else if (st == UP_ADMIN) updAdminStart(); // exe in una cartella protetta: lo scambio con il consenso di Windows, poi il riavvio
+    else if (st == UP_MANUAL && !page.empty()) updOpenUrl(page);
+    else updCheck(true);
+}
+
 static void updStartup() {
     std::wstring exe = exePath();
     if (!exe.empty() && !appSlowPath(exe)) {
@@ -1149,6 +1176,41 @@ static std::wstring updMenuLabel() {
     if (st == UP_READY || st == UP_ADMIN) return L"Aggiorna a " ZF_NAME L" " + version;
     if (st == UP_MANUAL) return L"Scarica " ZF_NAME L" " + version;
     return ZF_NAME L" " ZF_VERSION;
+}
+
+// La riga della versione (DESIGN §7): il testo, collegamento alla sua Release, e il glifo dello stato,
+// che al clic aggiorna o controlla. Con una versione nuova il testo dice cosa fa il clic e la riga è un
+// controllo solo. x, iy, h: dove comincia il testo, l'alto e l'altezza della riga; right: dove il testo si
+// tronca, con il glifo dopo. Il fondo sotto il mouse lo disegna l'app con i rettangoli thx/thw e ihx/ihw
+// (il testo, assente con una versione nuova: thw 0; il glifo)
+struct UpdRow { float tx, tEnd, ix, iw, thx, thw, ihx, ihw, iy, h; bool upd; std::wstring text; };
+[[maybe_unused]] static UpdRow updRowLayout(float x, float iy, float h, float right) {
+    UpdRow r;
+    r.text = updMenuLabel();
+    r.upd = updBadge();
+    r.iy = iy;
+    r.h = h;
+    r.tx = x;
+    r.tEnd = std::min(right, x + (float)textWidth(r.text.c_str(), (int)r.text.size()));
+    r.iw = updIconW();
+    r.ix = r.tEnd + px(ui::GAP_M);
+    r.ihx = r.ix - px(ui::GAP_S);
+    r.ihw = r.iw + px(ui::GAP_M); // il glifo, con GAP_S per lato
+    r.thx = x - px(ui::GAP_S);
+    r.thw = r.tEnd + px(ui::GAP_S) - r.thx; // il testo, con GAP_S per lato
+    if (r.upd) { r.ihw += r.ihx - r.thx; r.ihx = r.thx; r.thw = 0; }
+    return r;
+}
+[[maybe_unused]] static void updRowDraw(const UpdRow& r, float k) {
+    drawText(r.tx, r.iy + floorf((r.h - F.lineH) * 0.5f), r.text, fadeA(r.upd ? C_TEXT : C_DIM, k), r.tEnd);
+    drawUpdateIcon(r.ix, r.iy, r.iw, r.h, k);
+}
+enum UpdRowHit { UPD_HIT_NONE, UPD_HIT_VERSION, UPD_HIT_ACTION };
+[[maybe_unused]] static int updRowAt(const UpdRow& r, int x, int y) {
+    if (y < r.iy || y >= r.iy + r.h) return UPD_HIT_NONE;
+    if (x >= r.ihx && x < r.ihx + r.ihw) return UPD_HIT_ACTION;
+    if (r.thw > 0 && x >= r.thx && x < r.thx + r.thw) return UPD_HIT_VERSION;
+    return UPD_HIT_NONE;
 }
 
 // "25/11/2026 09:30": la data di DESIGN §9 sempre intera, anche per oggi e ieri (una regola sola)
