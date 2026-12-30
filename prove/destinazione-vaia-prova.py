@@ -1278,6 +1278,56 @@ def main():
            disegnato(pref_cartella) and icona("recente") != pref_cartella)
 
     @blocco
+    def vai_a_cartella_rinominata():
+        # La cartella aperta rinominata da fuori con «Vai a» aperto (l'osservatore la segue): la riga di uno zip si
+        # rifà, e Invio apre lo zip dov'è adesso. La cartella «aaa» viene prima dello zip nella lista: se «Vai a» si
+        # fosse chiuso, Invio aprirebbe lei
+        qui, dopo = os.path.join(RADICE, "rinomina"), os.path.join(RADICE, "rinomina-dopo")
+        os.makedirs(os.path.join(qui, "aaa"))
+        open(os.path.join(qui, "dentro.zip"), "wb").write(b"PK\x05\x06" + b"\0" * 18)
+        da_capo()
+        w.apri(os.path.abspath(exe), qui)
+        w.con([CTRL], ord("P"))
+        time.sleep(0.3)
+        w.testo("dentro.zip")
+        time.sleep(1.2)
+        os.rename(qui, dopo)
+        time.sleep(1.5)
+        w.deve(dopo)
+        w.tasto(ENTER)
+        time.sleep(1.5)
+        ok("«Vai a», cartella aperta rinominata: Invio sulla riga di uno zip apre lo zip dov'è adesso (%s)",
+           os.path.normcase(w.cartella()) == os.path.normcase(os.path.join(dopo, "dentro.zip")), w.cartella())
+
+    @blocco
+    def vai_a_verifica_scaduta():
+        # La stessa rinomina, con la verifica rifatta più lenta del tetto: allo scadere non si apre lo zip della
+        # cartella di prima, «Vai a» resta aperto e l'Invio dopo, a verifica arrivata, apre quello nuovo. Il nome
+        # non somiglia a nessun recente né preferito, o allo scadere si aprirebbe quello (come con «Esegui»)
+        qui, dopo = os.path.join(RADICE, "lenta"), os.path.join(RADICE, "lenta-dopo")
+        os.makedirs(os.path.join(qui, "aaa"))
+        open(os.path.join(qui, "kqxjwy.zip"), "wb").write(b"PK\x05\x06" + b"\0" * 18)
+        da_capo()
+        os.environ["ZF_VERIFICA_LENTA"] = "3000"
+        try:
+            w.apri(os.path.abspath(exe), qui)
+        finally:
+            del os.environ["ZF_VERIFICA_LENTA"]
+        w.con([CTRL], ord("P"))
+        time.sleep(0.3)
+        w.testo("kqxjwy.zip")
+        time.sleep(7.5)  # due verifiche di fila: del primo carattere e del testo intero
+        os.rename(qui, dopo)
+        time.sleep(1.5)
+        w.deve(dopo)
+        w.tasto(ENTER)
+        time.sleep(4.5)  # scade il tetto (GOTO_RUN_WAIT_MAX), poi arriva l'esito
+        w.tasto(ENTER)
+        time.sleep(1.5)
+        ok("«Vai a», verifica scaduta dopo la rinomina: non si apre il percorso di prima, l'Invio dopo apre lo zip (%s)",
+           os.path.normcase(w.cartella()) == os.path.normcase(os.path.join(dopo, "kqxjwy.zip")), w.cartella())
+
+    @blocco
     def indietro_in_un_altro_ordine():
         # aperta per nome e lasciata senza muovere il cursore, poi l'ordine passa a Destinazione: Indietro non
         # porta la lista dalla vecchia prima voce

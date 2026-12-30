@@ -16,16 +16,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z]f: `/code-review` e `/controllo` della 1.0.0-beta.18, rilievi minori non corretti** (rilascio della beta.18).
-  - `goto.cpp` (`gotoExec`): la riga di uno zip (`dir == -2`) non rifà la verifica se la cartella aperta cambia nome.
-    Invio dopo la rinomina darebbe «percorso non trovato»; caso stretto, non provato.
-  - `launcher.cpp` (`launcherNoticeWait`) legge lo stato privato di `core/popup.cpp` (`NoticeLock`,
-    `g_noticeRunning`): serve un richiamo del motore (`dev-core`).
-  - `devguard.cpp`, solo build di prova: `devOpen` somiglia a `finalPathOf` (`watch.cpp`); il costo di
-    `devListedInside` non ha una riga «Misurato:» in ARCHITETTURA.
-  - `drag.cpp` (`dropProbe`, solo build di prova) legge il file di `ZF_PROVA_RILASCIO` sul thread dell'interfaccia:
-    scrivere l'eccezione in `/controllo`, o passare il percorso nel messaggio.
-  - `/controllo`, «Eccezioni scritte»: manca `CmpVisit` (memoria condivisa tra il lavoro del confronto e il timer 28).
+- [ ] **`/controllo`, «Eccezioni scritte»: mancano due righe** (rilascio della beta.18). Testo da aggiungere in
+  `.claude/skills/controllo/SKILL.md` (una sessione figlia non può scriverlo):
+  - `dropProbe` (`app/z-f/drag.cpp`, solo `ZF_DEV`) legge il file di `ZF_PROVA_RILASCIO` sul thread
+    dell'interfaccia: la prova lo chiede con un messaggio e aspetta la risposta.
+  - `CmpVisit` (`app/z-f/app.h`): il thread del confronto scrive la visita in corso e il thread dell'interfaccia la
+    legge (timer 28) senza `PostMessage`, con operazioni atomiche: una visita ferma in una sola chiamata del disco
+    non manda messaggi.
 
 - [ ] **[z]t: la riga grigia di un processo finito resta in una vista filtrata** (218, visto da `zt-blocco-prova.py`; ramo
   `dev-zt`). Con un filtro attivo e dopo aver usato la tastiera, la riga è rimasta oltre 15 secondi. Causa non cercata:
@@ -35,21 +32,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `UI.scale` da `GetDpiForWindow` e non da `scaleInitial`, contro il DESIGN comune («Scala forzata»): le foto di [z]t a
   175% partirebbero alla scala dello schermo. Letto nel codice, non provato.
 
-- [ ] **[z]f: nel confronto Canc e Ctrl+Z portano le due liste in fondo** (prompt 216, a messaggi, tre volte su tre). Due
-  cartelle da 80 file, lista in cima, un file di sinistra eliminato (la vista resta in cima) e rimesso con Ctrl+Z: il file
-  torna, ma le due liste scorrono fino alle ultime righe e in vista non c'è nessuna selezione. Causa non cercata; in una
-  finestra senza confronto non provato. Si rivede con `confronto-prova.py gesti` (foto `-gesti-10-annulla.png`).
-
 - [ ] **[z]f: `confronto-prova.py` rifà per conto suo i gesti a messaggi e la cattura** (216, `/controllo`).
   `ProvaMsg` (`premuti`, `tasto`, `scrivi`, `clicca`, `cattura`, `png_grezzo`) ripete `finti.Finestra` e
   `finestra-prova.py`, e il suo `premuti` non controlla che i modificatori restino premuti. Non si importano com'è perché
   `finestra-prova.py` e `finestre-prova.py` mettono i loro `argtypes` sulle stesse DLL (`ctypes.windll`). Da fare: i gesti e
   la cattura in un modulo con DLL sue (`WinDLL`), usato da tutti e due; `finestra-prova.py` è uguale in [z]t.
-
-- [ ] **[z]f: il launcher guarda lo stato interno dell'avviso a comparsa del motore** (215, `/controllo`).
-  `launcherNoticeWait` (`app/z-f/launcher.cpp`) legge `g_noticeRunning` sotto `NoticeLock`, che sono di
-  `core/popup.cpp`: un cambio del motore lì romperebbe l'attesa di «Icona non tolta» senza avvisi. Da fare sul
-  ramo `dev-core`: una funzione del motore che dice se un avviso è ancora a schermo (o che lo aspetta), e [z]f la usa.
 
 - [ ] **[z]f: la fermata delle suite a messaggi guarda solo i tasti** (219, `/code-review`). `controlla_gesto`
   (`prove/finti.py`) non copre il rilascio finto di file (`filtro-casella-prova.py`), le voci di menu che eliminano o

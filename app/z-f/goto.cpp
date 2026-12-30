@@ -168,7 +168,7 @@ struct GoExec {
     bool wait = false;
     bool waitTab = false;         // in una scheda nuova
     bool waitFirst = false;       // la scelta era la prima voce: se l'esito dice "Esegui", quella diventa la riga
-    bool waitHasPath = false;     // la voce scelta ha un percorso (non "Esegui", non lista vuota)
+    bool waitHasPath = false;     // la voce scelta ha un percorso (non la riga della verifica, non lista vuota)
     std::wstring waitPath;
     double waitAt = 0;
 };
@@ -363,6 +363,9 @@ static void goRunJob(std::unique_ptr<GoRun> r) {
         if (!ShellExecuteExW(&sei)) { r->err = GetLastError(); if (!r->err) r->err = ERROR_GEN_FAILURE; }
         if (SUCCEEDED(co)) CoUninitialize();
     } else {
+#ifdef ZF_DEV
+        testDelay(L"ZF_VERIFICA_LENTA"); // prove: ZF_VERIFICA_LENTA=<ms>, una verifica lenta come su una rete
+#endif
         r->found = runAnalyze(r->text, r->cwd, r->prog, r->params, r->slow);
     }
     r->ms = nowMs() - t0;
@@ -410,7 +413,7 @@ static void gotoRunAsk(const std::wstring& t) {
 }
 
 // La cartella aperta non è più quella della verifica (rinominata con "Vai a" aperto): si rifà, o "Esegui" partirebbe
-// nella cartella di prima. Vero se c'è un esito da aspettare
+// nella cartella di prima e la riga di uno zip aprirebbe il percorso di prima. Vero se c'è un esito da aspettare
 static bool gotoRunReask() {
     GoExec& X = GT.ex;
     const std::wstring cwd = gotoRunCwd();
@@ -961,11 +964,15 @@ static void gotoGo(const std::wstring& p, bool newTab) {
     else navigate(p, 1, L"");
 }
 
+// La voce i viene dalla verifica ("Esegui", o il percorso di uno zip): è in cima, e finché se ne aspetta una nuova
+// il suo percorso non vale
+static bool gotoRunRow(int i) { return GT.execRow && i == 0; }
+
 // La verifica del testo di adesso è ancora in corso: si ricorda la scelta (la voce per percorso, perché l'elenco
 // cambia quando l'esito arriva) e si aspetta. Un secondo Invio o clic cambia la scelta, non l'inizio dell'attesa
 static void gotoWaitStart(int i, bool newTab) {
     GoExec& X = GT.ex;
-    bool valid = i >= 0 && i < (int)GT.res.size() && GT.res[i].dir != -3; // "Esegui" di prima: nessun percorso
+    bool valid = i >= 0 && i < (int)GT.res.size() && !gotoRunRow(i);
     if (i >= 0 && i < (int)GT.res.size()) GT.hot = i; // l'anello sta sulla voce attiva: un clic su un'altra riga la sceglie
     X.waitTab = newTab;
     X.waitFirst = i <= 0;
@@ -982,7 +989,7 @@ static void gotoWaitTimer();
 
 // L'esito è arrivato (o è scaduto il tetto): si fa quello che Invio avrebbe fatto con l'esito in mano. Se la scelta
 // era la prima voce, "Esegui" (uno zip da solo invece si apre); altrimenti la voce scelta, o la prima dell'elenco
-// se la scelta era la riga di prima. Allo scadere, la voce senza "Esegui"
+// se la scelta era la riga di prima. Allo scadere, la voce senza la riga della verifica
 static void gotoWaitDone(bool timedOut) {
     GoExec& X = GT.ex;
     double ms = nowMs() - X.waitAt;
@@ -1004,9 +1011,9 @@ static void gotoWaitDone(bool timedOut) {
         if (gotoRunLaunch()) gotoClose();
         return;
     }
-    if (!has) { // la scelta era "Esegui" di prima, o l'elenco era vuoto: la prima voce che c'è
-        for (const GoRes& r : GT.res)
-            if (r.dir != -3) { p = gotoResPath(r); has = true; break; }
+    if (!has) { // la scelta era la riga della verifica di prima, o l'elenco era vuoto: la prima voce che c'è
+        const size_t k = GT.execRow ? 1 : 0;
+        if (k < GT.res.size()) { p = gotoResPath(GT.res[k]); has = true; }
     }
     if (has) gotoGo(p, tab);
     else if (timedOut) notice(L"La verifica del comando non ha risposto", false); // niente voce da aprire: Invio non resta muto
@@ -1036,8 +1043,10 @@ static void gotoExec(int i, bool newTab) {
         }
         return;
     }
+    // La riga "Esegui" o quella di uno zip vengono dalla verifica nella cartella aperta di allora: rinominata intanto,
+    // si rifà e si aspetta l'esito (gotoWaitDone), o si aprirebbe il percorso di prima
+    if (gotoRunRow(i) && gotoRunReask()) { gotoWaitStart(i, newTab); return; }
     if (GT.res[i].dir == -3) { // "Esegui": Ctrl+Invio e clic centrale fanno lo stesso
-        if (gotoRunReask()) { gotoWaitStart(i, newTab); return; }
         if (gotoRunLaunch()) gotoClose();
         return;
     }

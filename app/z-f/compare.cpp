@@ -53,12 +53,13 @@ ZF_WORK(WM_APP_COMPARE, CmpRes)
 
 static inline bool cmpIsDir(const Entry& x) { return (x.attr & FILE_ATTRIBUTE_DIRECTORY) != 0; }
 
-// Come keyCmp di listing.cpp, ma su due copie (CmpSide) e senza lo spareggio col nome. Cartelle prima, poi
-// la chiave naturale del nome (lo stesso ordine di Listing::order per nome), senza lo
+// Come keyCmp di listing.cpp, ma su due lati (le copie, CmpSide, o le liste, Listing: servono le sole chiavi).
+// Cartelle prima, poi la chiave naturale del nome (lo stesso ordine di Listing::order per nome), senza lo
 // spareggio col nome: due nomi con la stessa chiave ("e" ed "è") sono "dello stesso gruppo" e li distingue
-// cmpMerge dal nome minuscolo, perché lo spareggio di order usa il nome com'è e quello dell'altra lista
-// può andare in un altro ordine
-static inline int cmpKeyCmp(const CmpSide& a, const Entry& x, const CmpSide& b, const Entry& y) {
+// cmpMerge dal nome minuscolo, perché lo spareggio di order usa il nome com'è e quello dell'altra lista può
+// andare in un altro ordine
+template <class SideA, class SideB>
+static inline int cmpKeyCmp(const SideA& a, const Entry& x, const SideB& b, const Entry& y) {
     bool dx = cmpIsDir(x), dy = cmpIsDir(y);
     if (dx != dy) return dx ? -1 : 1;
     uint32_t n = std::min(x.keyLen, y.keyLen);
@@ -804,16 +805,64 @@ static void cmpRowsCursorToView() {
     cursorToViewNow();
 }
 
+// Quanto lontano si cerca: le voci tolte di fila tra le due letture che cmpCarryMatch salta (oltre, cerca per
+// nome), e le righe con la stessa chiave tra cui cmpCarryNew cerca la compagna di una voce nuova
+static constexpr size_t kCarryAhead = 32;
+
+// Le voci nuove di una rilettura (fresh, della lista l del lato s) nelle righe portate (rows, per nome): ognuna al
+// suo posto per nome e, se di là c'è una riga di una sola voce con lo stesso nome (un file tolto e rimesso, uno
+// copiato dall'altro lato), nella stessa riga, con lo stato che darà cmpMerge. La vista di prima del risultato è
+// così già quella di dopo: la voce tornata non compare per un istante in fondo, dove il cursore messo su di lei
+// (Annulla, Nuova cartella) porterebbe lo scorrimento, che resterebbe lì. Due casi aspettano il risultato: a
+// chiave uguale (foto1 e foto01) la voce nuova, con o senza compagna, può cambiare riga, perché cmpMerge segue
+// l'ordine di sinistra; oltre kCarryAhead righe con la stessa chiave la compagna non si cerca. Chi resta senza
+// compagna non prende uno stato nella lista (Listing::cmp): che di là non c'è lo dice il risultato, e Copia →
+// intanto non la copia
+static void cmpCarryNew(std::vector<CmpRow>& rows, Listing* l, int s, Listing* other, std::vector<uint32_t>& fresh) {
+    std::sort(fresh.begin(), fresh.end(), [&](uint32_t a, uint32_t b) {
+        int c = cmpKeyCmp(*l, l->e[a], *l, l->e[b]);
+        return c ? c < 0 : a < b;
+    });
+    // La riga w contro la voce x di l: <0 la riga viene prima
+    auto rowCmp = [&](const CmpRow& w, const Entry& x) {
+        const uint32_t mine = s ? w.b : w.a, his = s ? w.a : w.b;
+        const Listing& from = mine != CMP_NOENT ? *l : *other;
+        return cmpKeyCmp(from, from.e[mine != CMP_NOENT ? mine : his], *l, x);
+    };
+    std::vector<CmpRow> out;
+    out.reserve(rows.size() + fresh.size());
+    size_t r = 0;
+    for (uint32_t i : fresh) {
+        const Entry& x = l->e[i];
+        while (r < rows.size() && rowCmp(rows[r], x) < 0) out.push_back(rows[r++]);
+        bool paired = false;
+        for (size_t k = r; !paired && k < rows.size() && k < r + kCarryAhead && rowCmp(rows[k], x) == 0; k++) {
+            uint32_t& mine = s ? rows[k].b : rows[k].a;
+            const uint32_t his = s ? rows[k].a : rows[k].b;
+            if (mine != CMP_NOENT || wcscmp(l->lowerName(x), other->lowerName(other->e[his]))) continue;
+            mine = i;
+            rows[k].stato = cmpStateOf(l->e[i], other->e[his], A.cmpByContent);
+            l->cmp[i] = rows[k].stato;
+            if (his < other->cmp.size()) other->cmp[his] = rows[k].stato;
+            paired = true;
+        }
+        if (paired) continue;
+        CmpRow w;
+        (s ? w.b : w.a) = i;
+        w.stato = CMP_ONLY;
+        out.push_back(w);
+    }
+    out.insert(out.end(), rows.begin() + r, rows.end());
+    rows.swap(out);
+}
+
 // Le righe unite di prima per la lista riletta l (cmpCarry), finché non arriva il risultato nuovo: ogni voce di
 // prima passa alla sua nuova posizione (nm: indice di prima → indice nuovo, CMP_NOENT se non l'ha trovata), una
-// voce sparita lascia la riga all'altro lato (solo qui), una voce nuova ha una riga sua in fondo. Così la vista dei
-// due riquadri resta quella allineata (cmpRowsValid vale) invece di cadere alla vista normale per il tempo del
+// voce sparita lascia la riga all'altro lato (solo qui), una voce nuova va al suo posto (cmpCarryNew). Così la vista
+// dei due riquadri resta quella allineata (cmpRowsValid vale) invece di cadere alla vista normale per il tempo del
 // calcolo: a 100.000 voci per lato un fotogramma intermedio si vedeva a ogni rilettura (registro, prova `rilettura 100k`).
-// Le righe nuove stanno in fondo anche se sono cartelle (le prime cmpDirs righe sono quelle di prima): per qualche
-// decina di ms, finché non arriva il risultato, una cartella nuova sta tra i file e un file nuovo non è al suo posto
-// per nome, per ogni colonna
 // s: il lato di l; other: la lista dell'altro lato, che non è cambiata
-static void cmpCarryRows(const Listing* l, int s, const Listing* other, const std::vector<uint32_t>& nm) {
+static void cmpCarryRows(Listing* l, int s, Listing* other, const std::vector<uint32_t>& nm) {
     std::vector<CmpRow> rows;
     rows.reserve(A.pair.cmpRows.size() + 8);
     std::vector<uint8_t> seen(l->e.size(), 0);
@@ -826,13 +875,9 @@ static void cmpCarryRows(const Listing* l, int s, const Listing* other, const st
         }
         if (w.a != CMP_NOENT || w.b != CMP_NOENT) rows.push_back(w);
     }
-    for (uint32_t i = 0; i < (uint32_t)l->e.size(); i++) {
-        if (seen[i]) continue;
-        CmpRow w;
-        (s ? w.b : w.a) = i;
-        w.stato = CMP_ONLY;
-        rows.push_back(w);
-    }
+    std::vector<uint32_t> fresh;
+    for (uint32_t i = 0; i < (uint32_t)l->e.size(); i++) if (!seen[i]) fresh.push_back(i);
+    if (!fresh.empty()) cmpCarryNew(rows, l, s, other, fresh);
     A.pair.cmpRows.swap(rows);
     A.pair.cmpDirs = cmpRowDirs(s ? other->e : l->e, s ? l->e : other->e, A.pair.cmpRows);
     A.pair.cmpLen[s] = (uint32_t)l->e.size();
@@ -840,11 +885,10 @@ static void cmpCarryRows(const Listing* l, int s, const Listing* other, const st
     cmpGenNew(); // un risultato (o un lotto del lavoro lungo) delle righe di prima non vale più: gli indici sono cambiati
 }
 
-static constexpr size_t kCarryAhead = 32; // voci tolte di fila tra le due letture che la ricerca in avanti salta: oltre, si cerca per nome (cmpCarryMatch)
-
 // L'abbinamento di cmpCarry, senza lo stato della finestra (la prova lo guarda da sola, prove\confronto-stato-prova.cpp):
-// l->cmp (della misura di l->e, già a CMP_NONE) prende lo stato della voce di old con lo stesso nome; nm, se c'è
-// (misura di old->e, a CMP_NOENT), l'indice nuovo di ogni voce di prima. Dà quante voci ha abbinato
+// l->cmp (della misura di l->e, già a CMP_NONE) prende lo stato della voce di old con lo stesso nome e la stessa
+// natura (un file diventato cartella è una voce nuova: le cartelle stanno prima); nm, se c'è (misura di old->e, a
+// CMP_NOENT), l'indice nuovo di ogni voce di prima. Dà quante voci ha abbinato
 static size_t cmpCarryMatch(const Listing* old, Listing* l, std::vector<uint32_t>* nm) {
     const size_t on = std::min(old->e.size(), old->cmp.size());
     size_t j = 0, matched = 0;
@@ -852,7 +896,7 @@ static size_t cmpCarryMatch(const Listing* old, Listing* l, std::vector<uint32_t
     for (size_t i = 0; i < l->e.size() && j < on; i++) {
         const wchar_t* n = l->lowerName(l->e[i]);
         for (size_t k = j; k < on && k <= j + kCarryAhead; k++) {
-            if (wcscmp(n, old->lowerName(old->e[k]))) continue;
+            if (cmpIsDir(l->e[i]) != cmpIsDir(old->e[k]) || wcscmp(n, old->lowerName(old->e[k]))) continue;
             l->cmp[i] = old->cmp[k];
             usedOld[k] = 1;
             if (nm) (*nm)[k] = (uint32_t)i;
@@ -871,7 +915,7 @@ static size_t cmpCarryMatch(const Listing* old, Listing* l, std::vector<uint32_t
         for (size_t i = 0; i < l->e.size() && !left.empty(); i++) {
             if (l->cmp[i] != CMP_NONE) continue;
             auto it = left.find(std::wstring_view(l->lowerName(l->e[i])));
-            if (it == left.end()) continue;
+            if (it == left.end() || cmpIsDir(l->e[i]) != cmpIsDir(old->e[it->second])) continue;
             l->cmp[i] = old->cmp[it->second];
             if (nm) (*nm)[it->second] = (uint32_t)i;
             matched++;
@@ -895,7 +939,7 @@ static void cmpCarry(const Listing* old, Listing* l) {
     l->cmp.assign(l->e.size(), (uint8_t)CMP_NONE);
     const int s = pairSideOf(pairHereId());
     const int ko = paneIndex(A.pair.pane[1 - s]);
-    const Listing* other = ko < 0 ? nullptr : paneSt(ko).cur;
+    Listing* other = ko < 0 ? nullptr : paneSt(ko).cur;
     bool rows = other && A.pair.cmpId[s] == old->id && A.pair.cmpId[1 - s] == other->id &&
                       A.pair.cmpLen[s] == old->e.size() && A.pair.cmpLen[1 - s] == other->e.size();
     std::vector<uint32_t> nm;

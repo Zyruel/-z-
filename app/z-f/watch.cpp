@@ -48,13 +48,10 @@ static HANDLE watchOpen(const std::wstring& path) {
     return h == INVALID_HANDLE_VALUE ? nullptr : h;
 }
 
-// Il percorso vero di una cartella aperta, senza il prefisso \\?\ ("" se Windows non lo dà). Solo su
-// un thread: in rete è una domanda al server
+// Il percorso vero di una cartella aperta (finalPathRaw, listing.cpp), senza il prefisso \\?\ ("" se Windows non lo
+// dà). Solo su un thread
 static std::wstring finalPathOf(HANDLE h) {
-    wchar_t np[2048];
-    DWORD r = GetFinalPathNameByHandleW(h, np, 2048, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
-    if (!r || r >= 2048) return L"";
-    std::wstring n = np;
+    std::wstring n = finalPathRaw(h);
     if (n.compare(0, 8, L"\\\\?\\UNC\\") == 0) n = L"\\\\" + n.substr(8);
     else if (n.compare(0, 4, L"\\\\?\\") == 0) n = n.substr(4);
     return n;

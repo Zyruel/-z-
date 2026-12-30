@@ -13,6 +13,7 @@ static const wchar_t* const kDevRefused = L"Build di prova: fuori dalla cartella
 static const wchar_t* const kDevNoMove = L"Build di prova: fuori dalla cartella delle prove il trascinamento non sposta";
 
 static std::wstring longPath(const std::wstring& p); // listing.cpp
+static std::wstring finalPathRaw(HANDLE h);          // listing.cpp
 
 // Il segno del rifiuto e la riga nel registro, senza percorso
 static void devRefuse() {
@@ -43,10 +44,8 @@ static bool devOpen(const std::wstring& p, DevId& id, std::wstring* truePath = n
     BY_HANDLE_FILE_INFORMATION fi = {};
     bool ok = GetFileInformationByHandle(h, &fi) != 0;
     if (ok && truePath) {
-        std::vector<wchar_t> buf(32768);
-        const DWORD n = GetFinalPathNameByHandleW(h, buf.data(), (DWORD)buf.size(), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
-        ok = n > 0 && n < buf.size();
-        if (ok) truePath->assign(buf.data(), n);
+        *truePath = finalPathRaw(h);
+        ok = !truePath->empty();
     }
     CloseHandle(h);
     id.volume = fi.dwVolumeSerialNumber;

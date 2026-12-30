@@ -1546,7 +1546,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - **l'attesa dell'esito:** dopo `LOADING_AFTER` un anello a destra della voce attiva dice che si
     aspetta; Esc annulla l'attesa (e basta), come un altro tasto (anche Alt+tasto; non F12 né i
     modificatori da soli, anche il tasto Windows) o il testo che cambia. Oltre `GOTO_RUN_WAIT_MAX`
-    (1,5 s, un server che non risponde) apre la voce senza "Esegui";
+    (1,5 s, un server che non risponde) apre la voce senza "Esegui" né lo zip da verificare di nuovo;
   - i nomi senza percorso si cercano nella cartella aperta, poi nel PATH e tra i programmi registrati;
     con un percorso il file deve esistere com'è scritto. Il programma parte con la cartella aperta come
     cartella di lavoro (in Questo PC e negli zip, con il profilo dell'utente);

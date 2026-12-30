@@ -55,6 +55,9 @@ il controllo negli script non basta.
 - **Sul thread dell'interfaccia**, per Taglia e per il «sposta» del trascinamento, non si apre
   niente: la lettura della cartella lo ha già saputo (`Listing::devInside`). Lì il testo del percorso
   deve cominciare dalla radice: scritto in un altro modo (anche `\\localhost\C$`) conta come fuori.
+  **Misurato** (30/12/2026, `z-f-dev.exe`, disco locale, 200 chiamate): `devListedInside` fuori dalla
+  radice 0,2 µs (solo il testo); sulla radice 0,12–0,17 ms, 5 cartelle sotto 0,32 ms (apre una
+  cartella per livello), sul thread di lettura e fuori dai tempi di F12.
 - Un rifiuto dà l'avviso «Build di prova: fuori dalla cartella delle prove…» e una riga nel
   registro, senza il percorso.
 - **`--file-veri`** spegne il blocco per quel processo (argomento d'avvio; il riavvio non lo passa).
@@ -2796,16 +2799,22 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     esito).
   - **La rilettura.** Una lista riletta (`listReload`) non fa cadere le righe: `cmpCarry` porta lo
     stato delle voci per nome e `cmpCarryRows` le righe (ogni voce passa alla sua posizione nuova,
-    una voce sparita lascia la riga all'altro lato, una voce nuova ha una riga «solo qui» in fondo;
-    `cmpRowDirs` rifà `dirs`, `cmpGenNew` toglie valore al lavoro in volo), così i due
-    riquadri restano allineati fino all'esito.
-  - **L'abbinamento per nome** (`cmpCarryMatch`). La ricerca guarda 32 voci avanti nella lista di
-    prima (le due letture hanno le voci nello stesso ordine); le voci rimaste senza compagna (una
-    cancellazione di massa) si cercano per nome in una tabella delle sole voci di prima non abbinate
-    (`usedOld`, chiavi che sono viste sui nomi di prima), costruita solo se ne restano da tutte e due le
-    parti. Se anche così sono cambiate più di 32 voci da entrambe le parti, le righe cadono: vista normale
-    fino all'esito. Misurato (`prove\confronto-stato-prova.cpp`, 100.000 voci con 50.000 tolte di fila,
-    il caso peggiore): 17–18 ms.
+    una voce sparita lascia la riga all'altro lato; `cmpRowDirs` rifà `dirs`, `cmpGenNew` toglie
+    valore al lavoro in volo), così i due riquadri restano allineati fino all'esito.
+  - **Le voci nuove di una rilettura** (`cmpCarryNew`) vanno subito al loro posto per nome, nella riga
+    di quella con lo stesso nome di là se è di un lato solo, con lo stato che darà `cmpMerge`: il
+    cursore messo su una voce tornata (Annulla) la trova già dove resterà, salvo nomi con la stessa
+    chiave (`foto1` e `foto01`). Misurato
+    (`prove\confronto-stato-prova.cpp`, 100.000 righe e 100.000 voci nuove insieme): 10 ms se la
+    lista è già per nome, 41–60 ms in ordine a caso.
+  - **L'abbinamento per nome** (`cmpCarryMatch`), tra voci della stessa natura (un file diventato
+    cartella è una voce nuova). La ricerca guarda 32 voci avanti nella lista di prima (le due letture
+    hanno le voci nello stesso ordine); le voci rimaste senza compagna (una cancellazione di massa) si
+    cercano per nome in una tabella delle sole voci di prima non abbinate (`usedOld`, chiavi che sono
+    viste sui nomi di prima), costruita solo se ne restano da tutte e due le parti.
+  - **Le righe che cadono:** se anche così sono cambiate più di 32 voci da entrambe le parti, vista
+    normale fino all'esito. Misurato (`prove\confronto-stato-prova.cpp`, 100.000 voci con 50.000 tolte
+    di fila, il caso peggiore dell'abbinamento): 17–18 ms.
   - **La copia delle liste a ogni rilettura (limite).** `cmpStart` copia sul thread UI `e`, `keys` e
     `lower` dei due lati a ogni arrivo di una lista (`cmpSnap`): con 100.000 voci per lato circa 2,5 ms
     (F12 «confronto»), una volta per rilettura, già raggruppata dall'osservatore (`WATCH_BATCH`). La
@@ -4117,8 +4126,9 @@ F12):
     quella corrente del processo), poi App Paths (`HKCU`, `HKLM`, sola lettura);
   - la cartella di lavoro è la cartella aperta di quando il testo è cambiato (`gotoRunAsk`); in Questo PC
     e dentro uno zip il lancio usa il profilo dell'utente (`USERPROFILE`), come Esegui, e i nomi senza
-    percorso si cercano solo nel PATH. Se al momento di "Esegui" la cartella aperta è un'altra (rinominata
-    con "Vai a" aperto), la verifica si rifà e l'Invio la aspetta (`gotoRunReask`);
+    percorso si cercano solo nel PATH. Se al momento di "Esegui", o dell'Invio sulla riga di uno zip
+    trovato con la verifica, la cartella aperta è un'altra (rinominata con "Vai a" aperto), la verifica
+    si rifà e l'Invio la aspetta (`gotoRunReask`);
   - la riga ("Esegui:", `GoRes::dir == -3`, icona del file con le regole della lista: `iconForFile`) si
     inserisce in cima a `gotoSearch` se l'esito è per il testo scritto; arrivando dopo il tasto,
     `onGotoRun` rifà la ricerca e la rende la voce attiva, salvo che si sia già scelta un'altra voce.
@@ -4132,7 +4142,9 @@ F12):
     "Esegui" se c'è e la scelta era la prima voce, altrimenti la voce scelta (o la prima dell'elenco, se
     la scelta era la riga rimasta di prima);
   - il tetto dell'attesa è `ui::GOTO_RUN_WAIT_MAX` (1500 ms, timer 25, `gotoWaitTimer`): scaduto, si apre
-    la voce senza "Esegui" e il registro scrive "vai a: Invio senza esito della verifica"; un'attesa
+    la voce senza la riga della verifica (`gotoRunRow`: "Esegui" o lo zip) e il registro scrive
+    "vai a: Invio senza esito della verifica" (nella build di prova `ZF_VERIFICA_LENTA=<ms>` allunga
+    la verifica); un'attesa
     finita oltre `LOG_RUN_WAIT` (50 ms) si scrive pure. L'anello (`drawSpinner`) compare sulla voce
     attiva dopo `LOADING_AFTER`. Una verifica alla volta resta: una bloccata su un server spento (21 s
     nella prova) fa aspettare le seguenti, e il tetto è ciò che libera Invio;
@@ -4426,7 +4438,7 @@ di comando.
     il menu e l'opzione lo dicono (il bit 3 di `WM_APP_ICONAUTO`);
   - dal menu è l'avviso a comparsa del motore (`launcherAct`, `popupError`), senza finestre; vive quanto
     il processo, quindi il thread del menu aspetta che il motore non ne abbia più (`launcherNoticeWait`,
-    che guarda `g_noticeRunning`), salvo un riavvio per aggiornamento (`g_restartAll`);
+    con `popupNoticeBusy`), salvo un riavvio per aggiornamento (`g_restartAll`);
     - nel processo di solo menu aspetta prima di uscire; finché aspetta, un altro clic sull'icona con
       [z]f spento non ne apre un altro (`g_iconMenuProc`);
     - in un [z]f acceso aspetta dopo aver liberato `g_menuBusy` (il thread conta in `g_winCount`: le

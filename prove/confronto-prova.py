@@ -725,6 +725,10 @@ def prova_gesti(p, args):
     # 7. Canc su f001 a sinistra: nel Cestino (vero, il file è finto), e Ctrl+Z lo rimette
     p.clicca(SINISTRA, riga(2))
     s = solo_finti(p, base)
+    # Le righe in vista delle due liste prima di Canc, con f001 selezionata: dopo Ctrl+Z devono essere le stesse
+    # (il file torna alla sua riga, selezionato, e le liste non scorrono)
+    righe = lambda: p.cattura(w)[AREA[0] * 4 * (riga(0) - 13):AREA[0] * 4 * (riga(19) + 13)]
+    prima = righe()
     p.tasto(VK_DEL)
     time.sleep(2.5)
     p.png(w, PNG + "-gesti-9-canc.png")
@@ -733,8 +737,12 @@ def prova_gesti(p, args):
     time.sleep(2.5)
     p.png(w, PNG + "-gesti-10-annulla.png")
     esiti.ok("gesti: Canc accanto a una riga vuota, e Ctrl+Z", s == ["f001.txt"] and via and esiste("a", "f001.txt"))
+    punti = p.diversi(prima, righe())
+    s = copiati(p)
+    esiti.ok("gesti: dopo Ctrl+Z le liste restano dov'erano, con la voce tornata selezionata (%s)",
+             punti == 0 and s == ["f001.txt"], "%d punti diversi, %s" % (punti, s))
     # 8. F2 su f002 a sinistra: rinominata, e Ctrl+Z
-    p.tasto(VK_HOME)      # dopo il Ctrl+Z la vista è in fondo (da-sistemare.md)
+    p.tasto(VK_HOME)
     time.sleep(0.8)
     p.clicca(SINISTRA, riga(3))
     s = solo_finti(p, base)
