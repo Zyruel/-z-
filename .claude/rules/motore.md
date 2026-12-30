@@ -108,6 +108,9 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
   - lo stato del motore di una finestra (`core/stato.cpp`): `coreStateNew` e `coreStateFree`,
     chiamati dall'app con il suo stato; l'altezza di una riga `rowHeightNow` (`core/ui.h`) e la
     misura delle icone della shell `iconSetScaled` (al cambio di DPI la rifà il motore);
+  - la riga della versione (`core/update.cpp`): `updRowLayout`/`updRowDraw`/`updRowAt`, con il
+    clic sulla versione `updOpenRelease` (le novità) e sul glifo `updClick` (aggiorna, apre la
+    Release o controlla): non si riscrivono in un'app;
   - l'aggiornamento (`core/update.cpp`): `updCheck`, `drawUpdateIcon`, il riavvio di tutte le
     finestre (`updRestartAll`, `restartLaunch`, con `appRestartSave`/`appRestartArgs`); nomi e tag
     da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`);
