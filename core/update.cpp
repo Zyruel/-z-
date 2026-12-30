@@ -904,7 +904,7 @@ static void updRestartAll();
 // Il clic su una versione nuova in UP_ADMIN (updMenuLabel, l'icona con lo scudo): lo scambio con il
 // consenso di amministratore di Windows, su un thread (il consenso aspetta l'utente), poi, se riesce,
 // il riavvio come per UP_READY. Il riavvio resta senza diritti: li ha avuti solo la shell, per il
-// lotto. L'app dà il suo clic (in [z]f updAction): in un altro stato non fa niente. restart: false solo
+// lotto. Lo chiama il clic (updClick): in un altro stato non fa niente. restart: false solo
 // per le prove, che non vogliono un secondo processo
 [[maybe_unused]] static void updAdminStart(bool restart = true) {
     AcquireSRWLockExclusive(&g_updLock);
@@ -1102,11 +1102,11 @@ static void updCleanRun(std::unique_ptr<UpdClean> c) {
 // quindi su un thread; se non va lo dice la finestra (WM_APP_UPDOPEN)
 struct UpdUrl { HWND hwnd; std::wstring url; };
 static void updUrlRun(std::unique_ptr<UpdUrl> u) {
-    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    INT_PTR r = (INT_PTR)ShellExecuteW(nullptr, L"open", u->url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    DWORD err = r <= 32 ? GetLastError() : 0;
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    bool ok = (INT_PTR)ShellExecuteW(nullptr, L"open", u->url.c_str(), nullptr, nullptr, SW_SHOWNORMAL) > 32;
+    DWORD err = ok ? 0 : GetLastError();
     if (SUCCEEDED(co)) CoUninitialize();
-    if (err) PostMessageW(u->hwnd, WM_APP_UPDOPEN, err, 0);
+    if (!ok) PostMessageW(u->hwnd, WM_APP_UPDOPEN, err ? err : ERROR_GEN_FAILURE, 0); // un errore senza codice si dice lo stesso
 }
 static void updOpenUrl(const std::wstring& url) {
     std::unique_ptr<UpdUrl> u(new UpdUrl{ UI.hwnd, url });
