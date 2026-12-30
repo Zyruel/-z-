@@ -34,7 +34,10 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
 5. **Coerenza dell'interfaccia** (§1.6 e §2–§9): **`docs/core/DESIGN.md` e il DESIGN dell'app sono
    vincolanti.** Si inventa solo per elementi davvero nuovi, e li si aggiunge al DESIGN (a quello
    comune se valgono per la suite). Tutti i valori visivi stanno in `core/theme.h` e si usano con
-   `px()`; un numero visivo scritto direttamente nel codice nuovo è un errore.
+   `px()`; un numero visivo scritto direttamente nel codice nuovo è un errore. **Una funzione che
+   un'altra app della suite ha già** si fa uguale, o si propone di portarla in `core/`, fin dove è
+   possibile (D-045): prima si guarda come la fa l'altra app, e una differenza si propone solo
+   dicendo che è una differenza.
 6. **Mai interrompere l'utente** (§1.7): niente finestre di dialogo nostre; si agisce e si avvisa
    con `notice()`.
 

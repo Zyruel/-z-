@@ -1,5 +1,5 @@
 # 226 · Motore: le tre voci da sistemare di aggiornamento e menu a comparsa
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Le tre voci del motore in `docs/z-f/da-sistemare.md` sono corrette o hanno il motivo scritto per restare.

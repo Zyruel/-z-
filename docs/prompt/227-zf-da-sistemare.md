@@ -1,5 +1,5 @@
 # 227 · [z]f: «Vai a» sullo zip e le due scelte del confronto
-Stato: pronto · Dopo: 226 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: 226 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Il Tab sulla riga di uno zip dà un segno mentre si riverifica, e le due voci "Da decidere" di [z]f sono decise.

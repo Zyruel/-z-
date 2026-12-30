@@ -38,7 +38,7 @@ del tag (D-013, D-014 in `locale/decisioni.md`): `core/update.cpp`, comune, guar
 
 | App | Versione | Prefisso del tag | File della Release | Note |
 | --- | --- | --- | --- | --- |
-| [z]f | `ZF_VERSION` in `app/z-f/id.h` | `ZF_TAG_RELEASE` in `app/z-f/id.h` (`v`, poi `z-f-v`; i tag: `'v*' 'z-f-v*'`) | `z-f-$V.exe`, `z-f-$V.exe.sig` | `NOVITA.md` |
+| [z]f | `ZF_VERSION` in `app/z-f/id.h` | `ZF_TAG_RELEASE` in `app/z-f/id.h` (`z-f-v`; i tag: `'z-f-v*'`) | `z-f-$V.exe`, `z-f-$V.exe.sig` | `NOVITA.md` |
 | [z]t | `ZF_VERSION` in `app/z-t/id.h` | `ZF_TAG_RELEASE` in `app/z-t/id.h` (`z-t-v`; i tag: `'z-t-v*'`) | `z-t-$V.exe`, `z-t-$V.exe.sig` | `docs/z-t/NOVITA.md` |
 
 Un'app nuova si aggiunge qui al suo primo rilascio, con la sua riga (i tag: `'<prefisso>*'`); i
@@ -52,27 +52,11 @@ già su `main`, che [z]f però non ha ancora pubblicato.
 
 ```
 ultimo() { git tag -l "$@" --sort=-creatordate | head -1; }
-U=$(ultimo 'v*' 'z-f-v*')        # [z]f
+U=$(ultimo 'z-f-v*')        # [z]f
 ```
 
 Nei comandi qui sotto `$V` è la versione (`1.0.0-beta.4`), senza prefisso, e `$T` il tag intero:
-il prefisso dell'app più la versione (`v1.0.0-beta.14`, poi `z-f-v1.0.0-beta.15`).
-
-**Il rilascio ponte di [z]f (D-014).** Le copie di [z]f fino alla 1.0.0-beta.13 riconoscono solo
-i tag `v…`; dal prompt 070 [z]f legge anche `z-f-v…` (`tagVersion`, in `core/update.cpp` dal
-prompt 081, prima in `app/z-f/update.cpp`: il controllo li guarda tutti e due). Il
-primo rilascio con quel codice è il ponte ed esce ancora con `v$V`; i successivi con `z-f-v$V`.
-Quale dei due è questo rilascio lo dice il codice dell'ultimo tag di [z]f:
-
-```
-last=$(git tag -l 'v*' 'z-f-v*' --sort=-creatordate | head -1)
-git grep -q tagVersion "$last" -- app/z-f/update.cpp core/update.cpp && echo "ponte già uscito" || echo "questo è il ponte"
-```
-
-- **Questo è il ponte:** `$T` = `v$V`, `ZF_TAG_RELEASE` resta `ZF_TAG_OLD`, e le note della
-  Release (passo 12) lo dicono.
-- **Ponte già uscito:** `$T` = `z-f-v$V`; al passo 3 `ZF_TAG_RELEASE` diventa `ZF_TAG`. Una volta
-  uscito il primo `z-f-v…`, questo paragrafo e il caso del ponte nei passi 3 e 12 si tolgono.
+il prefisso dell'app più la versione (`z-f-v1.0.0-beta.15`; fino alla 1.0.0-beta.14 era `v…`).
 
 ## Le app che escono (prima del passo 1)
 
@@ -89,7 +73,7 @@ non ha il motore di `dev-core`. Un exe si fa da `core/`, `app/<app>/` e `build.b
 quindi per ogni app con un tag:
 
 ```
-U=$(ultimo 'v*' 'z-f-v*')        # i tag dell'app, dalla tabella
+U=$(ultimo 'z-f-v*')        # i tag dell'app, dalla tabella
 git diff --quiet "$U" dev-core -- core/ build.bat && echo "motore uguale a $U" || echo "motore cambiato da $U"
 git log --oneline "$U..dev-core" -- core/ build.bat
 ```
@@ -156,15 +140,14 @@ seconda, qui [z]t):
 ## 1. La versione
 
 - Versione attuale: `grep -n ZF_VERSION app/z-f/id.h`; ultime Release di [z]f:
-  `git tag -l 'v*' 'z-f-v*' --sort=-creatordate | head -3` e `gh release list --limit 10` (ci sono
+  `git tag -l 'z-f-v*' --sort=-creatordate | head -3` e `gh release list --limit 10` (ci sono
   anche le altre app).
 - Con l'argomento, lo si controlla; senza, se ne propone una. Semantic Versioning (CLAUDE.md,
   "Versione"): `1.0.0-beta.N` le beta, `1.0.0-rc.N` le candidate, `1.0.0` la stabile; poi
   `1.0.1` per le correzioni, `1.1.0` per le funzioni nuove, `2.0.0` per i cambiamenti grossi.
   Durante le beta la proposta è la beta successiva; il passaggio a rc o alla stabile lo decide
   Zyruel.
-- **Verifica:** la versione è più alta dell'ultima pubblicata, `$T` è deciso (ponte o no, sopra) e
-  il tag non esiste (`git ls-remote --tags origin "$T"` vuoto). Si chiede a Zyruel di confermare la versione
+- **Verifica:** la versione è più alta dell'ultima pubblicata, e il tag `$T` non esiste (`git ls-remote --tags origin "$T"` vuoto). Si chiede a Zyruel di confermare la versione
   prima di cambiare qualsiasi file.
 
 ## 2. Verifiche prima di cominciare
@@ -206,23 +189,21 @@ gh auth status
   (`git log --oneline "$U..dev" -- core/ app/z-f/ build.bat`), `/code-review` (skill `code-review`,
   livello predefinito, senza `--fix`) sui cambiamenti da `$U` (`git diff "$U" dev -- core/ app/z-f/
   build.bat`, detto nell'argomento; come la skill prende un intervallo è Da verificare al primo
-  rilascio: se non lo prende, si dice a Zyruel prima di farla sul ramo intero). **Solo nel ciclo
-  della 1.0.0-beta.14** si aggiunge `src/` ai percorsi: prima del prompt 066 il codice era lì, e
-  senza `src/` restano fuori 8 commit di codice del ciclo (dal 048 al 062); al rilascio dopo questa
-  frase si toglie. `/controllo` guarda le regole,
+  rilascio: se non lo prende, si dice a Zyruel prima di farla sul ramo intero). `/controllo` guarda le regole,
   la revisione gli errori (nella 1.0.0-beta.7 ne ha trovati 7 che il controllo non cerca); due cicli
   di fila Zyruel l'ha chiesta a mano. Se Zyruel l'ha già fatta dopo l'ultimo commit di codice, la si
   salta e lo si dice.
 - **`/controllo cambiati $U`** (skill `controllo`) sui file diversi dall'ultimo tag: passato, oppure
-  i punti segnalati sono stati accettati da Zyruel (o corretti, con un commit a parte). Prima di un
+  i punti segnalati sono corretti, con un commit a parte. Prima di un
   rilascio Zyruel può chiedere `/controllo tutto`. I risultati della revisione e del controllo si
-  presentano insieme, numerati, così Zyruel sceglie in una volta cosa correggere. Le correzioni
+  presentano insieme, numerati, con la classe di ognuno (sotto): i locali si correggono senza
+  chiedere (D-044), e a Zyruel si chiede solo per un meccanismo nuovo o un punto incerto. Le correzioni
   che non si fanno qui diventano prompt con le regole di `docs/prompt/README.md` (una sola area o
   circa 6 voci per prompt; in parallelo solo su file diversi).
-- **Quali correzioni si fanno nel rilascio:** dopo la scelta di Zyruel, ogni punto scelto si
-  classifica e la classe si dice accanto al punto:
+- **Quali correzioni si fanno nel rilascio:** ogni punto si classifica e la classe si dice
+  accanto al punto:
   - **locale** (poche righe in una funzione, un testo, un documento): si corregge in questa
-    sessione; il codice sul ramo dell'area, nella sua copia, poi di nuovo l'unione in `dev`
+    sessione, nit compresi, senza chiedere; il codice sul ramo dell'area, nella sua copia, poi di nuovo l'unione in `dev`
     (regole in cima);
   - **meccanismo nuovo** (stato nuovo, un thread o un timer, un blocco tra finestre, un formato di
     file, un nuovo tentativo): diventa un prompt da fare **prima di pubblicare**, in una sessione
@@ -260,9 +241,7 @@ gh auth status
 
 ## 3. Versione nei documenti
 
-- `app/z-f/id.h`: `#define ZF_VERSION L"$V"`; se il ponte è già uscito e c'è ancora
-  `#define ZF_TAG_RELEASE ZF_TAG_OLD`, diventa `#define ZF_TAG_RELEASE ZF_TAG` (la Release di
-  questa versione, che si apre dalle opzioni, avrà il tag `z-f-v$V`).
+- `app/z-f/id.h`: `#define ZF_VERSION L"$V"`.
 - `docs/z-f/LEGGIMI.md`: la riga `**Versione attuale: $V.**` (il README di suite in radice non porta
   versioni: rimanda alle Release).
 - `NOVITA.md`: `## $V (in corso)` (o, nei cicli di prima, `## Prossima versione (in preparazione)`)
@@ -399,11 +378,6 @@ scarica, divisa come lì in **Novità**, **Ottimizzazioni** e **Correzioni** (pr
 erano un elenco solo, "tutto ammassato"); se cambia qualcosa per l'installazione lo si dice (la
 1.0.0-beta.3 spiegava di rinominare l'exe in `z-f.exe` e che il `.sig` non serve scaricarlo). Si
 mostrano a Zyruel prima di pubblicare.
-
-**Nel rilascio ponte** le note dicono, in cima, con Edit: "Da questa versione [z]f riconosce gli
-aggiornamenti con il nome nuovo delle Release. Chi aggiorna a questa versione continua a ricevere
-gli aggiornamenti da solo; una copia più vecchia non vedrà le versioni successive e andrà
-scaricata a mano da questa pagina." (proposta, la frase la conferma Zyruel quando vede le note).
 
 La sezione si estrae con le righe a capo unite (GitHub mostra ogni a capo; le righe che
 continuano un punto in `NOVITA.md` cominciano con degli spazi), in `build/note-$V.md`. Un
