@@ -118,6 +118,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **`--prova-icone-menu` non vede se il posto resta vuoto mentre l'icona arriva** (revisione del 221,
   `prove/motore-minimo.cpp`): togliendo `iconFailed` dalla condizione la prova passa lo stesso, contro DESIGN comune §7.
+- [ ] **La prova dell'aggiornamento si rifà a mano ogni volta** (108: fatta due volte). Chiave di prova in
+  una `LOCALAPPDATA` finta, `ZF_UPD_KEY` di prova in `id.h`, due build, firma, `releases.json`, cartella
+  protetta con `icacls`. Uno script in `prove\` che prepara tutto e rimette `id.h` com'era.
 - [ ] **[z]t: riaperto durante lo scambio dell'exe non compare** (controllo del prompt 108; dedotto dal
   codice, non provato, caso stretto). Finestra chiusa col consenso di amministratore ancora in attesa:
   il processo resta nascosto col suo mutex (`WM_CLOSE`, `UI.closePending`), un secondo [z]t la trova in
