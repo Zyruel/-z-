@@ -109,39 +109,6 @@ contengono altro, la richiesta di Windows vuole la tua mano):
       di … cambiata", "Riavvia come amministratore"), sull'attesa di 2 s (`CLOSE_WAIT`) e sul posto
       dello scudo (`docs/z-t/DESIGN.md` §5, segnati Proposta).
 
-## A che punto è il confronto (prompt 182, z-f-dev, dicembre 2026)
-
-- (Zyruel) il giudizio sui testi: «In lettura» / «Si sta leggendo il contenuto» (o «Si sta guardando dentro la
-  cartella»), «In coda» / «Si legge dopo le altre»; e sulle foto `build\avz-avz-foto-*.png` (anello, avanzamento nella
-  barra, filtro stretto, riquadro destro stretto);
-- (lavoro) in rete al lavoro: il confronto di due cartelle grandi dice a che punto è.
-
-## Questo PC riletto sotto un gesto (prompt 199, z-f-dev, dicembre 2026)
-
-- (Zyruel) con una chiavetta e almeno un'unità di rete collegata: Questo PC ordinato per Destinazione in una finestra
-  così bassa da non mostrare tutte le unità, un clic su un'unità in vista e la barra di scorrimento tenuta col mouse (o
-  un file trascinato sopra la lista) mentre si inserisce la chiavetta: la lista non scorre, anche se la riga del
-  cursore si sposta fuori vista.
-
-## Appunti in ritardo sotto un menu (z-f-dev, dicembre 2026)
-
-- (Zyruel) con gli appunti tenuti aperti da un altro programma: clic nel campo del filtro con del testo, Ctrl+A,
-  Ctrl+X, Giù su un file che il testo nasconderebbe, subito il tasto Menu tenuto giù. Dopo un secondo il testo
-  torna e il menu si chiude; lasciando il tasto non si riapre.
-
-## Zip in «Vai a» e ordine per Destinazione (prompt 180, z-f-dev, dicembre 2026)
-
-- (Zyruel) lista ordinata per Destinazione con dei collegamenti ancora da leggere, un file trascinato
-  sopra la finestra da un'altra app: le righe non si muovono finché non lo si porta via o lo si rilascia.
-- (lavoro) Questo PC ordinato per Destinazione con un'unità di rete mappata: entrandoci con un clic le
-  unità compaiono già in ordine, senza saltare mezzo secondo dopo.
-
-## Il motore: il cursore del filtro con un'altra applicazione davanti (prompt 189, motore-minimo, dicembre 2026)
-
-Provato con i messaggi di fuoco alla finestra (`motore-minimo.exe --prova-filtro`).
-
-- (Zyruel) In `build\motore-minimo.exe`, con un filtro scritto (cursore nella casella, poi solo nella lista): con Alt+Tab e con un clic su un'altra applicazione il cursore sparisce, tornando ricompare; ridotta a icona e ripresa dalla barra delle applicazioni, il cursore c'è.
-
 ## Passata a 175% ([z]t, z-t-dev, dicembre 2026)
 
 Le prove di [z]t da fare sul monitor di Zyruel, a 175%, in una passata sola; tra parentesi quadre la
@@ -150,12 +117,6 @@ sezione di origine.
 - [ ] (Zyruel) [prompt 107, la barra di scorrimento di Prestazioni] In z-t-dev con "Per processore" aperto, mouse vero (a 175% e a 100%): il cursore si prende e si trascina fluido fino in fondo, un clic sulla traccia lo porta lì e continua a trascinare, Esc a metà trascinamento rimette la pagina com'era, Alt+Tab a metà non lascia la pagina attaccata al mouse; la barra a misura delle tabelle (larghezza, margine, pillola), la griglia non cambia larghezza quando la barra compare. Con i messaggi alla finestra (96 DPI) tutto questo è provato, tranne l'aspetto a 175% e Alt+Tab vero (WM_CAPTURECHANGED simulato).
 - [ ] (Zyruel) [da «[z]t: Prestazioni, i grafici (prompt 101)»] A 175% in z-t-dev: la pagina Prestazioni (`PERF_COL_MIN` 360, `PERF_GRAPH_H` 120, `PERF_EACH_MIN` 120, `PERF_EACH_H` 48: le misure proposte, da scegliere), quando passa a una colonna, la griglia dei processori, le righe sotto i grafici che non si tagliano; i grafici del pannello di dettaglio alti `DETAIL_GRAPH_H`. Se va bene le misure diventano Deciso in DESIGN di [z]t §7.
 - [ ] (Zyruel) [da «[z]t: finestra, elenco dei processi, aggiornamento al secondo (prompt 071)»] A 175%, in `build\z-t-dev.exe`: le colonne PID, CPU, Memoria e I/O larghe abbastanza per "999,9 MB" e "99,9 MB/s", le icone degli exe nitide, la barra in fondo con il conteggio e il filtro.
-
-## La rinomina rimasta aperta con un'altra applicazione davanti (prompt 195, z-f-dev, dicembre 2026)
-
-- [ ] (Zyruel) F2 su un file, un nome con `<` e Invio (la casella resta aperta), poi Alt+Tab vero verso un'altra
-  applicazione: la casella del nome non ha il cursore; tornando nella finestra ricompare e si scrive lì. (Claude: a
-  messaggi, `WM_KILLFOCUS` e `WM_SETFOCUS` mandati a una finestra disabilitata: passa.)
 
 ## Da guardare dopo il push e al prossimo rilascio (dicembre 2026)
 

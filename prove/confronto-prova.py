@@ -21,10 +21,12 @@ from ctypes import wintypes as W
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "prove"))  # con `python -I` e con runpy.run_path non c'è
+import gesti  # i gesti a messaggi e la cattura, in comune con finestra-prova.py e finti.py, con DLL sue
+from gesti import lp
 Z = runpy.run_path(os.path.join(ROOT, "prove", "finestre-prova.py"))
 Prova, Ferma, esito = Z["Prova"], Z["Ferma"], Z["esito"]
 ALT, SHIFT, CTRL = Z["ALT"], Z["SHIFT"], Z["CTRL"]
-MODIFICATORI = (0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C)  # come in finti.py
 VK_RETURN, VK_UP = Z["VK_RETURN"], Z["VK_UP"]
 VK_RIGHT, VK_DOWN = 0x27, 0x28
 VK_END, VK_HOME = 0x23, 0x24
@@ -48,36 +50,6 @@ def riga(i):
 
 
 # --- tasti e mouse a messaggi ---------------------------------------------------------------------
-# DLL proprie (WinDLL), non ctypes.windll: gli argtypes di finestre-prova.py e di finti.py si pesterebbero.
-_u, _g, _k = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32"), ctypes.WinDLL("kernel32")
-_u.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
-_u.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM, W.UINT, W.UINT, ctypes.POINTER(ctypes.c_size_t)]
-_u.MapVirtualKeyW.argtypes = [W.UINT, W.UINT]
-_u.MapVirtualKeyW.restype = W.UINT
-_u.RegisterWindowMessageW.argtypes = [W.LPCWSTR]
-_u.RegisterWindowMessageW.restype = W.UINT
-_u.GetWindowThreadProcessId.argtypes = [W.HWND, ctypes.c_void_p]
-_u.AttachThreadInput.argtypes = [W.DWORD, W.DWORD, W.BOOL]
-_u.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
-_u.GetClientRect.argtypes = [W.HWND, ctypes.POINTER(W.RECT)]
-_u.GetDC.argtypes = [W.HWND]
-_u.GetDC.restype = W.HDC
-_u.ReleaseDC.argtypes = [W.HWND, W.HDC]
-_u.PrintWindow.argtypes = [W.HWND, W.HDC, W.UINT]
-_g.CreateCompatibleDC.argtypes = [W.HDC]
-_g.CreateCompatibleDC.restype = W.HDC
-_g.CreateCompatibleBitmap.argtypes = [W.HDC, ctypes.c_int, ctypes.c_int]
-_g.CreateCompatibleBitmap.restype = W.HBITMAP
-_g.SelectObject.argtypes = [W.HDC, W.HGDIOBJ]
-_g.GetDIBits.argtypes = [W.HDC, W.HBITMAP, W.UINT, W.UINT, ctypes.c_void_p, ctypes.c_void_p, W.UINT]
-_g.DeleteObject.argtypes = [W.HGDIOBJ]
-_g.DeleteDC.argtypes = [W.HDC]
-
-
-def lp(x, y):
-    return (y & 0xFFFF) << 16 | (x & 0xFFFF)
-
-
 class ProvaMsg(Prova):
     """Come Prova, ma a soli messaggi: la finestra parte ridotta senza attivarsi, va sotto le altre e ci resta. La usa
     anche confronto-messaggi-prova.py (e chi usa lui)."""
@@ -112,143 +84,97 @@ class ProvaMsg(Prova):
         """Come Prova.posa, ma in fondo e senza attivarsi."""
         l, t, r, b = Z["area_lavoro"]()
         largo = (r - l) // n
-        _u.SetWindowPos(h, 1, l + largo * i, t, largo - 8, min(b - t, 1000), 0x10)  # HWND_BOTTOM, SWP_NOACTIVATE
+        gesti.U.SetWindowPos(h, 1, l + largo * i, t, largo - 8, min(b - t, 1000), 0x10)  # HWND_BOTTOM, SWP_NOACTIVATE
         time.sleep(0.3)
 
     def _coda(self, m, wp, lpar):
-        _u.PostMessageW(self.w, m, wp, lpar)
+        gesti.post(self.w, m, wp, lpar)
         self.letto = time.monotonic()
 
     def _manda(self, m, wp, lpar):
         """SendMessage con un tetto: senza, un messaggio non letto passerebbe per fatto."""
-        r = ctypes.c_size_t()
-        if not _u.SendMessageTimeoutW(self.w, m, wp, lpar, 2, 3000, ctypes.byref(r)):
+        letto, r = gesti.manda(self.w, m, wp, lpar)
+        if not letto:
             raise Ferma("il messaggio %#x non è stato letto entro 3 s" % m)
-        return r.value
+        return r
 
     @contextlib.contextmanager
     def premuti(self, mods):
-        """Nel blocco lo stato di tastiera del thread della finestra ha premuti questi tasti (PostMessage non lo
-        cambia); i messaggi in coda da prima hanno il tempo di essere letti senza."""
+        """gesti.premuti (modificatori nello stato di tastiera del thread della finestra, controllato); i messaggi in
+        coda da prima hanno il tempo di essere letti senza."""
         time.sleep(max(0, self.letto + 0.3 - time.monotonic()))
-        tid, me = _u.GetWindowThreadProcessId(self.w, None), _k.GetCurrentThreadId()
-        if not _u.AttachThreadInput(me, tid, True):
-            raise Ferma("AttachThreadInput non riuscita")
-        prima, stato = (ctypes.c_ubyte * 256)(), (ctypes.c_ubyte * 256)()
-        _u.GetKeyboardState(prima)
-        ctypes.memmove(stato, prima, 256)
-        for m in MODIFICATORI:   # nessun altro premuto, nemmeno dalla tastiera vera: finti.Finestra.premuti
-            stato[m] &= 0x7F
-        for m in mods:
-            stato[m] = 0x80
-            if m == ALT:
-                stato[0xA4] = 0x80  # VK_LMENU
-        _u.SetKeyboardState(stato)
-        try:
-            yield
-        finally:
-            _u.SetKeyboardState(prima)
-            _u.AttachThreadInput(me, tid, False)
+        def ferma(perche):
+            raise Ferma(perche)
+        with gesti.premuti(self.w, mods, ferma):
+            finti = sys.modules.get("finti")  # c'è solo con la copia finta: lì i modificatori li dice la prova
+            if finti:
+                finti.mods_finti(self.w, mods)
+            try:
+                yield
+            finally:
+                if finti:
+                    finti.mods_finti(self.w, ())
 
     def tasto(self, vk, *mod):
-        sc = _u.MapVirtualKeyW(vk, 4)
-        base = 1 | (sc & 0xFF) << 16 | (1 << 24 if (sc & 0xFF00) in (0xE000, 0xE100) else 0)
+        base = gesti.lp_tasto(vk)
         if not mod:
-            # o la finestra lo legge col modificatore che chi usa il PC tiene premuto: finti.senza_modificatori_veri
-            fine = time.monotonic() + 30
-            while any(_u.GetAsyncKeyState(m) & 0x8000 for m in MODIFICATORI):
-                if time.monotonic() > fine:
-                    raise Ferma("un modificatore resta premuto sulla tastiera vera da 30 s")
-                time.sleep(0.01)
-            self._coda(0x100, vk, base)
-            self._coda(0x101, vk, base | 0xC0000000)
-        elif mod == (ALT,):  # WM_SYSKEYDOWN mandato: non passa da TranslateMessage, che ne farebbe un WM_CHAR
+            # o la finestra lo legge col modificatore che chi usa il PC tiene premuto
+            if not gesti.attendi_modificatori_veri():
+                raise Ferma("un modificatore resta premuto sulla tastiera vera da 30 s")
+            gesti.tasto(self.w, vk)
+            self.letto = time.monotonic()
+        elif mod == (ALT,):
             with self.premuti(mod):
-                self._manda(0x104, vk, base | 1 << 29)
-                self._manda(0x105, vk, base | 0xE0000000)
+                if not gesti.tasto_alt(self.w, vk):
+                    raise Ferma("Alt+%#x non è stato letto entro 3 s" % vk)
             self._coda(0, 0, 0)
         else:  # con Ctrl e Alt insieme Windows manda WM_KEYDOWN, non WM_SYSKEYDOWN
             with self.premuti(mod):
-                self._manda(0x100, vk, base)
+                self._manda(gesti.WM_KEYDOWN, vk, base)
             self._coda(0, 0, 0)  # WM_NULL: il ciclo torna e disegna
         time.sleep(0.05)
 
     def scrivi(self, testo):
-        b = testo.encode("utf-16-le")  # un WM_CHAR per unità UTF-16
-        for i in range(0, len(b), 2):
-            self._coda(0x102, b[i] | b[i + 1] << 8, 0)
+        gesti.testo(self.w, testo)
+        self.letto = time.monotonic()
         time.sleep(0.05)
 
     def clicca(self, x, y, mod=()):
-        mk = (4 if SHIFT in mod else 0) | (8 if CTRL in mod else 0)
-        self._coda(0x200, mk, lp(x, y))
-        self._coda(0x201, 1 | mk, lp(x, y))
-        self._coda(0x202, mk, lp(x, y))
+        gesti.clic(self.w, x, y, (gesti.MK_SHIFT if SHIFT in mod else 0) | (gesti.MK_CONTROL if CTRL in mod else 0))
+        self.letto = time.monotonic()
         time.sleep(0.7)   # oltre il tempo del doppio clic: il clic dopo non ne è il secondo
 
     def destro(self, x, y):
-        self._coda(0x200, 0, lp(x, y))
-        self._coda(0x204, 2, lp(x, y))
-        self._coda(0x205, 0, lp(x, y))
+        gesti.destro(self.w, x, y)
+        self.letto = time.monotonic()
         time.sleep(0.8)
 
     def trascina_in(self, da, a, passi=8):
-        """Preme in da, si sposta a passi in a, rilascia: il rettangolo di selezione. Un trascinamento di file (OLE)
-        vuole il mouse vero."""
-        self._coda(0x200, 0, lp(*da))
-        self._coda(0x201, 1, lp(*da))
-        for n in range(1, passi + 1):
-            self._coda(0x200, 1, lp(da[0] + (a[0] - da[0]) * n // passi, da[1] + (a[1] - da[1]) * n // passi))
-            time.sleep(0.05)
-        self._coda(0x202, 0, lp(*a))
+        """Il rettangolo di selezione (gesti.trascina): un trascinamento di file (OLE) vuole il mouse vero."""
+        gesti.trascina(self.w, da, a, passi, 0.05)
+        self.letto = time.monotonic()
         time.sleep(0.7)
 
     def sonda(self, x, y, tasti):
         """Il file di ZF_PROVA_RILASCIO tenuto sopra il punto x, y come da un'altra app, senza rilasciarlo (solo build
         di prova, drag.cpp dropProbe). Dà l'effetto + 1: 1 niente, 2 copia, 3 sposta."""
-        return self._manda(_u.RegisterWindowMessageW("z-f-dev.prova-rilascio"), tasti, lp(x, y))
+        return self._manda(gesti.U.RegisterWindowMessageW("z-f-dev.prova-rilascio"), tasti, lp(x, y))
 
     def cattura(self, h):
         """L'area interna con PrintWindow (BGRA): Prova.cattura copia lo schermo, dove la finestra sta sotto le altre."""
-        r = W.RECT()
-        _u.GetClientRect(h, ctypes.byref(r))
-        w, hh = r.right, r.bottom
-        dc = _u.GetDC(None)
-        mdc = _g.CreateCompatibleDC(dc)
-        bmp = _g.CreateCompatibleBitmap(dc, w, hh)
-        _g.SelectObject(mdc, bmp)
-        ok = _u.PrintWindow(h, mdc, 1 | 2)  # PW_CLIENTONLY | PW_RENDERFULLCONTENT (la swapchain di Direct3D)
-        bi = (ctypes.c_uint32 * 11)(40, w, (-hh) & 0xFFFFFFFF, 1 | 32 << 16)
-        buf = ctypes.create_string_buffer(w * hh * 4)
-        _g.GetDIBits(mdc, bmp, 0, hh, buf, bi, 0)
-        _g.DeleteObject(bmp)
-        _g.DeleteDC(mdc)
-        _u.ReleaseDC(None, dc)
-        if not ok or not buf.raw.strip(b"\0"):
-            raise Ferma("cattura vuota (PrintWindow)")
-        return buf.raw
+        try:
+            return gesti.cattura(h, False, 0)[0]
+        except gesti.CatturaVuota as e:
+            raise Ferma(str(e))
 
     def png(self, h, file):
-        raw = self.cattura(h)
-        r = W.RECT()
-        _u.GetClientRect(h, ctypes.byref(r))
+        try:
+            raw, w, hh = gesti.cattura(h, False, 0)
+        except gesti.CatturaVuota as e:
+            raise Ferma(str(e))
         os.makedirs(os.path.dirname(file), exist_ok=True)
-        png_grezzo(file, r.right, r.bottom, raw)
+        gesti.png(file, w, hh, raw, 1)
         return file
-
-
-def png_grezzo(file, w, h, raw):
-    """Un PNG dai pixel BGRA di una cattura, senza librerie (zlib e struct)"""
-    import struct, zlib
-    rgb = bytearray(w * h * 3)
-    rgb[0::3], rgb[1::3], rgb[2::3] = raw[2::4], raw[1::4], raw[0::4]
-    righe = b"".join(b"\0" + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
-    def chunk(t, d):
-        c = struct.pack(">I", len(d)) + t + d
-        return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
-    with open(file, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress(righe, 1)) + chunk(b"IEND", b""))
 
 
 def scrivi(path, byte, n, t):
@@ -344,10 +270,16 @@ def copiati(p):
     return nuove[-1].split(" | ") if nuove else []
 
 
-def solo_finti(p, base):
+def solo_finti(p, base, copia=False):
     """Prima di un tasto che cambia il disco (Canc, F2, Ctrl+V, Copia →): la selezione del riquadro attivo deve stare
     nelle cartelle finte di base, altrimenti la prova si ferma. Un clic finito altrove (la barra laterale, un'altra
-    finestra) lo manderebbe su file veri. Dà i nomi selezionati, come copiati."""
+    finestra) lo manderebbe su file veri. Con copia (Copia →) anche la cartella d'arrivo, nel riquadro di destra: la
+    dice la copia finta. Dà i nomi selezionati, come copiati."""
+    if copia:
+        from finti import DESTRA_COPIA, destinazioni
+        dove = destinazioni(p.w, DESTRA_COPIA)
+        if not dove or not all(os.path.normcase(d).startswith(os.path.normcase(base) + os.sep) for d in dove):
+            raise Ferma("Copia → scriverebbe in %r, non nelle cartelle di prova" % (dove,))
     file = os.environ["ZF_FINTI_INCOLLA"]
     prima = open(file, "rb").read() if os.path.exists(file) else None
     s = copiati(p)
@@ -643,7 +575,7 @@ def prova_rilettura(p, args):
         mezzo = [(t, c) for t, c in visti if c != prima and c != dopo]
         print("giro %d: %d fotogrammi diversi, %d intermedi" % (giro, len(visti), len(mezzo)))
         for k, (t, c) in enumerate(mezzo):
-            png_grezzo(PNG + "-rilettura-%d-%d.png" % (giro, k), larg, alt, c)
+            gesti.png(PNG + "-rilettura-%d-%d.png" % (giro, k), larg, alt, c, 1)
             print("   intermedio a %.0f ms" % (t * 1000))
         tot += len(mezzo)
         time.sleep(0.5)
@@ -720,6 +652,10 @@ def prova_gesti(p, args):
     # 7. Canc su f001 a sinistra: nel Cestino (vero, il file è finto), e Ctrl+Z lo rimette
     p.clicca(SINISTRA, riga(2))
     s = solo_finti(p, base)
+    # Le righe in vista delle due liste prima di Canc, con f001 selezionata: dopo Ctrl+Z devono essere le stesse
+    # (il file torna alla sua riga, selezionato, e le liste non scorrono)
+    righe = lambda: p.cattura(w)[AREA[0] * 4 * (riga(0) - 13):AREA[0] * 4 * (riga(19) + 13)]
+    prima = righe()
     p.tasto(VK_DEL)
     time.sleep(2.5)
     p.png(w, PNG + "-gesti-9-canc.png")
@@ -728,8 +664,12 @@ def prova_gesti(p, args):
     time.sleep(2.5)
     p.png(w, PNG + "-gesti-10-annulla.png")
     esiti.ok("gesti: Canc accanto a una riga vuota, e Ctrl+Z", s == ["f001.txt"] and via and esiste("a", "f001.txt"))
+    punti = p.diversi(prima, righe())
+    s = copiati(p)
+    esiti.ok("gesti: dopo Ctrl+Z le liste restano dov'erano, con la voce tornata selezionata (%s)",
+             punti == 0 and s == ["f001.txt"], "%d punti diversi, %s" % (punti, s))
     # 8. F2 su f002 a sinistra: rinominata, e Ctrl+Z
-    p.tasto(VK_HOME)      # dopo il Ctrl+Z la vista è in fondo (da-sistemare.md)
+    p.tasto(VK_HOME)
     time.sleep(0.8)
     p.clicca(SINISTRA, riga(3))
     s = solo_finti(p, base)
@@ -921,7 +861,7 @@ def prova_copia_differenze(p, args):
     p.tasto(VK_F6)                           # a sinistra
     time.sleep(0.8)
     p.clicca(SINISTRA, riga(2))              # sotto-manca (con differenze)
-    s = solo_finti(p, base)
+    s = solo_finti(p, base, copia=True)
     esiti.ok("copia-differenze: la cartella scelta (%s)", s == ["sotto-manca"], s)
     prima = len(avvisi())
     p.tasto(VK_RIGHT, CTRL, ALT)             # Ctrl+Alt+→
@@ -932,7 +872,7 @@ def prova_copia_differenze(p, args):
              s == ["Niente da copiare: cartelle comuni o righe non verificate"] and not os.path.exists(in_b("sotto-manca", "2.bin"))
              and leggi(in_b("contenuto.bin")) == b"y" * 5000, s)
     p.clicca(SINISTRA, riga(4), (CTRL,))     # più contenuto.bin (diverso per contenuto)
-    s = solo_finti(p, base)
+    s = solo_finti(p, base, copia=True)
     esiti.ok("copia-differenze: cartella e file scelti (%s)", s == ["sotto-manca", "contenuto.bin"], s)
     prima = len(avvisi())
     p.tasto(VK_RIGHT, CTRL, ALT)

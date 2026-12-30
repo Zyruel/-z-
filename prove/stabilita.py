@@ -201,7 +201,7 @@ def testo(h, t):
 
 def clic(h, x, y):
     s = scala(h)
-    FP["clic"](h, int(x * s), int(y * s), 1)
+    FP["gesti"].clic(h, int(x * s), int(y * s))
 
 
 def doppio(h, x, y):

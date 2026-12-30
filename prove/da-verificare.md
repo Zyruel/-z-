@@ -23,6 +23,17 @@ destro sul pannellino, il clic fuori ed Esc.
 - Ctrl+B e ⚙ nella banda: il pannellino si apre; il pannello di dettaglio al massimo lascia alla
   tabella il suo minimo anche con la banda.
 
+## Le tre correzioni del rilascio della 1.0.0-beta.18 (z-f-dev, dicembre 2026)
+
+Scritte durante il rilascio: compilate e rilette, mai provate sull'app. Sono nella beta.18 pubblicata.
+
+- Rinominare la cartella A confermando col clic sulla riga e, senza toccare z-f-dev, aprire da fuori il percorso di
+  prima (`z-f-dev.exe <percorso di A>`): un avviso o l'errore di cartella che non c'è, mai niente in silenzio.
+- Nel confronto, con una rinomina ancora in corso sulla voce sotto il cursore, non selezionata, Ctrl+Alt+→ su altre
+  voci selezionate: la copia parte, senza «Rinomina in corso». Con la voce rinominata selezionata, l'avviso esce.
+- «Vai a», un comando su un percorso lento a verificare, Invio, e nel frattempo la cartella aperta cambia (una
+  rinomina finita): l'anello resta e, senza esito, la voce scelta si apre a 1,5 s dal primo Invio, non oltre.
+
 ## Trascinare sul nome che si sta scrivendo (prompt 215, z-f-dev, dicembre 2026)
 
 Provato con un messaggio di prova che chiama la destinazione del trascinamento (`prove\filtro-casella-prova.py --caso
@@ -62,21 +73,6 @@ altro, e lo script le dà per non provate:
 - da un terminale in primo piano, `python -I -X utf8 prove/motore-prove.py`: `popup`, `icona` e `solo-icona` `ok`
   (`popup` provata solo sulle righe di giri vecchi del registro, `icona` mai per intero).
 
-## Il tasto Menu apre il menu una volta (z-f-dev, dicembre 2026)
-
-Provato a messaggi (`prove\filtro-casella-prova.py --caso "tasto Menu"`), con il `WM_CONTEXTMENU` del rilascio mandato
-dalla prova. Col tasto vero, finestra davanti:
-- premere Menu, poi ↓ tenendolo premuto, poi rilasciarlo: il menu resta sulla seconda voce, non torna alla prima;
-- a menu aperto, Menu di nuovo: si chiude e non si riapre.
-
-## A che punto è il confronto (prompt 182, z-f-dev, dicembre 2026)
-
-Provato a messaggi (`prove\confronto-messaggi-prova.py avanzamento`): anello, ⋯, conteggi nella barra, cambi a metà. I
-tooltip vogliono il mouse vero:
-- con «Per contenuto» acceso e una lettura lunga, mouse fermo sull'anello: «In lettura», sotto «Si sta leggendo il
-  contenuto»; su ⋯: «In coda», sotto «Si legge dopo le altre»;
-- senza «Per contenuto», sull'anello: «In lettura», sotto «Si sta guardando dentro la cartella».
-
 ## [z]t: Prestazioni, i grafici (prompt 101, z-t-dev, dicembre 2026)
 
 Provati il 12/12 con i messaggi alla finestra, a 96 DPI, 984 × 672: la griglia a due colonne con
@@ -102,12 +98,6 @@ Da provare con il mouse vero (con i messaggi l'hover non resta e il tooltip non 
 - [ ] a PC scarico (senza giochi aperti): riduci e ripristina [z]t su Processi e guarda nel
       registro `build\z-t-log.txt` se torna il "frame lento (CPU)" di 34 ms dopo il ripristino e il
       contenuto a 124 ms dall'avvio (54–64 nelle prove di prima), visti con un gioco aperto.
-
-## Il confronto: le righe vuote, lo scorrimento comune e i gesti (prompt 146c, z-f-dev, dicembre 2026)
-
-- [ ] Un file trascinato col mouse vero su una riga vuota dell'altro riquadro del confronto va nella cartella di quel
-  lato (con Ctrl lo copia, senza lo sposta); sulla riga vuota dello stesso lato non fa niente. A messaggi
-  `confronto-prova.py gesti` prova solo che cosa farebbe il rilascio (`dropProbe`), non il gesto (OLE).
 
 ## [z]t: interruttore del motore, avviso con lo scudo, PID collegamento (prompt 098, z-t-dev, dicembre 2026)
 

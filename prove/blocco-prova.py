@@ -8,11 +8,13 @@
 # cartella aperta) e la selezione (Ctrl+A, Ctrl+C negli appunti finti), e la prova si ferma se non sono quelle finte.
 # Il Cestino è quello vero, solo per file finti che Ctrl+Z rimette. --file-veri si prova solo su z-f-fuori.
 # Uso:  python -I -X utf8 prove\blocco-prova.py [--caso <testo>]... [--exe <z-f-dev.exe di una copia finta di prima>]
+# La copia di --exe ha il codice dell'app di prima ma i cambi di finti.py di oggi: a lei la fermata chiede dove arriva un
+# rilascio o Copia →, e senza risposta la suite si ferma.
 import _winapi, ctypes, os, shutil, subprocess, sys, time
 from ctypes import wintypes as W
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from finti import (ALT, AVVISO, CTRL, DATI, IMPOSTAZIONI, INCOLLA, PROVE_DIR, SHIFT, F2, DEL, ENTER, ESC, U,
+from finti import (ALT, AVVISO, CTRL, DATI, IMPOSTAZIONI, INCOLLA, PROVE_DIR, RILASCIA, SHIFT, F2, DEL, ENTER, ESC, U,
                    Esiti, Finestra, casi_voluti, compila_finti, registro_finto, registro_voci, salva_dati, scrivi_dati)
 
 FUORI_BASE = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-fuori")
@@ -23,7 +25,7 @@ NO = "cartella delle prove"  # ciò che l'avviso del blocco dice
 RIGHT, F10, VK_Z, VK_Y = 0x27, 0x79, ord("Z"), ord("Y")
 DIALOGO_ASPETTA = 6.0
 STORIA = 2.0  # quanto aspettare che un processo nuovo abbia letto annulla.txt: prima, Ctrl+Z non fa niente
-MK_L, MK_SHIFT, MK_CTRL, RILASCIA = 1, 4, 8, 0x10000
+MK_L, MK_SHIFT, MK_CTRL = 1, 4, 8
 MOVE = 2  # DROPEFFECT_MOVE
 VUOTA = (600, 600)  # la lista sotto le poche righe delle cartelle di prova: il rilascio va nella cartella aperta
 RIGA_PV = (1340, 111)  # la prima riga della cartella nell'anteprima, fuori dalla casella del nome
@@ -110,6 +112,9 @@ def senza_unc(p):
 def mio(p):
     q = os.path.normcase(os.path.abspath(senza_unc(p)))
     return any(q == r or q.startswith(r + os.sep) for r in (os.path.normcase(DENTRO), os.path.normcase(FUORI)))
+
+
+Finestra.ammessa = staticmethod(mio)  # qui F2 e Canc si danno anche fuori dalla cartella delle prove: è il blocco
 
 
 def solo(p):
@@ -321,7 +326,7 @@ class Prova:
         solo(sorgente)
         self.controlla_cartella()
         ingresso("rilascio.txt", sorgente)
-        return self.messaggio("prova-rilascio", tasti | RILASCIA, VUOTA[1] << 16 | VUOTA[0])
+        return self.w.rilascio(VUOTA[0], VUOTA[1], tasti | RILASCIA)
 
     def incolla(self, sorgente, sposta=False):
         solo(sorgente)

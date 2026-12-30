@@ -31,7 +31,7 @@
 # cartella di prova (senza Cestino né shell), e con ZF_FINTI_UNITA Questo PC ha 23 unità di rete finte.
 # Fa la sua cartella di prova (z-f-prova\destinazione), con i collegamenti creati da PowerShell; la finestra parte
 # ridotta, va sotto le altre senza attivarsi e si chiude per PID. In «Vai a» Invio si preme solo per «Confronta
-# con…», su una cartella di prova. Scrive
+# con…», su una cartella di prova, e per aprire uno zip della cartella di prova. Scrive
 # impostazioni.txt, preferiti.txt e viste.txt di z-f-dev e li rimette; il resto (recenti) con dati-dev.sh:
 #
 #   bash prove/dati-dev.sh salva destinazione
@@ -53,7 +53,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, QUI)
 import finti as FINTI_PY
 from finti import (ALT, APPS, CTRL, DATI, DEL, DOWN, ENTER, ESC, F, F2, F6, FINTI_DIR, HOME, IMPOSTAZIONI, K, LEFT, LISTA,
-                   INCOLLA, PROVE_DIR, RIGHT, SHIFT, U, UP, VUOTO, Esiti, Finestra, casi_voluti, compila_finti, disegnato,
+                   INCOLLA, PROVE_DIR, RIGHT, SHIFT, TAB, U, UP, VUOTO, Esiti, Finestra, casi_voluti, compila_finti, disegnato,
                    SALVATE, fermati, in_fondo, lascia_andare, letti, lp, registro_agite, registro_finto, registro_righe,
                    ritaglio, salva_dati, salva_stato, scegli, scrivi_dati)
 
@@ -1276,6 +1276,79 @@ def main():
         su()
         ok("«Vai a», recente: lo zip ha la sua icona",
            disegnato(pref_cartella) and icona("recente") != pref_cartella)
+
+    @blocco
+    def vai_a_cartella_rinominata():
+        # La cartella aperta rinominata da fuori con «Vai a» aperto (l'osservatore la segue): la riga di uno zip si
+        # rifà, e Invio apre lo zip dov'è adesso. La cartella «aaa» viene prima dello zip nella lista: se «Vai a» si
+        # fosse chiuso, Invio aprirebbe lei
+        qui, dopo = os.path.join(RADICE, "rinomina"), os.path.join(RADICE, "rinomina-dopo")
+        os.makedirs(os.path.join(qui, "aaa"))
+        open(os.path.join(qui, "dentro.zip"), "wb").write(b"PK\x05\x06" + b"\0" * 18)
+        da_capo()
+        w.apri(os.path.abspath(exe), qui)
+        w.con([CTRL], ord("P"))
+        time.sleep(0.3)
+        w.testo("dentro.zip")
+        time.sleep(1.2)
+        os.rename(qui, dopo)
+        time.sleep(1.5)
+        w.deve(dopo)
+        w.tasto(ENTER)
+        time.sleep(1.5)
+        ok("«Vai a», cartella aperta rinominata: Invio sulla riga di uno zip apre lo zip dov'è adesso (%s)",
+           os.path.normcase(w.cartella()) == os.path.normcase(os.path.join(dopo, "dentro.zip")), w.cartella())
+
+    @blocco
+    def vai_a_tab_dopo_rinomina():
+        # La stessa rinomina, poi Tab sulla riga dello zip: nel campo non va il percorso di prima. Il primo Tab rifà
+        # la verifica, e l'Invio dopo apre lo zip dov'è adesso (con il percorso di prima nel campo non aprirebbe niente)
+        qui, dopo = os.path.join(RADICE, "tab"), os.path.join(RADICE, "tab-dopo")
+        os.makedirs(os.path.join(qui, "aaa"))
+        open(os.path.join(qui, "dentro.zip"), "wb").write(b"PK\x05\x06" + b"\0" * 18)
+        da_capo()
+        w.apri(os.path.abspath(exe), qui)
+        w.con([CTRL], ord("P"))
+        time.sleep(0.3)
+        w.testo("dentro.zip")
+        time.sleep(1.2)
+        os.rename(qui, dopo)
+        time.sleep(1.5)
+        w.deve(dopo)
+        w.tasto(TAB)
+        time.sleep(1.5)
+        w.tasto(ENTER)
+        time.sleep(1.5)
+        ok("«Vai a», cartella aperta rinominata: Tab sulla riga di uno zip non scrive il percorso di prima (%s)",
+           os.path.normcase(w.cartella()) == os.path.normcase(os.path.join(dopo, "dentro.zip")), w.cartella())
+
+    @blocco
+    def vai_a_verifica_scaduta():
+        # La stessa rinomina, con la verifica rifatta più lenta del tetto: allo scadere non si apre lo zip della
+        # cartella di prima, «Vai a» resta aperto e l'Invio dopo, a verifica arrivata, apre quello nuovo. Il nome
+        # non somiglia a nessun recente né preferito, o allo scadere si aprirebbe quello (come con «Esegui»)
+        qui, dopo = os.path.join(RADICE, "lenta"), os.path.join(RADICE, "lenta-dopo")
+        os.makedirs(os.path.join(qui, "aaa"))
+        open(os.path.join(qui, "kqxjwy.zip"), "wb").write(b"PK\x05\x06" + b"\0" * 18)
+        da_capo()
+        os.environ["ZF_VERIFICA_LENTA"] = "3000"
+        try:
+            w.apri(os.path.abspath(exe), qui)
+        finally:
+            del os.environ["ZF_VERIFICA_LENTA"]
+        w.con([CTRL], ord("P"))
+        time.sleep(0.3)
+        w.testo("kqxjwy.zip")
+        time.sleep(7.5)  # due verifiche di fila: del primo carattere e del testo intero
+        os.rename(qui, dopo)
+        time.sleep(1.5)
+        w.deve(dopo)
+        w.tasto(ENTER)
+        time.sleep(4.5)  # scade il tetto (GOTO_RUN_WAIT_MAX), poi arriva l'esito
+        w.tasto(ENTER)
+        time.sleep(1.5)
+        ok("«Vai a», verifica scaduta dopo la rinomina: non si apre il percorso di prima, l'Invio dopo apre lo zip (%s)",
+           os.path.normcase(w.cartella()) == os.path.normcase(os.path.join(dopo, "kqxjwy.zip")), w.cartella())
 
     @blocco
     def indietro_in_un_altro_ordine():
