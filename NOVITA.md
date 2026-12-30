@@ -18,7 +18,7 @@ Resta ciò che l'utente vede o preme (menu, tasti, testi dell'interfaccia) e cos
 `#N` delle issue. Cade ciò che serve a chi legge il codice: misure, perché tecnico, com'era prima, nomi
 interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
 
-## 1.0.0-beta.19 (in corso)
+## 1.0.0-beta.19 (dicembre 2026)
 
 ### Ottimizzazioni
 
