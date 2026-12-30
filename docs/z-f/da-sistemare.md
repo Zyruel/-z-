@@ -40,16 +40,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `UI.scale` da `GetDpiForWindow` e non da `scaleInitial`, contro il DESIGN comune («Scala forzata»): le foto di [z]t a
   175% partirebbero alla scala dello schermo. Letto nel codice, non provato.
 
-- [ ] **[z]f: `confronto-prova.py` rifà per conto suo i gesti a messaggi e la cattura** (216, `/controllo`).
-  `ProvaMsg` (`premuti`, `tasto`, `scrivi`, `clicca`, `cattura`, `png_grezzo`) ripete `finti.Finestra` e
-  `finestra-prova.py`, e il suo `premuti` non controlla che i modificatori restino premuti. Non si importano com'è perché
-  `finestra-prova.py` e `finestre-prova.py` mettono i loro `argtypes` sulle stesse DLL (`ctypes.windll`). Da fare: i gesti e
-  la cattura in un modulo con DLL sue (`WinDLL`), usato da tutti e due; `finestra-prova.py` è uguale in [z]t.
-
-- [ ] **[z]f: la fermata delle suite a messaggi guarda solo i tasti** (219, `/code-review`). `controlla_gesto`
-  (`prove/finti.py`) non copre il rilascio finto di file (`filtro-casella-prova.py`), le voci di menu che eliminano o
-  rinominano, né la cartella di arrivo di Copia → (il titolo dice solo il riquadro attivo). Dopo un passo di
-  preparazione fallito, lì resta solo `devguard.cpp`.
+- [ ] **[z]f: la fermata delle suite a messaggi non copre la rinomina col clic lento** (223, `/controllo`). Due clic
+  distanziati sul nome, il testo e Invio rinominano senza passare da un tasto o da un menu che `finti.Finestra` controlli
+  (`prove/finti.py`); da fuori non si sa se la casella del nome è aperta. Oggi nessuna suite lo fa, e fuori dalle cartelle
+  di prova rifiuta `devguard.cpp`. Se una suite lo usa: la copia finta dica le caselle aperte, come fa già
+  `filtro-casella-prova.py`, e l'Invio passi dalla fermata.
 
 - [ ] **[z]f: due fermate delle suite a messaggi senza causa trovata** (217, suite intere con il PC in uso):
   - `copia_del_confronto_con_la_voce_in_rinomina`: Copia → con «Niente di selezionato». Nel 219 non si è riprodotto,

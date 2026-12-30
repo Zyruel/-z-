@@ -8,7 +8,10 @@
 # o il caso passerebbe o fallirebbe a torto. La finestra di prova legge però anche Maiusc, Ctrl e Alt che chi usa il PC
 # tiene premuti: un tasto mandato senza aspetta che non ce ne sia nessuno (senza_modificatori_veri). La copia finta
 # invece legge quelli che le dice la prova (mods_finti), non la tastiera.
-# Prima di un tasto che cambia i file la cartella aperta deve stare dentro quella delle prove (controlla_gesto).
+# Prima di un gesto che cambia i file la cartella aperta deve stare dentro quella delle prove, e con lei il posto dove
+# il gesto scrive: un tasto (controlla_gesto), la scelta di una voce quando un menu può essere aperto (controlla_scelta),
+# un rilascio finto (rilascio). Il posto d'arrivo di Copia → e di un rilascio lo dice la copia finta (destinazioni):
+# con una build vera non si sa, e il gesto non parte. Lo prova fermata-prova.py.
 # La copia finta (compila_finti, con MSVC) è una copia temporanea di app\ e core\ con i cambi di FINTI. Gli appunti
 # veri non si leggono né si scrivono: il testo da incollare è "cab" e arriva tardi, il taglio non riesce; nella copia
 # non si apre nessun file e "Sposta nel Cestino" scrive solo i nomi nel registro. I due menu di Windows (il completo e
@@ -21,22 +24,20 @@ from ctypes import wintypes as W
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 F = runpy.run_path(os.path.join(QUI, "finestra-prova.py"))  # cattura, cattura_ferma, png, lp, finestre
+import gesti  # i gesti a messaggi (in sys.path da finestra-prova.py), anche di confronto-prova.py
+from gesti import ALT, ALTGR, CTRL, SHIFT, lp_tasto
 sys.stdout.reconfigure(encoding="utf-8")
-U = ctypes.windll.user32
+U = ctypes.windll.user32  # con gli argtypes che ci mette finestra-prova.py; anche le suite la importano da qui
 K = ctypes.windll.kernel32
-U.AttachThreadInput.argtypes = [W.DWORD, W.DWORD, W.BOOL]
-U.SetKeyboardState.argtypes = [ctypes.c_void_p]
 U.SetPropW.argtypes = [W.HWND, W.LPCWSTR, W.HANDLE]
-U.GetKeyboardState.argtypes = [ctypes.c_void_p]
 lp = F["lp"]
 
-CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
-ALTGR = 0xA5  # VK_RMENU: AltGr è Ctrl più l'Alt destro, e arriva come WM_KEYDOWN
-MODIFICATORI = (0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C)  # Maiusc, Ctrl, Alt, i due lati, Win
 ENTER = 13
 BACK, TAB, ESC, END, HOME, LEFT, UP, RIGHT, DOWN, DEL, F2, F6 = 8, 9, 27, 35, 36, 37, 38, 39, 40, 46, 113, 117
+SPACE, F10 = 32, 121
 APPS = 93  # il tasto del menu
 PREMUTI = (0x201, 0x203, 0x204, 0x207)  # i messaggi di un tasto del mouse premuto: da lì conta il doppio clic
+RILASCIA = 0x10000  # nei tasti di un rilascio finto (drag.cpp, DROP_PROBE_RELEASE): senza, il file passa solo sopra
 # Coordinate dell'area interna 1384 x 892 a 96 DPI, con le impostazioni scritte qui sotto
 MISURA = (1400, 900)
 CAMPO = (256, 866, 556, 892)      # il campo del filtro della lista
@@ -69,13 +70,6 @@ aggiornamenti=0
 DATI = os.path.join(os.environ["APPDATA"], "z-f-dev")  # i file della build di prova
 
 
-def lp_tasto(vk, esteso=False):
-    """Il lParam di WM_KEYDOWN di un tasto (una ripetizione, lo scan code di Windows); WM_KEYUP ha anche 0xC0000000.
-    esteso: il tasto della tastiera estesa, dove Windows dà lo scan code di quello del tastierino (Canc)."""
-    sc = U.MapVirtualKeyW(vk, 4)
-    return 1 | (sc & 0xFF) << 16 | (1 << 24 if esteso or (sc & 0xFF00) in (0xE000, 0xE100) else 0)
-
-
 def in_fondo(h, larga=MISURA[0], alta=MISURA[1]):
     """La finestra sotto tutte le altre, con quella misura, senza attivarsi."""
     U.SetWindowPos(h, W.HWND(1), 60, 60, larga, alta, 0x0010)  # HWND_BOTTOM, SWP_NOACTIVATE
@@ -89,13 +83,9 @@ def fermati(perche):
 
 
 def senza_modificatori_veri(massimo=30.0):
-    """Aspetta che sulla tastiera vera non sia premuto Maiusc, Ctrl, Alt o Win: la finestra di prova, anche dietro le
-    altre, li leggerebbe insieme a un tasto mandato senza (F2 diventa Maiusc+F2)."""
-    fine = time.monotonic() + massimo
-    while any(U.GetAsyncKeyState(m) & 0x8000 for m in MODIFICATORI):
-        if time.monotonic() > fine:
-            fermati("un modificatore resta premuto sulla tastiera vera da %d s: i tasti della prova lo leggerebbero" % massimo)
-        time.sleep(0.01)
+    """gesti.attendi_modificatori_veri, fermando la prova se un modificatore resta premuto."""
+    if not gesti.attendi_modificatori_veri(massimo):
+        fermati("un modificatore resta premuto sulla tastiera vera da %d s: i tasti della prova lo leggerebbero" % massimo)
 
 
 class GUITHREADINFO(ctypes.Structure):
@@ -167,9 +157,27 @@ def mods_finti(h, mods):
         U.SetPropW(x, "ZF_FINTI_MODS", v)
 
 
+DESTRA_COPIA, SINISTRA_COPIA, TUTTE_LE_COPIE, ARRIVO_RILASCIO = 0, 1, 2, 3  # che cosa chiede destinazioni()
+
+
+def destinazioni(h, che, punto=(0, 0)):
+    """Dove scriverebbe un gesto della finestra h: lo dice la copia finta (WM_USER + 79, in FINTI), con le cartelle in
+    destinazioni.txt accanto al registro. che: Copia → (il riquadro di destra del confronto), Copia ← (quello di
+    sinistra), tutti e due, o il rilascio in punto (area interna). [] se non va da nessuna parte; None se non si sa (una
+    build vera, o niente registro finto)."""
+    log = os.environ.get("ZF_FINTI_LOG")
+    r = ctypes.c_size_t()
+    if not log or not U.SendMessageTimeoutW(h, 0x400 + 79, che, lp(*punto), 2, 3000, ctypes.byref(r)) or not r.value:
+        return None
+    with open(os.path.join(os.path.dirname(log), "destinazioni.txt"), encoding="utf-8-sig") as f:
+        righe = f.read().split("\n")[:-1]
+    return righe if len(righe) == r.value - 1 else None
+
+
 class Finestra:
     ammessa = staticmethod(dentro_prove)  # dove un tasto che cambia i file si può dare; blocco-prova.py la allarga
     mods_fissi = False  # dentro premuti(): i modificatori della copia finta sono già quelli del blocco
+    menu = False        # un menu della lista può essere aperto: la scelta dopo è un gesto (controlla_scelta)
     p = h = None
     exe = ""
     ultimo_clic = 0.0  # quando è partito l'ultimo tasto del mouse premuto (time.monotonic)
@@ -189,6 +197,7 @@ class Finestra:
         self.h = None
         self.exe = exe
         self.ultimo_clic = self.ultimo_post = 0.0  # un processo nuovo non ha visto i clic di prima
+        self.menu = False
         # ZF_DIETRO: anche le finestre aperte da dentro (il confronto, "Nuova finestra") vanno in fondo senza attivarsi
         self.p = subprocess.Popen([exe, "--new-window", *altri, cartella], startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -293,25 +302,68 @@ class Finestra:
         if os.path.normcase(ora) != os.path.normcase(cartella):
             fermati("FERMO: la preparazione non è riuscita: la finestra mostra %r, non %s" % (ora, cartella))
 
-    def controlla_gesto(self, mods, vk):
-        """Prima di un tasto che cambia i file (F2, Canc, Ctrl+V, Ctrl+Z, Ctrl+Y, Ctrl+Maiusc+N, Copia → e ←) la cartella
-        aperta è di prova: se un passo di preparazione non è riuscito, il tasto andrebbe sui file di qualcun altro. Si
-        guarda il riquadro attivo: Copia → e ← scrivono nell'altro, che non si vede dal titolo."""
-        ctrl = CTRL in mods
-        if not (vk == DEL or (vk == F2 and not mods) or (ctrl and vk in (ord("V"), ord("Z"), ord("Y")))
-                or (ctrl and SHIFT in mods and vk == ord("N")) or (ctrl and ALT in mods and vk in (LEFT, RIGHT))):
-            return
+    def controlla_qui(self, gesto):
+        """La cartella aperta (quella del riquadro attivo, dal titolo) è di prova: se un passo di preparazione non è
+        riuscito, il gesto andrebbe sui file di qualcun altro."""
         p = self.cartella()
         if not p or not self.ammessa(p):
-            fermati("FERMO: il tasto %d coi modificatori %s con la finestra in %r, fuori dalle cartelle di prova" % (vk, mods, p))
+            fermati("FERMO: %s con la finestra in %r, fuori dalle cartelle di prova" % (gesto, p))
+
+    def destinazioni(self, che, punto=(0, 0)):
+        self.aspetta_letti()
+        return destinazioni(self.h, che, punto)
+
+    def controlla_arrivo(self, che, gesto, punto=(0, 0)):
+        """Anche il posto dove il gesto scrive, che dal titolo non si vede, è di prova."""
+        dove = self.destinazioni(che, punto)
+        if dove is None:
+            fermati("FERMO: %s: non si sa la cartella d'arrivo (la dice la copia finta)" % gesto)
+        for d in dove:
+            if not d or not self.ammessa(d):
+                fermati("FERMO: %s scriverebbe in %r, fuori dalle cartelle di prova" % (gesto, d))
+
+    def controlla_scelta(self, m, vk):
+        """Con un menu che può essere aperto, Invio, Spazio o un tasto del mouse premuto scelgono una voce, che può
+        eliminare o rinominare: dalla finestra non si sa quale, quindi valgono i controlli di un gesto che cambia i
+        file (nel confronto anche l'arrivo di Copia → e ←, se la copia finta lo dice)."""
+        if not self.menu or not (m in (0x201, 0x203, 0x204) or (m in (0x100, 0x104) and vk in (ENTER, SPACE))):
+            return
+        self.controlla_qui("la scelta di una voce di menu")
+        for d in self.destinazioni(TUTTE_LE_COPIE) or ():
+            if d and not self.ammessa(d):
+                fermati("FERMO: la scelta di una voce di menu con l'altro riquadro in %r, fuori dalle cartelle di prova" % d)
+
+    def segna_menu(self, m, vk, maiusc=False):
+        """Dopo un messaggio: il tasto Menu, il clic destro e Maiusc+F10 possono aprire un menu; un clic sinistro,
+        Invio ed Esc lo chiudono."""
+        tasto = m in (0x100, 0x104)
+        if m in (0x205, 0x7B) or (tasto and (vk == APPS or (vk == F10 and maiusc))):
+            self.menu = True
+        elif m == 0x202 or (tasto and vk in (ENTER, ESC)):
+            self.menu = False
+
+    def controlla_gesto(self, mods, vk):
+        """Prima di un tasto che cambia i file (F2, Canc, Ctrl+V, Ctrl+Z, Ctrl+Y, Ctrl+Maiusc+N e F, Copia → e ←) la
+        cartella aperta è di prova, e per Copia → e ← anche quella d'arrivo, nell'altro riquadro."""
+        ctrl = CTRL in mods
+        copia = ctrl and ALT in mods and vk in (LEFT, RIGHT)
+        if not (vk == DEL or (vk == F2 and not mods) or (ctrl and vk in (ord("V"), ord("Z"), ord("Y")))
+                or (ctrl and SHIFT in mods and vk in (ord("N"), ord("F"))) or copia):
+            return
+        gesto = "il tasto %d coi modificatori %s" % (vk, mods)
+        self.controlla_qui(gesto)
+        if copia:
+            self.controlla_arrivo(DESTRA_COPIA if vk == RIGHT else SINISTRA_COPIA, gesto)
 
     def post(self, m, wp, lpar):
+        self.controlla_scelta(m, wp)
         if not self.mods_fissi:
             mods_finti(self.h, ())
         U.PostMessageW(self.h, m, wp, lpar)
         self.ultimo_post = time.monotonic()
         if m in PREMUTI:
             self.ultimo_clic = self.ultimo_post
+        self.segna_menu(m, wp)
 
     def aspetta_letti(self, quanto=LETTI):
         """Aspetta che la finestra abbia letto i messaggi in coda: `quanto` dall'ultimo messo in coda. Un messaggio
@@ -319,10 +371,19 @@ class Finestra:
         che non li ha ancora letti sono uguali."""
         time.sleep(max(0, self.ultimo_post + quanto - time.monotonic()))
 
+    def _posta(self, h, m, wp, lpar):
+        """post() con la forma che vogliono i gesti di gesti.py."""
+        self.post(m, wp, lpar)
+
+    def _mouse(self, gesto, *a):
+        """Un gesto del mouse di gesti.py, con la fermata prima di tutta la sequenza: tra il movimento e la
+        pressione niente attese (ciò che compare sotto il mouse resta per un frame)."""
+        self.controlla_scelta(0x201, 0)
+        self.menu = False  # già controllata: post() non la rifà in mezzo; l'ultimo messaggio della sequenza lo rimette
+        gesto(self.h, *a, post=self._posta)
+
     def clic(self, x, y, mk=0):
-        self.post(0x200, 0, lp(x, y))
-        self.post(0x201, 1 | mk, lp(x, y))
-        self.post(0x202, 0, lp(x, y))
+        self._mouse(gesti.clic, x, y, mk)
 
     def lontano(self):
         """Il clic dopo non è il secondo di un doppio clic: aspetta ciò che manca, dall'ultimo mandato, al tempo
@@ -330,26 +391,37 @@ class Finestra:
         time.sleep(max(0, self.ultimo_clic + U.GetDoubleClickTime() / 1000 + 0.1 - time.monotonic()))
 
     def doppio(self, x, y):
-        self.clic(x, y)
-        self.post(0x203, 1, lp(x, y))
-        self.post(0x202, 0, lp(x, y))
+        self._mouse(gesti.doppio, x, y)
 
     def destro(self, x, y):
-        self.post(0x200, 0, lp(x, y))
-        self.post(0x204, 2, lp(x, y))
-        self.post(0x205, 0, lp(x, y))
+        self._mouse(gesti.destro, x, y)
+
+    def rilascio(self, x, y, tasti):
+        """Il file di ZF_PROVA_RILASCIO tenuto sopra il punto x, y come da un'altra app, o rilasciato lì (tasti con
+        RILASCIA; drag.cpp, dropProbe). Dà l'effetto + 1: 1 niente, 2 copia, 3 sposta, 5 collega."""
+        self.aspetta_letti()
+        if tasti & RILASCIA:  # cambia i file: il sorgente, la cartella aperta e il posto d'arrivo sono di prova
+            sorgente = os.environ.get("ZF_PROVA_RILASCIO", "")
+            if sorgente.startswith("@"):
+                with open(sorgente[1:], encoding="utf-8-sig") as f:
+                    sorgente = f.readline().rstrip("\r\n")
+            if sorgente and not self.ammessa(sorgente):
+                fermati("FERMO: un rilascio del file %r, fuori dalle cartelle di prova" % sorgente)
+            self.controlla_qui("un rilascio")
+            self.controlla_arrivo(ARRIVO_RILASCIO, "un rilascio", (x, y))
+        r = ctypes.c_size_t()
+        if not U.SendMessageTimeoutW(self.h, U.RegisterWindowMessageW("z-f-dev.prova-rilascio"), tasti, lp(x, y), 2, 5000,
+                                     ctypes.byref(r)):
+            fermati("la finestra non risponde a prova-rilascio")
+        return r.value
 
     def testo(self, t):
-        b = t.encode("utf-16-le")  # un WM_CHAR per unità UTF-16, come Windows per un'emoji
-        for i in range(0, len(b), 2):
-            self.post(0x102, b[i] | b[i + 1] << 8, 0)
+        gesti.testo(self.h, t, post=self._posta)
 
     def tasto(self, vk):
         senza_modificatori_veri()  # prima del controllo: può durare, e la cartella intanto cambiare
         self.controlla_gesto((), vk)
-        base = lp_tasto(vk)
-        self.post(0x100, vk, base)
-        self.post(0x101, vk, base | 0xC0000000)
+        gesti.tasto(self.h, vk, post=self._posta)
 
     def vuota(self):
         """Filtro vuoto, tastiera alla lista, cursore sulla prima voce."""
@@ -361,52 +433,33 @@ class Finestra:
 
     @contextlib.contextmanager
     def premuti(self, mods):
-        """Nel blocco lo stato di tastiera del thread della finestra ha premuti questi tasti, e di Maiusc, Ctrl, Alt e
-        Win nessun altro (lo stato di partenza può avere quelli della tastiera vera, se chi usa il PC ne tiene premuto
-        uno); i messaggi in coda da prima sono già stati letti."""
+        """gesti.premuti (lo stato di tastiera del thread della finestra ha premuti mods, controllato) e gli stessi
+        modificatori alla copia finta; i messaggi in coda da prima sono già stati letti."""
         # o si leggerebbero coi modificatori premuti, o quello mandato nel blocco li scavalcherebbe
         self.aspetta_letti(LETTI_PRIMA_DI_MANDARE)
-        tid, me = U.GetWindowThreadProcessId(self.h, None), K.GetCurrentThreadId()
-        if not U.AttachThreadInput(me, tid, True):
-            fermati("AttachThreadInput non riuscita")
-        prima, stato = (ctypes.c_ubyte * 256)(), (ctypes.c_ubyte * 256)()
-        U.GetKeyboardState(prima)
-        ctypes.memmove(stato, prima, 256)
-        for m in MODIFICATORI:
-            stato[m] &= 0x7F
-        for m in mods:
-            stato[m] = 0x80
-            if m == ALT:
-                stato[0xA4] = 0x80  # VK_LMENU
-            if m == ALTGR:
-                stato[CTRL] = stato[ALT] = 0x80
-        U.SetKeyboardState(stato)
-        mods_finti(self.h, mods)
-        self.mods_fissi = True
-        try:
-            letto = (ctypes.c_ubyte * 256)()
-            U.GetKeyboardState(letto)
-            persi = [m for m in mods if not letto[m] & 0x80]
-            if persi:
-                fermati("lo stato della tastiera non tiene premuto il tasto %s: il caso non direbbe niente" % persi)
-            yield
-        finally:
-            self.mods_fissi = False
-            mods_finti(self.h, ())
-            U.SetKeyboardState(prima)
-            U.AttachThreadInput(me, tid, False)
+        with gesti.premuti(self.h, mods, fermati):
+            mods_finti(self.h, mods)
+            self.mods_fissi = True
+            try:
+                yield
+            finally:
+                self.mods_fissi = False
+                mods_finti(self.h, ())
 
     def con(self, mods, vk):
         """Un tasto con i modificatori: mandato (SendMessage) mentre lo stato di tastiera del thread li ha premuti."""
         self.aspetta_letti(LETTI_PRIMA_DI_MANDARE)  # premuti() aspetta tanto: il controllo viene dopo, non prima
         self.controlla_gesto(mods, vk)
+        alt = ALT in mods
+        m = 0x104 if alt else 0x100
+        self.controlla_scelta(m, vk)
         with self.premuti(mods):
-            alt = ALT in mods
-            letto = U.SendMessageTimeoutW(self.h, 0x104 if alt else 0x100, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
+            letto = U.SendMessageTimeoutW(self.h, m, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
                                           ctypes.byref(ctypes.c_size_t()))
         if not letto:  # lo leggerebbe dopo, coi modificatori già rilasciati, e il caso direbbe altro
             fermati("il tasto %d coi modificatori %s non è stato letto entro 3 s" % (vk, mods))
         self.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna
+        self.segna_menu(m, vk, SHIFT in mods)
 
     def vedi(self, zona):
         """I pixel di una zona dell'area interna, per ciò che deve cambiare e per i testi di riferimento."""
@@ -619,6 +672,35 @@ FINTI = (
      'static void recyclePaths(std::vector<std::wstring> src) {\n'
      '    for (const std::wstring& s : src) fintiScrivi(L"cestino", s.substr(s.find_last_of(L\'\\\\\') + 1));\n'
      '    return;\n'),
+    # la fermata delle prove (destinazioni): dove arriverebbero Copia → (wp 0, il riquadro di destra), Copia ← (1),
+    # tutti e due (2) o un rilascio nel punto lp (3), nel file destinazioni.txt; torna il numero di righe più 1. Il
+    # posto del rilascio lo decide la stessa funzione del rilascio vero, che poi si rimette a niente
+    ("app/z-f/input.cpp", "    if (msg == g_msgSeparate && msg) {",
+     "    if (msg == WM_USER + 79) {\n"
+     "        std::vector<std::wstring> dove;\n"
+     "        if (wp == 3) {\n"
+     "            dropTargetAt((int)(short)LOWORD(lp), (int)(short)HIWORD(lp));\n"
+     "            if (DD.kind != DT_NONE && DD.kind != DT_FAVGAP) dove.push_back(DD.path);\n"
+     "            DD.kind = DT_NONE; DD.index = -1; DD.pane = 0; DD.targetPreview = false; DD.path.clear(); DD.name.clear();\n"
+     "        } else if (A.pair.on && A.pair.compare) {\n"
+     "            for (int s = 0; s < 2; s++) {\n"
+     "                if (wp != 2 && s != (wp == 0 ? 1 : 0)) continue;\n"
+     "                const int k = paneIndex(A.pair.pane[s]);\n"
+     "                const Listing* l = k >= 0 ? paneSt(k).cur : nullptr;\n"
+     "                dove.push_back(l ? l->path : std::wstring());\n"
+     "            }\n"
+     "        }\n"
+     "        wchar_t p[MAX_PATH];\n"
+     '        if (!GetEnvironmentVariableW(L"ZF_FINTI_LOG", p, MAX_PATH)) return 0;\n'
+     "        std::wstring f = p;\n"
+     "        f = f.substr(0, f.find_last_of(L'\\\\') + 1) + L\"destinazioni.txt\";\n"
+     '        FILE* g = _wfsopen(f.c_str(), L"w, ccs=UTF-8", 0x40);\n'
+     "        if (!g) return 0;\n"
+     '        for (const std::wstring& d : dove) fwprintf(g, L"%s\\n", d.c_str());\n'
+     "        fclose(g);\n"
+     "        return (LRESULT)dove.size() + 1;\n"
+     "    }\n"
+     "    if (msg == g_msgSeparate && msg) {"),
 )
 
 

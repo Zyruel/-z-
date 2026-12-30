@@ -803,21 +803,14 @@ def main():
         """Due schede sulla cartella di prova, la seconda attiva col cursore su un file."""
         anteprima(); w.con([CTRL], ord("T")); w.assesta("due schede", 0.8); sulla_riga_due()
 
-    def rilascio(punto, tasto=1):
-        """L'effetto del file di fuori tenuto sopra punto (0 nessuno, 1 copia, 2 sposta, 4 collega), più 1."""
-        r = ctypes.c_size_t()
-        u = ctypes.windll.user32
-        u.SendMessageTimeoutW(w.h, u.RegisterWindowMessageW("z-f-dev.prova-rilascio"), tasto, lp(*punto), 2, 3000,
-                              ctypes.byref(r))
-        return r.value
-
     @blocco
     def trascinare_sulla_voce_in_rinomina():
         anteprima()
-        prima = rilascio(RIGA_SOTTO_TIPO), rilascio(RIGA_SOTTO_TIPO, 2)
+        sopra = lambda punto, tasto=1: w.rilascio(*punto, tasto)  # il file passa sopra e va via
+        prima = sopra(RIGA_SOTTO_TIPO), sopra(RIGA_SOTTO_TIPO, 2)
         w.tasto(F2); w.testo("x"); w.aspetta_letti()
-        casella = rilascio(RIGA_SOTTO_TIPO), rilascio(RIGA_SOTTO_TIPO, 2)
-        altra = rilascio((720, 137))
+        casella = sopra(RIGA_SOTTO_TIPO), sopra(RIGA_SOTTO_TIPO, 2)
+        altra = sopra((720, 137))
         ok("trascinare sulla cartella con la casella del nome aperta: divieto, col sinistro e col destro (sulle altre "
            "righe no)", prima == (3, 3) and casella == (1, 1) and altra == 3, "%s %s %s" % (prima, casella, altra))
         riapri()

@@ -45,12 +45,15 @@
 # icona-prova.py (`destro X Y`) e vuole prove/libero.ps1 (prende il fuoco): /prova, sezione 4.
 # Ctrl, Maiusc e Alt dipendono da GetKeyState, che PostMessage non cambia; l'hover non resta e il tooltip
 # vuole la finestra attiva e il mouse vero: i limiti sono scritti in /prova, sezione 4.
-import ctypes, os, struct, sys, time, zlib
+import ctypes, os, sys, time
 from ctypes import wintypes as W
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # con `python -I` e con runpy.run_path non c'è
+import gesti  # i gesti a messaggi e la cattura, in comune con confronto-prova.py e finti.py, con DLL sue
+from gesti import cattura, cattura_ferma, lp, pezzo, png, rgb_righe  # anche di chi importa questo file
+
 sys.stdout.reconfigure(encoding="utf-8")
-U = ctypes.windll.user32
-G = ctypes.windll.gdi32
+U = ctypes.windll.user32  # anche di chi importa questo file, con gli argtypes qui sotto; gesti.py ha la sua
 U.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_void_p]
 U.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # pixel veri come le finestre delle app: senza, a 175% le misure sarebbero scalate
 U.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
@@ -70,29 +73,13 @@ U.GetWindowTextW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]
 U.GetClientRect.argtypes = [W.HWND, ctypes.POINTER(W.RECT)]
 U.GetWindowRect.argtypes = [W.HWND, ctypes.POINTER(W.RECT)]
 U.ClientToScreen.argtypes = [W.HWND, ctypes.POINTER(W.POINT)]
-U.PrintWindow.argtypes = [W.HWND, W.HDC, W.UINT]
 U.GetDpiForWindow.argtypes = [W.HWND]
 U.ShowWindow.argtypes = [W.HWND, ctypes.c_int]
 U.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
-U.GetDC.argtypes = [W.HWND]
-U.GetDC.restype = W.HDC
-U.ReleaseDC.argtypes = [W.HWND, W.HDC]
-G.CreateCompatibleDC.argtypes = [W.HDC]
-G.CreateCompatibleDC.restype = W.HDC
-G.CreateCompatibleBitmap.argtypes = [W.HDC, ctypes.c_int, ctypes.c_int]
-G.CreateCompatibleBitmap.restype = W.HBITMAP
-G.SelectObject.argtypes = [W.HDC, W.HGDIOBJ]
-G.GetDIBits.argtypes = [W.HDC, W.HBITMAP, W.UINT, W.UINT, ctypes.c_void_p, ctypes.c_void_p, W.UINT]
-G.DeleteObject.argtypes = [W.HGDIOBJ]
-G.DeleteDC.argtypes = [W.HDC]
 
 PROVA = ("z-f-dev", "z-t-dev", "z-motore-minimo")  # le classi delle finestre di prova (ZF_ID con ZF_DEV; il programma minimo del motore)
 SERVIZIO = tuple(c + s for c in PROVA for s in ("-popup", "-popup-avviso"))  # il menu a comparsa del motore e il suo avviso (core/popup.cpp)
 VERE = ("z-f", "z-t")           # quelle di Zyruel: mai
-WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK = 0x200, 0x201, 0x202, 0x203
-WM_RBUTTONDOWN, WM_RBUTTONUP = 0x204, 0x205
-WM_KEYDOWN, WM_KEYUP, WM_CHAR, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x100, 0x101, 0x102, 0x104, 0x105
-MK_LBUTTON, MK_RBUTTON, MK_SHIFT, MK_CONTROL = 1, 2, 4, 8
 COMANDI = ("misura", "dietro", "foto", "clic", "doppio", "destro", "muovi", "trascina", "tasto", "testo", "msg", "cornice", "statistiche")
 WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP = 0x84, 0xA1, 0xA2
 # Il codice di WM_NCHITTEST e il suo carattere nella griglia della cornice
@@ -178,35 +165,6 @@ def origine(h):
     return pt.x - r.left, pt.y - r.top, c.right, c.bottom
 
 
-def lp(x, y):
-    return ((y & 0xFFFF) << 16) | (x & 0xFFFF)
-
-
-def rgb_righe(raw, w, hh):
-    """Le righe RGB (bytes) dai byte BGRA di GetDIBits: l'alfa non conta (la usa anche prove/riferimento.py)."""
-    righe = []
-    for y in range(hh):
-        linea = raw[y * w * 4:(y + 1) * w * 4]
-        rgb = bytearray(w * 3)
-        rgb[0::3], rgb[1::3], rgb[2::3] = linea[2::4], linea[1::4], linea[0::4]
-        righe.append(bytes(rgb))
-    return righe
-
-
-def pezzo(t, d):
-    """Un pezzo di PNG: lunghezza, tipo, dati, CRC."""
-    return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
-
-
-def png(out, w, hh, raw):
-    """Il PNG (RGB) dai byte BGRA di GetDIBits, senza librerie."""
-    righe = [b"\0" + r for r in rgb_righe(raw, w, hh)]
-    dati = b"\x89PNG\r\n\x1a\n" + pezzo(b"IHDR", struct.pack(">IIBBBBB", w, hh, 8, 2, 0, 0, 0)) \
-        + pezzo(b"IDAT", zlib.compress(b"".join(righe), 6)) + pezzo(b"IEND", b"")
-    with open(out, "wb") as f:
-        f.write(dati)
-
-
 def ritaglia(raw, w, hh, rit, scala):
     """Il rettangolo rit (x, y, w, h, tenuto dentro la cattura) dei byte BGRA, ingrandito scala volte
     ripetendo i pixel (niente sfumature: si vedono quelli veri)."""
@@ -221,48 +179,6 @@ def ritaglia(raw, w, hh, rit, scala):
     return b"".join(righe), rw * scala, rh * scala
 
 
-def cattura(h, intera, attesa_ms):
-    """I byte BGRA della finestra e la sua misura (w, hh); la usa anche prove/riferimento.py.
-    PW_RENDERFULLCONTENT: la swapchain di Direct3D. Senza PW_CLIENTONLY la finestra ha anche i bordi
-    trasparenti di DWM: la x di un punto è quella dell'area interna più l'origine che dà `misura`."""
-    if U.IsIconic(h):
-        print("attenzione: la finestra è ridotta a icona, la cattura può essere vuota")
-    time.sleep(attesa_ms / 1000.0)  # il frame dopo l'ultimo messaggio
-    r = W.RECT()
-    U.GetWindowRect(h, ctypes.byref(r)) if intera else U.GetClientRect(h, ctypes.byref(r))
-    w, hh = (r.right - r.left, r.bottom - r.top) if intera else (r.right, r.bottom)
-    dc = U.GetDC(None)
-    mdc = G.CreateCompatibleDC(dc)
-    bmp = G.CreateCompatibleBitmap(dc, w, hh)
-    G.SelectObject(mdc, bmp)
-    ok = U.PrintWindow(h, mdc, 2 if intera else 1 | 2)
-    bi = struct.pack("<IiiHHIIiiII", 40, w, -hh, 1, 32, 0, 0, 0, 0, 0, 0)
-    buf = ctypes.create_string_buffer(w * hh * 4)
-    G.GetDIBits(mdc, bmp, 0, hh, buf, bi, 0)
-    raw = buf.raw
-    G.DeleteObject(bmp)
-    G.DeleteDC(mdc)
-    U.ReleaseDC(None, dc)
-    if not ok or not raw.strip(b"\0"):
-        sys.exit("cattura vuota (PrintWindow %s): la finestra è ridotta a icona o non ha ancora disegnato" % ("riuscita" if ok else "fallita"))
-    return raw, w, hh
-
-
-def cattura_ferma(h, passo_ms=40, massimo_ms=450):
-    """La cattura dell'area interna di una prova che aspetta un cambiamento, senza l'attesa intera: foto ogni
-    passo_ms finché due di fila sono uguali, l'ultima al più tardi dopo massimo_ms. Non per chi controlla che
-    niente cambi: un risultato in ritardo dà due foto uguali di prima, e il controllo passerebbe a torto."""
-    fine = time.perf_counter() + massimo_ms / 1000.0
-    ultima = cattura(h, False, passo_ms)
-    while True:
-        resta_ms = (fine - time.perf_counter()) * 1000
-        if resta_ms <= 0:
-            return ultima
-        prima, ultima = ultima, cattura(h, False, min(passo_ms, resta_ms))
-        if ultima == prima:
-            return ultima
-
-
 def foto(h, out, intera, attesa_ms, rit=None, scala=1):
     raw, w, hh = cattura(h, intera, attesa_ms)
     dove = "(finestra intera)" if intera else "(area interna)"
@@ -272,12 +188,6 @@ def foto(h, out, intera, attesa_ms, rit=None, scala=1):
         w, hh = w2, h2
     png(out, w, hh, raw)
     print(out, w, "x", hh, dove)
-
-
-def clic(h, x, y, wp):
-    U.PostMessageW(h, WM_MOUSEMOVE, 0, lp(x, y))  # di seguito, senza pause: l'hover e l'imbuto compaiono sotto il mouse solo per il tempo di un frame
-    U.PostMessageW(h, WM_LBUTTONDOWN, wp, lp(x, y))
-    U.PostMessageW(h, WM_LBUTTONUP, 0, lp(x, y))
 
 
 def colpo(h, x, y):
@@ -483,52 +393,27 @@ def main():
                 del p[i:i + 2]
             foto(h, p[0], intera, attesa, rit, scala)
         elif cmd == "clic":
-            x, y = int(p[0]), int(p[1])
-            mk = MK_LBUTTON | {"ctrl": MK_CONTROL, "maiusc": MK_SHIFT}.get(p[2] if len(p) > 2 else "", 0)  # i modificatori dal parametro, non da GetKeyState
-            clic(h, x, y, mk)
-        elif cmd == "doppio":  # come Windows: DOWN, UP, DBLCLK, UP
-            x, y = int(p[0]), int(p[1])
-            U.PostMessageW(h, WM_MOUSEMOVE, 0, lp(x, y))
-            for m in (WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK, WM_LBUTTONUP):
-                U.PostMessageW(h, m, 0 if m == WM_LBUTTONUP else MK_LBUTTON, lp(x, y))
-        elif cmd == "destro":  # DOWN e UP: DefWindowProc ne ricava WM_CONTEXTMENU, e un menu aperto altrove si chiude come col mouse vero
-            x, y = int(p[0]), int(p[1])
-            U.PostMessageW(h, WM_MOUSEMOVE, 0, lp(x, y))
-            U.PostMessageW(h, WM_RBUTTONDOWN, MK_RBUTTON, lp(x, y))
-            U.PostMessageW(h, WM_RBUTTONUP, 0, lp(x, y))
+            mk = {"ctrl": gesti.MK_CONTROL, "maiusc": gesti.MK_SHIFT}.get(p[2] if len(p) > 2 else "", 0)
+            gesti.clic(h, int(p[0]), int(p[1]), mk)
+        elif cmd == "doppio":
+            gesti.doppio(h, int(p[0]), int(p[1]))
+        elif cmd == "destro":
+            gesti.destro(h, int(p[0]), int(p[1]))
         elif cmd == "muovi":
-            U.PostMessageW(h, WM_MOUSEMOVE, 0, lp(int(p[0]), int(p[1])))
+            gesti.post(h, gesti.WM_MOUSEMOVE, 0, lp(int(p[0]), int(p[1])))
         elif cmd == "trascina":
             x0, y0, x1, y1 = (int(v) for v in p[:4])
-            U.PostMessageW(h, WM_MOUSEMOVE, 0, lp(x0, y0))
-            U.PostMessageW(h, WM_LBUTTONDOWN, MK_LBUTTON, lp(x0, y0))
-            time.sleep(0.1)
-            U.PostMessageW(h, WM_MOUSEMOVE, MK_LBUTTON, lp(x1, y1))
-            time.sleep(0.1)
-            U.PostMessageW(h, WM_LBUTTONUP, 0, lp(x1, y1))
+            gesti.trascina(h, (x0, y0), (x1, y1))
         elif cmd == "tasto":
             vk = int(p[0], 0)
             if len(p) > 1 and p[1] == "alt":
-                # Alt+tasto: WM_SYSKEYDOWN con il bit "Alt premuto" di lParam, mandato (non messo in coda) così non passa
-                # da TranslateMessage: con GetKeyState(VK_MENU) falso ne farebbe un WM_CHAR, e la lettera finirebbe nel filtro
-                for m in (WM_SYSKEYDOWN, WM_SYSKEYUP):
-                    U.SendMessageTimeoutW(h, m, vk, 1 << 29, 2, 2000, ctypes.byref(ctypes.c_size_t()))  # SMTO_ABORTIFHUNG, 2 s
-                return
-            # lParam come quello di una tastiera vera: una ripetizione, il codice di scansione (bit 16-23) e il bit
-            # "esteso" (24) per frecce, Ins, Canc. Il rilascio ha i bit 30 e 31 accesi: con lParam 0 TranslateMessage
-            # lo prendeva per un tasto ancora premuto e ne faceva un secondo WM_CHAR (uno spazio in più nel filtro)
-            sc = U.MapVirtualKeyW(vk, 4)  # MAPVK_VK_TO_VSC_EX: 0xE0xx per i tasti estesi
-            base = 1 | (sc & 0xFF) << 16 | (1 << 24 if (sc & 0xFF00) in (0xE000, 0xE100) else 0)
-            U.PostMessageW(h, WM_KEYDOWN, vk, base)
-            if len(p) > 1 and p[1] == "ripeti":  # il tasto tenuto premuto: tre ripetizioni automatiche (bit 30 di lParam)
-                for _ in range(3):
-                    U.PostMessageW(h, WM_KEYDOWN, vk, base | 1 << 30)
-            U.PostMessageW(h, WM_KEYUP, vk, base | 0xC0000000)
+                gesti.tasto_alt(h, vk, 2000)
+            else:  # ripeti: tre ripetizioni automatiche, il tasto tenuto premuto
+                gesti.tasto(h, vk, 3 if len(p) > 1 and p[1] == "ripeti" else 0)
         elif cmd == "testo":
-            for c in p[0]:
-                U.PostMessageW(h, WM_CHAR, ord(c), 0)
+            gesti.testo(h, p[0])
         elif cmd == "msg":
-            U.PostMessageW(h, int(p[0], 0), int(p[1], 0), int(p[2], 0))
+            gesti.post(h, int(p[0], 0), int(p[1], 0), int(p[2], 0))
     except (IndexError, ValueError):
         sys.exit(uso())
 
