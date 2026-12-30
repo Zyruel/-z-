@@ -78,9 +78,12 @@ PROVE = (
         "prova vuota: done(true)": [1], "prova vuota: righe non scritto": [3], "prova vuota: righe due fallite": [1],
         "prova vuota: righe fallita saltata fallita": [2], "prova vuota: make saltati": [1]}),
     prova("icona-mutex", ["--prova-icona-mutex"], SENZA, ("prova icona (mutex):",), almeno=10),
+    prova("icone-menu", ["--prova-icone-menu"], DIETRO, ("prova icone menu:",), almeno=5),
     prova("popup", ["--prova-popup"], DAVANTI, ("prova popup:",), almeno=18),
     prova("avviso", ["--prova-avviso"], DIETRO, ("prova avviso:",), primo_piano=True, attesi=con("prova avviso", {
         "fuoco": [1], "attivabile": [0], "bordo basso fermo": [1], "scomparso": [1], "righe prima dei clic": [5],
+        "occupato prima di chiederlo": [0], "occupato appena chiesto": [1], "occupato a schermo": [1],
+        "occupato dopo la scomparsa": [0],
         "righe dopo il primo clic": [4], "righe dopo il clic sullo stesso punto": [4],
         "righe dopo il terzo clic veloce": [3], "righe dopo il clic in fondo": [2],
         "righe dopo il clic in un altro punto": [1]}),

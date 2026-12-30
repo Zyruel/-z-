@@ -74,7 +74,8 @@ static void popupChosen(int i) {
 
 // Le icone di una voce: la cartella, l'unità o il file della shell, come nella lista. Le regole sono
 // più semplici di quelle di [z]f (che guarda anche gli attributi del file): un file con l'icona sua
-// (.exe, .lnk…) la prende dal file, gli altri dal tipo; un percorso lento (PopupItem::slow) va sulla
+// (.exe, .lnk…) la prende dal file, e se il file non la dà (non c'è più) si ripiega su quella del tipo,
+// come nella barra laterale; gli altri dal tipo; un percorso lento (PopupItem::slow) va sulla
 // coda lenta, per non fermare le icone delle finestre dell'app. Un'icona MI_DRIVE o MI_FILE senza percorso è la cartella
 static void popupItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k) {
     const IconEntry* ie = nullptr;
@@ -85,7 +86,10 @@ static void popupItemIcon(int icon, const std::wstring* path, bool dim, float x,
     if (icon == MI_FILE && path && !path->empty()) {
         const wchar_t* name = path->c_str() + (path->find_last_of(L'\\') + 1); // senza barra: npos + 1 = 0
         const wchar_t* dot = wcsrchr(name, L'.');
-        ie = dot && iconPerFile(dot) ? iconReal(*path, slow) : iconExt(name);
+        bool own = dot && iconPerFile(dot);
+        if (own) ie = iconReal(*path, slow);
+        // Finché la sua è in arrivo non si disegna niente: quella del tipo prima di quella vera sarebbe un cambio a vista
+        if (!own || (!ie && iconFailed(*path))) ie = iconExt(name);
     } else if (icon == MI_DRIVE && path && !path->empty()) {
         ie = iconForKey(*path, *path, 0, false, false, slow);
     } else {
@@ -774,6 +778,14 @@ static DWORD WINAPI popupNoticeThread(void*) {
             return 0;
         }
     }
+}
+
+// true finché un avviso a comparsa è a schermo o sta per comparire (il thread della sua finestra è vivo), da un
+// thread qualsiasi: chi sta per finire, e con lui il processo, aspetta che sia false (la finestra sparisce con
+// il processo), ricontrollando ogni ui::POPNOTICE_POLL. Ogni app include popup.cpp, anche prima di usarlo
+[[maybe_unused]] static bool popupNoticeBusy() {
+    NoticeLock lock;
+    return g_noticeRunning;
 }
 
 // Un avviso a comparsa, da un thread qualsiasi (anche quello dell'interfaccia): non aspetta niente, mette
