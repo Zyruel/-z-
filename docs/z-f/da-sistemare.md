@@ -94,3 +94,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **`--prova-icone-menu` non vede se il posto resta vuoto mentre l'icona arriva** (revisione del 221,
   `prove/motore-minimo.cpp`): togliendo `iconFailed` dalla condizione la prova passa lo stesso, contro DESIGN comune §7.
+
+- [ ] **Commento superato su `updAction`** (225; motore, `dev-core`): sopra `updAdminStart` (`core/update.cpp`) si legge
+  «L'app dà il suo clic (in [z]f updAction)», ma dal 225 il clic è `updClick`, del motore.
+
+- [ ] **`updUrlRun` non apre come `shellOpenNow`** (225; motore, `dev-core`, `core/update.cpp`): inizializza COM senza
+  `COINIT_DISABLE_OLE1DDE`, e se `ShellExecuteW` fallisce con `GetLastError()` a zero non dà l'avviso. Letto nel codice,
+  nessun effetto visto.
+
+- [ ] **Due avvisi se la pagina della Release non si apre?** (225; *Proposta*: si tiene). Passando al motore, al
+  clic sulla versione o su «Scarica» [z]f dà il suo «Impossibile aprire la pagina» anche quando Windows mostra già il
+  suo errore; prima taceva. Toglierlo si fa nel motore (`updUrlRun`).

@@ -229,6 +229,19 @@ finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread.
 
 Ogni app include `core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le
 funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
+
+- **L'ombra è quella di `drawPanel`** (`popupWindow`, menu e avviso): finestra
+  `WS_EX_NOREDIRECTIONBITMAP` con la swapchain di composizione (`gfxCreateSwapchain(…, alpha)`,
+  DirectComposition, alfa premoltiplicato), senza figlia `-view`, più grande del pannello di
+  `SHADOW_X`/`SHADOW_Y` (`UI.shadowW`/`shadowH`); il frame parte vuoto (`UI.alphaWin`). `dcomp.dll`
+  si carica alla prima finestra a comparsa: un processo con la sola icona non la carica.
+- **Niente angoli di Windows 11:** con gli angoli arrotondati DWM mette una sua ombra, larga e
+  morbida, che `DWMWA_NCRENDERING_POLICY` non toglie; `CS_DROPSHADOW` lì non cambia un pixel. Il
+  confronto si rifà con `prove\ombra-menu-misura.cpp`.
+- **Ripiego:** se DirectComposition non va, finestra opaca grande quanto il pannello, con la figlia
+  `-view`, gli angoli e l'ombra di Windows («finestra a comparsa: senza trasparenza» nel registro).
+- **Misurato** (30/12/2026, `motore-minimo --solo-popup`, 25 lanci): primo frame di un processo solo
+  menu 48,1 ms di mediana, 18,8 MB di memoria privata.
 - **Dalla tastiera** (`PopupMenuReq::byKey`): la prima voce attiva è evidenziata (`menuPlace`). Il
   `WM_MOUSEMOVE` nello stesso punto dello schermo (`t_popupMouse`), che Windows manda col mouse
   fermo, non la toglie, né la rotellina col mouse fuori dal menu; Invio, o Spazio senza la ricerca,
@@ -434,7 +447,7 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 | `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni; `WinLive` (`WIN_LIVE`), lo stato di una finestra che i thread possono leggere dopo la sua chiusura |
 | `core/theme.h` | colori, misure e tempi dell'interfaccia della suite con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
 | `theme.h` | misure e tempi degli elementi solo di [z]f (schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
-| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
+| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra (o di composizione, trasparente, per le finestre a comparsa), shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo (`drawText` e `textWidth` di puntatore e lunghezza o di una `std::wstring`; `drawText` anche di un testo terminato da 0, senza la lunghezza), casella di testo, testo negli appunti; la larghezza di un testo con le cifre più larghe (`digitsWidth`, per adattare una colonna); `textLineEnd` con i caratteri di rottura (spazio, o anche `\` per i percorsi) |
 | `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; `TABLE_COLS` (24) è il massimo delle colonne di una tabella, ad array fissi (il tetto vero è 32: le maschere di colonna sono `uint32_t`); prima di `core/ui.h` (il menu del filtro tiene i suoi `TableValue`) |
 | `devguard.cpp` | solo build di prova: la domanda «questo percorso si può modificare?» (`devAllowed`), sotto la cartella delle prove ("Nome tecnico") |
@@ -492,7 +505,7 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 | `comparefs.cpp` | il disco del confronto, solo su thread (salvo `cmpVerdictsClear`, che scambia l'elenco sotto lock e libera su un thread): il contenuto di due file a blocchi (`cmpFilesEqual`), la visita di due cartelle (`cmpTree`), gli esiti ricordati (`g_cmpV`, col conto delle finestre `g_cmpOnWins`) e il gruppo di thread che legge più file insieme (`CmpGroup`, `cmpParallel`); prima di `fileops.cpp` (lo usa `runSync`) |
 | `pair.cpp` | i due lati della finestra del confronto che navigano insieme (`PairState` in `A.pair`): il legame fatto alla nascita (`pairMake`), il seguito dell'altro lato (`pairNavigated`, da `onListing`), `cmpWinClose` (la finestra che non può restare com'è si chiude con un avviso a comparsa del motore), `pairCheck` e `pairBreak` (rete di sicurezza), `cmpWinStays`; dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
-| `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
+| `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), la riga della versione (del motore, `updRowDraw`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
 | `runcmd.cpp` | file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (`runAnalyze`, solo su un thread; provato da `prove\vai-a-esegue-prova.cpp`) |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello, riga "Esegui"; lo scopo «Confronta con…» (`GotoPanel::cmpFrom`, `gotoOpenCompare`) |
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
@@ -3979,7 +3992,7 @@ F12):
       (`hereNow`/`stillAt`), altrimenti l'avviso. Se la shell non lo apre lo dice Windows; il codice
       va solo in F12 ("preferito-file aperto (thread)", dal clic all'esito);
     - *perché un thread suo:* `shellOpenStart` (`shell.cpp`: il doppio clic, un file estratto da uno
-      zip, la pagina dell'aggiornamento, le Proprietà di Questo PC) avvia la shell e basta, mentre
+      zip, le Proprietà di Questo PC) avvia la shell e basta, mentre
       qui prima si guarda il file e si consegna l'esito.
   - **Un'apertura per file** (`g_favPending`): un secondo clic sullo stesso file mentre il primo
     aspetta non lo riapre. "Ricollega…" riuscito lo riapre comunque, e l'apertura di prima diventa
@@ -4392,7 +4405,7 @@ di comando.
     cioè il nuovo exe: un clic lancia il [z]f nuovo con l'icona di prima.
 
 - **La finestra è del motore:** il menu a comparsa di `core/popup.cpp` (`popupMenuRun`, «Il menu a
-  comparsa» più su: `WS_POPUP`, classe `z-f-popup` con `CS_DROPSHADOW`, angoli e bordo di Windows 11,
+  comparsa» più su: `WS_POPUP`, classe `z-f-popup`, l'ombra di `drawPanel`,
   il posto dentro l'area di lavoro dello schermo del clic, Esc, clic fuori e perdita del fuoco). Gira
   su un thread **senza lo stato di una finestra di [z]f** (`A` non c'è, `UI.popupWin`): le icone
   (`popupItemIcon`) e la scelta (`popupChosen`) sono del motore.
@@ -4993,7 +5006,7 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
 ## Aggiornamento automatico
 
 **Come funziona** (`core/update.cpp`, del motore: nomi, file e tag da `id.h`,
-`ZF_NAME`, `ZF_FILE`, `ZF_TAG`; il pulsante delle opzioni `updAction` è di [z]f, `options.cpp`;
+`ZF_NAME`, `ZF_FILE`, `ZF_TAG`; anche la riga delle opzioni, `updRowLayout`/`updRowDraw`, e il suo clic, `updClick`;
 opzioni `aggiornamenti` e `aggiornamenti_beta`; icona di stato in `DESIGN.md`, "Versione e
 aggiornamento").
 
@@ -5043,7 +5056,7 @@ aggiornamento").
   nella cartella dei dati non lo cambia tra la verifica e la copia con i diritti (Deduzione). Lo
   stato 6 dà l'icona con lo scudo (`IC_SHIELD`), lo stesso testo "Aggiorna a [z]f …" e un avviso con
   lo scudo.
-- **Lo scambio con i diritti** (`updAdminStart`, che l'app chiama dal suo `updAction`; `updSwapRun`
+- **Lo scambio con i diritti** (`updAdminStart`, chiamata da `updClick`; `updSwapRun`
   su un thread): `IFileOperation` con `FOFX_REQUIREELEVATION`, un lotto che sposta `z-f.exe` nella
   cartella dei dati (`z-f.old-<tick>.exe`) e copia lì l'exe pronto al suo posto. Senza
   `FOF_NOERRORUI` né `FOF_SILENT`: sopprimono il consenso e il lotto fallisce subito con "accesso
@@ -5224,7 +5237,7 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   1.0.0-beta.5).
 - **Il pannello delle opzioni** (`options.cpp`; sezioni e aspetto in `DESIGN.md`, "Pannello delle
   opzioni") le cambia con effetto immediato. In fondo la versione apre la sua Release su GitHub
-  (`kUpdThisRelease`, `shellOpenStart` su un thread), accanto a un collegamento alla cartella delle
+  (`updOpenRelease`, del motore, su un thread), accanto a un collegamento alla cartella delle
   impostazioni.
   - Si dispone a ogni frame mentre si disegna (`drawOptions`): le aree cliccabili (`OP.hits`) e le
     scorciatoie troncate per il tooltip (`OP.tips`, lette da `optionsTipTarget`) sono quelle

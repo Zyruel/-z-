@@ -288,16 +288,6 @@ static void appSettingsOther(bool font) {
     if (b.cmpByContent != A.cmpByContent) cmpOptionChanged(); // il confronto acceso si rifà
 }
 
-// Clic sull'icona accanto alla versione: aggiorna, apre la Release, o controlla di nuovo (core/update.cpp)
-static void updAction() {
-    std::wstring page;
-    int st = updRead(nullptr, nullptr, &page); // lo stato è del processo, con il suo lock
-    if (st == UP_READY) updRestartAll();
-    else if (st == UP_ADMIN) updAdminStart(); // exe in una cartella protetta: lo scambio con il consenso di Windows, poi il riavvio
-    else if (st == UP_MANUAL && !page.empty()) shellOpenStart(page); // la Release nel browser, su un thread
-    else updCheck(true);
-}
-
 static void optionsExec(int id) {
     switch (id) {
     case OPT_CLOSE:      optionsClose(true); break; // optionsExec viene solo dal mouse
@@ -332,8 +322,8 @@ static void optionsExec(int id) {
     case OPT_PROFILE_PREV: case OPT_PROFILE_NEXT: A.profileNewWindow = !A.profileNewWindow; settingsSave(); break; // due valori
     case OPT_UPDATES:    A.updAuto = !A.updAuto; settingsSave(); break;
     case OPT_BETA:       A.updBeta = updBeta() ? 0 : 1; settingsSave(); break;
-    case OPT_UPD_ACT:    updAction(); break; // controlla, aggiorna, o apre la Release
-    case OPT_VERSION:    shellOpenStart(kUpdThisRelease); break; // novità e download di questa versione, nel browser su un thread
+    case OPT_UPD_ACT:    updClick(); break; // controlla, aggiorna, o apre la Release
+    case OPT_VERSION:    updOpenRelease(); break; // novità e download di questa versione
     case OPT_FOLDER: {
         std::wstring p = zfDataPath(L"");
         if (!p.empty()) p.pop_back(); // senza "\" finale
@@ -507,28 +497,17 @@ static void drawOptions(double dt) {
     float footH = rowH + px(ui::GAP_S);
     float fy = y + h - footH;
     rect(x + 1, fy, w - 2, 1, fadeA(C_LINE, k));
-    // Con una versione nuova (il pallino su ⚙) il testo dice cosa fa il clic ("Aggiorna a [z]f …")
-    // e si clicca tutto, non solo l'icona: è il solo posto da cui si aggiorna. Altrimenti la
-    // versione è un collegamento alla sua Release (novità e download) e l'icona controlla di nuovo
-    bool upd = updBadge();
-    std::wstring info = updMenuLabel();
-    float infoEnd = x + w * ui::OPT_INFO_FRAC - updIconW() - px(ui::GAP_M);
-    {
-        float tx = x + pad, tEnd = std::min(infoEnd, tx + (float)textWidth(info.c_str(), (int)info.size()));
-        float iw = updIconW(), ix = tEnd + px(ui::GAP_M);
-        float iy = fy + floorf((footH - A.rowH) * 0.5f);
-        float ihx = ix - px(ui::GAP_S), ihw = iw + px(ui::GAP_M); // l'icona, con GAP_S per lato
-        float thx = tx - px(ui::GAP_S), thw = tEnd + px(ui::GAP_S) - thx; // il testo, con GAP_S per lato
-        if (upd) { ihw += ihx - thx; ihx = thx; } // un solo controllo: testo e icona
-        else {
-            hov(thx, iy, thw, A.rowH, OPT_VERSION);
-            hit(thx, iy, thw, A.rowH, OPT_VERSION);
-        }
-        hov(ihx, iy, ihw, A.rowH, OPT_UPD_ACT);
-        drawText(tx, fy + floorf((footH - F.lineH) * 0.5f), info, fadeA(upd ? C_TEXT : C_DIM, k), infoEnd);
-        drawUpdateIcon(ix, iy, iw, A.rowH, k);
-        hit(ihx, iy, ihw, A.rowH, OPT_UPD_ACT);
+    // La riga della versione è del motore; con una versione nuova è un controllo solo (thw 0), ed è
+    // il solo posto da cui si aggiorna
+    UpdRow ur = updRowLayout(x + pad, fy + floorf((footH - A.rowH) * 0.5f), A.rowH,
+                             x + w * ui::OPT_INFO_FRAC - updIconW() - px(ui::GAP_M));
+    if (ur.thw > 0) {
+        hov(ur.thx, ur.iy, ur.thw, ur.h, OPT_VERSION);
+        hit(ur.thx, ur.iy, ur.thw, ur.h, OPT_VERSION);
     }
+    hov(ur.ihx, ur.iy, ur.ihw, ur.h, OPT_UPD_ACT);
+    updRowDraw(ur, k);
+    hit(ur.ihx, ur.iy, ur.ihw, ur.h, OPT_UPD_ACT);
     const wchar_t* fl = L"Cartella delle impostazioni";
     float flw = (float)textWidth(fl, (int)wcslen(fl)) + px(ui::GAP_M) * 2;
     float flx = x + w - pad - flw + px(ui::GAP_M), fly = fy + floorf((footH - A.rowH) * 0.5f);

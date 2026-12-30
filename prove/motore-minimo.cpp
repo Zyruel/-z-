@@ -898,6 +898,10 @@ static DWORD WINAPI noticeProbeThread(void*) {
     RECT rc, work;
     GetWindowRect(w, &rc);
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    // La finestra è il pannello più il margine dell'ombra, a destra e sotto: le misure sono del pannello
+    int sx = (int)floorf(ui::SHADOW_X * scaleSystem()), sy = (int)floorf(ui::SHADOW_Y * scaleSystem());
+    rc.right -= sx;
+    rc.bottom -= sy;
     hitchLog("prova avviso: fuoco", GetForegroundWindow() == g_noticeProbeFg, nowMs() - g_noticeProbeT0);
     hitchLog("prova avviso: attivabile", (GetWindowLongW(w, GWL_EXSTYLE) & WS_EX_NOACTIVATE) == 0, 0); // 0: WS_EX_NOACTIVATE c'è
     hitchLogCount("prova avviso: dal bordo destro", (unsigned)(work.right - rc.right), 0);
@@ -911,12 +915,12 @@ static DWORD WINAPI noticeProbeThread(void*) {
     Sleep(200);
     RECT r2;
     GetWindowRect(w, &r2);
-    hitchLog("prova avviso: bordo basso fermo", r2.bottom == rc.bottom, 0);
-    hitchLogCount("prova avviso: altezza con due", (unsigned)(r2.bottom - r2.top), 0);
+    hitchLog("prova avviso: bordo basso fermo", r2.bottom - sy == rc.bottom, 0);
+    hitchLogCount("prova avviso: altezza con due", (unsigned)(r2.bottom - sy - r2.top), 0);
     SendMessageW(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(30, 12)); // un clic sulla prima riga (il mouse vero non c'entra: il clic usa solo il punto)
     Sleep(150);
     GetWindowRect(w, &r2);
-    hitchLogCount("prova avviso: altezza dopo il clic", (unsigned)(r2.bottom - r2.top), 0);
+    hitchLogCount("prova avviso: altezza dopo il clic", (unsigned)(r2.bottom - sy - r2.top), 0);
     for (int i = 0; i < 600 && IsWindow(w) && IsWindowVisible(w); i++) Sleep(20);
     hitchLog("prova avviso: scomparso", IsWindow(w) && IsWindowVisible(w) ? 0 : 1, nowMs() - g_noticeProbeT0);
     for (int i = 0; i < 100 && popupNoticeBusy(); i++) Sleep(20); // il thread finisce dopo la sua finestra
@@ -944,12 +948,14 @@ static DWORD WINAPI noticeProbeThread(void*) {
     } else {
         RECT c5;
         GetWindowRect(w2, &c5);
-        float rowH = (float)((c5.bottom - c5.top) - (rc.bottom - rc.top)) / 4.0f; // cinque righe meno una, in quattro
-        float gap = ((float)(rc.bottom - rc.top) - rowH) * 0.5f;                  // lo spazio sopra la prima riga
-        auto rows = [&]() { RECT r3; GetWindowRect(w2, &r3); return (int)lroundf(((float)(r3.bottom - r3.top) - 2 * gap) / rowH); };
+        float rowH = (float)((c5.bottom - sy - c5.top) - (rc.bottom - rc.top)) / 4.0f; // cinque righe meno una, in quattro
+        float gap = ((float)(rc.bottom - rc.top) - rowH) * 0.5f;                       // lo spazio sopra la prima riga
+        auto rows = [&]() { RECT r3; GetWindowRect(w2, &r3); return (int)lroundf(((float)(r3.bottom - sy - r3.top) - 2 * gap) / rowH); };
         auto click = [&](bool bottom) { // il centro della riga in fondo o in cima, nella finestra com'è adesso
             RECT r3;
             GetWindowRect(w2, &r3);
+            r3.right -= sx;
+            r3.bottom -= sy;
             POINT p = { (r3.left + r3.right) / 2, bottom ? r3.bottom - (int)(gap + rowH * 0.5f) : r3.top + (int)(gap + rowH * 0.5f) };
             ScreenToClient(w2, &p);
             SendMessageW(w2, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p.x, p.y));

@@ -20,6 +20,10 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ## 1.0.0-beta.19 (in corso)
 
+### Ottimizzazioni
+
+- **Menu del launcher e avvisi:** l'ombra è quella degli altri pannelli, non più quella larga di Windows.
+
 ### Correzioni
 
 - **Confronto, Canc e Annulla:** le due liste restano dov'erano, con il file tornato selezionato, invece di scorrere in fondo.

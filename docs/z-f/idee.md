@@ -1532,3 +1532,13 @@ usarli negli altri progetti di quella che può diventare una suite (il filo dell
 - **`trayStart` che torna subito, senza aspettare la finestra** (scartata il 18/12/2026, prompt 134, D-031):
   0,12 ms invece di circa 1 ms al chiamante; `false` solo se il thread non parte, e l'esito della finestra
   dato all'app con un messaggio. Da riprendere se `trayStart` dovesse girare sul thread dell'interfaccia.
+
+### L'ombra del menu a comparsa: le strade non prese (30/12/2026, prompt 139)
+
+Scelta la finestra trasparente (`locale/scelte-design.md`). Non scelti:
+
+- **L'ombra in una finestrella a parte sotto il menu**, con il menu ad angoli retti: nessuna DLL e
+  grafica invariata, ma il menu perde gli angoli arrotondati.
+- **Tenere l'ombra di Windows 11**: nessun codice, ma il menu non è come gli altri pannelli.
+- **Una sfumatura disegnata dentro la finestra, senza trasparenza:** la finestra resta un rettangolo
+  pieno, quindi non si può fare.

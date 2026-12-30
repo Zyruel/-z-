@@ -114,8 +114,9 @@ static void render() {
     G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
     D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
     G.ctx->RSSetViewports(1, &vp);
-    uint32_t bg = UI.menuWin || UI.noticeWin ? C_MENU : C_BG; // il menu e l'avviso riempiono tutta la loro finestra
+    uint32_t bg = UI.menuWin || UI.noticeWin ? C_MENU : C_BG; // il menu e l'avviso, se opachi, riempiono tutta la loro finestra
     float clear[4] = { (bg & 0xff) / 255.f, ((bg >> 8) & 0xff) / 255.f, ((bg >> 16) & 0xff) / 255.f, 1 };
+    if (UI.alphaWin) clear[0] = clear[1] = clear[2] = clear[3] = 0; // il fondo lo dà il pannello, intorno si vede il desktop
     G.ctx->ClearRenderTargetView(G.rtv, clear);
     float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
     G.ctx->UpdateSubresource(G.d->cb, 0, nullptr, cbData, 0, 0);
@@ -371,6 +372,7 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     case WM_APP_UPDATE: onUpdate((UpdJob*)lp); return true;
     case WM_APP_UPDCLEAN: onUpdClean(wp); return true;
     case WM_APP_UPDSWAP: appUpdateSwapEnded(); return true;
+    case WM_APP_UPDOPEN: notice(L"Impossibile aprire la pagina (errore " + std::to_wstring((DWORD)wp) + L")", false); return true;
     case WM_TIMER:
         // Senza UI.dirty: ciò che cambia la finestra (gpuAdopt, il passaggio WARP → GPU) lo imposta da sé; un tentativo
         // rimandato (menu aperto) non ha niente da disegnare ogni GPU_REGAIN
