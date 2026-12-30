@@ -35,8 +35,7 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 ## Convenzioni del codice di [z]f
 
 - **Componenti da riusare** (quelli del motore, come pannelli, menu, tooltip, barre in fondo,
-  `drawSpinner`, `TextField` e `workStart`, sono in `CLAUDE.md`, "Componenti da riusare del
-  motore"):
+  `drawSpinner`, `TextField` e `workStart`, sono in `.claude/rules/motore.md`):
   - la lettura delle sottocartelle su un thread (`readSubfolders`, in `crumbs.cpp`);
   - le informazioni di un file (`readInfo` sul thread, `fileRows`, `driveRows`) servono al
     tooltip e all'anteprima;
@@ -94,8 +93,6 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     riquadro `panePrevText`/`panePrevApply` (`settings.cpp`);
   - l'esito di un lavoro che apre una cartella: `hereNow` alla partenza, `stillAt` all'esito
     (`tabs.cpp`; DESIGN §7, "Avvisi");
-  - il pulsante dell'aggiornamento nelle opzioni (`updAction`, `options.cpp`; il resto
-    dell'aggiornamento è del motore);
   - il pannello delle opzioni;
   - i pulsanti di [z]f nella cornice e nella riga del percorso (`chrome.cpp`, id da `CH_APP`;
     la cornice comune è `core/chrome.cpp`).

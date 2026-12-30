@@ -55,6 +55,9 @@ il controllo negli script non basta.
 - **Sul thread dell'interfaccia**, per Taglia e per il «sposta» del trascinamento, non si apre
   niente: la lettura della cartella lo ha già saputo (`Listing::devInside`). Lì il testo del percorso
   deve cominciare dalla radice: scritto in un altro modo (anche `\\localhost\C$`) conta come fuori.
+  **Misurato** (30/12/2026, `z-f-dev.exe`, disco locale, 200 chiamate): `devListedInside` fuori dalla
+  radice 0,2 µs (solo il testo); sulla radice 0,12–0,17 ms, 5 cartelle sotto 0,32 ms (apre una
+  cartella per livello), sul thread di lettura e fuori dai tempi di F12.
 - Un rifiuto dà l'avviso «Build di prova: fuori dalla cartella delle prove…» e una riga nel
   registro, senza il percorso.
 - **`--file-veri`** spegne il blocco per quel processo (argomento d'avvio; il riavvio non lo passa).
@@ -226,6 +229,19 @@ finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread.
 
 Ogni app include `core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le
 funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
+
+- **L'ombra è quella di `drawPanel`** (`popupWindow`, menu e avviso): finestra
+  `WS_EX_NOREDIRECTIONBITMAP` con la swapchain di composizione (`gfxCreateSwapchain(…, alpha)`,
+  DirectComposition, alfa premoltiplicato), senza figlia `-view`, più grande del pannello di
+  `SHADOW_X`/`SHADOW_Y` (`UI.shadowW`/`shadowH`); il frame parte vuoto (`UI.alphaWin`). `dcomp.dll`
+  si carica alla prima finestra a comparsa: un processo con la sola icona non la carica.
+- **Niente angoli di Windows 11:** con gli angoli arrotondati DWM mette una sua ombra, larga e
+  morbida, che `DWMWA_NCRENDERING_POLICY` non toglie; `CS_DROPSHADOW` lì non cambia un pixel. Il
+  confronto si rifà con `prove\ombra-menu-misura.cpp`.
+- **Ripiego:** se DirectComposition non va, finestra opaca grande quanto il pannello, con la figlia
+  `-view`, gli angoli e l'ombra di Windows («finestra a comparsa: senza trasparenza» nel registro).
+- **Misurato** (30/12/2026, `motore-minimo --solo-popup`, 25 lanci): primo frame di un processo solo
+  menu 48,1 ms di mediana, 18,8 MB di memoria privata.
 - **Dalla tastiera** (`PopupMenuReq::byKey`): la prima voce attiva è evidenziata (`menuPlace`). Il
   `WM_MOUSEMOVE` nello stesso punto dello schermo (`t_popupMouse`), che Windows manda col mouse
   fermo, non la toglie, né la rotellina col mouse fuori dal menu; Invio, o Spazio senza la ricerca,
@@ -235,7 +251,9 @@ funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
   `appFrameBegin`, `appFrameHold`, `appAnimating`, `appAnimEnd`, `appMenuOpened`, `appMenuQuery`,
   `appMenuKey`, `appMenuFrame`, `appMenuItemDraw`, `appItemIcon` e `appMenuExec`: la scelta passa da
   `popupChosen`, le icone da `popupItemIcon` (cartella, unità, file, spunta: più semplici delle regole
-  dell'elenco di un'app).
+  dell'elenco di un'app). Un file con l'icona per file che la shell non dà (non c'è più) ripiega su
+  `iconExt`: `popupItemIcon` lo vede con `iconFailed` (`core/icons.cpp`, stato 3 della cache), senza
+  guardare il disco.
 - **Grafica:** il device del processo (`devCurrent`) se c'è, se no un WARP creato per la finestra
   (`gdevCreate(true)`, non pubblicato, liberato da `gfxRelease`); nessun cambio di GPU né recupero:
   persa la scheda video il menu si chiude.
@@ -245,12 +263,12 @@ funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
   Ctrl+Maiusc+P, o dal menu della finestra), `--prova-popup` (con la finestra e il device del processo:
   i tasti mandati alla finestra del menu, «prova popup: …» nel registro) e `--solo-popup=x,y[,k]` (k = 1:
   dalla tastiera; un processo che parte solo per il menu, WARP, come il launcher con [z]f spento, chiuso
-  da sé dopo 0,6 s).
-- **Misurato** (18/12/2026, 175%, `motore-minimo --solo-popup`), primo frame con il processo che parte
-  solo per il menu: mediana 46,5 ms su 12 (35,8–52,3); quasi tutto è la creazione del device WARP
-  (14–44 ms su 50). Con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo; a PC
-  occupato 18–43). Le misure del launcher di [z]f, che usa questo menu, sono in «Il launcher: l'icona e
-  il menu dei preferiti».
+  da sé dopo 0,6 s). `--prova-icone-menu` disegna le icone delle voci-file in un frame della finestra
+  principale, senza primo piano (programma, testo, .exe e .lnk che non ci sono).
+- **Misurato** (31/12/2026, 100%, `motore-minimo --prova-popup`), con il processo già acceso: primo frame
+  16,6–21,7 ms dalla richiesta (7 menu). Preparare la finestra trasparente (`gfxCompose`, dentro il
+  blocco del contesto) costa 0,7–1,1 ms, una volta 5,6 (8 lanci solo menu). Le misure del launcher di
+  [z]f, che usa questo menu, sono in «Il launcher: l'icona e il menu dei preferiti».
 
 **L'avviso a comparsa** (`popupNoticeShow`, in fondo a `core/popup.cpp`): una finestra con gli avvisi
 dell'app, fuori da ogni finestra dell'app, che non prende mai il fuoco né la tastiera (`WS_EX_NOACTIVATE`,
@@ -287,6 +305,9 @@ spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non
   solo la propria richiesta (il suo posto è fisso: senza thread nessuno prende dalla coda). Se altri
   thread hanno messo la loro dopo, vedendo il thread «in corso», riprova una volta a far partire il
   thread per loro; se fallisce anche quello restano in coda per il prossimo avviso, col `t0` rifatto.
+- **Chi aspetta gli avvisi:** `popupNoticeBusy` è true dalla richiesta alla fine del thread
+  (`g_noticeRunning`, sotto lo stesso lock): chi sta per finire, e con lui il processo, lo guarda ogni
+  `POPNOTICE_POLL`.
 - **Perché ogni app include `core/popup.cpp`** (a differenza di `tray.cpp`): `core/loop.cpp` chiama
   `popupNoticeDraw`, `core/menu.cpp` e `core/draw.cpp` `popupChosen` e `popupItemIcon`, con chiamate
   dirette (CLAUDE.md). Per non includerlo ci vorrebbero tre `#ifdef` nel motore e un interruttore in
@@ -299,8 +320,8 @@ spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non
   poi cinque avvisi e i clic ravvicinati, con i punti dello schermo che avrebbe dato il mouse: sullo stesso
   punto il secondo non fa niente e il terzo toglie una riga, su un altro toglie un'altra riga) e Ctrl+N / Ctrl+Maiusc+N a mano. Il mouse sopra (che non scada, il tempo
   contato) si prova solo con il mouse vero.
-- **Misurato** (18/12/2026, 100%, processo acceso, WARP del processo): primo frame dalla richiesta 6,4–14,2 ms
-  su 3 prove; altezza 35 px con un avviso e 62 con due, a 16 px dall'angolo; sparisce 4,6 s dopo
+- **Misurato** (31/12/2026, 100%, processo acceso, WARP del processo): primo frame dalla richiesta 9,6–13,4 ms
+  su 2 prove; altezza 35 px con un avviso e 62 con due, a 16 px dall'angolo; sparisce 4,6 s dopo
   il primo (il secondo, d'errore, arriva dopo 0,6 s e dura 4 s).
 
 **L'icona nell'area di notifica** (`core/tray.cpp`, D-029 in `locale/decisioni.md`): nel motore perché
@@ -425,7 +446,7 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 | `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni; `WinLive` (`WIN_LIVE`), lo stato di una finestra che i thread possono leggere dopo la sua chiusura |
 | `core/theme.h` | colori, misure e tempi dell'interfaccia della suite con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
 | `theme.h` | misure e tempi degli elementi solo di [z]f (schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
-| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
+| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra (o di composizione, trasparente, per le finestre a comparsa), shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo (`drawText` e `textWidth` di puntatore e lunghezza o di una `std::wstring`; `drawText` anche di un testo terminato da 0, senza la lunghezza), casella di testo, testo negli appunti; la larghezza di un testo con le cifre più larghe (`digitsWidth`, per adattare una colonna); `textLineEnd` con i caratteri di rottura (spazio, o anche `\` per i percorsi) |
 | `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; `TABLE_COLS` (24) è il massimo delle colonne di una tabella, ad array fissi (il tetto vero è 32: le maschere di colonna sono `uint32_t`); prima di `core/ui.h` (il menu del filtro tiene i suoi `TableValue`) |
 | `devguard.cpp` | solo build di prova: la domanda «questo percorso si può modificare?» (`devAllowed`), sotto la cartella delle prove ("Nome tecnico") |
@@ -483,7 +504,7 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 | `comparefs.cpp` | il disco del confronto, solo su thread (salvo `cmpVerdictsClear`, che scambia l'elenco sotto lock e libera su un thread): il contenuto di due file a blocchi (`cmpFilesEqual`), la visita di due cartelle (`cmpTree`), gli esiti ricordati (`g_cmpV`, col conto delle finestre `g_cmpOnWins`) e il gruppo di thread che legge più file insieme (`CmpGroup`, `cmpParallel`); prima di `fileops.cpp` (lo usa `runSync`) |
 | `pair.cpp` | i due lati della finestra del confronto che navigano insieme (`PairState` in `A.pair`): il legame fatto alla nascita (`pairMake`), il seguito dell'altro lato (`pairNavigated`, da `onListing`), `cmpWinClose` (la finestra che non può restare com'è si chiude con un avviso a comparsa del motore), `pairCheck` e `pairBreak` (rete di sicurezza), `cmpWinStays`; dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
-| `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
+| `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), la riga della versione (del motore, `updRowDraw`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
 | `runcmd.cpp` | file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (`runAnalyze`, solo su un thread; provato da `prove\vai-a-esegue-prova.cpp`) |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello, riga "Esegui"; lo scopo «Confronta con…» (`GotoPanel::cmpFrom`, `gotoOpenCompare`) |
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
@@ -2790,16 +2811,22 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     esito).
   - **La rilettura.** Una lista riletta (`listReload`) non fa cadere le righe: `cmpCarry` porta lo
     stato delle voci per nome e `cmpCarryRows` le righe (ogni voce passa alla sua posizione nuova,
-    una voce sparita lascia la riga all'altro lato, una voce nuova ha una riga «solo qui» in fondo;
-    `cmpRowDirs` rifà `dirs`, `cmpGenNew` toglie valore al lavoro in volo), così i due
-    riquadri restano allineati fino all'esito.
-  - **L'abbinamento per nome** (`cmpCarryMatch`). La ricerca guarda 32 voci avanti nella lista di
-    prima (le due letture hanno le voci nello stesso ordine); le voci rimaste senza compagna (una
-    cancellazione di massa) si cercano per nome in una tabella delle sole voci di prima non abbinate
-    (`usedOld`, chiavi che sono viste sui nomi di prima), costruita solo se ne restano da tutte e due le
-    parti. Se anche così sono cambiate più di 32 voci da entrambe le parti, le righe cadono: vista normale
-    fino all'esito. Misurato (`prove\confronto-stato-prova.cpp`, 100.000 voci con 50.000 tolte di fila,
-    il caso peggiore): 17–18 ms.
+    una voce sparita lascia la riga all'altro lato; `cmpRowDirs` rifà `dirs`, `cmpGenNew` toglie
+    valore al lavoro in volo), così i due riquadri restano allineati fino all'esito.
+  - **Le voci nuove di una rilettura** (`cmpCarryNew`) vanno subito al loro posto per nome, nella riga
+    di quella con lo stesso nome di là se è di un lato solo, con lo stato che darà `cmpMerge`: il
+    cursore messo su una voce tornata (Annulla) la trova già dove resterà, salvo nomi con la stessa
+    chiave (`foto1` e `foto01`). Misurato
+    (`prove\confronto-stato-prova.cpp`, 100.000 righe e 100.000 voci nuove insieme): 10 ms se la
+    lista è già per nome, 41–60 ms in ordine a caso.
+  - **L'abbinamento per nome** (`cmpCarryMatch`), tra voci della stessa natura (un file diventato
+    cartella è una voce nuova). La ricerca guarda 32 voci avanti nella lista di prima (le due letture
+    hanno le voci nello stesso ordine); le voci rimaste senza compagna (una cancellazione di massa) si
+    cercano per nome in una tabella delle sole voci di prima non abbinate (`usedOld`, chiavi che sono
+    viste sui nomi di prima), costruita solo se ne restano da tutte e due le parti.
+  - **Le righe che cadono:** se anche così sono cambiate più di 32 voci da entrambe le parti, vista
+    normale fino all'esito. Misurato (`prove\confronto-stato-prova.cpp`, 100.000 voci con 50.000 tolte
+    di fila, il caso peggiore dell'abbinamento): 17–18 ms.
   - **La copia delle liste a ogni rilettura (limite).** `cmpStart` copia sul thread UI `e`, `keys` e
     `lower` dei due lati a ogni arrivo di una lista (`cmpSnap`): con 100.000 voci per lato circa 2,5 ms
     (F12 «confronto»), una volta per rilettura, già raggruppata dall'osservatore (`WATCH_BATCH`). La
@@ -3964,7 +3991,7 @@ F12):
       (`hereNow`/`stillAt`), altrimenti l'avviso. Se la shell non lo apre lo dice Windows; il codice
       va solo in F12 ("preferito-file aperto (thread)", dal clic all'esito);
     - *perché un thread suo:* `shellOpenStart` (`shell.cpp`: il doppio clic, un file estratto da uno
-      zip, la pagina dell'aggiornamento, le Proprietà di Questo PC) avvia la shell e basta, mentre
+      zip, le Proprietà di Questo PC) avvia la shell e basta, mentre
       qui prima si guarda il file e si consegna l'esito.
   - **Un'apertura per file** (`g_favPending`): un secondo clic sullo stesso file mentre il primo
     aspetta non lo riapre. "Ricollega…" riuscito lo riapre comunque, e l'apertura di prima diventa
@@ -4111,8 +4138,10 @@ F12):
     quella corrente del processo), poi App Paths (`HKCU`, `HKLM`, sola lettura);
   - la cartella di lavoro è la cartella aperta di quando il testo è cambiato (`gotoRunAsk`); in Questo PC
     e dentro uno zip il lancio usa il profilo dell'utente (`USERPROFILE`), come Esegui, e i nomi senza
-    percorso si cercano solo nel PATH. Se al momento di "Esegui" la cartella aperta è un'altra (rinominata
-    con "Vai a" aperto), la verifica si rifà e l'Invio la aspetta (`gotoRunReask`);
+    percorso si cercano solo nel PATH. Se al momento di "Esegui", o dell'Invio sulla riga di uno zip
+    trovato con la verifica, la cartella aperta è un'altra (rinominata con "Vai a" aperto), la verifica
+    si rifà e l'Invio la aspetta (`gotoRunReask`). Il Tab sulla riga di quello zip rifà la verifica allo
+    stesso modo e non scrive nel campo il percorso di prima (`gotoComplete`);
   - la riga ("Esegui:", `GoRes::dir == -3`, icona del file con le regole della lista: `iconForFile`) si
     inserisce in cima a `gotoSearch` se l'esito è per il testo scritto; arrivando dopo il tasto,
     `onGotoRun` rifà la ricerca e la rende la voce attiva, salvo che si sia già scelta un'altra voce.
@@ -4126,7 +4155,9 @@ F12):
     "Esegui" se c'è e la scelta era la prima voce, altrimenti la voce scelta (o la prima dell'elenco, se
     la scelta era la riga rimasta di prima);
   - il tetto dell'attesa è `ui::GOTO_RUN_WAIT_MAX` (1500 ms, timer 25, `gotoWaitTimer`): scaduto, si apre
-    la voce senza "Esegui" e il registro scrive "vai a: Invio senza esito della verifica"; un'attesa
+    la voce senza la riga della verifica (`gotoRunRow`: "Esegui" o lo zip) e il registro scrive
+    "vai a: Invio senza esito della verifica" (nella build di prova `ZF_VERIFICA_LENTA=<ms>` allunga
+    la verifica); un'attesa
     finita oltre `LOG_RUN_WAIT` (50 ms) si scrive pure. L'anello (`drawSpinner`) compare sulla voce
     attiva dopo `LOADING_AFTER`. Una verifica alla volta resta: una bloccata su un server spento (21 s
     nella prova) fa aspettare le seguenti, e il tetto è ciò che libera Invio;
@@ -4373,7 +4404,7 @@ di comando.
     cioè il nuovo exe: un clic lancia il [z]f nuovo con l'icona di prima.
 
 - **La finestra è del motore:** il menu a comparsa di `core/popup.cpp` (`popupMenuRun`, «Il menu a
-  comparsa» più su: `WS_POPUP`, classe `z-f-popup` con `CS_DROPSHADOW`, angoli e bordo di Windows 11,
+  comparsa» più su: `WS_POPUP`, classe `z-f-popup`, l'ombra di `drawPanel`,
   il posto dentro l'area di lavoro dello schermo del clic, Esc, clic fuori e perdita del fuoco). Gira
   su un thread **senza lo stato di una finestra di [z]f** (`A` non c'è, `UI.popupWin`): le icone
   (`popupItemIcon`) e la scelta (`popupChosen`) sono del motore.
@@ -4420,7 +4451,7 @@ di comando.
     il menu e l'opzione lo dicono (il bit 3 di `WM_APP_ICONAUTO`);
   - dal menu è l'avviso a comparsa del motore (`launcherAct`, `popupError`), senza finestre; vive quanto
     il processo, quindi il thread del menu aspetta che il motore non ne abbia più (`launcherNoticeWait`,
-    che guarda `g_noticeRunning`), salvo un riavvio per aggiornamento (`g_restartAll`);
+    con `popupNoticeBusy`), salvo un riavvio per aggiornamento (`g_restartAll`);
     - nel processo di solo menu aspetta prima di uscire; finché aspetta, un altro clic sull'icona con
       [z]f spento non ne apre un altro (`g_iconMenuProc`);
     - in un [z]f acceso aspetta dopo aver liberato `g_menuBusy` (il thread conta in `g_winCount`: le
@@ -4437,15 +4468,16 @@ di comando.
   creato dal motore, `popupGfx`). Il processo finisce con il menu, o con il suo avviso a comparsa.
 - **Misurato** (18/12/2026, `z-f-dev.exe`, 175%, PC fermo, 20 preferiti, voce del registro «menu a
   comparsa: primo frame»):
-  - processo spento (`--menu=300,300`): mediana 41,8 · 40,0 · 42,3 ms in tre giri di 8 (35–82); quasi
-    tutto è il WARP. Leggere `impostazioni.txt`, `preferiti.txt` e i tipi delle unità costa 0,35 ms, ora
+  - processo spento (`--menu=300,300`, 31/12/2026, 100%): mediana 50,1 ms su 10 (43,8–63,3), 53,9 ms per la
+    1.0.0-beta.18 negli stessi giri alternati; quasi tutto è il WARP. Leggere `impostazioni.txt`, `preferiti.txt` e i tipi delle unità costa 0,35 ms, ora
     in parallelo alla finestra. Con la lettura rallentata di 400 ms (prova) il menu si apre dopo 150 ms
     con le sole voci fisse;
   - [z]f acceso (`--principale`, il menu chiesto a lui con `.menu`): 13,8 ms su 10 (13,4–15,1), più i
     circa 48 ms del processo che spedisce il messaggio;
   - la finestra a 100% misura 150 × 548 px.
-- **Non misurata:** la memoria del processo solo menu (`prove\memoria.ps1`), in `prove\da-verificare.md`.
-- **Da guardare con Zyruel a schermo:** `prove\solo-zyruel.md`, "Il menu del launcher".
+- **Misurato** (30/12/2026, `z-f-dev.exe --menu=300,300` MSVC, 100%, PC fermo, 17 preferiti,
+  `prove\memoria.ps1` 3–8 s dopo l'avvio), memoria del processo solo menu: working set 30,7–30,8 MB, privata
+  18,9–19,0 MB (2 avvii, carattere 13); con carattere 16 31,3 e 19,3 MB (1 avvio).
 
 ## Operazioni sui file e annulla
 
@@ -4973,7 +5005,7 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
 ## Aggiornamento automatico
 
 **Come funziona** (`core/update.cpp`, del motore: nomi, file e tag da `id.h`,
-`ZF_NAME`, `ZF_FILE`, `ZF_TAG`; il pulsante delle opzioni `updAction` è di [z]f, `options.cpp`;
+`ZF_NAME`, `ZF_FILE`, `ZF_TAG`; anche la riga delle opzioni, `updRowLayout`/`updRowDraw`, e il suo clic, `updClick`;
 opzioni `aggiornamenti` e `aggiornamenti_beta`; icona di stato in `DESIGN.md`, "Versione e
 aggiornamento").
 
@@ -5023,7 +5055,7 @@ aggiornamento").
   nella cartella dei dati non lo cambia tra la verifica e la copia con i diritti (Deduzione). Lo
   stato 6 dà l'icona con lo scudo (`IC_SHIELD`), lo stesso testo "Aggiorna a [z]f …" e un avviso con
   lo scudo.
-- **Lo scambio con i diritti** (`updAdminStart`, che l'app chiama dal suo `updAction`; `updSwapRun`
+- **Lo scambio con i diritti** (`updAdminStart`, chiamata da `updClick`; `updSwapRun`
   su un thread): `IFileOperation` con `FOFX_REQUIREELEVATION`, un lotto che sposta `z-f.exe` nella
   cartella dei dati (`z-f.old-<tick>.exe`) e copia lì l'exe pronto al suo posto. Senza
   `FOF_NOERRORUI` né `FOF_SILENT`: sopprimono il consenso e il lotto fallisce subito con "accesso
@@ -5204,7 +5236,7 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   1.0.0-beta.5).
 - **Il pannello delle opzioni** (`options.cpp`; sezioni e aspetto in `DESIGN.md`, "Pannello delle
   opzioni") le cambia con effetto immediato. In fondo la versione apre la sua Release su GitHub
-  (`kUpdThisRelease`, `shellOpenStart` su un thread), accanto a un collegamento alla cartella delle
+  (`updOpenRelease`, del motore, su un thread), accanto a un collegamento alla cartella delle
   impostazioni.
   - Si dispone a ogni frame mentre si disegna (`drawOptions`): le aree cliccabili (`OP.hits`) e le
     scorciatoie troncate per il tooltip (`OP.tips`, lette da `optionsTipTarget`) sono quelle

@@ -71,6 +71,10 @@ struct Gfx {
     int                       nq = 0;             // quadrati in coda, da base
     int                       base = 0;           // quadrati già mandati a disegnare in questo frame (mapVB)
     double                    swapMs = 0;
+    // Swapchain trasparente (gfxCreateSwapchain con alpha): DirectComposition la mette nella finestra
+    IDCompositionDevice*      compDev = nullptr;
+    IDCompositionTarget*      compTarget = nullptr;
+    IDCompositionVisual*      compVisual = nullptr;
 };
 // La grafica della finestra di questo thread (base.h, ZF_WIN): thread_local diretto, perché Gfx ha
 // solo inizializzazioni costanti (niente stringhe: MSVC la inizializzerebbe in ogni thread)
@@ -403,8 +407,30 @@ static void createRtv(Gfx& g) {
     bb->Release();
 }
 
-// Swapchain sulla finestra di rendering. Va chiamata dal thread della finestra.
-static bool gfxCreateSwapchain(Gfx& g, HWND view, HWND top) {
+// dcomp.dll al primo uso (nullptr prima di Windows 8). Si chiede prima di prendere il lock del contesto:
+// il caricamento non deve far aspettare il frame delle altre finestre
+typedef HRESULT(WINAPI* PFN_DCompCreate_)(IDXGIDevice*, REFIID, void**);
+static PFN_DCompCreate_ gfxComposeLoad() {
+    static PFN_DCompCreate_ create = [] {
+        HMODULE m = LoadLibraryExW(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return m ? (PFN_DCompCreate_)GetProcAddress(m, "DCompositionCreateDevice") : nullptr;
+    }();
+    return create;
+}
+
+// La swapchain di composizione di g nella finestra hwnd (WS_EX_NOREDIRECTIONBITMAP): dove il frame ha
+// alfa 0 si vede ciò che c'è sotto. false se DirectComposition manca o rifiuta
+static bool gfxCompose(Gfx& g, IDXGIDevice* dxdev, HWND hwnd) {
+    PFN_DCompCreate_ create = gfxComposeLoad();
+    return create && SUCCEEDED(create(dxdev, __uuidof(IDCompositionDevice), (void**)&g.compDev)) &&
+           SUCCEEDED(g.compDev->CreateTargetForHwnd(hwnd, TRUE, &g.compTarget)) &&
+           SUCCEEDED(g.compDev->CreateVisual(&g.compVisual)) && SUCCEEDED(g.compVisual->SetContent(g.swap)) &&
+           SUCCEEDED(g.compTarget->SetRoot(g.compVisual)) && SUCCEEDED(g.compDev->Commit());
+}
+
+// Swapchain sulla finestra di rendering. Va chiamata dal thread della finestra. alpha: trasparente
+// (le finestre a comparsa, per l'ombra); view è allora la finestra stessa, senza figlia
+static bool gfxCreateSwapchain(Gfx& g, HWND view, HWND top, bool alpha = false) {
     double tSwap = nowMs();
     IDXGIDevice* dxdev = nullptr;
     IDXGIAdapter* adapter = nullptr;
@@ -425,14 +451,24 @@ static bool gfxCreateSwapchain(Gfx& g, HWND view, HWND top) {
     sd.BufferCount = 2;
     sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;               // Win10+
     sd.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT; // latenza input minima
+    if (alpha) gfxComposeLoad();
     // DXGI può usare il contesto immediato mentre crea la swapchain: non a metà del frame di un'altra
     CtxLock l(g.d);
-    HRESULT hr = factory->CreateSwapChainForHwnd(g.dev, view, &sd, nullptr, nullptr, &g.swap);
-    if (FAILED(hr)) { // Win8.x
+    HRESULT hr;
+    if (alpha) {
+        sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL; // la composizione vuole il flip
+        sd.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;     // il blend del motore dà già colore × alfa
+        hr = factory->CreateSwapChainForComposition(g.dev, &sd, nullptr, &g.swap);
+        if (SUCCEEDED(hr) && !gfxCompose(g, dxdev, view)) hr = E_FAIL;
+        // Il chiamante rifà la finestra senza trasparenza: ciò che è già creato va via con gfxRelease
+    } else {
+        hr = factory->CreateSwapChainForHwnd(g.dev, view, &sd, nullptr, nullptr, &g.swap);
+    }
+    if (!alpha && FAILED(hr)) { // Win8.x
         sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
         hr = factory->CreateSwapChainForHwnd(g.dev, view, &sd, nullptr, nullptr, &g.swap);
     }
-    if (FAILED(hr)) { // Win7
+    if (!alpha && FAILED(hr)) { // Win7
         sd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
         sd.BufferCount = 1;
         sd.Flags = 0;
@@ -498,6 +534,7 @@ static void gfxRelease(Gfx& g) {
         g.ctx->Flush();
         safeRelease(g.atlasSrv); safeRelease(g.atlas); safeRelease(g.iconSrv); safeRelease(g.iconAtlas); safeRelease(g.prevSrv); safeRelease(g.prevTex);
         for (int k = 0; k < 2; k++) { safeRelease(g.thumbSrv[k]); safeRelease(g.thumbTex[k]); }
+        safeRelease(g.compVisual); safeRelease(g.compTarget); safeRelease(g.compDev); // prima della swapchain che tengono
         safeRelease(g.vb); safeRelease(g.rtv); safeRelease(g.swap);
     }
     if (g.waitable) CloseHandle(g.waitable);

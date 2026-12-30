@@ -288,7 +288,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 
 - **Codice duplicato o componenti rifatti** invece di riusati. L'elenco è in
   `.claude/rules/z-f.md` ("Componenti da riusare"), le primitive e i componenti del motore in
-  CLAUDE.md ("Componenti da riusare del motore"): primitive (`rect`, `rrect`, `drawText`, `drawUiIcon`, `drawIcon`),
+  `.claude/rules/motore.md`: primitive (`rect`, `rrect`, `drawText`, `drawUiIcon`, `drawIcon`),
   `panelEnter`/`drawPanel`, `menuAdd`/`menuPlace`, `drawPanelItem`/`drawPanelScroll`,
   `drawTextMarked`, `readSubfolders`, `tipRow`, `readInfo`/`fileRows`/`driveRows`,
   `pvImage`/`pvText`/`pvBigIcon`, `itemRect`/`itemBg`/`itemAt`/`gridParts`,
@@ -298,7 +298,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `drawBarBand`/`drawBarCount`/`drawBarView`/`drawBarFilter` (barre in fondo, lista e anteprima),
   `drawListItems`/`layoutItems` con `ListPane` e `PaneScope` (lista e anteprima di una cartella),
   `remapByName`, `viewIndexOfName`, `cursorSet`/`cursorChoose`, le colonne e i gruppi (`columns.cpp`: `FileRows`, `colBucket`; la tabella del motore, `core/table.h`: `TableFilter`, `tableFilterInto`, `tableValues`, `tableGroupsBuild`; le colonne, `core/table-cols.cpp`: `tableColsPlace`, `tableColSetWidth`, `tableDragStart`/`Move`/`End`, `tableColFit`, `tableHeadDraw`, `tableMenuCols`/`tableMenuGroups`/`tableMenuFilter`; le righe, `core/table-rows.cpp`: `TableLines` con `lines()`, `TableFilterBar`, `tableSel*`/`tableSelEach`, `tableEnsureVisible`/`tableScrollToItem`, `tableLineStep`/`tablePageStep`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`/`tableSlotNearest` con `TableState::slot` (la mappa dei posti), `tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`),
-  `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`layoutParse`/`tabsRestore`/`panesRestore`, `panePrevText`/`panePrevApply`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
+  `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`layoutParse`/`tabsRestore`/`panesRestore`, `panePrevText`/`panePrevApply`, `updCheck`/`updRowDraw`/`updClick`/`drawUpdateIcon`/`updRestartAll`/
   `restartLaunch`, la cornice (`core/chrome.cpp`, i pulsanti di [z]f in `chrome.cpp`). Anche due funzioni nostre quasi uguali in moduli
   diversi.
 - **Operazioni sui file** (copia, sposta, Cestino) fuori da `foRun` e senza `undoPush`; rinomina
@@ -370,6 +370,11 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - L'attesa di `trayStop` (al massimo `ui::TRAY_WAIT_MS`, che la shell tolga l'icona: a fine processo, non
   durante l'uso) e quella di `trayQuit` (che la finestra dell'icona sparisca e il suo mutex si liberi, al
   massimo `ui::TRAY_WAIT_MS`: solo da un thread, come il launcher di un'app), `core/tray.cpp`.
+- `dropProbe` (`app/z-f/drag.cpp`, solo `ZF_DEV`) legge il file di `ZF_PROVA_RILASCIO` sul thread
+  dell'interfaccia: la prova lo chiede con un messaggio e aspetta la risposta.
+- `CmpVisit` (`app/z-f/app.h`): il thread del confronto scrive la visita in corso e il thread
+  dell'interfaccia la legge (timer 28) senza `PostMessage`, con operazioni atomiche: una visita ferma
+  in una sola chiamata del disco non manda messaggi.
 - I debiti tecnici noti di CLAUDE.md (l'attesa vsync lunga, i ritocchi da 1 px): non si
   segnalano come nuovi, solo se il codice li peggiora.
 

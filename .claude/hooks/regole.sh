@@ -87,6 +87,53 @@ if [ "$1" = "--prova" ]; then
 0|sed -n 10,20p docs/prompt/README.md
 0|sed -i 's/a/b/' build/x.txt
 0|grep -n x a.md | sed 's/a/b/'
+0|git push origin dev\ngit commit -F x
+0|git push origin dev\r\ngit commit -q -F x
+0|git push origin dev\ngit log main
+0|git commit -m \"uno\ndue\"\ngit push origin dev\ngit commit -F x
+0|git commit -F - <<'EOF'\nl'ordine\nEOF\ngit push origin dev\ngit commit -F x
+0|# l'ordine\ngit push origin dev\ngit commit -F x
+2|git commit -F - <<'EOF'\nl'ordine\nEOF\ngit push origin main
+2|echo x\ngit push origin main
+2|cd x\r\ngit push origin main\r\necho x
+2|git push origin dev \\\n main
+2|git push origin dev \\\n--force
+2|git push origin dev `\n--force
+2|git push origin dev `\r\n main
+2|git push origin dev -f\necho ok
+2|git push origin dev -f; echo ok
+2|git push -o \"uno\ndue\" origin main
+0|sed -i 's/a/b/' build/x.txt\ncat NOVITA.md
+2|sed -i 's/a/b/\ns/c/d/' NOVITA.md
+2|sed -i 's/a/b/' \\\n NOVITA.md
+0|taskkill //PID 1234\necho /IM z-f.exe
+2|taskkill //F \\\n //IM z-f.exe
+2|Get-Process z-f | ForEach-Object {\n $_.CloseMainWindow()\n }
+0|git -C locale push
+0|git -C locale push origin main
+0|git -C ./locale push -u origin main
+0|git -C C:/x/locale/ push origin main
+0|git -C \"C:\\x\\locale\" push origin main
+0|cd x && git -C ..\\..\\locale push origin main
+0|git -C locale push origin main\ngit push origin dev
+2|git -C mylocale push origin main
+2|git -C locale-copia push origin main
+2|git -C locale/.. push origin main
+2|git -C x/locale/y push origin main
+2|git -C .claude/worktrees/core push origin main
+2|git -c locale push origin main
+2|git -C locale push --force origin main
+2|git -C locale push -f origin dev
+2|git -C locale push origin main -f
+2|git -C locale push --force-with-lease origin main
+2|git -C locale push origin +main
+2|git -C locale push origin :main
+2|git -C locale push --delete origin main
+2|git -C locale push --mirror origin main
+2|git -C locale push --no-verify origin main
+2|git -C locale push origin main && git push origin main
+2|git -C locale push origin main\ngit push origin main
+2|git push origin main; git -C locale push
 CASI
     # Controllo dello schermo: JSON intero (atteso|strumento|input)
     while IFS='|' read -r atteso t i; do
@@ -139,19 +186,69 @@ esac
 # della sessione che hanno "z-f" nel nome
 cmd=$(printf '%s' "$in" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p')
 [ -z "$cmd" ] && exit 0
-chk() { [[ $cmd =~ $1 ]] && blocca "$2"; }
 
 Q="\"'"                              # virgolette doppie e semplici
 A="(^|[;&|({${Q}\\]|\\\\n)[[:space:]]*" # inizio di un comando: riga, separatore, virgolette
 S="[[:space:]${Q}\\]"                # spazi e virgolette (anche con l'escape del JSON)
 N='[^;&|]*'                          # resto dello stesso comando
 
+# «Stesso comando»: nel JSON un a capo è la coppia \n, che N passava (git push origin dev e, sulla
+# riga dopo, git commit -F x: fermato come push forzato). In uno gli a capo che separano due comandi
+# diventano ";". Restano quelli tra virgolette e le continuazioni (\ o apice rovesciato in fondo
+# alla riga); con le virgolette spaiate restano tutti i successivi, cioè si ferma di più. Gli
+# apostrofi nei commenti (#) e nel corpo di un heredoc non contano come virgolette.
+uno=$(printf '%s' "$cmd" | awk '
+BEGIN { A = sprintf("%c", 39) }
+{
+    n = length($0); out = riga = q = ""; esc = nota = corpo = attesi = letti = 0; prima = " "
+    for (i = 1; i <= n; i++) {
+        t = c = substr($0, i, 1)
+        if (t == "\\" && i < n) {           # coppia del JSON: c è il carattere vero
+            c = substr($0, ++i, 1); t = t c
+            if (c == "n") c = "\n"; else if (c == "r") c = "\r"; else if (c == "t") c = "\t"
+        }
+        if (c == "\r") { out = out t; continue }
+        if (c == "\n") {
+            if (corpo) {                    # riga di un heredoc: finisce con il suo delimitatore
+                if (tab[letti]) sub(/^\t+/, "", riga)
+                if (riga == fine[letti] && ++letti == attesi) corpo = 0
+                out = out ";"
+            } else if (q != "" || esc) out = out t
+            else { out = out ";"; corpo = (letti < attesi) }
+            riga = ""; nota = esc = 0; prima = c
+            continue
+        }
+        out = out t; riga = riga c
+        if (corpo || nota) continue
+        if (esc == 1) { esc = 0; prima = c; continue }
+        esc = 0
+        if (q == A) { if (c == A) q = "" }
+        else if (q == "\"") { if (c == "\\" || c == "`") esc = 1; else if (c == q) q = "" }
+        else if (c == "\\") esc = 1
+        else if (c == "`") esc = 2          # conta solo se subito dopo si va a capo
+        else if (c == "\"" || c == A) q = c
+        else if (c == "#" && prima ~ /[ \t\n;&|(]/) nota = 1
+        else if (c == "<" && prima != "<" && substr($0, i + 1, 1) == "<") {
+            s = substr($0, i + 2)
+            if (match(s, /^-?[ \t]*(\\"|\047|\\\\)?[A-Za-z_][A-Za-z0-9_.-]*/)) {
+                w = substr(s, 1, RLENGTH); tab[attesi] = (w ~ /^-/)
+                sub(/^-?[ \t]*(\\"|\047|\\\\)?/, "", w); fine[attesi++] = w
+            }
+        }
+        prima = c
+    }
+    printf "%s", out
+}')
+[ -z "$uno" ] && uno=$cmd
+chk() { [[ ${3-$uno} =~ $1 ]] && blocca "$2"; }
+
 # Finestre chiuse per nome: chiuderebbero anche quelle di Zyruel (z-f.exe) o le finestre di prova
 # di un'altra sessione (z-f-dev.exe). Si chiude per PID.
 m="chiude per nome le finestre di [z]f. Si chiude per PID: taskkill //PID <pid> (Bash) o Stop-Process -Id <pid> (CLAUDE.md, \"Compilare e provare\")."
 chk "${A}taskkill${N}[/-]+im${S}+z-f" "$m"
 chk "${A}stop-process${N}-(process)?name${S}+z-f" "$m"
-chk "${A}get-process${N}z-f[^;]*[|][^;]*(stop-process|[.]kill|closemainwindow)" "$m"
+# Questa legge il comando intero: la pipe e il suo blocco { } continuano sulle righe dopo.
+chk "${A}get-process${N}z-f[^;]*[|][^;]*(stop-process|[.]kill|closemainwindow)" "$m" "$cmd"
 chk "${A}(pkill|killall)${N}z-f" "$m"
 chk "${A}wmic${N}z-f${N}(terminate|delete)" "$m"
 
@@ -167,7 +264,8 @@ chk "${A}cmd([.]exe)?${N}${S}start[[:space:]]+(${E}|'')" \
 # Registro: l'interruttore "[z]f al posto di Explorer" lo usa Zyruel, non Claude. Eccezione (D-025):
 # le chiavi finte delle prove di [z]t (--avvio-prova=<chiave>) sotto HKCU\Software\z-t-prova. Passa
 # solo un comando in cui ogni chiave, scritta HKCU\ o HKCU:\, sta lì sotto senza risalire con "..";
-# HKEY_CURRENT_USER e Registry:: non passano, per avere una sola forma da controllare.
+# HKEY_CURRENT_USER e Registry:: non passano, per avere una sola forma da controllare. Legge il comando
+# intero (cmd, non uno): un percorso tra parentesi può stare sulla riga dopo.
 if [[ $cmd =~ ${A}reg([.]exe)?[[:space:]]+(add|delete|import|copy|restore|load|unload)([[:space:]]|$) \
    || $cmd =~ ${A}(set|new|remove|rename|clear)-item(property)?${N}(hk(cu|lm|cr|u|cc)|registry::) ]]; then
     m="scrive nel registro di Windows. Non si scrive nel registro al posto di Zyruel (CLAUDE.md, \"Compilare e provare\"): glielo si chiede. Unica eccezione (D-025): le chiavi di prova di [z]t, scritte HKCU\\Software\\z-t-prova\\… o HKCU:\\Software\\z-t-prova\\…, senza \"..\" e senza altre chiavi nello stesso comando."
@@ -191,9 +289,27 @@ fi
 G="${A}git[[:space:]]+(-C${S}+[^[:space:]]+[[:space:]]+)?"
 chk "${G}(commit|push|merge|rebase|cherry-pick|am)[[:space:]]([^;&|<${Q}]*[[:space:]])?--no-verify" \
     "usa --no-verify. I controlli di .githooks non si scavalcano: si corregge il commit (CLAUDE.md, \"Repository\")."
-chk "${G}push${N}[[:space:]:+${Q}\\]main([[:space:]${Q}\\;&|]|$)" \
-    "pusha su main. main si aggiorna solo con la pull request di /rilascio, che lancia Zyruel (CLAUDE.md, \"Repository\")."
-chk "${G}push${N}[[:space:]](--force([[:space:]${Q}\\;&|=]|$)|-[a-z]*f[a-z]*([[:space:]]|$))" \
+
+# Il push di main è permesso solo in locale (repository privato, ramo main), quando il comando è
+# "git -C <…locale> push" senza forzature né cancellazioni. In senza_locale quei "git -C … push" sono
+# tolti; un altro push nello stesso comando resta. Qui le maiuscole contano: -c non è -C.
+L="git[[:space:]]+-C[[:space:]]+([\\]*[${Q}])?([^[:space:]${Q};&|]*[/\\])?locale[/\\]*([\\]*[${Q}])?[[:space:]]+push(${N})"
+FZ="([[:space:]${Q}\\]|\\\\n)(--force|--mirror|--delete|--prune|[+:]|-[a-z]*[fd][a-z]*([^a-z-]|$))"
+shopt -u nocasematch
+senza_locale=; resto=$uno
+while [[ $resto =~ $L ]]; do
+    tutto=${BASH_REMATCH[0]}; coda=${BASH_REMATCH[4]}
+    senza_locale+=${resto%%"$tutto"*}; resto=${resto#*"$tutto"}
+    if [[ $coda =~ $FZ ]]; then senza_locale+=$tutto; else senza_locale+=" $coda"; fi
+done
+senza_locale+=$resto
+shopt -s nocasematch
+
+# Prima di main e di --force può esserci ancora \n: la riga continuata senza spazio all'inizio.
+chk "${G}push${N}([[:space:]:+${Q}\\]|\\\\n)main([[:space:]${Q}\\;&|]|$)" \
+    "pusha su main. main si aggiorna solo con la pull request di /rilascio, che lancia Zyruel (CLAUDE.md, \"Repository\")." \
+    "$senza_locale"
+chk "${G}push${N}([[:space:]]|\\\\n)(--force|-[a-z]*f[a-z]*)([[:space:]${Q}\\;&|=]|$)" \
     "forza il push. Su origin non si riscrive la storia: chiedilo a Zyruel."
 
 # Sorgenti e documenti modificati con Python in linea (python -c, python - <<): la regola di Edit
@@ -203,7 +319,7 @@ chk "${G}push${N}[[:space:]](--force([[:space:]${Q}\\;&|=]|$)|-[a-z]*f[a-z]*([[:
 PY="${A}(python3?|py)([.]exe)?([[:space:]]${N})?[[:space:]](-c|-)([[:space:]]|$)"
 W="(open[(][^)]*,[[:space:]]*(mode[[:space:]]*=[[:space:]]*)?[\\]*[${Q}][wa]|write_(text|bytes)[(])"
 F="([.](cpp|h|hlsl|md)([^[:alnum:]]|$)|(core|app)[/\\])"
-[[ $cmd =~ $PY && $cmd =~ $W && $cmd =~ $F ]] && blocca "modifica sorgenti o documenti con uno script Python in linea. Le modifiche ai file si fanno con lo strumento Edit (CLAUDE.md, \"Convenzioni del codice\"). Per un cambio meccanico uguale su molti file: uno script in un file dello scratchpad, con un assert per ogni sostituzione."
+[[ $uno =~ $PY && $cmd =~ $W && $cmd =~ $F ]] && blocca "modifica sorgenti o documenti con uno script Python in linea. Le modifiche ai file si fanno con lo strumento Edit (CLAUDE.md, \"Convenzioni del codice\"). Per un cambio meccanico uguale su molti file: uno script in un file dello scratchpad, con un assert per ogni sostituzione."
 
 # Documenti modificati con sed -i: nella 1.0.0-beta.15 20 volte su file tracciati, 11 sulla tabella
 # della coda (docs/prompt/README.md). Nei .md i backslash dei percorsi si rovinano: si usa Edit.

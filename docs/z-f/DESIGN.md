@@ -797,7 +797,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     Nessun avviso: il cambio si vede;
   - i profili stanno in `profili.txt`, modificabile a mano; si rileggono a ogni apertura della
     tendina, così c'è anche un profilo salvato in un'altra finestra.
-- **Versione e aggiornamento** (`core/update.cpp`, il pulsante `updAction` in `options.cpp`): nel piede delle opzioni, a sinistra, la versione
+- **Versione e aggiornamento** (riga e clic del motore, `core/update.cpp`): nel piede delle opzioni, a sinistra, la versione
   ("[z]f 1.0.0-beta.5") in `C_DIM`, seguita da un'icona di stato larga quanto il font di icone.
   La versione è un collegamento alla sua Release su GitHub (novità e download): sotto il mouse il
   fondo `C_HOVER_PANEL` arrotondato `R_S`, largo il testo più `GAP_S` per lato, e la manina di
@@ -1446,7 +1446,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     con Esc, un clic fuori o la perdita del fuoco; frecce, Invio e mouse come nel menu contestuale.
     Aperto con la tastiera (anche il tasto Menu) ha evidenziata la prima voce attiva (DESIGN comune §7).
   - **Compare già disegnato**, senza l'entrata in dissolvenza del pannello (è la finestra a comparire),
-    con gli angoli arrotondati di Windows 11.
+    con gli angoli e l'ombra degli altri pannelli (DESIGN comune §7, «Menu a comparsa»).
   - **Le voci:** i preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì;
     poi un separatore, le voci fisse **Nuova finestra** e **Opzioni…**, un altro separatore e
     **Chiudi**, che toglie e sta in un gruppo suo come le altre azioni che tolgono (`docs/core/DESIGN.md`
@@ -1546,7 +1546,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - **l'attesa dell'esito:** dopo `LOADING_AFTER` un anello a destra della voce attiva dice che si
     aspetta; Esc annulla l'attesa (e basta), come un altro tasto (anche Alt+tasto; non F12 né i
     modificatori da soli, anche il tasto Windows) o il testo che cambia. Oltre `GOTO_RUN_WAIT_MAX`
-    (1,5 s, un server che non risponde) apre la voce senza "Esegui";
+    (1,5 s, un server che non risponde) apre la voce senza "Esegui" né lo zip da verificare di nuovo;
   - i nomi senza percorso si cercano nella cartella aperta, poi nel PATH e tra i programmi registrati;
     con un percorso il file deve esistere com'è scritto. Il programma parte con la cartella aperta come
     cartella di lavoro (in Questo PC e negli zip, con il profilo dell'utente);

@@ -895,6 +895,115 @@ static void carry() {
     check(matched == meta->e.size(), "cmpCarryMatch, 100000 voci: le 50000 rimaste hanno tutte la compagna");
 }
 
+// cmpCarryRows: le righe unite che una lista riletta porta con sé finché non arriva il risultato nuovo sono le stesse
+// che darebbe cmpMerge (le voci, gli stati e l'ordine), con la lista riletta a sinistra o a destra: una voce nuova sta
+// al suo posto per nome e, se di là ce n'è una con lo stesso nome (Canc e Ctrl+Z, una copia dall'altro lato), nella
+// sua riga. I nomi hanno chiavi tutte diverse, a parte le maiuscole: con chiavi uguali l'ordine tra loro non conta
+static bool carryRowsCase(const std::vector<Fi>& prima, const std::vector<Fi>& dopo, const std::vector<Fi>& fisso, int s) {
+    Listing *old, *b, *nu;
+    std::vector<uint8_t> sa, sb;
+    RowsOut o0, o1;
+    run(s ? fisso : prima, s ? prima : fisso, true, old, b, sa, sb, &o0);
+    if (s) std::swap(old, b); // old: la lista che si rilegge; b: quella dell'altro lato
+    old->cmp = s ? sb : sa;
+    b->cmp = s ? sa : sb;
+    A.pair.cmpRows = o0.rows;
+    nu = new Listing();
+    fill(*nu, dopo);
+    nu->cmp.assign(nu->e.size(), (uint8_t)CMP_NONE);
+    std::vector<uint32_t> nm(old->e.size(), CMP_NOENT);
+    cmpCarryMatch(old, nu, &nm);
+    cmpCarryRows(nu, s, b, nm);
+    Listing* L[2] = { s ? b : nu, s ? nu : b };
+    CmpSide x = side(*L[0], true), y = side(*L[1], true);
+    std::vector<uint8_t> ta, tb;
+    cmpMerge(x, y, ta, tb, o1.rows, false);
+    if (A.pair.cmpRows.size() != o1.rows.size() || A.pair.cmpDirs != cmpRowDirs(x.e, y.e, o1.rows)) return false;
+    for (size_t i = 0; i < o1.rows.size(); i++) {
+        const CmpRow& p = A.pair.cmpRows[i];
+        const CmpRow& q = o1.rows[i];
+        if (p.a != q.a || p.b != q.b || p.stato != q.stato) return false;
+    }
+    // lo stato delle voci nuove, che la colonna e la tinta leggono dalla lista
+    for (uint32_t i = 0; i < nu->e.size(); i++) if (nu->cmp[i] != CMP_NONE && nu->cmp[i] != (s ? tb : ta)[i]) return false;
+    return true;
+}
+
+static void carryRows() {
+    printf("\n== righe portate a una lista riletta ==\n");
+    const Fi sotto{ L"sotto", true, 0, kT0 }, f0{ L"f000.txt", false, 100, kT0 }, f1{ L"f001.txt", false, 101, kT0 },
+             f2{ L"f002.txt", false, 102, kT0 }, f3{ L"f003.txt", false, 103, kT0 };
+    const std::vector<Fi> fisso = { sotto, f0, f1, f2, { L"Report.TXT", false, 7, kT0 }, { L"tre", true, 0, kT0 } };
+    struct Caso { const char* what; std::vector<Fi> prima, dopo; };
+    const std::vector<Caso> casi = {
+        { "un file tolto e rimesso", { sotto, f0, f2, f3 }, { sotto, f0, f1, f2, f3 } },
+        { "un file rimesso con un'altra dimensione", { sotto, f0, f2 }, { sotto, f0, { L"f001.txt", false, 5, kT0 }, f2 } },
+        { "un file nuovo solo di qua", { sotto, f0, f3 }, { sotto, f0, { L"f0015.txt", false, 1, kT0 }, f3 } },
+        { "una cartella nuova e una che c'è di là", { sotto, f0 }, { sotto, { L"tre", true, 0, kT0 }, { L"zeta", true, 0, kT0 }, f0 } },
+        { "altre maiuscole di là", { sotto, f0 }, { sotto, f0, { L"report.txt", false, 7, kT0 } } },
+        { "un file col nome di una cartella di là", { sotto, f0 }, { sotto, f0, { L"tre", false, 1, kT0 } } },
+        { "un file diventato cartella", { sotto, f0, f1, f2 }, { sotto, { L"f001.txt", true, 0, kT0 }, f0, f2 } },
+        { "nuove in testa e in fondo", { sotto, f2 }, { { L"a.txt", false, 1, kT0 }, sotto, f0, f2, { L"z.txt", false, 1, kT0 } } },
+    };
+    for (const Caso& c : casi) {
+        char t[160];
+        snprintf(t, sizeof t, "righe portate, %s", c.what);
+        check(carryRowsCase(c.prima, c.dopo, fisso, 0) && carryRowsCase(c.prima, c.dopo, fisso, 1), t);
+    }
+    // A caso: 200 giri di 40 nomi, ognuno presente o no nella lista di prima, in quella riletta e nell'altra
+    int bad = 0;
+    for (int giro = 0; giro < 200; giro++) {
+        std::vector<Fi> prima, dopo, altro;
+        for (int i = 0; i < 40; i++) {
+            const uint64_t h = mix((uint64_t)(giro * 1000 + i));
+            wchar_t b[24];
+            swprintf(b, 24, L"file%04d.txt", i);
+            const Fi f{ b, (i % 9) == 0, (h >> 8) % 3, kT0 };
+            const bool era = h & 1, ora = (h >> 1) % 8 ? era : !era; // poche voci cambiate, o le righe cadrebbero
+            if (era) prima.push_back(f);
+            if (ora) dopo.push_back(f);
+            if ((h >> 4) & 1) altro.push_back({ b, f.dir, (h >> 12) % 3, kT0 });
+        }
+        for (int s = 0; s < 2; s++) if (!carryRowsCase(prima, dopo, altro, s)) bad++;
+    }
+    check(!bad, "righe portate, 200 giri a caso per lato");
+
+    // La misura delle righe portate con molte voci nuove (ARCHITETTURA, «Le voci nuove di una rilettura»): 100000 per
+    // lato, poi la lista di sinistra riletta con 100000 in più mescolate alle altre, già per nome e (il caso peggiore)
+    // a caso
+    for (bool caso : { false, true }) {
+        std::vector<Fi> prima, dopo;
+        for (int i = 0; i < 200000; i++) {
+            wchar_t b[24];
+            swprintf(b, 24, L"file%d.txt", i);
+            const Fi f{ b, false, 1, kT0 };
+            dopo.push_back(f);
+            if (!(i & 1)) prima.push_back(f);
+        }
+        if (caso) for (size_t i = dopo.size() - 1; i > 0; i--) std::swap(dopo[i], dopo[mix(i) % (i + 1)]);
+        Listing *old, *b;
+        std::vector<uint8_t> sa, sb;
+        RowsOut o0;
+        run(prima, prima, true, old, b, sa, sb, &o0);
+        old->cmp = sa;
+        Listing* nu = new Listing();
+        fill(*nu, dopo);
+        std::vector<uint32_t> nm(old->e.size(), CMP_NOENT);
+        nu->cmp.assign(nu->e.size(), (uint8_t)CMP_NONE);
+        cmpCarryMatch(old, nu, &nm);
+        double best = 1e9;
+        for (int giro = 0; giro < 5; giro++) {
+            A.pair.cmpRows = o0.rows;
+            b->cmp = sb;
+            const double t0 = nowMs();
+            cmpCarryRows(nu, 0, b, nm);
+            best = std::min(best, nowMs() - t0);
+        }
+        printf("   cmpCarryRows, 100000 righe e 100000 voci nuove %s: %.1f ms\n", caso ? "in ordine a caso" : "per nome", best);
+        check(A.pair.cmpRows.size() == 200000, "cmpCarryRows, 100000 voci nuove: una riga per nome");
+    }
+}
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     LARGE_INTEGER f;
@@ -915,6 +1024,7 @@ int main() {
     gruppiStato();
     contenuto();
     carry();
+    carryRows();
     printf("\n%s\n", g_fail ? "ESITO: FALLITA" : "ESITO: tutto torna");
     ExitProcess(g_fail ? 1 : 0); // senza distruttori: i Listing e lo stato statico di [z]f non si distruggono in ordine
 }
