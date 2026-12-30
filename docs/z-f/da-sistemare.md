@@ -18,6 +18,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   30/12/2026). Con `blocco.exe`, `collegamento.lnk` e `icona.exe` cancellati, il menu a comparsa lascia vuoto il
   posto dell'icona, la barra laterale ne mostra una. `popupItemIcon` (`core/popup.cpp`) prende l'icona dal file
   (`iconReal`); quella del tipo (`iconExt`) è solo per gli altri. È voluto, o si ripiega sull'icona del tipo?
+  Scelta da fare (Zyruel, 30/12/2026: la gestisce un'altra sessione):
+  - **icona del tipo** (*Proposta* di Claude): il menu ripiega su `iconExt` come la barra laterale; modifica a
+    `core/popup.cpp`, quindi su `dev-core`;
+  - **resta vuota:** nessuna modifica; si scrive in DESIGN comune §7 che il posto vuoto è voluto.
 
 ## Da correggere
 
