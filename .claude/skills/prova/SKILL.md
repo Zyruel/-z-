@@ -171,7 +171,11 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
     chi usa il PC (`zt-prova.py avvia`, su `dev-zt`).
 - **Un gesto che cambia i file (Canc, F2, Ctrl+V, trascinare, Copia →) solo dopo aver controllato dove
   si è**, anche in uno script usa e getta: la cartella aperta e la selezione stanno nella cartella di prova
-  (`solo_finti` in `prove/confronto-prova.py`), altrimenti ci si ferma. z-f-dev mostra i dischi veri: nel 216
+  (`solo_finti` in `prove/confronto-prova.py`), altrimenti ci si ferma. Nelle prove che usano `finti.Finestra`
+  lo fa `tasto` e `con` (219): prima di F2, Canc, Ctrl+V, Ctrl+Z, Ctrl+Y, Ctrl+Maiusc+N e Copia → il titolo deve dire
+  una cartella dentro quella delle prove, non lei, altrimenti «FERMO» (è quella del riquadro attivo: Copia → scrive
+  nell'altro, che non si vede dal titolo); `deve(cartella)`
+  ferma se un passo di preparazione non ha portato proprio lì. z-f-dev mostra i dischi veri: nel 216
   un clic a coordinate fisse è caduto su «Documenti» nella barra laterale e il Canc dopo ha mandato nel
   Cestino una cartella vera (rimessa con Ctrl+Z). Dal 217 z-f-dev rifiuta da sé ogni modifica fuori da
   `%LOCALAPPDATA%\Temp\z-f-prova\`, con l'avviso «Build di prova: …» (`app/z-f/devguard.cpp`): le cartelle di
@@ -260,7 +264,8 @@ Verificati il 12/12/2026 con finestre vere di z-f-dev e z-t-dev, salvo dove dett
   `GetKeyState`, che PostMessage non cambia. Ctrl e Maiusc di un clic si danno nel parametro del
   messaggio (`clic x y ctrl`). Una scorciatoia con Ctrl si prova dalla sua voce di menu (la
   scorciatoia esegue `menuRun`, lo stesso codice della voce), con `Prova()` (sezione 3) o con lo
-  strumento.
+  strumento. Fa eccezione la copia finta delle suite (`prove/finti.py`): `Finestra.con` e `premuti` le dicono i
+  modificatori con una proprietà della finestra, che lei legge al posto della tastiera (219).
 - **Alt+tasto sì:** `tasto <vk> alt` manda WM_SYSKEYDOWN e WM_SYSKEYUP con `SendMessageTimeout`,
   senza metterli in coda: Alt+P cambia l'anteprima in [z]f e il pannello in [z]t. Messi in coda
   (`PostMessage`) Windows li traduce anche in un `WM_CHAR` e la lettera finisce nel filtro (la "p"

@@ -24,8 +24,8 @@ Dettaglio della sezione 1. «Sezione N» o «§N» senza altro è una sezione di
   Zyruel al PC a schermo intero `--senza-primo-piano`, che salta popup, avviso, avvio, immagine,
   icona e solo-icona. `popup`, `icona` e `solo-icona` vogliono il primo piano: con un altro
   programma davanti risultano «non provata» e lo script esce con 1. Lanciandone una a mano serve
-  `finestra-prova.py <pid> dietro` (testi, tooltip, filtro, colonne e animazione aspettano una
-  finestra non ridotta a icona); `--colonne-nascoste` accende `TableCols::hideUnfit` per le prove a
+  `finestra-prova.py <pid> dietro` (testi, tooltip, filtro, colonne, animazione e icone-menu aspettano
+  una finestra non ridotta a icona); `--colonne-nascoste` accende `TableCols::hideUnfit` per le prove a
   schermo.
 - **Le protezioni di `build.bat`:** dopo un cambio di `build.bat` o un aggiornamento di Visual
   Studio, `python -I -X utf8 prove/build-ambiente.py` (dal 210; ambiente e strumenti finti in una

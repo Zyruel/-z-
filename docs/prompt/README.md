@@ -9,9 +9,10 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [170 · Prove a schermo col mouse vero: il programma minimo del motore e la memoria](170-prove-schermo-motore-minimo.md) | pronto | — | — |
-| [219 · [z]f: le suite a messaggi si fermano invece di andare avanti](219-zf-suite-si-fermano.md) | pronto | — | 220 |
-| [220 · `regole.sh`: il `-F` di `git commit` e il push di `locale`](220-regole-sh-push.md) | pronto | — | 219 |
+| [220 · `regole.sh`: il `-F` di `git commit` e il push di `locale`](220-regole-sh-push.md) | in sospeso: `build\220.patch` la applica Zyruel, poi commit | — | 219 |
+| [222 · [z]f: rilievi della beta.18 e confronto che scorre in fondo](222-zf-rilievi-beta18-e-confronto.md) | in corso | — | — |
+| [223 · Prove di [z]f: fermata dei gesti e gesti in un modulo](223-zf-fermata-gesti-e-modulo.md) | pronto | 222 | — |
+| [224 · [z]t: riga grigia e `--scala` della finestra](224-zt-riga-grigia-e-scala.md) | pronto | 223 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
