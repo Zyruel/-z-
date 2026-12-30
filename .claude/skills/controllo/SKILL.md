@@ -370,6 +370,11 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - L'attesa di `trayStop` (al massimo `ui::TRAY_WAIT_MS`, che la shell tolga l'icona: a fine processo, non
   durante l'uso) e quella di `trayQuit` (che la finestra dell'icona sparisca e il suo mutex si liberi, al
   massimo `ui::TRAY_WAIT_MS`: solo da un thread, come il launcher di un'app), `core/tray.cpp`.
+- `dropProbe` (`app/z-f/drag.cpp`, solo `ZF_DEV`) legge il file di `ZF_PROVA_RILASCIO` sul thread
+  dell'interfaccia: la prova lo chiede con un messaggio e aspetta la risposta.
+- `CmpVisit` (`app/z-f/app.h`): il thread del confronto scrive la visita in corso e il thread
+  dell'interfaccia la legge (timer 28) senza `PostMessage`, con operazioni atomiche: una visita ferma
+  in una sola chiamata del disco non manda messaggi.
 - I debiti tecnici noti di CLAUDE.md (l'attesa vsync lunga, i ritocchi da 1 px): non si
   segnalano come nuovi, solo se il codice li peggiora.
 
