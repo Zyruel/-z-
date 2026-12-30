@@ -125,7 +125,8 @@ scriverne uno nuovo.
   `ZF_ICONA_FALLISCI`, `ZF_CONTENUTO_LENTO`, `ZF_TOTALE_LENTO`, `ZF_CACHE_PIENA`, `ZF_CONFRONTO_FILE_LENTO`,
   `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`, `ZF_VERIFICA_LENTA`.
 - **Suite e prove a soli messaggi:** `filtro-casella-prova.py` (circa 10 minuti), `destinazione-vaia-prova.py` (circa 9),
-  `blocco-prova.py` (circa 3), `zt-blocco-prova.py` (circa 3),
+  `blocco-prova.py` (circa 3), `zt-blocco-prova.py` (circa 3; i casi
+  «riga grigia» spostano la finestra sotto il mouse vero),
   `zt-filtro-casella-prova.py`, `menu-lista-prova.py`, `clic-rimandato-prova.py`, `confronto-messaggi-prova.py`, `confronto-prova.py`,
   `correzioni-messaggi-prova.py`, `giunzione-prova.py`, `icona-prova.py`, `rotella.py`, `rete-avvio.py`,
   `preferiti-formato.sh`, `fermata-prova.py`.
@@ -233,7 +234,9 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
     `IsIconic` e la finestra chiusa: ingrandisce e riduce, quindi solo a PC fermo da 20 s. Non prova
     snap layout, menu di sistema e hover (vogliono il mouse vero);
   - `--classe popup|popup-avviso` (o `--hwnd`): la finestra di servizio del processo, il menu a
-    comparsa del launcher o il suo avviso, con gli stessi comandi.
+    comparsa del launcher o il suo avviso, con gli stessi comandi. La loro ombra in queste foto non
+    si giudica (la finestra è trasparente intorno al pannello: il margine esce scuro): serve una foto
+    dello schermo con una finestra bianca dietro, solo a PC fermo.
 - **Le coordinate** sono dell'area interna in pixel veri (lo script è per monitor, come le app):
   984 × 672 a misura minima, la finestra intera 1000 × 680, in [z]f e in [z]t (12/12; il
   1000 × 680 che [z]t aveva nelle note era la finestra intera di `zt-prova.py foto`). Quelle di
