@@ -114,8 +114,9 @@ static void render() {
     G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
     D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
     G.ctx->RSSetViewports(1, &vp);
-    uint32_t bg = UI.menuWin || UI.noticeWin ? C_MENU : C_BG; // il menu e l'avviso riempiono tutta la loro finestra
+    uint32_t bg = UI.menuWin || UI.noticeWin ? C_MENU : C_BG; // il menu e l'avviso, se opachi, riempiono tutta la loro finestra
     float clear[4] = { (bg & 0xff) / 255.f, ((bg >> 8) & 0xff) / 255.f, ((bg >> 16) & 0xff) / 255.f, 1 };
+    if (UI.alphaWin) clear[0] = clear[1] = clear[2] = clear[3] = 0; // il fondo lo dà il pannello, intorno si vede il desktop
     G.ctx->ClearRenderTargetView(G.rtv, clear);
     float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
     G.ctx->UpdateSubresource(G.d->cb, 0, nullptr, cbData, 0, 0);

@@ -226,6 +226,19 @@ finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread.
 
 Ogni app include `core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le
 funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
+
+- **L'ombra è quella di `drawPanel`** (`popupWindow`, menu e avviso): finestra
+  `WS_EX_NOREDIRECTIONBITMAP` con la swapchain di composizione (`gfxCreateSwapchain(…, alpha)`,
+  DirectComposition, alfa premoltiplicato), senza figlia `-view`, più grande del pannello di
+  `SHADOW_X`/`SHADOW_Y` (`UI.shadowW`/`shadowH`); il frame parte vuoto (`UI.alphaWin`). `dcomp.dll`
+  si carica alla prima finestra a comparsa: un processo con la sola icona non la carica.
+- **Niente angoli di Windows 11:** con gli angoli arrotondati DWM mette una sua ombra, larga e
+  morbida, che `DWMWA_NCRENDERING_POLICY` non toglie; `CS_DROPSHADOW` lì non cambia un pixel. Il
+  confronto si rifà con `prove\ombra-menu-misura.cpp`.
+- **Ripiego:** se DirectComposition non va, finestra opaca grande quanto il pannello, con la figlia
+  `-view`, gli angoli e l'ombra di Windows («finestra a comparsa: senza trasparenza» nel registro).
+- **Misurato** (30/12/2026, `motore-minimo --solo-popup`, 25 lanci): primo frame di un processo solo
+  menu 48,1 ms di mediana, 18,8 MB di memoria privata.
 - **Dalla tastiera** (`PopupMenuReq::byKey`): la prima voce attiva è evidenziata (`menuPlace`). Il
   `WM_MOUSEMOVE` nello stesso punto dello schermo (`t_popupMouse`), che Windows manda col mouse
   fermo, non la toglie, né la rotellina col mouse fuori dal menu; Invio, o Spazio senza la ricerca,
@@ -431,7 +444,7 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 | `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni; `WinLive` (`WIN_LIVE`), lo stato di una finestra che i thread possono leggere dopo la sua chiusura |
 | `core/theme.h` | colori, misure e tempi dell'interfaccia della suite con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
 | `theme.h` | misure e tempi degli elementi solo di [z]f (schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
-| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
+| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra (o di composizione, trasparente, per le finestre a comparsa), shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo (`drawText` e `textWidth` di puntatore e lunghezza o di una `std::wstring`; `drawText` anche di un testo terminato da 0, senza la lunghezza), casella di testo, testo negli appunti; la larghezza di un testo con le cifre più larghe (`digitsWidth`, per adattare una colonna); `textLineEnd` con i caratteri di rottura (spazio, o anche `\` per i percorsi) |
 | `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; `TABLE_COLS` (24) è il massimo delle colonne di una tabella, ad array fissi (il tetto vero è 32: le maschere di colonna sono `uint32_t`); prima di `core/ui.h` (il menu del filtro tiene i suoi `TableValue`) |
 | `devguard.cpp` | solo build di prova: la domanda «questo percorso si può modificare?» (`devAllowed`), sotto la cartella delle prove ("Nome tecnico") |
@@ -4379,7 +4392,7 @@ di comando.
     cioè il nuovo exe: un clic lancia il [z]f nuovo con l'icona di prima.
 
 - **La finestra è del motore:** il menu a comparsa di `core/popup.cpp` (`popupMenuRun`, «Il menu a
-  comparsa» più su: `WS_POPUP`, classe `z-f-popup` con `CS_DROPSHADOW`, angoli e bordo di Windows 11,
+  comparsa» più su: `WS_POPUP`, classe `z-f-popup`, l'ombra di `drawPanel`,
   il posto dentro l'area di lavoro dello schermo del clic, Esc, clic fuori e perdita del fuoco). Gira
   su un thread **senza lo stato di una finestra di [z]f** (`A` non c'è, `UI.popupWin`): le icone
   (`popupItemIcon`) e la scelta (`popupChosen`) sono del motore.

@@ -414,9 +414,11 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   una finestra sua senza bordo, per quando l'app non ha una finestra dove aprirlo (il menu
   dell'icona nell'area di notifica). Stesso pannello, stesse voci e stesso disegno degli altri menu,
   con la ricerca se l'app la chiede (`PopupMenuReq::search`); cambia solo il contorno:
-  - **la finestra:** palette e fondo del menu (`C_MENU`), angoli arrotondati e nessun bordo di Windows
-    (DWM), l'ombra della classe, sempre sopra le altre e fuori dalla barra delle applicazioni. Compare
-    già disegnata, senza dissolvenza: è la finestra a comparire, non il pannello;
+  - **la finestra:** palette e fondo del menu (`C_MENU`), angoli arrotondati e nessun bordo di Windows,
+    l'ombra di `drawPanel` come gli altri pannelli (la finestra è trasparente intorno al pannello),
+    sempre sopra le altre e fuori dalla barra delle applicazioni. Compare già disegnata, senza
+    dissolvenza: è la finestra a comparire, non il pannello. Se Windows non dà la trasparenza, la
+    finestra è opaca, con gli angoli e l'ombra che Windows 11 dà loro;
   - **dove sta:** a destra e sotto il punto dello schermo, o dall'altra parte del punto se non ci sta,
     dentro l'area di lavoro dello **schermo del punto** (scala e DPI di quello); le voci che non ci
     stanno scorrono come in ogni menu lungo;
@@ -451,9 +453,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   chi scrive altrove continua a scrivere). Il contenuto è quello di `notice()`, stesso testo, stessi
   colori e stessa durata (`C_ACCENT` 2,5 s per un'informazione, `C_ERR` 4 s per un errore, icona
   facoltativa), disegnato da `drawNotice`:
-  - **la finestra:** palette, fondo e contorno di un pannello (`drawPanel`), angoli arrotondati e
-    nessun bordo di Windows (DWM), l'ombra della classe, sempre sopra le altre e fuori dalla barra
-    delle applicazioni; `WS_EX_NOACTIVATE` e `WM_MOUSEACTIVATE` che la rifiuta, nessuna cattura del mouse.
+  - **la finestra:** palette, fondo, contorno e ombra di un pannello (`drawPanel`), angoli
+    arrotondati e nessun bordo di Windows, come il menu a comparsa (trasparente intorno, opaca se
+    Windows non dà la trasparenza), sempre sopra le altre e fuori dalla barra delle applicazioni;
+    `WS_EX_NOACTIVATE` e `WM_MOUSEACTIVATE` che la rifiuta, nessuna cattura del mouse.
     Compare già disegnata, senza dissolvenza (è la finestra a comparire, come il menu a comparsa);
   - **dove sta:** in basso a destra dell'area di lavoro dello **schermo principale**, a
     `POPNOTICE_MARGIN` (16) dall'angolo. L'angolo è uno solo nel codice (`popupNoticePlace`): in futuro

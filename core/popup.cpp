@@ -98,8 +98,10 @@ static void popupItemIcon(int icon, const std::wstring* path, bool dim, float x,
     if (ie) drawIcon(x, y + floorf((ih - I.size) * 0.5f), *ie, fadeA(dim ? C_ICON_HIDDEN : C_ICON, k));
 }
 
-// Angoli arrotondati e niente bordo di Windows 11 (il contorno è quello del pannello, drawPanel); le
-// altre versioni di Windows ignorano gli attributi. dwmapi.dll è quella di themeWindow (dwmLib)
+// Solo per la finestra opaca, il ripiego (popupWindow): angoli arrotondati e niente bordo di Windows 11
+// (il contorno è quello del pannello, drawPanel); con gli angoli Windows 11 mette anche la sua ombra. Le
+// altre versioni di Windows ignorano gli attributi e il ripiego lì non ha ombra. dwmapi.dll è quella di
+// themeWindow (dwmLib)
 static void popupFrame(HWND hwnd) {
     HMODULE dwm = dwmLib();
     if (!dwm) return;
@@ -118,13 +120,52 @@ static void popupFrame(HWND hwnd) {
 static bool popupGfx() {
     UI.switched = true;
     GDev* d = devCurrent();
-    bool ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, UI.viewWnd, UI.hwnd);
+    HWND view = UI.alphaWin ? UI.hwnd : UI.viewWnd;
+    bool ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, view, UI.hwnd, UI.alphaWin);
     if (!ok) {
         gfxRelease(G);
         d = gdevCreate(true);
-        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, UI.viewWnd, UI.hwnd);
+        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, view, UI.hwnd, UI.alphaWin);
     }
     return ok;
+}
+
+// La finestra di un menu o di un avviso a comparsa, con la sua grafica. L'ombra è quella di drawPanel,
+// quindi la finestra è trasparente e più grande del pannello di shadowW × shadowH (si misurano qui, con
+// la scala del suo schermo); senza angoli arrotondati di Windows, che ne metterebbe una sua. Se
+// DirectComposition non va, una finestra opaca grande quanto il pannello, con gli angoli e l'ombra che
+// Windows 11 dà loro. false se non parte (il registro dice perché)
+static bool popupWindow(const wchar_t* cls, const char* noWindow, const char* noGfx, DWORD exStyle, int x, int y) {
+    for (bool alpha : { true, false }) {
+        UI.alphaWin = alpha;
+        UI.hwnd = CreateWindowExW(exStyle | (alpha ? WS_EX_NOREDIRECTIONBITMAP : 0), cls, ZF_NAME,
+                                  WS_POPUP | (alpha ? 0 : WS_CLIPCHILDREN), x, y, 1, 1, nullptr, nullptr, UI.inst, nullptr);
+        if (!UI.hwnd) { hitchLog(noWindow, GetLastError(), 0); return false; }
+        UI.themeLight = g_themeLight != 0;
+        themeWindow(UI.hwnd);
+        UI.viewWnd = nullptr;
+        if (!alpha) {
+            popupFrame(UI.hwnd);
+            UI.viewWnd = createView(UI.hwnd);
+            // La classe della figlia è quella di winClassRegister, col fondo del tema di quel momento: un tema
+            // messo dopo (un processo solo menu) darebbe un lampo del colore sbagliato prima del primo frame
+            SetClassLongPtrW(UI.viewWnd, GCLP_HBRBACKGROUND, (LONG_PTR)themeBrush());
+        }
+        UI.scale = scaleInitial(UI.hwnd); // creata nel punto del clic (o nell'angolo dell'avviso): la scala di quello schermo, o --scala
+        if (popupGfx()) {
+            UI.shadowW = alpha ? (int)px(ui::SHADOW_X) : 0;
+            UI.shadowH = alpha ? (int)px(ui::SHADOW_Y) : 0;
+            return true;
+        }
+        gfxRelease(G);
+        if (alpha) hitchLog("finestra a comparsa: senza trasparenza", 0, 0);
+        DestroyWindow(UI.hwnd); // WM_DESTROY manda un WM_QUIT: popupWindow lo toglie, il ciclo del tentativo dopo non lo deve vedere
+        MSG q;
+        while (PeekMessageW(&q, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {}
+        UI.hwnd = nullptr;
+    }
+    hitchLog(noGfx, 0, 0);
+    return false;
 }
 
 // Le voci della richiesta nel menu: le scritte vivono in PopupMenu::labels (deque: indirizzi stabili), il
@@ -175,7 +216,7 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     PopupMenu& m = UI.menu;
     switch (msg) {
     case WM_NCCALCSIZE:
-        if (wp) return 0; // tutto client: il pannello riempie la finestra
+        if (wp) return 0; // tutto client: niente cornice
         break;
     case WM_NCHITTEST:
         return HTCLIENT;
@@ -223,7 +264,7 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN: case WM_XBUTTONDOWN: {
         if (!m.open) return 0;
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
-        if (!menuInside(x, y)) { menuClose(); return 0; } // fuori: chiude e basta
+        if (!menuInside(x, y)) { menuClose(); return 0; } // fuori, anche nel margine dell'ombra: chiude e basta
         bool left = msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK;
         if (left && menuFieldPress(x, y, GetKeyState(VK_SHIFT) < 0, msg == WM_LBUTTONDBLCLK)) { // la casella prende il cursore, il menu resta
             t_popupFieldDrag = msg == WM_LBUTTONDOWN;
@@ -250,10 +291,8 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             menuScroll(-wheelSteps((float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA * ui::WHEEL_LINES));
             // Sotto il mouse fermo c'è un'altra voce. Il mouse fuori dal menu non tocca la voce attiva:
             // nemmeno la prima di un menu aperto dalla tastiera (il mouse fermo non la toglie, DESIGN §7)
-            RECT rc;
-            GetClientRect(hwnd, &rc);
             int h = menuHit(c.x, c.y);
-            if (PtInRect(&rc, c) && !(m.searching && h < 0)) m.hot = h;
+            if (menuInside(c.x, c.y) && !(m.searching && h < 0)) m.hot = h; // il margine dell'ombra è fuori dal menu
         }
         return 0;
     case WM_KEYDOWN: case WM_SYSKEYDOWN: // Alt+lettera e F10 arrivano come tasti di sistema: non devono lasciare il menu aperto né suonare
@@ -408,7 +447,7 @@ static bool popupNoticePlace() {
     int x = mi.rcWork.right - m - w, y = mi.rcWork.bottom - m - h;
     if (x == s.placedX && y == s.placedY && w == s.placedW && h == s.placedH) return false;
     s.placedX = x; s.placedY = y; s.placedW = w; s.placedH = h;
-    SetWindowPos(UI.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
+    SetWindowPos(UI.hwnd, HWND_TOPMOST, x, y, w + UI.shadowW, h + UI.shadowH, SWP_NOACTIVATE); // l'ombra sporge a destra e sotto
     UI.dirty = true;
     return true;
 }
@@ -432,7 +471,7 @@ static void popupNoticeTick() {
     // La finestra è sempre sopra, quindi sotto il mouse c'è lei; solo un'altra finestra "sempre sopra"
     // potrebbe coprirla, e allora gli avvisi restano finché il mouse è in quell'angolo: il lato sicuro,
     // nessun avviso non letto sparisce
-    auto inside = [&]() { RECT wr; GetWindowRect(UI.hwnd, &wr); return PtInRect(&wr, c) != 0; };
+    auto inside = [&]() { RECT wr; GetWindowRect(UI.hwnd, &wr); wr.right -= UI.shadowW; wr.bottom -= UI.shadowH; return PtInRect(&wr, c) != 0; };
     s.hover = inside();
     if (!s.hover) {
         size_t before = s.notices.size();
@@ -470,7 +509,7 @@ static void popupNoticeTick() {
 static void popupNoticeDraw(double dt) {
     PopupNoticeState& s = noticeState();
     hoverFadeUpdate(s.fade, s.hot, dt);
-    float W = (float)G.w, H = (float)G.h;
+    float W = (float)(G.w - UI.shadowW), H = (float)(G.h - UI.shadowH); // il pannello, senza il margine dell'ombra
     drawPanel(0, 0, W, H, px(ui::R_M), 1);
     float rh = popupNoticeRowH(), y = px(ui::GAP_S), padX = px(ui::PAD_X);
     for (int i = 0; i < (int)s.notices.size(); i++, y += rh) {
@@ -484,7 +523,7 @@ static void popupNoticeDraw(double dt) {
 static LRESULT CALLBACK popupNoticeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_NCCALCSIZE:
-        if (wp) return 0; // tutto client: il pannello riempie la finestra
+        if (wp) return 0; // tutto client: niente cornice
         break;
     case WM_NCHITTEST:
         return HTCLIENT;
@@ -518,6 +557,7 @@ static LRESULT CALLBACK popupNoticeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         popupNoticeTick();
         return 0;
     case WM_LBUTTONDOWN: { // un clic toglie l'avviso sotto il mouse
+        if (GET_X_LPARAM(lp) >= (int)G.w - UI.shadowW) return 0; // il margine dell'ombra non è di nessun avviso (sotto, il conto delle righe)
         PopupNoticeState& s = noticeState();
         double now = nowMs();
         POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
@@ -578,13 +618,13 @@ static BOOL CALLBACK popupRegister(PINIT_ONCE, PVOID, PVOID*) {
     HINSTANCE inst = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
-    wc.style = CS_DBLCLKS | CS_DROPSHADOW; // l'ombra di Windows intorno al pannello
+    wc.style = CS_DBLCLKS;
     wc.lpfnWndProc = popupProc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kPopupClass;
     RegisterClassExW(&wc);
-    wc.style = CS_DROPSHADOW; // l'avviso non ha il doppio clic
+    wc.style = 0; // l'avviso non ha il doppio clic
     wc.lpfnWndProc = popupNoticeProc;
     wc.lpszClassName = kNoticeClass;
     RegisterClassExW(&wc);
@@ -596,25 +636,13 @@ static BOOL CALLBACK popupRegister(PINIT_ONCE, PVOID, PVOID*) {
 static int popupLive(PopupMenuReq& req) {
     HINSTANCE inst = GetModuleHandleW(nullptr);
     UI.inst = inst;
-    UI.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kPopupClass, ZF_NAME, WS_POPUP | WS_CLIPCHILDREN,
-                              req.x, req.y, 1, 1, nullptr, nullptr, inst, nullptr); // dove si clicca: lo schermo giusto, e la sua scala
-    if (!UI.hwnd) { hitchLog("menu a comparsa: non parte (finestra)", GetLastError(), 0); return 1; }
-    UI.themeLight = g_themeLight != 0;
-    themeWindow(UI.hwnd);
-    popupFrame(UI.hwnd);
-    UI.viewWnd = createView(UI.hwnd);
-    // La classe della figlia è quella di winClassRegister, col fondo del tema di quel momento: un tema
-    // messo dopo (un processo solo menu) darebbe un lampo del colore sbagliato prima del primo frame
-    SetClassLongPtrW(UI.viewWnd, GCLP_HBRBACKGROUND, (LONG_PTR)themeBrush());
-    UI.scale = scaleInitial(UI.hwnd); // creata nel punto del clic (o nell'angolo dell'avviso): la scala di quello schermo, o --scala
     UI.animations = req.animations;
     if (req.fontPx > 0) F.px = req.fontPx;
     if (!req.face.empty()) F.face = req.face;
-    if (!popupGfx()) {
-        hitchLog("menu a comparsa: non parte (Direct3D)", 0, 0);
-        DestroyWindow(UI.hwnd);
+    // Creata dove si clicca: lo schermo giusto, e la sua scala
+    if (!popupWindow(kPopupClass, "menu a comparsa: non parte (finestra)", "menu a comparsa: non parte (Direct3D)",
+                     WS_EX_TOOLWINDOW | WS_EX_TOPMOST, req.x, req.y))
         return 1;
-    }
     fontCreate(UI.scale);
     iconSetScaled();
     UI.rowH = rowHeightNow(); // senza layout(): menuPlace vuole l'altezza di una voce
@@ -648,7 +676,7 @@ static int popupLive(PopupMenuReq& req) {
     int top = req.y + h > work.bottom ? req.y - h : req.y;
     left = std::max((int)work.left, std::min(left, (int)work.right - w));
     top = std::max((int)work.top, std::min(top, (int)work.bottom - h));
-    SetWindowPos(UI.hwnd, HWND_TOPMOST, left, top, w, h, SWP_NOACTIVATE);
+    SetWindowPos(UI.hwnd, HWND_TOPMOST, left, top, w + UI.shadowW, h + UI.shadowH, SWP_NOACTIVATE);
     m.open = true;
     UI.dirty = true;
     render(); // il primo frame prima di mostrarla: niente lampo del fondo
@@ -712,23 +740,13 @@ static int popupNoticeLive() {
     UI.inst = inst;
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfoW(MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY), &mi);
-    // Creata dentro l'area di lavoro dello schermo principale: la sua scala è quella di dove sta
-    UI.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kNoticeClass, ZF_NAME, WS_POPUP | WS_CLIPCHILDREN,
-                              mi.rcWork.right - 1, mi.rcWork.bottom - 1, 1, 1, nullptr, nullptr, inst, nullptr);
-    if (!UI.hwnd) { hitchLog("avviso a comparsa: non parte (finestra)", GetLastError(), 0); return 1; }
-    UI.themeLight = g_themeLight != 0;
-    themeWindow(UI.hwnd);
-    popupFrame(UI.hwnd);
-    UI.viewWnd = createView(UI.hwnd);
-    UI.scale = scaleInitial(UI.hwnd); // creata nel punto del clic (o nell'angolo dell'avviso): la scala di quello schermo, o --scala
     UI.animations = s.look.animations;
     if (s.look.fontPx > 0) F.px = s.look.fontPx;
     if (!s.look.face.empty()) F.face = s.look.face;
-    if (!popupGfx()) {
-        hitchLog("avviso a comparsa: non parte (Direct3D)", 0, 0);
-        DestroyWindow(UI.hwnd);
+    // Creata dentro l'area di lavoro dello schermo principale: la sua scala è quella di dove sta
+    if (!popupWindow(kNoticeClass, "avviso a comparsa: non parte (finestra)", "avviso a comparsa: non parte (Direct3D)",
+                     WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, mi.rcWork.right - 1, mi.rcWork.bottom - 1))
         return 1;
-    }
     fontCreate(UI.scale); // niente icone della shell né UI.rowH: un avviso è testo e un'icona del font (drawNotice)
     popupNoticePlace();
     UI.dirty = true;
