@@ -7,6 +7,8 @@
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
+| [226 · Motore: le tre voci da sistemare](226-motore-da-sistemare.md) | pronto | — | — |
+| [227 · [z]f: «Vai a» sullo zip e le due scelte del confronto](227-zf-da-sistemare.md) | pronto | 226 | — |
 
 ## Il modello
 
