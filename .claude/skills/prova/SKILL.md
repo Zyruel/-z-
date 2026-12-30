@@ -123,7 +123,7 @@ scriverne uno nuovo.
   `finti.py` (funzioni comuni delle prove a messaggi).
 - **Variabili solo di z-f-dev:** `ZF_DIETRO` (qui sotto), `ZF_LETTURA_LENTA`, `ZF_LNK_LENTO`, `ZF_GPU_PERSA`,
   `ZF_ICONA_FALLISCI`, `ZF_CONTENUTO_LENTO`, `ZF_TOTALE_LENTO`, `ZF_CACHE_PIENA`, `ZF_CONFRONTO_FILE_LENTO`,
-  `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`.
+  `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`, `ZF_VERIFICA_LENTA`.
 - **Suite e prove a soli messaggi:** `filtro-casella-prova.py` (circa 10 minuti), `destinazione-vaia-prova.py` (circa 9),
   `blocco-prova.py` (circa 3), `zt-blocco-prova.py` (circa 3),
   `zt-filtro-casella-prova.py`, `menu-lista-prova.py`, `clic-rimandato-prova.py`, `confronto-messaggi-prova.py`, `confronto-prova.py`,
