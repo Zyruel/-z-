@@ -19,6 +19,9 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
     lunghi (`menu.search = true` prima di `menuPlace`, `menuChar`, `appMenuQuery`: DESIGN comune);
   - il menu fuori da ogni finestra dell'app (`core/popup.cpp`): `popupMenuRun(PopupMenuReq&)` su un
     thread con `workStart`, la scelta in `chosen` a finestra chiusa (DESIGN comune §7);
+  - l'avviso fuori da ogni finestra dell'app (`core/popup.cpp`): `popupNoticeShow(PopupNoticeReq)` da
+    un thread qualsiasi; chi sta per finire, e con lui il processo, aspetta che `popupNoticeBusy` sia
+    falso, ricontrollando ogni `ui::POPNOTICE_POLL` (DESIGN comune §7);
   - l'icona nell'area di notifica (`core/tray.cpp`, facoltativo): `trayRun` per un processo con la sola
     icona, `trayStart`/`trayStop` (thread suo) per un'app con le finestre, `trayFind`/`trayQuit` da un
     altro processo; l'app dà `appTrayIcon`, `appTrayTip`, `appTrayClick` (di solito il menu a comparsa,
