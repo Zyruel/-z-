@@ -14,6 +14,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **Menu del launcher: un preferito-file con l'icona sua che non esiste più resta senza icona** (prova 170,
+  30/12/2026). Con `blocco.exe`, `collegamento.lnk` e `icona.exe` cancellati, il menu a comparsa lascia vuoto il
+  posto dell'icona, la barra laterale ne mostra una. `popupItemIcon` (`core/popup.cpp`) prende l'icona dal file
+  (`iconReal`); quella del tipo (`iconExt`) è solo per gli altri. È voluto, o si ripiega sull'icona del tipo?
+
 ## Da correggere
 
 - [ ] **[z]f: `/code-review` e `/controllo` della 1.0.0-beta.18, rilievi minori non corretti** (rilascio della beta.18).

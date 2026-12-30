@@ -4444,9 +4444,9 @@ di comando.
   - [z]f acceso (`--principale`, il menu chiesto a lui con `.menu`): 13,8 ms su 10 (13,4–15,1), più i
     circa 48 ms del processo che spedisce il messaggio;
   - la finestra a 100% misura 150 × 548 px.
-- **Non misurata:** la memoria del processo solo menu (`prove\memoria.ps1`), in `prove\da-verificare.md`.
-- **Da guardare con Zyruel a schermo:** `prove\solo-zyruel.md`, "Il menu del launcher".
-
+- **Misurato** (30/12/2026, `z-f-dev.exe --menu=300,300` MSVC, 100%, PC fermo, 17 preferiti,
+  `prove\memoria.ps1` 3–8 s dopo l'avvio), memoria del processo solo menu: working set 30,7–30,8 MB, privata
+  18,9–19,0 MB (2 avvii, carattere 13); con carattere 16 31,3 e 19,3 MB (1 avvio).
 ## Operazioni sui file e annulla
 
 **Come funziona** (`fileops.cpp`).
