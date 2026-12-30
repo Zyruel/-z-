@@ -154,11 +154,20 @@ static void rowClick(int vi, bool ctrl, bool shift) {
     cursorTo(vi, false);
 }
 
+static void mouseUpdate(int x, int y);
+// Il mouse rimesso in pari con dov'è adesso, senza un WM_MOUSEMOVE (un gesto finito, un menu chiuso, un'altra
+// parte mostrata): conta solo se sotto c'è la finestra di [z]t. Sotto un'altra finestra non è sulla tabella, e
+// preso per buono terrebbe l'ordine fermo senza un WM_MOUSELEAVE che lo liberi (le righe finite restavano in grigio)
+static void mouseAtCursor() {
+    POINT c;
+    if (GetCursorPos(&c) && WindowFromPoint(c) == UI.hwnd && ScreenToClient(UI.hwnd, &c)) mouseUpdate(c.x, c.y);
+    else mouseUpdate(-1, -1);
+}
+
 // Fine del gesto in corso (bordo di una colonna, barra di scorrimento o selezione nella casella del
 // filtro, che resta com'è): keep tiene il risultato, altrimenti (Esc) torna com'era. Anche quando un'altra
 // finestra prende il mouse: senza, il gesto resterebbe aperto con il tasto già lasciato e l'ordine fermo
 // per sempre
-static void mouseUpdate(int x, int y);
 static bool gestureEnd(bool keep) {
     ProcEdges e;
     bool was = tableDragEnd(A, e, keep);
@@ -170,9 +179,7 @@ static bool gestureEnd(bool keep) {
     if (was) {
         // Durante il gesto il mouse non aggiornava niente: dov'è adesso (fuori dalla finestra, dopo
         // Alt+Tab o un trascinamento uscito), così l'ordine fermo per il mouse non resta acceso
-        POINT c;
-        if (GetCursorPos(&c) && WindowFromPoint(c) == UI.hwnd && ScreenToClient(UI.hwnd, &c)) mouseUpdate(c.x, c.y);
-        else mouseUpdate(-1, -1);
+        mouseAtCursor();
         unfreezeCheck();
     }
     return was;
@@ -299,10 +306,7 @@ static bool g_menuKeyClosed = false; // il tasto Menu ha chiuso il menu: il suo 
 // rimettono in pari col mouse dov'è adesso, senza aspettare che si muova, e l'ordine si libera se il mouse è fuori
 static void menuAfter() {
     if (UI.menu.open) return;
-    POINT c;
-    RECT r;
-    if (GetCursorPos(&c) && ScreenToClient(UI.hwnd, &c) && GetClientRect(UI.hwnd, &r) && PtInRect(&r, c)) mouseUpdate(c.x, c.y);
-    else mouseUpdate(-1, -1);
+    mouseAtCursor();
     unfreezeCheck();
 }
 
@@ -323,6 +327,10 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         for (const Proc& p : A.procs) r += p.act != ACT_NONE;
     } else if (wp == 2) { // il comando della voce accesa del menu aperto, + 1
         if (UI.menu.open && UI.menu.hot >= 0) r = UI.menu.items[(size_t)UI.menu.hot].id + 1;
+    } else if (wp == 9) { // le righe in grigio (finite) della vista dei processi, + 1; 0 se la parte è un'altra
+        if (!procsShown()) return true; // «nessuna riga in grigio» da un'altra parte farebbe passare la prova a vuoto
+        r = 1;
+        for (uint32_t v : A.view) r += A.procs[v].gone;
     } else if (wp == 3) { // 2 se si vede l'avviso del blocco, se no 1
         r = A.note.until > nowMs() && !A.note.text.compare(0, 14, L"Build di prova") ? 2 : 1;
     } else if (wp == 4) { // servizi: solo la funzione che giudica (mai ControlService o StartService): 1 sì, 2 no
@@ -543,8 +551,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_LBUTTONUP:
-        gestureEnd(true);
-        mouseUpdate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+        // Finito un gesto ci ha già pensato mouseAtCursor: il rilascio arriva qui anche da sopra un'altra finestra
+        // (il mouse era preso), e il punto del messaggio non è sulla tabella
+        if (!gestureEnd(true)) mouseUpdate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         unfreezeCheck();
         return 0;
     case WM_CAPTURECHANGED: // un'altra finestra ha preso il mouse (Alt+Tab, una finestra di Windows)

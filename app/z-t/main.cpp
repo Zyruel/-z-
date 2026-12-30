@@ -117,9 +117,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     UI.inst = inst;
     UI.stMain = winAgeMs();
 
-    HDC sdc = GetDC(nullptr);
-    float sys = GetDeviceCaps(sdc, LOGPIXELSX) / 96.0f;
-    ReleaseDC(nullptr, sdc);
+    float sys = scaleSystem(); // la scala forzata con --scala, altrimenti il DPI del sistema
     // WS_EX_ACCEPTFILES: un file trascinato arriva con WM_DROPFILES (chi lo tiene aperto, DESIGN §6) senza chiamare
     // shell32 all'avvio, come farebbe DragAcceptFiles
     UI.hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, ZF_ID, ZF_NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
@@ -135,7 +133,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     themeWindow(UI.hwnd);
     UI.viewWnd = createView(UI.hwnd);
     InterlockedExchangePointer(&g_mainHwnd, UI.hwnd); // l'avvio ibrido: WARP, poi la GPU
-    UI.scale = GetDpiForWindow(UI.hwnd) / 96.0f;
+    UI.scale = scaleInitial(UI.hwnd);
 
     // impostazioni.txt e la prima lettura dei processi, in parallelo con Direct3D
     settingsMarkStart();

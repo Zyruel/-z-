@@ -514,7 +514,6 @@ static void partSwap(PartTable& t) {
     std::swap(static_cast<TableWin&>(A), t.win);
 }
 
-static void mouseUpdate(int x, int y); // input.cpp
 // Mostra la parte p (un clic sulla sua voce della barra laterale): la tabella di adesso va al suo posto in
 // A.parts, quella di p nelle basi di A. Come uscire dalla tabella: la vista di p si rifà, riordinata
 static void partShow(int p) {
@@ -554,8 +553,7 @@ static void partShow(int p) {
         if (UI.firstFrameDone && !A.runBusy) runAsk();
     }
     tableEnsureVisible(A, A);
-    POINT c;
-    if (GetCursorPos(&c) && ScreenToClient(UI.hwnd, &c)) mouseUpdate(c.x, c.y);
+    mouseAtCursor();
     UI.dirty = true;
 }
 

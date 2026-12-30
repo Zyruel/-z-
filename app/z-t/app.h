@@ -493,6 +493,7 @@ static bool frozen();
 static void unfreezeCheck();
 static void hoverFollow();
 static int rowAt(int x, int y);                     // input.cpp
+static void mouseAtCursor();                        // input.cpp: il mouse rimesso in pari senza un suo messaggio
 static void rowClick(int vi, bool ctrl, bool shift);
 static void cursorTo(int vi, bool shift);
 static void detailToggle();                         // dettaglio.cpp

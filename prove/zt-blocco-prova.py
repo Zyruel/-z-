@@ -7,9 +7,12 @@
 # qui e chiusa per PID. Prima di ogni gesto lo script chiede a z-t-dev su quali PID agirebbe (messaggio di prova, solo
 # lettura) e si ferma se non sono esattamente quelli attesi; prima di Invio in un menu, qual è la voce accesa. Servizi e
 # app di avvio vere non si toccano con un gesto: si chiede solo alla funzione che giudica, e senza il blocco non
-# succede niente. Solo messaggi alla finestra; i tasti con Ctrl e Maiusc come in zt-filtro-casella-prova.py.
+# succede niente. Solo messaggi alla finestra, mai mouse o tastiera veri; i tasti con Ctrl e Maiusc come in
+# zt-filtro-casella-prova.py.
 # Le App di avvio stanno sulle chiavi finte HKCU\Software\z-t-prova\blocco (--avvio-prova), create e tolte qui.
 # --processi-veri non si usa, mai.
+# I casi «riga grigia» (prompt 224) spostano la finestra di prova sotto il punto dov'è il mouse vero; quello con il
+# mouse sopra la tabella la mette davanti alle altre senza attivarla, solo a PC libero.
 #
 # Uso (da Bash, nella cartella del progetto), con build\z-t-dev.exe e build\processo-prova.exe compilati:
 #   python -I -X utf8 prove\zt-blocco-prova.py [--caso <testo>]…
@@ -40,6 +43,8 @@ for nome, res, args in (
     getattr(K, nome).restype, getattr(K, nome).argtypes = res, args
 NT.NtSuspendProcess.argtypes = NT.NtResumeProcess.argtypes = [W.HANDLE]
 U.RegisterWindowMessageW.argtypes = [W.LPCWSTR]
+U.WindowFromPoint.argtypes, U.WindowFromPoint.restype = [W.POINT], W.HWND
+U.GetAncestor.argtypes, U.GetAncestor.restype = [W.HWND, W.UINT], W.HWND
 
 BUILD = os.path.abspath(os.path.join(QUI, "..", "build"))
 ZT = os.path.join(BUILD, "z-t-dev.exe")
@@ -600,6 +605,98 @@ def main():
         w.con([CTRL], ord("1"))
         time.sleep(1.0)
 
+    # --- la riga grigia di un processo finito (prompt 224) -----------------------------------------
+    # L'ordine è fermo col mouse sulla tabella (DESIGN §4), e le righe finite restano in grigio. Il mouse vero sotto
+    # un'altra finestra, in un punto che cade sulla tabella, non è sulla tabella: la finestra di prova si sposta lì
+    # sotto (mai il mouse), si fa un gesto da tastiera che la rimette in pari col mouse, e la riga deve andarsene
+    def sotto_il_mouse(w):
+        """La finestra di prova con la tabella sotto il mouse vero, coperta dalle altre. False se sopra non c'è niente."""
+        pt, o, r = W.POINT(), W.POINT(0, 0), W.RECT()
+        U.GetCursorPos(ctypes.byref(pt))
+        U.ClientToScreen(w.h, ctypes.byref(o))
+        U.GetWindowRect(w.h, ctypes.byref(r))
+        U.SetWindowPos(w.h, W.HWND(1), pt.x - 600 - (o.x - r.left), pt.y - 400 - (o.y - r.top), 0, 0, 0x0011)  # NOSIZE
+        time.sleep(0.5)
+        return U.GetAncestor(U.WindowFromPoint(pt), 2) != w.h  # GA_ROOT
+
+    def grigia(nome, gesto):
+        w = w_()
+        p = avvia(PROVA, "dorme")
+        w.scegli("processo-prova", [p])
+        try:
+            if not sotto_il_mouse(w):
+                ok(nome, False, "non provata: sopra la finestra di prova, dov'è il mouse, non c'è un'altra finestra")
+                return
+            gesto(w)
+            p.termina()
+            time.sleep(6.0)  # oltre FREEZE_KEYS (3 s) dall'ultima freccia, e due letture
+            n = w.chiedi(9) - 1
+            ok(nome, n == 0, "%d righe in grigio" % n)
+        finally:
+            U.SetWindowPos(w.h, W.HWND(1), 60, 60, 0, 0, 0x0011)
+
+    def menu_e_esc(w):
+        w.tasto(APPS)
+        time.sleep(0.5)
+        w.tasto(ESC)
+        time.sleep(0.5)
+
+    def altra_parte(w):
+        w.con([CTRL], ord("2"))
+        time.sleep(1.0)
+        w.con([CTRL], ord("1"))
+        time.sleep(1.0)
+
+    def bordo_rilasciato(w):
+        """Il bordo della barra laterale preso e rilasciato senza spostarlo, con il rilascio che cade sulla tabella
+        (come sopra una finestra che la copre). La pausa lascia arrivare il WM_MOUSELEAVE durante il gesto."""
+        w.post(0x201, 1, C["lp"](210, 400))
+        w.post(0x200, 1, C["lp"](210, 400))
+        time.sleep(0.5)
+        w.post(0x202, 0, C["lp"](600, 400))
+        time.sleep(0.5)
+
+    @caso("riga grigia: dopo un bordo rilasciato sopra un'altra finestra, se ne va")
+    def grigia_bordo(nome):
+        grigia(nome, bordo_rilasciato)
+
+    @caso("riga grigia: dopo un menu, col mouse sotto un'altra finestra, se ne va")
+    def grigia_menu(nome):
+        grigia(nome, menu_e_esc)
+
+    @caso("riga grigia: dopo un cambio di parte, col mouse sotto un'altra finestra, se ne va")
+    def grigia_parte(nome):
+        grigia(nome, altra_parte)
+
+    # Il rovescio: col mouse davvero sulla tabella l'ordine resta fermo e la riga in grigio (DESIGN §4). La finestra
+    # va sopra le altre senza attivarsi, quindi solo a PC libero (fermo da 20 s e senza un'app a schermo intero,
+    # chiesto subito prima); il mouse non si muove
+    def schermo_libero():
+        stato_ = ctypes.c_int()
+        ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(stato_))
+        return F["libero_s"]() >= 20 and stato_.value not in (2, 3, 4)  # schermo intero, gioco D3D, presentazione
+
+    @caso("riga grigia: col mouse sopra la tabella resta, l'ordine è fermo")
+    def grigia_resta(nome):
+        w = w_()
+        p = avvia(PROVA, "dorme")
+        w.scegli("processo-prova", [p])
+        try:
+            sotto_il_mouse(w)
+            if not schermo_libero():
+                ok(nome, False, "non provata: il PC è in uso (tasti o mouse da meno di 20 s, o un'app a schermo intero)")
+                return
+            U.SetWindowPos(w.h, W.HWND(-1), 0, 0, 0, 0, 0x0013)  # HWND_TOPMOST, NOSIZE | NOMOVE | NOACTIVATE
+            time.sleep(0.5)
+            menu_e_esc(w)
+            p.termina()
+            time.sleep(6.0)
+            n = w.chiedi(9) - 1
+            ok(nome, n == 1, "%d righe in grigio" % n)
+        finally:
+            U.SetWindowPos(w.h, W.HWND(-2), 0, 0, 0, 0, 0x0013)  # HWND_NOTOPMOST
+            U.SetWindowPos(w.h, W.HWND(1), 60, 60, 0, 0, 0x0011)
+
     @caso("[z]t-dev chiude sé stesso")
     def se_stesso(nome):
         w = w_()
@@ -648,7 +745,8 @@ def main():
                 if stato["w"]:
                     stato["w"].chiudi()
                 chiavi = con_chiavi
-                stato["w"] = Finestra(["--avvio-prova=blocco"] if con_chiavi else [])
+                # --scala=1: i punti dei clic sono in pixel a scala 100%, su qualunque schermo
+                stato["w"] = Finestra((["--avvio-prova=blocco"] if con_chiavi else []) + ["--scala=1"])
             try:
                 fn(nome)
             except Fermo as e:

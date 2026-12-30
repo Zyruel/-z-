@@ -16,6 +16,9 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   frame); carattere, icone e swapchain si preparano sul thread dell'interfaccia, che poi aspetta al
   più `FIRST_WAIT` del motore (100 ms, `firstWait`) impostazioni e prima lettura, così il primo
   frame ha già l'elenco.
+  - La scala è quella del motore: `scaleSystem` per misurare la finestra, `scaleInitial` dopo
+    averla creata, quindi vale `--scala=<n>` (DESIGN comune, «Scala forzata»). Misurato: con
+    `--scala=1.75` a 96 DPI l'area interna è 1734 × 1182, senza 984 × 672.
 - **La lettura** (`procs.cpp`, `procsRead`) è un lavoro periodico del motore (`WorkEvery` in
   `core/work.h`): un giro subito, il secondo dopo `READ_SECOND` (250 ms, la prima stima della CPU),
   poi ogni `READ_PERIOD` (1 s). Ridotta a icona (`appResized`, `IsIconic`, `A.minimized`) la
@@ -81,6 +84,11 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   ancora e `byKey`), ordina con `tableSort` e rifà la vista con `tableFilterInto` e `groupsBuild`.
   Cursore e selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore,
   resta sulla prima riga.
+  - finito un gesto, chiuso un menu o cambiata parte il mouse si rimette in pari senza muoversi
+    (`mouseAtCursor`): conta solo se sotto c'è la finestra di [z]t (`WindowFromPoint`). Sotto
+    un'altra finestra non è sulla tabella: preso per buono terrebbe l'ordine fermo senza un
+    `WM_MOUSELEAVE` che lo liberi, e le righe finite resterebbero in grigio. Per lo stesso motivo
+    il rilascio che chiude un gesto non conta il punto del messaggio (`WM_LBUTTONUP`).
   - con i gruppi o un filtro per CPU, Memoria, Priorità o Tipo (`viewDynamic`) la vista non si rifà
     finché l'ordine è fermo, nemmeno per le righe nuove: una riga nuova o un valore che passa una
     fascia sposterebbe quelle sotto. Cambiano i numeri (`groupSumsUpdate` rifà i totali);
@@ -476,7 +484,10 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 - **`--processi-veri`** toglie il blocco dei processi, e solo quello, per quel processo. È un
   argomento d'avvio: `elevateRun` non lo passa e nessuno script lo usa.
 - **Prova:** `prove\zt-blocco-prova.py`, gesti veri su copie di `processo-prova.exe` avviate dallo
-  script; per servizi e app di avvio vere chiede solo alla funzione che giudica. Le sue domande al
+  script; per servizi e app di avvio vere chiede solo alla funzione che giudica. Ha anche i casi
+  della riga in grigio (i nomi cominciano con «riga grigia»): la finestra di prova si sposta sotto
+  il mouse vero, che non si tocca, coperta (la riga se ne va) o sopra le altre, senza attivarsi e
+  solo a PC fermo (la riga resta). Le sue domande al
   programma (messaggio registrato `z-t-dev.prova-chiede`, `devAsk` in `input.cpp`) non toccano
   niente fuori da `z-t-dev`.
 - **Non provato con un gesto:** che `svcAct` passi da `devServiceOk`. Un gesto vero su un servizio,
