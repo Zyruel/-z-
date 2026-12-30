@@ -114,6 +114,8 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
   - l'aggiornamento (`core/update.cpp`): `updCheck`, `drawUpdateIcon`, il riavvio di tutte le
     finestre (`updRestartAll`, `restartLaunch`, con `appRestartSave`/`appRestartArgs`); nomi e tag
     da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`);
+  - aprire con la shell un file o un indirizzo da un thread: `shellOpenNow` (`core/update.cpp`;
+    `quiet` quando l'errore lo dice già chi chiama);
   - le icone della shell (`core/icons.cpp`): `iconForKey` sulle code del thread, `drawIcon`; l'icona
     grande per l'intestazione di un pannello con `iconBigForKey` e `drawIconBig`; da dove viene
     l'icona di una voce lo dice l'app;
