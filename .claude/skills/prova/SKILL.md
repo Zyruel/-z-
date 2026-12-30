@@ -234,7 +234,9 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
     `IsIconic` e la finestra chiusa: ingrandisce e riduce, quindi solo a PC fermo da 20 s. Non prova
     snap layout, menu di sistema e hover (vogliono il mouse vero);
   - `--classe popup|popup-avviso` (o `--hwnd`): la finestra di servizio del processo, il menu a
-    comparsa del launcher o il suo avviso, con gli stessi comandi.
+    comparsa del launcher o il suo avviso, con gli stessi comandi. La loro ombra in queste foto non
+    si giudica (la finestra è trasparente intorno al pannello: il margine esce scuro): serve una foto
+    dello schermo con una finestra bianca dietro, solo a PC fermo.
 - **Le coordinate** sono dell'area interna in pixel veri (lo script è per monitor, come le app):
   984 × 672 a misura minima, la finestra intera 1000 × 680, in [z]f e in [z]t (12/12; il
   1000 × 680 che [z]t aveva nelle note era la finestra intera di `zt-prova.py foto`). Quelle di
