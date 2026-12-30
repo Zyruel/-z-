@@ -14,6 +14,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **[z]f: nel confronto, rimettere al posto le voci nuove costa sul thread dell'interfaccia** (222). Con 100.000 file
+  comparsi tutti insieme in una cartella a confronto, `cmpCarryNew` prende 10 ms se la lista è già per nome e fino a
+  60 ms in ordine a caso (`prove\confronto-stato-prova.cpp`); prima le metteva in fondo, senza ordinarle. Con poche voci
+  nuove il costo non si vede. Due strade: tenerlo (*Proposta*: è un caso estremo, e senza torna lo scorrimento in fondo
+  dopo Annulla), o prendere l'ordine già pronto del riquadro quando è per nome.
+
+- [ ] **[z]f: «Vai a», allo scadere della verifica si apre la prima voce anche se somiglia poco** (222, visto nella
+  prova). La verifica del comando non risponde entro 1,5 s: Invio apre la prima voce dopo la riga della verifica, per
+  esempio un recente «…\interno.zip» a chi ha scritto «dentro.zip». È la regola di «Esegui» (DESIGN §7), ora anche per
+  la riga di uno zip. Due strade: tenerla, o restare su «Vai a» con l'avviso «La verifica del comando non ha risposto».
+
 ## Da correggere
 
 - [ ] **`/controllo`, «Eccezioni scritte»: mancano due righe** (rilascio della beta.18). Testo da aggiungere in
