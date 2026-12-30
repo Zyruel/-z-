@@ -312,6 +312,14 @@ static std::wstring longPath(const std::wstring& p) {
     return L"\\\\?\\" + p;
 }
 
+// Il percorso vero della voce aperta in h, come lo dà Windows (con \\?\ o \\?\UNC\: giunzioni, collegamenti, nomi 8.3
+// e maiuscole risolti), "" se non lo dà. Solo su un thread: in rete è una domanda al server
+static std::wstring finalPathRaw(HANDLE h) {
+    std::vector<wchar_t> buf(32768);
+    const DWORD n = GetFinalPathNameByHandleW(h, buf.data(), (DWORD)buf.size(), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    return n > 0 && n < buf.size() ? std::wstring(buf.data(), n) : std::wstring();
+}
+
 static bool zipSplit(const std::wstring& path, size_t& alen); // zip.cpp
 static void zipList(Listing* l, size_t alen);                 // zip.cpp
 

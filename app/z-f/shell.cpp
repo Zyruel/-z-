@@ -825,22 +825,12 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
     A.dirty = true;
 }
 
-// Apre con la shell, dal thread che la chiama (mai il thread UI): un file con la sua app, un indirizzo.
-// 0 se riuscito, altrimenti il codice di Windows (la shell ha già mostrato la sua finestra d'errore)
-static DWORD shellOpenNow(const wchar_t* path) {
-    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    bool ok = (INT_PTR)ShellExecuteW(nullptr, L"open", path, nullptr, nullptr, SW_SHOWNORMAL) > 32;
-    DWORD e = ok ? 0 : GetLastError();
-    if (SUCCEEDED(co)) CoUninitialize();
-    return ok ? 0 : (e ? e : ERROR_GEN_FAILURE);
-}
-
 static void openRun(std::unique_ptr<std::wstring> p) {
     shellOpenNow(p->c_str());
 }
 
 // Un file con la sua app (il doppio clic), una pagina web, una pagina delle Impostazioni:
-// ShellExecuteW può aspettare la shell, quindi su un thread
+// la shell può far aspettare, quindi su un thread
 static void shellOpenStart(const std::wstring& path) {
     std::unique_ptr<std::wstring> p(new std::wstring(path));
     // Prima di workStart: dopo, GetLastError deve restare quello. Di un file il nome (il percorso intero

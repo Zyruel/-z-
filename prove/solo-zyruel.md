@@ -29,45 +29,6 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
-## A che punto è il confronto (prompt 182, z-f-dev, dicembre 2026)
-
-- (Zyruel) il giudizio sui testi: «In lettura» / «Si sta leggendo il contenuto» (o «Si sta guardando dentro la
-  cartella»), «In coda» / «Si legge dopo le altre»; e sulle foto `build\avz-avz-foto-*.png` (anello, avanzamento nella
-  barra, filtro stretto, riquadro destro stretto);
-- (lavoro) in rete al lavoro: il confronto di due cartelle grandi dice a che punto è.
-
-## Questo PC riletto sotto un gesto (prompt 199, z-f-dev, dicembre 2026)
-
-- (Zyruel) con una chiavetta e almeno un'unità di rete collegata: Questo PC ordinato per Destinazione in una finestra
-  così bassa da non mostrare tutte le unità, un clic su un'unità in vista e la barra di scorrimento tenuta col mouse (o
-  un file trascinato sopra la lista) mentre si inserisce la chiavetta: la lista non scorre, anche se la riga del
-  cursore si sposta fuori vista.
-
-## Appunti in ritardo sotto un menu (z-f-dev, dicembre 2026)
-
-- (Zyruel) con gli appunti tenuti aperti da un altro programma: clic nel campo del filtro con del testo, Ctrl+A,
-  Ctrl+X, Giù su un file che il testo nasconderebbe, subito il tasto Menu tenuto giù. Dopo un secondo il testo
-  torna e il menu si chiude; lasciando il tasto non si riapre.
-
-## Zip in «Vai a» e ordine per Destinazione (prompt 180, z-f-dev, dicembre 2026)
-
-- (Zyruel) lista ordinata per Destinazione con dei collegamenti ancora da leggere, un file trascinato
-  sopra la finestra da un'altra app: le righe non si muovono finché non lo si porta via o lo si rilascia.
-- (lavoro) Questo PC ordinato per Destinazione con un'unità di rete mappata: entrandoci con un clic le
-  unità compaiono già in ordine, senza saltare mezzo secondo dopo.
-
-## Il motore: il cursore del filtro con un'altra applicazione davanti (prompt 189, motore-minimo, dicembre 2026)
-
-Provato con i messaggi di fuoco alla finestra (`motore-minimo.exe --prova-filtro`).
-
-- (Zyruel) In `build\motore-minimo.exe`, con un filtro scritto (cursore nella casella, poi solo nella lista): con Alt+Tab e con un clic su un'altra applicazione il cursore sparisce, tornando ricompare; ridotta a icona e ripresa dalla barra delle applicazioni, il cursore c'è.
-
-## La rinomina rimasta aperta con un'altra applicazione davanti (prompt 195, z-f-dev, dicembre 2026)
-
-- [ ] (Zyruel) F2 su un file, un nome con `<` e Invio (la casella resta aperta), poi Alt+Tab vero verso un'altra
-  applicazione: la casella del nome non ha il cursore; tornando nella finestra ricompare e si scrive lì. (Claude: a
-  messaggi, `WM_KILLFOCUS` e `WM_SETFOCUS` mandati a una finestra disabilitata: passa.)
-
 ## Da guardare dopo il push e al prossimo rilascio (dicembre 2026)
 
 - [ ] (Zyruel, importante) [da «L'aggiornamento da una cartella (prompt 124)»] Al prossimo rilascio, il percorso reale da GitHub di [z]f e [z]t con il codice del 124 (non lanciare un rilascio solo per questo).

@@ -18,11 +18,18 @@ Resta ciò che l'utente vede o preme (menu, tasti, testi dell'interfaccia) e cos
 `#N` delle issue. Cade ciò che serve a chi legge il codice: misure, perché tecnico, com'era prima, nomi
 interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
 
-## 1.0.0-beta.19
+## 1.0.0-beta.19 (in corso)
 
 ### Ottimizzazioni
 
 - **Menu del launcher e avvisi:** l'ombra è quella degli altri pannelli, non più quella larga di Windows.
+
+### Correzioni
+
+- **Confronto, Canc e Annulla:** le due liste restano dov'erano, con il file tornato selezionato, invece di scorrere in fondo.
+- **«Vai a» e cartella rinominata:** Invio su uno zip trovato apre quello della cartella nuova, non «percorso non trovato».
+- **Menu dell'icona:** un file preferito che non c'è più mostra l'icona del suo tipo invece di restare senza.
+- **Clic sulla versione:** se la pagina non si apre esce solo l'avviso di [z]f, non anche quello di Windows.
 
 ## 1.0.0-beta.18 (dicembre 2026)
 

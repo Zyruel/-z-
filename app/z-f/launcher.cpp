@@ -159,13 +159,7 @@ static void launcherNotice(const std::wstring& text) {
 // conta in g_winCount, quindi le finestre chiuse intanto non portano via il processo. Non aspetta se il processo
 // si riavvia dopo un aggiornamento: le finestre non tornerebbero finché l'avviso non se ne va
 static void launcherNoticeWait() {
-    while (!InterlockedCompareExchange(&g_restartAll, 0, 0)) {
-        {
-            NoticeLock lock;
-            if (!g_noticeRunning) return;
-        }
-        Sleep(ui::POPNOTICE_POLL);
-    }
+    while (!InterlockedCompareExchange(&g_restartAll, 0, 0) && popupNoticeBusy()) Sleep(ui::POPNOTICE_POLL);
 }
 
 // La scelta, dopo la chiusura della finestra e sullo stesso thread (che non ha più niente da disegnare:
