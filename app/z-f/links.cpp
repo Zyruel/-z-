@@ -200,7 +200,7 @@ static void linksJobsHere(std::vector<LinkJob>& jobs, uint32_t pane) {
 // del confronto anche quelle dell'altro riquadro, dopo (DESIGN §7, «Riquadri non attivi»)
 // onlyNew: dopo la notifica di una lista dell'altro lato (~PaneOn): senza destinazioni da leggere e con la coda finita non
 // si rifà niente (rifarla scarterebbe la lettura in corso a ogni notifica)
-static void linksQueueCurrent(bool onlyNew) {
+static void linksQueueCurrent(bool onlyNew, bool activated) {
     // La coda segue il riquadro attivo (PaneOn, app.h); la lista dell'altro lato del confronto che arriva la rifà all'uscita
     if (g_paneOther) { if (A.cmpWin) g_paneQueuesLater |= 1; return; }
     linksDrivesFill();
@@ -223,7 +223,7 @@ static void linksQueueCurrent(bool onlyNew) {
     linksStart();
     EnterCriticalSection(&LK.lock);
     // Come dsMayQueue: la coda è di questa finestra, o di nessuna, o questa è attiva
-    if (LK.live && LK.live != WIN_LIVE && !dsForeground()) { LeaveCriticalSection(&LK.lock); return; }
+    if (LK.live && LK.live != WIN_LIVE && !dsForeground(activated)) { LeaveCriticalSection(&LK.lock); return; }
     if (LK.live != WIN_LIVE) LK.done.clear(); // dell'altra finestra, con le sue generazioni
     LK.hwnd = A.hwnd;
     LK.live = WIN_LIVE;
@@ -243,8 +243,8 @@ static void bgQueuesActivated() {
     bool ds = false, lk = false;
     if (DS.wake) { EnterCriticalSection(&DS.lock); ds = DS.owner != WIN_LIVE; LeaveCriticalSection(&DS.lock); }
     if (LK.wake) { EnterCriticalSection(&LK.lock); lk = LK.live != WIN_LIVE; LeaveCriticalSection(&LK.lock); }
-    if (ds) dirSizeQueueCurrent();
-    if (lk) linksQueueCurrent();
+    if (ds) dirSizeQueueCurrent(false, true);
+    if (lk) linksQueueCurrent(false, true);
 }
 
 // La finestra chiude (winStateFree): le code di sfondo che erano sue si fermano e non sono più di
@@ -323,6 +323,7 @@ static void onLinks() {
 // La cartella che contiene la destinazione, con la destinazione selezionata ("Apri percorso
 // file"). Un'unità si mostra in Questo PC; \\server\condivisione si apre (sopra non si elenca).
 static void linkReveal(const std::wstring& target, bool newTab) {
+    if (renameRefuses(renameBlocks(target))) return; // la cartella che la contiene si aprirebbe cercando la voce col nome di prima
     std::wstring parent, child;
     if (uncShareRoot(target)) parent = target;
     else if (!parentOf(target, parent, child)) return;
@@ -334,7 +335,7 @@ static void linkReveal(const std::wstring& target, bool newTab) {
 static void linkOpen(int vi, bool newTab) {
     if (!A.cur || vi < 0 || vi >= (int)A.view.size()) return;
     const LinkTarget* t = linkOf(A.cur, A.view[vi]);
-    if (!t || renameBlocks(t->path)) return; // qui, con la destinazione: linkReveal apre la cartella che la contiene
+    if (!t || renameRefuses(renameBlocks(t->path))) return; // anche nel ramo di Questo PC, che non passa da linkReveal (lo chiede anche lui)
     if (!A.cur->isDrives) { linkReveal(t->path, newTab); return; }
     // Questo PC: la destinazione di un'unità o di un percorso di rete (listing.cpp) si apre
     std::wstring to = t->path; // navigate cambia A.cur

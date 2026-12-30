@@ -395,16 +395,31 @@ static void gotoRunKick() {
 // definitivo, quindi aspetta (gotoWaitStart)
 static bool gotoRunPending() { return !GT.ex.asked.empty() && !GT.ex.settled; }
 
-// Il testo scritto (senza spazi ai bordi) cambia: va verificato. La cartella di lavoro è quella
-// aperta, se è una vera cartella (non Questo PC, non uno zip)
+// La cartella di lavoro di "Esegui": quella aperta, se è una vera cartella (non Questo PC, non uno zip)
+static std::wstring gotoRunCwd() { return A.cur && !A.cur->isDrives && !A.cur->zipLen ? A.cur->path : L""; }
+
+// Il testo scritto (senza spazi ai bordi) cambia: va verificato
 static void gotoRunAsk(const std::wstring& t) {
     GoExec& X = GT.ex;
     if (t == X.asked) return;
     X.asked = t;
-    X.askedCwd = A.cur && !A.cur->isDrives && !A.cur->zipLen ? A.cur->path : L"";
+    X.askedCwd = gotoRunCwd();
     X.settled = false;
     if (X.wait) { X.wait = false; KillTimer(A.hwnd, 25); } // un Invio in attesa era per il testo di prima
     gotoRunKick();
+}
+
+// La cartella aperta non è più quella della verifica (rinominata con "Vai a" aperto): si rifà, o "Esegui" partirebbe
+// nella cartella di prima. Vero se c'è un esito da aspettare
+static bool gotoRunReask() {
+    GoExec& X = GT.ex;
+    const std::wstring cwd = gotoRunCwd();
+    if (X.asked.empty() || cwd == X.askedCwd) return false;
+    X.askedCwd = cwd;
+    X.started.clear();
+    X.settled = false;
+    gotoRunKick();
+    return gotoRunPending();
 }
 
 // La riga "Esegui" di prima resta mentre si scrivono i parametri, se il programma è lo stesso: il testo di
@@ -432,8 +447,10 @@ static void gotoRunFail(const std::wstring& prog, DWORD err) {
            L" (codice " + std::to_wstring(err) + L")", false);
 }
 
-static void gotoRunLaunch() {
+// false: non è partito e "Vai a" resta aperto col testo, per riprovare
+static bool gotoRunLaunch() {
     const GoExec& X = GT.ex;
+    if (renameRefuses(renameBlocks(X.cwd) || renameBlocks(X.prog))) return false; // partirebbe col nome di prima
     std::unique_ptr<GoRun> r(new GoRun);
     r->hwnd = A.hwnd;
     r->launch = true;
@@ -441,6 +458,7 @@ static void gotoRunLaunch() {
     r->params = X.params;
     r->cwd = X.cwd;
     if (!workStart<goRunJob>(r)) gotoRunFail(X.prog, GetLastError());
+    return true;
 }
 
 static void gotoWaitDone(bool timedOut);
@@ -900,6 +918,7 @@ static void gotoStart(const std::wstring& text) {
         gotoBuild();
     }
     GT.field.set(text, 0, (int)text.size());
+    g_clipBoxGen = g_clipGen;
     GT.first = 0;
     gotoSearch(false);
     A.gotoOpenMs = nowMs() - t0;
@@ -959,6 +978,8 @@ static void gotoWaitStart(int i, bool newTab) {
     A.dirty = true;
 }
 
+static void gotoWaitTimer();
+
 // L'esito è arrivato (o è scaduto il tetto): si fa quello che Invio avrebbe fatto con l'esito in mano. Se la scelta
 // era la prima voce, "Esegui" (uno zip da solo invece si apre); altrimenti la voce scelta, o la prima dell'elenco
 // se la scelta era la riga di prima. Allo scadere, la voce senza "Esegui"
@@ -970,10 +991,17 @@ static void gotoWaitDone(bool timedOut) {
     gotoWaitCancel();
     if (timedOut) hitchLog("vai a: Invio senza esito della verifica, si apre la voce scelta", 0, ms);
     else if (ms > ui::LOG_RUN_WAIT) hitchLog("vai a: Invio ha aspettato la verifica del comando", X.have ? 1 : 0, ms);
+    // Anche dopo un'attesa: la cartella aperta può essere cambiata mentre si aspettava (una rinomina finita)
+    if (!timedOut && first && gotoRunReask()) { // la stessa attesa: l'anello resta e il tetto non riparte
+        const double at = X.waitAt;
+        gotoWaitStart(-1, tab);
+        X.waitAt = at;
+        gotoWaitTimer(); // il timer sul tempo che resta, non di nuovo da capo
+        return;
+    }
     if (!timedOut && X.have && X.forText == X.asked && first) {
         if (X.zip) { gotoGo(std::wstring(X.prog), tab); return; } // uno zip da solo si apre come cartella
-        gotoRunLaunch();
-        gotoClose();
+        if (gotoRunLaunch()) gotoClose();
         return;
     }
     if (!has) { // la scelta era "Esegui" di prima, o l'elenco era vuoto: la prima voce che c'è
@@ -1009,8 +1037,8 @@ static void gotoExec(int i, bool newTab) {
         return;
     }
     if (GT.res[i].dir == -3) { // "Esegui": Ctrl+Invio e clic centrale fanno lo stesso
-        gotoRunLaunch();
-        gotoClose();
+        if (gotoRunReask()) { gotoWaitStart(i, newTab); return; }
+        if (gotoRunLaunch()) gotoClose();
         return;
     }
     gotoGo(gotoResPath(GT.res[i]), newTab);

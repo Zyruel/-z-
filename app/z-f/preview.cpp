@@ -1738,6 +1738,9 @@ static void pvDir(const PvReq& r, PvRes& o) {
     buildLower(l);
     sortListing(l, l->order, COL_NAME, false);
     o.decodeMs = nowMs() - t1;
+#ifdef ZF_DEV
+    l->devInside = devListedInside(l->path); // Ctrl+X e il trascinamento dalla lista dell'anteprima
+#endif
 }
 
 // Tutto il resto: le informazioni del tooltip e l'icona grande
@@ -2214,7 +2217,7 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     if (same && p.cur) { // la geometria dell'ultimo frame resta: serve a tenere in vista il cursore
         PaneScope ps(&PV.pane);
         listReload(l, PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet, partial);
-        // La voce nuova o rinominata può stare oltre il punto dove la lettura si è fermata: non la si
+        // La voce attesa può stare oltre il punto dove la lettura si è fermata: non la si
         // aspetta, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza motivo
         if (partial) { PV.selectAfter.clear(); PV.renameAfter = false; PV.selectNote.clear(); }
         return;
@@ -2224,7 +2227,7 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     p.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order); // come la lista (listReload): non resta l'ordine della cartella di prima
     p.filter.clear(); // i filtri sono della cartella mostrata
-    p.fltPaste = false; // un Ctrl+V chiesto per la cartella di prima non entra in questa
+    tableFilterForget(p); // un Ctrl+V o un taglio chiesti per la cartella di prima non entrano in questa
     p.colFilter.clear();
     p.view = p.order;
     p.counts.dirty = true; // l può stare all'indirizzo del Listing di prima

@@ -23,12 +23,30 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 ### Ottimizzazioni
 
 - **Finestra ridotta o nascosta:** un'animazione in corso, come l'anello di attesa, non fa più lavorare il processore.
+- **Confronto chiuso durante una copia:** mentre aspetta la fine, la finestra nascosta non consuma più processore.
 
 ### Correzioni
 
+- **Confronto su disco ottico:** «Per contenuto» legge un file alla volta, e la testina non salta più tra i file.
+- **Rinomina e comandi:** durante una rinomina, menu, scorciatoie e trascinamento non usano il nome di prima.
+- **Annulla di sole maiuscole:** il nome di prima torna, invece di dire che c'è già un elemento così.
+- **Cartella rinominata nell'altro riquadro:** non esce più l'avviso «Cartella spostata in».
+- **Nome nuovo subito:** dopo una rinomina i comandi lo usano senza aspettare che la cartella si rilegga.
+- **Rinomina in corso, avviso:** ogni gesto fermato lo dice, e un profilo non si salva col nome di prima.
+- **Clic sulla riga che stai rinominando:** sinistro o destro conferma il nome come Invio, senza avvisi.
+- **Incolla arrivato tardi:** il testo degli appunti non entra più in una casella aperta dopo, e un avviso lo dice.
+- **Rinomina dal menu completo:** se la voce non c'è più o è nascosta, un avviso lo dice invece di non fare niente.
+- **Voce chiesta per nome:** si trova anche con una lettera accentata scritta in maiuscolo o minuscolo diverso.
+- **Cartelle che distinguono le maiuscole:** dopo una rinomina il cursore non passa al file con lo stesso nome.
+- **Confronto, cartella lenta da leggere:** l'anello compare anche su una cartella ferma in una sola lettura del disco.
+- **Confronto, cartella nuova:** entrando in una cartella lenta, il calcolo di prima si ferma subito.
+- **Zip, trascinamento:** con Esc l'estrazione si ferma subito anche su un file compresso in un blocco solo.
 - **Incolla con gli appunti occupati:** Ctrl+V in una casella dice che gli appunti sono aperti da un altro programma.
 - **Taglia non riuscito:** il testo tagliato che gli appunti non prendono torna solo nel campo da cui è uscito.
 - **Colonne, finestra stretta:** allargare una colonna dove non c'è posto non fa perdere la larghezza scelta prima.
+- **Finestra appena attivata:** dimensioni delle cartelle e destinazioni arrivano subito (nel confronto, di entrambi i riquadri).
+- **«Chiudi» dell'icona non riuscito:** un avviso a comparsa lo dice, senza aprire una finestra di [z]f.
+- **Trascinare sul nome che scrivi:** sulla cartella con la casella aperta il cursore è il divieto, non «Sposta in».
 
 ## 1.0.0-beta.17 (dicembre 2026)
 

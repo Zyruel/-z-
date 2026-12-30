@@ -733,6 +733,36 @@ di origine coincidono" (Ignora o Annulla): Zyruel il 30/11 ha scelto il nome nuo
 - **Un nome che finisce già con " (2)" diventa " (2) (2)"** invece di " (3)": il più semplice, ma
   ogni copia di una copia allunga il nome. Zyruel il 30/11 ha scelto " (3)", "come Windows".
 
+### Copia → e ←: togliere con Ctrl+Z la cartella che la copia ha creato (prompt 147, 19/12/2026)
+
+Quando la cartella di fronte «manca», la crea `runSync` (`fileops.cpp`, `dirsCreate`) e non è nell'operazione
+d'annullamento, perché potrebbe aver preso altro nel frattempo: dopo Ctrl+Z resta, vuota. DESIGN §7 la tiene com'è (162).
+Le cartelle madri create da `dirsCreate` sono nella stessa condizione.
+
+- **Cosa servirebbe:** registrarla come `IF_EMPTYOK` non basta: `runInvert` toglie gli `IK_CREATED` in un lotto solo, dopo il
+  ciclo, quando la cartella non è ancora vuota (`RemoveDirectoryW` fallisce e la cartella finirebbe nel lotto del Cestino
+  coi suoi file). Serve un terzo passaggio dopo il lotto, e per Ctrl+Y l'ordine inverso (la cartella prima dei file:
+  `placeFree`). Si fa insieme a un lavoro sull'annullamento.
+- **Frena:** codice nuovo nell'annullamento per una cartella vuota che resta.
+
+### Avvisi di Copia → e ← troncati nei riquadri stretti (prompt 147, 19/12/2026)
+
+Il testo di `syncNotice` («Niente da co…») si taglia quando la barra del riquadro di partenza è corta, e dura 2,5 s; a
+riquadri larghi si legge intero (provato il 19/12 a 2536 px).
+
+- **Cosa servirebbe:** la barra e il troncamento sono del motore (`core/notice.h`, `drawNotice`): far durare di più un
+  avviso troncato (`dev-core`), o l'avviso a parte dell'idea «L'avviso come toast».
+- **Frena:** è un nit; lasciarlo com'è non perde dati.
+
+### Confrontare una cartella vera che si chiama `.zip` (prompt 162, dicembre 2026)
+
+«Vai a» per il confronto (`cmpFolderOk`, `gotoScopeOk`) rifiuta una cartella vera chiamata `backup.zip` («Una cartella
+chiamata .zip non si confronta», DESIGN §7), perché `zipPathLike` guarda solo il nome.
+
+- **Cosa servirebbe:** `Listing::zipLen` per le schede e per le sottocartelle proposte da «Vai a», per distinguere lo zip
+  dalla cartella.
+- **Frena:** un caso raro, con il perché scritto nell'avviso.
+
 ## Finestre
 
 ### Riquadri affiancati (era: cartelle affiancate, fino a 4 liste; Zyruel, 30/11/2026)
@@ -1137,6 +1167,16 @@ passano a Windows.
   Andrebbero letti tutti per fare l'elenco, perché non hanno una directory centrale.
 
 ## Rete
+
+### Un nome di rete sbagliato che arriva dopo 5 s (revisione del prompt 151, 19/12/2026; Proposta di Claude)
+
+La soglia `UPD_NET_SLOW_MS` (5 s, `core/theme.h`; `netDown` e `fileGet`, con l'elenco dei codici di `core/base.h`) presume
+che un nome di server sbagliato dia `ERROR_BAD_NETPATH` subito (su questo PC sì: 2–30 ms per tre nomi). In una rete con una
+risoluzione lenta (NetBIOS) un nome sbagliato oltre i 5 s direbbe «non risponde». `ERROR_NO_NET_OR_BAD_PATH` (1203) conta
+come «non risponde» da solo, anche se Windows lo dà pure per un percorso di rete malformato (visto il 167).
+
+- **Cosa servirebbe:** decidere con Zyruel, se mai si vede, la soglia o il testo dell'avviso (motore, `dev-core`).
+- **Frena:** non si è mai visto.
 
 ### Condivisioni visitate (novembre 2026)
 

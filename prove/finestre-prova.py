@@ -59,6 +59,11 @@
 #   finestre della prova (z-f-dev avviato qui, Explorer aperto qui), i modificatori si rilasciano
 #   sempre e giu() dice se qualcosa è rimasto premuto. Una voce di [z]f si trascina solo se è già
 #   selezionata: prima clic(), poi trascina();
+# - le prove senza tasti né mouse ("aggiornamento" e "riavvio uno") non hanno bisogno del fuoco: le
+#   finestre partono in fondo, senza attivarsi (ZF_DIETRO, solo build di prova; i processi avviati da
+#   loro lo ereditano) e non coprono chi usa il PC. Le altre restano davanti perché mandano tasti veri
+#   (Ctrl+N, Alt+Su, Ctrl+A/C/V…), che vanno alla finestra in primo piano: anche quelle che li usano
+#   solo per aprire la seconda finestra ("giri", "scorri", "persa", "crash", "bloccato");
 # - si chiudono solo le finestre del processo avviato qui (WM_CLOSE per HWND), mai per nome;
 # - solo una build con ZF_DEV (dati in %APPDATA%\z-f-dev, mai quelli di Zyruel);
 # - parte solo se non ci sono altri z-f-dev aperti (dati e messaggi tra finestre sono di tutto
@@ -83,6 +88,8 @@ u.WindowFromPoint.restype = W.HWND
 u.GetAncestor.argtypes = [W.HWND, W.UINT]
 u.GetAncestor.restype = W.HWND
 u.GetForegroundWindow.restype = W.HWND
+u.GetWindow.argtypes = [W.HWND, W.UINT]
+u.GetWindow.restype = W.HWND
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMP = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova")
@@ -160,6 +167,7 @@ class Prova:
         self.esplora = set()  # le finestre di Explorer aperte da qui con explorer(): le sole che si toccano
         self.esplora_proc = set()  # i PID di explorer.exe nati con quelle finestre
         self.inizio_registro = os.path.getsize(self.registro) if os.path.exists(self.registro) else 0
+        self.dietro = False  # le finestre restano in fondo (ZF_DIETRO): posa() non le porta davanti
 
     # --- finestre ---
     def finestre(self):
@@ -198,7 +206,9 @@ class Prova:
         principale è il processo che riceve le cartelle aperte da fuori (senza --new-window: la
         prova parte solo senza altri z-f-dev aperti, quindi non consegna a nessuno). altri: argomenti
         in più (--aggiorna-da=…)"""
-        args = [self.exe] + ([] if principale else ["--new-window"]) + list(altri) + ([cartella] if cartella else [])
+        if cartella and os.path.isabs(cartella) and not os.path.exists(cartella):
+            raise Ferma("la cartella di prova non c'è più: %s (al suo posto si aprirebbe quella dell'utente)" % cartella)
+        args =[self.exe] + ([] if principale else ["--new-window"]) + list(altri) + ([cartella] if cartella else [])
         self.proc = subprocess.Popen(args, cwd=ROOT)
         self.pid = self.proc.pid
         for _ in range(100):
@@ -227,9 +237,25 @@ class Prova:
         """La finestra i di n, affiancate nell'area di lavoro del monitor principale"""
         l, t, r, b = area_lavoro()
         w = (r - l) // n
-        u.ShowWindow(h, 1)
+        u.ShowWindow(h, 4 if self.dietro else 1)  # SW_SHOWNOACTIVATE o SW_SHOWNORMAL (che la porterebbe davanti)
         u.SetWindowPos(h, 0, l + w * i, t, w - 8, min(b - t, 1000), 0x14)  # SWP_NOZORDER | SWP_NOACTIVATE
         time.sleep(0.3)
+
+    def in_fondo(self, h):
+        """h è in fondo, dove la mette ZF_DIETRO: sotto di lei, nell'ordine Z, solo il desktop e le finestre
+        di questa prova. Una finestra mostrata senza ZF_DIETRO va invece subito sotto quella in primo piano,
+        sopra le finestre nascoste di Windows"""
+        sotto = h
+        while True:
+            sotto = u.GetWindow(sotto, 2)  # GW_HWNDNEXT
+            if not sotto:
+                return True
+            c = ctypes.create_unicode_buffer(32)
+            u.GetClassNameW(sotto, c, 32)
+            # una finestra ridotta a icona è "visibile" e va in fondo quando la riducono: non conta
+            if (u.IsWindowVisible(sotto) and not u.IsIconic(sotto) and c.value not in ("Progman", "WorkerW")
+                    and not self._della_prova(sotto)):
+                return False
 
     def _davanti_senza_tasti(self, h):
         """Con il PC fermo da ore Windows non lascia attivare una finestra di un altro processo, e davanti resta
@@ -998,11 +1024,12 @@ def prova_riavvio_uno(p):
     --finestra=<posto>, la finestra torna dov'era"""
     w1 = p.avvia(CARTELLA, principale=True)
     p.posa(w1, 0, 2)
+    ok = esito("la finestra è in fondo", p.in_fondo(w1))
     r = W.RECT(); u.GetWindowRect(w1, ctypes.byref(r))
     posto = (r.left, r.top, r.right, r.bottom)
     vecchio = p.pid
     u.PostMessageW(w1, u.RegisterWindowMessageW(CLASSE + ".riavvio"), 0, 0)
-    ok = esito("il processo vecchio finisce", p.fine(15))
+    ok &= esito("il processo vecchio finisce", p.fine(15))
     nuovo = []
     for _ in range(100):
         nuovo = [q for q in processi(os.path.basename(p.exe)) if q != vecchio]
@@ -1020,6 +1047,7 @@ def prova_riavvio_uno(p):
     r = W.RECT(); u.GetWindowRect(p.finestre()[0], ctypes.byref(r))
     dopo = (r.left, r.top, r.right, r.bottom)
     ok &= esito("posto com'era", dopo == posto, "prima %s, dopo %s" % (posto, dopo))
+    ok &= esito("tornata, è in fondo", p.in_fondo(p.finestre()[0]))
     return ok
 
 
@@ -1082,6 +1110,7 @@ def prova_aggiornamento(p, args):
     # Ogni argomento "--" fa un processo a sé (main.cpp): --principale lo rifà principale, come nel riavvio
     w1 = p.avvia(CARTELLA, principale=True, altri=["--principale", "--aggiorna-da=http://127.0.0.1:%d" % porta])
     p.posa(w1, 0, 2)
+    ok_fondo = esito("la prima è in fondo", p.in_fondo(w1))
     # Il controllo automatico della prima, 2 s dopo il primo frame (UPD_DELAY_TEST)
     if not esito("controllo automatico della prima", attendi(lambda: srv["r"] >= 1, 10), "richieste %d" % srv["n"]):
         return False
@@ -1091,6 +1120,7 @@ def prova_aggiornamento(p, args):
         raise Ferma("la seconda finestra non compare")
     w2 = [h for h in p.finestre() if h != w1][0]
     p.posa(w2, 1, 2)
+    ok_fondo &= esito("la seconda è in fondo", p.in_fondo(w2))
     time.sleep(1)
     u.PostMessageW(w2, controlla, 0, 0)
     if not esito("controllo chiesto dalla seconda", attendi(lambda: srv["n"] >= 2, 4), "richieste %d" % srv["n"]):
@@ -1103,7 +1133,7 @@ def prova_aggiornamento(p, args):
     u.PostMessageW(w1, controlla, 0, 0)
     ok = esito("dopo, la prima può controllare di nuovo", attendi(lambda: srv["n"] >= 3, 4), "richieste %d" % srv["n"])
     ok &= esito("il processo è vivo", p.vivo())
-    return ok
+    return ok and ok_fondo
 
 
 def sessione_file():
@@ -1296,6 +1326,9 @@ def main():
     except OSError as e:  # aperta da una finestra lasciata da "apri"
         sys.exit("la cartella di prova non si rifà (%s): chiudi per PID le finestre che la mostrano" % e)
     tieni = nome == "apri"
+    if nome == "aggiornamento" or (nome == "riavvio" and "uno" in resto):  # senza tasti né mouse (commento in testa)
+        os.environ["ZF_DIETRO"] = "1"
+        p.dietro = True
     salva_dati()
     ok = False
     try:

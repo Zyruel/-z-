@@ -1,15 +1,19 @@
-# [z]f — le funzioni di appoggio delle prove a messaggi (filtro-casella, destinazione-vaia e menu-lista): la
-# finestra di prova, i dati di z-f-dev, il conto dei casi e la loro scelta con --caso, la copia temporanea con appunti
-# e Cestino finti e il suo registro. Le prove importano questo modulo: con `python -I` la loro cartella non è in
-# sys.path, quindi la aggiungono prima.
+# [z]f — le funzioni di appoggio delle prove a messaggi (filtro-casella, destinazione-vaia, menu-lista e
+# confronto): la finestra di prova, i dati di z-f-dev, il conto dei casi e la loro scelta con --caso, la copia
+# temporanea con appunti e Cestino finti e il suo registro. Le prove importano questo modulo: con `python -I` la loro
+# cartella non è in sys.path, quindi la aggiungono prima.
 # I tasti con Ctrl, Maiusc o Alt: lo stato della tastiera del solo thread della finestra di prova
 # (AttachThreadInput + SetKeyboardState), non quello della tastiera vera. Windows può non tenere premuto lì un tasto
 # (sul PC di prova restano i modificatori e Invio; non le lettere, le frecce, Canc o il tasto Menu): premuti si ferma,
-# o il caso passerebbe o fallirebbe a torto.
+# o il caso passerebbe o fallirebbe a torto. La finestra di prova legge però anche Maiusc, Ctrl e Alt che chi usa il PC
+# tiene premuti: un tasto mandato senza aspetta che non ce ne sia nessuno (senza_modificatori_veri).
 # La copia finta (compila_finti, con MSVC) è una copia temporanea di app\ e core\ con i cambi di FINTI. Gli appunti
 # veri non si leggono né si scrivono: il testo da incollare è "cab" e arriva tardi, il taglio non riesce; nella copia
 # non si apre nessun file e "Sposta nel Cestino" scrive solo i nomi nel registro. I due menu di Windows (il completo e
 # quello del launcher) non compaiono, restano «aperti» 4 secondi, e il registro segna ogni menu nostro chiuso da sé.
+# Una prova che non torna o si ferma salva da sé ciò che serve a dirne il perché (salva_stato): la foto, il fuoco, i
+# registri e, nella copia finta, i tasti letti (con Ctrl, Maiusc, Alt, il gesto in corso e i modificatori che la
+# tastiera vera ha premuti in quel momento, ZF_FINTI_TASTI).
 import ast, contextlib, ctypes, hashlib, inspect, os, runpy, shutil, subprocess, sys, textwrap, time
 from ctypes import wintypes as W
 
@@ -25,6 +29,7 @@ lp = F["lp"]
 
 CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
 ALTGR = 0xA5  # VK_RMENU: AltGr è Ctrl più l'Alt destro, e arriva come WM_KEYDOWN
+MODIFICATORI = (0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C)  # Maiusc, Ctrl, Alt, i due lati, Win
 ENTER = 13
 BACK, TAB, ESC, END, HOME, LEFT, UP, RIGHT, DOWN, DEL, F2, F6 = 8, 9, 27, 35, 36, 37, 38, 39, 40, 46, 113, 117
 APPS = 93  # il tasto del menu
@@ -38,6 +43,8 @@ LETTI = 0.15                      # quanto si dà alla finestra, dall'ultimo mes
 LETTI_PRIMA_DI_MANDARE = 0.3      # di più prima di un messaggio mandato: se non li ha letti, l'ordine cambia
 PROVE_DIR = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova")  # le cartelle di prova; il nome lo cerca anche FINTI_DI_QUI (destinazione)
 FINTI_DIR = os.path.join(PROVE_DIR, "finti")  # la copia finta
+SALVATE = os.path.join(QUI, "..", "build")    # dove finiscono le foto e gli stati delle prove che non tornano
+SALVA = None                                  # la suite ci mette (perché) -> salva, per le uscite che non sono un caso
 IMPOSTAZIONI = """dimensione=13
 carattere=Segoe UI
 tema=scuro
@@ -71,21 +78,98 @@ def in_fondo(h, larga=MISURA[0], alta=MISURA[1]):
     U.SetWindowPos(h, W.HWND(1), 60, 60, larga, alta, 0x0010)  # HWND_BOTTOM, SWP_NOACTIVATE
 
 
+def fermati(perche):
+    """La prova si ferma dove non c'è un caso da fotografare: prima salva ciò che serve a dirne il perché."""
+    if SALVA:
+        SALVA(perche)
+    sys.exit(perche)
+
+
+def senza_modificatori_veri(massimo=30.0):
+    """Aspetta che sulla tastiera vera non sia premuto Maiusc, Ctrl, Alt o Win: la finestra di prova, anche dietro le
+    altre, li leggerebbe insieme a un tasto mandato senza (F2 diventa Maiusc+F2)."""
+    fine = time.monotonic() + massimo
+    while any(U.GetAsyncKeyState(m) & 0x8000 for m in MODIFICATORI):
+        if time.monotonic() > fine:
+            fermati("un modificatore resta premuto sulla tastiera vera da %d s: i tasti della prova lo leggerebbero" % massimo)
+        time.sleep(0.01)
+
+
+class GUITHREADINFO(ctypes.Structure):
+    _fields_ = [("cbSize", W.DWORD), ("flags", W.DWORD), ("hwndActive", W.HWND), ("hwndFocus", W.HWND),
+                ("hwndCapture", W.HWND), ("hwndMenuOwner", W.HWND), ("hwndMoveSize", W.HWND), ("hwndCaret", W.HWND),
+                ("rcCaret", W.RECT)]
+
+
+def stato_finestra(w):
+    """Ciò che la finestra di prova ha in questo momento e la foto non dice: fuoco, cattura del mouse, menu."""
+    if not w.h:
+        return "nessuna finestra"
+    g = GUITHREADINFO()
+    g.cbSize = ctypes.sizeof(g)
+    tid = U.GetWindowThreadProcessId(w.h, None)
+    if not U.GetGUIThreadInfo(tid, ctypes.byref(g)):
+        return "GetGUIThreadInfo non riuscita"
+    return ("finestra %s, viva %s, visibile %s, ridotta %s, abilitata %s\n"
+            "nel thread: attiva %s, fuoco %s, cattura %s, menu di %s, spostamento %s" % (
+                w.h, bool(U.IsWindow(w.h)), bool(U.IsWindowVisible(w.h)), bool(U.IsIconic(w.h)), bool(U.IsWindowEnabled(w.h)),
+                g.hwndActive, g.hwndFocus, g.hwndCapture, g.hwndMenuOwner, g.hwndMoveSize))
+
+
+def ultime_righe(f, quante):
+    if not f or not os.path.exists(f):
+        return ""
+    with open(f, "rb") as g:
+        return "\n".join(g.read().decode("utf-8-sig", "replace").splitlines()[-quante:])
+
+
+def salva_stato(w, nome, perche, ritagli=()):
+    """build\\<nome>.png con la finestra com'è e build\\<nome>.txt con il perché, il fuoco, le ultime righe del registro
+    finto, dei tasti letti dalla copia finta e del registro di [z]f. ritagli: (nome, pixel, zona) in più, per ciò che la
+    foto di adesso non ha (un riferimento, lo schermo di prima del gesto): o i pixel di una zona, o una cattura intera."""
+    os.makedirs(SALVATE, exist_ok=True)
+    base = os.path.join(SALVATE, nome)
+    note = [perche, stato_finestra(w)]
+    try:
+        w.foto(base + ".png")
+    except (SystemExit, OSError) as e:
+        note.append("foto non riuscita: %s" % e)
+    for n, pix, zona in ritagli:
+        if zona is None:
+            F["png"](base + "-" + n + ".png", pix[1], pix[2], pix[0])
+        else:
+            F["png"](base + "-" + n + ".png", zona[2] - zona[0], zona[3] - zona[1], pix)
+    note.append("registro finto:\n" + ultime_righe(os.environ.get("ZF_FINTI_LOG"), 60))
+    note.append("tasti letti dalla copia finta:\n" + ultime_righe(os.environ.get("ZF_FINTI_TASTI"), 60))
+    if w.exe:
+        note.append("z-f-log.txt:\n" + ultime_righe(os.path.join(os.path.dirname(w.exe), "z-f-log.txt"), 40))
+    with open(base + ".txt", "w", encoding="utf-8") as g:
+        g.write("\n\n".join(note) + "\n")
+    print("       salvato in build\\%s.png e .txt" % nome, flush=True)
+
+
 class Finestra:
     p = h = None
+    exe = ""
     ultimo_clic = 0.0  # quando è partito l'ultimo tasto del mouse premuto (time.monotonic)
     ultimo_post = 0.0  # e l'ultimo messaggio in coda, di qualsiasi tipo
     ridotta = 0.5      # quanto resta ridotta a icona prima di essere mostrata: la lista si legge senza altezza
     pronte = None      # con un dict (lo dà la suite), gli schermi già a cose fatte di assesta()
 
-    def apri(self, exe, cartella):
-        si = subprocess.STARTUPINFO()
+    def apri(self, exe, cartella, altri=()):
+        """altri: argomenti d'avvio in più, prima della cartella."""
+        # Se la cartella non c'è, [z]f apre quella dell'utente e i tasti dopo vanno sui suoi file: il 29/12/2026 una
+        # suite aveva rinominato la propria cartella di prova, e 16 rinomine lì le ha fermate solo devguard.cpp
+        if os.path.isabs(cartella) and not os.path.exists(cartella):
+            sys.exit("FERMO: la cartella di prova non c'è più: %s" % cartella)
+        si =subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
         self.h = None
+        self.exe = exe
         self.ultimo_clic = self.ultimo_post = 0.0  # un processo nuovo non ha visto i clic di prima
         # ZF_DIETRO: anche le finestre aperte da dentro (il confronto, "Nuova finestra") vanno in fondo senza attivarsi
-        self.p = subprocess.Popen([exe, "--new-window", cartella], startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"),
+        self.p = subprocess.Popen([exe, "--new-window", *altri, cartella], startupinfo=si, env=dict(os.environ, ZF_DIETRO="1"),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(500):
             time.sleep(0.02)
@@ -211,6 +295,7 @@ class Finestra:
             self.post(0x102, b[i] | b[i + 1] << 8, 0)
 
     def tasto(self, vk):
+        senza_modificatori_veri()
         base = lp_tasto(vk)
         self.post(0x100, vk, base)
         self.post(0x101, vk, base | 0xC0000000)
@@ -225,16 +310,19 @@ class Finestra:
 
     @contextlib.contextmanager
     def premuti(self, mods):
-        """Nel blocco lo stato di tastiera del thread della finestra ha premuti questi tasti; i messaggi in coda da
-        prima sono già stati letti."""
+        """Nel blocco lo stato di tastiera del thread della finestra ha premuti questi tasti, e di Maiusc, Ctrl, Alt e
+        Win nessun altro (lo stato di partenza può avere quelli della tastiera vera, se chi usa il PC ne tiene premuto
+        uno); i messaggi in coda da prima sono già stati letti."""
         # o si leggerebbero coi modificatori premuti, o quello mandato nel blocco li scavalcherebbe
         self.aspetta_letti(LETTI_PRIMA_DI_MANDARE)
         tid, me = U.GetWindowThreadProcessId(self.h, None), K.GetCurrentThreadId()
         if not U.AttachThreadInput(me, tid, True):
-            sys.exit("AttachThreadInput non riuscita")
+            fermati("AttachThreadInput non riuscita")
         prima, stato = (ctypes.c_ubyte * 256)(), (ctypes.c_ubyte * 256)()
         U.GetKeyboardState(prima)
         ctypes.memmove(stato, prima, 256)
+        for m in MODIFICATORI:
+            stato[m] &= 0x7F
         for m in mods:
             stato[m] = 0x80
             if m == ALT:
@@ -247,7 +335,7 @@ class Finestra:
             U.GetKeyboardState(letto)
             persi = [m for m in mods if not letto[m] & 0x80]
             if persi:
-                sys.exit("lo stato della tastiera non tiene premuto il tasto %s: il caso non direbbe niente" % persi)
+                fermati("lo stato della tastiera non tiene premuto il tasto %s: il caso non direbbe niente" % persi)
             yield
         finally:
             U.SetKeyboardState(prima)
@@ -257,8 +345,10 @@ class Finestra:
         """Un tasto con i modificatori: mandato (SendMessage) mentre lo stato di tastiera del thread li ha premuti."""
         with self.premuti(mods):
             alt = ALT in mods
-            U.SendMessageTimeoutW(self.h, 0x104 if alt else 0x100, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
-                                  ctypes.byref(ctypes.c_size_t()))
+            letto = U.SendMessageTimeoutW(self.h, 0x104 if alt else 0x100, vk, 1 | (1 << 29 if alt else 0), 2, 3000,
+                                          ctypes.byref(ctypes.c_size_t()))
+        if not letto:  # lo leggerebbe dopo, coi modificatori già rilasciati, e il caso direbbe altro
+            fermati("il tasto %d coi modificatori %s non è stato letto entro 3 s" % (vk, mods))
         self.post(0, 0, 0)  # WM_NULL: il ciclo torna e disegna
 
     def vedi(self, zona):
@@ -376,14 +466,37 @@ def scegli(blocchi, voluti, tutti):
 FINTI = (
     # L'esito finto del testo (e del taglio, sotto) arriva quando la prova lo lascia andare: crea il file di
     # ZF_FINTI_VIA, che qui si toglie (al più dopo 30 s). Senza la variabile (menu-lista-prova.py) dopo 2,5 s
-    ("core/text.cpp", "static void clipTextRun(std::unique_ptr<ClipText> c) {\n    c->text = clipGetText(nullptr);",
+    ("core/text.cpp", "static void clipTextRun(std::unique_ptr<ClipText> c) {\n    c->text = clipGetText(nullptr, c->opened, c->err, c->holder);",
      'static void fintiAspetta() {\n'
      '    wchar_t p[MAX_PATH];\n'
      '    if (!GetEnvironmentVariableW(L"ZF_FINTI_VIA", p, MAX_PATH)) { Sleep(2500); return; }\n'
      '    for (int i = 0; i < 1500 && !DeleteFileW(p); i++) Sleep(20);\n'
      '}\n'
+     # i tasti letti da [z]f, in un file a parte: il registro serve ai casi, questo solo a chi guarda un fallimento
+     # «vera»: i modificatori che la tastiera vera ha premuti in quel momento, per dire da dove viene uno che la prova
+     # non ha mandato (chi usa il PC intanto)
+     'static void fintiTasto(unsigned vk, bool ctrl, bool shift, bool gesto) {\n'
+     '    wchar_t p[MAX_PATH];\n'
+     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_TASTI", p, MAX_PATH)) return;\n'
+     '    if (FILE* f = _wfsopen(p, L"a, ccs=UTF-8", 0x40)) {\n'
+     '        auto vera = [](int k) { return (GetAsyncKeyState(k) & 0x8000) != 0; };\n'
+     '        fwprintf(f, L"%llu tasto %u%s%s%s%s [vera:%s%s%s]\\n", GetTickCount64(), vk, ctrl ? L" ctrl" : L"",\n'
+     '                 shift ? L" maiusc" : L"", GetKeyState(VK_MENU) < 0 ? L" alt" : L"", gesto ? L" (gesto in corso)" : L"",\n'
+     '                 vera(VK_CONTROL) ? L" ctrl" : L"", vera(VK_SHIFT) ? L" maiusc" : L"", vera(VK_MENU) ? L" alt" : L"");\n'
+     '        fclose(f);\n'
+     '    }\n'
+     '}\n'
      'static void clipTextRun(std::unique_ptr<ClipText> c) {\n'
      '    fintiAspetta(); c->text = L"cab";'),
+    ("app/z-f/input.cpp", "    bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;\n"
+     "    profConfirmDrop();",
+     "    bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;\n"
+     "    fintiTasto((unsigned)vk, ctrl, shift, gestureBusy());\n"
+     "    profConfirmDrop();"),
+    # Maiusc+F10 non passa da onKey: il menu completo si chiede qui
+    ("app/z-f/input.cpp", "static bool msgSysKeyDown(HWND hwnd, WPARAM wp, LPARAM lp) {\n",
+     "static bool msgSysKeyDown(HWND hwnd, WPARAM wp, LPARAM lp) {\n"
+     "    if (wp == VK_F10) fintiTasto((unsigned)wp, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_SHIFT) < 0, gestureBusy());\n"),
     ("core/text.cpp", "static void clipSetRun(std::unique_ptr<ClipSet> c) {\n    double t0 = nowMs();\n",
      'static void fintiScrivi(const wchar_t* che, const std::wstring& t) {\n'
      '    wchar_t p[MAX_PATH];\n'
@@ -428,13 +541,41 @@ FINTI = (
 )
 
 
-def compila_finti(altri=()):
-    """altri: cambi in più, come quelli di FINTI, della suite che li chiede."""
+# Incolla (Ctrl+V) senza gli appunti veri, per le suite che lo chiedono (dopo FINTI): il file il cui percorso sta nel
+# file di ZF_FINTI_INCOLLA (senza la variabile non c'è niente da incollare), quando la prova lo lascia andare
+INCOLLA = (
+    ("app/z-f/shell.cpp", "static bool clipHasFiles() {\n    return false;\n",
+     'static bool clipHasFiles() {\n    return GetEnvironmentVariableW(L"ZF_FINTI_INCOLLA", nullptr, 0) != 0;\n'),
+    ("app/z-f/fileops.cpp", '    if (FAILED(OleGetClipboard(&d)) || !d) return;\n    hdropPaths(d, j->src);\n',
+     '    wchar_t fp[MAX_PATH], s[MAX_PATH] = {};\n'
+     '    if (!GetEnvironmentVariableW(L"ZF_FINTI_INCOLLA", fp, MAX_PATH)) return;\n'
+     '    if (FILE* f = _wfsopen(fp, L"r, ccs=UTF-8", 0x40)) { fgetws(s, MAX_PATH, f); fclose(f); }\n'
+     '    if (!s[0]) return;\n'
+     '    fintiAspetta();\n'
+     '    j->src = { s };\n'
+     '    runTransfer(j, false);\n'
+     '    return;\n'
+     '    hdropPaths(d, j->src);\n'),
+)
+# Gli avvisi nel registro finto (registro_voci(registro, "avviso")): l'avviso dura poco e la foto non lo aspetta
+AVVISO = (
+    ("app/z-f/shell.cpp", "static void notice(const std::wstring& text, bool info, uint32_t icon) {\n",
+     'static void notice(const std::wstring& text, bool info, uint32_t icon) {\n'
+     '    fintiScrivi(L"avviso", text);\n'),
+)
+
+
+def compila_finti(altri=(), senza=()):
+    """altri: cambi in più, come quelli di FINTI, della suite che li chiede. senza: un pezzo del testo dei cambi di FINTI
+    che la suite non vuole (ciò che lì è finto, per lei è vero)."""
     shutil.rmtree(FINTI_DIR, ignore_errors=True)
     for d in ("app", "core"):
         shutil.copytree(os.path.join(QUI, "..", d), os.path.join(FINTI_DIR, d))
     shutil.copy(os.path.join(QUI, "..", "build.bat"), FINTI_DIR)
-    for nome, vecchio, nuovo in FINTI + tuple(altri):
+    tenuti = tuple(c for c in FINTI if not any(s in c[1] for s in senza))
+    if len(tenuti) != len(FINTI) - len(senza):
+        sys.exit("copia finta: ogni testo di senza deve togliere un cambio solo: %r" % (senza,))
+    for nome, vecchio, nuovo in tenuti + tuple(altri):
         f = os.path.join(FINTI_DIR, nome)
         t = open(f, encoding="utf-8", newline="").read()
         crlf = "\r\n" in t
@@ -455,6 +596,7 @@ def registro_finto(cartella, via=False):
     Con via anche il file che lascia_andare() crea: senza, la copia aspetta 2,5 s e va avanti da sé."""
     registro = os.path.join(cartella, "appunti-finti.txt")
     os.environ["ZF_FINTI_LOG"] = registro
+    os.environ["ZF_FINTI_TASTI"] = os.path.join(cartella, "tasti-finti.txt")
     if via:
         os.environ["ZF_FINTI_VIA"] = os.path.join(cartella, "via-finto")
     return registro
@@ -471,7 +613,7 @@ def lascia_andare():
         time.sleep(0.02)
     os.remove(via)
     # un caso che guarda che non succeda niente passerebbe senza che l'esito sia mai arrivato
-    sys.exit("nessuna copia finta aspettava di essere lasciata andare")
+    fermati("nessuna copia finta aspettava di essere lasciata andare")
 
 
 def registro_letto(registro):

@@ -58,6 +58,10 @@ struct Listing {
     // riletture (cmpCarry), non una cartella nuova. Il confronto si accende solo alla nascita della sua finestra.
     // cmpDone: lo stesso per la fine del primo calcolo lungo (cmpDeepEnded)
     bool                    cmpPlaced = false, cmpDone = false;
+    uint32_t                renamed = UINT32_MAX; // la voce rinominata da [z]f in questa lettura (listingRename)
+#ifdef ZF_DEV
+    bool                    devInside = false; // la cartella sta sotto quella delle prove (devguard.cpp, devListedInside)
+#endif
     const wchar_t* name(const Entry& x) const { return names.data() + x.nameOff; }
     const wchar_t* lowerName(const Entry& x) const { return lower.data() + x.nameOff; }
 };
@@ -232,6 +236,50 @@ static void buildLower(Listing* l) {
         dst[x.nameOff + x.nameLen] = 0;
         if (!ascii) CharLowerBuffW(dst + x.nameOff, x.nameLen);
     }
+}
+
+// Una rinomina riuscita vale subito, senza aspettare la rilettura: la voce col nome di prima (scritto uguale) prende
+// il nuovo, così nessun comando usa un nome che non c'è più. La riga resta dov'è, e l'ordine la sposta alla
+// rilettura. Un nome o una chiave più lunghi si accodano: names e lower hanno gli stessi offset.
+// Una lista che ha già il nome nuovo non si tocca, o avrebbe due voci uguali: letta dopo lo spostamento, la voce col
+// nome di prima è un altro file, nato intanto
+static bool listingRename(Listing* l, const wchar_t* oldName, const wchar_t* newName) {
+    const uint32_t len = (uint32_t)wcslen(newName), oldLen = (uint32_t)wcslen(oldName);
+    size_t i = l->e.size();
+    for (size_t k = 0; k < l->e.size(); k++) { // prima le lunghezze: in una cartella enorme si passa da tutte le voci
+        const Entry& e = l->e[k];
+        if (e.nameLen == len && !wmemcmp(l->name(e), newName, len)) return false;
+        if (i == l->e.size() && e.nameLen == oldLen && !wmemcmp(l->name(e), oldName, oldLen)) i = k;
+    }
+    if (i == l->e.size()) return false;
+    Entry& x = l->e[i];
+    if (len > x.nameLen) {
+        x.nameOff = (uint32_t)l->names.size();
+        l->names.resize(x.nameOff + (size_t)len + 1);
+        l->lower.resize(l->names.size());
+    }
+    x.nameLen = len;
+    wmemcpy(l->names.data() + x.nameOff, newName, (size_t)len + 1);
+    wmemcpy(l->lower.data() + x.nameOff, newName, (size_t)len + 1);
+    CharLowerBuffW(l->lower.data() + x.nameOff, len);
+    uint16_t key[kKeyMax];
+    const uint32_t kl = buildKey(newName, (int)len, key);
+    if (kl > x.keyLen) {
+        x.keyOff = (uint32_t)l->keys.size();
+        l->keys.resize(x.keyOff + (size_t)kl);
+    }
+    x.keyLen = kl;
+    memcpy(l->keys.data() + x.keyOff, key, kl * sizeof(uint16_t));
+    x.extOff = (x.attr & FILE_ATTRIBUTE_DIRECTORY) ? 0 : extOffOf(newName, len);
+    // Non più un collegamento (uno nuovo lo trova la rilettura)
+    const auto k = std::find(l->lnk.begin(), l->lnk.end(), (uint32_t)i);
+    if (k != l->lnk.end() && (len < 5 || _wcsicmp(newName + len - 4, L".lnk"))) {
+        l->lnkTo.erase(l->lnkTo.begin() + (k - l->lnk.begin()));
+        l->lnk.erase(k);
+    }
+    if (i < l->cmp.size()) l->cmp[i] = CMP_NONE; // il confronto era del nome di prima
+    l->renamed = (uint32_t)i;
+    return true;
 }
 
 // Per Tipo: l'estensione in minuscolo (i nomi minuscoli ci sono già); senza estensione prima
@@ -437,6 +485,9 @@ static void listRun(std::unique_ptr<ListRequest> r) {
     if (r->sortCol == COL_SIZE) dirSizeFill(l);
     sortListing(l, l->order, r->sortCol, r->sortDesc);
     l->sortMs = nowMs() - t1;
+#ifdef ZF_DEV
+    if (!l->isDrives && !l->zipLen) l->devInside = devListedInside(l->path); // fuori dai tempi di F12
+#endif
 
     workPost<WM_APP_LISTING>(r->hwnd, l);
 }

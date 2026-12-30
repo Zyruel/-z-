@@ -136,15 +136,6 @@ contengono altro, la richiesta di Windows vuole la tua mano):
 - (lavoro) Questo PC ordinato per Destinazione con un'unità di rete mappata: entrandoci con un clic le
   unità compaiono già in ordine, senza saltare mezzo secondo dopo.
 
-## Lo schermo bloccato e le finestre nuove (prompt 149, z-f-dev, dicembre 2026)
-
-- (Zyruel) Con il PC **bloccato** (Win+L; lo sblocco chiede la tua password, che Claude non può dare) una finestra
-  nuova di z-f-dev si apre e si chiude lo stesso: lanciare `prove\stabilita.py --breve --forza` (con `--exe` su una
-  copia), bloccare subito il PC, sbloccarlo dopo 4–5 minuti e leggere `resoconto.md`: giri fatti, nessuna riga anomala
-  nuova, schede verificate o «non verificata» (la foto dello schermo non funziona da bloccato). Non provato: la notte del
-  20/12 il PC non si è bloccato (non c'è l'evento nel registro di Windows, ma il registro di sicurezza non è leggibile
-  senza amministratore).
-
 ## Il motore: il cursore del filtro con un'altra applicazione davanti (prompt 189, motore-minimo, dicembre 2026)
 
 Provato con i messaggi di fuoco alla finestra (`motore-minimo.exe --prova-filtro`).
@@ -160,58 +151,6 @@ sezione di origine.
 - [ ] (Zyruel) [da «[z]t: Prestazioni, i grafici (prompt 101)»] A 175% in z-t-dev: la pagina Prestazioni (`PERF_COL_MIN` 360, `PERF_GRAPH_H` 120, `PERF_EACH_MIN` 120, `PERF_EACH_H` 48: le misure proposte, da scegliere), quando passa a una colonna, la griglia dei processori, le righe sotto i grafici che non si tagliano; i grafici del pannello di dettaglio alti `DETAIL_GRAPH_H`. Se va bene le misure diventano Deciso in DESIGN di [z]t §7.
 - [ ] (Zyruel) [da «[z]t: finestra, elenco dei processi, aggiornamento al secondo (prompt 071)»] A 175%, in `build\z-t-dev.exe`: le colonne PID, CPU, Memoria e I/O larghe abbastanza per "999,9 MB" e "99,9 MB/s", le icone degli exe nitide, la barra in fondo con il conteggio e il filtro.
 
-## Un percorso di rete non fa aspettare la finestra (prompt 154, z-f-dev, dicembre 2026)
-
-Provato il 19/12 da Claude con `prove\rete-avvio.py` (`cartella file select nonesiste muta risponde file-rete`)
-e foto: `\\192.0.2.1\prova` dà la finestra a 15 ms con «caricamento…» e, dopo il timeout, l'avviso sulla cartella
-utente; un file su `\\localhost\C$` apre la cartella sopra con la voce selezionata e non duplica la scheda.
-Rifatto nella revisione dello stesso giorno (5 giri per caso, foto): consegnato a un [z]f acceso, il file di
-rete passa alla scheda che già mostra la cartella (una sola scheda, voce selezionata); un secondo e un terzo
-percorso consegnati mentre il primo, di rete muta, sta ancora leggendo aprono ognuno la sua scheda.
-
-- (lavoro) Con una lettera di rete mappata a un server vero che poi non risponde: `z-f-dev.exe --new-window
-  Z:\cartella\file.txt` mostra la finestra subito. Provata il 19/12 (revisione del 154) con `Y:` su
-  `\\127.0.0.1\C$` che risponde: `GetDriveTypeW` dà 4 (rete) in 0,02 ms, la finestra compare a 16 ms e la
-  lettura riconosce il file (`avvio: è un file?` 1). Con il server spento non si è potuto provare (un'unità
-  collegata a un indirizzo che non risponde non si crea, e definirne una a mano è stato rifiutato): resta la
-  deduzione che `GetDriveTypeW` non va in rete. Anche un `.lnk` e uno zip su una condivisione.
-- (lavoro) Un file di rete aperto da fuori mentre la sua scheda è ancora in lettura e si passa a un'altra scheda e
-  si torna: la lista deve aprirsi sulla cartella con la voce, non dare «Non è una cartella» (`TabState::pendingAsk`;
-  la parte di codice è scritta, non provata).
-
-## Il confronto per contenuto (prompt 148, z-f-dev, dicembre 2026)
-
-- (lavoro) Il confronto per contenuto di due cartelle su una condivisione di rete vera (una LAN, un NAS): quanto
-  ci mette e se gli altri programmi e il server rallentano. La misura su questo PC è sul loopback (27/12/2026,
-  2.000 coppie da 16 KB: 1,2–1,9 s con file nuovi, con le 32 letture insieme della rete), e una rete vera ha più
-  latenza. Anche su un disco rotativo, dove 16 letture insieme possono costare più di una alla volta, e su un
-  disco ottico, che ne prende 32.
-- (Zyruel) Le sei scelte prese al posto tuo nel 148: contenuto a blocchi e non un hash, file grandi per intero,
-  tetti della visita (200.000 voci, 8 GiB), rete senza guardia, Copia → e ← che saltano le cartelle con
-  differenze, esiti ricordati.
-
-## Copia → e ← e Canc senza Cestino (prompt 157, z-f-dev, dicembre 2026)
-
-Provato il 20/12 da Claude con messaggi alla finestra e la conferma della shell premuta con UI Automation
-(`prove\confronto-messaggi-prova.py rete-conferma|grande|rete-elimina|locale|locale-elimina`), con la conferma
-dell'eliminazione spenta in Windows. Resta:
-
-- [ ] (Zyruel) Con la conferma dell'eliminazione **accesa** in Windows (Cestino, Proprietà, «Visualizza conferma
-  eliminazione»; è un'impostazione di sistema, le prove non la toccano): Canc su un file locale chiede «Sposta nel
-  Cestino?», come Explorer; Copia ← di una «diversa» su un disco locale lo chiede per ogni file che sostituisce
-  (`da-sistemare.md`, «Da decidere»). Poi rimettere l'impostazione com'era.
-
-## «Confronta con…» e «Vai a» per il confronto (prompt 161, z-f-dev, dicembre 2026)
-
-Provato il 21/12 da Claude con messaggi alla finestra e finestre vere, a 100%: Alt+C, il menu di una
-cartella e quello di una scheda, solo cartelle in «Vai a», Alt+L che non fa niente, un `schede.txt` con
-`collegati=` aperto anche dopo un crash. Resta:
-
-- [ ] (Zyruel) A 175% e a 200%: il giudizio a occhio sul suggerimento «Confronta con quale cartella?…» e sulle voci
-  «Confronta con…» (Claude, 21/12, con `--scala=1.75` e `--scala=2` su un monitor a 100%: il suggerimento e la voce di
-  menu si leggono interi, senza troncamenti, il pannello di «Vai a» sta dentro la finestra; non vale per Windows a
-  175% vero), e «Vai a» che si apre dalla voce di menu, con la cartella scelta che finisce a destra.
-
 ## La rinomina rimasta aperta con un'altra applicazione davanti (prompt 195, z-f-dev, dicembre 2026)
 
 - [ ] (Zyruel) F2 su un file, un nome con `<` e Invio (la casella resta aperta), poi Alt+Tab vero verso un'altra
@@ -222,15 +161,16 @@ cartella e quello di una scheda, solo cartelle in «Vai a», Alt+L che non fa ni
 
 - [ ] (Zyruel, importante) [da «L'aggiornamento da una cartella (prompt 124)»] Al prossimo rilascio, il percorso reale da GitHub di [z]f e [z]t con il codice del 124 (non lanciare un rilascio solo per questo).
 
-## Voci che tolgono qualcosa in fondo ai menu (z-f-dev, dicembre 2026)
+## Percorso di rete scritto in «Vai a»: si apre una cartella vuota (z-f, visto al lavoro il 30/11/2026)
 
-Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale"). Provate da Claude a schermo
-il 4/12 sera: menu di un file (anche nello zip, che finisce con "Sposta nel Cestino" spento), di un
-preferito, di un percorso di rete; glifo di un preferito e di un percorso di rete che non
-rispondono (`prove\rete-prova.sh`, tolti subito dopo): "Ricollega…", separatore, "Togli dai
-preferiti"/"Elimina percorso di rete", menu sotto la riga. «Disconnetti» nel menu del glifo di
-un'unità di rete (18/12, prompt 138, `Z:` → `\\127.0.0.1\prova` con la condivisione tolta da
-`rete.ps1 cade`, glifo rosso in barra laterale): il menu della riga è Apri, Apri in nuova scheda,
-Ricollega…, Disconnetti, Proprietà; «Disconnetti» da solo tra separatori, prima di Proprietà.
-(Con la condivisione tolta l'errore è immediato; col server che non risponde il glifo è lo stesso
-stato, ma non si prova.)
+- (lavoro) Visto da Zyruel su un Windows Server, non riprodotto. Scrivendo `\\server\condivisione\sub` e Invio si apriva
+  «sub» vuota; con `\\server\condivisione\` e Invio la condivisione si apriva e mostrava SUB. Da guardare, se ricapita: se
+  aprendo SUB dalla condivisione si vedono i suoi file; che cosa dicono titolo, barra di stato e avviso della cartella
+  vuota; le righe di `z-f-log.txt` di quel momento (in particolare «elenco: cartella vuota senza «.»», con il codice 2, di
+  `enumFindFirst`: è proprio questo caso, ma la scrive anche un volume montato in una cartella, vuoto); se si ripete
+  riscrivendo il percorso intero (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato).
+  Ciò che si sa: se le sottocartelle della condivisione non sono ancora arrivate, `gotoSearchPath` (`goto.cpp`) ha solo
+  la voce col testo scritto e Invio apre il percorso così com'è scritto; `FindFirstFileExW` su `\\localhost\c$` non fa
+  differenza di maiuscole, e una sottocartella che non c'è dà 3 (`ERROR_PATH_NOT_FOUND`, «Percorso non trovato»), non il
+  2 che `enumFindFirst` scambia per «radice vuota». `ERROR_FILE_NOT_FOUND` vale «vuota» per ogni cartella, non solo per
+  una radice. `prove\rete.ps1` chiede il consenso di Windows e non è stata lanciata.

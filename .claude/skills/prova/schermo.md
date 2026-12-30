@@ -12,6 +12,10 @@ Solo per ciò che 4.2 lascia fuori. Tutto qui sotto vale per `z-f-dev.exe` e, co
   finestra dell'icona per PID di `--icona`; se non si riconosce, non si clicca e la voce resta a Zyruel.
   Un menu di un altro programma lasciato aperto non si chiude con tasti (Alt+F4 può chiudere il suo
   programma): lo si dice a Zyruel.
+  - **Il modo più sicuro di riconoscerla** (170, 30/12/2026): `Shell_NotifyIconGetRect` con la finestra
+    `<ZF_ID>-icona` del nostro PID e `uID` 1 dà il suo posto; con l'icona nascosta dà quello della «^», e
+    richiamata a riquadro aperto quello dell'icona. `motore-minimo --solo-icona` non è un'icona ferma: è una
+    prova che apre un menu e si chiude da sé; per un'icona che resta si usa `--icona`.
 
 - **Il permesso (`request_access`) si dà solo sul PC, una volta per sessione**
   (https://code.claude.com/docs/en/desktop.md, "Computer use"): se Zyruel non è lì la richiesta

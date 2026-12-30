@@ -2,7 +2,7 @@
 // "Che cosa vuol dire diverso" e §7, "Gli stati che arrivano dopo").
 //
 // Solo sui thread di lavoro (CLAUDE.md, principio 3): niente qui si chiama dal thread dell'interfaccia, salvo
-// cmpVerdictsClear (un lock e uno swap, sotto). Lo usano il lavoro del confronto (compare.cpp, cmpDeepRun) e la
+// cmpVerdictsClear (un lock e uno swap, sotto) e cmpReadThreads (solo aritmetica). Lo usano il lavoro del confronto (compare.cpp, cmpDeepRun) e la
 // copia del confronto (fileops.cpp, runSync) che ricontrolla il disco. Che cosa basta sapere per dire uguale o diverso lo decide cmpSameFile (app.h); qui si legge quando
 // non basta.
 //
@@ -69,7 +69,7 @@ static void cmpVerdictDrop(const std::vector<uint64_t>& keys) {
 // Il confronto si è spento in tutte le finestre (cmpOff): gli esiti ricordati sono memoria tenuta per niente (un
 // nodo di unordered_map, qualche decina di byte, fino a CMP_VERDICT_MAX). Il vuoto si prende sotto il lock e i
 // nodi si liberano fuori, su un thread se sono tanti (decine di migliaia di piccole liberazioni). Si chiama dal
-// thread dell'interfaccia: è l'unica funzione di questo file che lo fa (un lock e uno swap)
+// thread dell'interfaccia (un lock e uno swap): in questo file lo fa anche cmpReadThreads, solo aritmetica
 struct CmpVerdictTrash { CmpVerdictMap m; };
 static void cmpVerdictTrashRun(std::unique_ptr<CmpVerdictTrash>) {} // i nodi si liberano quando il parametro esce
 static void cmpVerdictsClear() {
@@ -103,7 +103,7 @@ struct CmpIo {
     }
 };
 // Quanti file si leggono insieme (cmpParallel) e con che priorità vanno i thread che leggono. Il numero nell'app lo sceglie
-// cmpDeepStart (locale o rete), g_cmpThreads è il predefinito di CmpGroup; nei programmi di prove\ che definiscono
+// cmpDeepStart (cmpReadThreads), g_cmpThreads è il predefinito di CmpGroup; nei programmi di prove\ che definiscono
 // ZF_MISURA sono due variabili, e la misura (confronto-contenuto-misura.cpp) le prova a una a una
 // Il confronto lo ha chiesto l'utente e lo sta aspettando: CPU sotto il normale (l'interfaccia passa davanti) e I/O
 // normale, non il modo di sfondo, che rallenta le letture da disco e da rete (ARCHITETTURA, «Letture insieme, misura»)
@@ -115,6 +115,14 @@ static constexpr size_t g_cmpThreads = ui::CMP_READ_THREADS;
 static constexpr int g_cmpPrio = THREAD_PRIORITY_BELOW_NORMAL;
 #endif
 static_assert(ui::CMP_READ_THREADS_SLOW <= ui::CMP_READ_THREADS_MAX && ui::CMP_READ_THREADS_MAX <= MAXIMUM_WAIT_OBJECTS, "i thread di lettura si aspettano tutti insieme");
+
+// Quanti file si leggono insieme secondo il tipo delle unità dei due lati (GetDriveType, da pathDriveType): su un disco
+// ottico uno alla volta, perché la testina salterebbe da un file all'altro (deduzione, non misurata: DESIGN §10); in
+// rete tanti, ogni file costa un'attesa
+static size_t cmpReadThreads(UINT a, UINT b) {
+    if (a == DRIVE_CDROM || b == DRIVE_CDROM) return ui::CMP_READ_THREADS_OPTICAL;
+    return a == DRIVE_REMOTE || b == DRIVE_REMOTE ? ui::CMP_READ_THREADS_SLOW : ui::CMP_READ_THREADS;
+}
 
 // Il gruppo di thread di lettura di un lavoro lungo (cmpDeepRun: una volta per lavoro, non per gruppo di file): nasce alla
 // prima cmpParallel e vive fino alla fine del lavoro, con i suoi CmpIo (i 2 MB di lettura di ogni thread, presi una volta).

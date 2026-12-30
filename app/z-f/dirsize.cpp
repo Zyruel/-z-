@@ -476,9 +476,16 @@ static void dsRefill() {
 // DS.lock preso
 // In primo piano con GetForegroundWindow, che vale per tutto il sistema (GetActiveWindow dice solo
 // la finestra attiva del thread che chiama, e le finestre stanno su thread diversi), risalendo al
-// proprietario: davanti può esserci una finestra della shell di questa finestra
-static bool dsForeground() { return GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) == A.hwnd; }
-static bool dsMayQueue() { return !DS.owner || DS.owner == WIN_LIVE || dsForeground(); }
+// proprietario: davanti può esserci una finestra della shell di questa finestra.
+// activated: la finestra si sta attivando (WM_ACTIVATE), e l'attivazione basta. Windows può consegnare il
+// messaggio prima di cambiare il primo piano, che è ancora la finestra di prima, anche di [z]f (misurato
+// attivandola da un altro processo: anche un messaggio accodato dopo lo trovava uguale); senza, chi torna su una
+// finestra non avrebbe i suoi totali fino al gesto successivo. Se una finestra dietro si attivasse senza venire
+// davanti, quella davanti riprende la coda al suo gesto successivo
+static bool dsForeground(bool activated) {
+    return activated || GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) == A.hwnd;
+}
+static bool dsMayQueue(bool activated) { return !DS.owner || DS.owner == WIN_LIVE || dsForeground(activated); }
 
 // Le cartelle del riquadro in App (quello attivo, o un altro dentro un PaneOn) che vanno contate, nell'ordine della vista
 static void dsCollect(std::vector<uint32_t>& out) {
@@ -508,14 +515,14 @@ static void dsCollect(std::vector<uint32_t>& out) {
 // a ogni notifica tutte le sottocartelle (un core al 100% con cartelle grandi): i totali vecchi si
 // rinnovano a richiesta, con F5, entrando di nuovo nella cartella, tornando su una scheda o con il
 // tooltip
-static void dirSizeQueueCurrent(bool onlyNew) {
+static void dirSizeQueueCurrent(bool onlyNew, bool activated) {
     // La coda segue il riquadro attivo (PaneOn, app.h); nella finestra del confronto anche l'altro riquadro, quindi
     // la lista dell'altro che arriva rifà la coda all'uscita (~PaneOn), dal riquadro attivo vero
     if (g_paneOther) { if (A.cmpWin) g_paneQueuesLater |= onlyNew ? 1 : 3; return; }
     if (!A.sideStarted) return; // prima del primo frame: ci pensa il ciclo principale
     dsStart();
     EnterCriticalSection(&DS.lock);
-    if (!dsMayQueue()) { LeaveCriticalSection(&DS.lock); return; }
+    if (!dsMayQueue(activated)) { LeaveCriticalSection(&DS.lock); return; }
     DS.hwnd = A.hwnd;
     DS.owner = WIN_LIVE;
     DS.queueGen++;

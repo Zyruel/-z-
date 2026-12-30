@@ -223,6 +223,7 @@ static void CALLBACK fdOnForeground(HWINEVENTHOOK, DWORD, HWND h, LONG obj, LONG
         if (last != A.hwnd) return;
     }
     if (!A.cur || A.cur->path.empty() || A.cur->zipLen) return; // Questo PC, dentro uno zip: niente da proporre
+    if (renameInFlight(A.cur->path)) return; // il nome di prima non c'è più: si proporrà quando il dialogo torna davanti
     FdDialog* d = nullptr;
     for (FdDialog& s : FD.seen) if (s.h == h) d = &s;
     bool go;
