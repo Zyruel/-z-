@@ -298,7 +298,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `drawBarBand`/`drawBarCount`/`drawBarView`/`drawBarFilter` (barre in fondo, lista e anteprima),
   `drawListItems`/`layoutItems` con `ListPane` e `PaneScope` (lista e anteprima di una cartella),
   `remapByName`, `viewIndexOfName`, `cursorSet`/`cursorChoose`, le colonne e i gruppi (`columns.cpp`: `FileRows`, `colBucket`; la tabella del motore, `core/table.h`: `TableFilter`, `tableFilterInto`, `tableValues`, `tableGroupsBuild`; le colonne, `core/table-cols.cpp`: `tableColsPlace`, `tableColSetWidth`, `tableDragStart`/`Move`/`End`, `tableColFit`, `tableHeadDraw`, `tableMenuCols`/`tableMenuGroups`/`tableMenuFilter`; le righe, `core/table-rows.cpp`: `TableLines` con `lines()`, `TableFilterBar`, `tableSel*`/`tableSelEach`, `tableEnsureVisible`/`tableScrollToItem`, `tableLineStep`/`tablePageStep`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`/`tableSlotNearest` con `TableState::slot` (la mappa dei posti), `tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`),
-  `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`layoutParse`/`tabsRestore`/`panesRestore`, `panePrevText`/`panePrevApply`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
+  `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`layoutParse`/`tabsRestore`/`panesRestore`, `panePrevText`/`panePrevApply`, `updCheck`/`updRowDraw`/`updClick`/`drawUpdateIcon`/`updRestartAll`/
   `restartLaunch`, la cornice (`core/chrome.cpp`, i pulsanti di [z]f in `chrome.cpp`). Anche due funzioni nostre quasi uguali in moduli
   diversi.
 - **Operazioni sui file** (copia, sposta, Cestino) fuori da `foRun` e senza `undoPush`; rinomina
