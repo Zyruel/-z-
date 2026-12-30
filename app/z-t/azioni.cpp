@@ -485,25 +485,20 @@ static void actOpenPath() {
     if (!workStart<openRun>(r)) notice(L"Impossibile aprire la cartella di " + p.name + L" (errore " + std::to_wstring(GetLastError()) + L")", false);
 }
 
-// La richiesta dei diritti: il [z]t con i diritti parte da solo, aspetta che questo finisca (--dopo,
-// così il mutex dell'istanza unica è libero e impostazioni.txt già scritto) e si riapre con lo stesso
-// filtro. ShellExecuteEx con "runas" aspetta la risposta di Windows: su un thread
-static void elevateRun(std::unique_ptr<ActReq> r) {
-    std::unique_ptr<ActDone> d(new ActDone);
-    d->kind = 1;
-    wchar_t exe[MAX_PATH * 2];
-    DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
-    std::wstring args = L"--dopo=" + std::to_wstring(GetCurrentProcessId());
-    if (r->part == PART_SVC) args += L" --parte=servizi"; // la stessa parte (DESIGN §5)
-    if (r->part == PART_RUN) args += L" --parte=avvio";
-    if (r->part == PART_PERF) args += L" --parte=prestazioni";
+// Gli argomenti per riaprire [z]t com'è: la parte, il filtro (path: il suo testo) e, nella build di prova, le
+// chiavi di prova. Li usano la richiesta dei diritti e il riavvio dopo un aggiornamento (appRestartArgs)
+static std::wstring restartViewArgs(int part, const std::wstring& path) {
+    std::wstring args;
+    if (part == PART_SVC) args += L" --parte=servizi"; // la stessa parte (DESIGN §5)
+    if (part == PART_RUN) args += L" --parte=avvio";
+    if (part == PART_PERF) args += L" --parte=prestazioni";
 #ifdef ZF_DEV
     if (!g_runTest.empty()) args += L" --avvio-prova=" + g_runTest; // la prova resta sulle sue chiavi
 #endif
-    if (!r->path.empty()) { // il filtro tra virgolette: un backslash vale come escape solo davanti a una virgoletta (o alla chiusura)
+    if (!path.empty()) { // il filtro tra virgolette: un backslash vale come escape solo davanti a una virgoletta (o alla chiusura)
         std::wstring f;
         size_t bs = 0;
-        for (wchar_t c : r->path) {
+        for (wchar_t c : path) {
             if (c == L'\\') { bs++; continue; }
             if (c == L'"') f.append(bs * 2 + 1, L'\\'); // i backslash prima di una virgoletta si raddoppiano, e la virgoletta si protegge
             else f.append(bs, L'\\');
@@ -513,6 +508,18 @@ static void elevateRun(std::unique_ptr<ActReq> r) {
         f.append(bs * 2, L'\\'); // quelli in fondo precedono la virgoletta di chiusura
         args += L" \"--filtro=" + f + L"\"";
     }
+    return args;
+}
+
+// La richiesta dei diritti: il [z]t con i diritti parte da solo, aspetta che questo finisca (--dopo,
+// così il mutex dell'istanza unica è libero e impostazioni.txt già scritto) e si riapre con lo stesso
+// filtro. ShellExecuteEx con "runas" aspetta la risposta di Windows: su un thread
+static void elevateRun(std::unique_ptr<ActReq> r) {
+    std::unique_ptr<ActDone> d(new ActDone);
+    d->kind = 1;
+    wchar_t exe[MAX_PATH * 2];
+    DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+    std::wstring args = L"--dopo=" + std::to_wstring(GetCurrentProcessId()) + restartViewArgs(r->part, r->path);
     SHELLEXECUTEINFOW sei = { sizeof(sei) };
     sei.fMask = SEE_MASK_NOASYNC;
     sei.lpVerb = L"runas";

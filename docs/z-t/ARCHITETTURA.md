@@ -509,10 +509,10 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/devguard.cpp` | il blocco della build di prova (`ZF_DEV`): quali processi, servizi e chiavi di avvio si possono toccare, il rifiuto con avviso e registro |
 | `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e i template comuni alle parti (`partCompact`, `partViewRebuild`) |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
-| `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio) |
+| `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio), gli argomenti per riaprire [z]t com'è (`restartViewArgs`: diritti e aggiornamento) |
 | `app/z-t/aperti.cpp` | i file aperti: gli handle del sistema, i file di un processo (`openFilesOf`), chi tiene aperto un percorso (`holdRun`: Restart Manager, moduli, handle) e il filtro con un percorso |
 | `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, i grafici CPU e Memoria con il grafico del motore (`detHistFill`, `detGraphAt`, `detGraphTip`), collegamenti, bordo trascinabile; le letture lente per le colonne (`extraRun`) |
-| `app/z-t/barra.cpp` | la barra laterale con il componente del motore: le voci delle parti con il conteggio (`sidePartAt`), i totali con la barra d'uso, il loro tooltip e il clic (`sideTotalAt`, l'hover `sideHoverAt`), lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip |
+| `app/z-t/barra.cpp` | la barra laterale con il componente del motore: le voci delle parti con il conteggio (`sidePartAt`), i totali con la barra d'uso, il loro tooltip e il clic (`sideTotalAt`, l'hover `sideHoverAt`), lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip; il pannellino di ⚙ con la riga della versione del motore (`updPanelToggle`, `drawUpdPanel`) |
 | `app/z-t/render.cpp` | misure della finestra (`layout`), righe, totali dei gruppi, barra in fondo con lo scudo, frame |
 | `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
 | `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la parte di partenza (`--parte=`), le chiavi di prova delle App di avvio (`--avvio-prova=`), `--processi-veri` (build di prova), la prova d'avvio (`--prova-avvio`) |
@@ -599,6 +599,19 @@ niente: apre processi, servizi e chiavi solo per sapere se l'accesso c'è.
   avviare o fermare chiede i diritti (accesso negato su Spooler).
 - **App di avvio** (`avvio`): le chiavi `Run` e `StartupApproved\Run` dell'utente e di tutti, e le
   due cartelle Esecuzione automatica, in 0,5 ms. Senza diritti si cambiano solo quelle dell'utente.
+
+## L'aggiornamento
+
+Il motore (`core/update.cpp`) con il prefisso `z-t-v`; [z]t gli dà: `updStartup` dopo il primo frame
+(`main.cpp`; pulizia della versione di prima, controllo al giorno), `--riavvio=`, `--finestra=` e
+`--aggiorna-da=`, la finestra nell'elenco `g_wins` (la raggiunge la fine dello scambio dell'exe),
+`restartKeep`/`restartQueue`/`restartLaunch` con `restartViewArgs` (la parte e il filtro passano
+negli argomenti, `riavvio-<pid>.txt` si cancella e basta), l'attesa dello scambio prima di uscire
+(`WM_CLOSE`, `appUpdateSwapEnded`) e `appSlowPath` (rete e dischi ottici: lì si scarica a mano).
+
+*Misurato* (30/12/2026, build di prova MSVC, `--prova-avvio`, 6 avvii): primo frame 37,8–43,6 ms,
+due avvii isolati a 94–99 ms (causa non cercata); frame 0,10 ms di mediana, 0,15 al 90%.
+`updStartup` parte dopo il primo frame.
 
 ## Cosa chiede al motore
 

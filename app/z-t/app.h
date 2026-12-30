@@ -348,6 +348,13 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool elevated = false;     // [z]t gira con i diritti di amministratore
     float shX = 0, shW = 0;    // lo scudo nella barra in fondo, com'era nell'ultimo frame (per il mouse)
     bool shHover = false;
+    // Il pannellino di ⚙ con la riga della versione (barra.cpp)
+    bool updOpen = false;
+    double updAt = 0;          // quando si è aperto (l'ingresso)
+    int updHot = UPD_HIT_NONE; // la parte della riga sotto il mouse
+    HoverFade updFade;
+    float updX = 0, updY = 0, updW = 0, updH = 0;
+    UpdRow updRow = {};        // com'era nell'ultimo frame, per il mouse
     HoverFade shFade;
     double closeAt = 0;        // quando scade CLOSE_WAIT per i processi in ACT_CLOSING (0: nessuno)
 

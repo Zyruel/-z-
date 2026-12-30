@@ -7,8 +7,8 @@
 // leggono su un thread (procs.cpp).
 
 #include "id.h"       // versione, nome delle finestre, nome del registro (prima di core/base.h)
-// Il motore serve tutte le app della suite: una sua funzione che [z]t non usa (l'aggiornamento
-// mostrato nelle opzioni, il riavvio di più finestre…) la usa [z]f, e non è codice morto. zig
+// Il motore serve tutte le app della suite: una sua funzione che [z]t non usa (le finestre
+// secondarie, il menu a comparsa…) la usa [z]f, e non è codice morto. zig
 // avviserebbe per ognuna (-Wunused-function): l'avviso tace solo sui file del motore, fino a
 // core/stato.cpp; quelli di [z]t, dopo, lo hanno
 #ifdef __clang__
@@ -41,7 +41,7 @@ struct MenuExtra {};  // [z]t non aggiunge campi al menu del motore
 struct WinStartExtra {}; // [z]t ha una finestra sola: niente campi per aprirne altre
 #include "../../core/windows.cpp" // le finestre del processo, le impostazioni alle altre
 #include "../../core/settings.cpp" // cartella dei dati, salvataggio su un thread, tema, impostazioni.txt
-#include "../../core/update.cpp" // aggiornamento dalle Release di GitHub (in questa fase non parte: main.cpp)
+#include "../../core/update.cpp" // aggiornamento dalle Release di GitHub
 #include "../../core/hybrid.cpp" // WARP all'avvio, poi GPU; GPU persa
 #include "../../core/loop.cpp" // il frame, il ciclo e i messaggi comuni della finestra (uiWindowProc)
 #include "../../core/avvio.cpp" // l'avvio di una finestra: DPI, Direct3D in parallelo, classe, comparsa, prime letture

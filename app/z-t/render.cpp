@@ -15,7 +15,7 @@ static void layout() {
     A.listR = detailPlace(W); // a destra il pannello di dettaglio, se c'è (DESIGN §3)
     // A sinistra la barra laterale, sotto la barra del titolo e fino in fondo (la barra in fondo sta alla
     // sua destra): larga quanto lascia la tabella con il pannello di dettaglio (sideKeep)
-    sidebarLayout(UI.tabH, H, sideKeep());
+    sidebarLayout(UI.tabH, H, sideKeep(), true); // con ⚙ in fondo (il menu dell'aggiornamento)
     sidebarScrollClamp(sideContentH());
     A.listX = UI.sidebar.w;
     A.listTop = A.headY + UI.rowH;
@@ -262,6 +262,7 @@ static void appDrawWindow(double dt, double now) {
         }
     }
     drawSidebar(dt);
+    sidebarFootDraw(dt, updBadge()); // dopo le voci: ⚙ in fondo alla barra le copre; chiusa, la banda (pallino: versione nuova)
     // L'intestazione, dopo le righe: le copre quando scorrono
     if (!perf) {
         rect(A.listX, A.headY, A.listR - A.listX, UI.rowH, C_HEADER);
@@ -275,6 +276,7 @@ static void appDrawWindow(double dt, double now) {
     drawChromeSys();
     drawFoot(dt);
     drawStats(W, UI.tabH, H - UI.statusH); // con F12 chiuso non disegna e azzera UI.statsW
+    drawUpdPanel(dt);
     if (UI.menu.open) drawMenu(dt);
     else drawTooltip();
 }

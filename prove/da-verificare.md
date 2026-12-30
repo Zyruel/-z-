@@ -11,6 +11,18 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: il pannellino di ⚙ (prompt 108, z-t-dev, dicembre 2026)
+
+Provati a messaggi l'aggiornamento (anche in cartella protetta), il doppio clic su ⚙, il tasto
+destro sul pannellino, il clic fuori ed Esc.
+
+- Il mouse sulla versione mostra la manina, sul glifo la freccia; il clic sulla versione apre la
+  pagina della Release.
+- Col pannellino aperto: un clic sulla barra del titolo, il menu di sistema (Alt+Spazio), Alt+P e il
+  tasto Menu lo chiudono; la rotellina sul pannellino non scorre ciò che sta sotto.
+- Ctrl+B e ⚙ nella banda: il pannellino si apre; il pannello di dettaglio al massimo lascia alla
+  tabella il suo minimo anche con la banda.
+
 ## Trascinare sul nome che si sta scrivendo (prompt 215, z-f-dev, dicembre 2026)
 
 Provato con un messaggio di prova che chiama la destinazione del trascinamento (`prove\filtro-casella-prova.py --caso

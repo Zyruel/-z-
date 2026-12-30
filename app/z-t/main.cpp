@@ -2,10 +2,12 @@
 // ciclo dei messaggi; --prova-avvio per le misure (DESIGN §8).
 
 // impostazioni.txt letto su un thread all'avvio (il thread dell'interfaccia non tocca il disco)
-struct SetLoad { HWND hwnd; std::vector<std::wstring> lines; };
+struct SetLoad { HWND hwnd; std::vector<std::wstring> lines; DWORD restartPid; };
 ZF_WORK(WM_APP_SETLOAD, SetLoad)
 static void setLoadRun(std::unique_ptr<SetLoad> L) {
     readDataLines(L"impostazioni.txt", L->lines);
+    // Il file che il processo di prima ha scritto per il riavvio (restartQueue): [z]t non ne legge niente
+    if (L->restartPid) DeleteFileW(zfDataPath((L"riavvio-" + std::to_wstring(L->restartPid) + L".txt").c_str()).c_str());
     HWND h = L->hwnd;
     workPost<WM_APP_SETLOAD>(h, L.release());
 }
@@ -61,6 +63,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     Probe probe;
     std::wstring startFilter;
     int startPart = PART_PROCS;
+    WinStart place; // dove riaprire la finestra dopo un aggiornamento (--finestra=)
+    DWORD restartPid = 0;
     for (int i = 1; i < __argc; i++) {
         if (!__wargv) break;
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe.on = true;
@@ -68,6 +72,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (!wcscmp(__wargv[i], L"--parte=servizi")) startPart = PART_SVC; // la parte di chi ha chiesto i diritti
         else if (!wcscmp(__wargv[i], L"--parte=avvio")) startPart = PART_RUN;
         else if (!wcscmp(__wargv[i], L"--parte=prestazioni")) startPart = PART_PERF;
+        else if (!wcsncmp(__wargv[i], L"--riavvio=", 10)) restartPid = (DWORD)wcstoul(__wargv[i] + 10, nullptr, 10);
+        else if (!wcsncmp(__wargv[i], L"--finestra=", 11)) placeParse(__wargv[i] + 11, place);
+        else if (!wcsncmp(__wargv[i], L"--aggiorna-da=", 14)) U.base = __wargv[i] + 14; // prova: un server locale o una cartella invece di GitHub
 #ifdef ZF_DEV
         // Le App di avvio su chiavi di prova (run.cpp): solo lettere, cifre, - e _, così la chiave resta sotto z-t-prova
         else if (!wcsncmp(__wargv[i], L"--avvio-prova=", 14)) {
@@ -116,6 +123,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     coreStateNew();
     UI.inst = inst;
     UI.stMain = winAgeMs();
+    UI.mainInstance = true; // una finestra sola: controlla lei gli aggiornamenti
+    UI.restartPid = restartPid;
 
     float sys = scaleSystem(); // la scala forzata con --scala, altrimenti il DPI del sistema
     // WS_EX_ACCEPTFILES: un file trascinato arriva con WM_DROPFILES (chi lo tiene aperto, DESIGN §6) senza chiamare
@@ -123,6 +132,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     UI.hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, ZF_ID, ZF_NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
                               (int)(ui::WINDOW_W * sys), (int)(ui::WINDOW_H * sys), nullptr, nullptr, inst, nullptr);
     if (!UI.hwnd) return 1;
+    // Nell'elenco delle finestre del motore: la raggiunge la fine dello scambio dell'exe (updSwapEnded)
+    EnterCriticalSection(&g_winsLock);
+    g_wins.push_back(WinEntry{ UI.hwnd, WIN_LIVE });
+    LeaveCriticalSection(&g_winsLock);
+    if (place.placeState >= 0) { // si riapre dov'era (la posizione "normale"; ingrandita o ridotta si mostra dopo)
+        WINDOWPLACEMENT wp = { sizeof(wp) };
+        wp.showCmd = SW_HIDE;
+        wp.rcNormalPosition = place.place;
+        SetWindowPlacement(UI.hwnd, &wp);
+    }
     // Con i diritti di amministratore Windows non lascia arrivare il trascinamento da un'app senza: questi due
     // messaggi sì (WM_COPYGLOBALDATA, 0x0049, porta i dati del trascinamento). Nient'altro: ogni messaggio
     // aperto qui lo può mandare chiunque senza diritti
@@ -137,7 +156,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
 
     // impostazioni.txt e la prima lettura dei processi, in parallelo con Direct3D
     settingsMarkStart();
-    std::unique_ptr<SetLoad> L(new SetLoad{ UI.hwnd, {} });
+    std::unique_ptr<SetLoad> L(new SetLoad{ UI.hwnd, {}, restartPid });
     if (!workStart<setLoadRun>(L)) { settingsLoaded(std::vector<std::wstring>()); A.setLoaded = true; }
     if (!procsStart()) {
         DWORD e = GetLastError();
@@ -149,7 +168,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         notice(m, false);
     }
 
-    winShowFirst(UI.hwnd, startShow()); // compare senza attivarsi; loopStep la attiva dopo il primo frame
+    int show = startShow();
+    if (place.placeState >= 0) // dopo un aggiornamento com'era, e in primo piano solo se lo era
+        show = place.placeState == 1 ? (place.placeActive ? SW_SHOWMAXIMIZED : SW_MAXIMIZE) : place.placeState == 2 ? SW_SHOWMINNOACTIVE
+             : place.placeActive ? SW_SHOWNORMAL : SW_SHOWNOACTIVATE;
+    winShowFirst(UI.hwnd, show); // compare senza attivarsi; loopStep la attiva dopo il primo frame
     UpdateWindow(UI.hwnd);
     UI.stWindow = winAgeMs();
     if (!winGfxStart(true)) { MessageBoxW(UI.hwnd, L"Direct3D 11 non parte.", ZF_NAME, MB_ICONERROR); return 1; }
@@ -190,6 +213,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             // E le App di avvio, per il numero delle accese (anche riaperto lì: partShow non le chiede prima del
             // primo frame, perché la lettura carica shell32)
             runAsk();
+            updStartup(); // aggiornamento: pulizia della versione precedente, primo controllo più tardi
             if (probe.on) {
                 probeFirstFrameLog(); // «primo frame»: dall'inizio del main, senza il caricamento prima (core/avvio.cpp)
                 hitchLog("prova avvio: prima lettura", (unsigned)A.procs.size(), A.firstReadAt);
@@ -228,8 +252,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     coreStateFree();
     stateDelete(t_app);
     t_ui = nullptr;
+    bool restart = restartQueue(); // dopo un aggiornamento: l'app si riapre
     saveFlush();
     logFlush();
-    if (g_instance) CloseHandle(g_instance);
+    if (g_instance) CloseHandle(g_instance); // prima del riavvio: il processo nuovo deve trovare libero il mutex
+    if (restart) restartLaunch();
     return 0;
 }

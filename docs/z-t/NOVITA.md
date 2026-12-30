@@ -5,10 +5,13 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
 **Correzioni**; una parte senza voci si toglie. I dettagli tecnici sono in
 [`ARCHITETTURA.md`](ARCHITETTURA.md).
 
-## 0.1.0 (in corso)
+## 0.1.0-beta.1 (in corso)
 
 ### Novità
 
+- **Si aggiorna da solo,** come [z]f: ⚙ in fondo a sinistra mostra la versione (un clic apre le
+  novità) e il glifo per controllare o aggiornare; l'aggiornamento riapre la finestra dov'era, sulla
+  stessa parte. Anche con l'exe in una cartella protetta, con il consenso di Windows.
 - **L'elenco dei processi:** nome con l'icona dell'exe, PID, CPU, Memoria (il working set privato)
   e I/O (letture e scritture al secondo), aggiornati ogni secondo; la CPU compare dopo un quarto
   di secondo. Uno zero si lascia vuoto. Ridotto a icona, [z]t non disegna niente e legge solo

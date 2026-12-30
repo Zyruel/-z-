@@ -45,7 +45,7 @@ servizi) e toglie i suoi quattro fastidi:
 
 ```text
 ┌──────────────────┬────────────────────────────────────────────────────┬─────────────────┐
-│ [z]t          ⚙  │ Nome                  PID   CPU ↓  Memoria    I/O  │ ▣ vivaldi.exe   │
+│ [z]t             │ Nome                  PID   CPU ↓  Memoria    I/O  │ ▣ vivaldi.exe   │
 │                  │ ▣ vivaldi.exe       27404   4,2   233,4 MB  39 KB/s│ Vivaldi         │
 │ Processi     272 │ ▣ claude.exe        21448   0,6   645,8 MB         │ C:\Program Fil… │
 │ Servizi      131 │ ▣ MsMpEng.exe        5488   0,4   424,1 MB         │                 │
@@ -59,13 +59,25 @@ servizi) e toglie i suoi quattro fastidi:
 │ ▬▬▬▬▬▬           │                                                    │ File aperti   … │
 │ I/O     0,4 MB/s │                                                    │                 │
 │ Rete    12 KB/s  │                                                    │                 │
+│ ⚙                │                                                    │                 │
 ├──────────────────┴────────────────────────────────────────────────────┴─────────────────┤
 │ Chiesto a vivaldi.exe di chiudersi    272 processi · 1 selezionato   ⌕ Cerca…   🛡       │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Barra del titolo:** il nome, ⚙ (opzioni) e i pulsanti di sistema, come la cornice di [z]f;
-  niente schede. *Proposta.*
+- **Barra del titolo:** il nome e i pulsanti di sistema, come la cornice di [z]f; niente schede.
+  *Proposta.*
+- **⚙** (regola della suite: in fondo a sinistra, a barra nascosta nella banda, con un pallino se
+  c'è una versione nuova). Il clic apre sopra di lui un pannellino con la sola riga della versione
+  del motore, come il piede delle opzioni di [z]f. *Deciso.*
+- **La riga:** "[z]t 0.1.0-beta.1" (clic: la sua Release, con le novità) e il glifo (clic:
+  controlla, o aggiorna). Con una versione nuova dice "Aggiorna a …" (o "Scarica …") ed è un
+  controllo solo, con lo scudo se serve il consenso di amministratore. Come in [z]f non ha tooltip.
+- **Il pannellino si chiude** con Esc, con ⚙, cliccando fuori (il clic sinistro non fa altro, il
+  destro apre il menu di ciò che tocca, come con i menu), col menu di
+  sistema o quando un'altra applicazione viene davanti; ogni altro tasto lo chiude e fa il suo
+  lavoro. Sul pannellino il tasto destro e la rotellina non fanno niente. *Proposta.*
+- **Dopo l'aggiornamento** la finestra si riapre dov'era, sulla stessa parte e con lo stesso filtro.
 - **Barra laterale** (il componente del motore, DESIGN comune §7; `app/z-t/barra.cpp`): le parti di
   [z]t come voci senza icona, con il conteggio in `C_DIM` a destra: Processi, Servizi (quelli
   avviati), App di avvio (quelle accese), Prestazioni; la parte che si vede è la corrente. In fondo

@@ -307,7 +307,7 @@ static void onExtra(ExtraRes* raw) {
 // La larghezza massima del pannello nella finestra di W pixel: la metà, e non oltre ciò che lascia alla
 // tabella il suo minimo con la barra laterale al suo (la barra si stringe dopo, sideKeep)
 static float detailMaxW(float W) {
-    float side = UI.sidebar.visible ? px(ui::SIDE_MIN) : 0;
+    float side = UI.sidebar.visible ? px(ui::SIDE_MIN) : sidebarBandW(); // nascosta resta la banda di ⚙
     return std::min(floorf(W * ui::DETAIL_MAX), W - side - tableMinW());
 }
 // La larghezza del pannello nella finestra di W pixel: scelta, tra il minimo e detailMaxW; con la

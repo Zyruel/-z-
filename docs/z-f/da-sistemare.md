@@ -118,6 +118,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **`--prova-icone-menu` non vede se il posto resta vuoto mentre l'icona arriva** (revisione del 221,
   `prove/motore-minimo.cpp`): togliendo `iconFailed` dalla condizione la prova passa lo stesso, contro DESIGN comune §7.
+- [ ] **[z]t: riaperto durante lo scambio dell'exe non compare** (controllo del prompt 108; dedotto dal
+  codice, non provato, caso stretto). Finestra chiusa col consenso di amministratore ancora in attesa:
+  il processo resta nascosto col suo mutex (`WM_CLOSE`, `UI.closePending`), un secondo [z]t la trova in
+  `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. Proposta: il secondo
+  chiede al primo di rimostrarsi e di non uscire a scambio finito.
 - [ ] **[z]t: dopo un file trascinato la finestra può non avere la tastiera** (controllo del prompt 187; deciso da
   Zyruel il 24/12/2026: prima la prova a mano, in `prove\solo-zyruel.md`; se succede, al rilascio [z]t viene in primo
   piano (`SetForegroundWindow`; Windows può rifiutare), altrimenti resta com'è e la voce si toglie; motivo: il file si

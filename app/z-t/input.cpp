@@ -187,6 +187,8 @@ static bool gestureEnd(bool keep) {
 
 // Il mouse si è mosso (o la tabella è cambiata sotto di lui): hover, bordi, ordine fermo
 static void mouseUpdate(int x, int y) {
+    updPanelMove(x, y);
+    if (x >= 0 && updPanelIn(x, y)) x = y = -1; // il pannellino di ⚙ copre ciò che sta sotto
     A.mx = x;
     A.my = y;
     bool in = x >= 0 && inTable(x, y);
@@ -205,6 +207,7 @@ static void mouseUpdate(int x, int y) {
     A.colFltHead = fh;
     int fg = x >= 0 && inHead(x, y) ? tableGlyphAt(cols, A, A, A, headBox(), x, y, UI.padX, colFltMenu()) : -1;
     sidebarHoverSet(x >= 0 ? sideHoverAt(x, y) : -1); // le voci delle parti e i totali
+    sidebarOptionsHover(x, y);                        // ⚙ in fondo
     if (A.part == PART_PERF) perfHoverAt(x, y);       // il grafico e il titolo della CPU sotto il mouse
     bool fc = x >= 0 && tableFilterClearAt(A, x, y);
     bool sh = x >= 0 && shieldAt(x, y);
@@ -263,9 +266,11 @@ static void hoverFollow() {
 // di un grafico e il titolo della CPU. Anche col mouse fermo, quando ciò che c'è sotto si sposta (perfPush)
 static void tipMouseMove(int x, int y) {
     if (!tipAllowed()) return;
+    if (updPanelIn(x, y)) { tipHide(); return; } // il pannellino di ⚙ non ha tooltip, e copre quelli sotto
     int kind = 0, index = -1;
     // Il bordo della barra per primo: la sua fascia entra nell'intestazione, dove il clic trascina il bordo
     if (!statsCovers(x, y) && sidebarEdgeAt(x, y)) kind = TIP_SIDE_EDGE;
+    else if (sidebarOptionsAt(x, y)) kind = TIP_SIDE_OPTIONS;
     else if (A.part == PART_PERF) { // un grafico, il titolo della CPU (perfHoverAt), lo scudo, un totale
         if (!perfTipAt(kind, index)) {
             if (shieldAt(x, y)) kind = TIP_SHIELD;
@@ -306,6 +311,14 @@ static bool g_menuKeyClosed = false; // il tasto Menu ha chiuso il menu: il suo 
 // rimettono in pari col mouse dov'è adesso, senza aspettare che si muova, e l'ordine si libera se il mouse è fuori
 static void menuAfter() {
     if (UI.menu.open) return;
+    mouseAtCursor();
+    unfreezeCheck();
+}
+
+// Il pannellino di ⚙ chiuso da un clic o da un tasto: ciò che copriva torna sotto il mouse, fermo
+static void updPanelDismiss() {
+    if (!A.updOpen) return;
+    updPanelClose();
     mouseAtCursor();
     unfreezeCheck();
 }
@@ -450,6 +463,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         return 0;
     case WM_SETCURSOR:
+        if (POINT c; LOWORD(lp) == HTCLIENT && A.updOpen && GetCursorPos(&c) && ScreenToClient(hwnd, &c) && updPanelIn(c.x, c.y)) {
+            // La versione porta alla sua Release; il punto di adesso, perché A.updHot è del movimento prima
+            SetCursor(LoadCursorW(nullptr, updRowAt(A.updRow, c.x, c.y) == UPD_HIT_VERSION ? IDC_HAND : IDC_ARROW));
+            return TRUE;
+        }
         // Sul campo del filtro (non sulla ×) il cursore per scrivere, come su ogni casella; trascinando resta,
         // perché col mouse preso WM_SETCURSOR non arriva. Il punto è quello del cursore adesso:
         // WM_SETCURSOR arriva prima del WM_MOUSEMOVE
@@ -486,6 +504,18 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             menuAfter();
             return 0;
         }
+        // Il pannellino di ⚙ aperto: dentro agisce la riga (il secondo clic di un doppio clic no), fuori si
+        // chiude e basta (⚙ compreso: lo richiude). Il secondo clic di un doppio clic non richiude ciò che il
+        // primo ha aperto e non arriva a ciò che stava sotto (come per il menu)
+        if (A.updOpen) {
+            if (updPanelIn(x, y)) { if (!dbl) updPanelClick(x, y); }
+            else if (!dbl) {
+                g_menuClickAt = nowMs();
+                g_menuKeepOpen = false;
+                updPanelDismiss();
+            }
+            return 0;
+        }
         // Il clic sulla domanda "Terminare?" è il secondo gesto; ogni altro clic annulla la conferma sul
         // posto (DESIGN §5), anche l'attesa di "Chiusura…". Il secondo clic di un doppio clic non
         // conferma e non annulla: il primo ha già deciso (confirmPress, DESIGN comune §7)
@@ -493,6 +523,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!dbl) actCancel();
         if (!statsCovers(x, y)) {
             if (shieldAt(x, y)) { if (!dbl) actElevate(); return 0; }
+            if (sidebarOptionsAt(x, y)) { if (!dbl) updPanelToggle(); return 0; } // ⚙ in fondo alla barra o nella banda
             if (sidebarEdgeAt(x, y)) { // il bordo della barra laterale: il gesto dei bordi; doppio clic, la larghezza predefinita
                 ProcEdges e;
                 if (dbl) { sidebarEdgeReset(); layout(); }
@@ -565,6 +596,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_RBUTTONDOWN:
         tipHide();
+        if (!updPanelIn(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) updPanelDismiss(); // sul pannellino il destro non fa niente
         if (!UI.menu.open) actCancel(); // anche un clic destro annulla la conferma (DESIGN §5); il menu delle righe lo farebbe comunque
         if (UI.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) { menuClose(); menuAfter(); } // clic fuori: chiude; se è su una riga, WM_CONTEXTMENU ne apre uno nuovo lì
         return 0;
@@ -577,7 +609,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(hwnd, &c);
-        if (UI.menu.open) return 0;
+        if (UI.menu.open || updPanelIn(c.x, c.y)) return 0;
         if (perfIn(c.x, c.y)) { perfMenu(c.x, c.y, false); return 0; } // Prestazioni: "Per processore" (prestazioni.cpp)
         if (inHead(c.x, c.y)) { menuOpenHeader((float)c.x, (float)c.y); return 0; } // le colonne e il raggruppamento
         if (inList(c.x, c.y) && !statsCovers(c.x, c.y)) menuOpenRows(c.x, c.y, false); // quello della parte che si vede (menuRows)
@@ -597,6 +629,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) return 0; // lo zoom della lista non c'è
         POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(hwnd, &pt);
+        if (updPanelIn(pt.x, pt.y)) return 0; // sul pannellino di ⚙ non scorre ciò che sta sotto
         float lines = (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
         // Sopra la barra laterale scorre quella, se il contenuto non ci sta (finestra bassa)
         // La voce che arriva sotto il mouse fermo prende l'hover (DESIGN comune §7): il motore lo lascia all'app
@@ -620,6 +653,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_KEYDOWN: {
         tipHide();
+        // Esc chiude il pannellino di ⚙ e basta; ogni altro tasto (non un modificatore) lo chiude e prosegue
+        // (le ripetizioni di Esc tenuto premuto non arrivano al filtro, come dopo un menu)
+        if (A.updOpen && wp == VK_ESCAPE) { updPanelDismiss(); g_menuKeyHeld = VK_ESCAPE; return 0; }
+        if (wp != VK_SHIFT && wp != VK_CONTROL && wp != VK_MENU) updPanelDismiss();
         // Le ripetizioni automatiche (bit 30) di un tasto che ha chiuso il menu, o del tasto Menu, non fanno
         // niente: né annullano la conferma appena partita, né riaprono e richiudono il menu, né scrivono nel filtro
         bool repeat = (lp & (1 << 30)) != 0;
@@ -739,7 +776,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int mods = (GetKeyState(VK_CONTROL) < 0 ? KC : 0) | (GetKeyState(VK_SHIFT) < 0 ? KS : 0) | KA;
         bool repeat = (lp & (1 << 30)) != 0;
         if (msg == WM_SYSKEYDOWN && !UI.menu.open && shortcutCmd((UINT)wp, mods) == CMD_DETAIL) {
-            if (!repeat) { actCancel(); runCmd(CMD_DETAIL); } // tenuto premuto non lo apre e chiude di continuo
+            if (!repeat) { updPanelDismiss(); actCancel(); runCmd(CMD_DETAIL); } // tenuto premuto non lo apre e chiude di continuo
             return 0;
         }
         if (msg == WM_SYSCHAR && (wp == 'p' || wp == 'P') && mods == KA) return 0; // senza, Windows suona
@@ -784,6 +821,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_KILLFOCUS: // un'altra app davanti: tooltip e menu si chiudono, come in [z]f
         tipHide();
+        updPanelClose();
         g_menuKeyHeld = 0; // il rilascio del tasto andrà all'altra finestra
         menuClose();
         menuAfter();
@@ -792,6 +830,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     // cursore del filtro (appKeysElsewhere) si disegna qui. All'uscita ci pensa il nostro ciclo
     case WM_ENTERMENULOOP:
         A.sysMenu = true;
+        updPanelClose();
         UI.dirty = true;
         render(); // può aspettare il vsync, al massimo VSYNC_WAIT, una volta a menu
         break;
@@ -806,10 +845,21 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         m->ptMinTrackSize.y = (LONG)(ui::WINDOW_MIN_H * s);
         return 0;
     }
+    // Uscire durante lo scambio dell'exe (il consenso di Windows aperto) lascerebbe l'exe rinominato e il nuovo
+    // non arrivato: la finestra sparisce e il processo esce quando lo scambio è finito (appUpdateSwapEnded)
+    case WM_CLOSE:
+        if (updSwapRunning()) {
+            UI.closePending = true;
+            ShowWindow(hwnd, SW_HIDE);
+            return 0;
+        }
+        break;
     case WM_DESTROY:
 #ifdef ZF_DEV
         devFrameStats(); // core/loop.cpp: i tempi dei frame, riassunti nel registro
 #endif
+        winsRemove(hwnd); // niente più messaggi dal motore; quelli in coda li libera workDrain
+        restartKeep();    // dopo un aggiornamento: dove era la finestra e gli argomenti del processo nuovo
         if (A.reader) workEveryStop(*A.reader);
         if (A.svcReader) workEveryStop(*A.svcReader);
         workDrain(hwnd, WM_APP, WM_APP_LAST); // i risultati ancora in coda, liberati senza eseguirli
@@ -828,10 +878,12 @@ static bool appFrameHold() { return false; }
 // menu aperto, che il clic chiude e basta, e nemmeno al secondo clic di un doppio clic su di lui, che
 // appWndProc non conta; il destro fuori dal menu invece ne apre un altro su ciò che tocca, quindi è un clic lì
 static void appInput(UINT msg, WPARAM, LPARAM lp) {
+    if (msg == WM_NCLBUTTONDOWN) updPanelClose(); // anche un clic nella barra del titolo è un clic fuori
     const bool right = msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK;
     if (!right && msg != WM_LBUTTONDOWN && msg != WM_LBUTTONDBLCLK && msg != WM_MBUTTONDOWN && msg != WM_MBUTTONDBLCLK) return;
     const int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
     if (UI.menu.open && !(right && !menuInside(x, y))) return;
+    if (A.updOpen && (!right || updPanelIn(x, y))) return; // come col menu: il clic chiude, o agisce sul pannellino, e basta
     if (msg == WM_LBUTTONDBLCLK && nowMs() - g_menuClickAt < GetDoubleClickTime()) return;
     if (!appBusy() && !filterFieldAt(x, y)) tableFilterBlur(A);
 }
@@ -854,8 +906,10 @@ static void appResized() {
     layout();
 }
 static void appDpiChanged() { layout(); }
-// [z]t non ha ancora l'aggiornamento (main.cpp): nessuno scambio dell'exe da aspettare per chiudersi
-static void appUpdateSwapEnded() {}
+// Lo scambio dell'exe è finito, riuscito o no: una finestra chiusa che aspettava per uscire esce adesso
+static void appUpdateSwapEnded() {
+    if (UI.closePending) DestroyWindow(UI.hwnd);
+}
 static void appStatsRows(StatsRows& s, int part) {
     if (part == STATS_TOP) {
         s.head(L"Processi");
@@ -907,16 +961,23 @@ static void appSettingsSaving() {}
 static void appSettingsOtherBefore() {}
 static void appSettingsOther(bool font) { if (font) layout(); }
 static void appFontSize(int px) { F.px = px; fontCreate(UI.scale); layout(); tableEnsureVisible(A, A); }
-static bool appSlowPath(const std::wstring&) { return false; }
-static std::string appRestartSave() { return std::string(); }
-static std::wstring appRestartArgs() { return std::wstring(); }
+// L'exe su una rete o un disco ottico: lì niente scambio. GetDriveTypeW legge la tabella dei volumi, non il disco
+static bool appSlowPath(const std::wstring& p) {
+    if (p.size() >= 2 && p[0] == L'\\' && p[1] == L'\\') return true;
+    if (p.size() < 2 || p[1] != L':') return false;
+    wchar_t root[4] = { p[0], L':', L'\\', 0 };
+    UINT t = GetDriveTypeW(root);
+    return t == DRIVE_REMOTE || t == DRIVE_CDROM;
+}
+static std::string appRestartSave() { return std::string(); } // la parte e il filtro passano negli argomenti
+static std::wstring appRestartArgs() { return restartViewArgs(A.part, A.filter); }
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
 static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
 // Il cursore del filtro si disegna solo dove va ciò che si scrive (DESIGN comune §7, "campo del filtro"). In [z]t
 // ciò che si scrive va altrove solo con un menu: quello del motore lo sa da sé, resta quello di sistema di Windows.
 // Non ci sono pannelli che prendono i tasti, rinomine, menu a comparsa né una seconda lista in vista
 static bool appKeysElsewhere(const TableFilterBar&) { return A.sysMenu; }
-static void appMenuOpened() {}                        // appMenuExec è in azioni.cpp
+static void appMenuOpened() { updPanelClose(); }      // un menu e il pannellino di ⚙ non stanno insieme (appMenuExec è in azioni.cpp)
 static void appMenuFrame(double) {}
 static float appMenuItemDraw(int, float, float, float textEnd, bool) { return textEnd; }
 static bool appMenuKey(WPARAM) { return false; }
@@ -932,6 +993,9 @@ static bool appTipWait() {
 // I tooltip della tabella del motore, e quello dello scudo
 static bool appTipBuild() {
     switch (T.kind) {
+    case TIP_SIDE_OPTIONS: // ⚙: il tooltip è del motore (la versione nuova, se c'è il pallino)
+        sidebarTipOptions(std::wstring(), updBadge() ? updMenuLabel() : std::wstring());
+        return true;
     case TIP_SHIELD:
         T.rows.clear(); // tipRow aggiunge: le righe del tooltip di prima non si svuotano da sole
         T.title = L"Diritti di amministratore";

@@ -22,7 +22,7 @@ static const wchar_t* const kPartNames[PART_COUNT] = { L"Processi", L"Servizi", 
 static float sideTotalsY() {
     const Sidebar& s = UI.sidebar;
     float items = s.itemH * PART_COUNT, block = s.itemH * TOT_COUNT;
-    return std::max(items + px(ui::GAP_L), (s.bottom - s.top) - block - px(ui::GAP_M));
+    return std::max(items + px(ui::GAP_L), (s.listBottom - s.top) - block - px(ui::GAP_M)); // sopra la barra di ⚙
 }
 static float sideContentH() { return sideTotalsY() + UI.sidebar.itemH * TOT_COUNT + px(ui::GAP_M); }
 
@@ -92,7 +92,7 @@ static float sideTotalUse(int i) {
 }
 
 static void drawSidebar(double dt) {
-    if (UI.sidebar.w <= 0) return;
+    if (!UI.sidebar.visible) return; // chiusa: resta la banda, che disegna sidebarFootDraw (render.cpp)
     SidebarPen pen = sidebarDrawBegin(dt, A.colDrag == EDGE_SIDE);
     // Le voci di [z]t non hanno un'icona della shell: il nome comincia al margine (indent toglie lo spazio
     // dell'icona che il motore lascia)
@@ -162,4 +162,58 @@ static void sideTotalTip(int i) {
         break;
     }
     tipRow(L"", L"Clic: Prestazioni");
+}
+
+// --- il pannellino di ⚙ (DESIGN §3): la riga della versione del motore (core/update.cpp) sopra ⚙ -----
+// ⚙ lo apre e lo richiude; si chiude con Esc, un clic fuori (che non fa altro) o perdendo il fuoco
+static void updPanelClose() {
+    if (!A.updOpen) return;
+    A.updOpen = false;
+    A.updHot = UPD_HIT_NONE;
+    UI.dirty = true;
+}
+static void updPanelToggle() {
+    if (A.updOpen) { updPanelClose(); return; }
+    actCancel();
+    tipHide();
+    A.updOpen = true;
+    A.updAt = nowMs();
+    A.updHot = UPD_HIT_NONE;
+    A.updFade = HoverFade();
+    UI.dirty = true;
+}
+static bool updPanelIn(int x, int y) { return A.updOpen && x >= A.updX && x < A.updX + A.updW && y >= A.updY && y < A.updY + A.updH; }
+static void updPanelMove(int x, int y) {
+    int hot = updPanelIn(x, y) ? updRowAt(A.updRow, x, y) : UPD_HIT_NONE;
+    if (hot != A.updHot) { A.updHot = hot; UI.dirty = true; }
+}
+static void updPanelClick(int x, int y) {
+    int at = updRowAt(A.updRow, x, y);
+    if (at == UPD_HIT_VERSION) updOpenRelease();
+    else if (at == UPD_HIT_ACTION) updClick();
+}
+static void drawUpdPanel(double dt) {
+    if (!A.updOpen) return;
+    hoverFadeUpdate(A.updFade, A.updHot == UPD_HIT_NONE ? -1 : A.updHot, dt);
+    PanelEnter e = panelEnter(A.updAt, ui::DUR_MENU);
+    float pad = px(ui::GAP_M), rowH = UI.rowH;
+    float ox = 0, oy = 0, ow = 0, oh = 0;
+    sidebarOptionsRect(ox, oy, ow, oh);
+    float x = px(ui::GAP_XS), h = rowH + px(ui::GAP_XS) * 2, y = oy - h - px(ui::GAP_XS) - e.dy;
+    // La riga senza limite di testo: il pannello è largo quanto lei
+    UpdRow r = updRowLayout(x + pad, y + px(ui::GAP_XS), rowH, (float)G.w);
+    float w = r.ix + r.iw + pad - x;
+    drawPanel(x, y, w, h, px(ui::R_M), e.k);
+    auto hov = [&](float hx, float hw, int id) {
+        float a = hoverAlpha(A.updFade, id);
+        if (a > 0 && hw > 0) rrect(hx, r.iy, hw, rowH, px(ui::R_S), fadeA(C_HOVER_PANEL, a * e.k));
+    };
+    hov(r.thx, r.thw, UPD_HIT_VERSION);
+    hov(r.ihx, r.ihw, UPD_HIT_ACTION);
+    updRowDraw(r, e.k);
+    A.updRow = r;
+    A.updX = x;
+    A.updY = y;
+    A.updW = w;
+    A.updH = h;
 }
