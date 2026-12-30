@@ -74,6 +74,10 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   si lancia da solo. Lo stato della tastiera che scrive (`premuti`, `con`) può non tenere un tasto: sul PC di prova
   restano modificatori e Invio, non lettere, frecce, Canc e tasto Menu (`premuti` si ferma). Per quelli serve un
   cambio nella copia finta;
+- `gesti.py` (223): i gesti a messaggi e la cattura in un posto solo, con DLL sue; lo importano `finestra-prova.py`,
+  `confronto-prova.py` e `finti.py`, non si lancia da solo;
+- `fermata-prova.py` (223): la fermata dei gesti di `finti.Finestra` senza finestre né gesti veri (user32 sostituito,
+  le cartelle «fuori» sono solo nomi); pochi secondi, si lancia quando cambia `finti.py`;
 - `menu-lista-prova.py`: il menu della lista si chiude se cambia ciò su cui agirebbe; a soli messaggi, con Cestino e
   appunti finti (la copia di `finti.py`, che compila da sé);
 - `filtro-casella-prova.py` (177): la casella del campo del filtro a soli messaggi (lista, anteprima, schede,

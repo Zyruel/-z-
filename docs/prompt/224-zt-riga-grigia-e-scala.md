@@ -1,5 +1,5 @@
 # 224 · [z]t: la riga del processo finito se ne va anche da una vista filtrata, e `--scala` vale per la finestra
-Stato: pronto · Dopo: 223 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · Dopo: 223 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Le due voci di [z]t in `da-sistemare.md` sono corrette.
