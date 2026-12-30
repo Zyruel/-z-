@@ -44,24 +44,3 @@ Le altre di `prove\motore-prove.py` passano; queste tre Windows non le lascia pa
 altro, e lo script le dà per non provate:
 - da un terminale in primo piano, `python -I -X utf8 prove/motore-prove.py`: `popup`, `icona` e `solo-icona` `ok`
   (`popup` provata solo sulle righe di giri vecchi del registro, `icona` mai per intero).
-
-## Il tasto Menu apre il menu una volta (z-f-dev, dicembre 2026)
-
-Provato a messaggi (`prove\filtro-casella-prova.py --caso "tasto Menu"`), con il `WM_CONTEXTMENU` del rilascio mandato
-dalla prova. Col tasto vero, finestra davanti:
-- premere Menu, poi ↓ tenendolo premuto, poi rilasciarlo: il menu resta sulla seconda voce, non torna alla prima;
-- a menu aperto, Menu di nuovo: si chiude e non si riapre.
-
-## A che punto è il confronto (prompt 182, z-f-dev, dicembre 2026)
-
-Provato a messaggi (`prove\confronto-messaggi-prova.py avanzamento`): anello, ⋯, conteggi nella barra, cambi a metà. I
-tooltip vogliono il mouse vero:
-- con «Per contenuto» acceso e una lettura lunga, mouse fermo sull'anello: «In lettura», sotto «Si sta leggendo il
-  contenuto»; su ⋯: «In coda», sotto «Si legge dopo le altre»;
-- senza «Per contenuto», sull'anello: «In lettura», sotto «Si sta guardando dentro la cartella».
-
-## Il confronto: le righe vuote, lo scorrimento comune e i gesti (prompt 146c, z-f-dev, dicembre 2026)
-
-- [ ] Un file trascinato col mouse vero su una riga vuota dell'altro riquadro del confronto va nella cartella di quel
-  lato (con Ctrl lo copia, senza lo sposta); sulla riga vuota dello stesso lato non fa niente. A messaggi
-  `confronto-prova.py gesti` prova solo che cosa farebbe il rilascio (`dropProbe`), non il gesto (OLE).

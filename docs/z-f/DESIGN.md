@@ -1446,7 +1446,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     con Esc, un clic fuori o la perdita del fuoco; frecce, Invio e mouse come nel menu contestuale.
     Aperto con la tastiera (anche il tasto Menu) ha evidenziata la prima voce attiva (DESIGN comune §7).
   - **Compare già disegnato**, senza l'entrata in dissolvenza del pannello (è la finestra a comparire),
-    con gli angoli arrotondati di Windows 11.
+    con gli angoli e l'ombra degli altri pannelli (DESIGN comune §7, «Menu a comparsa»).
   - **Le voci:** i preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì;
     poi un separatore, le voci fisse **Nuova finestra** e **Opzioni…**, un altro separatore e
     **Chiudi**, che toglie e sta in un gruppo suo come le altre azioni che tolgono (`docs/core/DESIGN.md`

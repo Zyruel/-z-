@@ -265,11 +265,10 @@ funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
   dalla tastiera; un processo che parte solo per il menu, WARP, come il launcher con [z]f spento, chiuso
   da sé dopo 0,6 s). `--prova-icone-menu` disegna le icone delle voci-file in un frame della finestra
   principale, senza primo piano (programma, testo, .exe e .lnk che non ci sono).
-- **Misurato** (18/12/2026, 175%, `motore-minimo --solo-popup`), primo frame con il processo che parte
-  solo per il menu: mediana 46,5 ms su 12 (35,8–52,3); quasi tutto è la creazione del device WARP
-  (14–44 ms su 50). Con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo; a PC
-  occupato 18–43). Le misure del launcher di [z]f, che usa questo menu, sono in «Il launcher: l'icona e
-  il menu dei preferiti».
+- **Misurato** (31/12/2026, 100%, `motore-minimo --prova-popup`), con il processo già acceso: primo frame
+  16,6–21,7 ms dalla richiesta (7 menu). Preparare la finestra trasparente (`gfxCompose`, dentro il
+  blocco del contesto) costa 0,7–1,1 ms, una volta 5,6 (8 lanci solo menu). Le misure del launcher di
+  [z]f, che usa questo menu, sono in «Il launcher: l'icona e il menu dei preferiti».
 
 **L'avviso a comparsa** (`popupNoticeShow`, in fondo a `core/popup.cpp`): una finestra con gli avvisi
 dell'app, fuori da ogni finestra dell'app, che non prende mai il fuoco né la tastiera (`WS_EX_NOACTIVATE`,
@@ -321,8 +320,8 @@ spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non
   poi cinque avvisi e i clic ravvicinati, con i punti dello schermo che avrebbe dato il mouse: sullo stesso
   punto il secondo non fa niente e il terzo toglie una riga, su un altro toglie un'altra riga) e Ctrl+N / Ctrl+Maiusc+N a mano. Il mouse sopra (che non scada, il tempo
   contato) si prova solo con il mouse vero.
-- **Misurato** (18/12/2026, 100%, processo acceso, WARP del processo): primo frame dalla richiesta 6,4–14,2 ms
-  su 3 prove; altezza 35 px con un avviso e 62 con due, a 16 px dall'angolo; sparisce 4,6 s dopo
+- **Misurato** (31/12/2026, 100%, processo acceso, WARP del processo): primo frame dalla richiesta 9,6–13,4 ms
+  su 2 prove; altezza 35 px con un avviso e 62 con due, a 16 px dall'angolo; sparisce 4,6 s dopo
   il primo (il secondo, d'errore, arriva dopo 0,6 s e dura 4 s).
 
 **L'icona nell'area di notifica** (`core/tray.cpp`, D-029 in `locale/decisioni.md`): nel motore perché
@@ -4469,8 +4468,8 @@ di comando.
   creato dal motore, `popupGfx`). Il processo finisce con il menu, o con il suo avviso a comparsa.
 - **Misurato** (18/12/2026, `z-f-dev.exe`, 175%, PC fermo, 20 preferiti, voce del registro «menu a
   comparsa: primo frame»):
-  - processo spento (`--menu=300,300`): mediana 41,8 · 40,0 · 42,3 ms in tre giri di 8 (35–82); quasi
-    tutto è il WARP. Leggere `impostazioni.txt`, `preferiti.txt` e i tipi delle unità costa 0,35 ms, ora
+  - processo spento (`--menu=300,300`, 31/12/2026, 100%): mediana 50,1 ms su 10 (43,8–63,3), 53,9 ms per la
+    1.0.0-beta.18 negli stessi giri alternati; quasi tutto è il WARP. Leggere `impostazioni.txt`, `preferiti.txt` e i tipi delle unità costa 0,35 ms, ora
     in parallelo alla finestra. Con la lettura rallentata di 400 ms (prova) il menu si apre dopo 150 ms
     con le sole voci fisse;
   - [z]f acceso (`--principale`, il menu chiesto a lui con `.menu`): 13,8 ms su 10 (13,4–15,1), più i
