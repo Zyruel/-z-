@@ -372,7 +372,7 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     case WM_APP_UPDATE: onUpdate((UpdJob*)lp); return true;
     case WM_APP_UPDCLEAN: onUpdClean(wp); return true;
     case WM_APP_UPDSWAP: appUpdateSwapEnded(); return true;
-    case WM_APP_UPDOPEN: notice(L"Impossibile aprire la pagina (errore " + std::to_wstring((DWORD)wp) + L")", false); return true;
+    case WM_APP_UPDOPEN: notice(std::wstring(kUpdOpenFail) + L" (errore " + std::to_wstring((DWORD)wp) + L")", false); return true;
     case WM_TIMER:
         // Senza UI.dirty: ciò che cambia la finestra (gpuAdopt, il passaggio WARP → GPU) lo imposta da sé; un tentativo
         // rimandato (menu aperto) non ha niente da disegnare ogni GPU_REGAIN

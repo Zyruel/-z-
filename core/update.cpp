@@ -1098,19 +1098,36 @@ static void updCleanRun(std::unique_ptr<UpdClean> c) {
     if (removed || left || c->restartPid) PostMessageW(c->hwnd, WM_APP_UPDCLEAN, left ? 1 : 0, 0);
 }
 
-// La pagina di una Release nel browser, o la cartella degli aggiornamenti: ShellExecute aspetta la shell,
+// Apre con la shell, dal thread che la chiama (mai il thread UI): un file con la sua app, un indirizzo.
+// 0 se riuscito, altrimenti il codice di Windows. quiet: la shell non mostra la sua finestra d'errore,
+// perché l'errore lo dice chi chiama (un avviso solo)
+static DWORD shellOpenNow(const wchar_t* path, bool quiet = false) {
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    SHELLEXECUTEINFOW sei = { sizeof(sei) };
+    sei.fMask = SEE_MASK_NOASYNC | (quiet ? SEE_MASK_FLAG_NO_UI : 0); // NOASYNC: il thread finisce subito dopo
+    sei.lpVerb = L"open";
+    sei.lpFile = path;
+    sei.nShow = SW_SHOWNORMAL;
+    bool ok = ShellExecuteExW(&sei) != 0;
+    DWORD e = ok ? 0 : GetLastError();
+    if (SUCCEEDED(co)) CoUninitialize();
+    return ok ? 0 : (e ? e : ERROR_GEN_FAILURE); // un errore senza codice si dice lo stesso
+}
+
+// La pagina di una Release nel browser, o la cartella degli aggiornamenti: la shell può far aspettare,
 // quindi su un thread; se non va lo dice la finestra (WM_APP_UPDOPEN)
+#ifdef ZF_UPD_SOURCE
+static const wchar_t kUpdOpenFail[] = L"Impossibile aprire la cartella degli aggiornamenti";
+#else
+static const wchar_t kUpdOpenFail[] = L"Impossibile aprire la pagina";
+#endif
 struct UpdUrl { HWND hwnd; std::wstring url; };
 static void updUrlRun(std::unique_ptr<UpdUrl> u) {
-    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    bool ok = (INT_PTR)ShellExecuteW(nullptr, L"open", u->url.c_str(), nullptr, nullptr, SW_SHOWNORMAL) > 32;
-    DWORD err = ok ? 0 : GetLastError();
-    if (SUCCEEDED(co)) CoUninitialize();
-    if (!ok) PostMessageW(u->hwnd, WM_APP_UPDOPEN, err ? err : ERROR_GEN_FAILURE, 0); // un errore senza codice si dice lo stesso
+    if (DWORD err = shellOpenNow(u->url.c_str(), true)) PostMessageW(u->hwnd, WM_APP_UPDOPEN, err, 0);
 }
 static void updOpenUrl(const std::wstring& url) {
     std::unique_ptr<UpdUrl> u(new UpdUrl{ UI.hwnd, url });
-    if (!workStart<updUrlRun>(u)) workStartFailed(L"Impossibile aprire la pagina");
+    if (!workStart<updUrlRun>(u)) workStartFailed(kUpdOpenFail);
 }
 // Il clic sulla versione: le novità e il download di questa
 [[maybe_unused]] static void updOpenRelease() { updOpenUrl(kUpdThisRelease); }
