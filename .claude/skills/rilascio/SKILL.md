@@ -39,6 +39,7 @@ del tag (D-013, D-014 in `locale/decisioni.md`): `core/update.cpp`, comune, guar
 | App | Versione | Prefisso del tag | File della Release | Note |
 | --- | --- | --- | --- | --- |
 | [z]f | `ZF_VERSION` in `app/z-f/id.h` | `ZF_TAG_RELEASE` in `app/z-f/id.h` (`v`, poi `z-f-v`; i tag: `'v*' 'z-f-v*'`) | `z-f-$V.exe`, `z-f-$V.exe.sig` | `NOVITA.md` |
+| [z]t | `ZF_VERSION` in `app/z-t/id.h` | `ZF_TAG_RELEASE` in `app/z-t/id.h` (`z-t-v`; i tag: `'z-t-v*'`) | `z-t-$V.exe`, `z-t-$V.exe.sig` | `docs/z-t/NOVITA.md` |
 
 Un'app nuova si aggiunge qui al suo primo rilascio, con la sua riga (i tag: `'<prefisso>*'`); i
 passi sotto sono scritti per [z]f e valgono per una sola app: con più app, la sezione "Più app in
