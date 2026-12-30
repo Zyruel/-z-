@@ -4128,7 +4128,8 @@ F12):
     e dentro uno zip il lancio usa il profilo dell'utente (`USERPROFILE`), come Esegui, e i nomi senza
     percorso si cercano solo nel PATH. Se al momento di "Esegui", o dell'Invio sulla riga di uno zip
     trovato con la verifica, la cartella aperta è un'altra (rinominata con "Vai a" aperto), la verifica
-    si rifà e l'Invio la aspetta (`gotoRunReask`);
+    si rifà e l'Invio la aspetta (`gotoRunReask`). Il Tab sulla riga di quello zip rifà la verifica allo
+    stesso modo e non scrive nel campo il percorso di prima (`gotoComplete`);
   - la riga ("Esegui:", `GoRes::dir == -3`, icona del file con le regole della lista: `iconForFile`) si
     inserisce in cima a `gotoSearch` se l'esito è per il testo scritto; arrivando dopo il tasto,
     `onGotoRun` rifà la ricerca e la rende la voce attiva, salvo che si sia già scelta un'altra voce.

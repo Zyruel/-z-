@@ -27,13 +27,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **`/controllo`, «Eccezioni scritte»: mancano due righe** (rilascio della beta.18). Testo da aggiungere in
-  `.claude/skills/controllo/SKILL.md` (una sessione figlia non può scriverlo):
-  - `dropProbe` (`app/z-f/drag.cpp`, solo `ZF_DEV`) legge il file di `ZF_PROVA_RILASCIO` sul thread
-    dell'interfaccia: la prova lo chiede con un messaggio e aspetta la risposta.
-  - `CmpVisit` (`app/z-f/app.h`): il thread del confronto scrive la visita in corso e il thread dell'interfaccia la
-    legge (timer 28) senza `PostMessage`, con operazioni atomiche: una visita ferma in una sola chiamata del disco
-    non manda messaggi.
+- [ ] **[z]f: «Vai a», il Tab sulla riga di uno zip con la cartella rinominata non dà segno mentre si riverifica**
+  (revisione del 222; dubbio, non provato su una rete). `gotoComplete` (`goto.cpp`): sulla riga di uno zip il Tab rifà
+  la verifica e non fa altro. Su disco la riga cambia subito; con una verifica lenta (zip su un server) fino all'esito
+  non si vede niente (DESIGN §7, *Avvisi*) e il Tab va ripetuto.
 
 - [ ] **[z]t: la riga grigia di un processo finito resta in una vista filtrata** (218, visto da `zt-blocco-prova.py`; ramo
   `dev-zt`). Con un filtro attivo e dopo aver usato la tastiera, la riga è rimasta oltre 15 secondi. Causa non cercata:

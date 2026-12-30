@@ -968,8 +968,9 @@ static void carryRows() {
     }
     check(!bad, "righe portate, 200 giri a caso per lato");
 
-    // La misura delle righe portate con molte voci nuove (ARCHITETTURA, «La rilettura»): 100000 per lato, poi la
-    // lista di sinistra riletta con 100000 in più mescolate alle altre, già per nome e (il caso peggiore) a caso
+    // La misura delle righe portate con molte voci nuove (ARCHITETTURA, «Le voci nuove di una rilettura»): 100000 per
+    // lato, poi la lista di sinistra riletta con 100000 in più mescolate alle altre, già per nome e (il caso peggiore)
+    // a caso
     for (bool caso : { false, true }) {
         std::vector<Fi> prima, dopo;
         for (int i = 0; i < 200000; i++) {

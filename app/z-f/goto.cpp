@@ -1056,6 +1056,9 @@ static void gotoExec(int i, bool newTab) {
 // Tab: la voce diventa il testo, con "\" in fondo: si vedono le sue sottocartelle
 static void gotoComplete() {
     if (GT.hot < 0 || GT.hot >= (int)GT.res.size() || GT.res[GT.hot].dir == -3) return; // "Esegui" non è una cartella
+    // La riga di uno zip con la cartella rinominata ha il percorso di prima (gotoExec): la verifica si rifà e questo
+    // Tab non fa altro; il successivo, a esito arrivato, completa la riga nuova
+    if (gotoRunRow(GT.hot) && (gotoRunReask() || gotoRunPending())) return;
     std::wstring p = gotoResPath(GT.res[GT.hot]);
     if (p.empty()) return; // Questo PC
     if (p.back() != L'\\') p += L'\\';
