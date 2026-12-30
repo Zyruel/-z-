@@ -7,7 +7,7 @@
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
+| [225 · [z]f usa la riga della versione del motore](225-zf-riga-versione-motore.md) | pronto | 108 | — |
 
 ## Il modello
 
