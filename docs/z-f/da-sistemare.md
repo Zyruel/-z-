@@ -14,16 +14,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Menu del launcher: un preferito-file con l'icona sua che non esiste più resta senza icona** (prova 170,
-  30/12/2026). Con `blocco.exe`, `collegamento.lnk` e `icona.exe` cancellati, il menu a comparsa lascia vuoto il
-  posto dell'icona, la barra laterale ne mostra una. `popupItemIcon` (`core/popup.cpp`) prende l'icona dal file
-  (`iconReal`); quella del tipo (`iconExt`) è solo per gli altri. È voluto, o si ripiega sull'icona del tipo?
-  Scelta da fare (Zyruel, 30/12/2026: la gestisce un'altra sessione):
-  - **icona del tipo** (*Proposta* di Claude): il menu ripiega su `iconExt` come la barra laterale; modifica a
-    `core/popup.cpp`, quindi su `dev-core`;
-  - **resta vuota:** nessuna modifica; si scrive in DESIGN comune §7 che il posto vuoto è voluto.
-
 ## Da correggere
+
+- [ ] **Menu del launcher: un preferito-file con l'icona sua che non esiste più resta senza icona** (prova 170; prompt
+  221, `dev-core`). Deciso da Zyruel il 30/12/2026: si ripiega sull'icona del tipo (`iconExt`), motivo: il menu si
+  comporta come la barra laterale. Non scelta: lasciare il posto vuoto.
 
 - [ ] **[z]f: `/code-review` e `/controllo` della 1.0.0-beta.18, rilievi minori non corretti** (rilascio della beta.18).
   - `goto.cpp` (`gotoExec`): la riga di uno zip (`dir == -2`) non rifà la verifica se la cartella aperta cambia nome.
