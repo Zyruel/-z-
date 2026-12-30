@@ -235,7 +235,9 @@ funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
   `appFrameBegin`, `appFrameHold`, `appAnimating`, `appAnimEnd`, `appMenuOpened`, `appMenuQuery`,
   `appMenuKey`, `appMenuFrame`, `appMenuItemDraw`, `appItemIcon` e `appMenuExec`: la scelta passa da
   `popupChosen`, le icone da `popupItemIcon` (cartella, unità, file, spunta: più semplici delle regole
-  dell'elenco di un'app).
+  dell'elenco di un'app). Un file con l'icona per file che la shell non dà (non c'è più) ripiega su
+  `iconExt`: `popupItemIcon` lo vede con `iconFailed` (`core/icons.cpp`, stato 3 della cache), senza
+  guardare il disco.
 - **Grafica:** il device del processo (`devCurrent`) se c'è, se no un WARP creato per la finestra
   (`gdevCreate(true)`, non pubblicato, liberato da `gfxRelease`); nessun cambio di GPU né recupero:
   persa la scheda video il menu si chiude.
@@ -245,7 +247,8 @@ funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
   Ctrl+Maiusc+P, o dal menu della finestra), `--prova-popup` (con la finestra e il device del processo:
   i tasti mandati alla finestra del menu, «prova popup: …» nel registro) e `--solo-popup=x,y[,k]` (k = 1:
   dalla tastiera; un processo che parte solo per il menu, WARP, come il launcher con [z]f spento, chiuso
-  da sé dopo 0,6 s).
+  da sé dopo 0,6 s). `--prova-icone-menu` disegna le icone delle voci-file in un frame della finestra
+  principale, senza primo piano (programma, testo, .exe e .lnk che non ci sono).
 - **Misurato** (18/12/2026, 175%, `motore-minimo --solo-popup`), primo frame con il processo che parte
   solo per il menu: mediana 46,5 ms su 12 (35,8–52,3); quasi tutto è la creazione del device WARP
   (14–44 ms su 50). Con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo; a PC
@@ -287,6 +290,9 @@ spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non
   solo la propria richiesta (il suo posto è fisso: senza thread nessuno prende dalla coda). Se altri
   thread hanno messo la loro dopo, vedendo il thread «in corso», riprova una volta a far partire il
   thread per loro; se fallisce anche quello restano in coda per il prossimo avviso, col `t0` rifatto.
+- **Chi aspetta gli avvisi:** `popupNoticeBusy` è true dalla richiesta alla fine del thread
+  (`g_noticeRunning`, sotto lo stesso lock): chi sta per finire, e con lui il processo, lo guarda ogni
+  `POPNOTICE_POLL`.
 - **Perché ogni app include `core/popup.cpp`** (a differenza di `tray.cpp`): `core/loop.cpp` chiama
   `popupNoticeDraw`, `core/menu.cpp` e `core/draw.cpp` `popupChosen` e `popupItemIcon`, con chiamate
   dirette (CLAUDE.md). Per non includerlo ci vorrebbero tre `#ifdef` nel motore e un interruttore in

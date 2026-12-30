@@ -438,7 +438,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     dell'app (il suo stato su quel thread non c'è: `UI.popupWin`). Le icone di una voce sono semplici
     (`PopupItem::icon`: cartella, unità, spunta, file, con il percorso; `slow` per un'unità di rete o
     ottica); i dettagli di un'app (le
-    icone del suo elenco) non ci sono;
+    icone del suo elenco) non ci sono. Un file con l'icona sua che la shell non dà (di solito non c'è
+    più) mostra quella del tipo, come nella barra laterale; mentre la sua arriva il posto resta vuoto;
   - **grafica:** il dispositivo del processo se c'è, se no un WARP creato per la finestra e liberato con
     lei. Il primo frame si conta dalla
     richiesta, o dalla creazione del processo se il processo è partito solo per il menu: nel
@@ -473,7 +474,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     l'ultima; il testo comincia a `PAD_X`. La finestra non ha il pannello F12: la misura è nel registro;
   - **chi lo chiede:** un thread qualsiasi, anche quello dell'interfaccia: `popupNoticeShow` mette la
     richiesta in coda e non aspetta niente (nessun lock tenuto più del tempo di spostare un vettore). La
-    finestra ha un thread suo, che nasce col primo avviso e finisce con l'ultimo. Il carattere, la
+    finestra ha un thread suo, che nasce col primo avviso e finisce con l'ultimo. La finestra sparisce col
+    processo: chi sta per finire aspetta che `popupNoticeBusy` sia falso (un avviso a schermo, o in
+    attesa di comparire), senza leggere lo stato del motore. Il carattere, la
     dimensione e le animazioni sono quelli della richiesta con cui nasce la finestra (`PopupNoticeReq`);
   - **niente di quello dell'app:** nessun tooltip né richiamo (il suo stato su quel thread non c'è: `UI.popupWin`,
     `UI.noticeWin`); grafica come il menu a comparsa (il dispositivo del processo se c'è, se no un WARP suo).

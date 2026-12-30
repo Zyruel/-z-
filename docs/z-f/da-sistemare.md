@@ -16,10 +16,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **Menu del launcher: un preferito-file con l'icona sua che non esiste più resta senza icona** (prova 170; prompt
-  221, `dev-core`). Deciso da Zyruel il 30/12/2026: si ripiega sull'icona del tipo (`iconExt`), motivo: il menu si
-  comporta come la barra laterale. Non scelta: lasciare il posto vuoto.
-
 - [ ] **[z]f: `/code-review` e `/controllo` della 1.0.0-beta.18, rilievi minori non corretti** (rilascio della beta.18).
   - `goto.cpp` (`gotoExec`): la riga di uno zip (`dir == -2`) non rifà la verifica se la cartella aperta cambia nome.
     Invio dopo la rinomina darebbe «percorso non trovato»; caso stretto, non provato.

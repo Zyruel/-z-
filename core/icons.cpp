@@ -395,6 +395,13 @@ static const IconEntry* iconReal(const std::wstring& path, bool slow) {
     bool overlay = dot && (!_wcsicmp(dot, L".lnk") || !_wcsicmp(dot, L".url"));
     return iconForKey(path, path, 0, false, overlay, slow);
 }
+// La shell non ha dato l'icona di questa chiave: con un percorso vero, di solito il file non c'è più. Non si
+// richiede finché la cache non si azzera (iconsForget), quindi chi vuole un ripiego lo decide qui, senza
+// guardare il disco
+static bool iconFailed(const std::wstring& key) {
+    auto it = I.cache.find(key);
+    return it != I.cache.end() && it->second.state == 3;
+}
 // Quella del tipo, per estensione
 static const IconEntry* iconExt(const wchar_t* name) {
     const wchar_t* dot = wcsrchr(name, L'.');
