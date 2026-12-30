@@ -39,6 +39,7 @@
 #include <bcrypt.h>         // aggiornamento: impronta SHA-256 e firma ECDSA dell'exe scaricato
 #include <psapi.h>          // solo K32GetProcessMemoryInfo, che è in kernel32 (pannello F12)
 #include <d3d11.h>
+#include <dcomp.h> // le finestre trasparenti (gfx.cpp); dcomp.dll si carica solo lì
 #include <dxgi1_3.h>
 #include <stdint.h>
 #include <stdio.h>

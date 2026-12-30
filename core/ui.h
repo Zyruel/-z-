@@ -99,6 +99,8 @@ struct UiState {
     bool menuWin = false;     // la finestra è solo un menu (in [z]f quello del launcher): disegna solo il menu, niente lista né barre
     bool popupWin = false;    // è una finestra a comparsa del motore (core/popup.cpp: il menu, con menuWin, o l'avviso, con noticeWin): il suo thread non ha lo stato dell'app, quindi il motore non ne chiama i richiami (appFrameBegin, appMenuExec…)
     bool noticeWin = false;   // è l'avviso a comparsa (popupWin e non menuWin): il frame disegna popupNoticeDraw, niente menu né app
+    bool alphaWin = false;    // finestra a comparsa trasparente: il frame parte vuoto (alfa 0), la finestra è il pannello più shadowW × shadowH
+    int shadowW = 0, shadowH = 0; // il margine a destra e sotto per l'ombra del pannello, pixel (0 se la finestra è opaca)
 
     // Scala e tema
     float scale = 1.0f;

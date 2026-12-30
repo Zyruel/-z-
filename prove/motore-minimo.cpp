@@ -107,6 +107,9 @@
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
+//   - --prova-icone-menu (prompt 221): le icone dei file del menu a comparsa (popupItemIcon) disegnate in questa
+//     finestra, senza primo piano: il programma stesso ha la sua, un testo, un .exe e un .lnk che non ci sono
+//     quella del tipo; «prova icone menu: …» nel registro, 1 se l'icona è disegnata, poi chiude
 //   - --prova-popup: dopo i primi frame sul renderer definitivo apre più volte il menu a comparsa in (120, 120)
 //     e un thread manda tasti alla sua finestra (aperto dalla tastiera Invio sceglie la prima voce, dal mouse
 //     no; con la ricerca Alt+lettera, F10 e Alt+F4 lo chiudono, Alt e Alt+Maiusc e una lettera no; la
@@ -891,9 +894,14 @@ static DWORD WINAPI noticeProbeThread(void*) {
     if (!w) { hitchLog("prova avviso: non compare", 0, 0); PostMessageW(g_noticeProbeMain, WM_CLOSE, 0, 0); return 0; }
     for (int i = 0; i < 250 && !IsWindowVisible(w); i++) Sleep(20);
     Sleep(150); // un po' dopo la comparsa: se prendesse il fuoco, qui lo si vede
+    hitchLog("prova avviso: occupato a schermo", popupNoticeBusy(), 0);
     RECT rc, work;
     GetWindowRect(w, &rc);
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    // La finestra è il pannello più il margine dell'ombra, a destra e sotto: le misure sono del pannello
+    int sx = (int)floorf(ui::SHADOW_X * scaleSystem()), sy = (int)floorf(ui::SHADOW_Y * scaleSystem());
+    rc.right -= sx;
+    rc.bottom -= sy;
     hitchLog("prova avviso: fuoco", GetForegroundWindow() == g_noticeProbeFg, nowMs() - g_noticeProbeT0);
     hitchLog("prova avviso: attivabile", (GetWindowLongW(w, GWL_EXSTYLE) & WS_EX_NOACTIVATE) == 0, 0); // 0: WS_EX_NOACTIVATE c'è
     hitchLogCount("prova avviso: dal bordo destro", (unsigned)(work.right - rc.right), 0);
@@ -907,14 +915,16 @@ static DWORD WINAPI noticeProbeThread(void*) {
     Sleep(200);
     RECT r2;
     GetWindowRect(w, &r2);
-    hitchLog("prova avviso: bordo basso fermo", r2.bottom == rc.bottom, 0);
-    hitchLogCount("prova avviso: altezza con due", (unsigned)(r2.bottom - r2.top), 0);
+    hitchLog("prova avviso: bordo basso fermo", r2.bottom - sy == rc.bottom, 0);
+    hitchLogCount("prova avviso: altezza con due", (unsigned)(r2.bottom - sy - r2.top), 0);
     SendMessageW(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(30, 12)); // un clic sulla prima riga (il mouse vero non c'entra: il clic usa solo il punto)
     Sleep(150);
     GetWindowRect(w, &r2);
-    hitchLogCount("prova avviso: altezza dopo il clic", (unsigned)(r2.bottom - r2.top), 0);
+    hitchLogCount("prova avviso: altezza dopo il clic", (unsigned)(r2.bottom - sy - r2.top), 0);
     for (int i = 0; i < 600 && IsWindow(w) && IsWindowVisible(w); i++) Sleep(20);
     hitchLog("prova avviso: scomparso", IsWindow(w) && IsWindowVisible(w) ? 0 : 1, nowMs() - g_noticeProbeT0);
+    for (int i = 0; i < 100 && popupNoticeBusy(); i++) Sleep(20); // il thread finisce dopo la sua finestra
+    hitchLog("prova avviso: occupato dopo la scomparsa", popupNoticeBusy(), 0);
 
     // Due clic ravvicinati (dentro il tempo del doppio clic di Windows). Sullo stesso punto il secondo non fa
     // niente: sotto il mouse è sceso l'avviso che stava sopra, non letto. Su un altro punto toglie l'avviso che
@@ -938,12 +948,14 @@ static DWORD WINAPI noticeProbeThread(void*) {
     } else {
         RECT c5;
         GetWindowRect(w2, &c5);
-        float rowH = (float)((c5.bottom - c5.top) - (rc.bottom - rc.top)) / 4.0f; // cinque righe meno una, in quattro
-        float gap = ((float)(rc.bottom - rc.top) - rowH) * 0.5f;                  // lo spazio sopra la prima riga
-        auto rows = [&]() { RECT r3; GetWindowRect(w2, &r3); return (int)lroundf(((float)(r3.bottom - r3.top) - 2 * gap) / rowH); };
+        float rowH = (float)((c5.bottom - sy - c5.top) - (rc.bottom - rc.top)) / 4.0f; // cinque righe meno una, in quattro
+        float gap = ((float)(rc.bottom - rc.top) - rowH) * 0.5f;                       // lo spazio sopra la prima riga
+        auto rows = [&]() { RECT r3; GetWindowRect(w2, &r3); return (int)lroundf(((float)(r3.bottom - sy - r3.top) - 2 * gap) / rowH); };
         auto click = [&](bool bottom) { // il centro della riga in fondo o in cima, nella finestra com'è adesso
             RECT r3;
             GetWindowRect(w2, &r3);
+            r3.right -= sx;
+            r3.bottom -= sy;
             POINT p = { (r3.left + r3.right) / 2, bottom ? r3.bottom - (int)(gap + rowH * 0.5f) : r3.top + (int)(gap + rowH * 0.5f) };
             ScreenToClient(w2, &p);
             SendMessageW(w2, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p.x, p.y));
@@ -971,7 +983,9 @@ static void noticeProbeStart() {
     g_noticeProbeFontPx = F.px;
     g_noticeProbeFace = F.face;
     g_noticeProbeAnim = UI.animations;
+    hitchLog("prova avviso: occupato prima di chiederlo", popupNoticeBusy(), 0);
     popupNoticeOpen(true);
+    hitchLog("prova avviso: occupato appena chiesto", popupNoticeBusy(), 0); // la finestra non c'è ancora: lo aspetta
     HANDLE h = CreateThread(nullptr, 0, noticeProbeThread, nullptr, 0, nullptr);
     if (h) CloseHandle(h);
 }
@@ -991,6 +1005,8 @@ constexpr int TP_ADDED_POLL = 10;
 constexpr int TP_MENU_MS = 5000;     // il menu a comparsa si apre, e poi si chiude
 constexpr int TP_SETTLE_MS = 300;    // dopo il menu: l'app libera il suo flag (onPopup)
 constexpr int TP_SECOND_MS = 3000;   // un secondo avvio esce
+constexpr int TP_ICON_MS = 5000;     // --prova-icone-menu: le icone arrivano dai loro thread
+constexpr int TP_ICON_TICK = 100;    // ...e ogni quanto il timer sveglia il ciclo
 constexpr int TP_QUIT_MS = 5000;     // --chiudi-icona finisce
 static bool g_traySolo = false;          // --solo-icona: niente finestra né UI
 static HWND g_trayMain = nullptr;        // la finestra a cui il thread dell'icona passa il clic (scritta prima di trayStart)
@@ -1726,6 +1742,36 @@ static void columnsProbe() {
     ok("prova colonne: finita", true);
 }
 
+// --- --prova-icone-menu: le icone dei file del menu a comparsa (core/popup.cpp, prompt 221) -------
+// popupItemIcon dentro un frame di questa finestra: il menu vero vuole il primo piano, e l'icona non dipende
+// dalla sua finestra. Un caso è riuscito se il frame disegna un quad per lui; il primo (il programma stesso)
+// solo se l'icona è la sua, non quella del tipo. Gli ultimi due hanno un'icona propria per file e non ci sono:
+// la shell non la dà, e il menu ripiega su quella del tipo
+struct IconCase { const char* name; std::wstring path; };
+static std::vector<IconCase> g_iconCases;
+static unsigned g_iconDrawn = 0; // un bit per caso: disegnata nell'ultimo frame
+static void menuIconCases() {
+    wchar_t self[MAX_PATH];
+    DWORD n = GetModuleFileNameW(nullptr, self, MAX_PATH);
+    const std::wstring gone = L"C:\\z-motore-minimo-non-esiste\\cancellato";
+    g_iconCases = {
+        { "prova icone menu: un programma che c'è ha la sua", std::wstring(self, n < MAX_PATH ? n : 0) },
+        { "prova icone menu: un testo che non c'è ha quella del tipo", gone + L".txt" },
+        { "prova icone menu: un programma che non c'è più ha quella del tipo", gone + L".exe" },
+        { "prova icone menu: un collegamento che non c'è più ha quella del tipo", gone + L".lnk" },
+    };
+}
+static void menuIconsProbeDraw() {
+    g_iconDrawn = 0;
+    for (size_t i = 0; i < g_iconCases.size(); i++) {
+        auto q = G.base + G.nq;
+        popupItemIcon(MI_FILE, &g_iconCases[i].path, false, 0, 0, (float)UI.rowH, 1);
+        auto own = I.cache.find(g_iconCases[i].path);
+        bool ownReady = own != I.cache.end() && own->second.state == 2;
+        if (G.base + G.nq > q && (i != 0 || ownReady)) g_iconDrawn |= 1u << i;
+    }
+}
+
 // --prova-filtro: il frame dopo fa filterDrawProbe (i quad si contano solo dentro un frame)
 static bool g_fltDrawProbe = false;
 static void filterDrawProbe();
@@ -1733,6 +1779,7 @@ static void filterDrawProbe();
 static void appDrawWindow(double dt, double) {
     float W = (float)G.w, H = (float)G.h;
     if (g_colProbe == 1) { columnsProbe(); g_colProbe = 2; }
+    if (!g_iconCases.empty()) menuIconsProbeDraw(); // --prova-icone-menu (il resto del frame ci disegna sopra)
     drawTable(dt);
     drawSide(dt); // prima della barra del titolo, che copre le voci scorse in su
     sidebarFootDraw(dt, updBadge()); // dopo le voci: la barra in fondo con ⚙ le copre, o la banda
@@ -2887,6 +2934,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool cleanProbe = false; // --prova-pulizia
     bool updAdmin = false, updAdminAsked = false; // --prova-admin (con --prova-aggiorna): se l'exe è in una cartella protetta (stato 6), lo scambio con il consenso, senza riavvio
     bool tipProbe = false, textProbe = false, animProbe = false; // --prova-tooltip, --prova-testi, --prova-animazione
+    bool iconProbe = false; // --prova-icone-menu
+    double iconFrom = 0;
     bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false, trayMutexProbe = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona, --prova-icona-mutex
     int soloX = 120, soloY = 120; // --solo-popup=x,y[,k]
     bool soloKey = false;         // k = 1: aperto dalla tastiera (Invio o il tasto Menu sull'icona)
@@ -2906,6 +2955,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--prova-tooltip")) tipProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-testi")) textProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-animazione")) animProbe = true;
+        if (!wcscmp(__wargv[i], L"--prova-icone-menu")) iconProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-filtro")) g_fltProbe = g_fakeClip = true;
         if (!wcscmp(__wargv[i], L"--parola")) wordRows = true; // la parola del conteggio dell'app: "riga", "righe"
         if (!wcscmp(__wargv[i], L"--colonne-nascoste")) kCols.hideUnfit = true;
@@ -3182,6 +3232,27 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             UI.animActive = false;
             PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             continue;
+        }
+        // --prova-icone-menu (221): frame dopo frame finché tutte le icone sono disegnate, al più TP_ICON_MS, poi
+        // chiude. Le icone arrivano dai loro thread; il timer sveglia il ciclo anche se nessuna arriva più
+        if (iconProbe && !first && !IsIconic(UI.hwnd) && (UI.switched || g_gpuPref == GPU_WARP)) {
+            if (g_iconCases.empty()) {
+                menuIconCases();
+                iconFrom = nowMs();
+                SetTimer(UI.hwnd, TIMER_PROBE, TP_ICON_TICK, nullptr);
+                UI.dirty = true;
+            } else if (g_iconDrawn == (1u << g_iconCases.size()) - 1 || nowMs() - iconFrom > TP_ICON_MS) {
+                for (size_t i = 0; i < g_iconCases.size(); i++)
+                    hitchLog(g_iconCases[i].name, (g_iconDrawn >> i) & 1u, nowMs() - iconFrom);
+                // La guardia dei due casi sul ripiego: davvero la shell non ha dato l'icona del file
+                hitchLog("prova icone menu: la shell non dà l'icona di un file che non c'è",
+                         iconFailed(g_iconCases[2].path) && iconFailed(g_iconCases[3].path), 0);
+                iconProbe = false;
+                g_iconCases.clear();
+                KillTimer(UI.hwnd, TIMER_PROBE);
+                PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+                continue;
+            }
         }
         if (textProbe && !first) { // --prova-testi: i testi del motore, scritti come li vuole DESIGN §9
             textProbe = false;
