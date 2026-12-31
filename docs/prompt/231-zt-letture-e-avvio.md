@@ -1,5 +1,5 @@
 # 231 · [z]t: letture, memoria e riapertura, le sei voci da sistemare
-Stato: pronto · Dopo: 230 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · ramo `dev-zt` · Dopo: 230 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Le sei voci di [z]t su letture, cache e riapertura sono corrette, o hanno il motivo scritto per restare.
