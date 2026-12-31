@@ -178,11 +178,14 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     guarda con `actAlive` (`GetExitCodeProcess`, misurato come le altre azioni) chi c'è ancora; se nessuna
     riga del gesto ha finestre si passa subito alla conferma. `ACT_CLOSING` e `ACT_CONFIRM` non stanno mai
     insieme: con la domanda già su alcune righe, il mouse sulle altre la annullerebbe.
-  - **Il cursore e la domanda:** `actAsk` arma la conferma; `actNote` tiene l'avviso con il conto finché la domanda
-    c'è, e lo toglie con lei (un altro avviso ci sta sopra il suo tempo, poi il conto torna). `actCursorCheck`, lì, in fondo a `procsViewRebuild` e al ripristino (`appResized`), guarda che la riga del cursore sia del gesto, o quella da cui è partito
-    (`A.actCursor`); se no porta il cursore alla prima riga che chiede, o annulla con un avviso se la vista non ne ha:
-    finché l'avviso si vede (`A.actHold`) un altro Canc non agisce, perché era per la domanda di prima.
-    Senza, finito il padre il cursore passava a un processo qualsiasi e Canc terminava i figli.
+  - **L'avviso della domanda:** `actAsk` arma la conferma; `actNote` tiene l'avviso con il conto finché la
+    domanda c'è, e lo toglie con lei (un altro avviso ci sta sopra il suo tempo, poi il conto torna).
+  - **Il cursore e la domanda:** `actCursorCheck` (da `actAsk`, in fondo a `procsViewRebuild` e al
+    ripristino, `appResized`) guarda che la riga del cursore sia del gesto, o quella da cui è partito
+    (`A.actCursor`); se no porta il cursore alla prima riga che chiede, o annulla con un avviso se la
+    vista non ne ha: finché l'avviso si vede (`A.actHold`) un altro Canc non agisce, perché era per la
+    domanda annullata. Senza, finito il padre il cursore passerebbe a un processo qualsiasi e Canc
+    terminerebbe i figli.
   - **L'albero e i processi critici:** l'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si
     riusano, la sola `ppid` non basta). I processi critici (`actCritical`) si rifiutano due volte, qui e in Sospendi: prima di cominciare
     (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`).
@@ -192,13 +195,14 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     (`confirmPress` con `procAskAt`, che usa `confirmAt` del motore) chiama `actTerminate` (tutte le
     righe in conferma; [z]t stesso chiude la sua finestra).
   - **Annullare:** il mouse che esce dalla riga o dalla finestra (`actHover` → `confirmHover`, da
-    `WM_MOUSEMOVE`, `WM_MOUSELEAVE` e `hoverFollow`; le righe seguono il motore). `WM_MOUSEMOVE` conta solo
-    se il punto è cambiato: Windows ne manda uno anche a mouse fermo, quando una finestra si chiude (se
-    prima il mouse era coperto da un'altra finestra vale come primo movimento, e annulla); un tasto non
+    `WM_MOUSEMOVE`, `WM_MOUSELEAVE` e `hoverFollow`; le righe seguono il motore); un tasto non
     modificatore (`confirmKey`), un clic altrove, il tasto destro, il cursore, il filtro, l'ordine e
     F12 (`actCancel`, che spegne anche il motore). `actConfirmCheck` (da `onProcs`) lo spegne se
     l'ultima riga è finita. La ripetizione automatica (bit 30 di `lParam`) non conta; un
     modificatore da solo non annulla (Maiusc+Canc).
+  - **Il mouse fermo:** `WM_MOUSEMOVE` conta solo se il punto è cambiato, perché Windows ne manda uno
+    anche a mouse fermo, quando una finestra si chiude. Se prima il mouse era coperto da un'altra
+    finestra vale come primo movimento, e annulla.
   - **Sospeso:** si legge dalla stessa lettura: tutti i thread in attesa con motivo "Suspended"
     (`NtThread`, 80 byte dopo `SYSTEM_PROCESS_INFORMATION`); la priorità di base (`kPrioBase`: 4, 6,
     8, 10, 13) dice il livello mostrato.

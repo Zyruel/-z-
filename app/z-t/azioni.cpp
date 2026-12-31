@@ -249,7 +249,8 @@ static void actCursorCheck() {
     if (!confirmIs(CONFIRM_PROC) || !procsShown() || A.minimized) return;
     if (A.sel >= 0 && A.sel < (int)A.view.size()) {
         const Proc& c = A.procs[A.view[(size_t)A.sel]];
-        if (c.act != ACT_NONE || c.key == A.actCursor) return;
+        // Il conto di onProcs è di prima della vista rifatta: se il cursore è arrivato da solo sull'unica che chiede non serve più
+        if (c.act != ACT_NONE || c.key == A.actCursor) { actNote(); return; }
     }
     for (size_t i = 0; i < A.view.size(); i++) {
         if (A.procs[A.view[i]].act != ACT_CONFIRM) continue;

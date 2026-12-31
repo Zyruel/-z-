@@ -234,13 +234,14 @@ selezionate.
     "Chiusura…" sta su tutte, e dopo `CLOSE_WAIT` "Terminare?" compare insieme su quelle ancora vive. Per
     il mouse le righe del gesto già finite (in grigio) contano come quelle che chiedono: muoverlo lì non
     annulla. *Proposta.*
-  - **la domanda sta dove si guarda:** se a chiederla non è la sola riga del cursore, un avviso dice quante sono
-    ("3 processi da terminare: Canc per confermare") finché la domanda c'è, perché alcune possono non vedersi (il filtro, un gruppo chiuso).
-    Se la riga del cursore se ne va (il padre si è chiuso) e il cursore passerebbe a un processo estraneo, va alla
-    prima riga che chiede; se nella lista non ce n'è nessuna la domanda si annulla, con l'avviso "2 processi non
-    terminati: non si vedono nella lista"; finché l'avviso si vede un altro Canc non agisce, un altro tasto o un clic lo
-    libera. Avviso e annullamento: *Deciso* (31/12); il cursore sulla riga che chiede, il
-    Canc che non agisce e le parole: *Proposta;*
+  - **la domanda sta dove si guarda:** se a chiederla non è la sola riga del cursore, un avviso dice quante
+    sono ("3 processi da terminare: Canc per confermare") finché la domanda c'è, perché alcune possono
+    non vedersi (il filtro, un gruppo chiuso). *Deciso;* le parole: *Proposta;*
+  - **se la riga del cursore se ne va** (il padre si è chiuso) e il cursore passerebbe a un processo
+    estraneo, va alla prima riga che chiede (*Proposta*); se nella lista non ce n'è nessuna la domanda si
+    annulla, con l'avviso "2 processi non terminati: non si vedono nella lista" (*Deciso;* le parole:
+    *Proposta*). Finché l'avviso si vede un altro Canc non agisce, un altro tasto o un clic lo libera.
+    *Proposta;*
 - **Sospendi e Riprendi:** un processo sospeso (tutti i suoi thread fermi) ha CPU vuota e
   "Sospeso" in `C_DIM` nella colonna CPU. Il comando del menu è uno solo, "Riprendi" se è sospeso
   il processo col cursore, e agisce solo sulle righe che cambiano. [z]t non sospende se stesso
