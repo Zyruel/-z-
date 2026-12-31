@@ -10,7 +10,7 @@
 | [226 · Motore: le tre voci da sistemare](226-motore-da-sistemare.md) | pronto | — | — |
 | [227 · [z]f: «Vai a» sullo zip e le due scelte del confronto](227-zf-da-sistemare.md) | pronto | 226 | — |
 | [228 · `prove/scadute.py`: le prove a mano scadute](228-prove-scadute.md) | pronto | — | — |
-| [229 · [z]t: tastiera e mouse sulla lista](229-zt-lista-filtro-chiudi.md) | pronto | — | — |
+| [229 · [z]t: tastiera e mouse sulla lista](229-zt-lista-filtro-chiudi.md) | in corso · dev-zt | — | — |
 | [230 · [z]t: pannello di dettaglio, tooltip e testi](230-zt-dettaglio-e-testi.md) | pronto | 229 | — |
 | [231 · [z]t: letture, memoria e riapertura](231-zt-letture-e-avvio.md) | pronto | 230 | — |
 | [232 · [z]t: il nome di un handle con un'attesa massima](232-zt-nome-handle-attesa.md) | pronto | 231 | — |

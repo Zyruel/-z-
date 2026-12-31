@@ -1,5 +1,5 @@
 # 229 · [z]t: tastiera e mouse sulla lista, le cinque voci da sistemare
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · dev-zt · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Le cinque voci di [z]t su Canc, filtro, cursore del mouse e interruttore sono corrette, o hanno il motivo scritto per restare.
