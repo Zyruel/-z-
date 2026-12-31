@@ -28,9 +28,10 @@ static int fmtCount(uint64_t v, wchar_t* buf) {
 // L'ora di avvio: l'ora se è di oggi, altrimenti la data e l'ora
 static int procStartText(const Proc& p, wchar_t* buf) {
     uint64_t c = procCreated(p);
-    FILETIME ft = { (DWORD)c, (DWORD)(c >> 32) }, lt;
-    SYSTEMTIME st, now;
-    if (!FileTimeToLocalFileTime(&ft, &lt) || !FileTimeToSystemTime(&lt, &st)) return 0;
+    FILETIME ft = { (DWORD)c, (DWORD)(c >> 32) };
+    SYSTEMTIME utc, st, now;
+    // Il fuso e l'ora legale di quella data, non di adesso (come updLastText del motore)
+    if (!FileTimeToSystemTime(&ft, &utc) || !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &st)) return 0;
     GetLocalTime(&now);
     int n;
     if (st.wYear == now.wYear && st.wMonth == now.wMonth && st.wDay == now.wDay) n = _snwprintf(buf, 31, L"%02d:%02d", st.wHour, st.wMinute);
@@ -298,7 +299,7 @@ static void groupsBuild() {
 
 // Con i gruppi, o con un filtro che segue un valore che cambia (CPU, Memoria, Priorità, Tipo), la vista cambia a ogni
 // lettura: a ordine fermo (il mouse sulla tabella) non si rifà, così nessuna riga si sposta o sparisce
-// sotto il mouse; i numeri e i totali sì (procs.cpp, tableRebuild)
+// sotto il mouse; i numeri e i totali sì (procs.cpp, procsRebuild)
 static bool viewDynamic() {
     return A.groupCol >= 0 || A.colFilter.on(COL_CPU) || A.colFilter.on(COL_MEM) || A.colFilter.on(COL_PRIO) || A.colFilter.on(COL_TYPE);
 }

@@ -118,7 +118,10 @@ template <class Fn> static ActRes actEach(const std::vector<uint32_t>& rows, DWO
 // loro ×: l'app può chiedere di salvare. Se dopo CLOSE_WAIT è viva, o non ha finestre, la riga chiede
 // la conferma sul posto ("Terminare?" in C_ERR) e il secondo Canc la termina. Qualsiasi altra cosa la
 // annulla (actCancel)
+// Le finestre di strumenti si saltano: la barra delle applicazioni e il desktop, di explorer.exe, a un
+// WM_CLOSE rispondono con la finestra "Arresta Windows"
 static BOOL CALLBACK closeEnum(HWND w, LPARAM lp) {
+    if (winIsTool(w)) return TRUE;
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     auto* m = (std::unordered_map<DWORD, int>*)lp;
@@ -333,7 +336,7 @@ static void actSuspend(bool resume) {
         return;
     }
     if (workStart<suspendRun>(r)) { g_susBusy = true; g_susSince = nowMs(); }
-    else notice(L"Impossibile avviare l'azione (errore " + std::to_wstring(GetLastError()) + L")", false);
+    else workStartFailed(L"Impossibile avviare l'azione");
 }
 
 // L'esito di sospendi/riprendi: lo stato subito (senza aspettare la lettura dopo) per chi è riuscito, poi l'avviso
@@ -482,7 +485,8 @@ static void actOpenPath() {
     const Proc& p = A.procs[A.view[(size_t)A.sel]];
     if (p.path.empty()) { notice(L"Nessun percorso per " + p.name, false); return; }
     std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, p.path, p.name, A.elevated });
-    if (!workStart<openRun>(r)) notice(L"Impossibile aprire la cartella di " + p.name + L" (errore " + std::to_wstring(GetLastError()) + L")", false);
+    std::wstring fail = L"Impossibile aprire la cartella di " + p.name; // prima di workStart: comporlo dopo può cambiare il codice
+    if (!workStart<openRun>(r)) workStartFailed(fail.c_str());
 }
 
 // Gli argomenti per riaprire [z]t com'è: la parte, il filtro (path: il suo testo) e, nella build di prova, le
@@ -536,7 +540,7 @@ static void actElevate() {
     if (g_elevating) return;
     std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, A.filter, L"", false, A.part });
     if (workStart<elevateRun>(r)) g_elevating = true;
-    else notice(L"Impossibile chiedere i diritti (errore " + std::to_wstring(GetLastError()) + L")", false);
+    else workStartFailed(L"Impossibile chiedere i diritti");
 }
 
 // Il thread ha finito. Diritti: se Windows li ha dati, questo [z]t si chiude (l'altro lo aspetta); se
@@ -733,6 +737,10 @@ static void runCmd(int id) {
     if ((id == CMD_COPY && A.part == PART_PERF) || (id == CMD_PERF_EACH && A.part != PART_PERF)) return;
     switch (id) {
     case CMD_PERF_EACH: perfEachToggle(); break;
+    case CMD_FONT_UP: fontSizeStep(1); break;
+    case CMD_FONT_DOWN: fontSizeStep(-1); break;
+    case CMD_FONT_RESET: fontSizeStep(0); break;
+    case CMD_STATS: statsToggle(); break;
     case CMD_RUN_ON: runSet(runRows(true), true); break;
     case CMD_RUN_OFF: runSet(runRows(true), false); break;
     case CMD_RUN_TOGGLE: runToggle(); break;

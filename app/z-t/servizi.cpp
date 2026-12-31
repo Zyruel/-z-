@@ -290,7 +290,7 @@ static void svcViewRebuild(int curRow, bool refilter) {
 
 // Il riordino di Servizi e App di avvio, come procsRebuild: a ordine fermo una riga nuova va in fondo e una
 // sparita resta in C_FAINT fino al riordino. Con i gruppi o un filtro su un valore che cambia (dynamic: lo
-// Stato; l'Avvio dei servizi, letto a ogni giro con la parte aperta) la vista cambierebbe sotto il mouse: a
+// Stato; l'Avvio dei servizi, che arriva dopo, con la configurazione) la vista cambierebbe sotto il mouse: a
 // ordine fermo non si rifà, e stale dice di rifarla al riordino
 template <class Row, class Rows, class View>
 static void partRebuild(std::vector<Row>& rows, std::unordered_map<std::wstring, uint32_t>& by, std::wstring Row::*id,
@@ -448,8 +448,6 @@ static void onSvcs(SvcSnap* raw) {
 }
 
 // --- il disegno di una riga --------------------------------------------------------------------------------
-// Al posto dell'icona dell'exe l'ingranaggio del font di icone, come i servizi nel task manager di Windows: il
-// nome sta dove sta quello dei processi, allineato all'intestazione, ai gruppi e al filtro
 // Il PID della riga vi della vista è sotto il punto x? Il collegamento è il testo, come nel pannello di
 // dettaglio; un servizio fermo (PID vuoto) o che non c'è più non ne ha
 static bool svcPidAt(int vi, int x) {
@@ -461,6 +459,8 @@ static bool svcPidAt(int vi, int x) {
     return (float)x >= std::max(x0, x1 - w) && (float)x < x1;
 }
 
+// Al posto dell'icona dell'exe l'ingranaggio del font di icone, come i servizi nel task manager di Windows: il
+// nome sta dove sta quello dei processi, allineato all'intestazione, ai gruppi e al filtro
 static void drawSvcRow(const Svc& v, uint32_t row, float y, float textOff, float k) {
     uint32_t dimC = v.gone ? C_FAINT : tableIsSel(A, row) ? C_DIM_SEL : C_DIM;
     drawUiIcon(A.iconX, y, (float)I.size, UI.rowH, IC_SETTINGS, fadeA(dimC, k));
@@ -655,7 +655,7 @@ static void svcAct(int verb) {
         notice(busy ? L"Un'azione è già in corso" : verb == SVA_START ? (one ? L"Già avviato" : L"Già avviati") : (one ? L"Già fermo" : L"Già fermi"), true);
         return;
     }
-    if (!workStart<svcActRun>(r)) { notice(L"Impossibile avviare l'azione (errore " + std::to_wstring(GetLastError()) + L")", false); return; }
+    if (!workStart<svcActRun>(r)) { workStartFailed(L"Impossibile avviare l'azione"); return; }
     double now = nowMs();
     for (uint32_t row : rows) {
         Svc& v = A.svcs[row];

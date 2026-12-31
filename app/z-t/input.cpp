@@ -6,10 +6,10 @@
 static Shortcut kKeys[] = {
     { { { L"↑ · ↓ · PagSu · PagGiù", 0 }, { L"Home · Fine", 0 } }, L"Sposta il cursore (con Shift: seleziona)" },
     { { K(CMD_SELECT_ALL, KC, 'A') }, L"Seleziona tutti i processi che si vedono" },
-    { { K(CMD_CLOSE, 0, VK_DELETE) }, L"Chiudi i processi scelti; di nuovo, se non si chiudono: terminali" },
-    { { K(CMD_TREE, KS, VK_DELETE) }, L"Chiudi i processi scelti e quelli nati da loro" },
+    { { K(CMD_CLOSE, 0, VK_DELETE) }, L"Chiude i processi scelti; di nuovo, se non si chiudono: li termina" },
+    { { K(CMD_TREE, KS, VK_DELETE) }, L"Chiude i processi scelti e quelli nati da loro" },
     { { K(CMD_COPY, KC, 'C') }, L"Copia le righe scelte" },
-    { { K(CMD_OPEN_PATH, KC, VK_RETURN) }, L"Apri la cartella del processo" },
+    { { K(CMD_OPEN_PATH, KC, VK_RETURN) }, L"Apre la cartella del processo" },
     { { K(CMD_DETAIL, KA, 'P') }, L"Mostra o nasconde il pannello di dettaglio" },
     { { K(CMD_SIDEBAR, KC, 'B') }, L"Mostra o nasconde la barra laterale" },
     { { K(CMD_PART + PART_PROCS, KC, '1'), K(CMD_PART + PART_SVC, KC, '2') }, L"Mostra Processi, Servizi" },
@@ -19,9 +19,9 @@ static Shortcut kKeys[] = {
     { { { L"Clic sul campo del filtro", 0 } }, L"Modifica il testo del filtro: frecce, selezione e appunti; Su e Giù restano alla lista" },
     { { { L"Trascinare un file", 0 } }, L"Mostra chi lo tiene aperto" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro; di nuovo, quelli delle colonne" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
-    { { { L"Ctrl+/−", 0 } }, L"Cambia la dimensione del testo" },
-    { { { L"Ctrl+0", 0 } }, L"Riporta il testo alla dimensione predefinita" },
-    { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
+    { { { L"Ctrl++", CMD_FONT_UP, VK_OEM_PLUS, KC }, { L"Ctrl+−", CMD_FONT_DOWN, VK_OEM_MINUS, KC } }, L"Cambia la dimensione del testo" },
+    { { K(CMD_FONT_RESET, KC, '0') }, L"Riporta il testo alla dimensione predefinita" },
+    { { K(CMD_STATS, 0, VK_F12) }, L"Mostra statistiche e tempi" },
 };
 static const ShortcutGroup kGroups[] = { { L"Processi", kKeys, (int)(sizeof(kKeys) / sizeof(kKeys[0])) } };
 #undef K // la macro serve solo alla tabella: un K( scritto altrove non si espande in silenzio
@@ -427,8 +427,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_APP_CLIPTEXT: { // Ctrl+V nella casella del filtro: il testo degli appunti, letto su un thread
         std::unique_ptr<ClipText> c((ClipText*)lp);
-        clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu scarta il testo
-        if (!UI.menu.open && c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) filterChanged(); // una richiesta più recente la sostituisce
+        clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu o un gesto in corso scarta il testo
+        if (!UI.menu.open && !appBusy() && c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) filterChanged(); // una richiesta più recente la sostituisce
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -621,7 +621,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
             ScreenToClient(hwnd, &c);
             if (menuInside(c.x, c.y) && UI.menu.visible < (int)UI.menu.items.size()) {
-                menuScroll(-(int)lroundf(((float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA) * ui::WHEEL_LINES));
+                menuScroll(-wheelSteps(((float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA) * ui::WHEEL_LINES)); // le frazioni di un touchpad si sommano
                 UI.menu.hot = menuHit(c.x, c.y);
             }
             return 0;
@@ -637,13 +637,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             sidebarHoverSet(sideHoverAt(pt.x, pt.y));
             return 0;
         }
+        // La metà della fascia del bordo che entra nel contenuto (che inTable e perfIn escludono) scorre il contenuto
+        bool onEdge = !statsCovers(pt.x, pt.y) && sidebarEdgeAt(pt.x, pt.y) && pt.x >= UI.sidebar.w;
         if (A.part == PART_PERF) { // la pagina dei grafici, se è più alta della finestra
-            if (!appBusy() && perfIn(pt.x, pt.y)) perfScrollBy(-lines * ui::WHEEL_LINES * UI.rowH);
+            if (!appBusy() && (perfIn(pt.x, pt.y) || onEdge)) perfScrollBy(-lines * ui::WHEEL_LINES * UI.rowH);
             return 0;
         }
-        // La metà della fascia del bordo che entra nella tabella (che inTable esclude) scorre la tabella
-        bool onTable = inTable(pt.x, pt.y) || (!statsCovers(pt.x, pt.y) && sidebarEdgeAt(pt.x, pt.y) && pt.x >= UI.sidebar.w &&
-                                               pt.y >= A.headY && pt.y < A.listTop + A.listH);
+        bool onTable = inTable(pt.x, pt.y) || (onEdge && pt.y >= A.headY && pt.y < A.listTop + A.listH);
         if (appBusy() || !onTable) return 0; // scorre ciò che sta sotto il mouse, F12 escluso (inTable)
         A.scrollTarget -= lines * ui::WHEEL_LINES * UI.rowH;
         tableClampScroll(A, A);
@@ -656,7 +656,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Esc chiude il pannellino di ⚙ e basta; ogni altro tasto (non un modificatore) lo chiude e prosegue
         // (le ripetizioni di Esc tenuto premuto non arrivano al filtro, come dopo un menu)
         if (A.updOpen && wp == VK_ESCAPE) { updPanelDismiss(); g_menuKeyHeld = VK_ESCAPE; return 0; }
-        if (wp != VK_SHIFT && wp != VK_CONTROL && wp != VK_MENU) updPanelDismiss();
+        if (!keyIsModifier(wp)) updPanelDismiss();
         // Le ripetizioni automatiche (bit 30) di un tasto che ha chiuso il menu, o del tasto Menu, non fanno
         // niente: né annullano la conferma appena partita, né riaprono e richiudono il menu, né scrivono nel filtro
         bool repeat = (lp & (1 << 30)) != 0;
@@ -679,7 +679,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (appBusy()) { if (vk == VK_ESCAPE) gestureEnd(false); return 0; } // un gesto in corso: solo Esc, che lo annulla
         bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
         int mods = (ctrl ? KC : 0) | (shift ? KS : 0) | (GetKeyState(VK_MENU) < 0 ? KA : 0);
-        if (vk == VK_F12) { if (!repeat) { actCancel(); statsToggle(); } return 0; } // tenuto premuto non lo apre e chiude di continuo
         bool asking = actAny(ACT_CONFIRM) || actAny(ACT_CLOSING);
         // La casella del filtro (DESIGN comune §7) prima delle scorciatoie: i tasti del testo sono suoi, anche
         // tenuti premuti, e Canc lì cancella lettere, mai processi; lo Spazio non tocca le App di avvio. Ciò che
@@ -695,15 +694,16 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         // Esc annulla la conferma di "Chiudi" prima di svuotare il filtro; qualsiasi altro tasto che non
         // sia il Canc che la conferma, o un modificatore, la annulla (DESIGN §5)
-        int cmd = shortcutCmd(vk, mods);
-        // Canc tenuto premuto non deve fare i due gesti da solo: la ripetizione automatica (bit 30) non conta
-        // per i comandi che cambiano stato; le frecce e gli altri tasti ripetono come sempre
-        if (repeat && cmd != 0 && cmd != CMD_SELECT_ALL) return 0;
-        bool modifierOnly = vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU;
+        // I tasti del tastierino valgono come quelli della tabella (Ctrl+ + e −, Ctrl+0), come in [z]f
+        int cmd = shortcutCmd(vk == VK_ADD ? (UINT)VK_OEM_PLUS : vk == VK_SUBTRACT ? (UINT)VK_OEM_MINUS : vk == VK_NUMPAD0 ? (UINT)'0' : vk, mods);
+        // Canc tenuto premuto non deve fare i due gesti da solo, né F12 aprirsi e chiudersi di continuo: la
+        // ripetizione automatica (bit 30) non conta per i comandi che cambiano stato; la dimensione del testo,
+        // le frecce e gli altri tasti ripetono come sempre
+        if (repeat && cmd != 0 && cmd != CMD_SELECT_ALL && cmd != CMD_FONT_UP && cmd != CMD_FONT_DOWN) return 0;
         if (vk == VK_ESCAPE && asking) { actCancel(); return 0; }
-        // Un modificatore da solo non annulla (la conferma di Maiusc+Canc comincia da Maiusc): è l'unica
-        // differenza dal motore (confirmKey). Gli altri tasti annullano e proseguono
-        if (!modifierOnly && cmd != CMD_CLOSE && cmd != CMD_TREE) {
+        // Un modificatore da solo, tasto Windows compreso, non annulla (la conferma di Maiusc+Canc comincia da
+        // Maiusc), come nel motore (confirmKey): qui vale anche per "Chiusura…". Gli altri tasti annullano e proseguono
+        if (!keyIsModifier(vk) && cmd != CMD_CLOSE && cmd != CMD_TREE) {
             if (confirmKey(vk, lp)) return 0; // Esc l'ha già tolta sopra; qui il tasto tenuto premuto, che non toglie né conferma
             actCancel();
         }
@@ -721,10 +721,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (vk == VK_APPS) { menuOpenRows(0, 0, true); return 0; } // (Maiusc+F10 è un tasto di sistema: WM_SYSKEYDOWN)
-        // Solo Ctrl: con AltGr (Ctrl+Alt) quei tasti scrivono un carattere
-        if (mods == KC && (vk == VK_OEM_PLUS || vk == VK_ADD)) { fontSizeStep(1); return 0; }
-        if (mods == KC && (vk == VK_OEM_MINUS || vk == VK_SUBTRACT)) { fontSizeStep(-1); return 0; }
-        if (mods == KC && (vk == '0' || vk == VK_NUMPAD0)) { fontSizeStep(0); return 0; }
         // Prestazioni: frecce, pagine, Home e Fine scorrono i grafici; non c'è un filtro da svuotare
         if (A.part == PART_PERF) { perfKey(vk); return 0; }
         // Le frecce e le pagine con la geometria della tabella del motore (con i gruppi saltano le intestazioni)
@@ -775,8 +771,20 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // I tasti con Alt della tabella (Alt+P: il pannello di dettaglio) arrivano qui, non in WM_KEYDOWN
         int mods = (GetKeyState(VK_CONTROL) < 0 ? KC : 0) | (GetKeyState(VK_SHIFT) < 0 ? KS : 0) | KA;
         bool repeat = (lp & (1 << 30)) != 0;
+        // Anche F10 e Alt+lettera sono "un altro tasto" (DESIGN comune §7 e §8): il tooltip sparisce, il menu si
+        // chiude e basta, il pannellino di ⚙ e la conferma si annullano. Un modificatore da solo no
+        if (msg == WM_SYSKEYDOWN && !repeat && !keyIsModifier(wp)) {
+            tipHide();
+            if (UI.menu.open) {
+                menuClose();
+                menuAfter();
+                if (wp != VK_F4 && wp != VK_SPACE) return 0; // Alt+F4 e Alt+Spazio sono di Windows: proseguono
+            }
+            updPanelDismiss();
+            actCancel();
+        }
         if (msg == WM_SYSKEYDOWN && !UI.menu.open && shortcutCmd((UINT)wp, mods) == CMD_DETAIL) {
-            if (!repeat) { updPanelDismiss(); actCancel(); runCmd(CMD_DETAIL); } // tenuto premuto non lo apre e chiude di continuo
+            if (!repeat) runCmd(CMD_DETAIL); // tenuto premuto non lo apre e chiude di continuo
             return 0;
         }
         if (msg == WM_SYSCHAR && (wp == 'p' || wp == 'P') && mods == KA) return 0; // senza, Windows suona
@@ -1045,6 +1053,7 @@ static bool appTipBuild() {
         T.rows.clear();
         T.title = L"Larghezza del pannello";
         tipRow(L"", L"Trascina per cambiarla");
+        tipRow(L"Nascondi", shortcutsOf(CMD_DETAIL)); // Alt+P non è in nessun menu: qui si scopre
         return true;
     case TIP_GROUP: { // l'intestazione di un gruppo: chi è, quanti processi, e che il clic lo chiude o lo apre
         // Il gruppo sotto il mouse adesso: dopo il ritardo del tooltip i gruppi possono essersi rifatti (un

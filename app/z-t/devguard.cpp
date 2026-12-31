@@ -72,8 +72,7 @@ static bool devRows(std::vector<uint32_t>& rows, DevHold& hold, bool close) {
         const Proc& p = A.procs[r];
         if (!(close && p.pid == GetCurrentProcessId())) {
             HANDLE h = actOpenId(p.pid, procCreated(p), 0);
-            // PID 0 (Inattivo) dà lo stesso errore di un processo finito, ma c'è: si rifiuta
-            if (!h && GetLastError() == ERROR_NOT_FOUND && p.pid) { gone = p.name; continue; }
+            if (!h && GetLastError() == ERROR_NOT_FOUND) { gone = p.name; continue; }
             if (h) hold.h.push_back(h);
             // Finito ma ancora apribile (qualcuno ne tiene un handle): Windows non ne dà più il percorso
             DWORD code = 0;

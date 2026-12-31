@@ -98,8 +98,9 @@ static std::unordered_map<std::wstring, bool> runApproved(const RunSrc& s) {
     for (DWORD i = 0;; i++) {
         DWORD nl = 16384, dl = sizeof(data), type = 0;
         LONG e = RegEnumValueW(h, i, name, &nl, nullptr, &type, data, &dl);
-        if (e == ERROR_NO_MORE_ITEMS) break;
-        if (e != ERROR_SUCCESS || type != REG_BINARY || dl < 1) continue; // un valore più lungo di data non è di Windows
+        if (e == ERROR_MORE_DATA) continue; // un valore più lungo di data non è di Windows
+        if (e != ERROR_SUCCESS) break;      // finiti, o la chiave eliminata intanto: darebbe lo stesso errore a ogni indice
+        if (type != REG_BINARY || dl < 1) continue;
         off[runLower(std::wstring(name, nl))] = (data[0] & 1) != 0;
     }
     RegCloseKey(h);
@@ -154,8 +155,8 @@ static void runReadKey(int si, std::vector<RunInfo>& out) {
         DWORD nl = 16384, dl = (DWORD)data.size(), type = 0;
         LONG e = RegEnumValueW(h, i, name, &nl, nullptr, &type, data.data(), &dl);
         if (e == ERROR_MORE_DATA) { data.resize(dl + 2); i--; continue; } // lo stesso valore con più posto
-        if (e == ERROR_NO_MORE_ITEMS) break;
-        if (e != ERROR_SUCCESS || !nl || (type != REG_SZ && type != REG_EXPAND_SZ)) continue; // il valore predefinito non è una voce
+        if (e != ERROR_SUCCESS) break; // finiti, o la chiave eliminata intanto (come in runApproved)
+        if (!nl || (type != REG_SZ && type != REG_EXPAND_SZ)) continue; // il valore predefinito non è una voce
         RunInfo r;
         r.src = (uint8_t)si;
         r.where = s.where;
@@ -247,7 +248,7 @@ static void runRead(std::unique_ptr<RunReq> q) {
 static void runAsk() {
     if (A.runBusy) { A.runAgain = true; return; }
     std::unique_ptr<RunReq> q(new RunReq{ A.hwnd, workGen() });
-    if (!workStart<runRead>(q)) { notice(L"App di avvio non lette (errore " + std::to_wstring(GetLastError()) + L")", false); return; }
+    if (!workStart<runRead>(q)) { workStartFailed(L"App di avvio non lette"); return; }
     A.runBusy = true;
 }
 
@@ -527,7 +528,7 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
     if (r->items.empty()) return;
     std::vector<std::wstring> ids;
     for (const RunSetOne& it : r->items) ids.push_back(it.id);
-    if (!workStart<runSetRun>(r)) { notice(L"Impossibile cambiare le app di avvio (errore " + std::to_wstring(GetLastError()) + L")", false); return; }
+    if (!workStart<runSetRun>(r)) { workStartFailed(L"Impossibile cambiare le app di avvio"); return; }
     for (const std::wstring& id : ids) {
         auto it = A.runById.find(id);
         if (it == A.runById.end()) continue;
@@ -540,7 +541,7 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
     UI.dirty = true;
 }
 
-// Spazio (e il clic sull'interruttore con la riga che lo porta): lo stato opposto a quello della riga del
+// Spazio: lo stato opposto a quello della riga del
 // cursore, per tutte le righe scelte, così finiscono tutte uguali
 static void runToggle() {
     if (A.part != PART_RUN || A.sel < 0 || A.sel >= (int)A.view.size()) return;

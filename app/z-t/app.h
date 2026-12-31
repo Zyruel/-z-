@@ -18,7 +18,7 @@ enum { TY_APP, TY_BACKGROUND, TY_SERVICE, TY_UNREAD };
 // Un processo nella tabella. L'indice in A.procs è la riga della tabella del motore: resta lo stesso
 // finché il processo c'è, così selezione e cursore seguono il processo e non la posizione (DESIGN §4).
 // Un processo finito resta con gone finché l'ordine è fermo; al riordino, o a ogni lettura con un'altra
-// parte che si vede (procsCompactHidden), le righe si compattano (partCompact) e gli indici cambiano
+// parte che si vede o la finestra ridotta a icona (procsCompactHidden), le righe si compattano (partCompact) e gli indici cambiano
 // tutti insieme
 struct Proc {
     uint64_t key = 0;          // PID e ora di avvio: i PID si riusano (procKey)
@@ -81,6 +81,7 @@ enum {
     CMD_OPEN_PATH, CMD_COPY, CMD_ELEVATE, CMD_DETAIL, CMD_PRIO_MENU, CMD_AFF_MENU, CMD_GROUP_MENU, CMD_SIDEBAR,
     CMD_SVC_START, CMD_SVC_STOP, CMD_SVC_RESTART, CMD_GOTO_PROC, // i Servizi (servizi.cpp)
     CMD_RUN_ON, CMD_RUN_OFF, CMD_RUN_TOGGLE,                    // le App di avvio (run.cpp): Accendi, Spegni, Spazio
+    CMD_FONT_UP, CMD_FONT_DOWN, CMD_FONT_RESET, CMD_STATS,      // la dimensione del testo e F12
     CMD_PERF_EACH,                                              // Prestazioni: "Per processore" (prestazioni.cpp)
     CMD_PART,                                                   // + PART_*: Ctrl+1…4 mostrano la parte (partShow), fino a M_PRIO
     M_PRIO = 100,   // + 0..4: Bassa, Sotto la norma, Normale, Sopra la norma, Alta

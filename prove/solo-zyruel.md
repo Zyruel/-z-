@@ -102,8 +102,9 @@ contengono altro, la richiesta di Windows vuole la tua mano):
 - [ ] (Zyruel) **Diritti**: lo scudo in fondo a destra (o "Riavvia come amministratore" nel menu)
       apre la richiesta di Windows; accettando [z]t si riapre con i diritti, nella stessa parte e
       con lo stesso filtro, lo scudo è azzurro e dopo l'avvio non resta una finestra vecchia;
-      rifiutando un avviso lo dice e [z]t resta com'è; con i diritti Canc su un servizio (csrss,
-      un processo di sistema) non dà più "Accesso negato"; le impostazioni dell'istanza con i
+      rifiutando un avviso lo dice e [z]t resta com'è; con i diritti Canc su un programma
+      innocuo aperto come amministratore (un Blocco note) non dà più "Accesso negato" (mai su un processo
+      di Windows: terminarne uno critico ferma il PC con una schermata blu); le impostazioni dell'istanza con i
       diritti sono quelle di `%APPDATA%` dell'utente che ha accettato;
 - [ ] (Zyruel) il giudizio a occhio sulle parole ("Chiusura…", "Terminare?", "Sospeso", "Affinità
       di … cambiata", "Riavvia come amministratore"), sull'attesa di 2 s (`CLOSE_WAIT`) e sul posto

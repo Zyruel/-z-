@@ -524,6 +524,18 @@ def main():
         w_().canc()
         ok(nome, finito(p))
 
+    # Una finestra di strumenti (come la barra delle applicazioni e il desktop di explorer.exe) non riceve WM_CLOSE:
+    # il primo Canc chiede subito la conferma e il processo resta vivo
+    @caso("processo di prova: la finestra di strumenti non si chiude")
+    def buono_strumenti(nome):
+        p = buono("strumenti")
+        time.sleep(0.5)
+        w_().canc()
+        time.sleep(1.0)
+        ok(nome, p.vivo() and w_().chiedi(1) == 2)
+        w_().tasto(ESC)
+        p.termina()
+
     @caso("processo di prova: termina")
     def buono_termina(nome):
         p = buono("dorme")
@@ -531,6 +543,21 @@ def main():
         chiede = w_().chiedi(1) == 2 and p.vivo()
         w_().canc()
         ok(nome, chiede and finito(p))
+
+    # DESIGN comune §7: un modificatore da solo, tasto Windows compreso, lascia la domanda (Win+Maiusc+S la fotografa);
+    # F10, che arriva come tasto di sistema, è «un altro tasto» e la annulla
+    @caso("conferma: il tasto Windows la lascia, F10 la annulla")
+    def conferma_tasti(nome):
+        p = buono("dorme")
+        w_().canc()
+        chiede = w_().chiedi(1) == 2
+        w_().post(0x100, 0x5B, 1)  # WM_KEYDOWN, VK_LWIN
+        time.sleep(0.3)
+        resta = w_().chiedi(1) == 2
+        w_().post(0x104, 0x79, 1)  # WM_SYSKEYDOWN, VK_F10
+        time.sleep(0.3)
+        ok(nome, chiede and resta and w_().chiedi(1) != 2 and p.vivo(), (chiede, resta, w_().chiedi(1)))
+        p.termina()
 
     @caso("processo di prova: albero")
     def buono_albero(nome):

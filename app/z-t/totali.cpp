@@ -42,7 +42,7 @@ struct SysCost {
 };
 
 // Le letture che servono solo a Prestazioni (CPU per processore, GPU) partono alla prima apertura della
-// parte: chi non la apre non paga pdh.dll (250–305 ms e 6,6 MB una volta, ARCHITETTURA "Totali"). La
+// parte: chi non la apre non paga pdh.dll (250–305 ms e 6,6 MB una volta, ARCHITETTURA "Prestazioni"). La
 // finestra lo scrive (perfWant), il thread lo legge a ogni giro, come g_procWant
 static volatile LONG g_sysPerf = 0;
 
@@ -390,7 +390,7 @@ static void sysReadBase(SysReader& r, SysTotals& t, bool diff, bool soon, bool f
         r.ifAge = 0;
         r.ifs.clear();
         NetIfTable* it = nullptr;
-        if (r.ifTable(&it) != NO_ERROR || !it) return;
+        if (r.ifTable(&it) != NO_ERROR || !it) { r.ifAge = -1; return; } // si riprova al prossimo giro: l'elenco vuoto varrebbe "nessuna scheda", cioè Rete 0
         for (ULONG i = 0; i < it->n; i++)
             if ((it->rows[i].flags & 3) == 1 && it->rows[i].type != 24) r.ifs.push_back(it->rows[i]);
         r.freeMib(it);

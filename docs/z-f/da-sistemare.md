@@ -102,6 +102,27 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **La prova dell'aggiornamento si rifà a mano ogni volta** (108: fatta due volte). Chiave di prova in
   una `LOCALAPPDATA` finta, `ZF_UPD_KEY` di prova in `id.h`, due build, firma, `releases.json`, cartella
   protetta con `icacls`. Uno script in `prove\` che prepara tutto e rimette `id.h` com'era.
+- [ ] **[z]t: con i diritti si può terminare un processo critico di Windows** (revisione prima del primo rilascio;
+  dal codice, non provato). `actTerminate` (`app/z-t/azioni.cpp`) chiede "Terminare?" come per un processo qualsiasi:
+  il secondo Canc su un `svchost.exe` critico ferma il PC con una schermata blu e si perde il lavoro aperto. Windows dice
+  quali sono con `IsProcessCritical`. Sceglie Zyruel: rifiutare con un avviso (proposta), o una domanda diversa.
+- [ ] **[z]t: il gesto del bordo del pannello è rifatto a mano** (controllo prima del primo rilascio, sicuro).
+  `detailDragStart`/`Move`/`End` (`app/z-t/dettaglio.cpp`) invece di `tableDragStart` del motore, come fa [z]f per l'anteprima:
+  il bordo salta di qualche pixel alla presa e il doppio clic non rimette `DETAIL_W`. Proposta: un bordo in più in
+  `ProcEdges` e il doppio clic come in [z]f (sceglie Zyruel: il DESIGN dice solo «trascinabile»).
+- [ ] **[z]t: i testi troncati del pannello di dettaglio non si leggono per intero** (stesso controllo). Riga di comando oltre
+  4 righe, file aperti, servizi e descrizione finiscono con «…» senza tooltip, contro DESIGN comune §4. Proposta: il tooltip
+  col testo intero sulle righe troncate; o l'eccezione scritta nel DESIGN di [z]t §6.
+- [ ] **[z]t: Servizi e App di avvio non dicono che stanno caricando** (stesso controllo, dubbio). Fino alla prima lettura
+  (461 ms a freddo per l'avvio) la pagina è vuota; DESIGN comune §6 vuole «caricamento…» dopo `LOADING_AFTER`.
+- [ ] **[z]t: la mano solo sui totali della barra laterale** (stesso controllo, dubbio). DESIGN di [z]t §3 dice «hover e mano come
+  le voci», ma sulle voci delle parti il cursore è la freccia (`app/z-t/input.cpp`, `WM_SETCURSOR`). Sceglie Zyruel quale dei due.
+- [ ] **[z]t: se i contatori della GPU non si aprono non lo dice nessuno** (stesso controllo, dubbio). `sysGpuOpen`
+  (`app/z-t/totali.cpp`) esce in silenzio: il grafico manca come senza scheda. Proposta: una riga nel registro.
+- [ ] **[z]t: il nome lungo di un gruppo si rimisura un carattere alla volta** (stesso controllo, dubbio, non misurato).
+  `groupLabel` (`app/z-t/colonne.cpp`), a ogni frame per ogni intestazione che non ci sta. Prima misurare.
+- [ ] **ARCHITETTURA di [z]t, «Cosa chiede al motore»** (stesso controllo): è scritta come una richiesta, ma quasi tutto c'è già.
+  Da riscrivere come «Cosa usa del motore». In DESIGN comune §7 «prendono il posto delle barre di oggi» è storia (`dev-core`).
 - [ ] **[z]t: riaperto durante lo scambio dell'exe non compare** (controllo del prompt 108; dedotto dal
   codice, non provato, caso stretto). Finestra chiusa col consenso di amministratore ancora in attesa:
   il processo resta nascosto col suo mutex (`WM_CLOSE`, `UI.closePending`), un secondo [z]t la trova in

@@ -5,7 +5,7 @@
 
 // --- la lettura, sul thread ------------------------------------------------------------------------
 // NtQuerySystemInformation e le sue strutture come le descrive phnt (winternl.h non le ha tutte, e
-// base.h è l'unico che include file di sistema): prove\processi-prova.cpp, che le ha misurate
+// base.h è l'unico che include file di sistema, tranne restartmanager.h in aperti.cpp): prove\processi-prova.cpp, che le ha misurate
 struct NtStr { USHORT len, max; wchar_t* buf; }; // UNICODE_STRING
 struct NtProc {  // SYSTEM_PROCESS_INFORMATION
     ULONG NextEntryOffset, NumberOfThreads;
@@ -149,10 +149,12 @@ static std::wstring procPath(ProcReader& r, DWORD pid) {
 // Si leggono con una chiamata per tutti i processi (non una per processo), solo se una colonna o un
 // gruppo le vuole. Le usano anche il pannello di dettaglio (un processo solo) e la colonna Servizi.
 
-// fn(PID, nome) per ogni servizio avviato (EnumServicesStatusEx, 1,3 ms per 131 servizi: ARCHITETTURA)
-template <class Fn> static void svcEach(Fn fn) {
+// fn(PID, nome) per ogni servizio avviato (EnumServicesStatusEx, 1,3 ms per 131 servizi: ARCHITETTURA).
+// false: Windows non li ha dati, che non è "nessun servizio" (chi chiama tiene i valori di prima)
+template <class Fn> static bool svcEach(Fn fn) {
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_ENUMERATE_SERVICE);
-    if (!scm) return;
+    if (!scm) return false;
+    bool read = false;
     DWORD need = 0, count = 0, resume = 0;
     std::vector<BYTE> b(64 << 10);
     for (int tries = 0; tries < 4; tries++) {
@@ -160,6 +162,7 @@ template <class Fn> static void svcEach(Fn fn) {
         if (ok) {
             const ENUM_SERVICE_STATUS_PROCESSW* e = (const ENUM_SERVICE_STATUS_PROCESSW*)b.data();
             for (DWORD i = 0; i < count; i++) fn(e[i].ServiceStatusProcess.dwProcessId, e[i].lpDisplayName);
+            read = true;
             break;
         }
         if (GetLastError() != ERROR_MORE_DATA) break;
@@ -167,6 +170,7 @@ template <class Fn> static void svcEach(Fn fn) {
         b.resize(std::max<size_t>(b.size() * 2, (size_t)need + (8 << 10)));
     }
     CloseServiceHandle(scm);
+    return read;
 }
 
 // fn(PID) per ogni connessione TCP, IPv4 e IPv6 (GetExtendedTcpTable, 0,5 ms per 100: ARCHITETTURA).
@@ -179,9 +183,11 @@ static PFN_Tcp tcpTableFn() { // una funzione sola (non il template): la DLL si 
     }();
     return get;
 }
-template <class Fn> static void tcpEach(Fn fn) {
+// false: nessuna delle due tabelle si legge (una sola può mancare: IPv6 spento)
+template <class Fn> static bool tcpEach(Fn fn) {
     PFN_Tcp get = tcpTableFn();
-    if (!get) return;
+    if (!get) return false;
+    bool read = false;
     const ULONG kInet = 2, kInet6 = 23; // AF_INET e AF_INET6: senza includere winsock per due numeri
     for (ULONG af : { kInet, kInet6 }) {
         std::vector<BYTE> b(32 << 10);
@@ -193,6 +199,7 @@ template <class Fn> static void tcpEach(Fn fn) {
             r = get(b.data(), &n, FALSE, af, 5, 0);
         }
         if (r != NO_ERROR) continue;
+        read = true;
         DWORD rows = *(DWORD*)b.data();
         if (af == kInet) { // MIB_TCPROW_OWNER_PID: stato, locale, porta, remoto, porta, pid
             const DWORD* t = (const DWORD*)(b.data() + 4);
@@ -202,15 +209,21 @@ template <class Fn> static void tcpEach(Fn fn) {
             for (DWORD i = 0; i < rows; i++) fn(*(const DWORD*)(t + i * 56 + 52));
         }
     }
+    return read;
+}
+
+// Una finestra di strumenti, che la barra delle applicazioni non mostra: per esempio, in explorer.exe, la
+// barra stessa e il desktop. Vale per il tipo e per la chiusura gentile (closeEnum, azioni.cpp)
+static bool winIsTool(HWND w) {
+    LONG ex = GetWindowLongW(w, GWL_EXSTYLE);
+    return (ex & WS_EX_TOOLWINDOW) && !(ex & WS_EX_APPWINDOW);
 }
 
 // I PID che hanno una finestra di primo livello visibile, senza proprietario e non di strumenti (il
 // tipo "App con finestre", DESIGN §4): come quelle della barra delle applicazioni. Una chiamata a
 // EnumWindows, senza messaggi alle finestre
 static BOOL CALLBACK winsEnum(HWND w, LPARAM lp) {
-    if (!IsWindowVisible(w) || GetWindow(w, GW_OWNER)) return TRUE;
-    LONG ex = GetWindowLongW(w, GWL_EXSTYLE);
-    if ((ex & WS_EX_TOOLWINDOW) && !(ex & WS_EX_APPWINDOW)) return TRUE;
+    if (!IsWindowVisible(w) || GetWindow(w, GW_OWNER) || winIsTool(w)) return TRUE;
     DWORD pid = 0;
     if (GetWindowThreadProcessId(w, &pid) && pid) ((std::vector<DWORD>*)lp)->push_back(pid);
     return TRUE;
@@ -242,17 +255,15 @@ static void procsRead(ProcReader& r) {
         double o0 = nowMs();
         if (want & W_SVC) {
             r.svc.clear();
-            svcEach([&](DWORD pid, const wchar_t* name) {
+            s->haveSvc = svcEach([&](DWORD pid, const wchar_t* name) {
                 std::wstring& v = r.svc[pid];
                 if (!v.empty()) v += L", ";
                 v += name;
             });
-            s->haveSvc = true;
         }
         if (want & W_TCP) {
             r.tcp.clear();
-            tcpEach([&](DWORD pid) { r.tcp[pid]++; });
-            s->haveTcp = true;
+            s->haveTcp = tcpEach([&](DWORD pid) { r.tcp[pid]++; });
         }
         if (want & W_WIN) {
             r.wins.clear();
@@ -408,7 +419,7 @@ static std::vector<int> partCompact(std::vector<Row>& rows, Map& by, Key Row::*i
 }
 static std::vector<int> procsCompact(int& curRow, TableState& st) { return partCompact(A.procs, A.byKey, &Proc::key, curRow, st); }
 
-// Con un'altra parte che si vede la vista dei processi non si rifà, ma i finiti si tolgono lo stesso: lasciato
+// Con un'altra parte che si vede, o ridotta a icona, la vista dei processi non si rifà, ma i finiti si tolgono lo stesso: lasciato
 // per ore sui Servizi (una compilazione: migliaia di processi brevi) A.procs crescerebbe senza fine, e ogni
 // lettura lo scorre tutto. La tabella salvata segue i nuovi indici: la vista rimappata con il cursore sul suo
 // processo, l'ordine e i gruppi rifatti tornando (procsStale, partShow)
@@ -553,10 +564,12 @@ static void onProcs(ProcSnap* raw) {
         if (s->diff) { // senza differenze restano i valori di prima: l'ordine per CPU non salta
             p.cpu = i.cpu;
             p.io = i.io;
-            p.cpuH[p.hp] = (uint16_t)std::min(1000.0f, std::max(0.0f, i.cpu * 10.0f + 0.5f)); // la storia del pannello (DESIGN §6)
-            p.memH[p.hp] = (uint32_t)std::min<uint64_t>(i.ws >> 10, 0xFFFFFFFFu);
-            p.hp = (uint8_t)((p.hp + 1) % ui::HIST_N);
-            if (p.hn < ui::HIST_N) p.hn++;
+            if (i.cpu >= 0) { // la storia del pannello (DESIGN §6); un processo appena nato non ha ancora la CPU: niente campione inventato
+                p.cpuH[p.hp] = (uint16_t)std::min(1000.0f, i.cpu * 10.0f + 0.5f);
+                p.memH[p.hp] = (uint32_t)std::min<uint64_t>(i.ws >> 10, 0xFFFFFFFFu);
+                p.hp = (uint8_t)((p.hp + 1) % ui::HIST_N);
+                if (p.hn < ui::HIST_N) p.hn++;
+            }
         }
         p.seen = true;
     }

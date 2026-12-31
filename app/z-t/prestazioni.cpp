@@ -371,12 +371,12 @@ static void perfDraw() {
         // massimo dei 60 s e per I/O e rete la scala
         float ty = gy - rh + textOff, nx = b.x, end = b.x + b.w;
         std::wstring name = perfName(pb.id);
-        if (pb.id == PG_CPU) {
+        if (pb.id == PG_CPU) { // la freccia nella colonna delle icone, non larga una riga come in drawFold
             float iconS = (float)I.size;
-            drawUiIcon(b.x, gy - rh, iconS, rh, f.eachOn ? IC_CHEVRON_DOWN : IC_CHEVRON_RIGHT, f.titleHover ? C_DIM : C_FAINT);
+            drawFoldArrow(b.x, gy - rh, iconS, rh, f.eachOn, f.titleHover);
             nx = b.x + iconS + px(ui::GAP_M);
         }
-        float ne = drawText(nx, ty, name, pb.id == PG_CPU && f.titleHover ? C_TEXT : C_DIM, end);
+        float ne = drawFoldName(nx, ty, name.c_str(), (int)name.size(), pb.id == PG_CPU && f.titleHover, end);
         if (g->count) {
             float vr = end;
             if (pb.id == PG_IO || pb.id == PG_NET) {
@@ -442,27 +442,29 @@ static bool perfTip() {
 }
 
 // La rotellina e i tasti scorrono la pagina: di WHEEL_LINES righe a scatto, di una pagina con PagSu e PagGiù
-static void perfScrollBy(float dy) {
+// Oltre una schermata e mezza niente animazione: ci si sposta e basta (DESIGN comune §5, salti lunghi)
+static bool perfJumps() { return !UI.animations || fabsf(A.perf.scrollTarget - A.perf.scrollY) > perfViewH() * ui::CURSOR_JUMP; }
+// ends: Home e Fine, che possono essere un salto lungo; la rotellina e le pagine scivolano sempre
+static void perfScrollBy(float dy, bool ends = false) {
     A.perf.flashWait = -1; // lo scorrimento verso un totale cliccato è finito qui: il grafico che arriva non è quello
     A.perf.scrollTarget += dy;
     perfScrollClamp();
-    if (!UI.animations) { // arrivata subito: perfFrameBegin non vede movimento, il grafico sotto il mouse fermo si cerca qui
+    if (!UI.animations || (ends && perfJumps())) { // arrivata subito: perfFrameBegin non vede movimento, il grafico sotto il mouse fermo si cerca qui
         A.perf.scrollY = A.perf.scrollTarget;
         if (A.mx >= 0 && !appBusy() && !UI.menu.open) perfHoverAt(A.mx, A.my);
     }
     UI.dirty = true;
 }
-static bool perfKey(UINT vk) {
+static void perfKey(UINT vk) {
     float page = std::max(UI.rowH, perfViewH() - UI.rowH);
     switch (vk) {
-    case VK_UP: perfScrollBy(-UI.rowH * ui::WHEEL_LINES); return true;
-    case VK_DOWN: perfScrollBy(UI.rowH * ui::WHEEL_LINES); return true;
-    case VK_PRIOR: perfScrollBy(-page); return true;
-    case VK_NEXT: perfScrollBy(page); return true;
-    case VK_HOME: perfScrollBy(-A.perf.contentH - page); return true;
-    case VK_END: perfScrollBy(A.perf.contentH + page); return true;
+    case VK_UP: perfScrollBy(-UI.rowH * ui::WHEEL_LINES); break;
+    case VK_DOWN: perfScrollBy(UI.rowH * ui::WHEEL_LINES); break;
+    case VK_PRIOR: perfScrollBy(-page); break;
+    case VK_NEXT: perfScrollBy(page); break;
+    case VK_HOME: perfScrollBy(-A.perf.contentH - page, true); break;
+    case VK_END: perfScrollBy(A.perf.contentH + page, true); break;
     }
-    return false;
 }
 // A ogni frame: lo scorrimento insegue il suo obiettivo, e il grafico sotto il mouse fermo cambia con lui
 static void perfFrameBegin(double dt) {
@@ -502,8 +504,7 @@ static void perfFocus(int id) {
         if (pb.id != id) continue;
         f.scrollTarget = pb.b.y - UI.rowH;
         perfScrollClamp();
-        // Oltre una schermata e mezza niente animazione: ci si sposta e basta (DESIGN comune §5, salti lunghi)
-        if (!UI.animations || fabsf(f.scrollTarget - f.scrollY) > perfViewH() * 1.5f) f.scrollY = f.scrollTarget;
+        if (perfJumps()) f.scrollY = f.scrollTarget;
         f.flashWait = id;
         break;
     }

@@ -209,7 +209,8 @@ selezionate.
 
 - **Chiudi** (Canc), prima gentile poi forzata:
   - il primo Canc chiede alle finestre del processo di chiudersi, come un clic sulla loro ×:
-    l'app può chiedere di salvare. Avviso "Chiesto a vivaldi.exe di chiudersi"; la riga dice
+    l'app può chiedere di salvare. Le finestre di strumenti (che la barra delle applicazioni non mostra)
+    non si toccano: di `explorer.exe` si chiudono le cartelle, non la barra né il desktop. Avviso "Chiesto a vivaldi.exe di chiudersi"; la riga dice
     "Chiusura…" (in `C_DIM`, `C_DIM_SEL` sulla riga selezionata, a destra del nome) finché aspetta;
   - se dopo `CLOSE_WAIT` (2 s) il processo è vivo, o non ha finestre, la riga passa alla **conferma sul
     posto** del motore (DESIGN comune §7): "Terminare?" in `C_ERR`; il secondo Canc, o un clic su
@@ -218,8 +219,8 @@ selezionate.
     col mouse che esce dalla riga o dalla finestra (compreso il primo movimento, se il mouse stava
     altrove), con Esc, con un altro tasto, con un clic (anche destro) altrove, con un filtro o un
     ordine nuovi; un tasto tenuto premuto e il secondo clic di un doppio clic non contano. Un
-    modificatore da solo non la annulla (la conferma di Maiusc+Canc comincia da Maiusc): è l'unica
-    differenza sui tasti;
+    modificatore da solo, tasto Windows compreso, non la annulla (la conferma di Maiusc+Canc comincia
+    da Maiusc);
   - un clic o un Canc termina tutte le righe che la aspettano; [z]t non termina se stesso da fuori:
     chiude la sua finestra;
   - **Chiudi l'albero** (Maiusc+Canc): il processo con tutti quelli nati da lui (stesso padre,
@@ -315,8 +316,6 @@ selezionate.
 ---
 
 ## 7. Servizi, App di avvio, Prestazioni
-
-Fasi dopo i processi; ognuna rilegge questo paragrafo e lo completa.
 
 - **Servizi:** una tabella con le regole di quella dei processi (menu delle colonne, filtro,
   ordine fermo, gruppi, Copia).

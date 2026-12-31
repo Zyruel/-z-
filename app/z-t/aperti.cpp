@@ -283,7 +283,7 @@ static void holdTimer() {
     std::unique_ptr<HoldReq> r(new HoldReq{ A.hwnd, gen, A.holdPath });
     UI.dirty = true; // l'anello compare da qui: WM_TIMER non ridisegna da solo
     if (workStart<holdRun>(r)) A.holdGen = gen;
-    else { A.holdState = HOLD_FAILED; notice(L"Impossibile cercare chi tiene aperto il percorso (errore " + std::to_wstring(GetLastError()) + L")", false); }
+    else { A.holdState = HOLD_FAILED; workStartFailed(L"Impossibile cercare chi tiene aperto il percorso"); }
 }
 
 static void onHold(HoldRes* raw) {

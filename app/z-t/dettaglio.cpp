@@ -174,8 +174,8 @@ static const Detail* detailOf(uint64_t key) {
 }
 
 // --- le letture lente per le colonne -----------------------------------------------------------------
-// Descrizione (dalla versione dell'exe, dal disco), Utente (il token) e Riga di comando (la memoria del
-// processo) non vengono dalla lettura al secondo e si leggono una volta per processo, su un thread, solo
+// Descrizione (dalla versione dell'exe, dal disco), Utente (il token) e Riga di comando (una domanda
+// a Windows sul processo aperto) non vengono dalla lettura al secondo e si leggono una volta per processo, su un thread, solo
 // se una colonna, il gruppo o un filtro le vuole. Un lavoro alla volta: i processi che mancano, prima
 // quelli che si vedono, a lotti di EXTRA_CHUNK perché le righe della finestra si riempiano subito. Un
 // processo che non si apre (protetto) resta con la cella vuota: la lettura è fatta (Proc::have) e non si
@@ -293,11 +293,14 @@ static void onExtra(ExtraRes* raw) {
         if (r->ms > ui::LOG_EXTRA) hitchLog("letture per le colonne lente", (unsigned)A.procs.size(), r->ms);
         uint8_t was = A.exReady;
         A.exReady |= r->want;
-        if (!procsShown()) { A.procsStale = true; return; } // si vede un'altra parte: la vista dei processi si rifà tornando
-        bool userGroup = A.groupCol == COL_USER && (A.exReady & EX_USER) && !(was & EX_USER);
-        bool depends = A.sortCol == COL_DESC || A.sortCol == COL_USER || A.sortCol == COL_CMD || A.colFilter.on(COL_USER) || A.groupCol == COL_USER;
-        if (depends) tableRebuild(userGroup);
-        extraTick(); // i processi nati mentre il lavoro andava
+        if (!procsShown()) {
+            A.procsStale = true; // si vede un'altra parte: la vista dei processi si rifà tornando
+        } else {
+            bool userGroup = A.groupCol == COL_USER && (A.exReady & EX_USER) && !(was & EX_USER);
+            bool depends = A.sortCol == COL_DESC || A.sortCol == COL_USER || A.sortCol == COL_CMD || A.colFilter.on(COL_USER) || A.groupCol == COL_USER;
+            if (depends) tableRebuild(userGroup);
+            extraTick(); // i processi nati mentre il lavoro andava
+        }
     }
     A.exUiMs = nowMs() - t0;
     A.exUiMax = std::max(A.exUiMax, A.exUiMs);
@@ -356,6 +359,9 @@ static bool detailDragEnd(bool keep) {
     UI.dirty = true;
     return true;
 }
+
+// "+ 3 altri", "+ 1 altro": quante voci di un elenco non si vedono
+static std::wstring detMoreText(uint64_t n) { return L"+ " + withThousands(n) + (n == 1 ? L" altro" : L" altri"); }
 
 // La riga del padre del processo di riga row (il PID si riusa: il padre è nato prima di lui), -1 se non c'è più
 static int procParentRow(uint32_t row) {
@@ -548,7 +554,7 @@ static void drawDetail(double dt, double now) {
             if (shown < ui::DETAIL_LIST) { link(L"Figli", A.procs[q].name + L" (" + std::to_wstring(A.procs[q].pid) + L")", LINK_PROC, A.procs[q].key, shown == 0); shown++; }
             else more++;
         }
-        if (more && y + lh <= bot) { drawText(vx, y, L"+ " + std::to_wstring(more) + L" altri", C_DIM); y += lh; }
+        if (more && y + lh <= bot) { drawText(vx, y, detMoreText((uint64_t)more), C_DIM); y += lh; }
     }
     {
         wchar_t pb[32];
@@ -559,7 +565,7 @@ static void drawDetail(double dt, double now) {
     if (d) {
         for (size_t i = 0; i < d->services.size() && (int)i < ui::DETAIL_LIST; i++) line(i ? L"" : L"Servizi", d->services[i], C_TEXT, 1);
         if ((int)d->services.size() > ui::DETAIL_LIST && y + lh <= bot) {
-            drawText(vx, y, L"+ " + std::to_wstring(d->services.size() - ui::DETAIL_LIST) + L" altri", C_DIM);
+            drawText(vx, y, detMoreText((uint64_t)(d->services.size() - ui::DETAIL_LIST)), C_DIM);
             y += lh;
         }
         if (d->tcp) line(L"Connessioni", std::to_wstring(d->tcp) + L" TCP", C_TEXT, 1);
@@ -591,11 +597,9 @@ static void drawDetail(double dt, double now) {
     if (y + lh > bot) return;
     {
         bool hot = !UI.menu.open && !statsCovers((int)A.mx, (int)A.my) && A.mx >= L && A.mx < R && A.my >= y && A.my < y + lh;
-        float is = (float)F.lineH;
-        drawUiIcon(L, y, is, is, A.filesOn ? IC_CHEVRON_DOWN : IC_CHEVRON_RIGHT, hot ? C_DIM : C_FAINT); // come la freccia di un gruppo
         std::wstring t = L"File aperti";
         if (A.filesOn && d && d->filesRead && !d->filesDenied && !d->filesUnread) t += L" · " + withThousands((uint64_t)d->files.size());
-        drawText(L + is + px(ui::GAP_XS), y, t, hot ? C_TEXT : C_DIM, R);
+        drawFold(L, y, (float)F.lineH, A.filesOn, hot, t, R);
         A.detLinks.push_back({ L, y, R - L, lh, LINK_FILES, 0ull });
         y += lh;
     }
@@ -616,7 +620,7 @@ static void drawDetail(double dt, double now) {
         if (!dir.empty() && nx < R) drawText(nx, y, dir, C_DIM, R);
         y += lh;
     }
-    if (shown < n && y + lh <= bot) drawText(L, y, L"+ " + withThousands((uint64_t)(n - shown)) + L" altri", C_DIM);
+    if (shown < n && y + lh <= bot) drawText(L, y, detMoreText((uint64_t)(n - shown)), C_DIM);
 }
 
 // Apre o chiude la sezione dei file aperti: aperta, il dettaglio del processo col cursore si rilegge con i file

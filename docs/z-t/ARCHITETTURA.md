@@ -70,7 +70,7 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     stima della CPU. I costi vanno in `SysCost` (F12, `perfCost`; nel registro oltre `LOG_GPU` e
     `LOG_GPU_OPEN`);
   - `DISK_PERFORMANCE` e `MIB_IF_ROW2` sono definite in `totali.cpp` (base.h è l'unico che include
-    file di sistema), con `static_assert` sulle posizioni misurate con l'SDK;
+    file di sistema, tranne `restartmanager.h` in `aperti.cpp`), con `static_assert` sulle posizioni misurate con l'SDK;
   - il risultato (`ProcSnap`) va alla finestra con `workPost` e una generazione di `workGen`.
 - **La presa** (`onProcs`, thread dell'interfaccia): scarta una generazione superata, aggiunge le
   righe nuove (indice stabile, `byKey` dalla chiave all'indice; `Proc::appKey`, il percorso, è la
@@ -129,7 +129,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     (`menuOpenFilter`);
   - `impostazioni.txt`: `ordine`, `ordine_decrescente`, `dettaglio`, `dettaglio_larghezza`,
     `colonne=` (le chiavi delle colonne mostrate dopo Nome), `gruppo=` (nessuno, app, utente,
-    tipo); le larghezze `colonna_<chiave>` le scrive il motore (`tableColsSettingsText`), e così
+    tipo), `file_aperti` (la sezione del dettaglio), `per_processore` (Prestazioni); le larghezze
+    `colonna_<chiave>` le scrive il motore (`tableColsSettingsText`), e così
     `barra_laterale` e `barra_laterale_larghezza` (la barra laterale).
 - **I gruppi** (`colonne.cpp`): App, Utente e Tipo. App è la colonna Nome con la chiave `appKey`
   (il percorso, o il nome se non c'è) e il nome del file come testo; Utente è la colonna Utente
@@ -147,7 +148,7 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   (`tableGroupHeadsDraw`, con il nome accorciato da `groupLabel`); i totali li disegna
   `drawGroupTotals`, nelle colonne dei numeri.
 - **Le letture lente** (`dettaglio.cpp`, `extraRun`): Descrizione (versione dell'exe, `detVersion`),
-  Utente (il token) e Riga di comando (la memoria del processo) non vengono dalla lettura al secondo
+  Utente (il token) e Riga di comando (una domanda a Windows sul processo aperto) non vengono dalla lettura al secondo
   e si fanno una volta per processo su un thread di lavoro, solo se una colonna, il gruppo Utente o un
   filtro per Utente le vogliono (`extraWant`, `Proc::have`, `exReady` per sapere che ci sono tutte).
   È un thread nostro e non quello delle icone, che è una coda del motore per le icone della shell.
@@ -342,8 +343,8 @@ peggiori (`statsToggle`, e `appStatsReset`).
   Il pannello di dettaglio c'è solo in Processi (`detailPlace` dà la larghezza intera alle altre).
 - **Ordine fermo** come nei processi (`frozen`): una voce nuova va in fondo, una sparita resta in
   `C_FAINT` fino al riordino; con i gruppi o il filtro per Stato la vista non si rifà finché
-  l'ordine è fermo (`svcRebuild`, `runRebuild`). `partCompact` e `partViewRebuild` (template in
-  `servizi.cpp`) servono a tutte e due le parti.
+  l'ordine è fermo (`svcRebuild`, `runRebuild`). `partViewRebuild` (template in
+  `servizi.cpp`) serve a tutte e due le parti, `partCompact` (template in `procs.cpp`) anche ai processi.
 - **Impostazioni** per parte con un prefisso (`servizi_ordine`, `servizi_colonne`, `servizi_gruppo`,
   `avvio_…`) e chiavi di colonna proprie (`servizio_pid`…); le larghezze le scrive il motore.
   [z]t parte sempre su Processi; `--parte=servizi`, `--parte=avvio` e `--parte=prestazioni` (la
@@ -505,9 +506,9 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/colonne.cpp` | i valori e i testi delle celle, i processi come righe della tabella del motore (`ProcRows`: ordine, fasce, gruppi), i gruppi e i loro totali, i menu delle colonne, dei gruppi e del filtro, ordine, colonne e gruppo di ogni parte in `impostazioni.txt` (con i prefissi) |
 | `app/z-t/totali.cpp` | i totali del sistema per la barra laterale e per Prestazioni (`SysTotals`, `sysRead`; CPU per processore `sysCpuEach`, GPU da PDH `sysGpuOpen`/`sysGpuRead`/`sysGpuNames`, i costi `SysCost`), letti dal thread dei processi |
 | `app/z-t/prestazioni.cpp` | Prestazioni: la storia dei grafici (`perfPush`), il costo delle letture (`perfCost`), la pagina (`perfPlace`, `perfDraw`), lo scorrimento, il mouse e i tooltip, "Per processore", il clic su un totale (`perfFocus`) |
-| `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo |
+| `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo; `partCompact`, comune alle parti |
 | `app/z-t/devguard.cpp` | il blocco della build di prova (`ZF_DEV`): quali processi, servizi e chiavi di avvio si possono toccare, il rifiuto con avviso e registro |
-| `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e i template comuni alle parti (`partCompact`, `partViewRebuild`) |
+| `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e `partViewRebuild`, comune a Servizi e App di avvio |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio), gli argomenti per riaprire [z]t com'è (`restartViewArgs`: diritti e aggiornamento) |
 | `app/z-t/aperti.cpp` | i file aperti: gli handle del sistema, i file di un processo (`openFilesOf`), chi tiene aperto un percorso (`holdRun`: Restart Manager, moduli, handle) e il filtro con un percorso |
@@ -656,8 +657,8 @@ aggiornamento con il prefisso `z-t-v`.
 - **Icone degli exe** da `icons.cpp` per percorso. La descrizione dalla versione dell'exe si legge
   sul thread delle letture lente di [z]t (`extraRun`, `workStart`), insieme a utente e riga di
   comando, una volta per processo: la coda delle icone del motore è per le icone della shell.
-- **Aprire un percorso** nel file explorer predefinito con il file selezionato (`shellOpenStart`
-  e la forma `/select,`).
+- **Aprire un percorso** nel file explorer predefinito con il file selezionato (`openRun` in
+  `azioni.cpp`, la forma `/select,`).
 - **Grafici** degli ultimi secondi (`core/graph.cpp`): `GraphHist`, `graphInit`, `graphPush`,
   `graphAt`, `graphMax`, `graphTop`, `graphDraw`, `graphAgeAt`, e `graphTip` (`core/tooltip.cpp`),
   per Prestazioni e per CPU e Memoria del pannello di dettaglio.

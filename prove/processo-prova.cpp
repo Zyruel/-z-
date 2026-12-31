@@ -3,10 +3,12 @@
 // nome (processo-prova.exe), z-t-dev dal percorso (solo quello nella sua cartella, app/z-t/devguard.cpp).
 // Finiscono da soli dopo 15 minuti.
 //
-// Uso:  processo-prova.exe dorme|ignora|chiude|albero|padre
+// Uso:  processo-prova.exe dorme|ignora|chiude|strumenti|albero|padre
 //   dorme   nessuna finestra, aspetta
 //   ignora  una finestra "z-t prova ignora" che non si chiude con WM_CLOSE (chiede la conferma di [z]t)
 //   chiude  una finestra "z-t prova chiude" che si chiude con WM_CLOSE (la chiusura gentile)
+//   strumenti  come chiude, ma la finestra è di strumenti (WS_EX_TOOLWINDOW, come la barra delle applicazioni):
+//           [z]t non le chiede di chiudersi, e passa subito alla conferma
 //   albero  aspetta e lancia un figlio "albero2", che lancia un nipote "dorme": padre, figlio, nipote
 //   padre <exe>  aspetta e lancia <exe> in "dorme": l'albero misto, con un figlio che non è di prova
 //           (prove\zt-blocco-prova.py gli dà una sua copia)
@@ -76,14 +78,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (!wcscmp(g_mode, L"albero")) spawn(L"albero2");
     else if (!wcscmp(g_mode, L"albero2")) spawn(L"dorme");
     else if (!wcscmp(g_mode, L"padre") && __argc > 2) spawn(L"dorme", __wargv[2]);
-    if (!wcscmp(g_mode, L"ignora") || !wcscmp(g_mode, L"chiude")) {
+    const bool tool = !wcscmp(g_mode, L"strumenti");
+    if (tool || !wcscmp(g_mode, L"ignora") || !wcscmp(g_mode, L"chiude")) {
         WNDCLASSW wc = {};
         wc.lpfnWndProc = proc;
         wc.hInstance = inst;
         wc.lpszClassName = L"zt-prova";
         wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
         RegisterClassW(&wc);
-        CreateWindowExW(0, L"zt-prova", !wcscmp(g_mode, L"ignora") ? L"z-t prova ignora" : L"z-t prova chiude", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        CreateWindowExW(tool ? WS_EX_TOOLWINDOW : 0, L"zt-prova", !wcscmp(g_mode, L"ignora") ? L"z-t prova ignora" : L"z-t prova chiude", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                         40, 40, 260, 120, nullptr, nullptr, inst, nullptr);
         ULONGLONG until = GetTickCount64() + 15 * 60 * 1000;
         MSG m;

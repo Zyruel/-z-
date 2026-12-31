@@ -257,7 +257,7 @@ static void appDrawWindow(double dt, double now) {
             A.detLinkHover = lk;
             A.detEdgeHover = eh;
             A.sideEdgeHover = se;
-            UI.dirty = true;
+            UI.animActive = true; // un altro frame: UI.dirty qui si perderebbe, render lo azzera dopo
             PostMessageW(UI.hwnd, WM_SETCURSOR, (WPARAM)UI.hwnd, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
         }
     }
