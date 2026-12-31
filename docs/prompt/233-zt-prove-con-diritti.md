@@ -1,5 +1,5 @@
 # 233 · [z]t: lo strumento di prova con i diritti, e le 12 prove che lo aspettano
-Stato: pronto · Dopo: 232 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · Dopo: 232 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Le prove di [z]t con i diritti di amministratore le fa uno script: Zyruel risponde solo alle richieste di Windows.
