@@ -62,8 +62,8 @@ static bool actAlive(const Proc& p) {
 }
 
 // Windows si ferma con una schermata blu se questo processo finisce (csrss, wininit, alcuni svchost): [z]t non lo
-// termina mai, nemmeno con i diritti (DESIGN §5, Deciso). Se Windows non risponde vale come critico: chi non si sa
-// non si termina
+// termina né lo sospende mai, nemmeno con i diritti (DESIGN §5, Deciso). Se Windows non risponde vale come critico: chi non si sa
+// non si tocca
 #ifdef ZF_DEV
 static DWORD g_devCritical = 0; // la prova fa passare per critico questo PID: uno vero non si apre senza diritti
 #endif
@@ -74,9 +74,24 @@ static bool actCritical(HANDLE h) {
     BOOL critical = FALSE;
     return !IsProcessCritical(h, &critical) || critical;
 }
-static void actCriticalNotice(const std::wstring& name, int n) {
-    notice(n == 1 ? name + L" è indispensabile a Windows: terminarlo fermerebbe il PC"
-                  : std::to_wstring(n) + L" processi sono indispensabili a Windows: terminarli fermerebbe il PC", false);
+static void actCriticalNotice(const std::wstring& name, int n, bool suspend) {
+    std::wstring who = n == 1 ? name + L" è indispensabile a Windows: " : std::to_wstring(n) + L" processi sono indispensabili a Windows: ";
+    const wchar_t* why = suspend ? (n == 1 ? L"sospenderlo bloccherebbe il PC" : L"sospenderli bloccherebbe il PC")
+                                 : (n == 1 ? L"terminarlo fermerebbe il PC" : L"terminarli fermerebbe il PC");
+    notice(who + why, false);
+}
+// Prima di terminare o sospendere le righe rows: con un processo critico tra loro non parte niente, e l'avviso dice perché
+static bool actCriticalRefuse(const std::vector<uint32_t>& rows, bool suspend) {
+    int n = 0;
+    std::wstring name;
+    for (uint32_t r : rows) {
+        HANDLE h = actOpen(A.procs[r], 0);
+        if (!h) continue; // non si apre: non riuscirà nemmeno l'azione, e lo dirà l'esito
+        if (actCritical(h) && !n++) name = A.procs[r].name;
+        CloseHandle(h);
+    }
+    if (n) actCriticalNotice(name, n, suspend);
+    return n > 0;
 }
 
 // --- l'esito, in un avviso ----------------------------------------------------------------------------
@@ -100,7 +115,7 @@ static void actReport(const ActRes& r, const ActVerb& v, const std::wstring& cus
     if (r.fail) {
         std::wstring who = r.fail == 1 ? r.failName : std::to_wstring(r.fail) + L" processi";
         if (r.err == ERROR_ACCESS_DENIED) notice(L"Accesso negato a " + who, false, A.elevated ? 0 : IC_SHIELD);
-        else if (r.err == ERROR_PROCESS_IS_PROTECTED) actCriticalNotice(r.failName, r.fail);
+        else if (r.err == ERROR_PROCESS_IS_PROTECTED) actCriticalNotice(r.failName, r.fail, &v == &kVerbSuspend);
         else if (r.err == ERROR_NOT_FOUND) notice(who + (r.fail == 1 ? L" non c'è più" : L": non ci sono più"), false);
         else notice((r.fail == 1 ? r.failName + v.fail1 : std::to_wstring(r.fail) + v.failN) + L" (errore " + std::to_wstring(r.err) + L")", false);
     } else if (r.ok) {
@@ -230,16 +245,7 @@ static void actCloseCmd(bool tree) {
     }
     if (rows.empty()) return;
     double t0 = nowMs();
-    // Con un processo critico tra le righe (o nell'albero) non parte niente, nemmeno la richiesta alle finestre
-    int critical = 0;
-    std::wstring criticalName;
-    for (uint32_t r : rows) {
-        HANDLE h = actOpen(A.procs[r], 0);
-        if (!h) continue; // non si apre: non si potrà nemmeno terminare, e lo dirà l'esito
-        if (actCritical(h) && !critical++) criticalName = A.procs[r].name;
-        CloseHandle(h);
-    }
-    if (critical) { actCriticalNotice(criticalName, critical); return; }
+    if (actCriticalRefuse(rows, false)) return; // anche nell'albero, e prima di chiedere alle finestre
 #ifdef ZF_DEV
     DevHold hold; // vive fino alla fine di EnumWindows: i PID a cui si scrive sono quelli controllati
     if (!devRows(rows, hold, true) || rows.empty()) return;
@@ -328,6 +334,8 @@ static void suspendRun(std::unique_ptr<ActSusp> r) {
         // Il lavoro è passato sul thread: il controllo si rifà sul suo handle, quello su cui si agisce
         else if (!devProcOk(h)) { CloseHandle(h); err = ERROR_ACCESS_DENIED; }
 #endif
+        // actSuspend l'ha già guardato: qui sull'handle che si sospende, come in actTerminate
+        else if (!r->resume && actCritical(h)) { CloseHandle(h); err = ERROR_PROCESS_IS_PROTECTED; }
         else {
             LONG st = fn(h);
             CloseHandle(h);
@@ -354,6 +362,7 @@ static void actSuspend(bool resume) {
     std::unique_ptr<ActSusp> r(new ActSusp{ A.hwnd, resume, {} });
     bool self = false;
     std::vector<uint32_t> rows = actRows(true);
+    if (!resume && actCriticalRefuse(rows, true)) return; // riprenderne uno sospeso da altri si può
 #ifdef ZF_DEV
     DevHold hold;
     if (!devRows(rows, hold, false)) return;

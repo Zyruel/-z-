@@ -360,7 +360,7 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         r = 1;
     } else if (wp == 10) { // il PID lp passa per un processo critico di Windows (0: nessuno); dice se se ne vede l'avviso, 2 sì, 1 no
         g_devCritical = (DWORD)lp;
-        r = A.note.until > nowMs() && A.note.text.find(L"fermerebbe il PC") != std::wstring::npos ? 2 : 1;
+        r = A.note.until > nowMs() && A.note.text.find(L"indispensabil") != std::wstring::npos ? 2 : 1;
     } else if (wp == 7) { // il PID + 1 della riga del cursore (il menu delle righe legge da lei); 0 se è finito
         if (procsShown() && A.sel >= 0 && A.sel < (int)A.view.size() && !A.procs[A.view[(size_t)A.sel]].gone)
             r = (LRESULT)A.procs[A.view[(size_t)A.sel]].pid + 1;

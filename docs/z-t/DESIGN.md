@@ -224,7 +224,7 @@ selezionate.
   - **un processo critico di Windows** (`IsProcessCritical`: `csrss.exe`, alcuni `svchost.exe`) non si termina
     mai, nemmeno con i diritti: nessuna domanda, solo l'avviso "csrss.exe è indispensabile a Windows:
     terminarlo fermerebbe il PC". *Deciso (31/12/2026): terminarlo ferma il PC con una schermata blu.* Con
-    uno tra le righe scelte, o nell'albero, non parte niente per nessuna. *Proposta;*
+    uno tra le righe scelte, o nell'albero, non parte niente per nessuna. *Proposta.* Lo stesso per Sospendi (sotto);
   - un clic o un Canc termina tutte le righe che la aspettano; [z]t non termina se stesso da fuori:
     chiude la sua finestra;
   - **Chiudi l'albero** (Maiusc+Canc): il processo con tutti quelli nati da lui (stesso padre,
@@ -233,7 +233,8 @@ selezionate.
   "Sospeso" in `C_DIM` nella colonna CPU. Il comando del menu è uno solo, "Riprendi" se è sospeso
   il processo col cursore, e agisce solo sulle righe che cambiano. [z]t non sospende se stesso
   (avviso), e con una sospensione ancora in corso un'altra non parte (avviso, che dice da quanto se
-  dura oltre `SUSPEND_LATE`). Se tutte le righe sono già nello stato chiesto l'avviso lo dice. *Proposta: l'aspetto.*
+  dura oltre `SUSPEND_LATE`). Un processo critico di Windows non si sospende: "csrss.exe è indispensabile a
+  Windows: sospenderlo bloccherebbe il PC" (*Deciso, 31/12/2026: lo stesso rifiuto della chiusura*); Riprendi vale. Se tutte le righe sono già nello stato chiesto l'avviso lo dice. *Proposta: l'aspetto.*
 - **Priorità** (sottomenu a scelta sola: Alta, Sopra la norma, Normale, Sotto la norma, Bassa) e
   **Affinità** (sottomenu con un processore per voce, voci a spunta che non chiudono il menu,
   e "Tutti i processori"), **Modalità efficienza** (a spunta; accende la modalità efficienza di

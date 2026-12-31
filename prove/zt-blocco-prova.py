@@ -584,6 +584,23 @@ def main():
         finally:
             w_().chiedi(10, 0)
 
+    @caso("critico: Sospendi non parte e avvisa, Riprendi sì")
+    def critico_sospendi(nome):
+        try:
+            p = buono("dorme")
+            w_().chiedi(10, p.pid)
+            w_().voce(CMD_SUSPEND)
+            rifiutato = w_().chiedi(10, 0) == 2 and not p.sospeso()
+            w_().voce(CMD_SUSPEND)
+            fermo = p.sospeso()
+            w_().chiedi(10, p.pid)
+            time.sleep(1.5)
+            w_().scegli("processo-prova", [p])
+            w_().voce(CMD_RESUME)
+            ok(nome, rifiutato and fermo and not p.sospeso(), (rifiutato, fermo, p.sospeso()))
+        finally:
+            w_().chiedi(10, 0)
+
     @caso("critico: diventato tale dopo la domanda, il secondo Canc non lo termina")
     def critico_dopo(nome):
         try:
