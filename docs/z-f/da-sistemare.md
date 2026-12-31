@@ -27,6 +27,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `C_DIM_SEL`. Le strade: un accento per la selezione in `theme.h`, o 3,5:1 accettato e scritto in
   DESIGN di [z]t §7. Vale anche per i collegamenti del pannello di dettaglio? Lì non c'è selezione.
 
+- [ ] **[z]t: il tooltip di un processo che non si apre non dice «Accesso negato»** (prove a schermo del 31/12). Pannello
+  di dettaglio chiuso, mouse fermo su un servizio (`amdfendrsr.exe`): descrizione, percorso, avvio e padre, senza Comando
+  né Utente e senza dire perché. Il DESIGN di [z]t §4 (*Proposta*) vuole «Accesso negato · 🛡 per i diritti di
+  amministratore»; il pannello lo scrive già per il comando (`app/z-t/dettaglio.cpp`). Le strade: la riga anche nel
+  tooltip (*Proposta*), con lo scudo del font di icone e non il carattere 🛡 (§7), o toglierla dal DESIGN.
+
 - [ ] **[z]f: nel confronto, rimettere al posto le voci nuove costa sul thread dell'interfaccia** (222). Con 100.000 file
   comparsi tutti insieme in una cartella a confronto, `cmpCarryNew` prende 10 ms se la lista è già per nome e fino a
   60 ms in ordine a caso (`prove\confronto-stato-prova.cpp`); prima le metteva in fondo, senza ordinarle. Con poche voci
@@ -124,6 +130,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   il processo resta nascosto col suo mutex (`WM_CLOSE`, `UI.closePending`), un secondo [z]t la trova in
   `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. Proposta: il secondo
   chiede al primo di rimostrarsi e di non uscire a scambio finito.
+- [ ] **[z]t: «Chiudi l'albero» su un processo con finestra e figli non chiede dei figli** (prove a schermo del 31/12,
+  mouse vero, quattro volte su quattro). `processo-prova.exe chiude` con due figli `dorme`, Maiusc+Canc sul padre: il
+  padre dice «Chiusura…» e si chiude, sui figli «Terminare?» non si vede e restano vivi. Succede col mouse sulla riga del
+  padre (il caso normale) e col mouse fuori dalla tabella, senza muoverlo; col mouse su un figlio la domanda resta. Un
+  albero senza finestre va bene. Il DESIGN di [z]t §5 dice «con la stessa conferma su ogni riga». Sospetto (Deduzione):
+  `actHover` (`app/z-t/azioni.cpp`) tratta la riga in `ACT_CLOSING` come «fuori dalla conferma» e la annulla su tutte; il
+  movimento del mouse forse lo manda Windows quando la finestra si chiude. *Proposta*: finché una riga dello stesso gesto è
+  in «Chiusura…», la conferma dei figli aspetta e si arma alla fine dell'attesa.
 - [ ] **[z]t: Esc nel filtro porta il cursore sulla prima riga** (prove a schermo del 31/12). Filtro `processo-prova`,
   un clic su un processo, Esc: la riga resta selezionata ma il cursore (e il pannello di dettaglio) passa al primo processo
   della lista, e la lista torna in cima. `filterChanged` (`app/z-t/input.cpp`) mette sempre `A.sel = 0`. In [z]f Esc lascia

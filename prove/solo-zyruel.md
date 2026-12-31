@@ -134,6 +134,11 @@ contengono altro, la richiesta di Windows vuole la tua mano):
       una build da `d9a4c6b` o dopo (una più vecchia non ha la protezione: con quella non si preme). Meglio prima
       `z-t-dev.exe`: il controllo è lo stesso, viene prima del blocco di prova, e se sbagliasse il blocco («Build di
       prova: …») fermerebbe comunque il gesto;
+- [ ] (Zyruel) **Una finestra vera che chiede di salvare:** in `build\z-t.exe` ricompilato (`z-t-dev.exe` agisce solo su
+      `processo-prova.exe`), un Blocco note di prova con del testo e un solo Canc: il Blocco note chiede se salvare, la riga
+      dice "Chiusura…" e dopo 2 s "Terminare?"; annullando nel Blocco note la domanda si toglie con Esc e non si perde
+      niente;
+- [ ] (Zyruel) **Apri percorso con i diritti** (lo scudo azzurro) apre Esplora file anche con [z]f predefinito;
 - [ ] (Zyruel) il giudizio a occhio sulle parole ("Chiusura…", "Terminare?", "Sospeso", "Affinità
       di … cambiata", "Riavvia come amministratore"), sull'attesa di 2 s (`CLOSE_WAIT`) e sul posto
       dello scudo (`docs/z-t/DESIGN.md` §5, segnati Proposta).
@@ -146,6 +151,7 @@ sezione di origine.
 - [ ] (Zyruel) [prompt 107, la barra di scorrimento di Prestazioni] In z-t-dev con "Per processore" aperto, mouse vero (a 175% e a 100%): il cursore si prende e si trascina fluido fino in fondo, un clic sulla traccia lo porta lì e continua a trascinare, Esc a metà trascinamento rimette la pagina com'era, Alt+Tab a metà non lascia la pagina attaccata al mouse; la barra a misura delle tabelle (larghezza, margine, pillola), la griglia non cambia larghezza quando la barra compare. Con i messaggi alla finestra (96 DPI) tutto questo è provato, tranne l'aspetto a 175% e Alt+Tab vero (WM_CAPTURECHANGED simulato).
 - [ ] (Zyruel) [da «[z]t: Prestazioni, i grafici (prompt 101)»] A 175% in z-t-dev: la pagina Prestazioni (`PERF_COL_MIN` 360, `PERF_GRAPH_H` 120, `PERF_EACH_MIN` 120, `PERF_EACH_H` 48: le misure proposte, da scegliere), quando passa a una colonna, la griglia dei processori, le righe sotto i grafici che non si tagliano; i grafici del pannello di dettaglio alti `DETAIL_GRAPH_H`. Se va bene le misure diventano Deciso in DESIGN di [z]t §7.
 - [ ] (Zyruel) [da «[z]t: finestra, elenco dei processi, aggiornamento al secondo (prompt 071)»] A 175%, in `build\z-t-dev.exe`: le colonne PID, CPU, Memoria e I/O larghe abbastanza per "999,9 MB" e "99,9 MB/s", le icone degli exe nitide, la barra in fondo con il conteggio e il filtro.
+- [ ] (Zyruel) [da «Tipo come colonna» e dai prompt 073, 074 e 092] A 125% e a 175%, il giudizio a occhio: Tipo che finisce in "…" nella finestra stretta, il nome dei gruppi accorciato prima dei totali con tutte le colonne, l'icona grande nell'intestazione del pannello, "Sospeso" nella colonna CPU. Con `--scala=1.75` e `--scala=1.25` Claude (31/12) ha visto l'icona al suo posto e "Sospeso" intero; i gruppi con tutte le colonne solo a 100%.
 
 ## Da guardare dopo il push e al prossimo rilascio (dicembre 2026)
 
