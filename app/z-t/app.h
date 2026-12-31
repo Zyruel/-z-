@@ -37,7 +37,7 @@ struct Proc {
     LONG basePrio = 8;         // la priorità di base del processo, come la dà Windows (8 = Normale)
     bool suspended = false;    // tutti i suoi thread sospesi (DESIGN §5)
     double susHold = 0;        // fino a quando (nowMs) la lettura non cambia suspended: una già in corso è di prima dell'azione
-    uint8_t act = 0;           // ACT_NONE / ACT_CLOSING / ACT_CONFIRM: l'azione "Chiudi" in corso (azioni.cpp)
+    uint8_t act = 0;           // ACT_*: l'azione "Chiudi" in corso (azioni.cpp)
     // Gli ultimi secondi di CPU (decimi di %) e Memoria (KB), un valore a lettura, in un anello
     // (DESIGN §6, il pannello di dettaglio); hn: quanti valori ci sono, hp: il prossimo da scrivere
     uint16_t cpuH[ui::HIST_N] = {};
@@ -69,7 +69,8 @@ static float iconFade(const IconEntry& ie, double now) {
     return a;
 }
 
-enum { ACT_NONE, ACT_CLOSING, ACT_CONFIRM };
+// ACT_ENDED: la riga era del gesto ed è finita; non aspetta niente, ma per il mouse è ancora del gesto (actHover)
+enum { ACT_NONE, ACT_CLOSING, ACT_CONFIRM, ACT_ENDED };
 // La conferma sul posto del motore (UI.confirm) ha un solo id: [z]t ne ha una sola, "le righe che aspettano
 // il secondo gesto" (ACT_CONFIRM), come il resto dello stato che sta in Proc::act
 enum { CONFIRM_PROC = 0 };

@@ -574,7 +574,7 @@ static void onProcs(ProcSnap* raw) {
         p.seen = true;
     }
     for (Proc& p : A.procs)
-        if (!p.seen) { p.gone = true; p.act = ACT_NONE; } // con gli ultimi valori, in C_FAINT (render.cpp); niente più da confermare
+        if (!p.seen) { p.gone = true; if (p.act) p.act = ACT_ENDED; } // con gli ultimi valori, in C_FAINT (render.cpp); niente più da confermare
     actConfirmCheck(); // era l'ultima riga che aspettava: la conferma del motore si spegne con lei
     partSt(PART_PROCS).selFlags.resize(A.procs.size(), 0); // anche quella salvata, se si vede un'altra parte
     // La prima lettura con la CPU riordina anche con l'ordine fermo, se l'utente non ha ancora mosso

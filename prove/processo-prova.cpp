@@ -3,7 +3,7 @@
 // nome (processo-prova.exe), z-t-dev dal percorso (solo quello nella sua cartella, app/z-t/devguard.cpp).
 // Finiscono da soli dopo 15 minuti.
 //
-// Uso:  processo-prova.exe dorme|ignora|chiude|strumenti|albero|padre
+// Uso:  processo-prova.exe dorme|ignora|chiude|strumenti|albero|padre|famiglia
 //   dorme   nessuna finestra, aspetta
 //   ignora  una finestra "z-t prova ignora" che non si chiude con WM_CLOSE (chiede la conferma di [z]t)
 //   chiude  una finestra "z-t prova chiude" che si chiude con WM_CLOSE (la chiusura gentile)
@@ -12,6 +12,7 @@
 //   albero  aspetta e lancia un figlio "albero2", che lancia un nipote "dorme": padre, figlio, nipote
 //   padre <exe>  aspetta e lancia <exe> in "dorme": l'albero misto, con un figlio che non è di prova
 //           (prove\zt-blocco-prova.py gli dà una sua copia)
+//   famiglia chiude|ignora  la finestra di quel modo, e un figlio in "dorme": l'albero con e senza finestre
 //   protetto  come dorme, ma nega a tutti di terminarlo, sospenderlo e cambiargli priorità e affinità:
 //           il caso "senza diritti" (accesso negato). Finisce quando esiste build\processo-prova.fine
 //
@@ -78,6 +79,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (!wcscmp(g_mode, L"albero")) spawn(L"albero2");
     else if (!wcscmp(g_mode, L"albero2")) spawn(L"dorme");
     else if (!wcscmp(g_mode, L"padre") && __argc > 2) spawn(L"dorme", __wargv[2]);
+    else if (!wcscmp(g_mode, L"famiglia") && __argc > 2) { spawn(L"dorme"); g_mode = __wargv[2]; }
     const bool tool = !wcscmp(g_mode, L"strumenti");
     if (tool || !wcscmp(g_mode, L"ignora") || !wcscmp(g_mode, L"chiude")) {
         WNDCLASSW wc = {};

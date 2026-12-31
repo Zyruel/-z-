@@ -120,7 +120,7 @@ static void drawRows(double dt, double now) {
         float nEnd = A.nameEnd;
         if (p.act == ACT_CONFIRM) {
             nEnd = confirmDraw(nEnd, y + textOff, kConfirmText, k); // la domanda in C_ERR è del motore (DESIGN comune §7)
-        } else if (p.act) {
+        } else if (p.act == ACT_CLOSING) {
             float w = (float)textWidth(kClosingText, (int)wcslen(kClosingText));
             uint32_t dimSel = tableIsSel(A, A.view[i]) ? C_DIM_SEL : C_DIM; // la riga in chiusura è quasi sempre selezionata
             drawText(nEnd - w, y + textOff, kClosingText, (int)wcslen(kClosingText), fadeA(dimSel, k));

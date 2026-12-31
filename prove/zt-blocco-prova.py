@@ -622,6 +622,94 @@ def main():
         w_().canc()
         ok(nome, all(finito(q) for q in [p] + f))
 
+    def secondo(mods=()):
+        """Un altro Canc con la conferma o l'attesa in corso: il bersaglio può essere già finito, e canc() si fermerebbe.
+        Se non aspetta più nessuno non si manda: sarebbe un gesto nuovo."""
+        if w_().chiedi(1) == 1:
+            return False
+        if mods:
+            w_().con(list(mods), DEL)
+        else:
+            w_().tasto(DEL)
+        time.sleep(1.0)
+        return True
+
+    def mouse_fuori():
+        w_().post(0x200, 0, 10 | 500 << 16)  # un WM_MOUSEMOVE sulla barra laterale, come quello di Windows quando
+        time.sleep(0.3)                      # una finestra si chiude
+
+    def solo(p, altri):
+        """Tutti in vista e scelto solo p. Non col filtro sul PID: 6164 trova anche 26164. La freccia tiene anche
+        fermo l'ordine (FREEZE_KEYS)."""
+        w = w_()
+        w.scegli("processo-prova", [p] + altri)
+        w.tasto(HOME)
+        for _ in range(12):  # sopra possono restare le righe grigie del caso di prima
+            if w.bersagli() == [p.pid]:
+                return
+            w.tasto(DOWN)
+        raise Fermo("il cursore non è sul padre")
+
+    @caso("albero con finestra: il mouse durante l'attesa non annulla i figli, poi si chiede e si termina")
+    def famiglia(nome):
+        p = avvia(PROVA, "famiglia", "chiude")
+        f = discendenti(p, 1)
+        solo(p, f)
+        w_().con([SHIFT], DEL)
+        mouse_fuori()
+        time.sleep(2.7)  # oltre CLOSE_WAIT
+        chiede = w_().chiedi(1) == 2  # il figlio; il padre si è chiuso da solo
+        vivo = f[0].vivo()
+        secondo([SHIFT])
+        ok(nome, finito(p) and chiede and vivo and finito(f[0]), (chiede, vivo, f[0].vivo()))
+
+    @caso("albero con finestra che non si chiude: il secondo Canc salta l'attesa per tutti, il terzo termina")
+    def famiglia_ignora(nome):
+        p = avvia(PROVA, "famiglia", "ignora")
+        f = discendenti(p, 1)
+        solo(p, f)
+        w_().con([SHIFT], DEL)
+        due = w_().chiedi(1) == 3
+        secondo([SHIFT])
+        vivi = p.vivo() and f[0].vivo() and w_().chiedi(1) == 3
+        secondo([SHIFT])
+        ok(nome, due and vivi and finito(p) and finito(f[0]), (due, vivi, p.vivo(), f[0].vivo()))
+
+    @caso("selezione con e senza finestre: il mouse durante l'attesa non annulla nessuno")
+    def con_e_senza(nome):
+        a, b = avvia(PROVA, "ignora"), avvia(PROVA, "dorme")
+        w_().scegli("processo-prova", [a, b])
+        w_().tasto(DEL)
+        mouse_fuori()
+        time.sleep(2.7)
+        chiede = w_().chiedi(1) == 3
+        secondo()
+        ok(nome, chiede and finito(a) and finito(b), (chiede, a.vivo(), b.vivo()))
+
+    @caso("albero con finestra: il mouse sul padre finito lascia la domanda, su un'altra riga la annulla")
+    def famiglia_finito(nome):
+        p = avvia(PROVA, "famiglia", "chiude")
+        f = discendenti(p, 1)
+        altro = avvia(PROVA, "dorme")
+        solo(p, f + [altro])
+        w_().con([SHIFT], DEL)
+        finito(p)
+        w_().con([SHIFT], DEL)  # salta l'attesa: il padre è già finito e non chiede
+        solo_figlio = w_().chiedi(1) == 2
+        sul_padre, su_altro = w_().chiedi(11, p.pid), w_().chiedi(11, altro.pid)
+        ok(nome, solo_figlio and sul_padre == 2 and su_altro == 1 and f[0].vivo() and altro.vivo(), (solo_figlio, sul_padre, su_altro))
+
+    @caso("albero con finestra: Esc durante l'attesa annulla tutti")
+    def famiglia_esc(nome):
+        p = avvia(PROVA, "famiglia", "ignora")
+        f = discendenti(p, 1)
+        solo(p, f)
+        w_().con([SHIFT], DEL)
+        due = w_().chiedi(1) == 3  # l'attesa è partita davvero
+        w_().tasto(ESC)
+        time.sleep(2.7)
+        ok(nome, due and w_().chiedi(1) == 1 and p.vivo() and f[0].vivo())
+
     @caso("processo di prova: sospendi e riprendi")
     def buono_sospendi(nome):
         p = buono("dorme")

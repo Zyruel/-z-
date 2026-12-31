@@ -156,7 +156,7 @@ template <class Fn> static ActRes actEach(const std::vector<uint32_t>& rows, DWO
 
 // --- chiudi ---------------------------------------------------------------------------------------------
 // Il primo Canc chiede alle finestre di primo livello del processo di chiudersi, come un clic sulla
-// loro ×: l'app può chiedere di salvare. Se dopo CLOSE_WAIT è viva, o non ha finestre, la riga chiede
+// loro ×: l'app può chiedere di salvare. Se dopo CLOSE_WAIT è viva, o nessuna riga ha finestre, la riga chiede
 // la conferma sul posto ("Terminare?" in C_ERR) e il secondo Canc la termina. Qualsiasi altra cosa la
 // annulla (actCancel)
 // Le finestre di strumenti si saltano: la barra delle applicazioni e il desktop, di explorer.exe, a un
@@ -195,11 +195,14 @@ static void actConfirmCheck() {
 // Il mouse è sulla riga vi della vista (-1: su nessuna, o fuori dalla finestra). Uscire dalla riga che
 // chiede "Terminare?" annulla la conferma, come in ogni app (confirmHover, DESIGN comune §7), anche se
 // l'ha armata un tasto o il menu e il mouse stava altrove: la regola è una sola. Le righe seguono il
-// motore; "Chiusura…" non è una conferma, e il mouse non la tocca
+// motore; "Chiusura…" non è una conferma, e il mouse non la tocca. Una riga dello stesso gesto già finita
+// (ACT_ENDED) vale come quelle che chiedono: con "Chiudi l'albero" il mouse è di solito sul padre, che si
+// chiude per primo, e un suo movimento lì lascerebbe vivi i figli senza dirlo
 static void actHover(int vi) {
     if (!confirmIs(CONFIRM_PROC)) return;
     if (!procsShown()) vi = -1; // le righe di un'altra parte non sono processi
-    confirmHover(vi >= 0 && A.procs[A.view[(size_t)vi]].act == ACT_CONFIRM ? CONFIRM_PROC : -1);
+    uint8_t act = vi >= 0 ? A.procs[A.view[(size_t)vi]].act : (uint8_t)ACT_NONE;
+    confirmHover(act == ACT_CONFIRM || act == ACT_ENDED ? CONFIRM_PROC : -1);
     if (confirmIs(CONFIRM_PROC)) return;
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE;
     UI.dirty = true;
@@ -226,25 +229,32 @@ static void actTerminate() {
     });
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE; // un processo che non è riuscito non resta in attesa
     confirmCancel();
-    if (!actAny(ACT_CLOSING)) { // chi aspetta ancora la chiusura gentile (righe miste) ha bisogno del suo timer
-        A.closeAt = 0;
-        KillTimer(UI.hwnd, TIMER_CLOSE);
-    }
     actReport(res, kVerbKill);
     if (self) PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
     UI.dirty = true;
 }
 
+// Finita l'attesa di "Chiusura…" (scaduta, o saltata con un secondo Canc): chi è ancora vivo chiede "Terminare?",
+// chi è finito no, anche se la lettura non l'ha ancora visto
+static void actConfirmArm() {
+    KillTimer(UI.hwnd, TIMER_CLOSE);
+    A.closeAt = 0;
+    double t0 = nowMs();
+    int n = 0;
+    bool ask = false;
+    for (Proc& p : A.procs)
+        if (p.act == ACT_CLOSING) { p.act = actAlive(p) ? ACT_CONFIRM : ACT_ENDED; ask = ask || p.act == ACT_CONFIRM; n++; }
+    if (ask) confirmSet(CONFIRM_PROC);
+    double ms = nowMs() - t0;
+    A.actMs = ms;
+    A.actMax = std::max(A.actMax, ms);
+    if (ms > ui::LOG_ACT) hitchLog("chiudi: attesa finita, lenta", (unsigned)n, ms);
+    UI.dirty = true;
+}
+
 static void actCloseCmd(bool tree) {
     if (actAny(ACT_CONFIRM)) { actTerminate(); return; }
-    if (actAny(ACT_CLOSING)) { // non aspettare oltre: la conferma subito
-        for (Proc& p : A.procs) if (p.act == ACT_CLOSING) p.act = ACT_CONFIRM;
-        confirmSet(CONFIRM_PROC);
-        A.closeAt = 0;
-        KillTimer(UI.hwnd, TIMER_CLOSE);
-        UI.dirty = true;
-        return;
-    }
+    if (actAny(ACT_CLOSING)) { actConfirmArm(); return; } // non aspettare oltre: la conferma subito
     std::vector<uint32_t> rows;
     for (uint32_t r : actRows(true)) {
         if (tree) actTree(r, rows);
@@ -261,17 +271,18 @@ static void actCloseCmd(bool tree) {
     for (uint32_t r : rows) windows[A.procs[r].pid] = 0;
     EnumWindows(closeEnum, (LPARAM)&windows);
     int asked = 0;
-    for (uint32_t r : rows) {
-        Proc& p = A.procs[r];
-        p.act = windows[p.pid] ? ACT_CLOSING : ACT_CONFIRM; // senza finestre non c'è niente da chiedere con le buone
-        if (p.act == ACT_CLOSING) asked++;
-    }
-    if (asked < (int)rows.size()) confirmSet(CONFIRM_PROC); // chi non ha finestre chiede subito il secondo gesto
-    if (asked) {
+    for (uint32_t r : rows) if (windows[A.procs[r].pid]) asked++;
+    // Un gesto, una sola attesa e una sola domanda: se una riga aspetta la chiusura gentile aspettano tutte,
+    // anche quelle senza finestre. Con la domanda già su alcune, il mouse sulle altre la annullerebbe; e un
+    // figlio può finire da solo con il padre
+    for (Proc& p : A.procs) p.act = ACT_NONE; // le righe finite (ACT_ENDED) del gesto di prima
+    for (uint32_t r : rows) A.procs[r].act = asked ? ACT_CLOSING : ACT_CONFIRM;
+    if (!asked) confirmSet(CONFIRM_PROC); // nessuna finestra: non c'è niente da chiedere con le buone
+    else {
         A.closeAt = nowMs() + ui::CLOSE_WAIT;
         SetTimer(UI.hwnd, TIMER_CLOSE, ui::CLOSE_WAIT + 1, nullptr);
         std::wstring who;
-        for (uint32_t r : rows) if (A.procs[r].act == ACT_CLOSING) { who = A.procs[r].name; break; }
+        for (uint32_t r : rows) if (windows[A.procs[r].pid]) { who = A.procs[r].name; break; }
         notice(asked == 1 ? L"Chiesto a " + who + L" di chiudersi" : L"Chiesto a " + std::to_wstring(asked) + L" processi di chiudersi", true);
     }
     double ms = nowMs() - t0;
@@ -281,23 +292,12 @@ static void actCloseCmd(bool tree) {
     UI.dirty = true;
 }
 
-// TIMER_CLOSE: CLOSE_WAIT è passato. Chi è ancora vivo passa alla conferma, chi è finito non aspetta niente
+// TIMER_CLOSE: CLOSE_WAIT è passato
 static void actCloseTimer() {
     KillTimer(UI.hwnd, TIMER_CLOSE);
     double left = A.closeAt - nowMs();
     if (A.closeAt && left > 0) { SetTimer(UI.hwnd, TIMER_CLOSE, (UINT)left + 1, nullptr); return; } // il timer di Windows può arrivare in anticipo
-    A.closeAt = 0;
-    double t0 = nowMs();
-    int n = 0;
-    bool ask = false;
-    for (Proc& p : A.procs)
-        if (p.act == ACT_CLOSING) { p.act = actAlive(p) ? ACT_CONFIRM : ACT_NONE; ask = ask || p.act == ACT_CONFIRM; n++; }
-    if (ask) confirmSet(CONFIRM_PROC);
-    double ms = nowMs() - t0;
-    A.actMs = ms;
-    A.actMax = std::max(A.actMax, ms);
-    if (ms > ui::LOG_ACT) hitchLog("chiudi: attesa finita, lenta", (unsigned)n, ms);
-    UI.dirty = true;
+    actConfirmArm();
 }
 
 // --- sospendi, riprendi, priorità, affinità, efficienza ---------------------------------------------------

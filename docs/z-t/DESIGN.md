@@ -212,7 +212,7 @@ selezionate.
     l'app può chiedere di salvare. Le finestre di strumenti (che la barra delle applicazioni non mostra)
     non si toccano: di `explorer.exe` si chiudono le cartelle, non la barra né il desktop. Avviso "Chiesto a vivaldi.exe di chiudersi"; la riga dice
     "Chiusura…" (in `C_DIM`, `C_DIM_SEL` sulla riga selezionata, a destra del nome) finché aspetta;
-  - se dopo `CLOSE_WAIT` (2 s) il processo è vivo, o non ha finestre, la riga passa alla **conferma sul
+  - se dopo `CLOSE_WAIT` (2 s) il processo è vivo, o subito se non ci sono finestre, la riga passa alla **conferma sul
     posto** del motore (DESIGN comune §7): "Terminare?" in `C_ERR`; il secondo Canc, o un clic su
     "Terminare?", lo termina ("vivaldi.exe terminato"). *Proposta: il tempo e le parole;*
   - le regole della conferma sono quelle del motore, anche quando l'ha armata un tasto: si annulla
@@ -229,7 +229,11 @@ selezionate.
   - un clic o un Canc termina tutte le righe che la aspettano; [z]t non termina se stesso da fuori:
     chiude la sua finestra;
   - **Chiudi l'albero** (Maiusc+Canc): il processo con tutti quelli nati da lui (stesso padre,
-    avviati dopo), con la stessa conferma su ogni riga.
+    avviati dopo), con la stessa conferma su ogni riga;
+  - **un gesto, una sola attesa e una sola domanda** (albero o più righe scelte): se una riga ha finestre,
+    "Chiusura…" sta su tutte, e dopo `CLOSE_WAIT` "Terminare?" compare insieme su quelle ancora vive. Per
+    il mouse le righe del gesto già finite (in grigio) contano come quelle che chiedono: muoverlo lì non
+    annulla. *Proposta.*
 - **Sospendi e Riprendi:** un processo sospeso (tutti i suoi thread fermi) ha CPU vuota e
   "Sospeso" in `C_DIM` nella colonna CPU. Il comando del menu è uno solo, "Riprendi" se è sospeso
   il processo col cursore, e agisce solo sulle righe che cambiano. [z]t non sospende se stesso

@@ -337,7 +337,16 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         if ((size_t)lp < t.size()) r = (LRESULT)A.procs[t[(size_t)lp]].pid + 1;
     } else if (wp == 1) { // le righe in "Terminare?" o "Chiusura…", + 1
         r = 1;
-        for (const Proc& p : A.procs) r += p.act != ACT_NONE;
+        for (const Proc& p : A.procs) r += p.act == ACT_CONFIRM || p.act == ACT_CLOSING;
+    } else if (wp == 11) { // come il mouse sulla riga del PID lp (0: su nessuna) per la conferma; poi le righe che chiedono, + 1; 0 se la riga non si vede
+        int vi = -1;
+        if (lp) {
+            for (size_t i = 0; i < A.view.size() && vi < 0; i++) if (procsShown() && A.procs[A.view[i]].pid == (DWORD)lp) vi = (int)i;
+            if (vi < 0) return true;
+        }
+        actHover(vi);
+        r = 1;
+        for (const Proc& p : A.procs) r += p.act == ACT_CONFIRM;
     } else if (wp == 2) { // il comando della voce accesa del menu aperto, + 1
         if (UI.menu.open && UI.menu.hot >= 0) r = UI.menu.items[(size_t)UI.menu.hot].id + 1;
     } else if (wp == 9) { // le righe in grigio (finite) della vista dei processi, + 1; 0 se la parte è un'altra
@@ -462,8 +471,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp & MK_LBUTTON) { tableFilterDrag(A, x); return 0; }
             gestureEnd(true);
         }
+        bool moved = x != A.mx || y != A.my; // Windows manda un movimento anche a mouse fermo, quando una finestra si chiude
         mouseUpdate(x, y);
-        actHover(rowAt(x, y)); // uscendo dalla riga che chiede "Terminare?" la conferma si annulla (DESIGN §5)
+        if (moved) actHover(rowAt(x, y)); // uscendo dalla riga che chiede "Terminare?" la conferma si annulla (DESIGN §5)
         tipMouseMove(x, y);
         return 0;
     }

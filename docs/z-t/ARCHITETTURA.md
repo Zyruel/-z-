@@ -173,11 +173,13 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     `SUSPEND_HOLD` (`Proc::susHold`): una già partita è di prima. [z]t non sospende se stesso.
     Misura: F12 "sospendi (thread)", registro oltre `LOG_SUSPEND` (50 ms).
   - **Chiudi in due tempi:** `Proc::act` è `ACT_NONE`, `ACT_CLOSING` (WM_CLOSE mandato, il
-    `TIMER_CLOSE` aspetta `CLOSE_WAIT`) o `ACT_CONFIRM` ("Terminare?"). Alla scadenza `actAlive`
-    (`GetExitCodeProcess`) dice se il processo c'è ancora; senza finestre si passa subito alla
-    conferma. L'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si riusano, la sola
-    `ppid` non basta). `actCloseTimer` misura `actAlive` come le altre azioni.
-    I processi critici (`actCritical`) si rifiutano due volte, qui e in Sospendi: prima di cominciare
+    `TIMER_CLOSE` aspetta `CLOSE_WAIT`), `ACT_CONFIRM` ("Terminare?") o `ACT_ENDED` (riga del gesto già
+    finita: per `actHover` vale come una che chiede). Alla scadenza, o al secondo Canc, `actConfirmArm`
+    guarda con `actAlive` (`GetExitCodeProcess`, misurato come le altre azioni) chi c'è ancora; se nessuna
+    riga del gesto ha finestre si passa subito alla conferma. `ACT_CLOSING` e `ACT_CONFIRM` non stanno mai
+    insieme: con la domanda già su alcune righe, il mouse sulle altre la annullerebbe.
+  - **L'albero e i processi critici:** l'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si
+    riusano, la sola `ppid` non basta). I processi critici (`actCritical`) si rifiutano due volte, qui e in Sospendi: prima di cominciare
     (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`).
   - **La conferma:** lo stato per riga resta in `Proc::act`, l'armarsi e le regole sono del motore
     (`confirm*`, un solo id `CONFIRM_PROC`: `confirmSet` dove una riga passa a `ACT_CONFIRM`,
@@ -185,7 +187,9 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     (`confirmPress` con `procAskAt`, che usa `confirmAt` del motore) chiama `actTerminate` (tutte le
     righe in conferma; [z]t stesso chiude la sua finestra).
   - **Annullare:** il mouse che esce dalla riga o dalla finestra (`actHover` → `confirmHover`, da
-    `WM_MOUSEMOVE`, `WM_MOUSELEAVE` e `hoverFollow`; le righe seguono il motore); un tasto non
+    `WM_MOUSEMOVE`, `WM_MOUSELEAVE` e `hoverFollow`; le righe seguono il motore). `WM_MOUSEMOVE` conta solo
+    se il punto è cambiato: Windows ne manda uno anche a mouse fermo, quando una finestra si chiude (se
+    prima il mouse era coperto da un'altra finestra vale come primo movimento, e annulla); un tasto non
     modificatore (`confirmKey`), un clic altrove, il tasto destro, il cursore, il filtro, l'ordine e
     F12 (`actCancel`, che spegne anche il motore). `actConfirmCheck` (da `onProcs`) lo spegne se
     l'ultima riga è finita. La ripetizione automatica (bit 30 di `lParam`) non conta; un
