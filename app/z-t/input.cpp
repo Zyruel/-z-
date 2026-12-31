@@ -496,6 +496,24 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
             r = MAKELPARAM((int)(lp ? std::max(x0, x1 - w) - 4 : x1 - std::max(w, 1.0f) / 2),
                            (int)(A.listTop + tableItemAlong(A, A, A.sel) - oy + UI.rowH / 2));
         }
+    } else if (wp == 32) { // il punto nell'intestazione del gruppo lp, 0 se non si vede
+        for (int y = (int)A.listTop; y < (int)A.footY && !r; y++)
+            if (groupAt((int)A.nameX + 8, y) == (int)lp) r = MAKELPARAM((int)A.nameX + 8, y + 4);
+    } else if (wp == 33) { // il centro dell'imbuto del filtro della colonna lp
+        if (lp > 0 && lp < partCols().n) {
+            const Box b = tableGlyphBox(partCols(), A, A, headBox(), (int)lp, UI.padX);
+            r = MAKELPARAM((int)(b.x + b.w / 2), (int)(b.y + b.h / 2));
+        }
+    } else if (wp == 34) { // il carattere lp del nome della voce accesa del menu aperto
+        if (UI.menu.open && UI.menu.hot >= 0 && (size_t)lp < wcslen(UI.menu.items[(size_t)UI.menu.hot].label))
+            r = UI.menu.items[(size_t)UI.menu.hot].label[(size_t)lp];
+    } else if (wp == 35) { // 2 se il processo lp è tra le righe della vista, se no 1
+        r = 1;
+        if (procsShown()) for (uint32_t v : A.view) if (A.procs[v].pid == (DWORD)lp && !A.procs[v].gone) r = 2;
+    } else if (wp == 36) { // il centro dello scudo in fondo, 0 se non c'è
+        if (A.shW > 0) r = MAKELPARAM((int)(A.shX + A.shW / 2), (int)(A.footY - UI.statusH / 2));
+    } else if (wp == 37) { // il carattere lp del filtro di adesso
+        if ((size_t)lp < A.filter.size()) r = A.filter[(size_t)lp];
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1
         r = 1;
         if (!g_runTest.empty() && A.part == PART_RUN && A.sel >= 0 && A.sel < (int)A.view.size()) {
