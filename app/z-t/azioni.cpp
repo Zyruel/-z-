@@ -176,9 +176,39 @@ static bool actAny(uint8_t act) {
     return false;
 }
 
+// Quante righe chiedono "Terminare?", e il nome della prima
+static int actAsking(std::wstring& name) {
+    int n = 0;
+    for (const Proc& p : A.procs) if (p.act == ACT_CONFIRM && !n++) name = p.name;
+    return n;
+}
+
+// L'avviso con quante righe chiedono, se non è la sola riga del cursore: alcune possono non vedersi (il filtro, un
+// gruppo chiuso, più in basso) e il secondo Canc le termina tutte. Dura quanto la domanda e ne segue il conto; un
+// avviso arrivato dopo (notice spegne A.actNoteOn) resta il suo tempo, poi il conto torna, a ogni lettura
+// (actConfirmCheck). first: la domanda è appena comparsa, e vince sull'avviso che c'è ("Chiesto a … di chiudersi")
+static void actNote(bool first) {
+    std::wstring name;
+    int n = confirmIs(CONFIRM_PROC) ? actAsking(name) : 0;
+    bool here = n == 1 && A.sel >= 0 && A.sel < (int)A.view.size() && A.procs[A.view[(size_t)A.sel]].act == ACT_CONFIRM;
+    if (n && !here) {
+        if (!first && !A.actNoteOn && nowMs() < A.note.until) return;
+        notice((n == 1 ? name : std::to_wstring(n) + L" processi") + L" da terminare: Canc per confermare", true);
+        KillTimer(UI.hwnd, TIMER_NOTICE);
+        A.note.until = 1e18;
+        A.actNoteOn = true;
+    } else if (A.actNoteOn) {
+        A.note.until = 0;
+        A.actNoteOn = false;
+        UI.dirty = true;
+    }
+}
+
 // L'azione in corso, annullata: nessuna riga aspetta più niente
 static void actCancel() {
     confirmCancel();
+    actNote();
+    A.actHold = 0;
     if (!A.closeAt && !actAny(ACT_CONFIRM) && !actAny(ACT_CLOSING)) return;
     for (Proc& p : A.procs) p.act = ACT_NONE;
     A.closeAt = 0;
@@ -190,6 +220,7 @@ static void actCancel() {
 // del motore non ha più niente da chiedere. Senza, Esc la troverebbe accesa e annullerebbe lei
 static void actConfirmCheck() {
     if (confirmIs(CONFIRM_PROC) && !actAny(ACT_CONFIRM)) confirmCancel();
+    actNote();
 }
 
 // Il mouse è sulla riga vi della vista (-1: su nessuna, o fuori dalla finestra). Uscire dalla riga che
@@ -205,7 +236,43 @@ static void actHover(int vi) {
     confirmHover(act == ACT_CONFIRM || act == ACT_ENDED ? CONFIRM_PROC : -1);
     if (confirmIs(CONFIRM_PROC)) return;
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE;
+    actNote();
     UI.dirty = true;
+}
+
+// La domanda deve stare dove si guarda: il secondo Canc termina tutte le righe che chiedono, e il cursore può essere
+// passato da solo a un'altra (la sua era finita e se n'è andata). Se la riga del cursore non è del gesto né quella
+// da cui è partito (A.actCursor), il cursore va alla prima che chiede; se nella vista non ce n'è nessuna (il filtro,
+// un gruppo chiuso) la domanda si annulla e un avviso lo dice. Dopo ogni vista rifatta (procsViewRebuild), quando la
+// domanda compare e al ripristino da ridotta a icona (appResized)
+static void actCursorCheck() {
+    if (!confirmIs(CONFIRM_PROC) || !procsShown() || A.minimized) return;
+    if (A.sel >= 0 && A.sel < (int)A.view.size()) {
+        const Proc& c = A.procs[A.view[(size_t)A.sel]];
+        if (c.act != ACT_NONE || c.key == A.actCursor) return;
+    }
+    for (size_t i = 0; i < A.view.size(); i++) {
+        if (A.procs[A.view[i]].act != ACT_CONFIRM) continue;
+        A.sel = (int)i;
+        tableEnsureVisible(A, A);
+        // Senza actHover: la riga che lo scorrimento porta sotto il mouse fermo annullerebbe la domanda
+        if (A.mx >= 0) { A.hover = rowAt(A.mx, A.my); hoverFadeMoved(A.rowFade, A.hover); }
+        actNote();
+        UI.dirty = true;
+        return;
+    }
+    std::wstring name;
+    int n = actAsking(name);
+    actCancel();
+    if (!n) return;
+    notice(n == 1 ? name + L" non terminato: non si vede nella lista" : std::to_wstring(n) + L" processi non terminati: non si vedono nella lista", false);
+    A.actHold = nowMs() + ui::NOTICE_ERROR;
+}
+
+static void actAsk() {
+    confirmSet(CONFIRM_PROC);
+    actNote(true);
+    actCursorCheck();
 }
 
 // Canc: se una riga aspetta la conferma la termina; se aspetta la chiusura gentile salta l'attesa;
@@ -229,6 +296,7 @@ static void actTerminate() {
     });
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE; // un processo che non è riuscito non resta in attesa
     confirmCancel();
+    actNote();
     actReport(res, kVerbKill);
     if (self) PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
     UI.dirty = true;
@@ -244,7 +312,7 @@ static void actConfirmArm() {
     bool ask = false;
     for (Proc& p : A.procs)
         if (p.act == ACT_CLOSING) { p.act = actAlive(p) ? ACT_CONFIRM : ACT_ENDED; ask = ask || p.act == ACT_CONFIRM; n++; }
-    if (ask) confirmSet(CONFIRM_PROC);
+    if (ask) actAsk();
     double ms = nowMs() - t0;
     A.actMs = ms;
     A.actMax = std::max(A.actMax, ms);
@@ -255,6 +323,9 @@ static void actConfirmArm() {
 static void actCloseCmd(bool tree) {
     if (actAny(ACT_CONFIRM)) { actTerminate(); return; }
     if (actAny(ACT_CLOSING)) { actConfirmArm(); return; } // non aspettare oltre: la conferma subito
+    // La domanda si è appena annullata da sola (actCursorCheck): questo Canc era per lei, e sotto il cursore c'è un
+    // processo che nessuno ha scelto. Finché si legge l'avviso non agisce; un altro tasto o un clic lo libera (actCancel)
+    if (nowMs() < A.actHold) return;
     std::vector<uint32_t> rows;
     for (uint32_t r : actRows(true)) {
         if (tree) actTree(r, rows);
@@ -277,7 +348,9 @@ static void actCloseCmd(bool tree) {
     // figlio può finire da solo con il padre
     for (Proc& p : A.procs) p.act = ACT_NONE; // le righe finite (ACT_ENDED) del gesto di prima
     for (uint32_t r : rows) A.procs[r].act = asked ? ACT_CLOSING : ACT_CONFIRM;
-    if (!asked) confirmSet(CONFIRM_PROC); // nessuna finestra: non c'è niente da chiedere con le buone
+    A.cursorMoved = true; // da qui il cursore segue il suo processo, anche se non l'ha mosso nessuno
+    A.actCursor = A.sel >= 0 && A.sel < (int)A.view.size() ? A.procs[A.view[(size_t)A.sel]].key : 0;
+    if (!asked) actAsk(); // nessuna finestra: non c'è niente da chiedere con le buone
     else {
         A.closeAt = nowMs() + ui::CLOSE_WAIT;
         SetTimer(UI.hwnd, TIMER_CLOSE, ui::CLOSE_WAIT + 1, nullptr);

@@ -52,7 +52,7 @@ PROVA = os.path.join(BUILD, "processo-prova.exe")
 FINTO = os.path.join(BUILD, "zqj-finto.exe")                              # un altro nome
 ALTROVE = os.path.join(BUILD, "zqj-altrove", "processo-prova.exe")        # un'altra cartella
 COME_ZT = os.path.join(BUILD, "z-t-dev-zqj.exe")                          # un nome che il filtro trova insieme a [z]t
-COPIE = (FINTO, ALTROVE, COME_ZT)
+COPIE = [FINTO, ALTROVE, COME_ZT]  # più quelle dei casi (copia_di)
 LOG = os.path.join(BUILD, "z-t-log.txt")
 CHIAVE = r"Software\z-t-prova\blocco"
 APPROVATE = CHIAVE + r"\HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
@@ -709,6 +709,148 @@ def main():
         w_().tasto(ESC)
         time.sleep(2.7)
         ok(nome, due and w_().chiedi(1) == 1 and p.vivo() and f[0].vivo())
+
+    def famiglia_nascosta(modo):
+        """Il padre solo in vista (filtro sul suo PID) e scelto, il figlio no. Un PID che sta dentro quello di un altro
+        processo mostrerebbe anche lui: allora si riprova con un'altra famiglia."""
+        for _ in range(4):
+            p = avvia(PROVA, "famiglia", modo)
+            f = discendenti(p, 1)
+            try:
+                w_().scegli(str(p.pid), [p])
+                return p, f[0]
+            except Fermo:
+                p.termina()
+                f[0].termina()
+        raise Fermo("nessuna famiglia con il figlio nascosto")
+
+    @caso("figlio nascosto: un avviso dice quanti chiedono, e il secondo gesto li termina")
+    def nascosto_avviso(nome):
+        p, f = famiglia_nascosta("ignora")
+        w_().con([SHIFT], DEL)
+        prima = w_().chiedi(12)
+        time.sleep(2.5)  # oltre CLOSE_WAIT, con l'avviso ancora in vista
+        chiede, avviso = w_().chiedi(1) == 3, w_().chiedi(12)
+        secondo([SHIFT])
+        ok(nome, prima == 1 and chiede and avviso == 2 and finito(p) and finito(f), (prima, chiede, avviso, p.vivo(), f.vivo()))
+
+    @caso("figlio nascosto: se il padre se ne va dalla lista la domanda si annulla, con un avviso")
+    def nascosto_annulla(nome):
+        p, f = famiglia_nascosta("chiude")
+        w_().con([SHIFT], DEL)
+        avviso, fine = 1, time.monotonic() + 9  # CLOSE_WAIT, l'ordine fermo dopo i tasti (3 s) e una lettura
+        while avviso != 3 and time.monotonic() < fine:
+            time.sleep(0.2)
+            avviso = w_().chiedi(12)
+        nessuna = w_().chiedi(1) == 1
+        ok(nome, finito(p) and avviso == 3 and nessuna and f.vivo(), (p.vivo(), avviso, nessuna, f.vivo()))
+
+    def copia_di(nome_exe):
+        """Un processo con un nome a scelta: per il blocco non è di prova, quindi un Canc su di lui è rifiutato e si vede."""
+        exe = os.path.join(BUILD, nome_exe)
+        COPIE.append(exe)
+        shutil.copyfile(PROVA, exe)
+        return avvia(exe, "dorme")
+
+    @caso("figlio nascosto: annullata la domanda, un Canc non tocca il processo estraneo finché non si fa altro")
+    def nascosto_estraneo(nome):
+        p, f = famiglia_nascosta("chiude")
+        x = copia_di("zqj-%d.exe" % p.pid)  # il filtro sul PID del padre lo trova per nome
+        w = w_()
+        w.con([SHIFT], DEL)
+        avviso, fine = 1, time.monotonic() + 9
+        while avviso != 3 and time.monotonic() < fine:
+            time.sleep(0.2)
+            avviso = w.chiedi(12)
+        cursore = w.chiedi(7) - 1
+        w.tasto(DEL)
+        time.sleep(0.3)
+        niente = w.chiedi(1) == 1 and w.chiedi(12) == 3  # né gesto né rifiuto: l'avviso è ancora quello
+        w.tasto(HOME)
+        w.tasto(DEL)  # il cursore l'ha mosso chi usa la tastiera: il gesto riparte, e qui lo ferma il blocco
+        time.sleep(0.3)
+        ok(nome, avviso == 3 and cursore == x.pid and niente and w.chiedi(3) == 2 and f.vivo() and x.vivo(),
+           (avviso, cursore, x.pid, niente, w.chiedi(3), f.vivo(), x.vivo()))
+
+    @caso("avviso di quanti chiedono: dura quanto la domanda e se ne va con lei")
+    def avviso_dura(nome):
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        w = w_()
+        w.scegli("processo-prova", [a, b])
+        w.tasto(DEL)
+        time.sleep(3.5)  # oltre i 2,5 s di un avviso
+        dura = w.chiedi(12) == 2
+        w.chiedi(11, 0)  # il mouse su nessuna riga
+        via = w.chiedi(12) == 1 and w.chiedi(1) == 1
+        w.tasto(DEL)
+        time.sleep(0.3)
+        torna = w.chiedi(12) == 2
+        w.tasto(ESC)
+        ok(nome, dura and via and torna and w.chiedi(12) == 1 and a.vivo() and b.vivo(), (dura, via, torna, w.chiedi(12)))
+
+    @caso("cursore mai mosso: dopo Canc segue il suo processo, anche se un altro sale in cima")
+    def cursore_mai_mosso(nome):
+        stato["w"].chiudi()
+        w = stato["w"] = Finestra(["--avvio-prova=blocco", "--scala=1"])  # nessuna freccia ancora
+        a = avvia(PROVA, "dorme")
+        w.testo("processo-prova")
+        time.sleep(2.5)
+        if w.bersagli() != [a.pid]:
+            raise Fermo("la prima riga non è il processo di prova")
+        w.tasto(DEL)
+        time.sleep(0.3)
+        chiede = w.chiedi(1) == 2
+        w.tasto(ESC)  # senza domanda: qui il cursore non lo riporta actCursorCheck
+        copia_di("a-processo-prova.exe")
+        time.sleep(3.0)
+        ok(nome, chiede and w.chiedi(7) - 1 == a.pid, (chiede, w.chiedi(7) - 1, a.pid))
+
+    @caso("figlio in vista: sparito il padre il cursore va sul figlio che chiede, e Canc termina solo lui")
+    def cursore_sul_figlio(nome):
+        altri = [avvia(PROVA, "dorme") for _ in range(4)]
+        for _ in range(8):
+            p = avvia(PROVA, "famiglia", "chiude")
+            f = discendenti(p, 1)
+            # A nomi uguali l'ordine è per PID: il figlio non dev'essere dove il cursore cadrebbe da solo
+            fila = sorted(x.pid for x in altri + [p] + f)
+            i = fila.index(p.pid)
+            fila.remove(p.pid)
+            if fila[min(i, len(fila) - 1)] != f[0].pid:
+                break
+            p.termina()
+            f[0].termina()
+        else:
+            raise Fermo("il figlio è sempre accanto al padre")
+        solo(p, f + altri)
+        w_().con([SHIFT], DEL)
+        time.sleep(6.0)  # CLOSE_WAIT, l'ordine fermo dopo i tasti e una lettura: la riga del padre non c'è più
+        chiede, cursore = w_().chiedi(1) == 2, w_().chiedi(7) - 1
+        secondo()
+        ok(nome, chiede and cursore == f[0].pid and finito(f[0]) and all(x.vivo() for x in altri),
+           (chiede, cursore, f[0].pid, f[0].vivo(), [x.vivo() for x in altri]))
+
+    @caso("cursore su una riga tolta dalla scelta con Ctrl: la domanda resta, e il cursore dov'è")
+    def cursore_fuori(nome):
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        w = w_()
+        w.scegli("processo-prova", [a, b])
+        for y in range(400, 60, -10):  # l'ultima riga: dal vuoto sotto la tabella verso l'alto, mai fino all'intestazione
+            w.clic(400, y)
+            if len(w.bersagli()) == 1:
+                break
+        else:
+            raise Fermo("nessuna riga sotto il clic")
+        cursore = w.bersagli()[0]
+        scelto, altro = (b, a) if cursore == a.pid else (a, b)
+        w.con([CTRL], ord("A"))
+        w.clic(400, y, 8)  # MK_CONTROL
+        if w.bersagli() != [scelto.pid] or w.chiedi(7) - 1 != cursore:
+            raise Fermo("scelta e cursore non sono su due righe diverse")
+        w.tasto(DEL)
+        time.sleep(2.0)  # una lettura
+        chiede, dopo = w.chiedi(1) == 2, w.chiedi(7) - 1
+        secondo()
+        ok(nome, chiede and dopo == cursore and finito(scelto) and altro.vivo(), (chiede, dopo, cursore, scelto.vivo(), altro.vivo()))
 
     @caso("processo di prova: sospendi e riprendi")
     def buono_sospendi(nome):

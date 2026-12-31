@@ -451,6 +451,7 @@ static void procsViewRebuild(int curRow, bool refilter) {
     int vi = A.cursorMoved ? tableViewIndexOf(A, curRow) : 0;
     A.sel = vi >= 0 ? vi : std::max(0, std::min(oldSel, (int)A.view.size() - 1));
     tableClampScroll(A, A);
+    actCursorCheck(); // il cursore può aver cambiato riga da solo con "Terminare?" in corso
 }
 
 // Riordina e rifà la vista, se l'ordine non è fermo (force: un clic sull'intestazione lo fa lo stesso).

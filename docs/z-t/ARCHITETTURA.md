@@ -83,7 +83,7 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   sull'intestazione, `tableRebuild` toglie le righe finite (`procsCompact`, che rimappa selezione,
   ancora e `byKey`), ordina con `tableSort` e rifà la vista con `tableFilterInto` e `groupsBuild`.
   Cursore e selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore,
-  resta sulla prima riga.
+  o dato "Chiudi", resta sulla prima riga.
   - finito un gesto, chiuso un menu o cambiata parte il mouse si rimette in pari senza muoversi
     (`mouseAtCursor`): conta solo se sotto c'è la finestra di [z]t (`WindowFromPoint`). Sotto
     un'altra finestra non è sulla tabella: preso per buono terrebbe l'ordine fermo senza un
@@ -178,6 +178,11 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     guarda con `actAlive` (`GetExitCodeProcess`, misurato come le altre azioni) chi c'è ancora; se nessuna
     riga del gesto ha finestre si passa subito alla conferma. `ACT_CLOSING` e `ACT_CONFIRM` non stanno mai
     insieme: con la domanda già su alcune righe, il mouse sulle altre la annullerebbe.
+  - **Il cursore e la domanda:** `actAsk` arma la conferma; `actNote` tiene l'avviso con il conto finché la domanda
+    c'è, e lo toglie con lei (un altro avviso ci sta sopra il suo tempo, poi il conto torna). `actCursorCheck`, lì, in fondo a `procsViewRebuild` e al ripristino (`appResized`), guarda che la riga del cursore sia del gesto, o quella da cui è partito
+    (`A.actCursor`); se no porta il cursore alla prima riga che chiede, o annulla con un avviso se la vista non ne ha:
+    finché l'avviso si vede (`A.actHold`) un altro Canc non agisce, perché era per la domanda di prima.
+    Senza, finito il padre il cursore passava a un processo qualsiasi e Canc terminava i figli.
   - **L'albero e i processi critici:** l'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si
     riusano, la sola `ppid` non basta). I processi critici (`actCritical`) si rifiutano due volte, qui e in Sospendi: prima di cominciare
     (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`).

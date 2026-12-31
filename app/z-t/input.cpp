@@ -347,6 +347,9 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         actHover(vi);
         r = 1;
         for (const Proc& p : A.procs) r += p.act == ACT_CONFIRM;
+    } else if (wp == 12) { // l'avviso di "Terminare?" che si vede: 2 quanti chiedono, 3 la domanda annullata, 1 nessuno dei due
+        bool on = A.note.until > nowMs();
+        r = on && A.note.text.find(L"da terminare") != std::wstring::npos ? 2 : on && A.note.text.find(L"nella lista") != std::wstring::npos ? 3 : 1;
     } else if (wp == 2) { // il comando della voce accesa del menu aperto, + 1
         if (UI.menu.open && UI.menu.hot >= 0) r = UI.menu.items[(size_t)UI.menu.hot].id + 1;
     } else if (wp == 9) { // le righe in grigio (finite) della vista dei processi, + 1; 0 se la parte è un'altra
@@ -830,7 +833,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == TIMER_NOTICE) { // il timer di Windows può arrivare qualche ms prima della scadenza: si riprova
             KillTimer(hwnd, TIMER_NOTICE);
             double left = A.note.until - nowMs();
-            if (left > 0) SetTimer(hwnd, TIMER_NOTICE, (UINT)left + 1, nullptr);
+            if (left > 0 && !A.actNoteOn) SetTimer(hwnd, TIMER_NOTICE, (UINT)left + 1, nullptr);
             UI.dirty = true;
         } else if (wp == TIMER_CLOSE) {
             actCloseTimer();
@@ -934,6 +937,7 @@ static void appResized() {
         }
     }
     layout();
+    actCursorCheck(); // al ripristino la vista può non rifarsi: "Terminare?" può essere comparso da ridotta a icona
 }
 static void appDpiChanged() { layout(); }
 // Lo scambio dell'exe è finito, riuscito o no: una finestra chiusa che aspettava per uscire esce adesso
@@ -1120,6 +1124,7 @@ static bool appTipBuild() {
 }
 static void appTipHide() {}
 static void notice(const std::wstring& text, bool info, uint32_t icon) {
+    A.actNoteOn = false; // l'avviso di "Terminare?" (actNote) lascia il posto a chi arriva dopo
     noticeSet(A.note, text, info, icon);
     SetTimer(UI.hwnd, TIMER_NOTICE, info ? ui::NOTICE_INFO : ui::NOTICE_ERROR, nullptr);
     UI.dirty = true;

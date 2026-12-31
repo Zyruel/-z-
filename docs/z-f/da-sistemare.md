@@ -130,12 +130,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   il processo resta nascosto col suo mutex (`WM_CLOSE`, `UI.closePending`), un secondo [z]t la trova in
   `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. Proposta: il secondo
   chiede al primo di rimostrarsi e di non uscire a scambio finito.
-- [ ] **[z]t: «Chiudi l'albero» chiede anche per i figli che non si vedono** (`/controllo` del 31/12, dedotto dal codice,
-  non provato; c'era già). Filtro che mostra solo il padre (o figli in un gruppo chiuso), Maiusc+Canc: `actTree`
-  (`app/z-t/azioni.cpp`) prende anche i figli nascosti e «Terminare?» su di loro non si vede. Se il padre è finito, il
-  Canc dopo, magari su un'altra riga (il cursore passa da solo quando quella del padre se ne va), termina loro. Serve una
-  scelta. *Proposta*: un avviso che dice quanti chiedono («3 processi da terminare: Canc per confermare»), e la domanda
-  si annulla se il cursore cambia riga.
+- [ ] **[z]t: il secondo Canc può andare al processo accanto** (`/controllo` del 31/12, dedotto dal codice, non provato;
+  c'era già). Canc su un'app con finestra, che si chiude da sola durante «Chiusura…»: la riga se ne va, il cursore passa a
+  quella accanto, e un secondo Canc dato per saltare l'attesa chiede a lei di chiudersi (non la termina: è un primo
+  gesto). Lo stesso se l'ultimo processo che chiede «Terminare?» finisce da solo (`actConfirmCheck`). Serve una scelta: chi chiude più app di fila vuole proprio quel Canc. *Proposta*: come dopo la domanda annullata
+  da sola (`A.actHold`, `actCloseCmd` in `app/z-t/azioni.cpp`), ma solo per meno di un secondo da quando la riga se ne va.
 - [ ] **[z]t: Esc nel filtro porta il cursore sulla prima riga** (prove a schermo del 31/12). Filtro `processo-prova`,
   un clic su un processo, Esc: la riga resta selezionata ma il cursore (e il pannello di dettaglio) passa al primo processo
   della lista, e la lista torna in cima. `filterChanged` (`app/z-t/input.cpp`) mette sempre `A.sel = 0`. In [z]f Esc lascia
