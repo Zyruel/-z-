@@ -324,8 +324,9 @@ static void actConfirmArm() {
 static void actCloseCmd(bool tree) {
     if (actAny(ACT_CONFIRM)) { actTerminate(); return; }
     if (actAny(ACT_CLOSING)) { actConfirmArm(); return; } // non aspettare oltre: la conferma subito
-    // La domanda si è appena annullata da sola (actCursorCheck): questo Canc era per lei, e sotto il cursore c'è un
-    // processo che nessuno ha scelto. Finché si legge l'avviso non agisce; un altro tasto o un clic lo libera (actCancel)
+    // La domanda si è appena annullata da sola (actCursorCheck), o la riga del cursore è finita e se n'è andata
+    // (procsRebuild): questo Canc era per lei, e sotto il cursore c'è un processo che nessuno ha scelto. Per un
+    // tempo non agisce (finché si legge l'avviso, o ACT_GONE_HOLD); un altro tasto o un clic lo libera (actCancel)
     if (nowMs() < A.actHold) return;
     std::vector<uint32_t> rows;
     for (uint32_t r : actRows(true)) {
@@ -898,7 +899,7 @@ static void appMenuExec(int i) {
     if (m.kind == MENU_FILTER) { // il filtro di una colonna: la vista cambia subito, il menu resta con le spunte nuove
         m.hot = i;
         tableMenuFilterToggle(A, i);
-        filterChanged();
+        filterChanged(true);
         return;
     }
     if (m.kind == MENU_GROUP) { menuClose(); groupSet(id - M_GROUP); return; }

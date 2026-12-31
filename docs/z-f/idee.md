@@ -277,6 +277,12 @@ Non scelti:
   le parti saranno di più, con Prestazioni).
 - **I gesti nel tooltip delle righe** ("Doppio clic sul PID: vai al processo").
 
+### [z]t, tastiera e mouse sulla lista: le strade non prese (31/12/2026, prompt 229)
+
+- **Togliere dal DESIGN che il secondo clic sull'interruttore torna indietro** (scelto: ricordarlo).
+- **Lasciare il secondo Canc al processo accanto** (scelto: ignorarlo per 1 s).
+- **La mano anche sulle voci della barra laterale** (scelto: la freccia, come [z]f).
+
 ### [z]t, i file aperti: le strade non prese (12/12/2026, prompt 075)
 
 Zyruel il 12/12 ha scelto il filtro con un percorso più il trascinamento, la sezione dei file aperti

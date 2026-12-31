@@ -360,7 +360,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     HoverFade shFade;
     double closeAt = 0;        // quando scade CLOSE_WAIT per i processi in ACT_CLOSING (0: nessuno)
     uint64_t actCursor = 0;    // la riga del cursore (Proc::key) quando "Chiudi" è partito (actCursorCheck)
-    double actHold = 0;        // fino a quando "Chiudi" non agisce: la domanda si è annullata da sola (actCloseCmd)
+    double actHold = 0;        // fino a quando "Chiudi" non agisce: domanda annullata da sola, o riga del cursore finita e tolta (actCloseCmd)
     bool actNoteOn = false;    // l'avviso che si vede è quello di quante righe chiedono (actNote): non scade
 
     // Pannello di dettaglio (dettaglio.cpp)
@@ -514,6 +514,7 @@ static void detailTick();
 static void detGraphTipFollow();                    // dettaglio.cpp: il tooltip di un grafico dopo una lettura
 static void viewRebuild(int curRow, bool refilter = true); // procs.cpp (refilter false: i gruppi sulla vista di prima)
 static void actCancel();                            // azioni.cpp
+static bool actAny(uint8_t act);                     // una riga aspetta in quello stato
 #ifdef ZF_DEV
 static HANDLE actOpenId(DWORD pid, uint64_t created, DWORD access); // (serve a devguard.cpp, che viene prima)
 #endif
@@ -521,7 +522,7 @@ static void actNote(bool first = false);
 static void actCursorCheck();
 static void actConfirmCheck();
 static void actHover(int vi);
-static void filterChanged();                        // input.cpp: un filtro è cambiato, la vista da capo
+static void filterChanged(bool keep);               // input.cpp: un filtro è cambiato, la vista da capo (keep: il cursore resta)
 static void procsWantUpdate();                      // procs.cpp: le tabelle in più che il thread deve leggere
 static void extraTick();                            // dettaglio.cpp: le letture lente che mancano
 static void holdCheck(bool now);                    // aperti.cpp: il filtro è un percorso? chi lo tiene aperto

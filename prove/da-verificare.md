@@ -11,6 +11,13 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il cursore del mouse al primo movimento (prompt 229, z-t-dev, dicembre 2026)
+
+Provato a messaggi (`prove\zt-blocco-prova.py --caso "cursore del mouse"`), chiedendo il cursore per un punto dato.
+Col mouse vero:
+- un solo salto del mouse su un totale della barra laterale (mano), sul suo bordo (ridimensiona) e su una voce
+  (freccia): il cursore giusto subito, senza un secondo movimento.
+
 ## Le tre correzioni del rilascio della 1.0.0-beta.18 (z-f-dev, dicembre 2026)
 
 Scritte durante il rilascio: compilate e rilette, mai provate sull'app. Sono nella beta.18 pubblicata.

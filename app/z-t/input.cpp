@@ -85,16 +85,23 @@ struct ProcEdges {
 };
 
 // --- la tabella ------------------------------------------------------------------------------------
-// Il filtro è cambiato: la vista da capo, il cursore sul primo, in cima
-static void filterChanged() {
+// Il filtro è cambiato: la vista da capo. keep (il filtro si è accorciato o svuotato, o è cambiato quello di
+// una colonna): il cursore resta sulla sua riga, come in [z]f; scrivendo va al primo, in cima
+static void filterChanged(bool keep) {
     actCancel();
     if (procsShown()) holdCheck(false); // un percorso: chi lo tiene aperto (la vista resta vuota finché non lo si sa)
-    int none = -1;
-    A.sel = 0;
-    A.scrollY = A.scrollTarget = 0;
-    if (frozen()) viewRebuild(none); // l'ordine resta quello di adesso
+    int cur = keep && A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[(size_t)A.sel] : -1;
+    if (!keep) {
+        A.sel = 0;
+        A.scrollY = A.scrollTarget = 0;
+    }
+    bool moved = A.cursorMoved;
+    if (cur >= 0) A.cursorMoved = true; // anche mai mosso: da qui segue il suo processo, non torna in cima
+    if (frozen()) viewRebuild(cur, true); // l'ordine resta quello di adesso
     else tableRebuild(false);
-    A.sel = 0;
+    if (cur >= 0 && tableViewIndexOf(A, cur) < 0) A.cursorMoved = moved; // la sua riga è nascosta: nessuno ha scelto quella di adesso
+    if (!keep) A.sel = 0;
+    else tableEnsureVisible(A, A);
     tableSelKeepVisible(A);
     colsChanged(); // un filtro per Utente vuole gli utenti letti
     UI.dirty = true;
@@ -323,6 +330,19 @@ static void updPanelDismiss() {
     unfreezeCheck();
 }
 
+// Il cursore del mouse nel punto, nullptr se è la freccia di Windows. Il campo del filtro (non la ×) e le
+// parti toccate dal puntatore (bordo, collegamento, totale): il punto è quello di adesso (WM_SETCURSOR arriva
+// prima del WM_MOUSEMOVE)
+static LPCWSTR cursorFor(POINT c) {
+    if (!UI.menu.open && !appBusy() && filterFieldAt(c.x, c.y) && !tableFilterClearAt(A, c.x, c.y)) return IDC_IBEAM;
+    if (UI.menu.open) return nullptr;
+    if (A.colDrag >= 0 || A.detDrag || detEdgeAt(c.x, c.y) || (!statsCovers(c.x, c.y) && sidebarEdgeAt(c.x, c.y)) ||
+        (inHead(c.x, c.y) && tableColBorderAt(partCols(), A, c.x, UI.padX) >= 0)) return IDC_SIZEWE;
+    // un collegamento del pannello, il PID di un servizio, un totale (porta a Prestazioni); le voci delle parti no
+    if (detLinkAt(c.x, c.y) >= 0 || svcPidAt(rowAt(c.x, c.y), c.x) || sideTotalAt(c.x, c.y) >= 0) return IDC_HAND;
+    return nullptr;
+}
+
 #ifdef ZF_DEV
 // Le domande di prove\zt-blocco-prova.py (messaggio registrato "z-t-dev.prova-chiede"): prima di un gesto lo script
 // controlla su quali processi agirebbe e quale voce del menu è accesa, e dopo che nessuna riga aspetta. Non toccano
@@ -357,7 +377,7 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         r = 1;
         for (uint32_t v : A.view) r += A.procs[v].gone;
     } else if (wp == 3) { // 2 se si vede l'avviso del blocco, se no 1
-        r = A.note.until > nowMs() && !A.note.text.compare(0, 14, L"Build di prova") ? 2 : 1;
+        r = A.note.until > nowMs() && (lp == 1 || !A.note.text.compare(0, 14, L"Build di prova")) ? 2 : 1; // lp 1: un avviso qualsiasi
     } else if (wp == 4) { // servizi: solo la funzione che giudica (mai ControlService o StartService): 1 sì, 2 no
         r = 1;
         if (!devServiceOk()) { devRefuse(kDevRefusedSvc); r = 2; }
@@ -373,6 +393,19 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
     } else if (wp == 10) { // il PID lp passa per un processo critico di Windows (0: nessuno); dice se se ne vede l'avviso, 2 sì, 1 no
         g_devCritical = (DWORD)lp;
         r = A.note.until > nowMs() && A.note.text.find(L"indispensabil") != std::wstring::npos ? 2 : 1;
+    } else if (wp == 13) { // il cursore che si vedrebbe nel punto lp: 1 freccia, 2 mano, 3 bordo, 4 testo
+        LPCWSTR cur = cursorFor(POINT{ GET_X_LPARAM(lp), GET_Y_LPARAM(lp) });
+        r = cur == IDC_HAND ? 2 : cur == IDC_SIZEWE ? 3 : cur == IDC_IBEAM ? 4 : 1;
+    } else if (wp == 14) { // lp 0: il centro dell'interruttore della prima riga; lp 1: del totale CPU; lp 2: della voce Processi; 0 se non c'è
+        if (lp == 0 && A.part == PART_RUN && !A.view.empty()) {
+            float oy, ox;
+            tableScrollOffset(A, A, ox, oy);
+            int x = (int)(tableColStart(kRunCols, A, RC_STATE, UI.padX) + px(ui::SWITCH_W) / 2);
+            r = MAKELPARAM(x, (int)(A.listTop + tableItemAlong(A, A, 0) - oy + UI.rowH / 2));
+        } else if (lp == 1 || lp == 2) {
+            for (int y = 0; y < 900 && !r; y++)
+                if (lp == 1 ? sideTotalAt(20, y) == TOT_CPU : sidePartAt(20, y) == PART_PROCS) r = MAKELPARAM(20, y + (int)UI.sidebar.itemH / 2);
+        }
     } else if (wp == 7) { // il PID + 1 della riga del cursore (il menu delle righe legge da lei); 0 se è finito
         if (procsShown() && A.sel >= 0 && A.sel < (int)A.view.size() && !A.procs[A.view[(size_t)A.sel]].gone)
             r = (LRESULT)A.procs[A.view[(size_t)A.sel]].pid + 1;
@@ -430,7 +463,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         partShow(PART_PROCS); // chi tiene aperto un file sono processi
         A.filter = p;
         holdCheck(true);
-        filterChanged();
+        filterChanged(false);
         if (count > 1 && A.holdState != HOLD_FAILED) notice(L"Più file trascinati: cercato solo il primo", true); // l'errore resta
         return 0;
     }
@@ -443,7 +476,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             const bool menu = UI.menu.open;
             if (menu) menuClose();
             if (menu && GetKeyState(VK_APPS) < 0) g_menuKeyClosed = true; // il tasto Menu è ancora giù: al rilascio non lo riapre
-            filterChanged();
+            filterChanged(true);
             if (menu) menuAfter();
         }
         clipSetNotice(*c);
@@ -452,7 +485,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_CLIPTEXT: { // Ctrl+V nella casella del filtro: il testo degli appunti, letto su un thread
         std::unique_ptr<ClipText> c((ClipText*)lp);
         clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu o un gesto in corso scarta il testo
-        if (!UI.menu.open && !appBusy() && c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) filterChanged(); // una richiesta più recente la sostituisce
+        if (!UI.menu.open && !appBusy() && c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) filterChanged(false); // una richiesta più recente la sostituisce
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -493,22 +526,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             SetCursor(LoadCursorW(nullptr, updRowAt(A.updRow, c.x, c.y) == UPD_HIT_VERSION ? IDC_HAND : IDC_ARROW));
             return TRUE;
         }
-        // Sul campo del filtro (non sulla ×) il cursore per scrivere, come su ogni casella; trascinando resta,
-        // perché col mouse preso WM_SETCURSOR non arriva. Il punto è quello del cursore adesso:
-        // WM_SETCURSOR arriva prima del WM_MOUSEMOVE
-        if (POINT c; LOWORD(lp) == HTCLIENT && !UI.menu.open && !appBusy() && GetCursorPos(&c) && ScreenToClient(hwnd, &c) &&
-            filterFieldAt(c.x, c.y) && !tableFilterClearAt(A, c.x, c.y)) {
-            SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
-            return TRUE;
-        }
-        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && (A.colHover >= 0 || A.colDrag >= 0 || A.detEdgeHover || A.detDrag || A.sideEdgeHover)) {
-            SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
-            return TRUE;
-        }
-        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && (A.detLinkHover >= 0 || A.svcPidHover || UI.sidebar.hover >= PART_COUNT)) { // un collegamento del pannello, il PID di un servizio, un totale (porta a Prestazioni)
-            SetCursor(LoadCursorW(nullptr, IDC_HAND));
-            return TRUE;
-        }
+        // Trascinando il cursore resta, perché col mouse preso WM_SETCURSOR non arriva
+        if (POINT c; LOWORD(lp) == HTCLIENT && GetCursorPos(&c) && ScreenToClient(hwnd, &c))
+            if (LPCWSTR cur = cursorFor(c)) {
+                SetCursor(LoadCursorW(nullptr, cur));
+                return TRUE;
+            }
         break;
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK: {
@@ -603,7 +626,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!ctrl && !(wp & MK_SHIFT) && runSwitchAt(vi, x)) runSet({ A.view[(size_t)vi] }, !A.runs[A.view[(size_t)vi]].on);
         }
         else if (int gh = groupAt(x, y); gh >= 0) { if (!dbl) groupToggle(gh); } // il secondo clic non lo rimette com'era
-        else if (tableFilterClearAt(A, x, y)) { A.filter.clear(); filterChanged(); }
+        else if (tableFilterClearAt(A, x, y)) { A.filter.clear(); filterChanged(true); }
         return 0;
     }
     case WM_LBUTTONUP:
@@ -713,7 +736,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             FilterKey k = tableFilterKey(A, A, hwnd, vk, ctrl, shift, (mods & KA) != 0);
             if (k != FILTER_KEY_PASS) {
                 actCancel(); // anche questo è "un altro tasto"
-                if (k == FILTER_KEY_CHANGED) filterChanged();
+                if (k == FILTER_KEY_CHANGED) filterChanged(true); // cancellato: il cursore resta sulla sua riga
                 return 0;
             }
         }
@@ -764,13 +787,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (to > -2) { keysFreeze(); cursorTo(to, shift); return 0; }
         if (vk == VK_ESCAPE) { // prima il filtro scritto, poi quelli delle colonne
-            if (!A.filter.empty()) { A.filter.clear(); filterChanged(); }
-            else if (A.colFilter.any()) { A.colFilter.clear(); filterChanged(); }
+            if (!A.filter.empty()) { A.filter.clear(); filterChanged(true); }
+            else if (A.colFilter.any()) { A.colFilter.clear(); filterChanged(true); }
             return 0;
         }
         if (vk == VK_BACK && !A.filter.empty()) { // un'emoji (una coppia) va via intera
             A.filter.resize((size_t)textPrevPos(A.filter, (int)A.filter.size()));
-            filterChanged();
+            filterChanged(true);
             return 0;
         }
         return 0;
@@ -783,11 +806,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (appBusy() || UI.menu.open || c < 32 || c == 127 || A.part == PART_PERF) return 0; // Prestazioni non ha un filtro
         if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no: scrive @, #, €
         if (A.fltFocus) { // la casella: il carattere va al suo cursore
-            if (tableFilterChar(A, A, c)) filterChanged();
+            if (tableFilterChar(A, A, c)) filterChanged(false);
             return 0;
         }
         A.filter += c;
-        filterChanged();
+        filterChanged(false);
         return 0;
     }
     case WM_SYSKEYDOWN:

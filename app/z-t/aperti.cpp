@@ -294,10 +294,10 @@ static void onHold(HoldRes* raw) {
     if (r->gen != A.holdGen || A.holdState != HOLD_BUSY) return; // un percorso di prima
     A.holdState = r->missing ? HOLD_MISSING : r->failed ? HOLD_FAILED : HOLD_DONE;
     // Se intanto si è passati a un'altra parte, la vista dei processi si rifà tornando (partShow)
-    if (r->failed) { notice(L"Impossibile leggere gli handle del sistema", false); if (procsShown()) filterChanged(); else A.procsStale = true; return; }
+    if (r->failed) { notice(L"Impossibile leggere gli handle del sistema", false); if (procsShown()) filterChanged(false); else A.procsStale = true; return; }
     A.holdFolder = r->folder;
     for (uint64_t k : r->keys) A.holdKeys.insert(k); // un processo non ancora nella lettura entra alla prossima
     if (r->partial && !A.elevated) notice(L"Senza diritti si cerca solo tra i processi dell'utente", true, IC_SHIELD);
-    if (procsShown()) filterChanged(); // la vista con i processi trovati
+    if (procsShown()) filterChanged(false); // la vista con i processi trovati
     else A.procsStale = true;
 }

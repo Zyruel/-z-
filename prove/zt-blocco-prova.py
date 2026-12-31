@@ -1008,6 +1008,101 @@ def main():
             U.SetWindowPos(w.h, W.HWND(-2), 0, 0, 0, 0, 0x0013)  # HWND_NOTOPMOST
             U.SetWindowPos(w.h, W.HWND(1), 60, 60, 0, 0, 0x0011)
 
+    # --- tastiera e mouse sulla lista (prompt 229) ------------------------------------------------
+    def acceso():
+        v = valore_approvato()
+        return v is None or v[0] == 2
+
+    @caso("interruttore: un doppio clic lo rimette com'era, senza avvisi")
+    def interruttore_doppio(nome):
+        w = w_()
+        for _ in range(3):
+            w.tasto(ESC)
+        w.con([CTRL], ord("3"))
+        time.sleep(1.5)
+        w.tasto(HOME)
+        if w.chiedi(6) != 2:
+            raise Fermo("la riga delle App di avvio non è la sola voce finta")
+        punto = w.chiedi(14, 0)
+        if not punto:
+            raise Fermo("l'interruttore non si trova")
+        prima = acceso()
+        time.sleep(5.0)  # oltre l'ordine fermo e gli avvisi dei casi di prima
+        for m, b in ((0x200, 0), (0x201, 1), (0x202, 0), (0x203, 1), (0x202, 0)):  # tutti insieme: l'esito arriva dopo
+            w.post(m, b, punto)
+        time.sleep(2.0)
+        ok(nome, acceso() == prima and w.chiedi(3, 1) == 1, (prima, acceso(), w.chiedi(3, 1)))
+        w.con([CTRL], ord("1"))
+        time.sleep(1.0)
+
+    @caso("Canc: se la riga se ne va da sola, il secondo Canc non chiede alla riga accanto")
+    def canc_accanto(nome):
+        a, b = avvia(PROVA, "chiude"), avvia(PROVA, "ignora")
+        w = w_()
+        solo(a, [b])
+        time.sleep(5.0)  # oltre FREEZE_KEYS: la riga finita se ne va alla lettura dopo
+        if w.bersagli() != [a.pid]:
+            raise Fermo("il Canc non andrebbe alla sola riga che si chiude")
+        w.tasto(DEL)
+        fine = time.monotonic() + 6
+        while w.chiedi(7) - 1 != b.pid and time.monotonic() < fine:
+            time.sleep(0.02)
+        if w.chiedi(7) - 1 != b.pid:
+            raise Fermo("il cursore non è arrivato sulla riga accanto")
+        w.tasto(DEL)  # il Canc dato per saltare l'attesa
+        time.sleep(0.3)
+        ignorato = w.chiedi(1) == 1 and b.vivo()
+        time.sleep(1.2)
+        if w.bersagli() != [b.pid]:
+            raise Fermo("il cursore non è sulla riga accanto")
+        w.tasto(DEL)
+        time.sleep(1.0)
+        ok(nome, ignorato and w.chiedi(1) == 2 and b.vivo(), (ignorato, w.chiedi(1), b.vivo()))
+        w.tasto(ESC)
+
+    @caso("Esc nel filtro: il cursore resta sul suo processo")
+    def esc_cursore(nome):
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        w = w_()
+        w.scegli("processo-prova", [a, b])
+        w.tasto(HOME)
+        w.tasto(DOWN)
+        su = w.chiedi(7) - 1
+        w.tasto(ESC)
+        time.sleep(1.0)
+        dopo = w.chiedi(7) - 1
+        w.testo("processo-prova")
+        time.sleep(1.0)
+        scritto = w.chiedi(7) - 1
+        ok(nome, su in (a.pid, b.pid) and dopo == su and scritto == sorted((a.pid, b.pid))[0], (su, dopo, scritto))
+        w.tasto(ESC)
+
+    @caso("Esc nel filtro col cursore mai mosso: resta sul processo che aveva")
+    def esc_mai_mosso(nome):
+        stato["w"].chiudi()
+        w = stato["w"] = Finestra(["--avvio-prova=blocco", "--scala=1"])  # nessuna freccia né clic ancora
+        a = avvia(PROVA, "dorme")
+        w.testo("processo-prova")
+        time.sleep(2.5)
+        su = w.chiedi(7) - 1
+        w.tasto(ESC)
+        time.sleep(2.0)  # oltre una lettura: il cursore non deve tornare in cima
+        ok(nome, su == a.pid and w.chiedi(7) - 1 == a.pid, (a.pid, su, w.chiedi(7) - 1))
+
+    @caso("cursore del mouse: la mano sul totale e il bordo valgono al primo movimento, le voci hanno la freccia")
+    def cursore_mouse(nome):
+        w = w_()
+        for _ in range(3):
+            w.tasto(ESC)
+        w.post(0x200, 0, C["lp"](700, 400))  # il mouse in mezzo alla lista: l'hover non è sulla barra
+        time.sleep(0.3)
+        totale, voce = w.chiedi(14, 1), w.chiedi(14, 2)
+        if not totale or not voce:
+            raise Fermo("la barra laterale non si trova")
+        sul_totale, sulla_voce = w.chiedi(13, totale), w.chiedi(13, voce)
+        bordo = next((x for x in range(150, 260) if w.chiedi(13, C["lp"](x, 400)) == 3), None)
+        ok(nome, sul_totale == 2 and sulla_voce == 1 and bordo is not None, (sul_totale, sulla_voce, bordo))
+
     @caso("[z]t-dev chiude sé stesso")
     def se_stesso(nome):
         w = w_()

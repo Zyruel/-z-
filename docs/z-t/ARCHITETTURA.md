@@ -186,6 +186,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     vista non ne ha: finché l'avviso si vede (`A.actHold`) un altro Canc non agisce, perché era per la
     domanda annullata. Senza, finito il padre il cursore passerebbe a un processo qualsiasi e Canc
     terminerebbe i figli.
+  - **La riga del cursore finita da sola:** `procsRebuild`, quando la toglie durante "Chiudi" senza che
+    un'altra aspetti, arma `A.actHold` per `ACT_GONE_HOLD`.
   - **L'albero e i processi critici:** l'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si
     riusano, la sola `ppid` non basta). I processi critici (`actCritical`) si rifiutano due volte, qui e in Sospendi: prima di cominciare
     (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`).
@@ -456,7 +458,8 @@ peggiori (`statsToggle`, e `appStatsReset`).
   (solo la sua riga), Spazio (le righe scelte prendono lo stato opposto a quello del cursore; con un
   filtro scritto Spazio scrive nel filtro), menu Accendi/Spegni (`menuRunRows`, solo se cambiano
   qualcosa). `runSet` cambia subito la riga e scrive solo `StartupApproved` su un thread
-  (`runSetRun`); se non riesce la riga torna com'era. Voci di tutti senza diritti: l'avviso dei
+  (`runSetRun`); se non riesce la riga torna com'era. Su una riga ancora in scrittura `runSet` cambia solo
+  la riga, e `onRunDone` scrive l'ultima richiesta. Voci di tutti senza diritti: l'avviso dei
   diritti, niente tentativo.
 - **Le prove** non scrivono il registro vero: nella build di prova `--avvio-prova=<chiave>` sposta
   le chiavi sotto `HKCU\Software\z-t-prova\<chiave>\HKCU|HKLM\…` e le cartelle nei valori

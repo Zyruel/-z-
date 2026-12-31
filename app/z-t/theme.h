@@ -63,6 +63,8 @@ constexpr int PROBE_READS = 8, PROBE_FRAMES = 120, PROBE_READ_WAIT = 20000;
 // chiede la conferma. LOG_ACT: un'azione sul thread dell'interfaccia oltre questi ms va nel registro.
 // ELEVATE_WAIT: il [z]t con i diritti aspetta al più così che quello di prima finisca
 constexpr int CLOSE_WAIT = 2000, ELEVATE_WAIT = 5000;
+// La riga del cursore finita da sola durante "Chiudi" e tolta: per questi ms un altro Canc, dato per lei, non agisce
+constexpr double ACT_GONE_HOLD = 1000;
 constexpr double LOG_ACT = 4;
 constexpr double SUSPEND_HOLD = 2500; // dopo Sospendi/Riprendi la lettura non cambia lo stato per questi ms: una già in corso è di prima
 constexpr double SUSPEND_LATE = 10000; // un lavoro di sospensione ancora in corso dopo questi ms: l'avviso dice da quanto

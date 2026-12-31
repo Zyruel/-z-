@@ -105,7 +105,9 @@ servizi) e toglie i suoi quattro fastidi:
     scorrimento arriva il grafico si accende per un istante: il fondo `C_HOVER` dietro nome,
     grafico e letture, che si spegne come un hover che esce (`TAU_HOVER_OUT`; con le animazioni
     spente niente). Il secondo clic di un doppio clic non fa niente. *Deciso.*
-  - **Hover e tooltip dei totali:** prendono hover e mano come le voci; il tooltip dice che cosa
+  - **Hover e tooltip dei totali:** prendono l'hover come le voci, e la mano, perché portano altrove come
+    un collegamento; sulle voci il cursore è la freccia, come nella barra di [z]f. *Deciso.*
+    Il cursore vale già al primo movimento del mouse. Il tooltip dice che cosa
     contano e su che cosa si misura la barra, aggiornato a ogni lettura, e in fondo "Clic:
     Prestazioni". *Deciso.*
 - **Tabella** al centro: la parte scelta (§4 per i processi, §7 per le altre).
@@ -153,7 +155,9 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
   - mentre l'ordine è fermo, un processo nuovo va in fondo e uno finito resta in `C_FAINT` fino al
     riordino: niente si sposta sotto il mouse. *Proposta*;
   - selezione e cursore seguono il processo, non la posizione; con la tastiera l'ordine si ferma
-    anche per qualche secondo dopo una freccia. *Proposta*;
+    anche per qualche secondo dopo una freccia. Togliendo o accorciando il filtro (Esc, Backspace, ×,
+    una voce del filtro di una colonna) il cursore resta sul suo processo, scrivendo va al primo, come in
+    [z]f. Con un percorso nel filtro ogni modifica è una ricerca nuova, e il cursore va al primo. *Proposta*;
   - una riga nuova entra con la dissolvenza leggera; una che sparisce va via di colpo (§5 di
     `docs/core/DESIGN.md`);
   - con i gruppi, o con un filtro per colonna su CPU, Memoria, Priorità o Tipo (i valori che
@@ -226,6 +230,9 @@ selezionate.
     terminarlo fermerebbe il PC". *Deciso.* Con uno tra le righe scelte, o
     nell'albero, non parte niente per nessuna. *Proposta.* Vale per i processi che [z]t può aprire: senza
     diritti uno che non si apre (`csrss.exe`) chiede "Terminare?" come gli altri e dà "Accesso negato";
+  - se il processo del cursore finisce da solo durante il gesto e la sua riga se ne va, il cursore passa a
+    una riga che nessuno ha scelto: per 1 s (`ACT_GONE_HOLD`) un altro Canc non agisce, perché era per
+    lei. *Deciso*;
   - un clic o un Canc termina tutte le righe che la aspettano; [z]t non termina se stesso da fuori:
     chiude la sua finestra;
   - **Chiudi l'albero** (Maiusc+Canc): il processo con tutti quelli nati da lui (stesso padre,
@@ -385,7 +392,9 @@ selezionate.
     scorciatoia, e "Spazio" non compare accanto nel menu. *Deciso.*
   - **Come si comporta l'interruttore:** è solo l'interruttore, senza parole; "Accesa" e "Spenta"
     sono nel filtro, nei gruppi, nel tooltip e in Copia. Un clic cambia solo la sua riga, anche il
-    secondo di un doppio clic (che la rimette com'era); Spazio dà alle righe scelte lo stato
+    secondo di un doppio clic (che la rimette com'era, anche se la prima scrittura non è ancora
+    finita: la riga cambia subito e l'ultima richiesta si scrive quando torna la prima).
+  - **Spazio ed esito:** Spazio dà alle righe scelte lo stato
     opposto a quello del cursore, e con un filtro scritto scrive nel filtro. Quando la scrittura
     riesce nessun avviso: lo dice l'interruttore; se non riesce la riga torna com'era e l'avviso
     dice perché. *Deciso.*

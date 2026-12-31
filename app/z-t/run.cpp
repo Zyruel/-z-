@@ -503,15 +503,24 @@ static std::vector<uint32_t> runRows(bool alive) { return partSelRows(A.runs, al
 
 static bool runAllUsers(const RunItem& v) { return v.where == RW_ALL_REG || v.where == RW_ALL_DIR; }
 
+// Stato di qualche riga cambiato: il conto, la vista se filtra o raggruppa per Stato (con l'ordine fermo resta dov'è)
+static void runShowChange() {
+    runLiveCount();
+    if (A.colFilter.on(RC_STATE) || A.groupCol == RC_STATE) runRebuild(false);
+    UI.dirty = true;
+}
+
 // Accende (on) o spegne le righe: la riga cambia subito, la scrittura va sul thread e se non riesce la riga
 // torna com'era. Le voci di tutti gli utenti senza diritti restano come sono, con l'avviso dei diritti
 static void runSet(const std::vector<uint32_t>& rows, bool on) {
     std::unique_ptr<RunSet> r(new RunSet{ A.hwnd, {} });
-    int denied = 0, busy = 0;
+    int denied = 0;
+    bool later = false;
     for (uint32_t row : rows) {
-        const RunItem& v = A.runs[row];
+        RunItem& v = A.runs[row];
         if (v.gone || v.on == on) continue;
-        if (v.busy) { busy++; continue; }
+        // La scrittura di prima non è finita: la riga cambia subito e onRunDone scrive l'ultima richiesta
+        if (v.busy) { v.on = on; later = true; continue; }
         if (runAllUsers(v) && !A.elevated) { denied++; continue; }
         r->items.push_back(RunSetOne{ v.id, v.entry, v.src, on });
     }
@@ -524,7 +533,7 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
 #endif
     // Lo scudo come icona dell'avviso (drawNotice), come per i Servizi: il 🛡 nel font del testo è un quadratino
     if (denied) notice(L"App di avvio di tutti gli utenti: servono i diritti di amministratore", false, IC_SHIELD);
-    else if (busy && r->items.empty()) notice(L"Una scrittura è già in corso", true);
+    if (later) runShowChange();
     if (r->items.empty()) return;
     std::vector<std::wstring> ids;
     for (const RunSetOne& it : r->items) ids.push_back(it.id);
@@ -536,9 +545,7 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
         v.on = on;
         v.busy = true;
     }
-    runLiveCount();
-    if (A.colFilter.on(RC_STATE) || A.groupCol == RC_STATE) runRebuild(false); // con l'ordine fermo resta dov'è
-    UI.dirty = true;
+    runShowChange();
 }
 
 // Spazio: lo stato opposto a quello della riga del
@@ -552,17 +559,29 @@ static void onRunDone(RunDone* raw) {
     std::unique_ptr<RunDone> d(raw);
     int fail = 0;
     std::wstring failText;
+    std::unique_ptr<RunSet> again(new RunSet{ A.hwnd, {} }); // cambiate di nuovo mentre si scriveva
     for (size_t i = 0; i < d->items.size(); i++) {
         auto it = A.runById.find(d->items[i].id);
         RunItem* v = it != A.runById.end() ? &A.runs[it->second] : nullptr;
         // Una lettura partita prima di questo momento può avere lo stato di prima: onRuns non lo prende
         if (v) { v->busy = false; v->wroteGen = workGen(); }
         DWORD e = d->errs[i];
-        if (!e) continue;
+        if (!e) {
+            if (v && v->on != d->items[i].on) again->items.push_back(RunSetOne{ v->id, v->entry, v->src, v->on });
+            continue;
+        }
         if (v) v->on = !d->items[i].on; // non è cambiata: torna com'era
         if (!fail++) {
             const std::wstring& who = v ? v->name : d->items[i].entry;
             failText = e == ERROR_ACCESS_DENIED ? L"Accesso negato a " + who : who + L" non cambiata (errore " + std::to_wstring(e) + L")";
+        }
+    }
+    for (const RunSetOne& it : again->items) A.runs[A.runById[it.id]].busy = true;
+    if (!again->items.empty()) {
+        std::vector<RunSetOne> items = again->items;
+        if (!workStart<runSetRun>(again)) {
+            workStartFailed(L"Impossibile cambiare le app di avvio");
+            for (const RunSetOne& it : items) { RunItem& v = A.runs[A.runById[it.id]]; v.on = !it.on; v.busy = false; } // resta com'è scritta
         }
     }
     A.runSetMs = d->ms;

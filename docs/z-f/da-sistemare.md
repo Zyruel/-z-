@@ -14,13 +14,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **[z]t: il secondo clic di un doppio clic sull'interruttore dà "Una scrittura è già in
-  corso"** (prova del prompt 098, il 12/12, visto a schermo con i messaggi). Il DESIGN di [z]t §7
-  dice che il secondo clic rimette la riga com'era; invece la prima scrittura (`runSetRun`, 0,07 ms
-  sul thread) non ha ancora consegnato e `runSet` (`app/z-t/run.cpp`) rifiuta la seconda: la riga
-  resta spenta, con l'avviso. Le strade: ricordare la richiesta e scriverla quando torna la prima
-  (la riga cambia subito come ora), o togliere dal DESIGN che il secondo clic torna indietro.
-
 - [ ] **[z]t: il PID dei Servizi in `C_ACCENT` sulla riga selezionata** (controllo del prompt
   098, il 12/12, dubbio). Sul fondo della selezione il contrasto scende a circa 4,3:1, e con il
   mouse sopra (`C_SEL_HOVER`) a circa 3,5:1: lo stesso motivo per cui il testo secondario passa a
@@ -117,8 +110,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   col testo intero sulle righe troncate; o l'eccezione scritta nel DESIGN di [z]t §6.
 - [ ] **[z]t: Servizi e App di avvio non dicono che stanno caricando** (stesso controllo, dubbio). Fino alla prima lettura
   (461 ms a freddo per l'avvio) la pagina è vuota; DESIGN comune §6 vuole «caricamento…» dopo `LOADING_AFTER`.
-- [ ] **[z]t: la mano solo sui totali della barra laterale** (stesso controllo, dubbio). DESIGN di [z]t §3 dice «hover e mano come
-  le voci», ma sulle voci delle parti il cursore è la freccia (`app/z-t/input.cpp`, `WM_SETCURSOR`). Sceglie Zyruel quale dei due.
 - [ ] **[z]t: se i contatori della GPU non si aprono non lo dice nessuno** (stesso controllo, dubbio). `sysGpuOpen`
   (`app/z-t/totali.cpp`) esce in silenzio: il grafico manca come senza scheda. Proposta: una riga nel registro.
 - [ ] **[z]t: il nome lungo di un gruppo si rimisura un carattere alla volta** (stesso controllo, dubbio, non misurato).
@@ -130,21 +121,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   il processo resta nascosto col suo mutex (`WM_CLOSE`, `UI.closePending`), un secondo [z]t la trova in
   `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. Proposta: il secondo
   chiede al primo di rimostrarsi e di non uscire a scambio finito.
-- [ ] **[z]t: il secondo Canc può andare al processo accanto** (`/controllo` del 31/12, dedotto dal codice, non provato;
-  c'era già). Canc su un'app con finestra, che si chiude da sola durante «Chiusura…»: la riga se ne va, il cursore passa a
-  quella accanto, e un secondo Canc dato per saltare l'attesa chiede a lei di chiudersi (non la termina: è un primo
-  gesto). Lo stesso se l'ultimo processo che chiede «Terminare?» finisce da solo (`actConfirmCheck`). Serve una scelta: chi chiude più app di fila vuole proprio quel Canc. *Proposta*: come dopo la domanda annullata
-  da sola (`A.actHold`, `actCloseCmd` in `app/z-t/azioni.cpp`), ma solo per meno di un secondo da quando la riga se ne va.
-- [ ] **[z]t: Esc nel filtro porta il cursore sulla prima riga** (prove a schermo del 31/12). Filtro `processo-prova`,
-  un clic su un processo, Esc: la riga resta selezionata ma il cursore (e il pannello di dettaglio) passa al primo processo
-  della lista, e la lista torna in cima. `filterChanged` (`app/z-t/input.cpp`) mette sempre `A.sel = 0`. In [z]f Esc lascia
-  il cursore sulla sua voce (`rebuildView(true)`); il DESIGN di [z]t §4 dice «selezione e cursore seguono il
-  processo». *Proposta*: come [z]f (D-045), il cursore resta togliendo o accorciando il filtro e va al primo solo scrivendo.
-- [ ] **[z]t: il cursore del mouse è indietro di un movimento** (prove a schermo del 31/12, piccolo). Un solo salto del
-  mouse su un totale della barra laterale o sul suo bordo: l'elemento si accende e il tooltip compare, ma il cursore resta la
-  freccia finché il mouse non si muove di nuovo; col mouse mosso a mano si vede di rado. `WM_SETCURSOR`
-  (`app/z-t/input.cpp`) arriva prima di `WM_MOUSEMOVE` e legge l'hover di prima (`A.sideEdgeHover`, `UI.sidebar.hover`…);
-  campo del filtro e versione chiedono già il punto di adesso (`GetCursorPos`). Proposta: lo stesso per gli altri.
+- [ ] **[z]t: il secondo clic ricordato sull'interruttore si perde se si chiude subito** (`/code-review` del prompt 229,
+  dedotto dal codice). La richiesta si scrive quando torna la prima (`onRunDone`, `app/z-t/run.cpp`): chiusa la finestra
+  prima, la voce resta allo stato del primo clic. La scrittura dura meno di 1 ms: serve un registro fermo. Non corretto:
+  vorrebbe una scrittura in chiusura.
 - [ ] **[z]t: un totale fermo sull'ultimo valore se la sua lettura smette per sempre** (ricontrollo
   del prompt 095, il 12/12, dubbio, mai visto). `onProcs` (`app/z-t/procs.cpp`) copia I/O e Rete
   solo quando il giro li ha, così una scheda appena trovata non svuota Rete per un secondo. Se però

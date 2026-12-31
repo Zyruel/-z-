@@ -19,7 +19,7 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
 - **Ordine fermo:** ordinato per CPU (o per un'altra colonna, con un clic sull'intestazione), con
   il mouse sull'elenco o per qualche secondo dopo una freccia le righe restano al loro posto; un
   processo nuovo va in fondo, uno finito resta in grigio fino al riordino.
-- **Digitare filtra** per nome e PID, come in [z]f; Esc toglie il filtro, e di nuovo quelli delle
+- **Digitare filtra** per nome e PID, come in [z]f; Esc toglie il filtro (il cursore resta sul suo processo), e di nuovo quelli delle
   colonne.
 - **Il campo del filtro:** un clic lo rende una casella, con frecce, selezione e appunti; Su e
   Giù restano alla lista. Col menu di sistema di Windows aperto (Alt+Spazio) il cursore del campo se

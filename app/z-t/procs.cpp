@@ -474,7 +474,11 @@ static void procsRebuild(bool force) {
         A.stale = true;
         return;
     }
+    // La riga del cursore è finita da sola durante "Chiudi" e se ne va: il cursore passa a una che nessuno ha
+    // scelto, e il Canc dato per saltare l'attesa non deve chiedere a lei (actCloseCmd)
+    bool left = curRow >= 0 && A.procs[(size_t)curRow].gone && A.procs[(size_t)curRow].act == ACT_ENDED;
     procsCompact(curRow, A);
+    if (left && !actAny(ACT_CONFIRM) && !actAny(ACT_CLOSING)) A.actHold = std::max(A.actHold, nowMs() + ui::ACT_GONE_HOLD);
     tableSort(ProcRows{ A.procs }, A.order, A.sortCol, A.sortDesc);
     procsViewRebuild(curRow, true);
     A.stale = false;
@@ -637,7 +641,7 @@ static void onProcs(ProcSnap* raw) {
         A.loaded = true;
         A.firstReadAt = winAgeMs();
         // Il filtro arrivato con i diritti (--filtro) è un percorso: chi lo tiene aperto si cerca anche qui
-        if (procsShown() && holdIsPath(A.filter)) { holdCheck(true); filterChanged(); }
+        if (procsShown() && holdIsPath(A.filter)) { holdCheck(true); filterChanged(false); }
     }
     A.reads++;
     A.readMs = s->readMs;
