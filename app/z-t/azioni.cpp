@@ -584,8 +584,8 @@ static void actEfficiency() {
 // (ActDone, ActReq e ActSusp sono sopra, con sospendi)
 
 // [z]f è il file explorer predefinito (il suo verbo "z-f" su Directory\shell, DESIGN [z]f "Integrazione")?
-// Allora l'exe del suo comando; SHOpenFolderAndSelectItems no: parla con Explorer e non passa dal
-// verbo (lo dice integration.cpp di [z]f), quindi per [z]f serve il suo exe con /select,
+// Allora l'exe del suo comando; SHOpenFolderAndSelectItems no: senza diritti parla con Explorer e non passa
+// dal verbo (lo dice integration.cpp di [z]f), quindi per [z]f serve il suo exe con /select,
 static bool zfDefaultExe(std::wstring& exe) {
     wchar_t verb[64] = {}, cmd[1024] = {};
     DWORD n = sizeof(verb), m = sizeof(cmd);
@@ -612,7 +612,9 @@ static void openRun(std::unique_ptr<ActReq> r) {
         UINT n = GetWindowsDirectoryW(win, MAX_PATH);
         if (n && n < MAX_PATH) exe = std::wstring(win, n) + L"\\explorer.exe";
     }
-    if (r->elevated || zfDefaultExe(exe)) {
+    if (r->elevated && GetFileAttributesW(r->path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        d->err = GetLastError(); // explorer.exe /select su un file che non c'è apre un'altra cartella senza dirlo
+    } else if (r->elevated || zfDefaultExe(exe)) {
         std::wstring cmd = L"\"" + exe + L"\" /select,\"" + r->path + L"\"";
         STARTUPINFOW si = { sizeof(si) };
         PROCESS_INFORMATION pi = {};

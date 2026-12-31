@@ -45,14 +45,21 @@ def main():
         B["chiudi_tutti"]()
         if w:
             w.p.kill()
+        rimetti()
         os._exit(1)
 
+    def rimetti():
+        if prima is not None:
+            open(imp, "wb").write(prima)
+        elif os.path.exists(imp):
+            os.remove(imp)
+
     w = None
+    imp = os.path.join(os.environ["APPDATA"], "z-t-dev", "impostazioni.txt")
+    prima = open(imp, "rb").read() if os.path.exists(imp) else None
     t = threading.Timer(MASSIMO_S, scaduto)
     t.daemon = True
     t.start()
-    imp = os.path.join(os.environ["APPDATA"], "z-t-dev", "impostazioni.txt")
-    prima = open(imp, "rb").read() if os.path.exists(imp) else None
     try:
         w = B["Finestra"](["--scala=1"])
         print("ok  z-t-dev ha i diritti" if elevato(w.p.pid) else "NO  z-t-dev non ha i diritti")
@@ -70,10 +77,7 @@ def main():
         if w:
             w.chiudi()
         B["chiudi_tutti"]()
-        if prima is not None:
-            open(imp, "wb").write(prima)
-        elif os.path.exists(imp):
-            os.remove(imp)
+        rimetti()
     print("fine")
 
 

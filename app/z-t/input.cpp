@@ -346,7 +346,8 @@ static LPCWSTR cursorFor(POINT c) {
 }
 
 #ifdef ZF_DEV
-// Le domande di prove\zt-blocco-prova.py (messaggio registrato "z-t-dev.prova-chiede"): prima di un gesto lo script
+// Le domande di prove\zt-blocco-prova.py e, dalla 28 in poi, di prove\zt-diritti-*.py (messaggio registrato
+// "z-t-dev.prova-chiede"): prima di un gesto lo script
 // controlla su quali processi agirebbe e quale voce del menu è accesa, e dopo che nessuna riga aspetta. Non toccano
 // niente fuori da z-t-dev: 4 e 5 danno il rifiuto vero (avviso e registro), 8 rende chi giudica più severo
 static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {

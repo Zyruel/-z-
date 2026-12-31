@@ -217,12 +217,16 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   - **Sospeso:** si legge dalla stessa lettura: tutti i thread in attesa con motivo "Suspended"
     (`NtThread`, 80 byte dopo `SYSTEM_PROCESS_INFORMATION`); la priorità di base (`kPrioBase`: 4, 6,
     8, 10, 13) dice il livello mostrato.
-  - **Apri percorso** e **diritti** su un thread (`ZF_WORK`, risultato con `WM_APP_ACTDONE`): la
-    prima legge `Directory\shell` in HKCU e, se il predefinito è [z]f, lancia `z-f.exe /select,…`,
-    altrimenti (e sempre con i diritti: la chiave in HKCU la può riscrivere un programma senza diritti)
-    `SHOpenFolderAndSelectItems`; la seconda è `ShellExecuteEx` con `runas`, che si
-    ferma sulla richiesta di Windows. Se riesce, la vecchia istanza si chiude da sola (WM_CLOSE);
-    la nuova aspetta il suo processo (`--dopo=`, `ELEVATE_WAIT`) e parte con `--filtro=`.
+  - **Apri percorso** su un thread (`ZF_WORK`, risultato con `WM_APP_ACTDONE`): legge
+    `Directory\shell` in HKCU e, se il predefinito è [z]f, lancia `z-f.exe /select,…`, altrimenti
+    `SHOpenFolderAndSelectItems`.
+  - **Apri percorso con i diritti:** `explorer.exe` di Windows (`/select,…`), che passa la cartella
+    alla shell già aperta, senza diritti; se il file non c'è più, l'errore. La chiave in HKCU la può
+    riscrivere un programma senza diritti, e nemmeno `SHOpenFolderAndSelectItems` va bene: in un
+    processo con i diritti avvia il verbo scritto lì, con i diritti.
+  - **Diritti**, sullo stesso thread e messaggio: `ShellExecuteEx` con `runas`, che si ferma sulla
+    richiesta di Windows. Se riesce, la vecchia istanza si chiude da sola (WM_CLOSE); la nuova
+    aspetta il suo processo (`--dopo=`, `ELEVATE_WAIT`) e parte con `--filtro=`.
   - **Il menu** (`menuProc`, il processo del cursore): una voce per azione con la sua scorciatoia
     (`kKeys` → `shortcutFor`); "Priorità…" e "Affinità…" aprono un secondo menu al posto del primo.
     Dopo il clic su una voce il secondo clic di un doppio clic non conta (`g_menuClickAt`), salvo su
@@ -541,8 +545,11 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 - **Gli handle controllati** (`DevHold`) restano aperti fino alla fine del gesto: intanto Windows non
   dà il loro PID a un altro processo, nemmeno per le finestre a cui va `WM_CLOSE`. Il controllo si
   rifà sull'handle su cui si agisce (`actEach`, e sul thread `suspendRun`).
-- **Servizi** (`devServiceOk`): avvia, ferma e riavvia sono sempre rifiutati, prima dell'avviso dei
-  diritti e di nuovo subito prima di `ControlService` e `StartServiceW`.
+- **Servizi:** avvia, ferma e riavvia solo su un servizio di prova: il nome comincia per `z-t-prova-`,
+  l'eseguibile (tra virgolette) è `processo-prova.exe` della cartella di `z-t-dev`, e di prova è anche
+  ciò da cui dipende. Lo controlla `devServiceOk` sull'handle aperto, sul thread delle azioni, subito
+  prima di `ControlService` e `StartServiceW`; `svcAct` rifiuta prima, tutto o niente, sulla
+  configurazione già letta (`devServiceName`, `devServicePath`), anche senza diritti.
 - **App di avvio** (`devRunKeyOk`): si scrive solo sotto `HKCU\Software\z-t-prova`, cioè con
   `--avvio-prova=<chiave>`. Senza, le voci si leggono e l'interruttore è rifiutato; il controllo si
   rifà sul thread subito prima di scrivere.
@@ -557,8 +564,20 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
   solo a PC fermo (la riga resta). Le sue domande al
   programma (messaggio registrato `z-t-dev.prova-chiede`, `devAsk` in `input.cpp`) non toccano
   niente fuori da `z-t-dev`.
-- **Non provato con un gesto:** che `svcAct` passi da `devServiceOk`. Un gesto vero su un servizio,
-  con il blocco rotto, lo fermerebbe davvero.
+- La domanda sui servizi veri (`devAsk` 4) li apre tutti sul thread dell'interfaccia: è solo della
+  build di prova, e la prova aspetta la risposta.
+- **Con i diritti** (`prove\zt-diritti-prova.py`): uno script che, con un solo «Sì» a Windows,
+  comanda uno `z-t-dev` con i diritti a messaggi. Fa solo le prove scritte nel file, non legge
+  comandi da fuori e finisce da sé. `prove\zt-diritti-premessa.py` è il programma minimo che
+  verifica che basti.
+- **I servizi finti:** sette `z-t-prova-*` (`processo-prova.exe servizio <nome>`, avvio solo su
+  richiesta), tolti sempre alla fine; se ne esiste già uno, lo script si ferma. Girano come SYSTEM, e
+  gli eseguibili restano aperti in sola lettura finché i servizi ci sono. Se lo script è stato chiuso
+  da fuori, `--togli` rimuove quelli rimasti con l'eseguibile in `build\`.
+- **Argomenti:** `--solo <nomi>` sceglie le prove; `--riavvio` aspetta lo `z-t-dev` riaperto coi
+  diritti da `prove\zt-diritti-riavvio.py` (senza diritti: le due richieste di «Riavvia come
+  amministratore»); `--csrss` aggiunge il solo Canc su `csrss.exe`, dopo aver visto il blocco
+  rifiutare un processo non di prova.
 
 ## Moduli
 

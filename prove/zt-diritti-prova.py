@@ -15,7 +15,8 @@
 # L'esito va in build\diritti-prova.txt, le foto in build\diritti-*.png.
 #
 # Argomenti (solo all'avvio, scelgono tra le prove scritte qui): --solo <nome>[,<nome>] le prove di PROVE; --riavvio
-# aspetta lo z-t-dev riaperto; --csrss aggiunge il solo Canc su csrss.exe (mai due volte la stessa prova senza motivo).
+# aspetta lo z-t-dev riaperto; --csrss aggiunge il solo Canc su csrss.exe (mai due volte la stessa prova senza motivo);
+# --togli non prova niente: rimuove i servizi finti rimasti, solo quelli con l'eseguibile in build\.
 #
 # Uso (da PowerShell; la richiesta di Windows nomina «Python»):
 #   Start-Process C:\Python314\python.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-I','-X','utf8','<percorso>\prove\zt-diritti-prova.py'
@@ -128,6 +129,33 @@ def servizi_trovati():
             if r.startswith(b"SERVICE_NAME:") and r.split(b":", 1)[1].strip().startswith(PREFISSO.encode())]
 
 
+bloccati = []
+
+
+def blocca(percorso):
+    """Il file aperto con la sola condivisione in lettura: si esegue, ma non si scrive né si cancella."""
+    k = ctypes.windll.kernel32
+    k.CreateFileW.restype = W.HANDLE
+    k.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, ctypes.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
+    h = k.CreateFileW(percorso, 0x80000000, 1, None, 3, 0, None)
+    if h == W.HANDLE(-1).value:
+        sys.exit("NO  %s non si blocca" % percorso)
+    bloccati.append(h)
+
+
+def togli_rimasti():
+    """--togli: i servizi finti lasciati da uno script chiuso da fuori, solo se il loro eseguibile è in build\\."""
+    for nome in NOMI:
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services" + "\\" + nome) as k:
+                exe = winreg.QueryValueEx(k, "ImagePath")[0]
+        except OSError:
+            continue
+        if exe.lower().startswith('"' + BUILD.lower() + os.sep):
+            creati.append(nome)
+    togli_servizi()
+
+
 def crea_servizi():
     rimasti = servizi_trovati()
     if rimasti:
@@ -135,6 +163,8 @@ def crea_servizi():
     altrove = os.path.join(BUILD, "zqj-altrove", "processo-prova.exe")
     os.makedirs(os.path.dirname(altrove), exist_ok=True)
     shutil.copyfile(B["PROVA"], altrove)
+    for p in (B["PROVA"], altrove):  # i servizi girano come SYSTEM: finché ci sono, nessuno riscrive il loro eseguibile
+        blocca(p)
     m = A.OpenSCManagerW(None, None, 3)
     for nome in NOMI:
         exe = altrove if nome == ALTROVE_N else B["PROVA"]
@@ -165,14 +195,12 @@ def togli_servizi():
                     creati.remove(nome)
         except Exception as e:  # si va avanti con gli altri
             print("     %s non tolto: %r" % (nome, e))
+    while bloccati:
+        ctypes.windll.kernel32.CloseHandle(W.HANDLE(bloccati.pop()))
     shutil.rmtree(os.path.join(BUILD, "zqj-altrove"), ignore_errors=True)
 
 
 # --- la finestra di [z]t ------------------------------------------------------------------------------
-class Agganciata:
-    pass
-
-
 def testo_da(w, wp, lp_base=0, massimo=200):
     s = ""
     for i in range(massimo):
@@ -297,9 +325,13 @@ class Puntatore:
 
     def __enter__(self):
         fine = time.monotonic() + 300
-        while F["libero_s"]() < 5:
+        stato = ctypes.c_int()
+        while True:  # la finestra va sopra le altre: a PC fermo e senza un'app a schermo intero
+            ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(stato))
+            if F["libero_s"]() >= 5 and stato.value not in (2, 3, 4):  # schermo intero, gioco D3D, presentazione
+                break
             if time.monotonic() > fine:
-                raise B["Fermo"]("il PC non è mai stato fermo da 5 s")
+                raise B["Fermo"]("il PC è rimasto in uso (o con un'app a schermo intero)")
             time.sleep(1)
         pt, o, r = W.POINT(), W.POINT(0, 0), W.RECT()
         U.GetCursorPos(ctypes.byref(pt))
@@ -674,10 +706,6 @@ def finestra_con_diritti(secondi):
     return None, None
 
 
-class Riaperta:
-    """Il z-t-dev riaperto coi diritti (non avviato da qui: lo ha avviato zt-diritti-riavvio.py)."""
-
-
 def prova_riavvio():
     print("PRONTO_RIAVVIO")
     h, pid = finestra_con_diritti(ATTESA_RIAVVIO_S)
@@ -690,7 +718,11 @@ def prova_riavvio():
     img = B["Proc"](pid, ctypes.windll.kernel32.OpenProcess(0x101000, False, pid))  # solo leggere e aspettare
     B["Proc"].tutti.remove(img)
     try:
-        ok("il z-t-dev riaperto è il nostro di build\\", img.immagine().lower() == B["ZT"].lower(), img.immagine())
+        nostro = img.immagine().lower() == B["ZT"].lower()
+        ok("il z-t-dev riaperto è il nostro di build\\", nostro, img.immagine())
+        if not nostro:
+            h = None  # di un'altra copia: niente tasti e niente chiusura
+            return
         U.SetWindowPos(h, W.HWND(1), 60, 60, 1400, 900, 0x0010)
         time.sleep(2.5)
         foto(w, "riaperto")
@@ -725,8 +757,9 @@ def prova_riavvio():
         time.sleep(1.0)
         ok("con i diritti (riaperto) Canc su un programma aperto come amministratore funziona", not p.vivo())
     finally:
-        U.PostMessageW(h, 0x10, 0, 0)
-        ctypes.windll.kernel32.WaitForSingleObject(img.h, 8000)
+        if h:
+            U.PostMessageW(h, 0x10, 0, 0)
+            ctypes.windll.kernel32.WaitForSingleObject(img.h, 8000)
 
 
 PROVE = [prova_blocco, prova_ferma_avvia_riavvia, prova_dipendenti, prova_disabilitato, prova_piu_righe, prova_filtro_e_gruppi,
@@ -735,10 +768,15 @@ PROVE = [prova_blocco, prova_ferma_avvia_riavvia, prova_dipendenti, prova_disabi
 
 def main():
     global B, C, F, CSRSS
-    sys.stdout = sys.stderr = open(ESITO, "w", encoding="utf-8", buffering=1)
+    # --togli in coda: il registro della corsa interrotta dice dove si era fermata
+    sys.stdout = sys.stderr = open(ESITO, "a" if "--togli" in sys.argv else "w", encoding="utf-8", buffering=1)
     if not elevato():
         sys.exit("NO  lo script non ha i diritti")
     a = sys.argv[1:]
+    if "--togli" in a:
+        togli_rimasti()
+        print("servizi rimasti: %s\nFINE" % (servizi_trovati() or "nessuno"))
+        return
     solo = a[a.index("--solo") + 1].split(",") if "--solo" in a else [p.__name__ for p in PROVE]
     scelte = [p for p in PROVE if p.__name__ in solo]
     CSRSS = "--csrss" in a
@@ -751,11 +789,14 @@ def main():
     stato = {"w": None}
 
     def pulisci():
-        if stato["w"]:
-            stato["w"].chiudi()
-            stato["w"] = None
-        B["chiudi_tutti"]()
-        togli_servizi()
+        togli_servizi()  # per primi: se il resto fallisce, non restano
+        try:
+            if stato["w"]:
+                stato["w"].chiudi()
+                stato["w"] = None
+            B["chiudi_tutti"]()
+        except Exception as e:
+            print("     chiusura: %r" % (e,))
         if prima is not None:
             open(imp, "wb").write(prima)
         elif os.path.exists(imp):
@@ -768,8 +809,10 @@ def main():
 
     def scaduto():
         print("NO  tempo massimo")
-        pulisci()
-        os._exit(1)
+        try:
+            pulisci()
+        finally:
+            os._exit(1)
 
     t = threading.Timer(MASSIMO_S, scaduto)
     t.daemon = True

@@ -25,7 +25,25 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   esempio un recente «…\interno.zip» a chi ha scritto «dentro.zip». È la regola di «Esegui» (DESIGN §7), ora anche per
   la riga di uno zip. Due strade: tenerla, o restare su «Vai a» con l'avviso «La verifica del comando non ha risposto».
 
+- [ ] **[z]t con i diritti non apre i processi degli altri utenti** (prompt 233, provato con `prove\zt-diritti-prova.py`).
+  Il privilegio di debug (`SeDebugPrivilege`) è nel token con i diritti ma spento, e [z]t non lo accende. Misurato:
+  `csrss.exe` non si apre in nessun modo (errore 5); `winlogon.exe` e un servizio di SYSTEM solo con le informazioni
+  limitate, non la memoria né gli handle. Due effetti: la ricerca di chi tiene aperta una DLL o una cartella non trova
+  i processi di SYSTEM e, con i diritti, non lo dice (`app/z-t/aperti.cpp`, l'avviso è solo senza diritti); il controllo
+  dei processi critici salta quelli che non si aprono (`actCriticalRefuse`, `app/z-t/azioni.cpp`), quindi su `csrss.exe`
+  `z-t.exe` chiederebbe «Terminare?» (dedotto dal codice) invece di «è indispensabile a Windows» (DESIGN [z]t §5,
+  *Deciso*: nemmeno con i diritti); terminarlo Windows lo rifiuta comunque. Due strade: **A** accendere il privilegio
+  quando [z]t ha i diritti, come Gestione attività (*Proposta*: la ricerca e il controllo funzionano, ma [z]t può agire
+  su quasi ogni processo, e la conferma sul posto e il controllo dei critici diventano la sola protezione); **B**
+  lasciarlo spento, dire «è indispensabile» anche quando un processo di sistema non si apre e avvisare che la ricerca è
+  parziale.
+
 ## Da correggere
+
+- [ ] **[z]t e [z]f con i diritti: la pagina delle novità si apre nel browser predefinito, con i diritti** (prompt 233,
+  dedotto da «Apri percorso», dove la shell avviava il verbo di HKCU; non provato). `updOpenRelease` →
+  `shellOpenNow` (`core/update.cpp`) usa l'associazione scritta nel registro dell'utente, che un programma senza diritti
+  può riscrivere. Con i diritti: passare l'indirizzo all'`explorer.exe` di Windows, o non aprire. Motore: in `dev-core`.
 
 - [ ] **[z]f: «Vai a», il Tab sulla riga di uno zip con la cartella rinominata non dà segno mentre si riverifica**
   (revisione del 222; dubbio, non provato su una rete). `gotoComplete` (`goto.cpp`): sulla riga di uno zip il Tab rifà
