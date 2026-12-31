@@ -380,9 +380,21 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         for (uint32_t v : A.view) r += A.procs[v].gone;
     } else if (wp == 3) { // 2 se si vede l'avviso del blocco, se no 1
         r = A.note.until > nowMs() && (lp == 1 || !A.note.text.compare(0, 14, L"Build di prova")) ? 2 : 1; // lp 1: un avviso qualsiasi
-    } else if (wp == 4) { // servizi: solo la funzione che giudica (mai ControlService o StartService): 1 sì, 2 no
-        r = 1;
-        if (!devServiceOk()) { devRefuse(kDevRefusedSvc); r = 2; }
+    } else if (wp == 4) { // servizi: solo la funzione che giudica, su tutti quelli veri (mai ControlService o StartService):
+        // 2 se li rifiuta tutti (avviso e registro), 1 se ne passa uno, 0 se non sono ancora letti
+        SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+        int seen = 0, passed = 0;
+        for (const Svc& v : A.svcs) {
+            if (!scm || v.gone || devServiceName(v.name)) continue;
+            SC_HANDLE h = OpenServiceW(scm, v.name.c_str(), SERVICE_QUERY_CONFIG);
+            if (!h) continue;
+            seen++;
+            passed += devServiceOk(h, v.name);
+            CloseServiceHandle(h);
+        }
+        if (scm) CloseServiceHandle(scm);
+        if (seen) r = passed ? 1 : 2;
+        if (r == 2) devRefuse(kDevRefusedSvc);
     } else if (wp == 5) { // App di avvio: la chiave in cui scriverebbe la sorgente lp, senza scriverci: 1 sì, 2 no
         if (lp >= 0 && lp < RUN_SRC_COUNT) {
             RunKey k = runKeyOf(kRunSrc[lp], kRunSrc[lp].approved);
@@ -463,6 +475,27 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         ReleaseSRWLockShared(&g_stuckLock);
     } else if (wp == 19) { // 2 se si vede «caricamento…», se no 1
         r = A.footLoading ? 2 : 1;
+    } else if (wp == 28) { // il carattere lp dell'avviso che si vede (0: finito, o nessun avviso)
+        if (A.note.until > nowMs() && (size_t)lp < A.note.text.size()) r = A.note.text[(size_t)lp];
+    } else if (wp == 29) { // Servizi: il carattere LOWORD(lp) della cella HIWORD(lp) (SC_*) della riga del cursore
+        if (A.part == PART_SVC && A.sel >= 0 && A.sel < (int)A.view.size() && HIWORD(lp) < SC_COUNT) {
+            wchar_t buf[32];
+            int n;
+            const wchar_t* s = svcText(A.svcs[A.view[(size_t)A.sel]], HIWORD(lp), buf, n);
+            if (LOWORD(lp) < n) r = s[LOWORD(lp)];
+        }
+    } else if (wp == 30) { // le righe della vista + 1
+        r = (LRESULT)A.view.size() + 1;
+    } else if (wp == 31) { // il centro della cella SC_PID (lp 0) o del bordo sinistro della stessa (lp 1) della riga del cursore dei Servizi
+        if (A.part == PART_SVC && A.sel >= 0 && A.sel < (int)A.view.size() && A.colWd[SC_PID] > 0) {
+            float ox, oy;
+            tableScrollOffset(A, A, ox, oy);
+            const float x0 = tableColStart(kSvcCols, A, SC_PID, UI.padX), x1 = tableColEnd(kSvcCols, A, SC_PID, UI.padX);
+            const Svc& v = A.svcs[A.view[(size_t)A.sel]];
+            const float w = (float)textWidth(v.pidText, (int)wcslen(v.pidText));
+            r = MAKELPARAM((int)(lp ? std::max(x0, x1 - w) - 4 : x1 - std::max(w, 1.0f) / 2),
+                           (int)(A.listTop + tableItemAlong(A, A, A.sel) - oy + UI.rowH / 2));
+        }
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1
         r = 1;
         if (!g_runTest.empty() && A.part == PART_RUN && A.sel >= 0 && A.sel < (int)A.view.size()) {

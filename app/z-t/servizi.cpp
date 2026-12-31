@@ -577,9 +577,6 @@ ZF_WORK(WM_APP_SVCDONE, SvcDone)
 // Ferma il servizio aperto in h; wait: aspetta che sia fermo (Riavvia). Uno già fermo va bene
 static DWORD svcStopOne(SC_HANDLE h, bool wait) {
     SERVICE_STATUS st = {};
-#ifdef ZF_DEV
-    if (!devServiceOk()) return ERROR_ACCESS_DENIED; // anche qui, subito prima di ControlService (svcAct ha già rifiutato)
-#endif
     if (!ControlService(h, SERVICE_CONTROL_STOP, &st)) {
         DWORD e = GetLastError();
         if (e != ERROR_SERVICE_NOT_ACTIVE) return e;
@@ -603,6 +600,9 @@ static void svcActRun(std::unique_ptr<SvcAct> r) {
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     DWORD scmErr = scm ? 0 : GetLastError();
     DWORD access = r->verb == SVA_START ? SERVICE_START : r->verb == SVA_STOP ? SERVICE_STOP : SERVICE_STOP | SERVICE_START | SERVICE_QUERY_STATUS;
+#ifdef ZF_DEV
+    access |= SERVICE_QUERY_CONFIG; // il blocco della build di prova chiede a Windows l'eseguibile sull'handle
+#endif
     for (std::wstring& name : r->names) {
         DWORD e = scmErr;
         if (scm) {
@@ -610,10 +610,10 @@ static void svcActRun(std::unique_ptr<SvcAct> r) {
             if (!h) {
                 e = GetLastError();
             } else {
-                if (r->verb != SVA_START) e = svcStopOne(h, r->verb == SVA_RESTART);
 #ifdef ZF_DEV
-                if (!devServiceOk()) e = ERROR_ACCESS_DENIED; // e subito prima di StartServiceW
+                if (!devServiceOk(h, name)) e = ERROR_ACCESS_DENIED; // subito prima di ControlService e StartServiceW
 #endif
+                if (!e && r->verb != SVA_START) e = svcStopOne(h, r->verb == SVA_RESTART);
                 if (!e && r->verb != SVA_STOP && !StartServiceW(h, 0, nullptr)) {
                     e = GetLastError();
                     if (e == ERROR_SERVICE_ALREADY_RUNNING) e = 0; // partito da solo nel frattempo: lo stato chiesto c'è
@@ -646,7 +646,10 @@ static void svcAct(int verb) {
     std::vector<uint32_t> rows = svcRows(true);
     if (rows.empty()) return;
 #ifdef ZF_DEV
-    if (!devServiceOk()) { devRefuse(kDevRefusedSvc); return; }
+    // Tutto o niente, sulla configurazione già letta (il thread dell'interfaccia non chiede a Windows); il
+    // controllo sull'handle lo rifà il thread (svcActRun) prima di agire
+    for (uint32_t row : rows)
+        if (!devServiceName(A.svcs[row].name) || !devServicePath(A.svcs[row].path.c_str())) { devRefuse(kDevRefusedSvc); return; }
 #endif
     // Lo scudo come icona dell'avviso (drawNotice): il carattere 🛡 nel font del testo esce come un quadratino
     if (!A.elevated) { notice(L"Servizi: servono i diritti di amministratore", false, IC_SHIELD); return; }

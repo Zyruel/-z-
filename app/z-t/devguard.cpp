@@ -40,8 +40,32 @@ static void devSlowRead() {
     if (GetEnvironmentVariableW(L"ZF_LENTO", b, 16)) Sleep((DWORD)_wtoi(b));
 }
 
-// Un servizio non si ferma, non si avvia e non si riavvia: di servizi di prova non ce ne sono
-static bool devServiceOk() { return false; }
+// Un servizio si ferma, si avvia e si riavvia solo se è uno di quelli finti di prove\zt-diritti-prova.py: il nome
+// comincia per z-t-prova- e il suo eseguibile, tra virgolette, è processo-prova.exe nella cartella di z-t-dev. Se
+// non si riesce a sapere, no. I servizi veri hanno un altro nome e un altro eseguibile
+static bool devServiceName(const std::wstring& name) { return name.size() > 10 && !name.compare(0, 10, L"z-t-prova-"); }
+
+// La riga di comando di un servizio comincia con "<processo-prova.exe>". Senza virgolette, no: Windows la
+// leggerebbe in più modi
+static bool devServicePath(const wchar_t* cmd) {
+    const std::wstring& probe = devProbePath();
+    const size_t n = probe.size();
+    return n && cmd && cmd[0] == L'"' && wcsnlen(cmd + 1, n + 1) == n + 1 &&
+           CompareStringOrdinal(cmd + 1, (int)n, probe.c_str(), (int)n, TRUE) == CSTR_EQUAL && cmd[n + 1] == L'"' &&
+           (!cmd[n + 2] || cmd[n + 2] == L' ');
+}
+
+// Il controllo che conta: chiesto a Windows sul servizio aperto in h (con SERVICE_QUERY_CONFIG), anche da un
+// thread. Anche ciò da cui dipende dev'essere di prova: avviarlo avvia anche quello
+static bool devServiceOk(SC_HANDLE h, const std::wstring& name) {
+    if (!devServiceName(name)) return false;
+    union { QUERY_SERVICE_CONFIGW c; BYTE b[8192]; } u; // il massimo che Windows dà
+    DWORD need = 0;
+    if (!QueryServiceConfigW(h, &u.c, sizeof(u), &need) || !devServicePath(u.c.lpBinaryPathName)) return false;
+    for (const wchar_t* d = u.c.lpDependencies; d && *d; d += wcslen(d) + 1)
+        if (!devServiceName(d)) return false; // anche un gruppo ('+' davanti) non è di prova
+    return true;
+}
 
 // Si scrive solo nelle chiavi finte di --avvio-prova (run.cpp): la chiave che si sta per scrivere sta sotto
 // HKCU\Software\z-t-prova
@@ -53,7 +77,7 @@ static bool devRunKeyOk(HKEY root, const std::wstring& path) {
 
 // Gli avvisi di un gesto fermato. Nel registro va il fatto, senza il nome del processo
 static const wchar_t* const kDevRefusedProc = L"Build di prova: si agisce solo sui processi di processo-prova.exe";
-static const wchar_t* const kDevRefusedSvc = L"Build di prova: i servizi non si avviano e non si fermano";
+static const wchar_t* const kDevRefusedSvc = L"Build di prova: si avviano e si fermano solo i servizi di prova";
 static const wchar_t* const kDevRefusedRun = L"Build di prova: le app di avvio vere non si cambiano";
 static void devRefuse(const wchar_t* text) {
     actCancel(); // nessuna riga resta in "Terminare?" o "Chiusura…"

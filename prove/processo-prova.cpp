@@ -15,6 +15,8 @@
 //   famiglia chiude|ignora  la finestra di quel modo, e un figlio in "dorme": l'albero con e senza finestre
 //   protetto  come dorme, ma nega a tutti di terminarlo, sospenderlo e cambiargli priorità e affinità:
 //           il caso "senza diritti" (accesso negato). Finisce quando esiste build\processo-prova.fine
+//   servizio <nome>  un servizio di Windows (prove\zt-diritti-prova.py, che lo crea e lo toglie, coi diritti): ci
+//           mette 2 s ad avviarsi e a fermarsi, così si vede «Avvio…» e «Arresto…»
 //   blocca <cartella>  come dorme, con la cartella letta da un ReadDirectoryChangesW sincrono che non torna
 //           finché nessuno la cambia: chi chiede il nome di quell'handle aspetta il lock dell'oggetto (232)
 //
@@ -92,8 +94,39 @@ static void block(const wchar_t* path) {
     if (t) CloseHandle(t);
 }
 
+// Un servizio finto: i 2 s di START_PENDING e STOP_PENDING fanno vedere a [z]t i passaggi. Finisce con Ferma, dopo
+// 15 minuti o quando esiste il file che dice di finire
+static SERVICE_STATUS_HANDLE g_svcStatus;
+static HANDLE g_svcStop;
+static void svcState(DWORD state) {
+    SERVICE_STATUS s = { SERVICE_WIN32_OWN_PROCESS, state, state == SERVICE_RUNNING ? (DWORD)SERVICE_ACCEPT_STOP : 0u, 0, 0, 0, 0 };
+    s.dwWaitHint = 10000;
+    SetServiceStatus(g_svcStatus, &s);
+}
+static DWORD WINAPI svcControl(DWORD control, DWORD, void*, void*) {
+    if (control == SERVICE_CONTROL_STOP) { svcState(SERVICE_STOP_PENDING); SetEvent(g_svcStop); }
+    return NO_ERROR;
+}
+static void WINAPI svcMain(DWORD, LPWSTR* argv) {
+    g_svcStatus = RegisterServiceCtrlHandlerExW(argv[0], svcControl, nullptr);
+    g_svcStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_svcStatus || !g_svcStop) return;
+    svcState(SERVICE_START_PENDING);
+    Sleep(2000);
+    svcState(SERVICE_RUNNING);
+    for (ULONGLONG until = GetTickCount64() + 15 * 60 * 1000; GetTickCount64() < until && !stopFile();)
+        if (WaitForSingleObject(g_svcStop, 500) == WAIT_OBJECT_0) break;
+    svcState(SERVICE_STOP_PENDING);
+    Sleep(2000);
+    svcState(SERVICE_STOPPED);
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (__argc > 1) g_mode = __wargv[1];
+    if (!wcscmp(g_mode, L"servizio") && __argc > 2) {
+        SERVICE_TABLE_ENTRYW table[] = { { __wargv[2], svcMain }, { nullptr, nullptr } };
+        return StartServiceCtrlDispatcherW(table) ? 0 : 1; // lanciato a mano: non è un servizio, esce
+    }
     if (!wcscmp(g_mode, L"protetto")) protect();
     if (!wcscmp(g_mode, L"blocca") && __argc > 2) block(__wargv[2]);
     if (!wcscmp(g_mode, L"albero")) spawn(L"albero2");
