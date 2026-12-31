@@ -603,9 +603,16 @@ static void openRun(std::unique_ptr<ActReq> r) {
     std::unique_ptr<ActDone> d(new ActDone);
     d->text = r->name;
     std::wstring exe;
-    // Con i diritti mai l'exe scritto nel registro dell'utente (una chiave che un programma senza diritti può
-    // riscrivere): partirebbe con i diritti, senza richiesta. Allora la shell di Windows
-    if (!r->elevated && zfDefaultExe(exe)) {
+    // Con i diritti mai un programma scritto nel registro dell'utente (una chiave che un programma senza diritti
+    // può riscrivere): partirebbe con i diritti, senza richiesta. Nemmeno SHOpenFolderAndSelectItems va bene: in un
+    // processo con i diritti avvia il verbo di Directory scritto in HKCU ([z]f quando è il predefinito, o qualsiasi
+    // cosa ci stia). Si avvia l'explorer.exe di Windows, che passa la cartella alla shell già aperta, senza diritti
+    wchar_t win[MAX_PATH];
+    if (r->elevated) {
+        UINT n = GetWindowsDirectoryW(win, MAX_PATH);
+        if (n && n < MAX_PATH) exe = std::wstring(win, n) + L"\\explorer.exe";
+    }
+    if (r->elevated || zfDefaultExe(exe)) {
         std::wstring cmd = L"\"" + exe + L"\" /select,\"" + r->path + L"\"";
         STARTUPINFOW si = { sizeof(si) };
         PROCESS_INFORMATION pi = {};

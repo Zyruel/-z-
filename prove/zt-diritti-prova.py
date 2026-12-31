@@ -243,8 +243,7 @@ def scegli_svc(w, filtro, attesi, tutti=True):
 
 
 def cursore_su(w, nome):
-    """Il cursore (senza selezione) sul servizio nome, nella vista di adesso."""
-    w.tasto(ESC)
+    """Il cursore sul servizio nome, nella vista di adesso (niente Esc: svuoterebbe il filtro)."""
     w.tasto(HOME)
     for _ in range(30):
         if cella(w, SC_KEY) == nome:
@@ -599,9 +598,16 @@ def prova_apri_percorso(w):
         time.sleep(0.5)
         nuove = {h: t for h, t in finestre_explorer().items() if h not in prima or prima[h] != t}
     a = avviso(w)
-    nota("finestre nuove di ogni tipo: %s" % [v for h, v in tutte_le_finestre().items() if h not in tutte_prima])
+    altre = {h: v for h, v in tutte_le_finestre().items() if h not in tutte_prima}
+    nota("finestre nuove di ogni tipo: %s" % list(altre.values()))
+    con_diritti = []
+    for h, v in altre.items():
+        proprietario = W.DWORD()
+        U.GetWindowThreadProcessId(h, ctypes.byref(proprietario))
+        if elevato(proprietario.value):
+            con_diritti.append(v)
     ok("Apri percorso coi diritti apre Esplora file (%s)" % ("con [z]f predefinito" if pred == "z-f" else "[z]f non è il predefinito"),
-       any("build" in t.lower() for t in nuove.values()), (list(nuove.values()), a))
+       any("build" in t.lower() for t in nuove.values()) and not con_diritti, (list(nuove.values()), con_diritti, a))
     for h, t in nuove.items():
         if h not in prima and "build" in t.lower():
             U.PostMessageW(h, 0x10, 0, 0)  # solo la finestra nata adesso
