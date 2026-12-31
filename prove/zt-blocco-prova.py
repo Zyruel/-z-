@@ -559,6 +559,43 @@ def main():
         ok(nome, chiede and resta and w_().chiedi(1) != 2 and p.vivo(), (chiede, resta, w_().chiedi(1)))
         p.termina()
 
+    # Un processo critico di Windows non si termina mai (DESIGN §5). Uno vero non si apre senza diritti, e sbagliare
+    # fermerebbe il PC: passa per critico il processo di prova (messaggio 10)
+    @caso("critico: Canc non chiede e avvisa, da solo, in una selezione e nell'albero")
+    def critico(nome):
+        visti = []
+        try:
+            p, q = avvia(PROVA, "chiude"), avvia(PROVA, "dorme")
+            w_().scegli("processo-prova", [p, q])
+            w_().chiedi(10, p.pid)
+            w_().canc()
+            visti.append((w_().chiedi(1) == 1, w_().chiedi(10, p.pid) == 2, p.vivo(), q.vivo()))
+            w_().scegli(str(p.pid), [p])
+            w_().canc()
+            w_().canc()
+            visti.append((w_().chiedi(1) == 1, w_().chiedi(10, p.pid) == 2, p.vivo()))
+            a = avvia(PROVA, "albero")
+            f = discendenti(a, 2)
+            w_().chiedi(10, f[-1].pid)
+            w_().scegli(str(a.pid), [a])
+            w_().maiusc_canc()
+            visti.append((w_().chiedi(1) == 1, w_().chiedi(10) == 2, all(x.vivo() for x in [a] + f)))
+            ok(nome, all(all(v) for v in visti), visti)
+        finally:
+            w_().chiedi(10, 0)
+
+    @caso("critico: diventato tale dopo la domanda, il secondo Canc non lo termina")
+    def critico_dopo(nome):
+        try:
+            p = buono("dorme")
+            w_().canc()
+            chiede = w_().chiedi(1) == 2
+            w_().chiedi(10, p.pid)
+            w_().canc()
+            ok(nome, chiede and p.vivo() and w_().chiedi(1) == 1 and w_().chiedi(10) == 2)
+        finally:
+            w_().chiedi(10, 0)
+
     @caso("processo di prova: albero")
     def buono_albero(nome):
         p = avvia(PROVA, "albero")

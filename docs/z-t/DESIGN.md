@@ -221,6 +221,10 @@ selezionate.
     ordine nuovi; un tasto tenuto premuto e il secondo clic di un doppio clic non contano. Un
     modificatore da solo, tasto Windows compreso, non la annulla (la conferma di Maiusc+Canc comincia
     da Maiusc);
+  - **un processo critico di Windows** (`IsProcessCritical`: `csrss.exe`, alcuni `svchost.exe`) non si termina
+    mai, nemmeno con i diritti: nessuna domanda, solo l'avviso "csrss.exe è indispensabile a Windows:
+    terminarlo fermerebbe il PC". *Deciso (31/12/2026): terminarlo ferma il PC con una schermata blu.* Con
+    uno tra le righe scelte, o nell'albero, non parte niente per nessuna. *Proposta;*
   - un clic o un Canc termina tutte le righe che la aspettano; [z]t non termina se stesso da fuori:
     chiude la sua finestra;
   - **Chiudi l'albero** (Maiusc+Canc): il processo con tutti quelli nati da lui (stesso padre,

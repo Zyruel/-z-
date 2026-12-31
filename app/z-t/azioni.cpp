@@ -61,6 +61,24 @@ static bool actAlive(const Proc& p) {
     return alive;
 }
 
+// Windows si ferma con una schermata blu se questo processo finisce (csrss, wininit, alcuni svchost): [z]t non lo
+// termina mai, nemmeno con i diritti (DESIGN §5, Deciso). Se Windows non risponde vale come critico: chi non si sa
+// non si termina
+#ifdef ZF_DEV
+static DWORD g_devCritical = 0; // la prova fa passare per critico questo PID: uno vero non si apre senza diritti
+#endif
+static bool actCritical(HANDLE h) {
+#ifdef ZF_DEV
+    if (g_devCritical && GetProcessId(h) == g_devCritical) return true;
+#endif
+    BOOL critical = FALSE;
+    return !IsProcessCritical(h, &critical) || critical;
+}
+static void actCriticalNotice(const std::wstring& name, int n) {
+    notice(n == 1 ? name + L" è indispensabile a Windows: terminarlo fermerebbe il PC"
+                  : std::to_wstring(n) + L" processi sono indispensabili a Windows: terminarli fermerebbe il PC", false);
+}
+
 // --- l'esito, in un avviso ----------------------------------------------------------------------------
 struct ActRes {
     int ok = 0, fail = 0;
@@ -82,6 +100,7 @@ static void actReport(const ActRes& r, const ActVerb& v, const std::wstring& cus
     if (r.fail) {
         std::wstring who = r.fail == 1 ? r.failName : std::to_wstring(r.fail) + L" processi";
         if (r.err == ERROR_ACCESS_DENIED) notice(L"Accesso negato a " + who, false, A.elevated ? 0 : IC_SHIELD);
+        else if (r.err == ERROR_PROCESS_IS_PROTECTED) actCriticalNotice(r.failName, r.fail);
         else if (r.err == ERROR_NOT_FOUND) notice(who + (r.fail == 1 ? L" non c'è più" : L": non ci sono più"), false);
         else notice((r.fail == 1 ? r.failName + v.fail1 : std::to_wstring(r.fail) + v.failN) + L" (errore " + std::to_wstring(r.err) + L")", false);
     } else if (r.ok) {
@@ -178,7 +197,11 @@ static void actTerminate() {
     DevHold hold;
     if (!devRows(rows, hold, false)) return;
 #endif
-    ActRes res = actEach(rows, PROCESS_TERMINATE, [](HANDLE h) { return TerminateProcess(h, 1); });
+    ActRes res = actEach(rows, PROCESS_TERMINATE, [](HANDLE h) -> BOOL {
+        // actCloseCmd l'ha già guardato: qui sull'handle che si termina, perché un processo può diventarlo dopo
+        if (actCritical(h)) { SetLastError(ERROR_PROCESS_IS_PROTECTED); return FALSE; }
+        return TerminateProcess(h, 1);
+    });
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE; // un processo che non è riuscito non resta in attesa
     confirmCancel();
     if (!actAny(ACT_CLOSING)) { // chi aspetta ancora la chiusura gentile (righe miste) ha bisogno del suo timer
@@ -206,11 +229,21 @@ static void actCloseCmd(bool tree) {
         else if (std::find(rows.begin(), rows.end(), r) == rows.end()) rows.push_back(r);
     }
     if (rows.empty()) return;
+    double t0 = nowMs();
+    // Con un processo critico tra le righe (o nell'albero) non parte niente, nemmeno la richiesta alle finestre
+    int critical = 0;
+    std::wstring criticalName;
+    for (uint32_t r : rows) {
+        HANDLE h = actOpen(A.procs[r], 0);
+        if (!h) continue; // non si apre: non si potrà nemmeno terminare, e lo dirà l'esito
+        if (actCritical(h) && !critical++) criticalName = A.procs[r].name;
+        CloseHandle(h);
+    }
+    if (critical) { actCriticalNotice(criticalName, critical); return; }
 #ifdef ZF_DEV
     DevHold hold; // vive fino alla fine di EnumWindows: i PID a cui si scrive sono quelli controllati
     if (!devRows(rows, hold, true) || rows.empty()) return;
 #endif
-    double t0 = nowMs();
     std::unordered_map<DWORD, int> windows; // PID → finestre a cui si è chiesto di chiudersi
     for (uint32_t r : rows) windows[A.procs[r].pid] = 0;
     EnumWindows(closeEnum, (LPARAM)&windows);

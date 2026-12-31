@@ -106,6 +106,8 @@ contengono altro, la richiesta di Windows vuole la tua mano):
       innocuo aperto come amministratore (un Blocco note) non dà più "Accesso negato" (mai su un processo
       di Windows: terminarne uno critico ferma il PC con una schermata blu); le impostazioni dell'istanza con i
       diritti sono quelle di `%APPDATA%` dell'utente che ha accettato;
+- [ ] (Zyruel) **Processi critici, con i diritti:** un solo Canc su `csrss.exe` deve dare l'avviso "è indispensabile a
+      Windows" e nessuna domanda; se compare "Terminare?" non ripremere: Esc, e scriverlo in `da-sistemare.md`;
 - [ ] (Zyruel) il giudizio a occhio sulle parole ("Chiusura…", "Terminare?", "Sospeso", "Affinità
       di … cambiata", "Riavvia come amministratore"), sull'attesa di 2 s (`CLOSE_WAIT`) e sul posto
       dello scudo (`docs/z-t/DESIGN.md` §5, segnati Proposta).

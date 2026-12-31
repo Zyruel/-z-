@@ -102,10 +102,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **La prova dell'aggiornamento si rifà a mano ogni volta** (108: fatta due volte). Chiave di prova in
   una `LOCALAPPDATA` finta, `ZF_UPD_KEY` di prova in `id.h`, due build, firma, `releases.json`, cartella
   protetta con `icacls`. Uno script in `prove\` che prepara tutto e rimette `id.h` com'era.
-- [ ] **[z]t: con i diritti si può terminare un processo critico di Windows** (revisione prima del primo rilascio;
-  dal codice, non provato). `actTerminate` (`app/z-t/azioni.cpp`) chiede "Terminare?" come per un processo qualsiasi:
-  il secondo Canc su un `svchost.exe` critico ferma il PC con una schermata blu e si perde il lavoro aperto. Windows dice
-  quali sono con `IsProcessCritical`. Sceglie Zyruel: rifiutare con un avviso (proposta), o una domanda diversa.
+- [ ] **[z]t: con i diritti si può sospendere un processo critico di Windows** (trovato correggendo la chiusura; dal codice,
+  non provato). `actSuspend` (`app/z-t/azioni.cpp`) non guarda `actCritical`: sospendere `csrss.exe` può bloccare il PC.
+  Sceglie Zyruel. Proposta: lo stesso rifiuto della chiusura.
 - [ ] **[z]t: il gesto del bordo del pannello è rifatto a mano** (controllo prima del primo rilascio, sicuro).
   `detailDragStart`/`Move`/`End` (`app/z-t/dettaglio.cpp`) invece di `tableDragStart` del motore, come fa [z]f per l'anteprima:
   il bordo salta di qualche pixel alla presa e il doppio clic non rimette `DETAIL_W`. Proposta: un bordo in più in

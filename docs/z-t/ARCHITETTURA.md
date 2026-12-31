@@ -177,6 +177,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     (`GetExitCodeProcess`) dice se il processo c'è ancora; senza finestre si passa subito alla
     conferma. L'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si riusano, la sola
     `ppid` non basta). `actCloseTimer` misura `actAlive` come le altre azioni.
+    I processi critici (`actCritical`) si rifiutano due volte: in `actCloseCmd` prima di chiedere alle finestre,
+    e in `actTerminate` sull'handle che si termina.
   - **La conferma:** lo stato per riga resta in `Proc::act`, l'armarsi e le regole sono del motore
     (`confirm*`, un solo id `CONFIRM_PROC`: `confirmSet` dove una riga passa a `ACT_CONFIRM`,
     `confirmDraw` per la domanda in `render.cpp`). Un secondo Canc o il clic su "Terminare?"
