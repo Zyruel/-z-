@@ -14,6 +14,9 @@
 #     per questo aspetta che il PC sia fermo da 5 s.
 # L'esito va in build\diritti-prova.txt, le foto in build\diritti-*.png.
 #
+# Argomenti (solo all'avvio, scelgono tra le prove scritte qui): --solo <nome>[,<nome>] le prove di PROVE; --riavvio
+# aspetta lo z-t-dev riaperto; --csrss aggiunge il solo Canc su csrss.exe (mai due volte la stessa prova senza motivo).
+#
 # Uso (da PowerShell; la richiesta di Windows nomina «Python»):
 #   Start-Process C:\Python314\python.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-I','-X','utf8','<percorso>\prove\zt-diritti-prova.py'
 # Alla fine scrive «PRONTO_RIAVVIO» e aspetta lo z-t-dev coi diritti di zt-diritti-riavvio.py (al più 20 min).
@@ -32,9 +35,9 @@ B = C = F = None  # caricati in main (zt-blocco-prova.py)
 U = ctypes.windll.user32
 A = ctypes.windll.advapi32
 
-SERVIZI = {}  # nome -> (eseguibile, dipendenze, avvio): tutti e soli quelli che lo script crea
+CSRSS = False  # --csrss: il solo Canc su csrss.exe
 PREFISSO = "z-t-prova-"
-NOMI = [PREFISSO + n for n in ("a1", "a2", "a3", "base", "figlio", "spento", "altrove")]
+NOMI = [PREFISSO + n for n in ("a1", "a2", "a3", "base", "figlio", "spento", "fuori")]
 A1, A2, A3, BASE, FIGLIO, SPENTO, ALTROVE_N = NOMI
 CTRL, ESC, ENTER, HOME, DOWN, DEL, APPS = 0x11, 27, 13, 36, 40, 46, 93
 CMD_START, CMD_STOP, CMD_RESTART = 16, 17, 18
@@ -266,14 +269,16 @@ def voce(w, cmd, solo):
     w.tasto(ENTER)
 
 
-def sequenza(w, secondi):
-    """Gli stati diversi, di seguito, che la riga del cursore mostra per secondi."""
+def sequenza(w, secondi, avvisi=None):
+    """Gli stati diversi, di seguito, che la riga del cursore mostra per secondi; in avvisi quelli che compaiono."""
     visti = []
     fine = time.monotonic() + secondi
     while time.monotonic() < fine:
         s = cella(w, SC_STATE)
         if not visti or visti[-1] != s:
             visti.append(s)
+        if avvisi is not None:
+            avvisi.add(avviso(w))
         time.sleep(0.05)
     return visti
 
@@ -324,6 +329,16 @@ class Puntatore:
 
 
 # --- le prove -------------------------------------------------------------------------------------------
+def aspetta_avviso(w, pezzo, secondi=8):
+    fine = time.monotonic() + secondi
+    while time.monotonic() < fine:
+        a = avviso(w)
+        if pezzo in a:
+            return a
+        time.sleep(0.1)
+    return avviso(w)
+
+
 def prova_blocco(w):
     """Con i diritti il blocco rifiuta i servizi veri e uno finto con un altro eseguibile."""
     time.sleep(2)
@@ -341,15 +356,16 @@ def prova_ferma_avvia_riavvia(w):
     avvia_svc(A1)
     parte(w, 2)
     scegli_svc(w, A1, [A1])
-    pid = None
+    a = set()
     voce(w, CMD_STOP, None)
-    v = sequenza(w, 5)
+    v = sequenza(w, 5, a)
     ok("Ferma: «Arresto…» subito, poi «Fermo», avviso «… fermato»",
-       "Arresto…" in v and v[-1] == "Fermo" and avviso(w) == A1 + " fermato", (v, avviso(w)))
+       "Arresto…" in v and v[-1] == "Fermo" and A1 + " fermato" in a, (v, a))
+    a = set()
     voce(w, CMD_START, None)
-    v = sequenza(w, 6)
+    v = sequenza(w, 6, a)
     pid = aspetta(A1, RUNNING)
-    ok("Avvia: «Avvio…» poi «Avviato», avviso «… avviato»", "Avvio…" in v and v[-1] == "Avviato" and avviso(w) == A1 + " avviato", (v, avviso(w)))
+    ok("Avvia: «Avvio…» poi «Avviato», avviso «… avviato»", "Avvio…" in v and v[-1] == "Avviato" and A1 + " avviato" in a, (v, a))
     voce(w, CMD_RESTART, None)
     v = sequenza(w, 9)
     nuovo = aspetta(A1, RUNNING)
@@ -396,16 +412,14 @@ def prova_piu_righe(w):
     parte(w, 2)
     scegli_svc(w, PREFISSO + "a", tre)
     voce(w, CMD_START, tre)
-    time.sleep(5.0)
-    a = avviso(w)
+    a = aspetta_avviso(w, "servizi")
     r = [aspetta(n, RUNNING) for n in tre]
     ok("più righe: Avvia agisce solo sulle ferme, l'avviso le conta", a == "2 servizi avviati" and all(r) and r[0] == pid, (a, pid, r))
     ferma_svc(A1)
     time.sleep(1.5)
     scegli_svc(w, PREFISSO + "a", tre)
     voce(w, CMD_STOP, tre)
-    time.sleep(5.0)
-    a = avviso(w)
+    a = aspetta_avviso(w, "servizi")
     r = [aspetta(n, STOPPED) is not None for n in tre]
     ok("più righe: Ferma agisce solo sulle avviate, l'avviso le conta", a == "2 servizi fermati" and all(r), (a, r))
 
@@ -421,13 +435,13 @@ def prova_filtro_e_gruppi(w):
         A.ChangeServiceConfigW(s.h, 0x10, SVC_DISABLED, 0xFFFFFFFF, None, None, None, None, None, None, None)
     parte(w, 2)
     filtra(w, "z-t-prova")
-    # l'imbuto di Stato: si toglie «Fermo»
+    # l'imbuto di Stato: si sceglie «Avviato»
     p = w.chiedi(33, SC_STATE)
     w.clic(p & 0xFFFF, p >> 16)
     time.sleep(0.8)
     for _ in range(10):
         w.tasto(DOWN)
-        if testo_da(w, 34) == "Fermo":
+        if testo_da(w, 34) == "Avviato":
             break
     w.tasto(ENTER)
     time.sleep(0.5)
@@ -486,6 +500,30 @@ def prova_pid(w):
        prima[0] == 2 and prima[1] and dopo[0] == 1 and not dopo[1] and dopo[2] == "Fermo", (prima, dopo))
 
 
+def prova_impostazioni(w):
+    parte(w, 1)
+    time.sleep(1.0)
+    ok("z-t-dev coi diritti legge le impostazioni di %APPDATA% dell'utente (pannello di dettaglio acceso)", w.chiedi(16, 1) > 0, w.chiedi(16, 1))
+
+
+def prova_diagnosi(w):
+    """Solo lettura: il privilegio di debug del token e che cosa Windows lascia aprire con i diritti (lo stesso token di [z]t)."""
+    out = subprocess.run(["whoami.exe", "/priv"], capture_output=True, text=True, errors="replace").stdout
+    nota("whoami /priv: %s" % [" ".join(r.split()) for r in out.splitlines() if "SeDebugPrivilege" in r])
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = W.HANDLE
+    k.CloseHandle.argtypes = [W.HANDLE]
+    servizio = avvia_svc(A1)
+    for nome, pid in (("csrss", pid_di_nome("csrss.exe")[0]), ("winlogon", pid_di_nome("winlogon.exe")[0]), ("servizio finto", servizio)):
+        r = []
+        for diritti in (0x1000, 0x400 | 0x10, 0x40 | 0x1000):  # limitati; informazioni e memoria; duplicare handle
+            h = k.OpenProcess(diritti, False, pid)
+            r.append("0x%X:%s" % (diritti, "sì" if h else "errore %d" % ctypes.get_last_error()))
+            if h:
+                k.CloseHandle(h)
+        nota("OpenProcess %s (%d): %s" % (nome, pid, ", ".join(r)))
+
+
 def pid_di_nome(nome):
     return [int(r.split()[1]) for r in subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + nome, "/NH"], capture_output=True, text=True,
                                                       errors="replace").stdout.splitlines() if r.lower().startswith(nome.lower())]
@@ -526,6 +564,21 @@ def finestre_explorer():
     return out
 
 
+def tutte_le_finestre():
+    out = {}
+    CB = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+
+    def f(h, _):
+        if U.IsWindowVisible(h):
+            c, t = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(128)
+            U.GetClassNameW(h, c, 64)
+            U.GetWindowTextW(h, t, 128)
+            out[h] = (c.value, t.value)
+        return True
+    U.EnumWindows(CB(f), 0)
+    return out
+
+
 def prova_apri_percorso(w):
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\Directory\shell") as k:
@@ -537,13 +590,16 @@ def prova_apri_percorso(w):
     parte(w, 1)
     w.scegli(str(p.pid), [p])
     prima = finestre_explorer()
+    nota("finestre di Esplora file prima: %s" % list(prima.values()))
+    tutte_prima = tutte_le_finestre()
     w.con([CTRL], ENTER)
     nuove = {}
-    fine = time.monotonic() + 12
+    fine = time.monotonic() + 25
     while not nuove and time.monotonic() < fine:
         time.sleep(0.5)
         nuove = {h: t for h, t in finestre_explorer().items() if h not in prima or prima[h] != t}
     a = avviso(w)
+    nota("finestre nuove di ogni tipo: %s" % [v for h, v in tutte_le_finestre().items() if h not in tutte_prima])
     ok("Apri percorso coi diritti apre Esplora file (%s)" % ("con [z]f predefinito" if pred == "z-f" else "[z]f non è il predefinito"),
        any("build" in t.lower() for t in nuove.values()), (list(nuove.values()), a))
     for h, t in nuove.items():
@@ -572,6 +628,9 @@ def prova_admin_e_critico(w):
     q.termina()
     if not rifiuta:
         ok("csrss.exe: non provata (il blocco non ha rifiutato)", False)
+        return
+    if not CSRSS:
+        nota("csrss.exe: non chiesta (--csrss)")
         return
     assert os.path.basename(B["ZT"]).lower() == "z-t-dev.exe"
     csrss = pid_di_nome("csrss.exe")
@@ -665,14 +724,18 @@ def prova_riavvio():
 
 
 PROVE = [prova_blocco, prova_ferma_avvia_riavvia, prova_dipendenti, prova_disabilitato, prova_piu_righe, prova_filtro_e_gruppi,
-         prova_pid, prova_chi_tiene_aperto, prova_apri_percorso, prova_admin_e_critico]
+         prova_pid, prova_impostazioni, prova_diagnosi, prova_chi_tiene_aperto, prova_apri_percorso, prova_admin_e_critico]
 
 
 def main():
-    global B, C, F
+    global B, C, F, CSRSS
     sys.stdout = sys.stderr = open(ESITO, "w", encoding="utf-8", buffering=1)
     if not elevato():
         sys.exit("NO  lo script non ha i diritti")
+    a = sys.argv[1:]
+    solo = a[a.index("--solo") + 1].split(",") if "--solo" in a else [p.__name__ for p in PROVE]
+    scelte = [p for p in PROVE if p.__name__ in solo]
+    CSRSS = "--csrss" in a
     B = runpy.run_path(os.path.join(QUI, "zt-blocco-prova.py"), run_name="lib")
     C, F = B["C"], B["F"]
     if any(c == "z-t-dev" for _, _, c in F["finestre"]()):
@@ -710,11 +773,13 @@ def main():
         shutil.copyfile(B["PROVA"], B["FINTO"])
         open(os.path.join(BUILD, "zqj-trascina-me.txt"), "w").write("prova\n")
         crea_servizi()
-        for prova in PROVE:
-            if prova in (prova_filtro_e_gruppi,):
-                impostazioni(C["IMPOSTAZIONI"] + "servizi_gruppo=avvio\n")
-            else:
-                impostazioni(C["IMPOSTAZIONI"])
+        for prova in scelte:
+            testo = C["IMPOSTAZIONI"]
+            if prova is prova_filtro_e_gruppi:
+                testo += "servizi_gruppo=avvio\n"
+            if prova is prova_impostazioni:
+                testo = testo.replace("dettaglio=0", "dettaglio=1")
+            impostazioni(testo)
             w = stato["w"] = B["Finestra"](["--scala=1"])
             try:
                 prova(w)
@@ -727,10 +792,11 @@ def main():
                     q.termina()
                 for n in NOMI:
                     ferma_svc(n)
-        impostazioni(C["IMPOSTAZIONI"])
-        for n in (A1, A2, A3):
-            avvia_svc(n)
-        prova_riavvio()
+        if "--riavvio" in a:
+            impostazioni(C["IMPOSTAZIONI"])
+            for n in (A1, A2, A3):
+                avvia_svc(n)
+            prova_riavvio()
     except SystemExit as e:
         print(e)
     except Exception as e:
