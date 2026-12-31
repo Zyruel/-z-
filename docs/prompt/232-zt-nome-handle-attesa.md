@@ -1,5 +1,5 @@
 # 232 · [z]t: la domanda del nome di un handle con un'attesa massima
-Stato: pronto · Dopo: 231 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · ramo dev-zt · Dopo: 231 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Un handle che non risponde non ferma più il dettaglio né la ricerca di chi tiene aperto un file.
