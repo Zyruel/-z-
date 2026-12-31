@@ -131,7 +131,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. Proposta: il secondo
   chiede al primo di rimostrarsi e di non uscire a scambio finito.
 - [ ] **[z]t: «Chiudi l'albero» su un processo con finestra e figli non chiede dei figli** (prove a schermo del 31/12,
-  mouse vero, quattro volte su quattro). `processo-prova.exe chiude` con due figli `dorme`, Maiusc+Canc sul padre: il
+  mouse vero, tre volte su tre). `processo-prova.exe chiude` con due figli `dorme`, Maiusc+Canc sul padre: il
   padre dice «Chiusura…» e si chiude, sui figli «Terminare?» non si vede e restano vivi. Succede col mouse sulla riga del
   padre (il caso normale) e col mouse fuori dalla tabella, senza muoverlo; col mouse su un figlio la domanda resta. Un
   albero senza finestre va bene. Il DESIGN di [z]t §5 dice «con la stessa conferma su ogni riga». Sospetto (Deduzione):
