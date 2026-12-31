@@ -132,8 +132,9 @@ contengono altro, la richiesta di Windows vuole la tua mano):
       diritti sono quelle di `%APPDATA%` dell'utente che ha accettato;
 - [ ] (Zyruel) **Processi critici, con i diritti:** un solo Canc su `csrss.exe` deve dare l'avviso "è indispensabile a
       Windows" e nessuna domanda; se compare "Terminare?" non ripremere: Esc, e scriverlo in `da-sistemare.md`. Serve
-      `build\z-t.exe` ricompilato da `d9a4c6b` o dopo: `z-t-dev.exe` risponde "Build di prova: …" (`devRows` viene prima del
-      controllo), e una build più vecchia non ha la protezione, quindi con quella non si preme;
+      una build da `d9a4c6b` o dopo (una più vecchia non ha la protezione: con quella non si preme). Meglio prima
+      `z-t-dev.exe`: il controllo è lo stesso, viene prima del blocco di prova, e se sbagliasse il blocco («Build di
+      prova: …») fermerebbe comunque il gesto;
 - [ ] (Zyruel) il giudizio a occhio sulle parole ("Chiusura…", "Terminare?", "Sospeso", "Affinità
       di … cambiata", "Riavvia come amministratore"), sull'attesa di 2 s (`CLOSE_WAIT`) e sul posto
       dello scudo (`docs/z-t/DESIGN.md` §5, segnati Proposta).
