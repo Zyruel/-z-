@@ -10,7 +10,6 @@
 | [226 · Motore: le tre voci da sistemare](226-motore-da-sistemare.md) | pronto | — | — |
 | [227 · [z]f: «Vai a» sullo zip e le due scelte del confronto](227-zf-da-sistemare.md) | pronto | 226 | — |
 | [228 · `prove/scadute.py`: le prove a mano scadute](228-prove-scadute.md) | pronto | — | — |
-| [231 · [z]t: letture, memoria e riapertura](231-zt-letture-e-avvio.md) | in corso · ramo `dev-zt` | 230 | — |
 | [232 · [z]t: il nome di un handle con un'attesa massima](232-zt-nome-handle-attesa.md) | pronto | 231 | — |
 | [233 · [z]t: lo strumento di prova con i diritti, e 12 prove](233-zt-prove-con-diritti.md) | pronto | 232 | — |
 | [234 · [z]t: le otto prove a PC libero](234-zt-prove-pc-libero.md) | pronto | 233 | — |
