@@ -209,6 +209,7 @@ static void actCancel() {
     confirmCancel();
     actNote();
     A.actHold = 0;
+    A.actCursor = 0; // un altro tasto o un clic: da qui la riga del cursore l'ha scelta chi usa [z]t (actGoneCheck)
     if (!A.closeAt && !actAny(ACT_CONFIRM) && !actAny(ACT_CLOSING)) return;
     for (Proc& p : A.procs) p.act = ACT_NONE;
     A.closeAt = 0;
@@ -250,11 +251,12 @@ static void actCursorCheck() {
     if (A.sel >= 0 && A.sel < (int)A.view.size()) {
         const Proc& c = A.procs[A.view[(size_t)A.sel]];
         // Il conto di onProcs è di prima della vista rifatta: se il cursore è arrivato da solo sull'unica che chiede non serve più
-        if (c.act != ACT_NONE || c.key == A.actCursor) { actNote(); return; }
+        if (c.act != ACT_NONE || c.key == A.actCursor) { A.actCursor = c.key; actNote(); return; }
     }
     for (size_t i = 0; i < A.view.size(); i++) {
         if (A.procs[A.view[i]].act != ACT_CONFIRM) continue;
         A.sel = (int)i;
+        A.actCursor = A.procs[A.view[i]].key; // una riga del gesto: tolta la domanda, Canc su di lei è voluto (actGoneCheck)
         tableEnsureVisible(A, A);
         // Senza actHover: la riga che lo scorrimento porta sotto il mouse fermo annullerebbe la domanda
         if (A.mx >= 0) { A.hover = rowAt(A.mx, A.my); hoverFadeMoved(A.rowFade, A.hover); }
@@ -268,6 +270,20 @@ static void actCursorCheck() {
     if (!n) return;
     notice(n == 1 ? name + L" non terminato: non si vede nella lista" : std::to_wstring(n) + L" processi non terminati: non si vedono nella lista", false);
     A.actHold = nowMs() + ui::NOTICE_ERROR;
+}
+
+// Le righe di "Chiudi" sono finite da sole, nessuna aspetta più e nessuna riga scelta è rimasta: se il cursore è
+// passato a una che nessuno ha scelto, il Canc dato per saltare l'attesa non deve chiedere a lei, e per
+// ACT_GONE_HOLD non agisce (una volta sola per gesto). Dopo ogni vista rifatta, dopo ogni lettura (a ordine fermo
+// la vista può non rifarsi) e quando finisce l'attesa: la fine di un processo si scopre in uno di questi punti
+static void actGoneCheck() {
+    if (!A.actCursor || !procsShown() || A.minimized || actAny(ACT_CONFIRM) || actAny(ACT_CLOSING)) return;
+    if (A.sel < 0 || A.sel >= (int)A.view.size() || A.procs[A.view[(size_t)A.sel]].key == A.actCursor) return;
+    bool chosen = false;
+    tableSelEach(A, [&](uint32_t r) { chosen = chosen || !A.procs[r].gone; });
+    if (chosen) return; // Canc va a lei; se finisce anche lei, si riguarda alla lettura che la toglie
+    A.actHold = std::max(A.actHold, nowMs() + ui::ACT_GONE_HOLD);
+    A.actCursor = 0;
 }
 
 static void actAsk() {
@@ -296,6 +312,7 @@ static void actTerminate() {
         return TerminateProcess(h, 1);
     });
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE; // un processo che non è riuscito non resta in attesa
+    A.actCursor = 0; // il gesto è arrivato in fondo: un altro Canc ne comincia uno nuovo
     confirmCancel();
     actNote();
     actReport(res, kVerbKill);
@@ -314,6 +331,7 @@ static void actConfirmArm() {
     for (Proc& p : A.procs)
         if (p.act == ACT_CLOSING) { p.act = actAlive(p) ? ACT_CONFIRM : ACT_ENDED; ask = ask || p.act == ACT_CONFIRM; n++; }
     if (ask) actAsk();
+    else actGoneCheck();
     double ms = nowMs() - t0;
     A.actMs = ms;
     A.actMax = std::max(A.actMax, ms);
@@ -324,8 +342,8 @@ static void actConfirmArm() {
 static void actCloseCmd(bool tree) {
     if (actAny(ACT_CONFIRM)) { actTerminate(); return; }
     if (actAny(ACT_CLOSING)) { actConfirmArm(); return; } // non aspettare oltre: la conferma subito
-    // La domanda si è appena annullata da sola (actCursorCheck), o la riga del cursore è finita e se n'è andata
-    // (procsRebuild): questo Canc era per lei, e sotto il cursore c'è un processo che nessuno ha scelto. Per un
+    // La domanda si è appena annullata da sola (actCursorCheck), o le righe del gesto sono finite da sole
+    // (actGoneCheck): questo Canc era per loro, e sotto il cursore c'è un processo che nessuno ha scelto. Per un
     // tempo non agisce (finché si legge l'avviso, o ACT_GONE_HOLD); un altro tasto o un clic lo libera (actCancel)
     if (nowMs() < A.actHold) return;
     std::vector<uint32_t> rows;
@@ -351,7 +369,8 @@ static void actCloseCmd(bool tree) {
     for (Proc& p : A.procs) p.act = ACT_NONE; // le righe finite (ACT_ENDED) del gesto di prima
     for (uint32_t r : rows) A.procs[r].act = asked ? ACT_CLOSING : ACT_CONFIRM;
     A.cursorMoved = true; // da qui il cursore segue il suo processo, anche se non l'ha mosso nessuno
-    A.actCursor = A.sel >= 0 && A.sel < (int)A.view.size() ? A.procs[A.view[(size_t)A.sel]].key : 0;
+    // Se c'è ancora quella del gesto di prima il cursore si è mosso da solo (un gesto voluto la azzera, actCancel): resta lei
+    if (!A.actCursor) A.actCursor = A.sel >= 0 && A.sel < (int)A.view.size() ? A.procs[A.view[(size_t)A.sel]].key : 0;
     if (!asked) actAsk(); // nessuna finestra: non c'è niente da chiedere con le buone
     else {
         A.closeAt = nowMs() + ui::CLOSE_WAIT;

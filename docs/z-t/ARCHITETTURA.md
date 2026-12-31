@@ -82,8 +82,9 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   non si rifà (`stale`). Quando si libera (il mouse esce, `TIMER_UNFREEZE`) o con un clic
   sull'intestazione, `tableRebuild` toglie le righe finite (`procsCompact`, che rimappa selezione,
   ancora e `byKey`), ordina con `tableSort` e rifà la vista con `tableFilterInto` e `groupsBuild`.
-  Cursore e selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore,
-  o dato "Chiudi", resta sulla prima riga.
+  - cursore e selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore,
+    dato "Chiudi", o tolto, accorciato o cambiato un filtro (`A.cursorMoved`), resta sulla prima
+    riga;
   - finito un gesto, chiuso un menu o cambiata parte il mouse si rimette in pari senza muoversi
     (`mouseAtCursor`): conta solo se sotto c'è la finestra di [z]t (`WindowFromPoint`). Sotto
     un'altra finestra non è sulla tabella: preso per buono terrebbe l'ordine fermo senza un
@@ -186,8 +187,10 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     vista non ne ha: finché l'avviso si vede (`A.actHold`) un altro Canc non agisce, perché era per la
     domanda annullata. Senza, finito il padre il cursore passerebbe a un processo qualsiasi e Canc
     terminerebbe i figli.
-  - **La riga del cursore finita da sola:** `procsRebuild`, quando la toglie durante "Chiudi" senza che
-    un'altra aspetti, arma `A.actHold` per `ACT_GONE_HOLD`.
+  - **Le righe finite da sole:** `actGoneCheck` (dopo ogni vista rifatta, ogni lettura e a fine attesa): se
+    nessuna aspetta, nessuna riga scelta è rimasta e il cursore non è più su quella di `A.actCursor`, arma
+    `A.actHold` per `ACT_GONE_HOLD`, una volta per gesto. `actCancel` e `actTerminate` azzerano
+    `A.actCursor`: dopo un altro tasto o un clic la riga del cursore è una scelta.
   - **L'albero e i processi critici:** l'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si
     riusano, la sola `ppid` non basta). I processi critici (`actCritical`) si rifiutano due volte, qui e in Sospendi: prima di cominciare
     (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`).

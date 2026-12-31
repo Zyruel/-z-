@@ -156,8 +156,9 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
     riordino: niente si sposta sotto il mouse. *Proposta*;
   - selezione e cursore seguono il processo, non la posizione; con la tastiera l'ordine si ferma
     anche per qualche secondo dopo una freccia. Togliendo o accorciando il filtro (Esc, Backspace, ×,
-    una voce del filtro di una colonna) il cursore resta sul suo processo, scrivendo va al primo, come in
-    [z]f. Con un percorso nel filtro ogni modifica è una ricerca nuova, e il cursore va al primo. *Proposta*;
+    una voce del filtro di una colonna) il cursore resta sul suo processo, o va al primo se il
+    filtro lo nasconde; scrivendo va al primo, come in [z]f. Con un percorso nel filtro ogni modifica è
+    una ricerca nuova, e il cursore va al primo. *Proposta*;
   - una riga nuova entra con la dissolvenza leggera; una che sparisce va via di colpo (§5 di
     `docs/core/DESIGN.md`);
   - con i gruppi, o con un filtro per colonna su CPU, Memoria, Priorità o Tipo (i valori che
@@ -232,7 +233,8 @@ selezionate.
     diritti uno che non si apre (`csrss.exe`) chiede "Terminare?" come gli altri e dà "Accesso negato";
   - se il processo del cursore finisce da solo durante il gesto e la sua riga se ne va, il cursore passa a
     una riga che nessuno ha scelto: per 1 s (`ACT_GONE_HOLD`) un altro Canc non agisce, perché era per
-    lei. *Deciso*;
+    lei. *Deciso.* Con più righe il tempo parte quando finisce l'ultima, e se una
+    scelta è rimasta Canc agisce su di lei. *Proposta*;
   - un clic o un Canc termina tutte le righe che la aspettano; [z]t non termina se stesso da fuori:
     chiude la sua finestra;
   - **Chiudi l'albero** (Maiusc+Canc): il processo con tutti quelli nati da lui (stesso padre,
@@ -393,11 +395,10 @@ selezionate.
   - **Come si comporta l'interruttore:** è solo l'interruttore, senza parole; "Accesa" e "Spenta"
     sono nel filtro, nei gruppi, nel tooltip e in Copia. Un clic cambia solo la sua riga, anche il
     secondo di un doppio clic (che la rimette com'era, anche se la prima scrittura non è ancora
-    finita: la riga cambia subito e l'ultima richiesta si scrive quando torna la prima).
-  - **Spazio ed esito:** Spazio dà alle righe scelte lo stato
-    opposto a quello del cursore, e con un filtro scritto scrive nel filtro. Quando la scrittura
-    riesce nessun avviso: lo dice l'interruttore; se non riesce la riga torna com'era e l'avviso
-    dice perché. *Deciso.*
+    finita: la riga cambia subito e l'ultima richiesta si scrive quando torna la prima). *Deciso.*
+  - **Spazio ed esito:** Spazio dà alle righe scelte lo stato opposto a quello del cursore, e con un
+    filtro scritto scrive nel filtro. Quando la scrittura riesce nessun avviso: lo dice
+    l'interruttore; se non riesce la riga torna com'era e l'avviso dice perché. *Deciso.*
   - **Nome:** la descrizione dell'exe; senza, il nome del valore o del file senza ".lnk" (Discord
     si chiama "Update", come la descrizione del suo exe). *Proposta.*
   - **Ordine** per Nome; filtro per colonna su Editore, Dove e Stato; gruppi per Dove, Stato ed

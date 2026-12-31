@@ -524,6 +524,7 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
         if (runAllUsers(v) && !A.elevated) { denied++; continue; }
         r->items.push_back(RunSetOne{ v.id, v.entry, v.src, on });
     }
+    if (later) runShowChange();
 #ifdef ZF_DEV
     // Senza --avvio-prova le chiavi sono quelle vere: la riga resta com'è
     for (const RunSetOne& it : r->items) {
@@ -533,7 +534,6 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
 #endif
     // Lo scudo come icona dell'avviso (drawNotice), come per i Servizi: il 🛡 nel font del testo è un quadratino
     if (denied) notice(L"App di avvio di tutti gli utenti: servono i diritti di amministratore", false, IC_SHIELD);
-    if (later) runShowChange();
     if (r->items.empty()) return;
     std::vector<std::wstring> ids;
     for (const RunSetOne& it : r->items) ids.push_back(it.id);

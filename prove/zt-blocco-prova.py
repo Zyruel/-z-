@@ -1060,6 +1060,163 @@ def main():
         ok(nome, ignorato and w.chiedi(1) == 2 and b.vivo(), (ignorato, w.chiedi(1), b.vivo()))
         w.tasto(ESC)
 
+    @caso("Canc su due righe: tolta la domanda col mouse, la riga finita che se ne va non ferma il Canc sull'altra")
+    def canc_dopo_mouse(nome):
+        a, b = avvia(PROVA, "chiude"), avvia(PROVA, "ignora")
+        w = w_()
+        w.scegli("processo-prova", [a, b])
+        w.tasto(HOME)
+        for _ in range(12):
+            if w.chiedi(7) - 1 == b.pid:
+                break
+            w.tasto(DOWN)
+        w.con([CTRL], ord("A"))  # la freccia tiene fermo l'ordine: a, finita, resta in grigio
+        if sorted(w.bersagli()) != sorted((a.pid, b.pid)) or w.chiedi(7) - 1 != b.pid:
+            raise Fermo("il Canc non andrebbe alle due righe, col cursore su quella che resta")
+        w.tasto(DEL)
+        fine = time.monotonic() + 2.8
+        while w.chiedi(11, b.pid) != 2 and time.monotonic() < fine:
+            time.sleep(0.02)
+        if w.chiedi(9) != 2 or w.chiedi(11, 0) != 1:  # il mouse esce: la domanda si annulla
+            raise Fermo("la riga finita non è in grigio, o la domanda non si annulla")
+        fine = time.monotonic() + 5
+        while w.chiedi(9) != 1 and time.monotonic() < fine:
+            time.sleep(0.02)
+        w.tasto(DEL)
+        time.sleep(0.3)
+        ok(nome, w.chiedi(9) == 1 and w.chiedi(1) == 2 and b.vivo(), (w.chiedi(9), w.chiedi(1), b.vivo()))
+        w.tasto(ESC)
+
+    @caso("Chiudi l'albero: tolta la domanda col mouse, un Canc sul figlio dov'è andato il cursore agisce")
+    def canc_figlio_dopo_mouse(nome):
+        p = avvia(PROVA, "famiglia", "chiude")
+        f = discendenti(p, 1)[0]
+        solo(p, [f])
+        time.sleep(5.0)  # oltre FREEZE_KEYS: il padre finito se ne va subito
+        w = w_()
+        w.con([SHIFT], DEL)
+        fine = time.monotonic() + 5
+        while not (w.chiedi(11, f.pid) == 2 and w.chiedi(7) - 1 == f.pid) and time.monotonic() < fine:
+            time.sleep(0.02)
+        if w.chiedi(7) - 1 != f.pid or w.chiedi(11, 0) != 1:
+            raise Fermo("il cursore non è sul figlio, o la domanda non si annulla")
+        time.sleep(1.2)  # una lettura
+        w.tasto(DEL)
+        time.sleep(0.3)
+        ok(nome, w.chiedi(1) == 2 and f.vivo(), (w.chiedi(1), f.vivo()))
+        w.tasto(ESC)
+
+    def scrivi_impostazioni(testo):
+        with open(os.path.join(os.environ["APPDATA"], "z-t-dev", "impostazioni.txt"), "w", encoding="utf-8", newline="\r\n") as f:
+            f.write(testo)
+
+    def accanto(modo, va_bene):
+        """Un processo di prova in più, con un PID che lo mette nell'elenco (a pari CPU ordinato per PID) dove serve."""
+        for _ in range(40):
+            c = avvia(PROVA, modo)
+            if va_bene(c.pid):
+                return c
+            c.termina()
+        raise Fermo("nessun PID nel posto che serve")
+
+    @caso("Canc su due righe: finite una dopo l'altra, il Canc dopo non chiede a una riga non scelta")
+    def canc_due(nome):
+        due_righe(nome, False)
+
+    @caso("Canc su due righe: finita l'ultima prima di una lettura, il Canc dopo non chiede a una riga non scelta")
+    def canc_due_subito(nome):
+        due_righe(nome, True)
+
+    def due_righe(nome, subito):
+        a, b = avvia(PROVA, "chiude"), avvia(PROVA, "dorme")
+        w = w_()
+        w.scegli("processo-prova", [a, b])
+        for _ in range(2):  # il cursore su quella che si chiude per prima, la scelta su tutte e due
+            if w.chiedi(7) - 1 != a.pid:
+                w.tasto(DOWN)
+        w.con([CTRL], ord("A"))
+        # Finita a, il cursore passa alla riga dopo (o all'ultima): dev'essere c, non b
+        c = accanto("ignora", lambda p: (a.pid < p < b.pid) if a.pid < b.pid else p > b.pid)
+        time.sleep(5.0)  # oltre FREEZE_KEYS
+        if sorted(w.bersagli()) != sorted((a.pid, b.pid)) or w.chiedi(7) - 1 != a.pid:
+            raise Fermo("il Canc non andrebbe alle due righe scelte, col cursore sulla prima che si chiude")
+        w.tasto(DEL)
+        fine = time.monotonic() + 1.9  # entro CLOSE_WAIT
+        while w.chiedi(7) - 1 == a.pid and time.monotonic() < fine:
+            time.sleep(0.02)
+        if w.chiedi(7) - 1 != c.pid or w.chiedi(1) != 2:
+            raise Fermo("il cursore non è passato alla riga non scelta mentre l'altra aspetta")
+        b.termina()
+        if subito:
+            w.tasto(DEL)  # salta l'attesa: b è già finita, anche se la lettura non l'ha vista
+            if w.chiedi(1) != 1:
+                raise Fermo("una riga aspetta ancora")
+        fine = time.monotonic() + 4
+        while w.bersagli() != [c.pid] and time.monotonic() < fine:
+            time.sleep(0.02)
+        if w.bersagli() != [c.pid]:
+            raise Fermo("la seconda riga non se n'è andata")
+        w.tasto(DEL)  # il Canc dato per saltare l'attesa
+        time.sleep(0.3)
+        ok(nome, w.chiedi(1) == 1 and c.vivo(), (w.chiedi(1), c.vivo()))
+        w.tasto(ESC)
+
+    @caso("Canc su una riga scelta dopo: la riga finita prima se ne va e non lo ferma")
+    def canc_scelto_dopo(nome):
+        a, b = avvia(PROVA, "chiude"), avvia(PROVA, "ignora")
+        w = w_()
+        solo(a, [b])  # la freccia tiene fermo l'ordine: la riga finita resta in grigio
+        w.tasto(DEL)
+        time.sleep(1.2)
+        w.tasto(HOME)
+        for _ in range(12):
+            if w.chiedi(7) - 1 == b.pid:
+                break
+            w.tasto(DOWN)
+        grigia = w.chiedi(9) > 1
+        fine = time.monotonic() + 6
+        while w.chiedi(9) > 1 and time.monotonic() < fine:  # la riga grigia se ne va
+            time.sleep(0.02)
+        if not grigia or w.chiedi(9) != 1 or w.bersagli() != [b.pid]:
+            raise Fermo("la riga finita non se n'è andata, o il cursore non è sull'altra")
+        w.tasto(DEL)
+        time.sleep(0.3)
+        ok(nome, w.chiedi(1) == 2 and b.vivo(), (w.chiedi(1), b.vivo()))
+        w.tasto(ESC)
+
+    @caso("filtro di una colonna che nasconde la riga del cursore: il cursore va alla prima, come in [z]f")
+    def filtro_nasconde(nome):
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        c = accanto("ignora", lambda p: p > max(a.pid, b.pid))  # l'ultima: dallo stesso posto si finirebbe sulla seconda
+        stato["w"].chiudi()
+        scrivi_impostazioni(C["IMPOSTAZIONI"].replace("colonne=pid\n", "colonne=pid,tipo\n", 1))
+        w = stato["w"] = Finestra(["--avvio-prova=blocco", "--scala=1"])
+        scrivi_impostazioni(C["IMPOSTAZIONI"])  # per le finestre dopo
+        w.scegli("processo-prova", [a, b, c])
+        for _ in range(12):
+            if w.chiedi(7) - 1 == c.pid:
+                break
+            w.tasto(DOWN)
+        x = w.chiedi(14, 3)
+        if w.chiedi(7) - 1 != c.pid or not x:
+            raise Fermo("il cursore non è sulla terza riga, o la colonna Tipo non si vede")
+        w.post(0x200, 0, x)  # l'imbuto compare col mouse sulla colonna
+        time.sleep(0.3)
+        w.clic(x & 0xFFFF, x >> 16)
+        for voce in range(1, 4):  # un valore alla volta: resta solo quello dei due «dorme»
+            for _ in range(voce if voce == 1 else 1):
+                w.tasto(DOWN)
+            w.tasto(ENTER)
+            time.sleep(0.3)
+            righe = w.chiedi(7) - 1
+            if righe in (a.pid, b.pid):
+                break
+            w.tasto(ENTER)  # non era lui: si toglie
+            time.sleep(0.3)
+        ok(nome, righe == min(a.pid, b.pid), (righe, a.pid, b.pid, c.pid))
+        for _ in range(4):
+            w.tasto(ESC)
+
     @caso("Esc nel filtro: il cursore resta sul suo processo")
     def esc_cursore(nome):
         a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")

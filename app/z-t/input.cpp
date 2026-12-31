@@ -85,8 +85,9 @@ struct ProcEdges {
 };
 
 // --- la tabella ------------------------------------------------------------------------------------
-// Il filtro è cambiato: la vista da capo. keep (il filtro si è accorciato o svuotato, o è cambiato quello di
-// una colonna): il cursore resta sulla sua riga, come in [z]f; scrivendo va al primo, in cima
+// Il filtro è cambiato: la vista da capo. keep (il filtro si è accorciato o svuotato, è tornato il testo di un
+// taglio non riuscito, o è cambiato quello di una colonna): il cursore resta sulla sua riga, o va alla prima se
+// il filtro la nasconde, come in [z]f; scrivendo va alla prima, in cima
 static void filterChanged(bool keep) {
     actCancel();
     if (procsShown()) holdCheck(false); // un percorso: chi lo tiene aperto (la vista resta vuota finché non lo si sa)
@@ -95,13 +96,14 @@ static void filterChanged(bool keep) {
         A.sel = 0;
         A.scrollY = A.scrollTarget = 0;
     }
-    bool moved = A.cursorMoved;
-    if (cur >= 0) A.cursorMoved = true; // anche mai mosso: da qui segue il suo processo, non torna in cima
-    if (frozen()) viewRebuild(cur, true); // l'ordine resta quello di adesso
-    else tableRebuild(false);
-    if (cur >= 0 && tableViewIndexOf(A, cur) < 0) A.cursorMoved = moved; // la sua riga è nascosta: nessuno ha scelto quella di adesso
-    if (!keep) A.sel = 0;
-    else tableEnsureVisible(A, A);
+    bool moved = A.cursorMoved, hidden = false;
+    if (cur >= 0 && procsShown()) A.cursorMoved = true; // anche mai mosso: da qui segue il suo processo, non torna in cima
+    if (cur >= 0 || frozen()) viewRebuild(cur, true); // l'ordine resta quello di adesso
+    if (cur >= 0) hidden = tableViewIndexOf(A, cur) < 0; // prima di tableRebuild, che togliendo le righe finite cambia gli indici
+    if (!frozen()) tableRebuild(false);
+    if (hidden) A.cursorMoved = moved; // nessuno ha scelto la riga di adesso
+    if (!keep || hidden) A.sel = 0;
+    if (keep) tableEnsureVisible(A, A); // scrivendo lo scorrimento è già in cima
     tableSelKeepVisible(A);
     colsChanged(); // un filtro per Utente vuole gli utenti letti
     UI.dirty = true;
@@ -330,12 +332,11 @@ static void updPanelDismiss() {
     unfreezeCheck();
 }
 
-// Il cursore del mouse nel punto, nullptr se è la freccia di Windows. Il campo del filtro (non la ×) e le
-// parti toccate dal puntatore (bordo, collegamento, totale): il punto è quello di adesso (WM_SETCURSOR arriva
-// prima del WM_MOUSEMOVE)
+// Il cursore del mouse nel punto, nullptr se è la freccia di Windows. Si guarda il punto e non l'hover, che è
+// ancora quello del movimento prima: WM_SETCURSOR arriva prima del WM_MOUSEMOVE
 static LPCWSTR cursorFor(POINT c) {
-    if (!UI.menu.open && !appBusy() && filterFieldAt(c.x, c.y) && !tableFilterClearAt(A, c.x, c.y)) return IDC_IBEAM;
     if (UI.menu.open) return nullptr;
+    if (!appBusy() && filterFieldAt(c.x, c.y) && !tableFilterClearAt(A, c.x, c.y)) return IDC_IBEAM; // non sulla ×
     if (A.colDrag >= 0 || A.detDrag || detEdgeAt(c.x, c.y) || (!statsCovers(c.x, c.y) && sidebarEdgeAt(c.x, c.y)) ||
         (inHead(c.x, c.y) && tableColBorderAt(partCols(), A, c.x, UI.padX) >= 0)) return IDC_SIZEWE;
     // un collegamento del pannello, il PID di un servizio, un totale (porta a Prestazioni); le voci delle parti no
@@ -396,12 +397,15 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
     } else if (wp == 13) { // il cursore che si vedrebbe nel punto lp: 1 freccia, 2 mano, 3 bordo, 4 testo
         LPCWSTR cur = cursorFor(POINT{ GET_X_LPARAM(lp), GET_Y_LPARAM(lp) });
         r = cur == IDC_HAND ? 2 : cur == IDC_SIZEWE ? 3 : cur == IDC_IBEAM ? 4 : 1;
-    } else if (wp == 14) { // lp 0: il centro dell'interruttore della prima riga; lp 1: del totale CPU; lp 2: della voce Processi; 0 se non c'è
+    } else if (wp == 14) { // lp 0: il centro dell'interruttore della prima riga; lp 1: del totale CPU; lp 2: della voce Processi; lp 3: dell'imbuto della colonna Tipo; 0 se non c'è
         if (lp == 0 && A.part == PART_RUN && !A.view.empty()) {
             float oy, ox;
             tableScrollOffset(A, A, ox, oy);
             int x = (int)(tableColStart(kRunCols, A, RC_STATE, UI.padX) + px(ui::SWITCH_W) / 2);
             r = MAKELPARAM(x, (int)(A.listTop + tableItemAlong(A, A, 0) - oy + UI.rowH / 2));
+        } else if (lp == 3 && procsShown() && A.typeSeen && A.colWd[COL_TYPE] > 0) {
+            Box b = tableGlyphBox(partCols(), A, A, headBox(), COL_TYPE, UI.padX);
+            r = MAKELPARAM((int)(b.x + b.w / 2), (int)(b.y + b.h / 2));
         } else if (lp == 1 || lp == 2) {
             for (int y = 0; y < 900 && !r; y++)
                 if (lp == 1 ? sideTotalAt(20, y) == TOT_CPU : sidePartAt(20, y) == PART_PROCS) r = MAKELPARAM(20, y + (int)UI.sidebar.itemH / 2);

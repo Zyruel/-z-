@@ -439,8 +439,8 @@ static void procsCompactHidden() {
 }
 
 // La vista dall'ordine, con il filtro; il cursore resta sul suo processo (o, se non c'è più, nella
-// stessa posizione). Finché l'utente non l'ha mosso resta sulla prima riga: alla prima lettura la CPU
-// non c'è ancora, e il primo processo per nome non è quello che l'utente cerca. refilter false: i gruppi
+// stessa posizione). Finché niente l'ha legato a un processo (cursorMoved) resta sulla prima riga: alla prima
+// lettura la CPU non c'è ancora, e il primo processo per nome non è quello che l'utente cerca. refilter false: i gruppi
 // si rifanno sulla vista di prima (A.groupRows) senza rivalutare il filtro, che con valori che cambiano
 // (una fascia di CPU) farebbe entrare o uscire righe: un clic su un gruppo chiude o apre quello e basta
 static void procsViewRebuild(int curRow, bool refilter) {
@@ -452,6 +452,7 @@ static void procsViewRebuild(int curRow, bool refilter) {
     A.sel = vi >= 0 ? vi : std::max(0, std::min(oldSel, (int)A.view.size() - 1));
     tableClampScroll(A, A);
     actCursorCheck(); // il cursore può aver cambiato riga da solo con "Terminare?" in corso
+    actGoneCheck();   // o a gesto appena finito
 }
 
 // Riordina e rifà la vista, se l'ordine non è fermo (force: un clic sull'intestazione lo fa lo stesso).
@@ -474,11 +475,7 @@ static void procsRebuild(bool force) {
         A.stale = true;
         return;
     }
-    // La riga del cursore è finita da sola durante "Chiudi" e se ne va: il cursore passa a una che nessuno ha
-    // scelto, e il Canc dato per saltare l'attesa non deve chiedere a lei (actCloseCmd)
-    bool left = curRow >= 0 && A.procs[(size_t)curRow].gone && A.procs[(size_t)curRow].act == ACT_ENDED;
     procsCompact(curRow, A);
-    if (left && !actAny(ACT_CONFIRM) && !actAny(ACT_CLOSING)) A.actHold = std::max(A.actHold, nowMs() + ui::ACT_GONE_HOLD);
     tableSort(ProcRows{ A.procs }, A.order, A.sortCol, A.sortDesc);
     procsViewRebuild(curRow, true);
     A.stale = false;
@@ -635,7 +632,10 @@ static void onProcs(ProcSnap* raw) {
     // icona nessuno la guarda: si rifà al ripristino (appResized), con le letture lente e il dettaglio. In tutti e
     // due i casi i finiti si tolgono lo stesso (procsCompactHidden: partSt è A quando Processi si vede)
     if (!procsShown() || A.minimized) { procsCompactHidden(); A.procsStale = true; }
-    else procsRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
+    else {
+        procsRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
+        actGoneCheck(); // a ordine fermo la vista può non essersi rifatta
+    }
     detGraphTipFollow(); // dopo la vista: il cursore può essere passato a un altro processo
     if (first) {
         A.loaded = true;

@@ -301,7 +301,9 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool active = false;       // la finestra è in primo piano: il cursore si vede (DESIGN comune, "La tabella")
     bool sysMenu = false;      // il menu di sistema di Windows è aperto (WM_ENTERMENULOOP): i tasti sono suoi
     bool minimized = false;
-    bool cursorMoved = false;  // l'utente ha mosso il cursore, o dato "Chiudi": da qui segue il suo processo; prima resta in cima
+    // L'utente ha mosso il cursore, dato "Chiudi", o tolto, accorciato o cambiato un filtro (filterChanged):
+    // da qui il cursore segue il suo processo; prima resta in cima
+    bool cursorMoved = false;
 
     // Gruppi (colonne.cpp): i totali di ogni gruppo di groups, le righe che c'erano prima dei gruppi (la
     // vista dopo il filtro, anche quelle di un gruppo chiuso) col gruppo di ognuna (-1 nessuno), l'intestazione
@@ -359,8 +361,10 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     UpdRow updRow = {};        // com'era nell'ultimo frame, per il mouse
     HoverFade shFade;
     double closeAt = 0;        // quando scade CLOSE_WAIT per i processi in ACT_CLOSING (0: nessuno)
-    uint64_t actCursor = 0;    // la riga del cursore (Proc::key) quando "Chiudi" è partito (actCursorCheck)
-    double actHold = 0;        // fino a quando "Chiudi" non agisce: domanda annullata da sola, o riga del cursore finita e tolta (actCloseCmd)
+    // La riga del cursore (Proc::key) quando "Chiudi" è partito (actCursorCheck, actGoneCheck); 0: nessun gesto, o
+    // già arrivato in fondo o annullato
+    uint64_t actCursor = 0;
+    double actHold = 0;        // fino a quando "Chiudi" non agisce: domanda annullata da sola, o righe del gesto finite da sole (actCloseCmd)
     bool actNoteOn = false;    // l'avviso che si vede è quello di quante righe chiedono (actNote): non scade
 
     // Pannello di dettaglio (dettaglio.cpp)
@@ -520,6 +524,7 @@ static HANDLE actOpenId(DWORD pid, uint64_t created, DWORD access); // (serve a 
 #endif
 static void actNote(bool first = false);
 static void actCursorCheck();
+static void actGoneCheck();
 static void actConfirmCheck();
 static void actHover(int vi);
 static void filterChanged(bool keep);               // input.cpp: un filtro è cambiato, la vista da capo (keep: il cursore resta)
