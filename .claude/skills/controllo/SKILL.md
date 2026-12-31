@@ -164,7 +164,8 @@ codice di `core/` è una segnalazione (D-012). Le macro di `id.h` (`ZF_VERSION`,
     di notifica, `core/tray.cpp`, non consegna niente alla finestra), l'avvio della GPU (`hwThread`,
     `gpuRecoverThread`, `d3dPreload`), `CmpGroup` (`comparefs.cpp`: thread di lettura che vivono quanto
     il lavoro del confronto, `cmpDeepRun`, e si annullano con lui; non consegnano niente alla finestra), `cmpVerdictTrashRun`
-    (`comparefs.cpp`: thread di sola liberazione dei nodi di `g_cmpV`, non consegna niente), le code del processo (`dsThread`, `iconThread`,
+    (`comparefs.cpp`: thread di sola liberazione dei nodi di `g_cmpV`, non consegna niente),
+    `nameRun` (`app/z-t/nomi.cpp`: parte con `workStart` e risponde con `SetEvent`, perché lo aspetta un thread di lavoro), le code del processo (`dsThread`, `iconThread`,
     `linksThread`, `thThread`: consegnano con `workPostOnce`, smettono con `workGone`), `profPost`
     (`profiles.cpp`: la stessa consegna col lock delle finestre), `updFinish` (`core/update.cpp`:
     `PostMessageW` col lock dell'aggiornamento; se non consegna, `updOrphan`, che è anche il
