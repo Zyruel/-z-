@@ -12,6 +12,8 @@
 | [228 · `prove/scadute.py`: le prove a mano scadute](228-prove-scadute.md) | pronto | — | — |
 | [231 · [z]t: letture, memoria e riapertura](231-zt-letture-e-avvio.md) | pronto | 230 | — |
 | [232 · [z]t: il nome di un handle con un'attesa massima](232-zt-nome-handle-attesa.md) | pronto | 231 | — |
+| [233 · [z]t: lo strumento di prova con i diritti, e 12 prove](233-zt-prove-con-diritti.md) | pronto | 232 | — |
+| [234 · [z]t: le otto prove a PC libero](234-zt-prove-pc-libero.md) | pronto | 233 | — |
 
 ## Il modello
 
