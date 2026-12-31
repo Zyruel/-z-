@@ -334,6 +334,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     // La barra laterale (barra.cpp; lo stato del motore è in UI.sidebar): i totali dell'ultima lettura
     // (totali.cpp), i processi che ci sono (la voce Processi), il bordo sotto il mouse
     SysTotals tot;
+    int ioMiss = 0, netMiss = 0;       // giri di fila senza il valore di I/O, della rete (onProcs)
     int procLive = 0;
     bool sideEdgeHover = false;        // il mouse sul bordo della barra (cursore ↔)
     double sysMs = 0, sysMax = 0;      // i totali sul thread della lettura
@@ -536,6 +537,7 @@ static void extraTick();                            // dettaglio.cpp: le letture
 static void holdCheck(bool now);                    // aperti.cpp: il filtro è un percorso? chi lo tiene aperto
 static void holdTimer();
 static bool holdIsPath(const std::wstring& f);
+static void perfForget(bool io);                    // prestazioni.cpp: il grafico di I/O (o della rete) ricomincia vuoto
 static void perfPush(bool each, bool gpu);          // prestazioni.cpp: un campione per grafico, nella presa
 static void perfCost(const SysCost& c, unsigned gpus);
 static void perfWant();                             // prestazioni.cpp: la prima apertura, le letture in più

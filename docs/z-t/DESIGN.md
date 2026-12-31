@@ -92,6 +92,9 @@ servizi) e toglie i suoi quattro fastidi:
     (in `kKeys`, lo stesso gesto delle schede di [z]f). *Deciso.*
   - **`--parte=`:** `--parte=servizi`, `--parte=avvio` e `--parte=prestazioni` riaprono [z]t su
     quella parte (Riavvia come amministratore, §5). *Proposta.*
+  - **Una lettura che smette:** un totale senza il suo numero per un giro tiene quello di prima, anche
+    come campione del grafico; se non torna per oltre `NET_RESCAN` giri di fila, I/O o Rete tornano
+    vuoti come prima della prima lettura, e il loro grafico di Prestazioni ricomincia. *Proposta.*
   - **La scala della barra d'uso:** CPU sul 100%, Memoria sul totale, I/O sul tempo attivo del disco
     fisico più occupato, Rete sulla velocità del collegamento della scheda più occupata (il verso
     più pieno tra ricezione e invio). Il numero a destra resta byte al secondo. *Deciso.*
@@ -343,7 +346,8 @@ selezionate.
     trascinato, e Canc eliminerebbe lì il file. *Deciso.* Non per un file scartato o col percorso
     troppo lungo: non c'è un processo trovato, e Canc andrebbe a uno che non c'entra. *Proposta.*
   - Scrivendo, la ricerca parte dopo una pausa (`HOLD_DELAY`); la lista dice "Cerco chi lo tiene
-    aperto…", con l'anello da quando il thread cerca; poi, se non c'è nessuno, "Nessun processo
+    aperto…", con l'anello da quando il thread cerca, per almeno un giro (DESIGN comune §5; con le
+    animazioni spente niente attesa); poi, se non c'è nessuno, "Nessun processo
     tiene aperto il file" (o "qualcosa in questa cartella"), o "Il percorso non esiste"; se la ricerca
     non parte, "Ricerca non partita" in `C_ERR` con l'avviso dell'errore.
   - Avvisi: senza diritti, dove la ricerca vede solo i processi dell'utente (cartelle, DLL di

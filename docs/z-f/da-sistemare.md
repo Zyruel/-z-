@@ -92,25 +92,20 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **Una larghezza trascinata riapre di 1 px più larga** (prompt 230, letto nel codice; motore, `dev-core`). `tableEdgeSet`
   tiene `(w + 0,5) / scala` e `impostazioni.txt` la scrive con `lroundf` (colonne, barra laterale, pannello di [z]t,
   anteprima di [z]f): 380 px diventano 381 alla riapertura. A scala 100%; agli altri zoom lo stesso per arrotondamento.
-- [ ] **[z]t: se i contatori della GPU non si aprono non lo dice nessuno** (stesso controllo, dubbio). `sysGpuOpen`
-  (`app/z-t/totali.cpp`) esce in silenzio: il grafico manca come senza scheda. Proposta: una riga nel registro.
-- [ ] **ARCHITETTURA di [z]t, «Cosa chiede al motore»** (stesso controllo): è scritta come una richiesta, ma quasi tutto c'è già.
-  Da riscrivere come «Cosa usa del motore». In DESIGN comune §7 «prendono il posto delle barre di oggi» è storia (`dev-core`).
+- [ ] **DESIGN comune §7: «prendono il posto delle barre di oggi» è storia** (controllo del prompt 095; motore,
+  `dev-core`).
 - [ ] **[z]t: riaperto durante lo scambio dell'exe non compare** (controllo del prompt 108; dedotto dal
   codice, non provato, caso stretto). Finestra chiusa col consenso di amministratore ancora in attesa:
   il processo resta nascosto col suo mutex (`WM_CLOSE`, `UI.closePending`), un secondo [z]t la trova in
-  `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. Proposta: il secondo
-  chiede al primo di rimostrarsi e di non uscire a scambio finito.
+  `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. **Scelta di Zyruel**
+  (prompt 231: serve un meccanismo nuovo tra le due istanze): **A** (*Proposta*) lasciare com'è, il caso
+  chiede di chiudere [z]t mentre il consenso è aperto e di riaprirlo prima di rispondere; **B** il secondo [z]t
+  manda al primo un messaggio registrato "rimostrati": il primo si rimostra e non esce a scambio finito.
 - [ ] **[z]t: il secondo clic ricordato sull'interruttore si perde se si chiude subito** (`/code-review` del prompt 229,
   dedotto dal codice). La richiesta si scrive quando torna la prima (`onRunDone`, `app/z-t/run.cpp`): chiusa la finestra
-  prima, la voce resta allo stato del primo clic. La scrittura dura meno di 1 ms: serve un registro fermo. Non corretto:
-  vorrebbe una scrittura in chiusura.
-- [ ] **[z]t: un totale fermo sull'ultimo valore se la sua lettura smette per sempre** (ricontrollo
-  del prompt 095, il 12/12, dubbio, mai visto). `onProcs` (`app/z-t/procs.cpp`) copia I/O e Rete
-  solo quando il giro li ha, così una scheda appena trovata non svuota Rete per un secondo. Se però
-  dopo letture buone `GetIfTable2` fallisce a ogni giro, o nessun disco risponde più a
-  `IOCTL_DISK_PERFORMANCE`, Rete o I/O restano per sempre sull'ultimo numero. Proposta: contare i
-  giri di fila senza valore e, oltre `NET_RESCAN`, tornare a "non ancora".
+  prima, la voce resta allo stato del primo clic. La scrittura dura meno di 1 ms: serve un registro fermo. Non corretto
+  (prompt 231): vuole un meccanismo nuovo alla chiusura, cioè nascondere la finestra e aspettare la scrittura (come fa
+  lo scambio dell'exe) o scrivere dal thread dell'interfaccia; un secondo thread non basta, muore col processo.
 - [ ] **[z]t: la domanda del nome di un handle può fermare il thread** (controllo del prompt 075, il
   12/12, probabile, mai visto). `handlePath` (`app/z-t/aperti.cpp`) chiama
   `GetFinalPathNameByHandleW` su una copia dell'handle di un altro processo: su un file aperto in
@@ -119,14 +114,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   aggiorna più (`detAsked` resta pieno) o la lista resta su "Cerco chi lo tiene aperto…". La
   strada: la domanda su un thread di servizio con un'attesa massima, che si abbandona se non torna
   (un meccanismo nuovo: un prompt suo).
-- [ ] **[z]t: l'anello di "Cerco chi lo tiene aperto…" non dura un giro** (controllo del prompt 075,
-  sicuro). DESIGN comune §5 vuole almeno un giro (`SPIN_PERIOD`); un file con il Restart Manager
-  arriva in 40–70 ms e l'anello è un lampo. La strada: tenere i risultati fino a un giro dalla
-  partenza (`core/update.cpp` lo fa con `checkAt`).
-- [ ] **[z]t: la cache del dettaglio tiene l'elenco dei file aperti di 64 processi** (controllo del
-  prompt 075, dubbio). Con i diritti e la sezione aperta, processi con migliaia di file (System, i
-  browser) possono fare qualche MB di stringhe. La strada: i file solo nella voce del processo col
-  cursore, o un tetto per voce; prima misurare.
+- [ ] **Due casi di `zt-blocco-prova.py` caduti una volta nel giro intero, causa non dimostrata** (prompt 230 e
+  231): «chiusura gentile di una finestra che non si chiude: nessuna «Chiusura…»» e «figlio in vista: sparito il
+  padre il cursore va sul figlio che chiede». Passano da soli e nel giro intero del 231 (65 su 65). Ipotesi, non
+  provata: il PC era in uso in quel giro (il terzo caso caduto lo diceva), e il mouse vero sopra la finestra di prova
+  toglie la conferma, come in DESIGN. Se ricapitano, il primo ora stampa che cosa ha visto.
 - [ ] **Le due prove della casella del filtro rifanno le stesse parti** (controllo del prompt 184).
   `filtro-casella-prova.py` ([z]f, su `dev-zf` dal prompt 183) e `zt-filtro-casella-prova.py` hanno ciascuna la
   sua `Finestra` (messaggi, `lontano`, `vedi`, `resta`), `ritaglio`, `letti` e il giro di `--caso`. Una correzione

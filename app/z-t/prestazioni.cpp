@@ -4,6 +4,15 @@
 // (onProcs) con un campione al secondo, il costo delle letture per F12 e il registro, e la pagina: la
 // griglia dei grafici al posto della tabella, lo scorrimento, "Per processore", i tooltip e il menu.
 
+// La lettura di I/O (o della rete) ha smesso: il grafico ricomincia vuoto, come il totale che torna a "non
+// ancora" (onProcs); altrimenti mostrerebbe fermi i campioni vecchi come se fossero gli ultimi secondi.
+// Proposta
+static void perfForget(bool io) {
+    Perf& f = A.perf;
+    GraphHist& g = io ? f.io : f.net;
+    if (g.n) graphInit(g, ui::HIST_N, 2);
+}
+
 // Un campione per grafico, dai totali di adesso (A.tot), solo nei giri con le differenze. Un valore
 // che non c'è ancora (-1: I/O e rete prima della terza lettura) non entra: il grafico non inventa
 // valori (DESIGN comune §7). each, gpu: questo giro ha letto la CPU per processore, la GPU

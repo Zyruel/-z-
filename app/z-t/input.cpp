@@ -439,6 +439,17 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         T.kind = TIP_DET_CUT; T.index = c; T.mx = x; T.my = y;
         if (appTipBuild()) r = (LRESULT)T.title.size();
         tipHide();
+    } else if (wp == 20) { // lp 1: dischi e rete non si leggono più (totali.cpp); 0: come prima
+        InterlockedExchange(&g_devSysFail, lp != 0);
+        r = 1;
+    } else if (wp == 21) { // 1, + 1 se il totale I/O ha un valore, + 2 se ce l'ha la rete
+        r = 1 + (A.tot.ioBps >= 0 ? 1 : 0) + (A.tot.netBps >= 0 ? 2 : 0);
+    } else if (wp == 22) { // chi tiene aperto il percorso del filtro: lo stato (HOLD_*), + 10 se la ricerca è partita
+        r = A.holdState + (A.holdGen ? 10 : 0);
+    } else if (wp == 23) { // 1, + 1 se il grafico di I/O ha campioni, + 2 se li ha quello della rete
+        r = 1 + (A.perf.io.count > 0 ? 1 : 0) + (A.perf.net.count > 0 ? 2 : 0);
+    } else if (wp == 24) { // quanto è durata l'ultima ricerca di chi tiene aperto, senza l'attesa dell'anello: ms + 1
+        r = (LRESULT)A.holdMs + 1;
     } else if (wp == 19) { // 2 se si vede «caricamento…», se no 1
         r = A.footLoading ? 2 : 1;
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1

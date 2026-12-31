@@ -47,6 +47,9 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     giro, la memoria da `GlobalMemoryStatusEx` a ogni giro; I/O e rete come differenza dei
     contatori, con gli stessi `diff` e `soon` della CPU. La prima lettura, che il primo frame
     aspetta, legge solo la memoria: dischi e rete (e `iphlpapi.dll`) cominciano dalla seconda;
+  - **I/O o rete che mancano:** un giro senza il valore tiene quello di prima; oltre `NET_RESCAN`
+    giri di fila (`ioMiss`, `netMiss` in `onProcs`) tornano a -1, "non ancora", e `perfForget` svuota
+    il loro grafico;
   - i dischi dei totali: ogni `\\.\PhysicalDrive0…15` si apre senza accesso, si legge con
     `IOCTL_DISK_PERFORMANCE` (byte, e `IdleTime` su `QueryTime` per il tempo attivo) e si chiude a
     ogni giro, così un handle non impedisce di espellere una chiavetta e un disco inserito dopo
@@ -67,8 +70,10 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     il nome e la memoria dedicata totale vengono da DXGI per LUID (`sysGpuNames`), e una scheda
     senza nome e senza memoria dedicata non ha il grafico. `pdh.dll` si carica, con l'apertura
     della query (`sysGpuOpen`), nel giro dopo il primo con le differenze: non ritarda la prima
-    stima della CPU. I costi vanno in `SysCost` (F12, `perfCost`; nel registro oltre `LOG_GPU` e
-    `LOG_GPU_OPEN`);
+    stima della CPU;
+  - i costi della GPU vanno in `SysCost` (F12, `perfCost`; nel registro oltre `LOG_GPU` e
+    `LOG_GPU_OPEN`). Se i contatori non si aprono il registro scrive "GPU: contatori non aperti"
+    con il codice (`sysGpuFail`); la build di prova lo fa a richiesta con `ZF_PDH_GUASTO`;
   - `DISK_PERFORMANCE` e `MIB_IF_ROW2` sono definite in `totali.cpp` (base.h è l'unico che include
     file di sistema, tranne `restartmanager.h` in `aperti.cpp`), con `static_assert` sulle posizioni misurate con l'SDK;
   - il risultato (`ProcSnap`) va alla finestra con `workPost` e una generazione di `workGen`.
@@ -270,7 +275,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     `detailRequest` lo rilegge.
   - **Chi tiene aperto un percorso:** il filtro che comincia come un percorso (`holdIsPath`) passa a
     `holdCheck`, che dopo `HOLD_DELAY` (subito per un file trascinato, `WM_DROPFILES`) fa partire
-    `holdRun` con una generazione (`workGen`).
+    `holdRun` con una generazione (`workGen`). Con le animazioni, `holdRun` aspetta fino a
+    `SPIN_PERIOD` dalla partenza prima di consegnare, così l'anello fa almeno un giro.
   - **Sul thread:** un file con il Restart Manager (`rstrtmgr.dll` caricata lì al primo uso; dà PID e
     ora di avvio, cioè la chiave); se risponde con un errore (le DLL di sistema: errore 6) i moduli
     dei processi (`K32EnumProcessModulesEx`) e gli handle con lo stesso percorso; una cartella (il
@@ -343,7 +349,14 @@ aperto (thread)" e "dettaglio (thread)"):
 
 - chi tiene aperto un file 67 ms (Restart Manager), `explorer.exe` 70 ms (Restart Manager), una
   cartella 60–80 ms (gli handle), `kernel32.dll` 94 ms (Restart Manager con l'errore 6, poi moduli e
-  handle: 121 processi). Non aspetta nessuno: la lista ha l'anello finché il thread cerca;
+  handle: 121 processi). L'interfaccia non aspetta: la lista ha l'anello finché il thread cerca e,
+  con le animazioni, per almeno un giro (`SPIN_PERIOD`), quindi questi sono i tempi della ricerca e
+  non quelli che si vedono;
+- la cache del dettaglio (`DETAIL_CACHE`, 64 processi) con gli elenchi dei file aperti non pesa
+  (31/12/2026, sola lettura degli handle di tutti i processi: 6674 handle di file, percorsi di 102
+  caratteri in media): al più 170 KB per un processo (525 file), 430 KB per i 64 più pesanti tra quelli
+  apribili senza diritti, circa 1,2 MB anche contando ogni handle di tutti (64 processi, 4772 handle).
+  Per questo non c'è un tetto per voce;
 - il dettaglio con la sezione dei file aperti 11–20 ms sul thread (14,9 ms con 9 file), contro 1,2 ms
   senza: l'elenco di tutti gli handle è la parte grande;
 - il frame resta lo stesso: preparazione 0,15–0,24 ms, disegno del pannello 0,05–0,06 ms con l'elenco
@@ -649,22 +662,18 @@ negli argomenti, `riavvio-<pid>.txt` si cancella e basta), l'attesa dello scambi
 due avvii isolati a 94–99 ms (causa non cercata); frame 0,10 ms di mediana, 0,15 al 90%.
 `updStartup` parte dopo il primo frame.
 
-## Cosa chiede al motore
+## Cosa usa del motore
 
-Per il piano del motore: ciò che [z]t usa di [z]f, oltre a finestra, cornice, tema,
-ciclo dei messaggi, F12, registro dei rallentamenti, impostazioni con `saveDataAsync`, `notice` e
-aggiornamento con il prefisso `z-t-v`.
+Di `core/`, oltre a finestra, cornice, tema, ciclo dei messaggi, F12, registro dei rallentamenti,
+impostazioni con `saveDataAsync`, `notice` e aggiornamento con il prefisso `z-t-v`:
 
-- **Tabella generica**, il pezzo più grande:
-  - colonne con una funzione che dà il valore della riga, una che dà il testo e il confronto per
-    l'ordine; numeri a destra; menu delle colonne, larghezze trascinabili, virtualizzazione;
-  - righe riconosciute da una chiave (PID più ora di avvio), non dalla posizione: selezione,
-    cursore e hover seguono la riga a ogni aggiornamento (come `remapByName` per i nomi);
-  - valori che cambiano ogni secondo senza rifare la tabella, e **ordine fermo**: la permutazione
-    resta finché la tabella non la libera, le righe nuove in fondo, quelle finite in `C_FAINT`;
-  - filtro per testo e per colonna con le fasce di valori (`TableFilter`, `tableValues`, in
-    `core/table.h`); gruppi con i totali delle colonne dei numeri nell'intestazione.
-  - [z]t usa tutto questo dal motore com'è. `TABLE_COLS` è 24 (il tetto vero è 32: le maschere di
+- **La tabella**, il pezzo più grande: colonne con il valore, il testo e il confronto per l'ordine,
+  numeri a destra, menu delle colonne, larghezze trascinabili, virtualizzazione; filtro per testo e
+  per colonna con le fasce di valori (`TableFilter`, `tableValues`, in `core/table.h`), gruppi con i
+  totali delle colonne dei numeri nell'intestazione. Di [z]t sono le righe riconosciute da una chiave
+  (PID più ora di avvio) e l'**ordine fermo** con i valori che cambiano ogni secondo: le righe nuove
+  in fondo, quelle finite in `C_FAINT`.
+  - [z]t usa la tabella dal motore com'è. `TABLE_COLS` è 24 (il tetto vero è 32: le maschere di
     colonna sono `uint32_t`), e le 17 colonne di [z]t ci stanno. Due cose che il motore non dà e a
     cui [z]t ha rimediato da sé:
     - **"Raggruppa per…"** (`tableMenuGroups`) elenca le colonne raggruppabili con il loro titolo:

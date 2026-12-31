@@ -98,7 +98,7 @@ constexpr double LOG_HOLD = 600;
 // I totali della barra laterale (totali.cpp, DESIGN §3): i dischi fisici cercati (\\.\PhysicalDrive0…N, i
 // numeri possono avere buchi), e sotto MEM_GB_DEC GB di memoria in tutto la memoria si scrive con un decimale
 constexpr int DISK_MAX = 16;
-constexpr int NET_RESCAN = 10;     // ogni quanti giri si rifà l'elenco delle schede di rete (una scheda nuova compare entro 10 s)
+constexpr int NET_RESCAN = 10;     // ogni quanti giri si rifà l'elenco delle schede di rete (una scheda nuova compare entro 10 s); anche quanti giri di fila un totale I/O o Rete può mancare prima di tornare "non ancora"
 constexpr double MEM_GB_DEC = 10;
 // Le letture di Prestazioni (totali.cpp, DESIGN §7): al più GPU_ENGINES motori per scheda (misurati 15 sulla
 // RTX, 25 su una scheda dello schermo remoto; quelli oltre non contano). Nel registro un giro di PDH oltre

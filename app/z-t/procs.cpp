@@ -599,9 +599,24 @@ static void onProcs(ProcSnap* raw) {
     A.tot.procs = s->tot.procs;
     A.tot.threads = s->tot.threads;
     // Un valore che questo giro non ha (-1: una scheda appena trovata, GetIfTable2 che non risponde)
-    // lascia quello di prima, invece di svuotare il totale per un secondo
+    // lascia quello di prima, invece di svuotare il totale per un secondo. Se non torna più (oltre NET_RESCAN giri
+    // di fila: GetIfTable2 che fallisce sempre, nessun disco che risponde) il totale e il suo grafico tornano a
+    // "non ancora": meglio del numero vecchio per sempre
     if (s->diff) {
         if (s->tot.cpu >= 0) A.tot.cpu = s->tot.cpu;
+        if (s->tot.ioBps >= 0) A.ioMiss = 0;
+        else if (++A.ioMiss == ui::NET_RESCAN + 1) {
+            A.tot.ioBps = A.tot.ioRead = A.tot.ioWrite = -1;
+            A.tot.ioActive = -1;
+            perfForget(true);
+        }
+        if (s->tot.netBps >= 0) A.netMiss = 0;
+        else if (++A.netMiss == ui::NET_RESCAN + 1) {
+            A.tot.netBps = A.tot.netIn = A.tot.netOut = -1;
+            A.tot.netUse = -1;
+            A.tot.netLink = 0;
+            perfForget(false);
+        }
         if (s->tot.ioBps >= 0) {
             A.tot.ioBps = s->tot.ioBps;
             A.tot.ioRead = s->tot.ioRead;

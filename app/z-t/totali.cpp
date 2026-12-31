@@ -180,6 +180,10 @@ static void sysCpuEach(SysReader& r, SysTotals& t, bool diff) {
     r.cpuPrev.swap(r.cpuNow);
 }
 
+// Se i contatori non si aprono il registro lo dice, col codice (PDH o di Windows): il grafico manca come senza
+// scheda, o, se non si apre solo quello della memoria, la memoria dedicata in uso resta a 0
+static void sysGpuFail(unsigned code) { hitchLog("GPU: contatori non aperti", code, 0); }
+
 // pdh.dll e la query dei due contatori, una volta (la prima apertura di Prestazioni): se qualcosa non
 // riesce niente GPU, e non si riprova. I nomi inglesi dei contatori valgono in ogni lingua di Windows
 // load: quanto è costato il caricamento di pdh.dll, a parte dall'apertura della query (il lock del loader
@@ -189,14 +193,20 @@ static void sysGpuOpen(SysReader& r, double& load) {
     double t0 = nowMs();
     HMODULE m = LoadLibraryExW(L"pdh.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     load = nowMs() - t0;
-    if (!m) return;
+#ifdef ZF_DEV
+    // La prova (zt-blocco-prova.py): come se pdh.dll non ci fosse
+    if (GetEnvironmentVariableW(L"ZF_PDH_GUASTO", nullptr, 0)) { sysGpuFail(ERROR_MOD_NOT_FOUND); return; }
+#endif
+    if (!m) { sysGpuFail(GetLastError()); return; }
     PFN_PdhOpen open = (PFN_PdhOpen)GetProcAddress(m, "PdhOpenQueryW");
     PFN_PdhAdd add = (PFN_PdhAdd)GetProcAddress(m, "PdhAddEnglishCounterW");
     r.pdh.collect = (PFN_PdhCollect)GetProcAddress(m, "PdhCollectQueryData");
     r.pdh.array = (PFN_PdhArray)GetProcAddress(m, "PdhGetFormattedCounterArrayW");
-    if (!open || !add || !r.pdh.collect || !r.pdh.array || open(nullptr, 0, &r.pdh.q) != 0) { r.pdh.q = nullptr; return; }
-    if (add(r.pdh.q, L"\\GPU Engine(*)\\Utilization Percentage", 0, &r.pdh.eng) != 0) r.pdh.eng = nullptr;
-    if (add(r.pdh.q, L"\\GPU Adapter Memory(*)\\Dedicated Usage", 0, &r.pdh.mem) != 0) r.pdh.mem = nullptr;
+    if (!open || !add || !r.pdh.collect || !r.pdh.array) { sysGpuFail(ERROR_PROC_NOT_FOUND); return; }
+    PdhStatus s = open(nullptr, 0, &r.pdh.q);
+    if (s != 0) { r.pdh.q = nullptr; sysGpuFail((unsigned)s); return; }
+    if ((s = add(r.pdh.q, L"\\GPU Engine(*)\\Utilization Percentage", 0, &r.pdh.eng)) != 0) { r.pdh.eng = nullptr; sysGpuFail((unsigned)s); }
+    if ((s = add(r.pdh.q, L"\\GPU Adapter Memory(*)\\Dedicated Usage", 0, &r.pdh.mem)) != 0) { r.pdh.mem = nullptr; sysGpuFail((unsigned)s); }
 }
 
 // Le schede da DXGI: nome e memoria dedicata, per LUID. dxgi.dll è già nel processo per Direct3D; le schede
@@ -319,6 +329,10 @@ static void sysGpuRead(SysReader& r, SysTotals& t) {
         }
 }
 
+#ifdef ZF_DEV
+static volatile LONG g_devSysFail = 0; // la prova: scritto dalla finestra, letto dal thread
+#endif
+
 // Un giro: memoria sempre; I/O e rete come differenza con il giro di prima, se diff (lo stesso criterio
 // della CPU dei processi: la lettura di prima non è troppo vecchia). el: ms dal giro di prima. In un giro
 // troppo vicino (soon) i contatori di prima restano, come prev in procsRead: il giro dopo misura su tutto
@@ -336,6 +350,9 @@ static void sysReadBase(SysReader& r, SysTotals& t, bool diff, bool soon, bool f
         t.commit = ms.ullTotalPageFile - std::min(ms.ullTotalPageFile, ms.ullAvailPageFile);
     }
     if (soon || first) return;
+#ifdef ZF_DEV
+    if (g_devSysFail) return; // la prova: dischi e rete non si leggono più (devAsk, input.cpp)
+#endif
     double sec = el / 1000.0;
     // I dischi: byte letti e scritti, e la parte del tempo non inattiva (IdleTime e QueryTime in 100 ns).
     // Ogni disco si apre senza accesso (basta per i contatori, senza diritti), si legge e si chiude a ogni
@@ -390,7 +407,9 @@ static void sysReadBase(SysReader& r, SysTotals& t, bool diff, bool soon, bool f
         r.ifAge = 0;
         r.ifs.clear();
         NetIfTable* it = nullptr;
-        if (r.ifTable(&it) != NO_ERROR || !it) { r.ifAge = -1; return; } // si riprova al prossimo giro: l'elenco vuoto varrebbe "nessuna scheda", cioè Rete 0
+        // Si riprova al prossimo giro: l'elenco vuoto varrebbe "nessuna scheda", cioè Rete 0. I contatori di prima si
+        // buttano, o il primo giro riuscito conterebbe tutti i giri persi divisi per l'intervallo di uno solo
+        if (r.ifTable(&it) != NO_ERROR || !it) { r.ifAge = -1; r.nets.clear(); return; }
         for (ULONG i = 0; i < it->n; i++)
             if ((it->rows[i].flags & 3) == 1 && it->rows[i].type != 24) r.ifs.push_back(it->rows[i]);
         r.freeMib(it);

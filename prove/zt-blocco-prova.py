@@ -384,7 +384,7 @@ def main():
         w_().scegli("zqj-finto", [p])
         segna()
         w_().canc()
-        ok(nome, p.vivo() and fermato())
+        ok(nome, p.vivo() and fermato(), (p.vivo(), w_().chiedi(1), w_().chiedi(3), righe_registro(stato["da"])))
 
     @caso("termina: Canc due volte sulla copia")
     def termina(nome):
@@ -1369,6 +1369,53 @@ def main():
         ok(nome, servizi == 2 and avvio == 2 and dopo, (servizi, avvio, dopo))
         w.con([CTRL], ord("1"))
         time.sleep(1.0)
+
+    # --- letture, cache e riapertura (prompt 231) -------------------------------------------------
+    @caso("contatori della GPU che non si aprono: lo dice il registro")
+    def gpu_guasta(nome):
+        da = os.path.getsize(LOG) if os.path.exists(LOG) else 0
+        con_pannello(args=["--parte=prestazioni"], ZF_PDH_GUASTO="1")
+
+        def scritto():
+            with open(LOG, "rb") as f:
+                f.seek(da)
+                return "GPU: contatori non aperti" in f.read().decode("utf-8", "replace")
+
+        ok(nome, aspetta(scritto, 10.0))
+
+    @caso("dischi e rete che non si leggono più: I/O e Rete tornano «non ancora»")
+    def totali_fermi(nome):
+        w = con_pannello()
+        letti = aspetta(lambda: w.chiedi(21) == 4, 10.0)
+        w.chiedi(20, 1)
+        try:
+            time.sleep(3.0)  # qualche giro senza valore: resta quello di prima
+            tenuti = w.chiedi(21) == 4
+            vuoti = aspetta(lambda: w.chiedi(21) == 1, 16.0) and w.chiedi(23) == 1  # totali e grafici
+        finally:
+            w.chiedi(20, 0)
+        tornati = aspetta(lambda: w.chiedi(21) == 4, 10.0)
+        ok(nome, letti and tenuti and vuoti and tornati, (letti, tenuti, vuoti, tornati))
+
+    @caso("«Cerco chi lo tiene aperto…»: l'anello dura almeno un giro")
+    def anello(nome):
+        w = con_pannello(impostazioni=C["IMPOSTAZIONI"].replace("animazioni=0", "animazioni=1"))
+        w.testo(PROVA)
+        inizio = None
+        fine = time.monotonic() + 6
+        while time.monotonic() < fine:
+            v = w.chiedi(22)
+            if inizio is None and v == 11:
+                inizio = time.monotonic()
+            elif inizio is not None and v != 11:
+                break
+            time.sleep(0.01)
+        durata = 0 if inizio is None else time.monotonic() - inizio
+        # SPIN_PERIOD è 0,9 s (con animazioni=0 l'anello non ha un minimo). La ricerca da sola deve durare molto meno,
+        # o il caso passerebbe anche senza l'attesa
+        cercato = w.chiedi(24) - 1
+        ok(nome, durata >= 0.8 and w.chiedi(22) == 12 and cercato < 500, (round(durata, 3), w.chiedi(22), cercato))
+        w.tasto(ESC)
 
     @caso("[z]t-dev chiude sé stesso")
     def se_stesso(nome):

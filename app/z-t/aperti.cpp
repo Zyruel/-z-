@@ -89,7 +89,7 @@ static void openFilesOf(DWORD pid, uint64_t created, std::vector<std::wstring>& 
 // degli altri utenti); per una cartella, che il Restart Manager non prende (errore 5), gli handle che
 // cominciano con il suo percorso; per le DLL di sistema, dove il Restart Manager risponde con l'errore 6, i
 // moduli dei processi. Le ultime due vedono solo i processi che si aprono: senza diritti quelli dell'utente
-struct HoldReq { HWND hwnd; uint64_t gen; std::wstring path; };
+struct HoldReq { HWND hwnd; uint64_t gen; std::wstring path; DWORD minMs; }; // minMs: l'anello fa almeno un giro
 struct HoldRes {
     uint64_t gen = 0;
     std::vector<uint64_t> keys;  // PID e ora di avvio (procKey): un PID riusato durante la ricerca non entra
@@ -249,6 +249,9 @@ static void holdRun(std::unique_ptr<HoldReq> r) {
         holdHandles(fin, false, res->keys, res->partial, res->failed);
     }
     res->ms = nowMs() - t0;
+    // L'anello gira almeno un giro (DESIGN comune §5): un file col Restart Manager arriva in 40–70 ms e sarebbe
+    // un lampo. Si aspetta qui, sul thread, così la finestra non ha uno stato "arrivato ma non ancora"
+    if (res->ms < r->minMs) Sleep((DWORD)(r->minMs - res->ms));
     HWND hw = r->hwnd;
     workPost<WM_APP_HOLD>(hw, res.release());
 }
@@ -280,7 +283,7 @@ static void holdTimer() {
     KillTimer(UI.hwnd, TIMER_HOLD);
     if (A.holdState != HOLD_BUSY) return;
     uint64_t gen = workGen();
-    std::unique_ptr<HoldReq> r(new HoldReq{ A.hwnd, gen, A.holdPath });
+    std::unique_ptr<HoldReq> r(new HoldReq{ A.hwnd, gen, A.holdPath, UI.animations ? (DWORD)ui::SPIN_PERIOD : 0 });
     UI.dirty = true; // l'anello compare da qui: WM_TIMER non ridisegna da solo
     if (workStart<holdRun>(r)) A.holdGen = gen;
     else { A.holdState = HOLD_FAILED; workStartFailed(L"Impossibile cercare chi tiene aperto il percorso"); }

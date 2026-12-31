@@ -37,7 +37,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   (quelle accese) e Prestazioni, con un clic si passa da una all'altra e, in fondo, i totali del PC
   con la barra d'uso, aggiornati ogni secondo: CPU, Memoria (in uso su totale), I/O dei dischi (la
   barra è il tempo attivo del disco più occupato) e Rete (la barra è la parte usata del
-  collegamento). Il tooltip di un totale dice che cosa conta, e un clic porta al suo grafico in
+  collegamento). Se la lettura di I/O o Rete smette, il totale torna vuoto invece di restare
+  sull'ultimo numero. Il tooltip di un totale dice che cosa conta, e un clic porta al suo grafico in
   Prestazioni, che si accende per un istante. Ctrl+1, 2, 3 e 4 passano da una parte all'altra. Il bordo si trascina (doppio clic: la
   larghezza predefinita) e Ctrl+B la nasconde e la riapre, come in [z]f.
 - **Servizi:** la tabella di tutti i servizi con Nome, Stato ("Avviato", "Fermo"), Avvio e PID, e
