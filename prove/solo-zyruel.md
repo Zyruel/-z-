@@ -36,6 +36,8 @@ importante)` o `(lavoro, importante)`.
   finestra: la casella non c'è più e Canc chiede «Terminare?». **Prima di premerlo** guarda se dopo il rilascio [z]t è
   la finestra con la tastiera: se non lo è, Canc andrebbe a Esplora file e lì eliminerebbe il file trascinato (non
   premerlo). Deciso il 24/12/2026: se succede, [z]t viene in primo piano al rilascio (`da-sistemare.md`).
+  **Da [z]f succede** (Claude, 31/12, mouse vero): dopo il rilascio la tastiera resta a [z]f. La prova da Esplora file
+  serve dopo la correzione.
 
 ## [z]t: l'icona "[t]" (prompt 105, z-t-dev, dicembre 2026)
 
@@ -50,7 +52,8 @@ cattura, quindi barra del titolo e barra delle applicazioni non le ha viste ness
 
 Claude ha provato accendere e spegnere solo su chiavi di prova (`--avvio-prova=<chiave>`, sotto
 `HKCU\Software\z-t-prova`): il tuo registro l'ha soltanto letto. Meglio su una voce che non serve
-all'avvio (la si rimette com'era subito dopo).
+all'avvio (la si rimette com'era subito dopo). Serve `build\z-t.exe` ricompilato (`build.bat z-t`): `z-t-dev.exe` rifiuta
+le app di avvio vere («Build di prova: …», prompt 218).
 - [ ] (Zyruel) l'elenco di [z]t è quello di Gestione attività, scheda App di avvio: le stesse voci, gli
       stessi stati. Da guardare: le voci di Citrix in `HKLM\…\Run` (Analytics, Connection Center,
       Redirector, Device Posture) per [z]t sono accese, perché `StartupApproved\Run` non le nomina; le
@@ -67,7 +70,8 @@ all'avvio (la si rimette com'era subito dopo).
 ## [z]t: Servizi, le azioni (prompt 076, fase 2, z-t-dev, dicembre 2026)
 
 Servono i diritti e servizi veri: Claude non avvia né ferma i servizi del tuo PC. Meglio su un servizio
-che non serve in quel momento (per esempio "Spooler di stampa" senza stampe in corso).
+che non serve in quel momento (per esempio "Spooler di stampa" senza stampe in corso). Serve `build\z-t.exe`
+ricompilato (`build.bat z-t`): `z-t-dev.exe` rifiuta ogni servizio («Build di prova: …», prompt 218).
 - [ ] (Zyruel) "Riavvia come amministratore" dal menu di una riga dei Servizi, con un filtro scritto:
       accettando, [z]t si riapre sui Servizi con lo stesso filtro e lo scudo in `C_ACCENT`.
 - [ ] (Zyruel) con i diritti, Ferma su un servizio avviato: la riga dice "Arresto…" subito, poi
@@ -80,12 +84,32 @@ che non serve in quel momento (per esempio "Spooler di stampa" senza stampe in c
       avvia"; il tipo di avvio non cambia.
 - [ ] (Zyruel) con i diritti, più righe scelte (avviate e ferme insieme): Avvia agisce solo sulle
       ferme, Ferma solo sulle avviate, e l'avviso conta i servizi.
+- [ ] (Zyruel) con i diritti, filtro Stato "Avviato" e gruppi per Avvio, il mouse sulla tabella: fermato un servizio dal
+      menu, la riga resta finché il mouse è sulla tabella; un clic su un'intestazione di gruppo chiude e apre solo quel
+      gruppo; uscendo dalla tabella la riga sparisce (Claude, 31/12: lo stesso sulle App di avvio, su chiavi finte, va bene).
+- [ ] (Zyruel) con i diritti, un servizio fermato con il mouse fermo sul suo PID: mano e sottolineatura spariscono
+      (Claude, 31/12: mano, `C_TEXT` e sottolineatura sul PID, niente sulla cella vuota e a sinistra del numero).
+
+## [z]t: file aperti, con i diritti (prompt 075, z-t-dev, dicembre 2026)
+
+Claude ha provato il trascinamento da [z]f senza diritti (31/12: uno e più file, con l'avviso).
+- [ ] (Zyruel) [z]t con i diritti (lo scudo) e un file trascinato da Esplora file o da [z]f, che non li hanno: il
+      trascinamento arriva;
+- [ ] (Zyruel) con i diritti, una cartella e una DLL di sistema trovano anche i processi degli altri utenti, e
+      l'avviso "Senza diritti si cerca solo tra i processi dell'utente" non compare.
+
+## [z]t: Prestazioni, il lampeggio (prompt 101, z-t-dev, dicembre 2026)
+
+- [ ] (Zyruel) un clic su CPU nella barra laterale: il lampeggio del grafico è un istante, non un colpo (Claude, 31/12:
+      il fondo si accende appena e in circa 0,1 s sbiadisce).
 
 ## [z]t: la barra laterale con Processi e i totali (prompt 095, z-t-dev, dicembre 2026)
 
 - [ ] (Zyruel) la barra di Rete si riempie scaricando un file grande, e il numero di Rete è quello di
       Gestione attività (non due o tre volte tanto: le interfacce filtro non contano); con il cavo
       staccato o il Wi-Fi spento Rete dice "0 KB/s";
+- [ ] (Zyruel) una chiavetta USB inserita con [z]t aperto si espelle senza "dispositivo in uso", e la sua copia fa
+      salire I/O;
 - [ ] (Zyruel) a 175%: l'aspetto della barra, l'ordine delle voci e dei totali e le parole delle
       etichette (DESIGN §3, *Proposta*).
 
@@ -107,7 +131,9 @@ contengono altro, la richiesta di Windows vuole la tua mano):
       di Windows: terminarne uno critico ferma il PC con una schermata blu); le impostazioni dell'istanza con i
       diritti sono quelle di `%APPDATA%` dell'utente che ha accettato;
 - [ ] (Zyruel) **Processi critici, con i diritti:** un solo Canc su `csrss.exe` deve dare l'avviso "è indispensabile a
-      Windows" e nessuna domanda; se compare "Terminare?" non ripremere: Esc, e scriverlo in `da-sistemare.md`;
+      Windows" e nessuna domanda; se compare "Terminare?" non ripremere: Esc, e scriverlo in `da-sistemare.md`. Serve
+      `build\z-t.exe` ricompilato da `d9a4c6b` o dopo: `z-t-dev.exe` risponde "Build di prova: …" (`devRows` viene prima del
+      controllo), e una build più vecchia non ha la protezione, quindi con quella non si preme;
 - [ ] (Zyruel) il giudizio a occhio sulle parole ("Chiusura…", "Terminare?", "Sospeso", "Affinità
       di … cambiata", "Riavvia come amministratore"), sull'attesa di 2 s (`CLOSE_WAIT`) e sul posto
       dello scudo (`docs/z-t/DESIGN.md` §5, segnati Proposta).

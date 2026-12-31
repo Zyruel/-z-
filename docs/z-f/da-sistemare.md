@@ -127,9 +127,20 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **[z]t: dopo un file trascinato la finestra può non avere la tastiera** (controllo del prompt 187; deciso da
   Zyruel il 24/12/2026: prima la prova a mano, in `prove\solo-zyruel.md`; se succede, al rilascio [z]t viene in primo
   piano (`SetForegroundWindow`; Windows può rifiutare), altrimenti resta com'è e la voce si toglie; motivo: il file si
-  trascina proprio per arrivare a quei processi, e non si corregge un difetto mai visto). Dal codice, non provato:
-  `WM_DROPFILES` (`app/z-t/input.cpp`) non attiva la finestra; se Windows lascia davanti quella da cui si è
-  trascinato, Canc va a lei, e da [z]f o da Esplora file elimina il file scelto lì.
+  trascina proprio per arrivare a quei processi, e non si corregge un difetto mai visto). **Succede** (prove a schermo
+  del 31/12, mouse vero): `file-01.txt` trascinato da una finestra di [z]f su [z]t, il processo che lo tiene aperto è
+  trovato, ma davanti resta [z]f (`GetForegroundWindow`, due volte su due): Canc va a lei ed elimina il file scelto lì.
+  `WM_DROPFILES` (`app/z-t/input.cpp`) non attiva la finestra. Da Esplora file non è provato.
+- [ ] **[z]t: Esc nel filtro porta il cursore sulla prima riga** (prove a schermo del 31/12). Filtro `processo-prova`,
+  un clic su un processo, Esc: la riga resta selezionata ma il cursore (e il pannello di dettaglio) passa al primo processo
+  della lista, e la lista torna in cima. `filterChanged` (`app/z-t/input.cpp`) mette sempre `A.sel = 0`. In [z]f Esc lascia
+  il cursore sulla sua voce (`rebuildView(true)`); il DESIGN di [z]t §4 dice «selezione e cursore seguono il
+  processo». *Proposta*: come [z]f (D-045), il cursore resta togliendo o accorciando il filtro e va al primo solo scrivendo.
+- [ ] **[z]t: il cursore del mouse è indietro di un movimento** (prove a schermo del 31/12, piccolo). Un solo salto del
+  mouse su un totale della barra laterale o sul suo bordo: l'elemento si accende e il tooltip compare, ma il cursore resta la
+  freccia finché il mouse non si muove di nuovo; col mouse mosso a mano si vede di rado. `WM_SETCURSOR`
+  (`app/z-t/input.cpp`) arriva prima di `WM_MOUSEMOVE` e legge l'hover di prima (`A.sideEdgeHover`, `UI.sidebar.hover`…);
+  campo del filtro e versione chiedono già il punto di adesso (`GetCursorPos`). Proposta: lo stesso per gli altri.
 - [ ] **[z]t: un totale fermo sull'ultimo valore se la sua lettura smette per sempre** (ricontrollo
   del prompt 095, il 12/12, dubbio, mai visto). `onProcs` (`app/z-t/procs.cpp`) copia I/O e Rete
   solo quando il giro li ha, così una scheda appena trovata non svuota Rete per un secondo. Se però
