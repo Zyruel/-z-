@@ -60,6 +60,7 @@ struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #include "servizi.cpp" // i servizi: lettura, righe della tabella, vista; il cambio di parte
 #include "run.cpp"    // le App di avvio: lettura, righe della tabella, interruttore, accendere e spegnere
 #include "azioni.cpp" // le azioni sui processi, il menu, la conferma sul posto, i diritti
+#include "nomi.cpp"   // il percorso di un handle di un altro processo, con un'attesa massima
 #include "aperti.cpp" // i file aperti: chi tiene aperto un percorso, quali file tiene aperti un processo
 #include "dettaglio.cpp" // il pannello di dettaglio
 #include "barra.cpp"  // la barra laterale: le parti e i totali

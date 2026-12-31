@@ -106,14 +106,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   prima, la voce resta allo stato del primo clic. La scrittura dura meno di 1 ms: serve un registro fermo. Non corretto
   (prompt 231): vuole un meccanismo nuovo alla chiusura, cioè nascondere la finestra e aspettare la scrittura (come fa
   lo scambio dell'exe) o scrivere dal thread dell'interfaccia; un secondo thread non basta, muore col processo.
-- [ ] **[z]t: la domanda del nome di un handle può fermare il thread** (controllo del prompt 075, il
-  12/12, probabile, mai visto). `handlePath` (`app/z-t/aperti.cpp`) chiama
-  `GetFinalPathNameByHandleW` su una copia dell'handle di un altro processo: su un file aperto in
-  modo sincrono con una lettura che non finisce (una cartella con `ReadDirectoryChangesW` sincrono)
-  aspetta il lock dell'oggetto. Il thread dell'interfaccia non aspetta, ma il dettaglio non si
-  aggiorna più (`detAsked` resta pieno) o la lista resta su "Cerco chi lo tiene aperto…". La
-  strada: la domanda su un thread di servizio con un'attesa massima, che si abbandona se non torna
-  (un meccanismo nuovo: un prompt suo).
+- [ ] **[z]t resta appeso all'uscita se un altro programma chiude un handle su cui [z]t è fermo** (controllo del
+  prompt 232, riprodotto con uno script, non nell'uso). Un programma legge una cartella in modo sincrono e da un
+  altro thread ne chiude l'handle senza uscire: la copia di `nomi.cpp` resta l'ultima, e chiuderla (anche alla
+  fine del processo) aspetta il lock dell'oggetto. La finestra si chiude, il processo `z-t.exe` resta finché quella
+  lettura finisce. Chiudere un handle mentre si legge è un errore dell'altro programma, e senza copia il nome non si
+  chiede: *Proposta* lasciare così.
 - [ ] **Due casi di `zt-blocco-prova.py` caduti una volta nel giro intero, causa non dimostrata** (prompt 230 e
   231): «chiusura gentile di una finestra che non si chiude: nessuna «Chiusura…»» e «figlio in vista: sparito il
   padre il cursore va sul figlio che chiede». Passano da soli e nel giro intero del 231 (65 su 65). Ipotesi, non

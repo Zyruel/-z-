@@ -1417,6 +1417,61 @@ def main():
         ok(nome, durata >= 0.8 and w.chiedi(22) == 12 and cercato < 500, (round(durata, 3), w.chiedi(22), cercato))
         w.tasto(ESC)
 
+    # --- un handle che non risponde (prompt 232) ---------------------------------------------------
+    # "blocca" tiene una cartella letta da un ReadDirectoryChangesW sincrono: chi ne chiede il nome aspetta finché
+    # il processo vive. Il processo si chiude comunque alla fine del caso (il giro qui sotto), e con lui la domanda
+    def bloccante():
+        """La cartella bloccata e il processo che la blocca, con il tempo di entrare nella lettura."""
+        d = tempfile.mkdtemp(prefix="zt-blocca-", dir=vuota_dir)
+        p = avvia(PROVA, "blocca", d)
+        time.sleep(0.5)
+        return d, p
+
+    @caso("un handle che non risponde: il dettaglio arriva lo stesso e dice che ne manca uno")
+    def nome_dettaglio(nome):
+        _, p = bloccante()
+        w = con_pannello(impostazioni=C["IMPOSTAZIONI"].replace("dettaglio=0", "dettaglio=1\nfile_aperti=1"))
+        w.scegli("processo-prova", [p])
+        aspetta(lambda: w.chiedi(25) != 0, 8.0)
+        v = w.chiedi(25)
+        ok(nome, v & 1 and v & 2 and v >> 2 >= 1, v)  # letti, ne manca uno, gli altri (la cartella di lavoro) ci sono
+        # Il thread non è fermo: il dettaglio di un altro processo arriva
+        q = avvia(FINTO, "dorme")
+        time.sleep(1.5)
+        w.scegli("zqj-finto", [q])
+        aspetta(lambda: w.chiedi(25) != 0, 8.0)
+        v = w.chiedi(25)
+        ok("un handle che non risponde: il dettaglio di un altro processo arriva, senza mancanze", v & 1 and not v & 2, v)
+        # [z]t stesso ha la copia su cui il thread è fermo: il suo dettaglio non la richiede
+        prima = w.chiedi(27)
+        w.scegli("z-t-dev", [w.io])
+        aspetta(lambda: w.chiedi(25) != 0, 8.0)
+        v = w.chiedi(25)
+        ok("un handle che non risponde: il dettaglio di [z]t non richiede la sua copia", v & 2 and w.chiedi(27) == prima, (v, prima, w.chiedi(27)))
+
+    @caso("un handle che non risponde: chi tiene aperto la cartella arriva, e la finestra si chiude")
+    def nome_cerca(nome):
+        d, _ = bloccante()
+        popen = subprocess.Popen([PROVA, "dorme"], cwd=d, creationflags=0x08000000)
+        q = Proc.apri(popen.pid)  # finisce col caso, come gli altri; la sua cartella di lavoro è il suo handle
+        q.popen = popen
+        time.sleep(0.5)
+        w = con_pannello()
+        fermi = []  # gli handle fermi dopo ogni giro: il secondo non richiede quello, e non se ne aggiunge un altro
+        for giro in ("primo", "secondo"):
+            w.tasto(ESC)
+            w.tasto(ESC)
+            aspetta(lambda: w.chiedi(26) < 1000, 12.0)  # l'avviso del giro prima non conta
+            w.testo(d)
+            aspetta(lambda: w.chiedi(22) == 12, 8.0)
+            stato_ricerca, v = w.chiedi(22), w.chiedi(26)
+            ok("un handle che non risponde: la ricerca (%s giro) trova chi ha la cartella e dice che ce ne possono essere altri" % giro,
+               stato_ricerca == 12 and v == 1002, (stato_ricerca, v, w.chiedi(24)))
+            fermi.append(w.chiedi(27) - 1)
+        ok("un handle che non risponde: cercato di nuovo non si richiede", fermi[0] >= 1 and fermi[1] == fermi[0], fermi)
+        U.PostMessageW(w.h, 0x0010, 0, 0)  # WM_CLOSE, con il thread abbandonato ancora fermo
+        ok(nome, aspetta(lambda: w.p.poll() is not None, 8.0))
+
     @caso("[z]t-dev chiude sé stesso")
     def se_stesso(nome):
         w = w_()

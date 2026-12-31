@@ -15,6 +15,8 @@
 //   famiglia chiude|ignora  la finestra di quel modo, e un figlio in "dorme": l'albero con e senza finestre
 //   protetto  come dorme, ma nega a tutti di terminarlo, sospenderlo e cambiargli priorità e affinità:
 //           il caso "senza diritti" (accesso negato). Finisce quando esiste build\processo-prova.fine
+//   blocca <cartella>  come dorme, con la cartella letta da un ReadDirectoryChangesW sincrono che non torna
+//           finché nessuno la cambia: chi chiede il nome di quell'handle aspetta il lock dell'oggetto (232)
 //
 // Compilare (da Bash, nella cartella del progetto):  cmd //c '.\build.bat prova prove\processo-prova.cpp user32.lib advapi32.lib'
 #define NOMINMAX
@@ -73,9 +75,27 @@ static void protect() {
         SetSecurityInfo(GetCurrentProcess(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, acl, nullptr);
 }
 
+// "blocca": il thread resta dentro la lettura sincrona (l'handle è aperto senza FILE_FLAG_OVERLAPPED), e con
+// lui resta preso il lock dell'oggetto file. Finisce col processo
+static DWORD WINAPI watchDir(void* dir) {
+    BYTE buf[1024];
+    DWORD got;
+    while (ReadDirectoryChangesW((HANDLE)dir, buf, sizeof(buf), FALSE, FILE_NOTIFY_CHANGE_FILE_NAME, &got, nullptr, nullptr)) {}
+    return 0;
+}
+
+static void block(const wchar_t* path) {
+    HANDLE dir = CreateFileW(path, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                             OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (dir == INVALID_HANDLE_VALUE) return;
+    HANDLE t = CreateThread(nullptr, 0, watchDir, dir, 0, nullptr);
+    if (t) CloseHandle(t);
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (__argc > 1) g_mode = __wargv[1];
     if (!wcscmp(g_mode, L"protetto")) protect();
+    if (!wcscmp(g_mode, L"blocca") && __argc > 2) block(__wargv[2]);
     if (!wcscmp(g_mode, L"albero")) spawn(L"albero2");
     else if (!wcscmp(g_mode, L"albero2")) spawn(L"dorme");
     else if (!wcscmp(g_mode, L"padre") && __argc > 2) spawn(L"dorme", __wargv[2]);

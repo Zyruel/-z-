@@ -273,6 +273,24 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     con `actOpenId`) e il suo percorso solo se `GetFileType` dice disco (su una pipe la domanda del
     nome può bloccarsi). Il dettaglio in cache senza i file (`filesRead`) non basta a sezione aperta:
     `detailRequest` lo rilegge.
+  - **I nomi con un'attesa massima** (`nomi.cpp`): `GetFinalPathNameByHandle` prende il lock
+    dell'oggetto file, e su un file sincrono con una lettura che non finisce (una cartella con
+    `ReadDirectoryChangesW` sincrono) non torna; `GetFileType` invece risponde. Lo chiede un thread di
+    servizio (`workStart`), per tutti gli handle in fila, e chi chiama (dettaglio o ricerca) lo
+    sorveglia: fermo sullo stesso handle per `OPEN_NAME_WAIT`, lo abbandona e ne fa partire un altro dal
+    successivo. La risposta torna al thread di lavoro con un evento, non con `workPost`: alla finestra
+    non va niente. Una lettura alla volta (`g_resolveLock`), o due abbandonerebbero lo stesso handle.
+  - **Limiti.** Il processo che ha l'handle fermo non si trova con quello. Se chiude il suo handle a
+    lettura in corso, la copia di [z]t è l'ultima e il kernel fa aspettare anche l'uscita di [z]t
+    finché la lettura finisce (`docs/z-f/da-sistemare.md`). Con una ricerca lunga in corso, il
+    dettaglio a sezione aperta aspetta che finisca.
+  - **L'abbandonato** resta nell'elenco dei fermi, al più `OPEN_STUCK_MAX` (poi nessun nome si chiede
+    finché uno non torna), e il suo handle non si richiede. Torna quando la lettura finisce (il
+    processo che legge si chiude) e chiude lui la sua copia; alla chiusura di [z]t lo ferma
+    `ExitProcess`, senza attese.
+  - *Misurato* (31/12/2026, MSVC, 3.039 handle di file, 1.890 percorsi, 15 giri a turni): la lettura
+    di tutti i nomi 42,8 ms di mediana sul thread che chiama, 43,1 ms con il thread di servizio. Con
+    un handle fermo si aspetta tra una e due volte `OPEN_NAME_WAIT`, una volta sola.
   - **Chi tiene aperto un percorso:** il filtro che comincia come un percorso (`holdIsPath`) passa a
     `holdCheck`, che dopo `HOLD_DELAY` (subito per un file trascinato, `WM_DROPFILES`) fa partire
     `holdRun` con una generazione (`workGen`). Con le animazioni, `holdRun` aspetta fino a
@@ -559,6 +577,7 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e `partViewRebuild`, comune a Servizi e App di avvio |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio), gli argomenti per riaprire [z]t com'è (`restartViewArgs`: diritti e aggiornamento) |
+| `app/z-t/nomi.cpp` | il percorso di un handle di un altro processo, da un thread di servizio con un'attesa massima (`nameResolve`) |
 | `app/z-t/aperti.cpp` | i file aperti: gli handle del sistema, i file di un processo (`openFilesOf`), chi tiene aperto un percorso (`holdRun`: Restart Manager, moduli, handle) e il filtro con un percorso |
 | `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, i grafici CPU e Memoria con il grafico del motore (`detHistFill`, `detGraphAt`, `detGraphTip`), collegamenti, bordo trascinabile; le letture lente per le colonne (`extraRun`) |
 | `app/z-t/barra.cpp` | la barra laterale con il componente del motore: le voci delle parti con il conteggio (`sidePartAt`), i totali con la barra d'uso, il loro tooltip e il clic (`sideTotalAt`, l'hover `sideHoverAt`), lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip; il pannellino di ⚙ con la riga della versione del motore (`updPanelToggle`, `drawUpdPanel`) |

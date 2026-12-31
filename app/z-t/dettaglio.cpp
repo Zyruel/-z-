@@ -108,7 +108,7 @@ static void detailRun(std::unique_ptr<DetailReq> r) {
     }
     detServices(r->pid, d.services);
     d.tcp = detTcp(r->pid);
-    if (r->files) { openFilesOf(r->pid, r->created, d.files, d.filesDenied, d.filesUnread); d.filesRead = true; } // solo con la sezione aperta
+    if (r->files) { openFilesOf(r->pid, r->created, d.files, d.filesDenied, d.filesUnread, d.filesMissing); d.filesRead = true; } // solo con la sezione aperta
     d.ready = true;
     res->ms = nowMs() - t0;
     HWND hw = r->hwnd;
@@ -627,7 +627,8 @@ static void drawDetail(double dt, double now) {
     {
         bool hot = !UI.menu.open && !statsCovers((int)A.mx, (int)A.my) && A.mx >= L && A.mx < R && A.my >= y && A.my < y + lh;
         std::wstring t = L"File aperti";
-        if (A.filesOn && d && d->filesRead && !d->filesDenied && !d->filesUnread) t += L" · " + withThousands((uint64_t)d->files.size());
+        if (A.filesOn && d && d->filesRead && !d->filesDenied && !d->filesUnread && !(d->files.empty() && d->filesMissing)) // "· 0" sopra una riga che dice che ne manca
+            t += L" · " + withThousands((uint64_t)d->files.size());
         drawFold(L, y, (float)F.lineH, A.filesOn, hot, t, R);
         A.detLinks.push_back({ L, y, R - L, lh, LINK_FILES, 0ull });
         y += lh;
@@ -636,8 +637,9 @@ static void drawDetail(double dt, double now) {
     if (!d || !d->filesRead) { if (y + lh <= bot) drawText(L, y, L"…", C_FAINT); return; }
     if (d->filesDenied) { if (y + lh <= bot) drawText(L, y, L"Accesso negato", C_FAINT); return; } // senza diritti: lo scudo li chiede
     if (d->filesUnread) { if (y + lh <= bot) drawText(L, y, L"—", C_FAINT); return; } // finito, o Windows non dà gli handle
-    if (d->files.empty()) { if (y + lh <= bot) drawText(L, y, L"Nessun file aperto", C_DIM); return; }
-    int room = (int)floorf((bot - y) / lh), n = (int)d->files.size();
+    if (d->files.empty() && !d->filesMissing) { if (y + lh <= bot) drawText(L, y, L"Nessun file aperto", C_DIM); return; }
+    // Di qualche file il nome non è arrivato (nomi.cpp): l'ultima riga lo dice, e il suo posto si tiene
+    int room = (int)floorf((bot - y) / lh) - (d->filesMissing ? 1 : 0), n = (int)d->files.size();
     int shown = n <= room ? n : std::max(0, room - 1); // se non ci stanno tutti, l'ultima riga dice quanti mancano
     for (int i = 0; i < shown; i++) {
         const std::wstring& f = d->files[(size_t)i];
@@ -651,7 +653,9 @@ static void drawDetail(double dt, double now) {
         if (need > R - L) cutAt(L, y, R - L, lh, f);
         y += lh;
     }
-    if (shown < n && y + lh <= bot) drawText(L, y, detMoreText((uint64_t)(n - shown)), C_DIM);
+    // Con una riga sola libera resta l'avviso, non "+ N altri": il conto lo dice già il titolo
+    if (shown < n && (!d->filesMissing || room >= 1) && y + lh <= bot) { drawText(L, y, detMoreText((uint64_t)(n - shown)), C_DIM); y += lh; }
+    if (d->filesMissing && y + lh <= bot) drawText(L, y, L"Qualche file non risponde", C_DIM);
 }
 
 // Apre o chiude la sezione dei file aperti: aperta, il dettaglio del processo col cursore si rilegge con i file

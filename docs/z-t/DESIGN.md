@@ -335,6 +335,9 @@ selezionate.
   - Ogni riga ha il nome in `C_TEXT` e la cartella dopo in `C_DIM`, finché c'è posto, poi "+ N
     altri"; senza file, "Nessun file aperto" in `C_DIM`. Un processo che non si apre dice "Accesso
     negato" in `C_FAINT`; uno finito, o senza l'elenco degli handle, "—".
+  - Un file di cui il nome non arriva (Windows non risponde, per esempio una cartella che un programma
+    sta aspettando) non ferma niente: in fondo all'elenco "Qualche file non risponde" in `C_DIM`, e il
+    conto del titolo conta quelli che si leggono (senza nessuno, niente conto). *Proposta.*
 - **Chi tiene aperto un file:** un percorso scritto nel filtro (comincia con `C:\` o `\\`) mostra
   solo i processi che lo tengono aperto; un file trascinato su [z]t (anche da [z]f) scrive il suo
   percorso nel filtro e cerca subito. Si chiudono con Canc e la conferma sul posto delle azioni
@@ -352,7 +355,10 @@ selezionate.
     non parte, "Ricerca non partita" in `C_ERR` con l'avviso dell'errore.
   - Avvisi: senza diritti, dove la ricerca vede solo i processi dell'utente (cartelle, DLL di
     sistema), "Senza diritti si cerca solo tra i processi dell'utente"; "Più file trascinati: cercato
-    solo il primo"; "Percorso troppo lungo da cercare".
+    solo il primo"; "Percorso troppo lungo da cercare"; se di qualche file il nome non arriva, "Qualche
+    file non risponde: ci possono essere altri processi" (senza diritti, con lo scudo, le due cose in un
+    avviso solo). Il processo che ha quel file, se non ha altro sotto il percorso, non compare.
+    *Proposta.*
   - L'elenco è quello del momento della ricerca: chi apre il file dopo non compare finché il filtro
     non si riscrive. *Deciso.*
 

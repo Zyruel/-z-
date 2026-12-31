@@ -450,6 +450,17 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         r = 1 + (A.perf.io.count > 0 ? 1 : 0) + (A.perf.net.count > 0 ? 2 : 0);
     } else if (wp == 24) { // quanto è durata l'ultima ricerca di chi tiene aperto, senza l'attesa dell'anello: ms + 1
         r = (LRESULT)A.holdMs + 1;
+    } else if (wp == 25) { // i file aperti del dettaglio della riga del cursore: 0 non ancora letti; se no 1, + 2 se di qualche file manca il nome, + 4 per ogni file
+        if (procsShown() && A.sel >= 0 && A.sel < (int)A.view.size()) {
+            const Detail* d = detailOf(A.procs[A.view[(size_t)A.sel]].key);
+            if (d && d->filesRead) r = 1 + (d->filesMissing ? 2 : 0) + 4 * (LRESULT)d->files.size();
+        }
+    } else if (wp == 26) { // chi tiene aperto il percorso del filtro: i processi trovati + 1, + 1000 se l'avviso dice che un file non risponde
+        r = (LRESULT)A.holdKeys.size() + 1 + (A.note.until > nowMs() && A.note.text.find(L"non risponde") != std::wstring::npos ? 1000 : 0);
+    } else if (wp == 27) { // gli handle su cui un thread abbandonato è fermo (nomi.cpp) + 1
+        AcquireSRWLockShared(&g_stuckLock);
+        r = g_stuckN + 1;
+        ReleaseSRWLockShared(&g_stuckLock);
     } else if (wp == 19) { // 2 se si vede «caricamento…», se no 1
         r = A.footLoading ? 2 : 1;
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1

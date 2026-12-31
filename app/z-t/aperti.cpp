@@ -34,34 +34,11 @@ static const NtHandles* openHandles(std::vector<BYTE>& buf, USHORT& fileType) {
     return fileType != 0xFFFF ? hs : nullptr;
 }
 
-// Il percorso come lo scrive l'utente: senza "\\?\" davanti, e "\\?\UNC\server" come "\\server"
-static std::wstring pathPlain(const wchar_t* p, size_t n) {
-    if (n >= 8 && !_wcsnicmp(p, L"\\\\?\\UNC\\", 8)) return L"\\" + std::wstring(p + 7, n - 7);
-    if (n >= 4 && !wcsncmp(p, L"\\\\?\\", 4)) return std::wstring(p + 4, n - 4);
-    return std::wstring(p, n);
-}
-
-// Il percorso di un handle di file di un altro processo, da una sua copia: solo per i file su disco, perché
-// su una pipe la domanda del nome può bloccarsi (GetFileType non la fa). Anche un file su disco aperto in
-// modo sincrono, con una lettura in corso che non finisce, la può bloccare: è un rischio noto, scritto in
-// docs/z-f/da-sistemare.md (il thread resterebbe fermo, l'interfaccia no)
-static bool handlePath(HANDLE proc, ULONG_PTR value, std::wstring& out) {
-    HANDLE dup;
-    if (!DuplicateHandle(proc, (HANDLE)value, GetCurrentProcess(), &dup, 0, FALSE, DUPLICATE_SAME_ACCESS)) return false;
-    bool ok = false;
-    if (GetFileType(dup) == FILE_TYPE_DISK) {
-        wchar_t p[ui::OPEN_PATH_MAX];
-        DWORD n = GetFinalPathNameByHandleW(dup, p, ui::OPEN_PATH_MAX, FILE_NAME_NORMALIZED);
-        if (n && n < ui::OPEN_PATH_MAX) { out = pathPlain(p, n); ok = true; }
-    }
-    CloseHandle(dup);
-    return ok;
-}
-
-// I file su disco che il processo tiene aperti, in ordine e una volta sola. denied: il processo non si
-// apre per copiare i suoi handle (di un altro utente, o protetto: senza diritti la maggior parte di quelli
-// di sistema); unread: non si sa (il processo è finito, o Windows non dà l'elenco degli handle)
-static void openFilesOf(DWORD pid, uint64_t created, std::vector<std::wstring>& out, bool& denied, bool& unread) {
+// I file su disco che il processo tiene aperti, in ordine e una volta sola (i nomi da nomi.cpp). denied: il
+// processo non si apre per copiare i suoi handle (di un altro utente, o protetto: senza diritti la maggior
+// parte di quelli di sistema); unread: non si sa (il processo è finito, o Windows non dà l'elenco degli
+// handle); missing: di qualche file il nome non è arrivato (nomi.cpp)
+static void openFilesOf(DWORD pid, uint64_t created, std::vector<std::wstring>& out, bool& denied, bool& unread, bool& missing) {
     HANDLE proc = actOpenId(pid, created, PROCESS_DUP_HANDLE);
     if (!proc) {
         denied = GetLastError() == ERROR_ACCESS_DENIED;
@@ -71,11 +48,13 @@ static void openFilesOf(DWORD pid, uint64_t created, std::vector<std::wstring>& 
     std::vector<BYTE> buf;
     USHORT fileType;
     if (const NtHandles* hs = openHandles(buf, fileType)) {
-        std::wstring p;
+        auto j = std::make_shared<NameJob>();
         for (ULONG_PTR i = 0; i < hs->count; i++) {
             const NtHandle& h = hs->h[i];
-            if (h.pid == pid && h.type == fileType && handlePath(proc, h.value, p)) out.push_back(p);
+            if (h.pid == pid && h.type == fileType) j->items.push_back({ proc, h.pid, h.value });
         }
+        if (nameResolve(j)) { out = std::move(j->paths); missing = j->skipped; }
+        else unread = true;
     } else {
         unread = true;
     }
@@ -96,6 +75,8 @@ struct HoldRes {
     bool missing = false, folder = false;
     bool partial = false;        // dei processi non si sono potuti aprire: ce ne possono essere altri
     bool failed = false;         // l'elenco degli handle non si è letto: la ricerca non è fatta
+    bool unnamed = false;        // di qualche file il nome non è arrivato (nomi.cpp): ce ne possono essere altri
+    DWORD startErr = 0;          // la domanda dei nomi non è partita (thread o evento non creati)
     double ms = 0;
 };
 ZF_WORK(WM_APP_HOLD, HoldRes)
@@ -148,31 +129,33 @@ static bool holdKeyOf(HANDLE h, DWORD pid, uint64_t& key) {
 }
 
 // Gli handle di file che sono il percorso, o stanno sotto di lui se è una cartella
-static void holdHandles(const std::wstring& path, bool folder, std::vector<uint64_t>& keys, bool& partial, bool& failed) {
+static void holdHandles(const std::wstring& path, bool folder, HoldRes& res) {
     std::vector<BYTE> buf;
     USHORT fileType;
     const NtHandles* hs = openHandles(buf, fileType);
-    if (!hs) { failed = true; return; }
+    if (!hs) { res.failed = true; return; }
     std::unordered_map<ULONG_PTR, HANDLE> procs;
-    std::unordered_set<ULONG_PTR> found;
-    std::wstring p;
+    auto j = std::make_shared<NameJob>();
+    j->match = path;
+    j->folder = folder;
     DWORD me = GetCurrentProcessId();
     for (ULONG_PTR i = 0; i < hs->count; i++) {
         const NtHandle& h = hs->h[i];
-        if (h.type != fileType || h.pid == me || found.count(h.pid)) continue;
+        if (h.type != fileType || h.pid == me) continue;
         auto it = procs.find(h.pid);
         if (it == procs.end()) {
             HANDLE ph = OpenProcess(PROCESS_DUP_HANDLE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)h.pid);
-            if (!ph) partial = true;
+            if (!ph) res.partial = true;
             it = procs.emplace(h.pid, ph).first;
         }
-        if (!it->second || !handlePath(it->second, h.value, p)) continue;
-        size_t n = path.size();
-        if (p.size() >= n && !_wcsnicmp(p.c_str(), path.c_str(), n) && (p.size() == n || (folder && (p[n] == L'\\' || path.back() == L'\\')))) {
-            found.insert(h.pid);
-            uint64_t key;
-            if (holdKeyOf(it->second, (DWORD)h.pid, key)) keys.push_back(key);
-        }
+        if (it->second) j->items.push_back({ it->second, h.pid, h.value });
+    }
+    if (!nameResolve(j)) { res.failed = true; res.startErr = GetLastError(); }
+    else {
+        res.unnamed = j->skipped;
+        uint64_t key;
+        for (ULONG_PTR pid : j->found)
+            if (holdKeyOf(procs[pid], (DWORD)pid, key)) res.keys.push_back(key);
     }
     for (auto& q : procs)
         if (q.second) CloseHandle(q.second);
@@ -242,11 +225,11 @@ static void holdRun(std::unique_ptr<HoldReq> r) {
         res->missing = true;
     } else if (at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY)) {
         res->folder = true;
-        holdHandles(holdPathFinal(path), true, res->keys, res->partial, res->failed);
+        holdHandles(holdPathFinal(path), true, *res);
     } else if (!holdRestartManager(path, res->keys)) {
         std::wstring fin = holdPathFinal(path);
         holdModules(path, fin, res->keys, res->partial);
-        holdHandles(fin, false, res->keys, res->partial, res->failed);
+        holdHandles(fin, false, *res);
     }
     res->ms = nowMs() - t0;
     // L'anello gira almeno un giro (DESIGN comune §5): un file col Restart Manager arriva in 40–70 ms e sarebbe
@@ -297,10 +280,18 @@ static void onHold(HoldRes* raw) {
     if (r->gen != A.holdGen || A.holdState != HOLD_BUSY) return; // un percorso di prima
     A.holdState = r->missing ? HOLD_MISSING : r->failed ? HOLD_FAILED : HOLD_DONE;
     // Se intanto si è passati a un'altra parte, la vista dei processi si rifà tornando (partShow)
-    if (r->failed) { notice(L"Impossibile leggere gli handle del sistema", false); if (procsShown()) filterChanged(false); else A.procsStale = true; return; }
+    if (r->failed) {
+        if (r->startErr) { SetLastError(r->startErr); workStartFailed(L"Impossibile cercare chi tiene aperto il percorso"); }
+        else notice(L"Impossibile leggere gli handle del sistema", false);
+        if (procsShown()) filterChanged(false); else A.procsStale = true;
+        return;
+    }
     A.holdFolder = r->folder;
     for (uint64_t k : r->keys) A.holdKeys.insert(k); // un processo non ancora nella lettura entra alla prossima
-    if (r->partial && !A.elevated) notice(L"Senza diritti si cerca solo tra i processi dell'utente", true, IC_SHIELD);
+    const bool rights = r->partial && !A.elevated; // lo scudo li chiede: resta anche se un file non risponde
+    if (rights && r->unnamed) notice(L"Senza diritti si cerca solo tra i processi dell'utente; qualche file non risponde", true, IC_SHIELD);
+    else if (rights) notice(L"Senza diritti si cerca solo tra i processi dell'utente", true, IC_SHIELD);
+    else if (r->unnamed) notice(L"Qualche file non risponde: ci possono essere altri processi", true);
     if (procsShown()) filterChanged(false); // la vista con i processi trovati
     else A.procsStale = true;
 }

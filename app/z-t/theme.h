@@ -93,6 +93,11 @@ constexpr size_t TIP_CMD_MAX = 200; // la riga di comando nel tooltip di una rig
 // cercata nei moduli di tutti i processi, arriva a 430 ms)
 constexpr size_t OPEN_HANDLES_BUF = 8u << 20, OPEN_HANDLES_MAX = 128u << 20;
 constexpr DWORD OPEN_PATH_MAX = 1024;
+// Il nome di un handle si chiede su un thread di servizio (nomi.cpp): fermo sullo stesso handle per
+// OPEN_NAME_WAIT ms (tra una e due attese, in pratica) lo si abbandona. Al più OPEN_STUCK_MAX abbandonati
+// insieme; poi nessun nome si chiede finché uno non torna. Proposta
+constexpr DWORD OPEN_NAME_WAIT = 100;
+constexpr int OPEN_STUCK_MAX = 16;
 constexpr int HOLD_DELAY = 300;
 constexpr double LOG_HOLD = 600;
 // I totali della barra laterale (totali.cpp, DESIGN §3): i dischi fisici cercati (\\.\PhysicalDrive0…N, i

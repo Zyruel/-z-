@@ -138,6 +138,7 @@ struct Detail {
     bool filesRead = false;               // letti (la sezione era aperta quando si è chiesto il dettaglio)
     bool filesDenied = false;             // il processo non si apre per copiare i suoi handle (accesso negato)
     bool filesUnread = false;             // gli handle del sistema non si leggono, o il processo è finito: "—"
+    bool filesMissing = false;            // di qualche file il nome non è arrivato: "Qualche file non risponde"
     double at = 0;                        // quando è arrivato (nowMs): dopo DETAIL_REFRESH si rilegge, servizi e connessioni cambiano
 };
 
