@@ -113,7 +113,9 @@ servizi) e toglie i suoi quattro fastidi:
 - **Tabella** al centro: la parte scelta (§4 per i processi, §7 per le altre).
 - **Pannello di dettaglio** a destra, come l'anteprima di [z]f (Alt+P lo apre e lo chiude, bordo
   trascinabile): la riga che ha il cursore (§6). Solo in Processi: nelle altre parti la tabella
-  prende tutta la larghezza e il tooltip della riga dice il resto. *Proposta.*
+  prende tutta la larghezza e il tooltip della riga dice il resto. *Proposta.* Il bordo si trascina
+  con il gesto dei bordi della tabella (Esc torna a prima) e il doppio clic rimette la larghezza
+  predefinita, come il bordo dell'anteprima di [z]f. *Deciso.*
 - **Barra in fondo**, come quella di [z]f, da destra: lo scudo dei diritti (§5), il filtro, i
   contatori ("272 processi · 1 selezionato"); a sinistra gli avvisi. *Proposta.*
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è. *Proposta.*
@@ -148,7 +150,8 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
     li dà interi). Un valore che non si legge (un processo protetto) è una cella vuota. *Proposta.*
 - **Un processo che non si può aprire** (servizi, csrss, dwm…; `ARCHITETTURA.md`) ha comunque
   nome, PID, CPU, Memoria, I/O e percorso; le celle che non si leggono restano vuote e il tooltip
-  dice "Accesso negato · 🛡 per i diritti di amministratore". *Proposta.*
+  dice "Accesso negato · i diritti dallo scudo in basso" (solo "Accesso negato" se [z]t li ha
+  già). *Deciso.*
 - **Ordine fermo**: ordinata per una colonna che cambia (CPU, Memoria, I/O), con
   il mouse sulla tabella o un menu aperto da lì i numeri cambiano ma le righe restano al loro
   posto; si riordina quando il mouse esce dalla tabella o con un clic sull'intestazione.
@@ -310,6 +313,11 @@ selezionate.
   tooltip dell'istante (il valore e quanti secondi fa), che segue le letture col mouse fermo.
   *Deciso.*
 
+  Un testo che non ci sta e finisce in "…" (nome, descrizione, percorso, riga di comando, servizi,
+  padre e figli, file aperti) si legge per intero nel tooltip, a capo, fino a `TIP_FULL_MAX`
+  caratteri; per il percorso e per padre e figli il testo intero è il titolo del tooltip del
+  collegamento. *Deciso.* Se non sta nella finestra in altezza si ferma prima, con i puntini. *Proposta.*
+
   Ciò che non si legge (un processo protetto) è "—"; la riga di comando che non si può leggere dice
   "Accesso negato" in `C_FAINT`. Le letture lente stanno su un thread, con una
   cache per processo: il pannello mostra subito ciò che c'è e il resto arriva dopo; l'intestazione ha
@@ -375,7 +383,9 @@ selezionate.
   - **Il PID** è un collegamento, come quelli del pannello di dettaglio (`C_ACCENT`, la mano):
     porta al processo con un doppio clic sulla cella e con "Vai al processo" nel menu. La mano e la
     sottolineatura solo sul testo del PID; il PID vuoto (servizio fermo) non è un collegamento.
-    *Deciso.*
+    Resta in `C_ACCENT` anche sulla riga selezionata, dove il contrasto scende a circa 4,3:1 (3,5:1
+    col mouse sopra la riga): accettato, è un numero breve e col mouse sul PID diventa `C_TEXT`
+    sottolineato. *Deciso.*
   - **Il menu** ha anche Vai al processo, Copia (Ctrl+C) e, senza diritti, Riavvia come
     amministratore; `--parte=servizi` riapre [z]t sui Servizi. *Proposta.*
   - **Tooltip della riga:** il nome intero, poi nome breve, descrizione, account e percorso; non

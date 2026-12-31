@@ -34,6 +34,12 @@ static bool devProcOk(HANDLE h) {
            CompareStringOrdinal(b, (int)n, probe.c_str(), (int)probe.size(), TRUE) == CSTR_EQUAL;
 }
 
+// ZF_LENTO=<ms> rallenta la prima lettura di Servizi e App di avvio, per provare «caricamento…»
+static void devSlowRead() {
+    wchar_t b[16];
+    if (GetEnvironmentVariableW(L"ZF_LENTO", b, 16)) Sleep((DWORD)_wtoi(b));
+}
+
 // Un servizio non si ferma, non si avvia e non si riavvia: di servizi di prova non ce ne sono
 static bool devServiceOk() { return false; }
 

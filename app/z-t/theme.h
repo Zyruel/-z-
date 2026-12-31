@@ -81,6 +81,8 @@ constexpr int DETAIL_DELAY = 80, DETAIL_REFRESH = 5000;
 constexpr int DETAIL_LIST = 6;     // al più tante voci per elenco (figli, servizi): poi "+ altri"
 constexpr int DETAIL_PATH_LINES = 3, DETAIL_CMD_LINES = 4; // righe del percorso e della riga di comando: poi i puntini
 constexpr size_t DETAIL_WRAP_MAX = 600;  // caratteri di un testo che si spezzano in righe (il resto sono i puntini)
+constexpr size_t TIP_FULL_MAX = 4000;    // il tooltip di un testo troncato del pannello: oltre, i puntini (la riga di comando arriva a 32.000)
+constexpr int TIP_UNDER_ROWS = 3;        // le righe che quel tooltip lascia alle spiegazioni, quando il testo riempie la finestra
 constexpr size_t DETAIL_CACHE = 64;      // processi di cui si tiene il dettaglio letto
 constexpr size_t DESC_CACHE = 2048;      // descrizioni per percorso dell'exe (colonna Descrizione): oltre, si ricomincia
 constexpr size_t TIP_CMD_MAX = 200; // la riga di comando nel tooltip di una riga: oltre, i puntini

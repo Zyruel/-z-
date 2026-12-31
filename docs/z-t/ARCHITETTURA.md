@@ -147,7 +147,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   zero come cella vuota (`procText`), i testi a sinistra con "…", le righe finite in `C_FAINT`, il
   cursore solo con la finestra attiva. Le intestazioni dei gruppi sono del motore
   (`tableGroupHeadsDraw`, con il nome accorciato da `groupLabel`); i totali li disegna
-  `drawGroupTotals`, nelle colonne dei numeri.
+  `drawGroupTotals`, nelle colonne dei numeri. Misurato: `groupLabel`, che rimisura il nome un carattere
+  alla volta, costa per chiamata 0,01 ms a 100 caratteri, 0,08 a 260, 0,45 a 600.
 - **Le letture lente** (`dettaglio.cpp`, `extraRun`): Descrizione (versione dell'exe, `detVersion`),
   Utente (il token) e Riga di comando (una domanda a Windows sul processo aperto) non vengono dalla lettura al secondo
   e si fanno una volta per processo su un thread di lavoro, solo se una colonna, il gruppo Utente o un
@@ -250,6 +251,15 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     stessa cache: se mancano `appTipWait` li chiede e il tooltip aspetta al più `TIP_INFO_WAIT`;
     `onDetail` lo mostra appena arrivano. Il percorso e i collegamenti del pannello, e il suo bordo,
     hanno il loro tooltip (`TIP_DET_PATH`, `TIP_DET_LINK`, `TIP_DET_EDGE`).
+  - I testi che non ci stanno (una riga con `drawText` troncata, o `detWrap` che segna `cut`) vanno in
+    `A.detCuts` a ogni frame; il tooltip `TIP_DET_CUT` (o quello del collegamento) li dice interi, e si
+    chiude se sotto il mouse fermo il testo cambia (`tipCut`). `detCutText` si ferma a `TIP_FULL_MAX` e
+    alle righe che stanno nella finestra.
+  - Il bordo usa il gesto dei bordi del motore (`EDGE_DETAIL` in `ProcEdges`), con gli stessi limiti di
+    `detailPlace`; il doppio clic è `detailEdgeReset`.
+  - «caricamento…» (`drawFoot`) compare dove andrà il conteggio quando la prima lettura di una parte non è
+    arrivata dopo `LOADING_AFTER` (`TIMER_LOADING` chiede il frame); con `ZF_LENTO=<ms>` la build di prova
+    rallenta le prime letture di Servizi e App di avvio.
 - **I file aperti** (`aperti.cpp`, DESIGN §6):
   - **Di un processo:** con la sezione aperta (`filesOn`) `detailRun` chiama anche `openFilesOf`:
     l'elenco di tutti gli handle (`SystemExtendedHandleInformation`, buffer da `OPEN_HANDLES_BUF`, al

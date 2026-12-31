@@ -14,18 +14,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **[z]t: il PID dei Servizi in `C_ACCENT` sulla riga selezionata** (controllo del prompt
-  098, il 12/12, dubbio). Sul fondo della selezione il contrasto scende a circa 4,3:1, e con il
-  mouse sopra (`C_SEL_HOVER`) a circa 3,5:1: lo stesso motivo per cui il testo secondario passa a
-  `C_DIM_SEL`. Le strade: un accento per la selezione in `theme.h`, o 3,5:1 accettato e scritto in
-  DESIGN di [z]t §7. Vale anche per i collegamenti del pannello di dettaglio? Lì non c'è selezione.
-
-- [ ] **[z]t: il tooltip di un processo che non si apre non dice «Accesso negato»** (prove a schermo del 31/12). Pannello
-  di dettaglio chiuso, mouse fermo su un servizio (`amdfendrsr.exe`): descrizione, percorso, avvio e padre, senza Comando
-  né Utente e senza dire perché. Il DESIGN di [z]t §4 (*Proposta*) vuole «Accesso negato · 🛡 per i diritti di
-  amministratore»; il pannello lo scrive già per il comando (`app/z-t/dettaglio.cpp`). Le strade: la riga anche nel
-  tooltip (*Proposta*), con lo scudo del font di icone e non il carattere 🛡 (§7), o toglierla dal DESIGN.
-
 - [ ] **[z]f: nel confronto, rimettere al posto le voci nuove costa sul thread dell'interfaccia** (222). Con 100.000 file
   comparsi tutti insieme in una cartella a confronto, `cmpCarryNew` prende 10 ms se la lista è già per nome e fino a
   60 ms in ordine a caso (`prove\confronto-stato-prova.cpp`); prima le metteva in fondo, senza ordinarle. Con poche voci
@@ -101,19 +89,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **La prova dell'aggiornamento si rifà a mano ogni volta** (108: fatta due volte). Chiave di prova in
   una `LOCALAPPDATA` finta, `ZF_UPD_KEY` di prova in `id.h`, due build, firma, `releases.json`, cartella
   protetta con `icacls`. Uno script in `prove\` che prepara tutto e rimette `id.h` com'era.
-- [ ] **[z]t: il gesto del bordo del pannello è rifatto a mano** (controllo prima del primo rilascio, sicuro).
-  `detailDragStart`/`Move`/`End` (`app/z-t/dettaglio.cpp`) invece di `tableDragStart` del motore, come fa [z]f per l'anteprima:
-  il bordo salta di qualche pixel alla presa e il doppio clic non rimette `DETAIL_W`. Proposta: un bordo in più in
-  `ProcEdges` e il doppio clic come in [z]f (sceglie Zyruel: il DESIGN dice solo «trascinabile»).
-- [ ] **[z]t: i testi troncati del pannello di dettaglio non si leggono per intero** (stesso controllo). Riga di comando oltre
-  4 righe, file aperti, servizi e descrizione finiscono con «…» senza tooltip, contro DESIGN comune §4. Proposta: il tooltip
-  col testo intero sulle righe troncate; o l'eccezione scritta nel DESIGN di [z]t §6.
-- [ ] **[z]t: Servizi e App di avvio non dicono che stanno caricando** (stesso controllo, dubbio). Fino alla prima lettura
-  (461 ms a freddo per l'avvio) la pagina è vuota; DESIGN comune §6 vuole «caricamento…» dopo `LOADING_AFTER`.
+- [ ] **Una larghezza trascinata riapre di 1 px più larga** (prompt 230, letto nel codice; motore, `dev-core`). `tableEdgeSet`
+  tiene `(w + 0,5) / scala` e `impostazioni.txt` la scrive con `lroundf` (colonne, barra laterale, pannello di [z]t,
+  anteprima di [z]f): 380 px diventano 381 alla riapertura. A scala 100%; agli altri zoom lo stesso per arrotondamento.
 - [ ] **[z]t: se i contatori della GPU non si aprono non lo dice nessuno** (stesso controllo, dubbio). `sysGpuOpen`
   (`app/z-t/totali.cpp`) esce in silenzio: il grafico manca come senza scheda. Proposta: una riga nel registro.
-- [ ] **[z]t: il nome lungo di un gruppo si rimisura un carattere alla volta** (stesso controllo, dubbio, non misurato).
-  `groupLabel` (`app/z-t/colonne.cpp`), a ogni frame per ogni intestazione che non ci sta. Prima misurare.
 - [ ] **ARCHITETTURA di [z]t, «Cosa chiede al motore»** (stesso controllo): è scritta come una richiesta, ma quasi tutto c'è già.
   Da riscrivere come «Cosa usa del motore». In DESIGN comune §7 «prendono il posto delle barre di oggi» è storia (`dev-core`).
 - [ ] **[z]t: riaperto durante lo scambio dell'exe non compare** (controllo del prompt 108; dedotto dal

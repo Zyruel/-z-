@@ -1260,6 +1260,116 @@ def main():
         bordo = next((x for x in range(150, 260) if w.chiedi(13, C["lp"](x, 400)) == 3), None)
         ok(nome, sul_totale == 2 and sulla_voce == 1 and bordo is not None, (sul_totale, sulla_voce, bordo))
 
+    # --- pannello di dettaglio, tooltip e caricamento (prompt 230) -------------------------------
+    def con_pannello(args=(), impostazioni=None, **ambiente):
+        """La finestra con il pannello di dettaglio (o le impostazioni date) e le variabili d'ambiente per la build
+        di prova; poi il file delle impostazioni torna com'era."""
+        stato["w"].chiudi()
+        scrivi_impostazioni(impostazioni or C["IMPOSTAZIONI"].replace("dettaglio=0", "dettaglio=1"))
+        os.environ.update(ambiente)
+        try:
+            w = stato["w"] = Finestra(["--avvio-prova=blocco", "--scala=1", *args])
+        finally:
+            for k in ambiente:
+                os.environ.pop(k, None)
+            scrivi_impostazioni(C["IMPOSTAZIONI"])
+        return w
+
+    def nega_la_lettura(p):
+        """Il processo di prova non si apre più per leggerlo (PROCESS_QUERY_*): è un processo nostro, e l'handle della
+        prova, aperto prima, resta."""
+        A = ctypes.windll.advapi32
+        A.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [W.LPCWSTR, W.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+        A.SetKernelObjectSecurity.argtypes = [W.HANDLE, W.DWORD, ctypes.c_void_p]
+        sd = ctypes.c_void_p()
+        if not (A.ConvertStringSecurityDescriptorToSecurityDescriptorW("D:(D;;0x1400;;;WD)(A;;0x1FFFFF;;;WD)", 1, ctypes.byref(sd), None)
+                and A.SetKernelObjectSecurity(p.h, 4, sd)):
+            raise Fermo("il processo di prova non si chiude alla lettura")
+
+    def aspetta(fn, secondi=6.0):
+        fine = time.monotonic() + secondi
+        while True:
+            v = fn()
+            if v or time.monotonic() > fine:
+                return v
+            time.sleep(0.2)
+
+    @caso("tooltip di un processo che non si apre: dice «Accesso negato»")
+    def tooltip_negato(nome):
+        aperto, chiuso = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        nega_la_lettura(chiuso)
+        time.sleep(1.5)  # una lettura
+        w = w_()
+        visti = aspetta(lambda: w.chiedi(15, chiuso.pid))
+        ok(nome, visti == 2 and aspetta(lambda: w.chiedi(15, aperto.pid)) == 1, (visti, w.chiedi(15, aperto.pid)))
+
+    @caso("bordo del pannello: segue il mouse senza salti, Esc annulla, il doppio clic rimette la larghezza")
+    def bordo_pannello(nome):
+        w = con_pannello()
+        punto = w.chiedi(16, 0)
+        if not punto:
+            raise Fermo("il pannello di dettaglio non si vede")
+        x, y = punto & 0xFFFF, punto >> 16
+        prima = w.chiedi(16, 1)
+
+        def trascina(dx, esc=False):
+            p = w.chiedi(16, 0)
+            x, y = p & 0xFFFF, p >> 16
+            w.post(0x200, 0, p)
+            w.post(0x201, 1, p)
+            w.post(0x200, 1, C["lp"](x + dx, y))
+            time.sleep(0.4)
+            if esc:
+                w.tasto(ESC)
+            w.post(0x202, 0, C["lp"](x + dx, y))
+            time.sleep(0.4)
+            return w.chiedi(16, 1)
+
+        largo = trascina(-60)
+        annullato = trascina(-40, esc=True)
+        p = w.chiedi(16, 0)
+        for m, b in ((0x201, 1), (0x202, 0), (0x203, 1), (0x202, 0)):
+            w.post(m, b, p)
+        time.sleep(0.5)
+        rimesso = w.chiedi(16, 1)
+        ok(nome, prima == 320 and largo == 380 and annullato == 380 and rimesso == 320, (prima, largo, annullato, rimesso))
+
+    @caso("pannello di dettaglio: le righe troncate dicono il testo intero nel tooltip")
+    def troncati(nome):
+        lunga = " ".join(["parametro"] * 200)
+        p = avvia(PROVA, "dorme", lunga)
+        w = con_pannello()
+        w.scegli("processo-prova", [p])
+        time.sleep(1.5)
+
+        def lunghi():
+            n = w.chiedi(17, 0)
+            return [w.chiedi(18, w.chiedi(17, i + 1)) for i in range(n)]
+
+        lette = aspetta(lambda: [v for v in lunghi() if v > len(lunga)])
+        # Una riga di comando che a capo non sta nella finestra in altezza: il tooltip si ferma prima
+        enorme = " ".join(["parametro"] * 390)
+        p.termina()
+        q = avvia(PROVA, "dorme", enorme)
+        w.scegli("processo-prova", [q])
+        time.sleep(1.5)
+        ferma = aspetta(lambda: [v for v in lunghi() if 1000 < v < len(enorme)])
+        ok(nome, bool(lette) and bool(ferma), (w.chiedi(17, 0), lette, lunghi()))
+
+    @caso("App di avvio e Servizi dicono «caricamento…» finché la prima lettura non è arrivata")
+    def caricamento(nome):
+        w = con_pannello(impostazioni=C["IMPOSTAZIONI"], ZF_LENTO="7000")
+        w.con([CTRL], ord("2"))
+        time.sleep(0.6)
+        servizi = w.chiedi(19)
+        w.con([CTRL], ord("3"))
+        time.sleep(0.6)
+        avvio = w.chiedi(19)
+        dopo = aspetta(lambda: w.chiedi(19) == 1, 12.0)
+        ok(nome, servizi == 2 and avvio == 2 and dopo, (servizi, avvio, dopo))
+        w.con([CTRL], ord("1"))
+        time.sleep(1.0)
+
     @caso("[z]t-dev chiude sé stesso")
     def se_stesso(nome):
         w = w_()

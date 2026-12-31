@@ -389,7 +389,7 @@ static void procsWantUpdate() {
 // pannello o della barra laterale) o la barra di scorrimento trascinati, o un tasto che ha mosso il cursore da meno di
 // FREEZE_KEYS. Le righe restano al loro posto: i numeri cambiano, un processo nuovo va in fondo, uno
 // finito resta in C_FAINT
-static bool frozen() { return A.mouseIn || UI.menu.open || A.colDrag >= 0 || A.thumbDrag || A.detDrag || nowMs() < A.keysUntil; }
+static bool frozen() { return A.mouseIn || UI.menu.open || A.colDrag >= 0 || A.thumbDrag || nowMs() < A.keysUntil; }
 
 // Toglie le righe dei processi finiti: gli indici cambiano, e con loro la selezione (per riga), la
 // riga da cui partono gli intervalli e la mappa per chiave. curRow: la riga del cursore, rimappata

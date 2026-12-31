@@ -70,12 +70,13 @@ static bool filterFieldAt(int x, int y) { return !statsCovers(x, y) && !sidebarE
 // I bordi per il trascinamento del motore (core/table-cols.cpp): le colonne e il bordo della barra
 // laterale (EDGE_SIDE, a destra di ciò che comanda: cresce verso destra)
 struct ProcEdges {
-    float& chosen(int b) { return b == EDGE_SIDE ? sidebarChosen() : A.colW[b]; }
-    float shown(int b) { return b == EDGE_SIDE ? sidebarShown() : A.colWd[b]; }
+    float& chosen(int b) { return b == EDGE_SIDE ? sidebarChosen() : b == EDGE_DETAIL ? A.detWidth : A.colW[b]; }
+    float shown(int b) { return b == EDGE_SIDE ? sidebarShown() : b == EDGE_DETAIL ? A.detW : A.colWd[b]; }
     bool vertical(int) { return false; }
-    bool before(int b) { return b == EDGE_SIDE; }
+    bool before(int b) { return b == EDGE_SIDE; } // il pannello di dettaglio cresce verso sinistra
     void set(int b, float w) {
         if (b == EDGE_SIDE) sidebarWidthSet(w);
+        else if (b == EDGE_DETAIL) tableEdgeSet(A.detWidth, w, px(ui::DETAIL_MIN), detailMaxW((float)G.w)); // i limiti di detailPlace
         else tableColSetWidth(A, b, w, tableColMax(partCols(), A, b, A.nameRoom));
         layout();
     }
@@ -183,7 +184,6 @@ static bool gestureEnd(bool keep) {
     if (was) layout();
     was = tableScrollBarEnd(A, A, keep) || was;
     was = perfScrollBarEnd(keep) || was;
-    was = detailDragEnd(keep) || was;
     was = tableFilterDragEnd(A) || was;
     if (was) {
         // Durante il gesto il mouse non aggiornava niente: dov'è adesso (fuori dalla finestra, dopo
@@ -296,6 +296,7 @@ static void tipMouseMove(int x, int y) {
             index = kind == TIP_DET_LINK ? li : 0;
         }
         else if (int ga = -1, gm = detGraphAt(x, y, ga); gm >= 0) { kind = TIP_DET_GRAPH; index = gm << 8 | ga; } // il campione di CPU o Memoria
+        else if (int c = detCutAt(x, y); c >= 0) { kind = TIP_DET_CUT; index = c; } // un testo troncato del pannello: per intero
         else if (int gh = groupAt(x, y); gh >= 0) { kind = TIP_GROUP; index = gh; } // chiude o apre il gruppo
         else if (int ti = sideTotalAt(x, y); ti >= 0) { kind = TIP_TOTAL; index = ti; } // che cosa conta e su che cosa si misura la barra
         else if (A.detW <= 0) { // con il pannello che si vede dice già tutto
@@ -337,7 +338,7 @@ static void updPanelDismiss() {
 static LPCWSTR cursorFor(POINT c) {
     if (UI.menu.open) return nullptr;
     if (!appBusy() && filterFieldAt(c.x, c.y) && !tableFilterClearAt(A, c.x, c.y)) return IDC_IBEAM; // non sulla ×
-    if (A.colDrag >= 0 || A.detDrag || detEdgeAt(c.x, c.y) || (!statsCovers(c.x, c.y) && sidebarEdgeAt(c.x, c.y)) ||
+    if (A.colDrag >= 0 || detEdgeAt(c.x, c.y) || (!statsCovers(c.x, c.y) && sidebarEdgeAt(c.x, c.y)) ||
         (inHead(c.x, c.y) && tableColBorderAt(partCols(), A, c.x, UI.padX) >= 0)) return IDC_SIZEWE;
     // un collegamento del pannello, il PID di un servizio, un totale (porta a Prestazioni); le voci delle parti no
     if (detLinkAt(c.x, c.y) >= 0 || svcPidAt(rowAt(c.x, c.y), c.x) || sideTotalAt(c.x, c.y) >= 0) return IDC_HAND;
@@ -413,6 +414,33 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
     } else if (wp == 7) { // il PID + 1 della riga del cursore (il menu delle righe legge da lei); 0 se è finito
         if (procsShown() && A.sel >= 0 && A.sel < (int)A.view.size() && !A.procs[A.view[(size_t)A.sel]].gone)
             r = (LRESULT)A.procs[A.view[(size_t)A.sel]].pid + 1;
+    } else if (wp == 15) { // il tooltip della riga del PID lp: 2 dice «Accesso negato», 1 no, 0 se il dettaglio non c'è ancora
+        int row = -1;
+        for (size_t i = 0; i < A.procs.size() && row < 0; i++) if (A.procs[i].pid == (DWORD)lp && !A.procs[i].gone) row = (int)i;
+        if (row < 0) return true;
+        detailRequest(A.procs[(size_t)row].key);
+        if (!detailOf(A.procs[(size_t)row].key)) return true;
+        T.kind = TIP_PROC; T.index = row;
+        r = 1;
+        if (appTipBuild()) for (auto& l : T.rows) if (!wcsncmp(l.second.c_str(), L"Accesso negato", 14)) r = 2;
+        tipHide();
+    } else if (wp == 16) { // lp 0: il punto sul bordo del pannello (0: non si vede); lp 1: la larghezza che si vede, in pixel
+        if (lp == 1) r = (LRESULT)A.detW;
+        else if (A.detW > 0) r = MAKELPARAM((int)A.detX + 2, 300);
+    } else if (wp == 17) { // lp 0: quanti testi troncati ha il pannello; lp i + 1: il punto nel mezzo dell'i-esimo
+        if (!lp) r = (LRESULT)A.detCuts.size();
+        else if ((size_t)lp <= A.detCuts.size()) {
+            const DetCut& c = A.detCuts[(size_t)lp - 1];
+            r = MAKELPARAM((int)(c.x + c.w / 2), (int)(c.y + std::min(c.h, (float)UI.rowH) / 2));
+        }
+    } else if (wp == 18) { // la lunghezza del titolo del tooltip nel punto lp, se è quello di un testo troncato
+        int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp), c = detCutAt(x, y);
+        if (c < 0) return true;
+        T.kind = TIP_DET_CUT; T.index = c; T.mx = x; T.my = y;
+        if (appTipBuild()) r = (LRESULT)T.title.size();
+        tipHide();
+    } else if (wp == 19) { // 2 se si vede «caricamento…», se no 1
+        r = A.footLoading ? 2 : 1;
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1
         r = 1;
         if (!g_runTest.empty() && A.part == PART_RUN && A.sel >= 0 && A.sel < (int)A.view.size()) {
@@ -506,7 +534,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.colDrag >= 0) { ProcEdges e; tableDragMove(A, e, x, y); return 0; }
         if (A.thumbDrag) { tableScrollBarMove(A, A, x, y); return 0; }
         if (A.perf.thumbDrag) { perfScrollBarMove(y); return 0; }
-        if (A.detDrag) { detailDragMove(x); return 0; }
         if (A.fltDrag) { // selezione nella casella del filtro; il tasto già lasciato la chiude
             if (wp & MK_LBUTTON) { tableFilterDrag(A, x); return 0; }
             gestureEnd(true);
@@ -582,7 +609,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 else tableDragStart(A, e, EDGE_SIDE, x, y);
                 return 0;
             }
-            if (detailDragStart(x, y)) return 0;
+            if (detEdgeAt(x, y)) { // il bordo del pannello di dettaglio: lo stesso gesto, stesso doppio clic
+                ProcEdges e;
+                if (dbl) detailEdgeReset();
+                else tableDragStart(A, e, EDGE_DETAIL, x, y);
+                return 0;
+            }
             if (detLinkClick(x, y, dbl)) return 0;
             if (int pa = sidePartAt(x, y); pa >= 0) { if (!dbl) partShow(pa); return 0; } // una parte: la sua tabella
             if (int ti = sideTotalAt(x, y); ti >= 0) { if (!dbl) perfFocus(ti); return 0; } // un totale: il suo grafico in Prestazioni
@@ -868,6 +900,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             detailTimer();
         } else if (wp == TIMER_HOLD) {
             holdTimer();
+        } else if (wp == TIMER_LOADING) { // un frame: la barra in fondo scrive «caricamento…» se la lettura non c'è ancora
+            KillTimer(hwnd, TIMER_LOADING);
+            UI.dirty = true;
         } else if (wp == TIMER_UNFREEZE) {
             KillTimer(hwnd, TIMER_UNFREEZE);
             double left = A.keysUntil - nowMs();
@@ -1016,7 +1051,7 @@ static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
 static void appTitleNcMouse() { if (A.mx < 0) tipHide(); }
-static bool appBusy() { return A.colDrag >= 0 || A.thumbDrag || A.perf.thumbDrag || A.detDrag || A.fltDrag; }
+static bool appBusy() { return A.colDrag >= 0 || A.thumbDrag || A.perf.thumbDrag || A.fltDrag; }
 static void appDeviceChanged(Gfx&, bool) {}
 static void appSettingsSaving() {}
 static void appSettingsOtherBefore() {}
@@ -1077,6 +1112,8 @@ static bool appTipBuild() {
         T.title = p.name;
         if (d && !d->desc.empty()) tipRow(L"Descrizione", d->desc);
         if (!p.path.empty()) tipRow(L"Percorso", p.path);
+        // Un processo che non si apre: perché mancano Comando e Utente (DESIGN §4), come nel pannello
+        if (d && d->cmd.empty() && d->cmdDenied) tipRow(L"", A.elevated ? L"Accesso negato" : L"Accesso negato \x00B7 i diritti dallo scudo in basso");
         if (d && !d->cmd.empty()) tipRow(L"Comando", d->cmd.size() > ui::TIP_CMD_MAX ? d->cmd.substr(0, ui::TIP_CMD_MAX) + L"…" : d->cmd);
         if (d && !d->user.empty()) tipRow(L"Utente", d->user);
         std::wstring st = detStarted(p);
@@ -1086,15 +1123,26 @@ static bool appTipBuild() {
         return true;
     }
     case TIP_DET_PATH:
+    case TIP_DET_LINK: {
+        // Un collegamento troncato: per titolo il testo intero (il nome del comando è nella riga sotto)
+        int cut = detCutAt(T.mx, T.my);
+        A.tipCut = cut >= 0 ? A.detCuts[(size_t)cut].full : std::wstring();
         T.rows.clear();
-        T.title = L"Apri percorso";
-        tipRow(L"", L"Apre la cartella del programma con il file selezionato");
-        tipRow(L"Scorciatoia", shortcutsOf(CMD_OPEN_PATH));
+        if (T.kind == TIP_DET_PATH) {
+            T.title = cut >= 0 ? detCutText(cut) : L"Apri percorso";
+            tipRow(L"", L"Apre la cartella del programma con il file selezionato");
+            tipRow(L"Scorciatoia", shortcutsOf(CMD_OPEN_PATH));
+        } else {
+            T.title = cut >= 0 ? detCutText(cut) : L"Vai al processo";
+            tipRow(L"", L"Porta il cursore sulla sua riga");
+        }
         return true;
-    case TIP_DET_LINK:
+    }
+    case TIP_DET_CUT:
+        if (T.index < 0 || T.index >= (int)A.detCuts.size() || detCutAt(T.mx, T.my) != T.index) return false;
         T.rows.clear();
-        T.title = L"Vai al processo";
-        tipRow(L"", L"Porta il cursore sulla sua riga");
+        T.title = detCutText(T.index);
+        A.tipCut = A.detCuts[(size_t)T.index].full; // ciò che mostra: se cambia sotto il mouse fermo si chiude
         return true;
     case TIP_DET_FILES:
         T.rows.clear();
@@ -1105,7 +1153,7 @@ static bool appTipBuild() {
     case TIP_DET_EDGE:
         T.rows.clear();
         T.title = L"Larghezza del pannello";
-        tipRow(L"", L"Trascina per cambiarla");
+        tipRow(L"", L"Trascina per cambiarla; doppio clic: quella predefinita");
         tipRow(L"Nascondi", shortcutsOf(CMD_DETAIL)); // Alt+P non è in nessun menu: qui si scopre
         return true;
     case TIP_GROUP: { // l'intestazione di un gruppo: chi è, quanti processi, e che il clic lo chiude o lo apre

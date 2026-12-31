@@ -75,6 +75,10 @@ static void svcConfig(SC_HANDLE scm, SvcInfo& i, std::vector<BYTE>& b) {
 }
 
 static void svcRead(SvcReader& r) {
+#ifdef ZF_DEV
+    static bool slowed = false; // solo la prima lettura
+    if (!slowed) { slowed = true; devSlowRead(); }
+#endif
     double t0 = nowMs();
     std::unique_ptr<SvcSnap> s(new SvcSnap);
     LONG want = InterlockedCompareExchange(&g_svcCfg, 0, 0);
@@ -127,7 +131,7 @@ static bool svcStart() {
     std::unique_ptr<SvcReader> r(new SvcReader);
     r->hwnd = A.hwnd;
     DWORD ms = A.part == PART_SVC ? ui::READ_PERIOD : ui::SVC_IDLE;
-    if (workEveryStart<svcRead>(A.svcReader, r, ms, ms)) return true;
+    if (workEveryStart<svcRead>(A.svcReader, r, ms, ms)) { UI.dirty = true; return true; } // come in runAsk
     A.svcErrCode = GetLastError();
     return false;
 }

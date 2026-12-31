@@ -230,6 +230,9 @@ static void runReadFolder(int si, std::vector<RunInfo>& out) {
 
 struct RunReq { HWND hwnd; uint64_t gen; };
 static void runRead(std::unique_ptr<RunReq> q) {
+#ifdef ZF_DEV
+    devSlowRead();
+#endif
     double t0 = nowMs();
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // i collegamenti
     std::unique_ptr<RunSnap> s(new RunSnap);
@@ -250,6 +253,7 @@ static void runAsk() {
     std::unique_ptr<RunReq> q(new RunReq{ A.hwnd, workGen() });
     if (!workStart<runRead>(q)) { workStartFailed(L"App di avvio non lette"); return; }
     A.runBusy = true;
+    UI.dirty = true; // «caricamento…» si conta dal frame che vede la lettura partita
 }
 
 // --- le righe della tabella del motore -----------------------------------------------------------------

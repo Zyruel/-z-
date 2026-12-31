@@ -197,6 +197,23 @@ static void drawFoot(double dt) {
     }
     bool procs = procsShown(), run = A.part == PART_RUN;
     bool loaded = procs ? A.loaded : run ? A.runLoaded : A.svcLoaded;
+    // La prima lettura della parte che non arriva: «caricamento…» dove andrà il conteggio, dopo LOADING_AFTER (DESIGN
+    // comune §6). Se la lettura non è partita, o è fallita, non resta scritto
+    bool busy = procs ? A.readErrText.empty() : run ? A.runBusy : A.svcReader && !A.svcErr;
+    A.footLoading = false;
+    if (loaded || !busy) A.loadPart = -1;
+    else {
+        if (A.loadPart != A.part) { A.loadPart = A.part; A.loadFrom = nowMs(); }
+        double left = ui::LOADING_AFTER - (nowMs() - A.loadFrom);
+        // Il timer può scattare un po' prima: il frame che ne viene lo riarma per il resto
+        if (left > 0) SetTimer(UI.hwnd, TIMER_LOADING, (UINT)ceil(left), nullptr);
+        else {
+            float w = (float)textWidth(L"caricamento\x2026", 12);
+            drawText(right - w, ty, L"caricamento\x2026", 12, C_DIM);
+            right -= w;
+            A.footLoading = true;
+        }
+    }
     if (loaded) {
         // Le righe che si vedono, anche quelle finite in attesa del riordino: lo stesso numero del
         // suggerimento del filtro
@@ -243,6 +260,12 @@ static void appDrawWindow(double dt, double now) {
         A.detDrawMax = std::max(A.detDrawMax, A.detDrawMs);
     } else {
         A.detDrawMs = 0; // chiuso: niente da misurare, e non resta il valore di quando era aperto
+    }
+    // Il testo troncato sotto il mouse fermo è cambiato (un'altra lettura, il cursore altrove): il tooltip non lo dice più
+    // Vale anche per i collegamenti, che per titolo hanno il testo intero quando sono troncati
+    if (T.visible && (T.kind == TIP_DET_CUT || T.kind == TIP_DET_PATH || T.kind == TIP_DET_LINK)) {
+        int c = detCutAt((int)A.mx, (int)A.my);
+        if ((T.kind == TIP_DET_CUT && c != T.index) || (c >= 0 ? A.detCuts[(size_t)c].full : std::wstring()) != A.tipCut) tipHide();
     }
     // I collegamenti e il bordo sono cambiati sotto il mouse fermo (una freccia, il pannello che si apre o
     // si chiude): la sottolineatura e il cursore seguono quelli di questo frame. Windows rimanda

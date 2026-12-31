@@ -11,6 +11,14 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## I tooltip dei testi troncati del pannello (prompt 230, z-t-dev, dicembre 2026)
+
+Il contenuto è provato a messaggi (`prove\zt-blocco-prova.py`); il tooltip vero vuole la finestra attiva:
+- mouse fermo su una riga di comando lunghissima: il tooltip sta tutto nella finestra e finisce con «…»;
+- mouse fermo su un figlio con il nome troncato, finché quel figlio finisce: il tooltip si chiude, non
+  resta con il nome di prima;
+- mouse fermo su un processo che non si apre, a pannello chiuso: la riga «Accesso negato».
+
 ## Il cursore del mouse al primo movimento (prompt 229, z-t-dev, dicembre 2026)
 
 Provato a messaggi (`prove\zt-blocco-prova.py --caso "cursore del mouse"`), chiedendo il cursore per un punto dato.

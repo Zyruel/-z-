@@ -335,29 +335,14 @@ static void detailToggle() {
     settingsSave();
     UI.dirty = true;
 }
-static bool detailDragStart(int x, int y) {
-    if (!detEdgeAt(x, y)) return false;
-    A.detDrag = true;
-    A.detDragW0 = A.detWidth;
-    SetCapture(UI.hwnd);
-    UI.dirty = true;
-    return true;
-}
-static void detailDragMove(int x) {
-    // Con gli stessi limiti di detailPlace: ciò che si salva è ciò che si vede
-    A.detWidth = std::min(std::max(ui::DETAIL_MIN, (float)(G.w - x) / UI.scale), std::max(ui::DETAIL_MIN, detailMaxW((float)G.w) / UI.scale));
-    layout();
-    UI.dirty = true;
-}
-static bool detailDragEnd(bool keep) {
-    if (!A.detDrag) return false;
-    A.detDrag = false;
-    if (GetCapture() == UI.hwnd) ReleaseCapture();
-    if (!keep) A.detWidth = A.detDragW0;
+// Il bordo si trascina con il gesto dei bordi del motore (ProcEdges, input.cpp), dopo il bordo della barra
+static const int EDGE_DETAIL = TABLE_COLS + 1;
+// Doppio clic sul bordo: la larghezza predefinita, come il bordo dell'anteprima di [z]f
+static void detailEdgeReset() {
+    A.detWidth = ui::DETAIL_W;
     layout();
     settingsSave();
     UI.dirty = true;
-    return true;
 }
 
 // "+ 3 altri", "+ 1 altro": quante voci di un elenco non si vedono
@@ -373,8 +358,8 @@ static int procParentRow(uint32_t row) {
 
 // --- il disegno --------------------------------------------------------------------------------------------
 // Le righe di s, spezzate in al più maxLines della larghezza w: a capo del motore (textLineEnd), dopo uno
-// spazio o un "\", o dove capita
-static std::vector<std::wstring> detWrap(const std::wstring& s, float w, int maxLines) {
+// spazio o un "\", o dove capita; cut (se c'è): il testo non ci è stato tutto
+static std::vector<std::wstring> detWrap(const std::wstring& s, float w, int maxLines, bool* cut = nullptr) {
     std::vector<std::wstring> out;
     int n = (int)std::min<size_t>(s.size(), ui::DETAIL_WRAP_MAX), i = 0;
     while (i < n && (int)out.size() < maxLines) {
@@ -384,6 +369,7 @@ static std::vector<std::wstring> detWrap(const std::wstring& s, float w, int max
         while (i < n && s[(size_t)i] == L' ') i++; // gli spazi all'inizio della riga dopo li salta chi chiama
     }
     if (i < (int)s.size() && !out.empty()) { // non è finito: i puntini, senza uscire dalla larghezza
+        if (cut) *cut = true;
         std::wstring& l = out.back();
         while (!l.empty() && textWidth((l + L"…").c_str(), (int)l.size() + 1) > w) l.pop_back();
         l += L"…";
@@ -466,13 +452,43 @@ static void detGraphFollow() {
     if (T.visible) tipShow();
 }
 
+// Il testo troncato sotto il punto, dai posti dell'ultimo frame; -1 nessuno
+static int detCutAt(int x, int y) {
+    if (statsCovers(x, y)) return -1;
+    for (size_t i = 0; i < A.detCuts.size(); i++) {
+        const DetCut& c = A.detCuts[i];
+        if (x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h) return (int)i;
+    }
+    return -1;
+}
+// Il testo intero del tooltip di un troncato: al più TIP_FULL_MAX, e non più righe di quante ne stanno nella
+// finestra (il tooltip del motore non limita l'altezza, e il fondo uscirebbe). TIP_UNDER_ROWS righe restano
+// per le spiegazioni sotto il titolo dei collegamenti
+static std::wstring detCutText(int i) {
+    const std::wstring& full = A.detCuts[(size_t)i].full;
+    std::wstring s = full.substr(0, ui::TIP_FULL_MAX);
+    float lh = (float)F.lineH + px(ui::LINE_GAP), w = px(ui::TIP_MAX_W) - px(ui::TIP_PAD) * 2;
+    int rows = std::max(1, (int)((G.h - px(ui::GAP_S) * 2 - px(ui::TIP_PAD) * 2) / lh) - ui::TIP_UNDER_ROWS);
+    int n = (int)s.size(), start = 0;
+    for (int r = 0; r < rows && start < n; r++)
+        for (start = textLineEnd(s.c_str(), n, start, w); start < n && s[(size_t)start] == L' '; start++) {}
+    bool cut = start < n || s.size() < full.size();
+    if (start < n) s.resize((size_t)std::max(0, start - 2)); // l'ultima riga lascia il posto ai puntini
+    if (cut) {
+        if (!s.empty() && IS_HIGH_SURROGATE(s.back())) s.pop_back(); // mai mezza coppia: sarebbe un quadratino
+        s += L"…";
+    }
+    return s;
+}
+
 static void drawDetail(double dt, double now) {
     A.detLinks.clear();
+    A.detCuts.clear();
     A.detGraphBox[0] = A.detGraphBox[1] = Box{}; // si rimettono se c'è posto (il mouse non li trova più altrimenti)
     if (A.detW <= 0) return;
     float top = UI.tabH, bot = A.footY - UI.statusH;
     rect(A.detX, top, A.detW, bot - top, C_BG);
-    rect(A.detX, top, 1, bot - top, A.detEdgeHover || A.detDrag ? C_SEL_EDGE : C_LINE);
+    rect(A.detX, top, 1, bot - top, A.detEdgeHover || A.colDrag == EDGE_DETAIL ? C_SEL_EDGE : C_LINE);
     float L = A.detX + UI.padX + 1, R = A.detX + A.detW - UI.padX, lh = (float)F.lineH + px(ui::GAP_XS);
     float y = top + px(ui::GAP_L);
     const Proc* p = menuProc();
@@ -490,10 +506,16 @@ static void drawDetail(double dt, double now) {
                                           : iconBigForKey(p->path, p->path, 0, false);
     if (ie) drawIconBig(L, y, *ie, fadeA(p->gone ? C_ICON_HIDDEN : C_ICON, iconFade(*ie, now)));
     float tx = L + bs + px(ui::GAP_M);
-    drawText(tx, y + floorf((bs - (float)F.lineH) * 0.5f), p->name, p->gone ? C_FAINT : C_TEXT, R);
+    // Un testo di una riga: se non ci sta finisce in "…", e il tooltip lo dice per intero
+    auto cutAt = [&](float x0, float yy, float w, float h, const std::wstring& s) { A.detCuts.push_back({ x0, yy, w, h, s }); };
+    auto oneLine = [&](float x0, float yy, const std::wstring& s, uint32_t col) {
+        drawText(x0, yy, s, col, R);
+        if ((float)textWidth(s.c_str(), (int)s.size()) > R - x0) cutAt(x0, yy, R - x0, lh, s);
+    };
+    oneLine(tx, y + floorf((bs - (float)F.lineH) * 0.5f), p->name, p->gone ? C_FAINT : C_TEXT);
     y += std::max(bs, lh) + px(ui::GAP_XS);
-    if (d && !d->desc.empty()) { drawText(L, y, d->desc, C_DIM, R); y += lh; }
-    if (d && !d->company.empty()) { drawText(L, y, d->company, C_FAINT, R); y += lh; }
+    if (d && !d->desc.empty()) { oneLine(L, y, d->desc, C_DIM); y += lh; }
+    if (d && !d->company.empty()) { oneLine(L, y, d->company, C_FAINT); y += lh; }
     y += px(ui::GAP_S);
 
     float labW = (float)textWidth(L"Connessioni", 11) + px(ui::GAP_M), vx = L + labW, vw = R - vx;
@@ -502,9 +524,12 @@ static void drawDetail(double dt, double now) {
     auto line = [&](const wchar_t* lab, const std::wstring& v, uint32_t col, int maxLines) {
         if (y + lh > bot) return;
         label(y, lab);
-        std::vector<std::wstring> ls = detWrap(v, vw, maxLines);
+        bool cut = false;
+        std::vector<std::wstring> ls = detWrap(v, vw, maxLines, &cut);
         if (ls.empty()) { drawText(vx, y, L"—", C_FAINT); y += lh; return; }
+        float y0 = y;
         for (auto& s : ls) { if (y + lh > bot) break; drawText(vx, y, s, col, R); y += lh; }
+        if (cut) cutAt(vx, y0, vw, y - y0, v);
     };
     // Una riga che è un collegamento: sottolineato col mouse sopra, C_ACCENT
     auto link = [&](const wchar_t* lab, const std::wstring& v, int kind, uint64_t key, bool first) {
@@ -515,6 +540,7 @@ static void drawDetail(double dt, double now) {
         drawText(vx, y, v, hot ? C_TEXT : C_ACCENT, R);
         if (hot) rect(vx, y + (float)F.lineH, w, 1, C_TEXT);
         A.detLinks.push_back({ vx, y, w, lh, kind, key });
+        if ((float)textWidth(v.c_str(), (int)v.size()) > vw) cutAt(vx, y, w, lh, v);
         y += lh;
     };
 
@@ -522,7 +548,9 @@ static void drawDetail(double dt, double now) {
     _snwprintf(b, 47, L"%lu", (unsigned long)p->pid);
     line(L"PID", b, C_TEXT, 1);
     if (!p->path.empty()) {
-        std::vector<std::wstring> ls = detWrap(p->path, vw, ui::DETAIL_PATH_LINES);
+        bool cut = false;
+        std::vector<std::wstring> ls = detWrap(p->path, vw, ui::DETAIL_PATH_LINES, &cut);
+        float y0 = y;
         for (size_t i = 0; i < ls.size(); i++) {
             if (y + lh > bot) break;
             if (!i) label(y, L"Percorso");
@@ -532,6 +560,7 @@ static void drawDetail(double dt, double now) {
             A.detLinks.push_back({ vx, y, vw, lh, LINK_PATH, 0ull });
             y += lh;
         }
+        if (cut) cutAt(vx, y0, vw, y - y0, p->path);
     } else {
         line(L"Percorso", std::wstring(), C_TEXT, 1);
     }
@@ -618,6 +647,8 @@ static void drawDetail(double dt, double now) {
         drawText(L, y, name, C_TEXT, R);
         float nx = L + (float)textWidth(name.c_str(), (int)name.size()) + px(ui::GAP_M);
         if (!dir.empty() && nx < R) drawText(nx, y, dir, C_DIM, R);
+        float need = dir.empty() ? (float)textWidth(name.c_str(), (int)name.size()) : nx - L + (float)textWidth(dir.c_str(), (int)dir.size());
+        if (need > R - L) cutAt(L, y, R - L, lh, f);
         y += lh;
     }
     if (shown < n && y + lh <= bot) drawText(L, y, detMoreText((uint64_t)(n - shown)), C_DIM);

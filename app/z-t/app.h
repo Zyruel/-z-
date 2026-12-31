@@ -144,6 +144,8 @@ struct Detail {
 // Un collegamento del pannello, dove è stato disegnato nell'ultimo frame (per il mouse)
 enum { LINK_PATH, LINK_PROC, LINK_FILES };
 struct DetLink { float x, y, w, h; int kind; uint64_t key; }; // LINK_PATH: Apri percorso; LINK_PROC: il cursore al processo key (non alla riga: le righe si compattano); LINK_FILES: apre o chiude la sezione dei file aperti
+// Un testo del pannello che non ci sta (finisce in "…"): dove è stato disegnato e com'è per intero, per il tooltip
+struct DetCut { float x, y, w, h; std::wstring full; };
 
 // Chi tiene aperto il percorso scritto nel filtro (aperti.cpp): nessun percorso, ricerca in corso, fatta, il
 // percorso non esiste, la ricerca non è partita (il thread)
@@ -371,9 +373,10 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool detOn = true;         // Alt+P (impostazioni.txt: dettaglio)
     float detWidth = ui::DETAIL_W; // larghezza scelta, px a scala 100% (dettaglio_larghezza)
     float detX = 0, detW = 0;  // dove sta il pannello (pixel, layout()): detW 0 se chiuso o la finestra è troppo stretta
-    bool detEdgeHover = false, detDrag = false;
-    float detDragW0 = 0;       // la larghezza di prima del trascinamento (Esc la rimette)
+    bool detEdgeHover = false;
     std::vector<DetLink> detLinks; int detLinkHover = -1;
+    std::vector<DetCut> detCuts; std::wstring tipCut; // i testi troncati del pannello, e quello che il tooltip mostra
+    int loadPart = -1; double loadFrom = 0; bool footLoading = false; // «caricamento…» della parte loadPart, da loadFrom; footLoading: si vede
     // I grafici CPU (0) e Memoria (1) del pannello: dove sono nell'ultimo frame (w 0: non si vedono), la storia del
     // processo del cursore rifatta lì (detHistFill), il grafico e il campione sotto il mouse
     Box detGraphBox[2] = {};
@@ -542,7 +545,7 @@ static void perfEachToggle();                       // prestazioni.cpp: apre o c
 static void tipMouseMove(int x, int y);             // input.cpp
 
 // I timer della finestra (WM_TIMER); i comandi stanno sopra, con i loro id
-enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD };
+enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD, TIMER_LOADING };
 // I tooltip di [z]t (quelli della tabella sono del motore, da TIP_TABLE)
 // lo scudo dei diritti; una riga (index: la riga di A.procs); nel pannello di dettaglio il percorso, un collegamento a un
 // altro processo, il bordo da trascinare e il titolo dei file aperti; un'intestazione di gruppo (index: il gruppo di A.groups);
@@ -551,4 +554,4 @@ enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD }
 // un grafico di Prestazioni (index: il grafico e il campione, perfTipIndex) e il titolo della CPU che apre "Per processore"
 // un grafico del pannello di dettaglio (index: 0 CPU o 1 Memoria << 8 | il campione)
 enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP, TIP_DET_FILES, TIP_TOTAL, TIP_SIDE_EDGE, TIP_SVC, TIP_RUN,
-       TIP_PERF, TIP_PERF_TITLE, TIP_DET_GRAPH };
+       TIP_PERF, TIP_PERF_TITLE, TIP_DET_GRAPH, TIP_DET_CUT };

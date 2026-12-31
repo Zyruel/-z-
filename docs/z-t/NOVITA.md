@@ -66,7 +66,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   sul campo del filtro (come si filtra e come si toglie il filtro).
 - **Barra di scorrimento:** un clic sulla traccia porta lì il cursore e lo prende, così si
   continua a trascinare senza rilasciare.
-- **Pannello di dettaglio** a destra (Alt+P lo apre e lo chiude, il bordo si trascina): descrizione
+- **Pannello di dettaglio** a destra (Alt+P lo apre e lo chiude, il bordo si trascina e il doppio
+  clic rimette la larghezza predefinita; un testo troncato si legge intero nel tooltip): descrizione
   ed editore, percorso, riga di comando, utente, avvio, padre e figli (si va lì con un clic),
   priorità, servizi ospitati, connessioni TCP, e i grafici di CPU e Memoria degli ultimi 60
   secondi, gli stessi di Prestazioni, con il valore di un istante col mouse sopra. In cima
@@ -85,7 +86,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   termina né si sospende mai: un avviso dice perché.
 - **Sospendi e Riprendi**, **Priorità**, **Affinità** (un processore per voce) e **Modalità
   efficienza** dal menu del tasto destro; un processo sospeso dice "Sospeso" nella colonna CPU.
-- **Tooltip di una riga** (a pannello chiuso): descrizione, percorso, comando, utente, avvio e padre.
+- **Tooltip di una riga** (a pannello chiuso): descrizione, percorso, comando, utente, avvio e padre
+  (e "Accesso negato" per un processo che non si apre).
   Anche lo scudo, il percorso e i collegamenti del pannello e il suo bordo hanno il loro tooltip.
 - **Il menu delle righe** si apre anche con il tasto Menu e con Maiusc+F10.
 - **Apri percorso** (Ctrl+Invio) e **Copia** (Ctrl+C: le righe come testo).
