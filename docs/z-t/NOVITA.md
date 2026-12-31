@@ -76,8 +76,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   dell'utente.
 - **Chi tiene aperto un file:** un percorso scritto nel filtro (`C:\…`), o un file trascinato su
   [z]t, mostra solo i processi che tengono aperto il file o qualcosa nella cartella, anche un exe o
-  una DLL; si chiudono con Canc come sempre. Un file trascinato toglie la tastiera al campo del
-  filtro, se ci stavi scrivendo.
+  una DLL; si chiudono con Canc come sempre. Un file trascinato porta [z]t davanti e toglie la
+  tastiera al campo del filtro, se ci stavi scrivendo.
 - **Chiudi** (Canc): prima chiede alle finestre di chiudersi ("Chiusura…"); se il processo resta,
   la riga chiede "Terminare?" e un secondo Canc (o un clic) lo termina; la domanda si toglie come in
   [z]f, anche muovendo il mouse fuori dalla riga. **Chiudi l'albero**

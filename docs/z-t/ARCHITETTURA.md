@@ -258,7 +258,11 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     dell'interfaccia (l'HDROP è del messaggio), misurata dal registro dei messaggi lenti. Con i
     diritti, `ChangeWindowMessageFilterEx` lascia passare solo `WM_DROPFILES` e `0x0049`. Un gesto in
     corso (`appBusy`) o il menu aperto scartano il file. Il file che entra nel filtro toglie la tastiera
-    alla casella (`tableFilterBlur`); uno scartato o col percorso troppo lungo no.
+    alla casella (`tableFilterBlur`) e porta davanti la finestra; uno scartato o col percorso troppo
+    lungo no.
+  - **Il primo piano dopo il trascinamento:** Windows lascia davanti la finestra da cui si è
+    trascinato, quindi `SetForegroundWindow`. Windows può negarlo: il registro dice "file trascinato:
+    primo piano negato". In z-t-dev con `ZF_DIETRO` (le prove a messaggi) non si chiede.
   - **Il filtro arrivato con i diritti** (`--filtro`) che è un percorso si cerca alla prima lettura.
 
 *Misurato* (10/12/2026, build di prova MSVC con il pannello aperto, `z-t-dev.exe --prova-avvio` e

@@ -119,7 +119,9 @@ class Finestra:
         si = subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
-        self.p = subprocess.Popen([exe, "--avvio-prova=casella", "--filtro=processo-prova"], startupinfo=si)
+        # ZF_DIETRO: il file trascinato non porta davanti la finestra
+        self.p = subprocess.Popen([exe, "--avvio-prova=casella", "--filtro=processo-prova"], startupinfo=si,
+                                  env={**os.environ, "ZF_DIETRO": "1"})
         self.h = None
         for _ in range(100):
             time.sleep(0.1)

@@ -406,6 +406,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Si trascina un file per arrivare ai processi che lo tengono aperto: la tastiera torna alla lista, così
         // Canc va a loro e non al testo del filtro (DESIGN [z]t §6). Anche un Ctrl+V in ritardo resta fuori
         tableFilterBlur(A);
+        // Dopo il rilascio Windows lascia davanti la finestra da cui si è trascinato: Canc andrebbe a lei, ed eliminerebbe
+        // il file. Windows può negare il primo piano: non c'è altro da fare, ma il registro lo dice
+#ifdef ZF_DEV
+        if (!GetEnvironmentVariableW(L"ZF_DIETRO", nullptr, 0)) // le prove a messaggi restano dietro, come in [z]f
+#endif
+        {
+            SetForegroundWindow(hwnd);
+            if (GetForegroundWindow() != hwnd) hitchLog("file trascinato: primo piano negato", 0, 0);
+        }
         partShow(PART_PROCS); // chi tiene aperto un file sono processi
         A.filter = p;
         holdCheck(true);

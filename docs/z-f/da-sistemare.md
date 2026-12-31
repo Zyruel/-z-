@@ -124,13 +124,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   il processo resta nascosto col suo mutex (`WM_CLOSE`, `UI.closePending`), un secondo [z]t la trova in
   `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. Proposta: il secondo
   chiede al primo di rimostrarsi e di non uscire a scambio finito.
-- [ ] **[z]t: dopo un file trascinato la finestra può non avere la tastiera** (controllo del prompt 187; deciso da
-  Zyruel il 24/12/2026: prima la prova a mano, in `prove\solo-zyruel.md`; se succede, al rilascio [z]t viene in primo
-  piano (`SetForegroundWindow`; Windows può rifiutare), altrimenti resta com'è e la voce si toglie; motivo: il file si
-  trascina proprio per arrivare a quei processi, e non si corregge un difetto mai visto). **Succede** (prove a schermo
-  del 31/12, mouse vero): `file-01.txt` trascinato da una finestra di [z]f su [z]t, il processo che lo tiene aperto è
-  trovato, ma davanti resta [z]f (`GetForegroundWindow`, due volte su due): Canc va a lei ed elimina il file scelto lì.
-  `WM_DROPFILES` (`app/z-t/input.cpp`) non attiva la finestra. Da Esplora file non è provato.
 - [ ] **[z]t: Esc nel filtro porta il cursore sulla prima riga** (prove a schermo del 31/12). Filtro `processo-prova`,
   un clic su un processo, Esc: la riga resta selezionata ma il cursore (e il pannello di dettaglio) passa al primo processo
   della lista, e la lista torna in cima. `filterChanged` (`app/z-t/input.cpp`) mette sempre `A.sel = 0`. In [z]f Esc lascia

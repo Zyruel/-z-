@@ -310,6 +310,9 @@ selezionate.
   - **Il file trascinato ridà la tastiera alla lista**, anche se era nella casella del filtro: si
     trascina un file proprio per arrivare a quei processi, e Canc è per loro, non per il testo del
     filtro. Il percorso resta nel filtro. *Deciso.*
+  - **Al rilascio [z]t viene in primo piano:** Windows lascerebbe davanti la finestra da cui si è
+    trascinato, e Canc eliminerebbe lì il file. *Deciso.* Non per un file scartato o col percorso
+    troppo lungo: non c'è un processo trovato, e Canc andrebbe a uno che non c'entra. *Proposta.*
   - Scrivendo, la ricerca parte dopo una pausa (`HOLD_DELAY`); la lista dice "Cerco chi lo tiene
     aperto…", con l'anello da quando il thread cerca; poi, se non c'è nessuno, "Nessun processo
     tiene aperto il file" (o "qualcosa in questa cartella"), o "Il percorso non esiste"; se la ricerca

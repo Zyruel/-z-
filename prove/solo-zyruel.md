@@ -35,9 +35,8 @@ importante)` o `(lavoro, importante)`.
   non dà righe), un clic nel campo del filtro, poi `build\processo-prova.exe` trascinato davvero da Esplora file sulla
   finestra: la casella non c'è più e Canc chiede «Terminare?». **Prima di premerlo** guarda se dopo il rilascio [z]t è
   la finestra con la tastiera: se non lo è, Canc andrebbe a Esplora file e lì eliminerebbe il file trascinato (non
-  premerlo). Deciso il 24/12/2026: se succede, [z]t viene in primo piano al rilascio (`da-sistemare.md`).
-  **Da [z]f succede** (Claude, 31/12, mouse vero): dopo il rilascio la tastiera resta a [z]f. La prova da Esplora file
-  serve dopo la correzione.
+  premerlo). Da [z]f va bene (Claude, 31/12, mouse vero, dopo la correzione: uno e più file, e dalla parte Servizi, [z]t
+  viene davanti e Canc arriva a lui); da Esplora file non è provato.
 
 ## [z]t: l'icona "[t]" (prompt 105, z-t-dev, dicembre 2026)
 
@@ -94,7 +93,7 @@ ricompilato (`build.bat z-t`): `z-t-dev.exe` rifiuta ogni servizio («Build di p
 
 Claude ha provato il trascinamento da [z]f senza diritti (31/12: uno e più file, con l'avviso).
 - [ ] (Zyruel) [z]t con i diritti (lo scudo) e un file trascinato da Esplora file o da [z]f, che non li hanno: il
-      trascinamento arriva;
+      trascinamento arriva, e dopo il rilascio [z]t è davanti (prima di Canc, guardarlo);
 - [ ] (Zyruel) con i diritti, una cartella e una DLL di sistema trovano anche i processi degli altri utenti, e
       l'avviso "Senza diritti si cerca solo tra i processi dell'utente" non compare.
 
