@@ -74,6 +74,8 @@ static bool actCritical(HANDLE h) {
     BOOL critical = FALSE;
     return !IsProcessCritical(h, &critical) || critical;
 }
+// L'errore di un'azione rifiutata da actCritical: il bit 29 è dei programmi, Windows non dà mai questo codice
+static const DWORD ACT_ERR_CRITICAL = 0x20000001;
 static void actCriticalNotice(const std::wstring& name, int n, bool suspend) {
     std::wstring who = n == 1 ? name + L" è indispensabile a Windows: " : std::to_wstring(n) + L" processi sono indispensabili a Windows: ";
     const wchar_t* why = suspend ? (n == 1 ? L"sospenderlo bloccherebbe il PC" : L"sospenderli bloccherebbe il PC")
@@ -82,6 +84,7 @@ static void actCriticalNotice(const std::wstring& name, int n, bool suspend) {
 }
 // Prima di terminare o sospendere le righe rows: con un processo critico tra loro non parte niente, e l'avviso dice perché
 static bool actCriticalRefuse(const std::vector<uint32_t>& rows, bool suspend) {
+    double t0 = nowMs(); // si misura qui: chi rifiuta esce senza passare da actEach
     int n = 0;
     std::wstring name;
     for (uint32_t r : rows) {
@@ -90,6 +93,10 @@ static bool actCriticalRefuse(const std::vector<uint32_t>& rows, bool suspend) {
         if (actCritical(h) && !n++) name = A.procs[r].name;
         CloseHandle(h);
     }
+    double ms = nowMs() - t0;
+    A.actMs = ms;
+    A.actMax = std::max(A.actMax, ms);
+    if (ms > ui::LOG_ACT) hitchLog("processi critici: controllo lento", (unsigned)rows.size(), ms);
     if (n) actCriticalNotice(name, n, suspend);
     return n > 0;
 }
@@ -115,7 +122,7 @@ static void actReport(const ActRes& r, const ActVerb& v, const std::wstring& cus
     if (r.fail) {
         std::wstring who = r.fail == 1 ? r.failName : std::to_wstring(r.fail) + L" processi";
         if (r.err == ERROR_ACCESS_DENIED) notice(L"Accesso negato a " + who, false, A.elevated ? 0 : IC_SHIELD);
-        else if (r.err == ERROR_PROCESS_IS_PROTECTED) actCriticalNotice(r.failName, r.fail, &v == &kVerbSuspend);
+        else if (r.err == ACT_ERR_CRITICAL) actCriticalNotice(r.failName, 1, &v == &kVerbSuspend); // solo il primo: gli altri possono non esserlo
         else if (r.err == ERROR_NOT_FOUND) notice(who + (r.fail == 1 ? L" non c'è più" : L": non ci sono più"), false);
         else notice((r.fail == 1 ? r.failName + v.fail1 : std::to_wstring(r.fail) + v.failN) + L" (errore " + std::to_wstring(r.err) + L")", false);
     } else if (r.ok) {
@@ -214,7 +221,7 @@ static void actTerminate() {
 #endif
     ActRes res = actEach(rows, PROCESS_TERMINATE, [](HANDLE h) -> BOOL {
         // actCloseCmd l'ha già guardato: qui sull'handle che si termina, perché un processo può diventarlo dopo
-        if (actCritical(h)) { SetLastError(ERROR_PROCESS_IS_PROTECTED); return FALSE; }
+        if (actCritical(h)) { SetLastError(ACT_ERR_CRITICAL); return FALSE; }
         return TerminateProcess(h, 1);
     });
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE; // un processo che non è riuscito non resta in attesa
@@ -335,7 +342,7 @@ static void suspendRun(std::unique_ptr<ActSusp> r) {
         else if (!devProcOk(h)) { CloseHandle(h); err = ERROR_ACCESS_DENIED; }
 #endif
         // actSuspend l'ha già guardato: qui sull'handle che si sospende, come in actTerminate
-        else if (!r->resume && actCritical(h)) { CloseHandle(h); err = ERROR_PROCESS_IS_PROTECTED; }
+        else if (!r->resume && actCritical(h)) { CloseHandle(h); err = ACT_ERR_CRITICAL; }
         else {
             LONG st = fn(h);
             CloseHandle(h);
