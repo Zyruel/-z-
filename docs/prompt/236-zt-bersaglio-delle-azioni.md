@@ -21,7 +21,7 @@ L'analisi. DESIGN di [z]t §4 e §5. `app/z-t/azioni.cpp`, `procs.cpp` (`procsVi
 3. L'identità resta per tutto il gesto (A3, A4): handle tenuti fino alla fine, un finito è «finito» e non «negato», niente
    WM_CLOSE a un PID riusato.
 4. L'albero si ricalcola a «Terminare?» (A5) e [z]t si chiude per ultimo (A6). Gli esiti si contano per tipo (A8, A9).
-5. A7, A10, A11, S9 con la stessa tabella. `cursorMoved` sta nella tabella della sua parte (S15).
+5. A10, A11, S9 con la stessa tabella (A7 è nel 240). `cursorMoved` sta nella tabella della sua parte (S15).
 6. Ogni caso provato prima del commit, anche che fallisce senza la correzione; `/controllo` e `/code-review` sul diff non
    committato; un commit per causa, già corretto.
 

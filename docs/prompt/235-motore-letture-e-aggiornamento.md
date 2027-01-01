@@ -1,5 +1,5 @@
 # 235 · Motore: un file non letto non è un file vuoto, e l'aggiornamento per chi tiene l'app aperta poco
-Stato: in corso · Dopo: — · In parallelo con: 236, 237, 238, 239 · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: 236, 237, 238, 239, 240 · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Le impostazioni non si perdono se il file non si legge una volta, e il primo aggiornamento di [z]t arriva anche a chi
