@@ -438,7 +438,7 @@ static PFN_NtProc ntProcFn(const char* name) {
     return (PFN_NtProc)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), name);
 }
 
-// Il risultato di un lavoro su un thread: kind 0 apri percorso, 1 diritti, 2 sospendi o riprendi
+// Il risultato di un lavoro su un thread: kind 0 apri percorso, 1 diritti, 2 sospendi o riprendi, 3 le impostazioni di avvio
 struct ActDone {
     int kind = 0;
     DWORD err = 0;
@@ -674,6 +674,72 @@ static void openRun(std::unique_ptr<ActReq> r) {
     workPost<WM_APP_ACTDONE>(h, d.release());
 }
 
+// Apre target con la shell del desktop, che gira senza i diritti di [z]t: chiunque risponda a target parte senza. È il
+// modo documentato da Microsoft (l'esempio "Execute in Explorer"): la finestra del desktop, la sua vista, e da lì la
+// ShellExecute del processo di explorer.exe. 0, o l'errore (anche senza una shell aperta)
+static DWORD shellDesktopOpen(const wchar_t* target) {
+    // oleaut32 si carica qui: serve solo per questa stringa
+    typedef BSTR(WINAPI * PFN_Alloc)(const OLECHAR*);
+    typedef void(WINAPI * PFN_Free)(BSTR);
+    HMODULE ole = LoadLibraryExW(L"oleaut32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    PFN_Alloc alloc = ole ? (PFN_Alloc)(void*)GetProcAddress(ole, "SysAllocString") : nullptr;
+    PFN_Free release = ole ? (PFN_Free)(void*)GetProcAddress(ole, "SysFreeString") : nullptr;
+    if (!alloc || !release) return ERROR_PROC_NOT_FOUND;
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    IShellWindows* wins = nullptr;
+    IDispatch *desk = nullptr, *back = nullptr, *app = nullptr;
+    IServiceProvider* sp = nullptr;
+    IShellBrowser* browser = nullptr;
+    IShellView* view = nullptr;
+    IShellFolderViewDual* dual = nullptr;
+    IShellDispatch2* shell = nullptr;
+    VARIANT where = {}, none = {};
+    where.vt = VT_I4; // lVal 0: CSIDL_DESKTOP
+    long hwnd = 0;
+    HRESULT hr = CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_IShellWindows, (void**)&wins);
+    if (SUCCEEDED(hr)) hr = wins->FindWindowSW(&where, &none, SWC_DESKTOP, &hwnd, SWFO_NEEDDISPATCH, &desk);
+    if (hr == S_FALSE || (SUCCEEDED(hr) && !desk)) hr = HRESULT_FROM_WIN32(ERROR_NOT_FOUND); // nessuna shell aperta
+    if (SUCCEEDED(hr)) hr = desk->QueryInterface(IID_IServiceProvider, (void**)&sp);
+    if (SUCCEEDED(hr)) hr = sp->QueryService(SID_STopLevelBrowser, IID_IShellBrowser, (void**)&browser);
+    if (SUCCEEDED(hr)) hr = browser->QueryActiveShellView(&view);
+    if (SUCCEEDED(hr)) hr = view->GetItemObject(SVGIO_BACKGROUND, IID_IDispatch, (void**)&back);
+    if (SUCCEEDED(hr)) hr = back->QueryInterface(IID_IShellFolderViewDual, (void**)&dual);
+    if (SUCCEEDED(hr)) hr = dual->get_Application(&app);
+    if (SUCCEEDED(hr)) hr = app->QueryInterface(IID_IShellDispatch2, (void**)&shell);
+    if (SUCCEEDED(hr)) {
+        AllowSetForegroundWindow(ASFW_ANY); // la pagina la apre un altro processo: senza, resterebbe dietro [z]t
+        BSTR file = alloc(target);
+        VARIANT show = {};
+        show.vt = VT_I4;
+        show.lVal = SW_SHOWNORMAL;
+        hr = file ? shell->ShellExecute(file, none, none, none, show) : E_OUTOFMEMORY;
+        release(file);
+    }
+    for (IUnknown* u : { (IUnknown*)shell, (IUnknown*)app, (IUnknown*)dual, (IUnknown*)back, (IUnknown*)view, (IUnknown*)browser, (IUnknown*)sp, (IUnknown*)desk, (IUnknown*)wins })
+        if (u) u->Release();
+    if (SUCCEEDED(co)) CoUninitialize();
+    return SUCCEEDED(hr) ? 0 : (DWORD)(HRESULT_FACILITY(hr) == FACILITY_WIN32 ? HRESULT_CODE(hr) : hr);
+}
+
+// La pagina App > Avvio delle Impostazioni di Windows. Chi apre ms-settings: lo può riscrivere in HKCU anche un
+// programma senza diritti: con i diritti di [z]t lo apre la shell del desktop
+static void runSettingsRun(std::unique_ptr<ActReq> r) {
+    static const wchar_t kPage[] = L"ms-settings:startupapps";
+    std::unique_ptr<ActDone> d(new ActDone);
+    d->kind = 3;
+    d->err = r->elevated ? shellDesktopOpen(kPage) : shellOpenNow(kPage, true);
+    HWND h = r->hwnd;
+    workPost<WM_APP_ACTDONE>(h, d.release());
+}
+static void runSettingsOpen() {
+    A.runSettings = true; // da adesso ogni ritorno a [z]t rilegge: l'elenco si cambia là
+#ifdef ZF_DEV
+    if (!g_runTest.empty()) return; // le prove non aprono finestre sullo schermo di chi usa il PC
+#endif
+    std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, L"", L"", A.elevated });
+    if (!workStart<runSettingsRun>(r)) workStartFailed(L"Impossibile aprire le impostazioni di avvio");
+}
+
 static void actOpenPath() {
     if (A.sel < 0 || A.sel >= (int)A.view.size()) return;
     const Proc& p = A.procs[A.view[(size_t)A.sel]];
@@ -749,6 +815,10 @@ static void onActDone(ActDone* raw) {
         else notice(L"Impossibile chiedere i diritti (errore " + std::to_wstring(d->err) + L")", false);
         return;
     }
+    if (d->kind == 3) {
+        if (d->err) notice(L"Impossibile aprire le impostazioni di avvio (errore " + std::to_wstring(d->err) + L")", false);
+        return;
+    }
     if (d->err) notice(L"Impossibile aprire la cartella di " + d->text + L" (errore " + std::to_wstring(d->err) + L")", false);
 }
 
@@ -797,16 +867,20 @@ static void menuSvcRows() {
 }
 
 // Le voci delle App di avvio (DESIGN §7): Accendi e Spegni solo se cambiano qualcosa sulle righe scelte
-// (senza diritti anche sulle voci di tutti: l'azione dà l'avviso dei diritti)
+// (senza diritti anche sulle voci di tutti: l'azione dà l'avviso dei diritti). Le app in pacchetto si cambiano nelle
+// Impostazioni di Windows: la voce che ci porta, al posto di due che non farebbero niente
 static void menuRunRows() {
-    bool on = false, off = false;
+    bool on = false, off = false, pkgs = false;
     for (uint32_t r : runRows(true)) {
-        on = on || !A.runs[r].on;
-        off = off || A.runs[r].on;
+        const RunItem& v = A.runs[r];
+        if (v.pkg) { pkgs = true; continue; }
+        on = on || !v.on;
+        off = off || v.on;
     }
     if (on) menuAdd(L"Accendi", CMD_RUN_ON);
     if (off) menuAdd(L"Spegni", CMD_RUN_OFF);
-    if (on || off) menuSep();
+    if (pkgs) menuAdd(L"Apri le impostazioni di avvio", CMD_RUN_SETTINGS);
+    if (on || off || pkgs) menuSep();
     menuAdd(L"Copia", CMD_COPY, A.sel >= 0 && A.sel < (int)A.view.size());
     if (!A.elevated) {
         menuSep();
@@ -925,7 +999,7 @@ static void runCmd(int id) {
     bool procCmd = id == CMD_CLOSE || id == CMD_TREE || id == CMD_SUSPEND || id == CMD_RESUME || id == CMD_EFFICIENCY ||
                    id == CMD_OPEN_PATH || id == CMD_DETAIL;
     bool svcCmd = id == CMD_SVC_START || id == CMD_SVC_STOP || id == CMD_SVC_RESTART || id == CMD_GOTO_PROC;
-    bool startCmd = id == CMD_RUN_ON || id == CMD_RUN_OFF || id == CMD_RUN_TOGGLE;
+    bool startCmd = id == CMD_RUN_ON || id == CMD_RUN_OFF || id == CMD_RUN_TOGGLE || id == CMD_RUN_SETTINGS;
     if ((procCmd && !procsShown()) || (svcCmd && A.part != PART_SVC) || (startCmd && A.part != PART_RUN)) return;
     // Copia è delle tabelle (Prestazioni non ha righe), "Per processore" solo di Prestazioni
     if ((id == CMD_COPY && A.part == PART_PERF) || (id == CMD_PERF_EACH && A.part != PART_PERF)) return;
@@ -938,6 +1012,7 @@ static void runCmd(int id) {
     case CMD_RUN_ON: runSet(runRows(true), true); break;
     case CMD_RUN_OFF: runSet(runRows(true), false); break;
     case CMD_RUN_TOGGLE: runToggle(); break;
+    case CMD_RUN_SETTINGS: runSettingsOpen(); break;
     case CMD_SVC_START: svcAct(SVA_START); break;
     case CMD_SVC_STOP: svcAct(SVA_STOP); break;
     case CMD_SVC_RESTART: svcAct(SVA_RESTART); break;

@@ -58,6 +58,7 @@ struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #include "procs.cpp"  // la lettura dei processi su un thread, la vista e l'ordine fermo
 #include "devguard.cpp" // la build di prova agisce solo sui processi di prova (ZF_DEV; prima di chi agisce)
 #include "servizi.cpp" // i servizi: lettura, righe della tabella, vista; il cambio di parte
+#include "pacchetti.cpp" // le App di avvio in pacchetto: stato dal registro, nome ed exe dal manifesto
 #include "run.cpp"    // le App di avvio: lettura, righe della tabella, interruttore, accendere e spegnere
 #include "azioni.cpp" // le azioni sui processi, il menu, la conferma sul posto, i diritti
 #include "nomi.cpp"   // il percorso di un handle di un altro processo, con un'attesa massima

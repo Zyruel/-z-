@@ -513,15 +513,18 @@ peggiori (`statsToggle`, e `appStatsReset`).
   la parte aperta legge anche la configurazione di tutti. Il registro lo dice con "prova avvio:
   parte piena".
 
-### App di avvio (`run.cpp`)
+### App di avvio (`run.cpp`, `pacchetti.cpp`)
 
-- **La lettura** su un thread (`runRead`, `workStart`) dopo il primo frame (per il numero delle
-  accese), a ogni apertura della parte (`runAsk` da `partShow`: le voci cambiano quando si installa
-  qualcosa, e nessuno lo dice) e dopo ogni scrittura; una per volta (`runBusy`, `runAgain`). Cinque
-  sorgenti (`kRunSrc`): `Run` di HKCU, `Run` e `WOW6432Node\…\Run` di HKLM, le due cartelle
-  Esecuzione automatica (`SHGetKnownFolderPath`). Di ogni sorgente `StartupApproved` (`Run`, `Run32`,
-  `StartupFolder`): spenta = bit 0 del primo byte (`02…` accesa, `03…`+FILETIME spenta, `06…` accesa
-  su SecurityHealth); una voce senza valore è accesa, un valore senza voce si ignora.
+- **Quando si legge:** su un thread (`runRead`, `workStart`) dopo il primo frame (per il numero
+  delle accese), a ogni apertura della parte (`runAsk` da `partShow`: le voci cambiano quando si
+  installa qualcosa, e nessuno lo dice), dopo ogni scrittura e, aperte le impostazioni di avvio di
+  Windows (`A.runSettings`), a ogni ritorno a [z]t (`WM_ACTIVATE`, con qualsiasi parte: la barra
+  laterale conta le accese); una per volta (`runBusy`, `runAgain`).
+- **Che cosa si legge:** le app in pacchetto (sotto) e cinque sorgenti (`kRunSrc`): `Run` di HKCU,
+  `Run` e `WOW6432Node\…\Run` di HKLM, le due cartelle Esecuzione automatica
+  (`SHGetKnownFolderPath`). Di ogni sorgente `StartupApproved` (`Run`, `Run32`, `StartupFolder`):
+  spenta = bit 0 del primo byte (`02…` accesa, `03…`+FILETIME spenta, `06…` accesa su
+  SecurityHealth); una voce senza valore è accesa, un valore senza voce si ignora.
 - **Un valore di `Run` senza un comando** (vuoto, o solo virgolette) non è una voce (`runReadKey`).
 - **L'esito di ogni sorgente** (`RunSnap::errs`): "non c'è" (chiave o cartella inesistente) è letta e
   vuota; un altro errore, anche solo di `StartupApproved`, è "non letta", e `onRuns` lascia le sue
@@ -538,12 +541,37 @@ peggiori (`statsToggle`, e `appStatsReset`).
   `runNetRun`, un thread solo per tutti, uno alla volta (`WM_APP_RUNNET`), dopo che le righe ci sono;
   quelli non trovati si ricercano alla lettura dopo, quelli trovati restano com'erano finché il
   comando è lo stesso. Un server è spento se lo dice il codice (`netErrorCode`) o l'attesa
-  (`runDead`). La cartella Esecuzione automatica in rete si legge per ultima: le altre voci arrivano
-  prima, ma gli avvisi e gli exe in rete aspettano la fine della lettura. Oltre `RUN_PART` (50 ms),
-  guardati tra un exe e l'altro, le voci arrivano senza aspettare gli exe che mancano.
+  (`runDead`).
+- **Le consegne:** la cartella Esecuzione automatica in rete si legge per ultima: le altre voci
+  arrivano prima, ma gli avvisi e gli exe in rete aspettano la fine della lettura. Oltre `RUN_PART`
+  (50 ms), guardati tra un exe e l'altro e prima di ogni app in pacchetto, le voci arrivano senza
+  aspettare ciò che manca.
 - **La presa** (`onRuns`) riconosce una voce da sorgente e nome (`runById`); una voce che si sta
   scrivendo (`busy`) tiene lo stato chiesto; una con l'exe non ancora cercato e lo stesso comando
   tiene nome e icona di prima.
+- **Le app in pacchetto** (`pacchetti.cpp`, sullo stesso thread, dopo le voci di questo PC): lo
+  stato è il valore `State` di `<famiglia>\<TaskId>` sotto `PKG_DATA` (in HKCU,
+  `…\AppModel\SystemAppData`): 0 spenta, 1 spenta dall'utente, 2 accesa, 3 e 4 spenta e accesa da un
+  criterio, i valori di `StartupTaskState`. La chiave non è documentata: [z]t la legge e basta.
+  - **Il manifesto,** solo per le famiglie con un'attività: `GetPackagesByPackageFamily` e
+    `GetPackagePathByFullName`, poi XmlLite: `StartupTask` (di `desktop:` o di `uap5:`), l'app che
+    la contiene, nome ed editore (solo in `Properties`), con le risorse da `SHLoadIndirectString`.
+    `shlwapi` e `xmllite` si caricano lì, alla prima app in pacchetto.
+  - La riga si riconosce da famiglia e `TaskId`, mai dalla versione. Un pacchetto non installato, o
+    un `TaskId` che il manifesto non ha più, non è una voce; con un manifesto che non si legge la
+    voce resta, con il `TaskId` per nome. Una chiave che non si legge dà l'errore della sorgente, ma
+    restano com'erano solo le righe di quella famiglia (`RunSnap::pkgUnread`).
+  - `RUN_SRC_PKG` sta dopo `kRunSrc`, le sorgenti in cui si scrive: `runSet` la scarta
+    (`RunItem::pkg`).
+  - «Apri le impostazioni di avvio» (`runSettingsRun`): `ms-settings:startupapps`. Con i diritti la
+    apre la shell del desktop, senza diritti (`shellDesktopOpen`): chi risponde a quell'indirizzo lo
+    può riscrivere in HKCU un programma qualsiasi, e partirebbe con i diritti di [z]t.
+  - **Limiti:** un'app installata e mai aperta può essere "Accesa" e non partire (Windows la attiva
+    dalla prima apertura); i pacchetti installati Windows li dice solo dell'utente di [z]t; un
+    pacchetto con l'exe fuori dalla sua cartella (`AllowExternalContent`) avrebbe un comando
+    sbagliato e nessuna icona (*Deduzione*: non provato).
+- **Fuori dall'elenco,** come in Gestione attività: `RunOnce`, le voci dei criteri
+  (`Policies\Explorer\Run`), le attività pianificate.
 - **Di chi** sono le voci è un parametro (`RunUser`: radice del registro e token), oggi sempre l'utente
   di [z]t (`kRunMe`).
 - **L'interruttore** (`drawSwitch` del motore, un'animazione per riga in `RunItem::knob`): clic
@@ -556,8 +584,9 @@ peggiori (`statsToggle`, e `appStatsReset`).
 - **Le prove** non scrivono il registro vero: nella build di prova `--avvio-prova=<chiave>` sposta
   le chiavi sotto `HKCU\Software\z-t-prova\<chiave>\HKCU|HKLM\…` e le cartelle nei valori
   `cartella_utente`/`cartella_tutti` di quella chiave (`runKeyOf`, `runFolder`). La prova a messaggi è
-  `prove/zt-avvio-prova.py` (circa 2 minuti; `--caso`): sorgenti negate con i permessi, un server
-  spento (TEST-NET-1), l'exe di ogni forma di comando.
+  `prove/zt-avvio-prova.py` (circa 3 minuti; `--caso`): sorgenti negate con i permessi, un server
+  spento (TEST-NET-1), l'exe di ogni forma di comando, le app in pacchetto con i manifesti finti del
+  valore `cartella_pacchetti` (quelle vere solo lette).
 
 *Misurato* (12/12/2026, build di prova MSVC, senza diritti, 22 voci vere e 6 di prova; F12 e
 `--prova-avvio`):
@@ -565,6 +594,8 @@ peggiori (`statsToggle`, e `appStatsReset`).
 - la lettura sul thread 461 ms la prima volta a freddo (con un gioco aperto), 69 ms la prima dopo
   l'avvio, 14–21 ms a caldo: quasi tutta è la versione degli exe; la presa 0,03–0,05 ms; il
   frame 0,17–0,19 ms di preparazione;
+- con le app in pacchetto (01/01/2027, 20 voci e 5 in pacchetto): la lettura 29,9 ms a caldo, di cui
+  16,0 le app in pacchetto (16,3 la peggiore); la ricerca fuori da System32 (`runNetRun`) 3,5 ms;
 - `--parte=avvio`: il primo frame a 52–60 ms dall'avvio, senza righe, la tabella piena a
   **110–128 ms** (4 avvii);
 - accendere o spegnere una voce sul thread (`runSetRun`, F12 "accendi, spegni (thread)") **0,07–0,08
@@ -644,6 +675,7 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo; `partCompact`, comune alle parti |
 | `app/z-t/devguard.cpp` | il blocco della build di prova (`ZF_DEV`): quali processi, servizi e chiavi di avvio si possono toccare, il rifiuto con avviso e registro |
 | `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e `partViewRebuild`, comune a Servizi e App di avvio |
+| `app/z-t/pacchetti.cpp` | le App di avvio in pacchetto: lo stato dal registro, i pacchetti di una famiglia, il manifesto (`pkgRead`), in sola lettura |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, gli exe di un altro PC su un altro, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio), gli argomenti per riaprire [z]t com'è (`restartViewArgs`: diritti e aggiornamento) |
 | `app/z-t/nomi.cpp` | il percorso di un handle di un altro processo, da un thread di servizio con un'attesa massima (`nameResolve`) |

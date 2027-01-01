@@ -50,10 +50,12 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   un doppio clic sul PID, che si vede come un collegamento) e Copia. Gli avvisi che chiedono i
   diritti di amministratore hanno lo scudo davanti.
 - **App di avvio:** le voci di avvio del registro e delle cartelle Esecuzione automatica,
-  dell'utente e di tutti, con nome ed editore dell'exe e dove stanno. L'interruttore le accende e
-  le spegne con un clic, con Spazio sulle righe scelte o dal menu, come fa Windows: la voce resta,
-  cambia solo se parte. Quelle di tutti gli utenti chiedono i diritti. Un programma su un server spento
-  non fa aspettare l'elenco, e una parte del registro che non si legge si dice, invece di sembrare vuota.
+  dell'utente e di tutti, e le app in pacchetto (quelle del Microsoft Store), con nome, editore e dove
+  stanno. L'interruttore le accende e le spegne con un clic, con Spazio sulle righe scelte o dal menu,
+  come fa Windows: la voce resta, cambia solo se parte. Quelle di tutti gli utenti chiedono i diritti;
+  le app in pacchetto si cambiano dalle Impostazioni di Windows, che si aprono dal menu. Un programma
+  su un server spento non fa aspettare l'elenco, e una parte del registro che non si legge si dice,
+  invece di sembrare vuota.
 - **Prestazioni:** i grafici degli ultimi 60 secondi di CPU, Memoria, I/O dei dischi (lettura e
   scrittura), Rete (ricezione e invio) e di ogni scheda video, in una griglia a due colonne (una se
   la finestra è stretta) che scorre con la rotellina, i tasti e la barra di scorrimento (il cursore si

@@ -610,8 +610,22 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
             if (i < (size_t)n) r = s[i];
         }
     } else if (wp == 47) { // App di avvio: lp 0: 2 se la prima lettura è arrivata, se no 1; lp 1: 2 se la lista vuota dice che non si è letta;
-                           // lp 2: 2 se si cercano ancora gli exe di un altro PC
-        r = (lp == 2 ? A.runNetBusy : lp ? wcsstr(runEmptyText(), L"non lette") != nullptr : A.runLoaded) ? 2 : 1;
+                           // lp 2: 2 se si cercano ancora gli exe di un altro PC; lp 3: le accese + 1
+        if (lp == 3) r = A.runLive + 1;
+        else r = (lp == 2 ? A.runNetBusy : lp ? wcsstr(runEmptyText(), L"non lette") != nullptr : A.runLoaded) ? 2 : 1;
+    } else if (wp == 48) { // App di avvio: il carattere LOWORD(lp) del tooltip della riga lp >> 24 della vista
+        if (A.part == PART_RUN && (size_t)(lp >> 24) < A.view.size()) {
+            T.kind = TIP_RUN; T.index = (int)A.view[(size_t)(lp >> 24)];
+            std::wstring s;
+            if (appTipBuild()) for (auto& l : T.rows) s += l.first + L": " + l.second + L"\n";
+            if (LOWORD(lp) < s.size()) r = s[LOWORD(lp)];
+            tipHide();
+        }
+    } else if (wp == 49) { // il carattere LOWORD(lp) della voce HIWORD(lp) del menu aperto
+        if (UI.menu.open && HIWORD(lp) < UI.menu.items.size()) {
+            const wchar_t* s = UI.menu.items[HIWORD(lp)].label;
+            if (s && LOWORD(lp) < wcslen(s)) r = s[LOWORD(lp)];
+        }
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1
         r = 1;
         if (!g_runTest.empty() && A.part == PART_RUN && A.sel >= 0 && A.sel < (int)A.view.size()) {
@@ -1085,6 +1099,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_ACTIVATE:
         A.active = LOWORD(wp) != WA_INACTIVE;
+        // Di ritorno dalle impostazioni di avvio (runSettingsOpen), anche con un'altra parte: la barra laterale conta le accese
+        if (A.active && A.runSettings) runAsk();
         UI.dirty = true;
         break;
     case WM_KILLFOCUS: // un'altra app davanti: tooltip e menu si chiudono, come in [z]f
@@ -1212,6 +1228,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.head(L"App di avvio");
         s.rowf(L"app di avvio", L"%d · accese %d", (int)A.runs.size(), A.runLive);
         s.row2(L"lettura (thread)", A.runMs, A.runMax); // registro, cartelle, la versione di ogni exe
+        s.row2(L"di cui in pacchetto", A.runPkgMs, A.runPkgMax); // registro e manifesti
         s.row2(L"exe in rete (thread)", A.runNetMs, A.runNetMax); // un server spento fa aspettare: le righe ci sono già
         s.row2(L"presa (interfaccia)", A.runMergeMs, A.runMergeMax);
         s.row2(L"accendi, spegni (thread)", A.runSetMs, A.runSetMax);
@@ -1219,7 +1236,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
-static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runNetMax = A.runMergeMax = A.runSetMax = A.perf.eachMax = A.perf.gpuMax = A.perf.drawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runPkgMax = A.runNetMax = A.runMergeMax = A.runSetMax = A.perf.eachMax = A.perf.gpuMax = A.perf.drawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static void appMenuQuery() {} // [z]t non accende la ricerca dei menu del motore
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client

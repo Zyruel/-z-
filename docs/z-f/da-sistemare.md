@@ -25,12 +25,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   esempio un recente «…\interno.zip» a chi ha scritto «dentro.zip». È la regola di «Esegui» (DESIGN §7), ora anche per
   la riga di uno zip. Due strade: tenerla, o restare su «Vai a» con l'avviso «La verifica del comando non ha risposto».
 
-- [ ] **[z]t: le App di avvio non hanno quelle installate dal Microsoft Store** (prompt 234, visto accanto a Gestione
-  attività). `kRunSrc` (`app/z-t/run.cpp`) legge registro e cartelle; le app in pacchetto hanno la loro attività di avvio
-  altrove, e Gestione attività le elenca con lo stato (5 su 25 nella prova). Tutte le altre voci coincidono, stati
-  compresi. L'elenco non dice che ne mancano e DESIGN [z]t §7 non ne parla. Due strade: leggerle e cambiarle
-  (*Proposta*, dopo la 0.1.0-beta.1: prima si guarda dove Windows tiene lo stato), o scrivere che [z]t non le mostra.
-
 ## Da correggere
 
 - [ ] **[z]t: chi tiene aperto, appena trovato e non ancora nella lista** (revisione del 01/01/2027, dedotto).
@@ -41,8 +35,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **[z]t e [z]f con i diritti: la pagina delle novità si apre nel browser predefinito, con i diritti** (prompt 233,
   dedotto da «Apri percorso», dove la shell avviava il verbo di HKCU; non provato). `updOpenRelease` →
   `shellOpenNow` (`core/update.cpp`) usa l'associazione scritta nel registro dell'utente, che un programma senza diritti
-  può riscrivere. Con i diritti: passare l'indirizzo all'`explorer.exe` di Windows, o non aprire. Motore: in `dev-core`.
+  può riscrivere. Con i diritti: farlo aprire alla shell del desktop, che gira senza, con `shellDesktopOpen`
+  (`app/z-t/azioni.cpp`, provata), da portare nel motore. In `dev-core`.
   In [z]t il programma eredita anche il privilegio di debug. Zyruel ha scelto di correggerla dopo la 0.1.0-beta.1.
+
+- [ ] **DESIGN comune §7, Interruttore: manca il colore di quello che [z]t non cambia** (01/01/2027). L'elenco dei colori
+  che l'app cambia dice solo selezionata e sparita; per le app in pacchetto [z]t lo attenua (acceso `C_DIM`, spento
+  `C_FAINT`, DESIGN [z]t §7). Una riga in `docs/core/DESIGN.md`, in `dev-core`.
 
 - [ ] **[z]f: «Vai a», il Tab sulla riga di uno zip con la cartella rinominata non dà segno mentre si riverifica**
   (revisione del 222; dubbio, non provato su una rete). `gotoComplete` (`goto.cpp`): sulla riga di uno zip il Tab rifà

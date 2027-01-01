@@ -81,7 +81,7 @@ enum {
     CMD_SELECT_ALL = 1, CMD_FILTER_CLEAR, CMD_CLOSE, CMD_TREE, CMD_SUSPEND, CMD_RESUME, CMD_EFFICIENCY,
     CMD_OPEN_PATH, CMD_COPY, CMD_ELEVATE, CMD_DETAIL, CMD_PRIO_MENU, CMD_AFF_MENU, CMD_GROUP_MENU, CMD_SIDEBAR,
     CMD_SVC_START, CMD_SVC_STOP, CMD_SVC_RESTART, CMD_GOTO_PROC, // i Servizi (servizi.cpp)
-    CMD_RUN_ON, CMD_RUN_OFF, CMD_RUN_TOGGLE,                    // le App di avvio (run.cpp): Accendi, Spegni, Spazio
+    CMD_RUN_ON, CMD_RUN_OFF, CMD_RUN_TOGGLE, CMD_RUN_SETTINGS,  // le App di avvio (run.cpp): Accendi, Spegni, Spazio, le impostazioni di Windows
     CMD_FONT_UP, CMD_FONT_DOWN, CMD_FONT_RESET, CMD_STATS,      // la dimensione del testo e F12
     CMD_PERF_EACH,                                              // Prestazioni: "Per processore" (prestazioni.cpp)
     CMD_PART,                                                   // + PART_*: Ctrl+1…4 mostrano la parte (partShow), fino a M_PRIO
@@ -197,20 +197,23 @@ struct Svc {
 enum { SC_NAME, SC_STATE, SC_START, SC_PID, SC_KEY, SC_DESC, SC_ACCOUNT, SC_PATH, SC_COUNT };
 
 // Un'app di avvio (run.cpp, DESIGN §7): un valore di una chiave Run o un file di una cartella Esecuzione
-// automatica. La chiave è la sorgente (RUN_SRC_*) con il nome della voce: l'indice in A.runs resta lo stesso
-// finché la voce c'è. Dove: nell'ordine del filtro e dei gruppi
-enum { RW_USER_REG, RW_ALL_REG, RW_USER_DIR, RW_ALL_DIR };
+// automatica, o l'attività di un'app in pacchetto. La chiave è la sorgente (RUN_SRC_*) con il nome della voce:
+// l'indice in A.runs resta lo stesso finché la voce c'è. Dove: nell'ordine del filtro e dei gruppi
+enum { RW_USER_REG, RW_ALL_REG, RW_USER_DIR, RW_ALL_DIR, RW_PKG, RW_COUNT };
+// Lo stato di un'app in pacchetto (pacchetti.cpp): lo decide Windows, e dice anche chi l'ha deciso
+enum { RP_NONE, RP_OFF, RP_OFF_USER, RP_ON, RP_OFF_POLICY, RP_ON_POLICY, RP_UNKNOWN }; // RP_NONE: una voce classica
 struct RunItem {
     std::wstring id;           // la sorgente e la voce, in minuscolo: chi è tra una lettura e l'altra
     std::wstring name, lower;  // la descrizione dell'exe, o la voce se non ce l'ha
-    std::wstring entry;        // il nome del valore (o del file): quello che StartupApproved ricorda
-    std::wstring publisher, cmd, place; // editore; comando; la chiave o la cartella da cui viene
-    std::wstring exe;          // l'exe del comando (o del collegamento), per l'icona; vuoto se non si trova
+    std::wstring entry;        // il nome del valore (o del file): quello che StartupApproved ricorda; in pacchetto "famiglia\TaskId"
+    std::wstring publisher, cmd, place; // editore; comando; la chiave o la cartella da cui viene, in pacchetto la famiglia
+    std::wstring exe;          // l'exe del comando (o del collegamento, o dell'app in pacchetto), per l'icona; vuoto se non si trova
     std::wstring target;       // RunInfo::target, per cercarlo in rete
     bool net = false;          // per trovare l'exe serve la rete: lo cerca runNetRun
     std::wstring netCmd;       // il comando con cui l'ha cercato l'ultima volta
     uint8_t src = 0, where = RW_USER_REG;
-    bool on = true;            // accesa (StartupApproved non la spegne)
+    uint8_t pkg = RP_NONE;     // RP_*: di un'app in pacchetto, che [z]t non cambia
+    bool on = true;            // accesa (StartupApproved non la spegne; in pacchetto lo dice pkg)
     bool busy = false;         // la scrittura è in corso: la riga mostra già lo stato chiesto
     uint64_t wroteGen = 0;     // workGen alla fine dell'ultima scrittura: una lettura partita prima non dice lo stato
     float knob = -1;           // l'interruttore che si muove verso on (-1: al suo posto, senza animazione)
@@ -294,6 +297,8 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool runErrSaid = false;   // l'avviso è già stato dato (runErrSay)
     bool runNetBusy = false;   // runNetRun cerca gli exe di un altro PC
     double runNetMs = 0, runNetMax = 0;     // la ricerca di quegli exe sul suo thread
+    bool runSettings = false;  // aperte le impostazioni di avvio di Windows: ogni ritorno a [z]t rilegge
+    double runPkgMs = 0, runPkgMax = 0;     // le app in pacchetto, parte della lettura sul thread
     double runMs = 0, runMax = 0;           // una lettura sul thread (registro, cartelle, versioni degli exe)
     double runMergeMs = 0, runMergeMax = 0; // la stessa presa dal thread dell'interfaccia
     double runSetMs = 0, runSetMax = 0;     // accendere o spegnere sul thread
@@ -516,6 +521,7 @@ template <class Fn> static void partRows(Fn&& fn);  // run.cpp: le righe della p
 static void drawExeIcon(const std::wstring& path, bool gone, float x, float y, float k, double now, bool net = false); // render.cpp
 static void runErrSay();                            // run.cpp: l'avviso delle sorgenti non lette
 static const wchar_t* runEmptyText();
+static bool runMissing(DWORD e);
 static TableState& partSt(int p);                   // la tabella della parte p, che si veda o no
 static TableWin& partWin(int p);
 static void partShow(int p);

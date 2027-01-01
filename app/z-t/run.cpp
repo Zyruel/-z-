@@ -1,16 +1,18 @@
 // [z]t — le App di avvio (DESIGN §7): la lettura su un thread a ogni apertura della parte (chiavi Run e
-// cartelle Esecuzione automatica, con StartupApproved che dice chi è spenta), le voci come righe della
-// tabella del motore (RunRows), il disegno con l'interruttore, accendere e spegnere su un thread.
+// cartelle Esecuzione automatica, con StartupApproved che dice chi è spenta; le app in pacchetto le legge
+// pacchetti.cpp), le voci come righe della tabella del motore (RunRows), il disegno con l'interruttore, accendere
+// e spegnere su un thread.
 //
 // Accendere e spegnere scrive solo StartupApproved, come Windows: non si aggiungono né si tolgono voci
-// (DESIGN §7). I valori, come li scrive Windows: 12 byte, il primo
-// 02 (accesa, il resto zeri) o 03 seguito da 3 zeri e dal FILETIME di quando è stata spenta; Windows
+// (DESIGN §7), e le app in pacchetto si cambiano dalle Impostazioni di Windows. I valori, come li scrive
+// Windows: 12 byte, il primo 02 (accesa, il resto zeri) o 03 seguito da 3 zeri e dal FILETIME di quando è stata spenta; Windows
 // scrive anche 06 (SecurityHealth, accesa): spenta vuol dire il bit 0 acceso. Senza valore, accesa.
 
 // --- dove stanno --------------------------------------------------------------------------------------
 // Le sorgenti, nell'ordine in cui si leggono: la chiave Run (nullptr: la cartella) e quella di StartupApproved
 // che la accompagna. Le voci a 32 bit di tutti (WOW6432Node) hanno la loro, Run32; HKCU non ne ha
-enum { RUN_SRC_USER, RUN_SRC_ALL, RUN_SRC_ALL32, RUN_SRC_USER_DIR, RUN_SRC_ALL_DIR, RUN_SRC_COUNT };
+// Dopo quelle di kRunSrc, dove [z]t può scrivere, la sorgente delle app in pacchetto, che si legge soltanto
+enum { RUN_SRC_USER, RUN_SRC_ALL, RUN_SRC_ALL32, RUN_SRC_USER_DIR, RUN_SRC_ALL_DIR, RUN_SRC_COUNT, RUN_SRC_PKG = RUN_SRC_COUNT, RUN_SRC_TOT };
 #define RUN_CV L"Software\\Microsoft\\Windows\\CurrentVersion"
 #define RUN_OK RUN_CV L"\\Explorer\\StartupApproved\\"
 struct RunSrc { uint8_t where; bool machine; const wchar_t* run; const wchar_t* approved; };
@@ -23,13 +25,14 @@ static const RunSrc kRunSrc[RUN_SRC_COUNT] = {
 };
 #undef RUN_OK
 #undef RUN_CV
-static const wchar_t* const kRunWhereNames[4] = { L"Registro dell'utente", L"Registro di tutti", L"Cartella dell'utente", L"Cartella di tutti" };
-static const wchar_t* const kRunStateNames[2] = { L"Accesa", L"Spenta" };
+static const wchar_t* const kRunWhereNames[RW_COUNT] = { L"Registro dell'utente", L"Registro di tutti", L"Cartella dell'utente", L"Cartella di tutti", L"App in pacchetto" };
+enum { RS_ON, RS_OFF, RS_UNREAD, RS_COUNT };
+static const wchar_t* const kRunStateNames[RS_COUNT] = { L"Accesa", L"Spenta", L"Non letta" };
 
 // La build di prova non tocca il registro vero (CLAUDE.md, "Rispetto per Zyruel"): con
-// --avvio-prova=<chiave> ogni chiave sta sotto HKCU\Software\z-t-prova\<chiave>\HKCU\… o …\HKLM\…, e le due
-// cartelle sono i valori cartella_utente e cartella_tutti di HKCU\Software\z-t-prova\<chiave>. La prova
-// crea le chiavi e le toglie. Si scrive una volta in wWinMain, prima dei thread: poi si legge soltanto
+// --avvio-prova=<chiave> ogni chiave sta sotto HKCU\Software\z-t-prova\<chiave>\HKCU\… o …\HKLM\…, e le
+// cartelle sono i valori cartella_utente, cartella_tutti e cartella_pacchetti (i manifesti finti) di
+// HKCU\Software\z-t-prova\<chiave>. La prova crea le chiavi e le toglie. Si scrive una volta in wWinMain, prima dei thread: poi si legge soltanto
 #ifdef ZF_DEV
 static std::wstring g_runTest;
 #endif
@@ -54,21 +57,19 @@ static std::wstring runPlaceText(const RunKey& k) {
 // L'errore di chi non trova una chiave, una cartella o un file: non c'è, ed è una risposta
 static bool runMissing(DWORD e) { return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND; }
 
+#ifdef ZF_DEV
+// Una cartella della prova: un valore della sua chiave
+static std::wstring runTestDir(const wchar_t* name) {
+    wchar_t b[MAX_PATH];
+    DWORD n = sizeof(b);
+    return RegGetValueW(HKEY_CURRENT_USER, (L"Software\\z-t-prova\\" + g_runTest).c_str(), name, RRF_RT_REG_SZ, nullptr, b, &n) ? std::wstring() : std::wstring(b);
+}
+#endif
 // La cartella Esecuzione automatica (dell'utente o di tutti) in out, vuota se non c'è; 0, o l'errore se non si sa
 // qual è. Non si guarda se esiste (KF_FLAG_DONT_VERIFY): può essere su un server spento
 static DWORD runFolder(const RunUser& u, bool all, std::wstring& out) {
 #ifdef ZF_DEV
-    if (!g_runTest.empty()) {
-        HKEY h;
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, (L"Software\\z-t-prova\\" + g_runTest).c_str(), 0, KEY_QUERY_VALUE, &h) == ERROR_SUCCESS) {
-            wchar_t b[MAX_PATH];
-            DWORD n = sizeof(b), type = 0;
-            if (RegQueryValueExW(h, all ? L"cartella_tutti" : L"cartella_utente", nullptr, &type, (BYTE*)b, &n) == ERROR_SUCCESS && type == REG_SZ)
-                out.assign(b, wcsnlen(b, n / sizeof(wchar_t)));
-            RegCloseKey(h);
-        }
-        return 0;
-    }
+    if (!g_runTest.empty()) { out = runTestDir(all ? L"cartella_tutti" : L"cartella_utente"); return 0; }
 #endif
     PWSTR p = nullptr;
     HRESULT hr = SHGetKnownFolderPath(all ? FOLDERID_CommonStartup : FOLDERID_Startup, KF_FLAG_DONT_VERIFY, u.token, &p);
@@ -86,7 +87,7 @@ static DWORD runFolder(const RunUser& u, bool all, std::wstring& out) {
 // voci e cerca gli exe su questo PC; quelli di un altro PC li cerca runNetRun, uno alla volta
 struct RunInfo {
     std::wstring entry, name, publisher, cmd, exe, place;
-    uint8_t src = 0, where = 0;
+    uint8_t src = 0, where = 0, pkg = RP_NONE;
     bool on = true;
     std::wstring target; // il file da cui vengono nome e icona, quando si sa già: quello della cartella (un .bat, un
                          // documento) o il bersaglio di un collegamento, anche una cartella; se no lo dice cmd
@@ -94,10 +95,11 @@ struct RunInfo {
 };
 struct RunSnap {
     std::vector<RunInfo> rows;
-    bool asked[RUN_SRC_COUNT] = {}; // le sorgenti di cui questa consegna dice qualcosa
-    DWORD errs[RUN_SRC_COUNT] = {}; // di quelle, 0: letta
-    bool last = false;              // la lettura è finita; prima può arrivarne una parte (RUN_PART)
-    double ms = 0;
+    bool asked[RUN_SRC_TOT] = {}; // le sorgenti di cui questa consegna dice qualcosa
+    DWORD errs[RUN_SRC_TOT] = {}; // di quelle, 0: letta
+    std::vector<std::wstring> pkgUnread; // delle app in pacchetto, quelle che non si sono lette (pkgRead)
+    bool last = false;            // la lettura è finita; prima può arrivarne una parte (RUN_PART)
+    double ms = 0, pkgMs = 0;     // tutta la lettura; di cui le app in pacchetto
     uint64_t gen = 0;
 };
 ZF_WORK(WM_APP_RUNS, RunSnap)
@@ -319,6 +321,39 @@ static DWORD runReadFolder(const RunUser& u, int si, const std::wstring& dir, st
     return e;
 }
 
+// Le app in pacchetto: 0 o l'errore, con quelle che si sono lette; unread e step come in pkgRead
+template <class Step>
+static DWORD runReadPkgs(const RunUser& u, std::vector<RunInfo>& out, std::vector<std::wstring>& unread, Step&& step) {
+    HKEY hive = u.hive;
+    std::wstring path = PKG_DATA, test;
+#ifdef ZF_DEV
+    if (!g_runTest.empty()) {
+        hive = HKEY_CURRENT_USER;
+        path = L"Software\\z-t-prova\\" + g_runTest + L"\\HKCU\\" + path;
+        test = runTestDir(L"cartella_pacchetti");
+        if (test.empty()) return 0; // senza i manifesti finti si chiederebbero a Windows i pacchetti veri
+    }
+#endif
+    std::vector<PkgTask> tasks;
+    DWORD e = pkgRead(hive, path, test, tasks, unread, step);
+    for (PkgTask& t : tasks) {
+        RunInfo r;
+        r.src = RUN_SRC_PKG;
+        r.where = RW_PKG;
+        r.pkg = t.state;
+        r.on = t.state == RP_ON || t.state == RP_ON_POLICY;
+        r.entry = t.family + L"\\" + t.task; // mai la versione: aggiornata, è la stessa voce
+        r.name = std::move(t.name);
+        r.publisher = std::move(t.publisher);
+        r.cmd = std::move(t.cmd);
+        r.exe = std::move(t.exe);
+        r.place = std::move(t.family);
+        r.known = true;
+        out.push_back(std::move(r));
+    }
+    return e;
+}
+
 struct RunReq { HWND hwnd; uint64_t gen; RunUser user; };
 static void runRead(std::unique_ptr<RunReq> q) {
 #ifdef ZF_DEV
@@ -339,9 +374,11 @@ static void runRead(std::unique_ptr<RunReq> q) {
     // Le voci arrivano insieme ai nomi, che di solito costano pochi ms: consegnarle prima farebbe vedere per un
     // frame i nomi delle voci. Se gli exe tardano (il disco a freddo) partono da sole, tra un exe e l'altro
     size_t at = 0;
+    auto late = [&] { if (!part && nowMs() - t0 > ui::RUN_PART) post(false); };
     auto details = [&] {
         for (; at < s.rows.size(); at++) {
-            if (!part && nowMs() - t0 > ui::RUN_PART) post(false);
+            if (s.rows[at].known) continue; // in pacchetto: letta intera
+            late();
             runDetails(s.rows[at], false);
         }
     };
@@ -360,6 +397,10 @@ static void runRead(std::unique_ptr<RunReq> q) {
         s.errs[si] = e;
     }
     details();
+    double tp = nowMs();
+    s.errs[RUN_SRC_PKG] = runReadPkgs(q->user, s.rows, s.pkgUnread, late); // a freddo anche i manifesti tardano
+    s.asked[RUN_SRC_PKG] = true;
+    s.pkgMs = nowMs() - tp;
     for (int si = 0; si < RUN_SRC_COUNT; si++) {
         if (remoteDir[si].empty()) continue;
         post(false);
@@ -423,6 +464,7 @@ static const std::wstring* runString(const RunItem& v, int c) {
     }
     return nullptr;
 }
+static int runState(const RunItem& v) { return v.pkg == RP_UNKNOWN ? RS_UNREAD : v.on ? RS_ON : RS_OFF; }
 // Il testo della cella (come svcText): Stato è l'interruttore, il testo serve a Copia
 static const wchar_t* runText(const RunItem& v, int c, int& n) {
     n = 0;
@@ -431,7 +473,7 @@ static const wchar_t* runText(const RunItem& v, int c, int& n) {
     switch (c) {
     case RC_NAME: n = (int)std::min<size_t>(v.name.size(), (size_t)ui::CELL_MAX); return v.name.c_str();
     case RC_WHERE: w = kRunWhereNames[v.where]; break;
-    case RC_STATE: w = kRunStateNames[v.on ? 0 : 1]; break;
+    case RC_STATE: w = kRunStateNames[runState(v)]; break;
     }
     n = (int)wcslen(w);
     return w;
@@ -446,7 +488,7 @@ struct RunRows {
         switch (col) {
         case RC_NAME: c = wcscmp(x.lower.c_str(), y.lower.c_str()); break;
         case RC_WHERE: c = procCmp(x.where, y.where); break;
-        case RC_STATE: c = procCmp(!x.on, !y.on); break;
+        case RC_STATE: c = procCmp(runState(x), runState(y)); break;
         default: {
             const std::wstring *sx = runString(x, col), *sy = runString(y, col);
             if (sx && sy) {
@@ -460,25 +502,26 @@ struct RunRows {
         if (c) return c < 0;
         return x.id < y.id;
     }
-    // Digitare filtra per nome e per nome della voce (l'id finisce con la voce in minuscolo)
+    // Digitare filtra per nome e per nome della voce (l'id finisce con la voce in minuscolo). Di un'app in pacchetto
+    // solo l'attività: la famiglia ha un codice che farebbe trovare righe senza che si veda perché
     bool textHas(uint32_t row, const wchar_t* lower) const {
         const RunItem& v = r[row];
-        return wcsstr(v.lower.c_str(), lower) || wcsstr(v.id.c_str() + v.id.find(L'|') + 1, lower);
+        return wcsstr(v.lower.c_str(), lower) || wcsstr(v.id.c_str() + v.id.find(v.pkg ? L'\\' : L'|') + 1, lower);
     }
     TableBucket bucket(int col, uint32_t row) const {
         const RunItem& v = r[row];
         switch (col) {
         case RC_PUB: return v.publisher.empty() ? TableBucket{ 0, nullptr } : TableBucket{ 1, v.publisher.c_str() };
         case RC_WHERE: return TableBucket{ v.where, nullptr };
-        case RC_STATE: return TableBucket{ v.on ? 0u : 1u, nullptr };
+        case RC_STATE: return TableBucket{ (uint32_t)runState(v), nullptr };
         }
         return TableBucket{ 0, nullptr };
     }
     std::wstring label(int col, const TableValue& v) const {
         switch (col) {
         case RC_PUB: return v.text.empty() ? std::wstring(L"Nessun editore") : v.text;
-        case RC_WHERE: return kRunWhereNames[std::min<uint32_t>(v.key, RW_ALL_DIR)];
-        case RC_STATE: return kRunStateNames[v.key ? 1 : 0];
+        case RC_WHERE: return kRunWhereNames[std::min<uint32_t>(v.key, RW_COUNT - 1)];
+        case RC_STATE: return kRunStateNames[std::min<uint32_t>(v.key, RS_COUNT - 1)];
         }
         return std::wstring();
     }
@@ -550,9 +593,9 @@ static void runErrSay() {
 static void runErrSet(const RunSnap& s) {
     std::wstring t;
     DWORD code = 0;
-    for (int si = 0; si < RUN_SRC_COUNT; si++) {
+    for (int si = 0; si < RUN_SRC_TOT; si++) {
         if (!s.errs[si]) continue;
-        const wchar_t* who = kRunWhereNames[kRunSrc[si].where];
+        const wchar_t* who = kRunWhereNames[si == RUN_SRC_PKG ? (int)RW_PKG : kRunSrc[si].where];
         if (t.find(who) == std::wstring::npos) t += (t.empty() ? L"" : L", ") + std::wstring(who); // Run e Run a 32 bit sono uno solo
         if (!code) code = s.errs[si];
     }
@@ -575,8 +618,12 @@ static void onRuns(RunSnap* raw) {
     A.runGen = s->gen;
     double t0 = nowMs();
     bool first = A.runs.empty(); // non !runLoaded: dopo una parte le righe si vedono già, e l'ordine può essere fermo
-    // Una sorgente non letta, o non ancora, non dice niente: le sue righe restano come sono
-    for (RunItem& v : A.runs) v.seen = !s->asked[v.src] || s->errs[v.src];
+    // Una sorgente non letta, o non ancora, non dice niente: le sue righe restano come sono. Le app in pacchetto hanno
+    // una chiave ognuna: restano solo quelle che non si sono lette
+    for (RunItem& v : A.runs) {
+        v.seen = !s->asked[v.src] || (s->errs[v.src] && !v.pkg);
+        if (v.pkg) for (const std::wstring& u : s->pkgUnread) v.seen = v.seen || !v.entry.compare(0, u.size(), u);
+    }
     for (RunInfo& i : s->rows) {
         std::wstring id = runIdOf(i);
         auto it = A.runById.find(id);
@@ -600,6 +647,7 @@ static void onRuns(RunSnap* raw) {
         v.place = std::move(i.place);
         v.src = i.src;
         v.where = i.where;
+        v.pkg = i.pkg;
         // Una scrittura in corso, o finita dopo che questa lettura è partita: la riga mostra già lo stato chiesto,
         // la lettura può essere di prima
         if (!v.busy && s->gen > v.wroteGen) v.on = i.on;
@@ -612,6 +660,8 @@ static void onRuns(RunSnap* raw) {
         A.runLoaded = true;
         A.runMs = s->ms;
         A.runMax = std::max(A.runMax, A.runMs);
+        A.runPkgMs = s->pkgMs;
+        A.runPkgMax = std::max(A.runPkgMax, A.runPkgMs);
         if (A.runMs > ui::LOG_RUN) hitchLog("lettura app di avvio lenta", (unsigned)s->rows.size(), A.runMs);
         runErrSet(*s);
     }
@@ -652,8 +702,12 @@ static void drawRunRow(RunItem& v, uint32_t row, float y, float textOff, float k
     for (int c : kRunColOrder) {
         if (A.colWd[c] <= 0) continue;
         float x0 = tableColStart(kRunCols, A, c, UI.padX), x1 = tableColEnd(kRunCols, A, c, UI.padX);
-        // l'interruttore del motore (DESIGN §7), un'animazione per riga (knob)
-        if (c == RC_STATE) { drawSwitch(x0, y, UI.rowH, v.on, v.knob, dt, k, dimC, v.gone ? C_FAINT : C_ACCENT); continue; }
+        // l'interruttore del motore (DESIGN §7), un'animazione per riga (knob); attenuato dove [z]t non lo cambia, e
+        // nessuno dove non si sa com'è
+        if (c == RC_STATE) {
+            if (runState(v) != RS_UNREAD) drawSwitch(x0, y, UI.rowH, v.on, v.knob, dt, k, v.pkg ? C_FAINT : dimC, v.gone ? C_FAINT : v.pkg ? dimC : C_ACCENT);
+            continue;
+        }
         int n;
         const wchar_t* s = runText(v, c, n);
         if (n) drawText(x0, y + textOff, s, n, fadeA(dimC, k), x1);
@@ -662,9 +716,22 @@ static void drawRunRow(RunItem& v, uint32_t row, float y, float textOff, float k
 
 // L'interruttore della riga vi della vista è sotto il punto? (Il clic lo cambia: DESIGN §7)
 static bool runSwitchAt(int vi, int x) {
-    if (A.part != PART_RUN || vi < 0 || A.colWd[RC_STATE] <= 0) return false;
+    if (A.part != PART_RUN || vi < 0 || A.colWd[RC_STATE] <= 0 || runState(A.runs[A.view[(size_t)vi]]) == RS_UNREAD) return false;
     float x0 = tableColStart(kRunCols, A, RC_STATE, UI.padX);
     return (float)x >= x0 - px(ui::GAP_XS) && (float)x < x0 + px(ui::SWITCH_W) + px(ui::GAP_XS);
+}
+
+// Lo decide un criterio (di chi amministra il PC): non si cambia nemmeno dalle Impostazioni
+static bool runPolicy(const RunItem& v) { return v.pkg == RP_OFF_POLICY || v.pkg == RP_ON_POLICY; }
+
+// Lo stato nel tooltip: di un'app in pacchetto anche chi l'ha deciso
+static const wchar_t* runStateText(const RunItem& v) {
+    switch (v.pkg) {
+    case RP_OFF_USER: return L"Spenta dall'utente";
+    case RP_OFF_POLICY: return L"Spenta, decisa da un criterio";
+    case RP_ON_POLICY: return L"Accesa, decisa da un criterio";
+    }
+    return kRunStateNames[runState(v)];
 }
 
 // Il tooltip di una riga: il nome intero, la voce, l'editore, il comando, dove sta
@@ -673,11 +740,13 @@ static bool runTip(int row) {
     const RunItem& v = A.runs[(size_t)row];
     T.rows.clear();
     T.title = v.name;
-    tipRow(L"Voce", v.entry);
+    if (v.pkg) tipRow(L"Attività", v.entry.substr(v.entry.find(L'\\') + 1));
+    else tipRow(L"Voce", v.entry);
     if (!v.publisher.empty()) tipRow(L"Editore", v.publisher);
-    tipRow(L"Stato", kRunStateNames[v.on ? 0 : 1]);
+    tipRow(L"Stato", runStateText(v));
     if (!v.cmd.empty()) tipRow(L"Comando", v.cmd.size() > ui::TIP_CMD_MAX ? v.cmd.substr(0, ui::TIP_CMD_MAX) + L"…" : v.cmd);
-    tipRow(v.where == RW_USER_REG || v.where == RW_ALL_REG ? L"Chiave" : L"Cartella", v.place);
+    tipRow(v.pkg ? L"Pacchetto" : v.where == RW_USER_REG || v.where == RW_ALL_REG ? L"Chiave" : L"Cartella", v.place);
+    if (v.pkg && !runPolicy(v)) tipRow(L"", L"Si cambia dalle Impostazioni di Windows");
     if ((v.where == RW_ALL_REG || v.where == RW_ALL_DIR) && !A.elevated) tipRow(L"", L"Per cambiarla servono i diritti di amministratore");
     return true;
 }
@@ -729,7 +798,7 @@ static std::vector<uint32_t> runRows(bool alive) { return partSelRows(A.runs, al
 
 static bool runAllUsers(const RunItem& v) { return v.where == RW_ALL_REG || v.where == RW_ALL_DIR; }
 // Si può cambiare adesso?
-static bool runCanSet(const RunItem& v) { return !v.gone && (A.elevated || !runAllUsers(v)); }
+static bool runCanSet(const RunItem& v) { return !v.gone && !v.pkg && (A.elevated || !runAllUsers(v)); }
 
 // Stato di qualche riga cambiato: il conto, la vista se filtra o raggruppa per Stato (con l'ordine fermo resta dov'è)
 static void runShowChange() {
@@ -739,14 +808,16 @@ static void runShowChange() {
 }
 
 // Accende (on) o spegne le righe: la riga cambia subito, la scrittura va sul thread e se non riesce la riga
-// torna com'era. Le voci di tutti gli utenti senza diritti restano come sono, con l'avviso dei diritti
+// torna com'era. Le voci di tutti gli utenti senza diritti e le app in pacchetto restano come sono, con un avviso solo:
+// quello dei diritti se ci sono tutte e due, perché lì [z]t può farlo
 static void runSet(const std::vector<uint32_t>& rows, bool on) {
     std::unique_ptr<RunSet> r(new RunSet{ A.hwnd, kRunMe, {} });
     int denied = 0;
-    bool later = false;
+    bool later = false, pkgs = false, policy = false;
     for (uint32_t row : rows) {
         RunItem& v = A.runs[row];
         if (v.gone || v.on == on) continue;
+        if (v.pkg) { (runPolicy(v) ? policy : pkgs) = true; continue; }
         // La scrittura di prima non è finita: la riga cambia subito e onRunDone scrive l'ultima richiesta
         if (v.busy) { v.on = on; later = true; continue; }
         if (runAllUsers(v) && !A.elevated) { denied++; continue; }
@@ -762,6 +833,8 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
 #endif
     // Lo scudo come icona dell'avviso (drawNotice), come per i Servizi: il 🛡 nel font del testo è un quadratino
     if (denied) notice(L"App di avvio di tutti gli utenti: servono i diritti di amministratore", false, IC_SHIELD);
+    else if (pkgs) notice(L"Le app in pacchetto si cambiano dalle Impostazioni di Windows", false);
+    else if (policy) notice(L"Lo stato lo decide un criterio di Windows: non si cambia", false);
     if (r->items.empty()) return;
     std::vector<std::wstring> ids;
     for (const RunSetOne& it : r->items) ids.push_back(it.id);
@@ -777,8 +850,8 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
 }
 
 // Spazio: lo stato opposto a quello della riga del cursore, per tutte le righe scelte, così finiscono tutte uguali.
-// Il verso lo dà una riga che si può cambiare: se quella del cursore non lo è (di tutti gli utenti, senza diritti)
-// resterebbe com'è, e ogni Spazio chiederebbe lo stesso. Allora è la prima delle scelte
+// Il verso lo dà una riga che si può cambiare: se quella del cursore non lo è (di tutti gli utenti, senza diritti; in
+// pacchetto) resterebbe com'è, e ogni Spazio chiederebbe lo stesso. Allora è la prima delle scelte
 static void runToggle() {
     if (A.part != PART_RUN || A.sel < 0 || A.sel >= (int)A.view.size()) return;
     std::vector<uint32_t> rows = runRows(true);

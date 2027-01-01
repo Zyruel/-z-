@@ -277,6 +277,15 @@ Non scelti:
   le parti saranno di più, con Prestazioni).
 - **I gesti nel tooltip delle righe** ("Doppio clic sul PID: vai al processo").
 
+### [z]t, app di avvio in pacchetto: le strade non prese (01/01/2027)
+
+- **L'interruttore attivo**, che scrive `State` come fanno le Impostazioni (scelto: sola lettura, perché [z]t non scrive
+  dove Windows non lo prevede). Da provare con un riavvio, se si riprende.
+- **Dove «Microsoft Store»** (scelto: «App in pacchetto», perché non tutte vengono da lì).
+- **Rileggere solo riaprendo la parte** (scelto: anche al ritorno dalle impostazioni di avvio).
+- *Idee di Claude:* l'icona dell'app invece di quella del suo exe (i percorsi `shell:AppsFolder\…` in `core/icons.cpp`);
+  l'impatto sull'avvio, che Gestione attività mostra; le attività pianificate all'accesso.
+
 ### [z]t, tastiera e mouse sulla lista: le strade non prese (31/12/2026, prompt 229)
 
 - **Togliere dal DESIGN che il secondo clic sull'interruttore torna indietro** (scelto: ricordarlo).

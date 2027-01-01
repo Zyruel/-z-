@@ -438,8 +438,8 @@ selezionate.
 - **App di avvio:** una tabella come le altre. Un valore di `Run` senza un comando (vuoto, o solo
   virgolette) non è una voce, come in Gestione attività. *Proposta.*
   - **Colonne:** Nome (la descrizione dell'exe, o il nome della voce se non ce l'ha), Editore, Dove
-    (Registro dell'utente, Registro di tutti, Cartella dell'utente, Cartella di tutti), Stato si
-    vedono di predefinito; Comando si sceglie. *Proposta.*
+    (Registro dell'utente, Registro di tutti, Cartella dell'utente, Cartella di tutti, App in
+    pacchetto), Stato si vedono di predefinito; Comando si sceglie. *Proposta.*
   - **Stato:** l'interruttore del motore (DESIGN comune §7), lo stesso delle opzioni di [z]f. Un
     clic sull'interruttore accende o spegne subito (un altro clic torna indietro), Spazio cambia le
     righe selezionate, e nel menu c'è "Accendi" o "Spegni". Accendere e spegnere scrive solo
@@ -455,14 +455,33 @@ selezionate.
     l'interruttore; se non riesce la riga torna com'era e l'avviso dice perché. *Deciso.*
     Se la riga del cursore non si può cambiare (di tutti gli utenti, senza diritti) il verso lo dà la
     prima delle scelte che si può cambiare. *Proposta.*
-  - **Nome:** la descrizione dell'exe; senza, il nome del valore o del file senza ".lnk" (Discord
-    si chiama "Update", come la descrizione del suo exe). *Proposta.*
+  - **Le app in pacchetto** (MSIX, quasi sempre dal Microsoft Store), con Dove «App in pacchetto»:
+    il nome vale anche per quelle che non vengono dal Microsoft Store. *Deciso.*
+    - **Sola lettura:** l'interruttore dice lo stato ma non lo cambia, e con loro il menu ha «Apri
+      le impostazioni di avvio», la pagina di Windows dove si cambiano; [z]t non scrive dove Windows
+      non lo prevede. *Deciso.*
+    - **Interruttore** attenuato (acceso `C_DIM`, spento `C_FAINT`); il clic e lo Spazio danno
+      l'avviso «Le app in pacchetto si cambiano dalle Impostazioni di Windows», o che lo stato lo
+      decide un criterio e non si cambia. Con voci miste cambiano solo le altre, che danno anche il
+      verso, con un avviso solo (quello dei diritti se serve anche lui); Accendi e Spegni contano
+      solo le altre. *Proposta.*
+    - **Al ritorno a [z]t** dopo «Apri le impostazioni di avvio» l'elenco si rilegge: la modifica si
+      vede subito. *Deciso.* Vale per ogni ritorno da lì in poi, con qualsiasi parte, perché le
+      Impostazioni restano aperte e la barra laterale conta le accese. *Proposta.*
+    - **Stato:** Accesa o Spenta; il tooltip dice se l'ha spenta l'utente o se lo decide un criterio
+      (di chi amministra il PC). Un valore che [z]t non conosce è «Non letta», senza interruttore:
+      non si indovina. *Proposta.*
+    - **Nome** dell'attività, o dell'app, o del pacchetto, o il suo identificativo; mai il nome di
+      una risorsa («ms-resource:…»). L'icona è quella dell'exe dell'app. Un'app con più attività ha
+      una riga per ognuna; una tolta non si vede, anche se il registro la ricorda. *Proposta.*
+  - **Nome** delle altre: la descrizione dell'exe; senza, il nome del valore o del file senza ".lnk"
+    (Discord si chiama "Update", come la descrizione del suo exe). *Proposta.*
   - **Ordine** per Nome; filtro per colonna su Editore, Dove e Stato; gruppi per Dove, Stato ed
     Editore; con l'ordine fermo una voce spenta sotto il filtro "Accesa" resta in vista fino al
     riordino. *Deciso.*
-  - **Si rilegge** a ogni apertura della parte e dopo ogni scrittura: le voci cambiano quando si
-    installa qualcosa, e nessuno lo dice. `--parte=avvio` riapre [z]t sulle App di avvio.
-    *Deciso.*
+  - **Si rilegge** a ogni apertura della parte, dopo ogni scrittura e di ritorno dalle impostazioni
+    di avvio (sopra): le voci cambiano quando si installa qualcosa, e nessuno lo dice.
+    `--parte=avvio` riapre [z]t sulle App di avvio. *Deciso.*
   - **Senza righe:** "Nessuna app di avvio" in `C_DIM` (o "Nessun risultato per il filtro").
     *Proposta.*
   - **Una sorgente che non si legge** (una chiave, una cartella, o lo stato delle sue voci) non vale

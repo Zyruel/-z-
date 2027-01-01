@@ -11,6 +11,13 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: le app di avvio in pacchetto (z-t-dev, gennaio 2027)
+
+Provato a messaggi (`prove\zt-avvio-prova.py --caso pacchetti`), che non aprono le Impostazioni sullo schermo.
+
+- Senza `--avvio-prova`, sulle App di avvio, tasto destro su una in pacchetto, «Apri le impostazioni di avvio»: si apre
+  la pagina App > Avvio; chiusa senza cambiare niente, [z]t torna davanti e F12 mostra una lettura in più.
+
 ## Le tre correzioni del rilascio della 1.0.0-beta.18 (z-f-dev, dicembre 2026)
 
 Scritte durante il rilascio: compilate e rilette, mai provate sull'app. Sono nella beta.18 pubblicata.

@@ -1,5 +1,6 @@
 # [z]t — le App di avvio (app/z-t/run.cpp) lette da chiavi e cartelle finte: una sorgente che non si legge non vale
-# «non c'è niente», un exe su un server spento non ferma l'elenco, l'exe giusto del comando, il verso dello Spazio.
+# «non c'è niente», un exe su un server spento non ferma l'elenco, l'exe giusto del comando, il verso dello Spazio, le
+# app in pacchetto (chiavi e manifesti finti; quelle vere solo lette, e se ne stampano solo i numeri).
 #
 # Niente di chi usa il PC: z-t-dev parte con --avvio-prova=avvio, quindi legge e scrive solo sotto
 # HKCU\Software\z-t-prova\avvio, creata e tolta qui, e in cartelle temporanee. Solo messaggi alla finestra.
@@ -24,6 +25,9 @@ APP_U, APP_T = (CHIAVE + "\\" + r + CV + r"\Explorer\StartupApproved\Run" for r 
 # po' chi non risponde e la seconda volta l'errore arriva subito
 SPENTI = [r"\\192.0.2.%d\zqj\spento.exe" % (1 + (int(time.time()) + i) % 250) for i in (0, 1)]
 NOME, EDITORE, DOVE, STATO, COMANDO, EXE, VOCE = range(7)  # RC_*, poi i due campi in più della domanda 46
+IN_PACCHETTO = "App in pacchetto"
+PACCHETTI = CHIAVE + r"\HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData"
+WM_ACTIVATE = 0x0006
 ACCESA, SPENTA = b"\x02" + bytes(11), b"\x03" + bytes(11)
 
 A = ctypes.windll.advapi32
@@ -49,6 +53,24 @@ def approvata(chiave, nome):
         return None
 
 
+def manifesto(task, app="", exe="app.exe", nome="Zqj App", editore="Zqj Editore", altro="", pre="desktop", dtd=""):
+    """AppxManifest.xml con le attività di avvio task: (TaskId, DisplayName, exe), dichiarate con desktop: o uap5:.
+    Ha anche un tipo di file, che nei manifesti veri porta un altro DisplayName."""
+    est = '<uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="zqj"><uap:DisplayName>Documento Zqj</uap:DisplayName></uap:FileTypeAssociation></uap:Extension>'
+    est += "".join('<%s:Extension Category="windows.startupTask"%s EntryPoint="Windows.FullTrustApplication">'
+                   '<%s:StartupTask TaskId="%s" Enabled="true" DisplayName="%s"/></%s:Extension>'
+                   % (pre, ' Executable="%s"' % e if e else "", pre, i, n, pre) for i, n, e in task)
+    return ('<?xml version="1.0" encoding="utf-8"?>\n' + dtd +
+            '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"'
+            ' xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"'
+            ' xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"'
+            ' xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10">\n'
+            '<Identity Name="Zqj" Publisher="CN=Zqj" Version="1.0.0.0"/>\n'
+            '<Properties><DisplayName>%s</DisplayName><PublisherDisplayName>%s</PublisherDisplayName></Properties>\n'
+            '<Applications>%s<Application Id="App" Executable="%s"><Extensions>%s</Extensions>'
+            '<uap:VisualElements DisplayName="%s"/></Application></Applications></Package>' % (nome, editore, altro, exe, est, app))
+
+
 class Negata:
     """La chiave di prova non si legge (KEY_QUERY_VALUE negato a tutti) finché si è dentro il with."""
     def __init__(self, chiave):
@@ -70,8 +92,9 @@ class Negata:
 
 
 class Avvio(Finestra):
-    def __init__(self, *args):
-        super().__init__(["--avvio-prova=avvio", "--scala=1", *args])
+    def __init__(self, *args, vere=False):
+        """vere: le App di avvio vere di questo PC. Solo lette: z-t-dev rifiuta di cambiarle (devguard.cpp)."""
+        super().__init__([*([] if vere else ["--avvio-prova=avvio"]), "--scala=1", *args])
 
     def parte(self, n):
         self.con([CTRL], ord(str(n)))
@@ -97,6 +120,45 @@ class Avvio(Finestra):
         n = self.chiedi(30) - 1
         return {self.campo(i, VOCE): self.campo(i, campi[0]) if len(campi) == 1 else tuple(self.campo(i, c) for c in campi)
                 for i in range(n)}
+
+    def tooltip(self, riga):
+        out = ""
+        while len(out) < 900:
+            r = self.chiedi(48, riga << 24 | len(out))
+            if not r:
+                return out
+            out += chr(r)
+        return out
+
+    def menu(self, scegli=None):
+        """Le voci del menu della riga del cursore; con scegli si preme quella."""
+        self.tasto(B["APPS"])
+        return self.menu_aperto(scegli)
+
+    def menu_aperto(self, scegli=None):
+        voci = []
+        for i in range(12):
+            t = ""
+            while r := self.chiedi(49, i << 16 | len(t)):
+                t += chr(r)
+            if t:
+                voci.append(t)
+        for _ in range(len(voci) + 1 if scegli in voci else 0):  # + 1: aperto col mouse, all'inizio nessuna voce è accesa
+            t = ""
+            while r := self.chiedi(34, len(t)):
+                t += chr(r)
+            if t == scegli:
+                self.tasto(B["ENTER"])
+                return voci
+            self.tasto(B["DOWN"])
+        self.tasto(ESC)
+        return voci
+
+    def vai(self, nome):
+        """Il cursore sulla riga con questo nome."""
+        self.tasto(HOME)
+        for _ in range(list(self.campo(i, NOME) for i in range(self.chiedi(30) - 1)).index(nome)):
+            self.tasto(B["DOWN"])
 
     def avviso(self):
         out = ""
@@ -350,6 +412,208 @@ def main():
             stati.append(w.righe(STATO)["zqj-1mia"])
         ok(nome, stati == ["Spenta", "Accesa", "Spenta"] and approvata(APP_U, "zqj-1mia") == 3 and approvata(APP_T, "zqj-0tutti") == 3, stati)
 
+    # --- le app in pacchetto ---------------------------------------------------------------------------
+    def pacchetto(famiglia, stati, testo=None, pieno=None):
+        """Le attività stati ({TaskId: State, o None}) di una famiglia finta; testo: il suo manifesto (None: non installata)."""
+        for t, s in stati.items():
+            k = PACCHETTI + "\\" + famiglia + "\\" + t
+            if s is None:
+                winreg.CloseKey(winreg.CreateKey(winreg.HKEY_CURRENT_USER, k))
+            else:
+                valore(k, "State", s, winreg.REG_DWORD if isinstance(s, int) else winreg.REG_SZ)
+        if testo is not None:
+            d = os.path.join(st["dir"], "pacchetti", famiglia, pieno or famiglia.replace("_", "_1.0.0.0_x64__"))
+            os.makedirs(d, exist_ok=True)
+            open(os.path.join(d, "AppxManifest.xml"), "w", encoding="utf-8").write(testo)
+            shutil.copy(PROVA, os.path.join(d, "app.exe"))
+
+    def stato_di(famiglia, task):
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, PACCHETTI + "\\" + famiglia + "\\" + task) as h:
+            return winreg.QueryValueEx(h, "State")[0]
+
+    @caso("pacchetti: lo stato, per ogni valore di State")
+    def pk_stati(nome):
+        stati = {"T0": 0, "T1": 1, "T2": 2, "T3": 3, "T4": 4, "T7": 7, "Ttesto": "due", "Tsenza": None}
+        pacchetto("Zqj.Stati_abc", stati, manifesto([(t, "N-" + t, "") for t in stati]))
+        w = apri("--parte=avvio")
+        viste = {k.split("\\")[-1]: v for k, v in w.righe(NOME, DOVE, STATO).items()}
+        attesi = {"T0": "Spenta", "T1": "Spenta", "T2": "Accesa", "T3": "Spenta", "T4": "Accesa", "T7": "Non letta", "Ttesto": "Non letta"}
+        ok(nome, viste == {t: ("N-" + t, IN_PACCHETTO, s) for t, s in attesi.items()} and w.chiedi(47, 3) == 3, (viste, w.chiedi(47, 3)))
+        righe = {w.campo(i, NOME): w.tooltip(i) for i in range(w.chiedi(30) - 1)}
+        ok("pacchetti: il tooltip dice chi ha deciso, il pacchetto e l'attività",
+           "Spenta dall'utente" in righe.get("N-T1", "") and all("criterio" in righe.get(r, "") for r in ("N-T3", "N-T4")) and
+           all("Impostazioni" not in righe.get(r, "") for r in ("N-T3", "N-T4")) and
+           "criterio" not in righe.get("N-T2", "") and all(x in righe.get("N-T2", "") for x in ("Zqj.Stati_abc", "T2", "Impostazioni di Windows")), righe)
+        p = w.chiedi(33, STATO)
+        w.clic(p & 0xFFFF, p >> 16)
+        voci = w.menu_aperto("Non letta")
+        time.sleep(0.4)
+        if w.chiedi(49, 0):  # il menu è ancora aperto; chiuso, Esc toglierebbe il filtro
+            w.tasto(ESC)
+        ok("pacchetti: «Non letta» è un valore del filtro su Stato", "Non letta" in voci and
+           sorted(w.righe(NOME).values()) == ["N-T7", "N-Ttesto"], (voci, w.righe(NOME)))
+
+    @caso("pacchetti: lo Spazio su una decisa da un criterio non manda alle Impostazioni, dove non si cambia")
+    def pk_criterio(nome):
+        pacchetto("Zqj.K_abc", {"T": 4}, manifesto([("T", "zqj-0", "")]))
+        w = apri("--parte=avvio")
+        w.tasto(HOME)
+        w.tasto(SPACE)
+        time.sleep(0.5)
+        ok(nome, "criterio" in w.avviso() and "Impostazioni" not in w.avviso() and stato_di("Zqj.K_abc", "T") == 4, w.avviso())
+
+    @caso("pacchetti: nome, editore, comando ed exe, e ciò che manca")
+    def pk_nomi(nome):
+        f = lambda n: "Zqj.%s_abc" % n
+        pacchetto(f("Due"), {"Uno": 2, "Altro": 0, "Vecchia": 2}, manifesto([("uno", "Attività è «1» &amp; 2", "sub\\avvio.exe"), ("Altro", "", "")], app="Zqj Visibile"))
+        pacchetto(f("Pacc"), {"Tp": 2}, manifesto([("Tp", "ms-resource:Nome", "")], app="ms-resource:App", editore="ms-resource:Ed"))
+        pacchetto(f("Nudo"), {"Tn": 2}, manifesto([("Tn", "ms-resource:Nome", "")], app="", nome="ms-resource:Zqj"))
+        pacchetto(f("Rotto"), {"Tr": 2}, "<Package><Applications>")
+        pacchetto(f("Uap"), {"Tu": 2}, manifesto([("Tu", "Con uap5", "")], pre="uap5"))
+        pacchetto(f("Dtd"), {"Td": 2}, manifesto([("Td", "&x;", "")], dtd='<!DOCTYPE Package [<!ENTITY x "espansa">]>\n'))
+        pacchetto(f("Via"), {"Tv": 2})
+        pacchetto(f("Coppia"), {"Tc": 2}, manifesto([]), pieno="Zqj.Coppia_1.0.0.0_neutral_split_abc")
+        pacchetto(f("Coppia"), {"Tc": 2}, manifesto([("Tc", "Della coppia", "")]), pieno="Zqj.Coppia_1.0.0.0_x64__abc")
+        pacchetto(f("Prima"), {"Ta": 2}, manifesto([("Ta", "", "")], app="Giusta", altro='<Application Id="Z" Executable="z.exe"><uap:VisualElements DisplayName="Sbagliata"/></Application>'))
+        w = apri("--parte=avvio")
+        viste = {k.split("\\")[-1]: v for k, v in w.righe(NOME, EDITORE).items()}
+        ok(nome, viste == {"Uno": ("Attività è «1» & 2", "Zqj Editore"), "Altro": ("Zqj Visibile", "Zqj Editore"), "Tp": ("Zqj App", ""),
+                           "Tn": ("Tn", "Zqj Editore"), "Tr": ("Tr", ""), "Tu": ("Con uap5", "Zqj Editore"), "Td": ("Td", ""), "Tc": ("Della coppia", "Zqj Editore"), "Ta": ("Giusta", "Zqj Editore")}, viste)
+        c = {k.split("\\")[-1]: v for k, v in w.righe(COMANDO, EXE).items()}
+        ok("pacchetti: il comando è quello dell'attività, l'icona quella dell'app", c.get("Uno", ("", ""))[0].endswith("\\sub\\avvio.exe") and
+           c["Uno"][1].endswith("\\app.exe") and c["Altro"][0].endswith("\\app.exe") and c["Tr"] == ("", ""), c)
+        w.testo("zqj.due")
+        time.sleep(0.4)
+        per_famiglia = w.chiedi(30) - 1
+        w.tasto(ESC)
+        w.testo("altro")
+        time.sleep(0.4)
+        ok("pacchetti: il filtro trova nome e attività, non la famiglia", per_famiglia == 0 and list(w.righe(NOME).values()) == ["Zqj Visibile"],
+           (per_famiglia, w.righe(NOME)))
+
+    @caso("pacchetti: lo Spazio cambia solo le voci classiche, con un avviso solo; il verso lo dà una di loro")
+    def pk_spazio(nome):
+        pacchetto("Zqj.S_abc", {"T": 2}, manifesto([("T", "zqj-0pacchetto", "")]))
+        valore(RUN_U, "zqj-1mia", r"C:\zqj\b.exe")
+        valore(APP_U, "zqj-1mia", SPENTA)
+        w = apri("--parte=avvio")
+        w.tasto(HOME)
+        w.tasto(SPACE)
+        time.sleep(0.6)
+        solo, testo = w.righe(STATO), w.avviso()
+        ok("pacchetti: lo Spazio su una sola non cambia niente e lo dice", stato_di("Zqj.S_abc", "T") == 2 and solo.get(r"Zqj.S_abc\T") == "Accesa" and
+           testo == "Le app in pacchetto si cambiano dalle Impostazioni di Windows", (solo, testo))
+        w.con([CTRL], ord("A"))
+        stati, avvisi = [], []
+        for _ in range(3):
+            w.tasto(SPACE)
+            time.sleep(0.8)
+            stati.append(w.righe(STATO)["zqj-1mia"])
+            avvisi.append(w.avviso())
+        ok(nome, stati == ["Accesa", "Spenta", "Accesa"] and "pacchetto" in avvisi[1] and stato_di("Zqj.S_abc", "T") == 2 and
+           w.righe(STATO)[r"Zqj.S_abc\T"] == "Accesa", (stati, avvisi))
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            raise Fermo("il resto si fa senza diritti")
+        valore(RUN_T, "zqj-2tutti", r"C:\zqj\a.exe")
+        w.rileggi()
+        w.tasto(HOME)
+        w.con([CTRL], ord("A"))
+        w.tasto(SPACE)  # il verso lo dà la sola che si cambia, adesso accesa: le altre due chiedono due cose diverse
+        time.sleep(0.8)
+        ok("pacchetti: con una di tutti gli utenti l'avviso è uno, quello dei diritti", "diritti" in w.avviso() and
+           w.righe(STATO) == {r"Zqj.S_abc\T": "Accesa", "zqj-1mia": "Spenta", "zqj-2tutti": "Accesa"}, (w.avviso(), w.righe(STATO)))
+
+    @caso("pacchetti: il clic sull'interruttore non cambia niente e lo dice; dove lo stato non si legge non c'è interruttore")
+    def pk_clic(nome):
+        pacchetto("Zqj.C_abc", {"T": 2}, manifesto([("T", "zqj-0", "")]))
+        w = apri("--parte=avvio")
+        p = w.chiedi(14, 0)
+        w.clic(p & 0xFFFF, p >> 16)
+        time.sleep(0.5)
+        uno = (w.avviso(), stato_di("Zqj.C_abc", "T"), w.righe(STATO))
+        valore(PACCHETTI + r"\Zqj.C_abc\T", "State", 9, winreg.REG_DWORD)
+        time.sleep(4.5)
+        w.rileggi()
+        w.clic(p & 0xFFFF, p >> 16)
+        time.sleep(0.5)
+        ok(nome, uno == ("Le app in pacchetto si cambiano dalle Impostazioni di Windows", 2, {r"Zqj.C_abc\T": "Accesa"}) and not w.avviso() and
+           w.righe(STATO) == {r"Zqj.C_abc\T": "Non letta"}, (uno, w.avviso(), w.righe(STATO)))
+
+    @caso("pacchetti: il menu porta alle Impostazioni, e al ritorno l'elenco si rilegge, ogni volta")
+    def pk_menu(nome):
+        pacchetto("Zqj.M_abc", {"T": 2}, manifesto([("T", "zqj-0pacchetto", "")]))
+        valore(RUN_U, "zqj-1mia", r"C:\zqj\b.exe")
+        w = apri("--parte=avvio")
+        w.vai("zqj-1mia")
+        classica = w.menu()
+        w.con([CTRL], ord("A"))
+        insieme = w.menu()
+        w.vai("zqj-0pacchetto")
+        sola = w.menu()
+        imp, acc = "Apri le impostazioni di avvio", ("Accendi", "Spegni")
+        ok("pacchetti: il menu ha Accendi e Spegni solo per le voci che si cambiano qui", "Spegni" in classica and imp not in classica and
+           "Spegni" in insieme and imp in insieme and imp in sola and not any(a in sola for a in acc), (classica, insieme, sola))
+
+        def torna():
+            w.post(WM_ACTIVATE, 0, 0)
+            w.post(WM_ACTIVATE, 1, 0)
+            time.sleep(1.0)
+            return w.righe(STATO).get(r"Zqj.M_abc\T")
+        stati = []
+        valore(PACCHETTI + r"\Zqj.M_abc\T", "State", 1, winreg.REG_DWORD)
+        stati.append(torna())  # senza il comando niente rilettura: costa a ogni Alt+Tab
+        w.menu(imp)
+        time.sleep(0.5)
+        for s in (1, 2):
+            valore(PACCHETTI + r"\Zqj.M_abc\T", "State", s, winreg.REG_DWORD)
+            stati.append(torna())
+        ok(nome, stati == ["Accesa", "Spenta", "Accesa"], stati)
+        w.parte(1)
+        prima = w.chiedi(47, 3) - 1
+        valore(PACCHETTI + r"\Zqj.M_abc\T", "State", 1, winreg.REG_DWORD)
+        torna()
+        ok("pacchetti: al ritorno su un'altra parte si aggiorna il numero delle accese nella barra", (prima, w.chiedi(47, 3) - 1) == (2, 1),
+           (prima, w.chiedi(47, 3) - 1))
+
+    @caso("pacchetti: le chiavi che non si leggono; un'app tolta; un'app aggiornata resta la stessa riga")
+    def pk_errori(nome):
+        pacchetto("Zqj.E_abc", {"T": 2}, manifesto([("T", "Zqj prima", "")]))
+        pacchetto("Zqj.F_abc", {"T": 2}, manifesto([("T", "Zqj altra", "")]))
+        valore(RUN_U, "zqj-1mia", r"C:\zqj\b.exe")
+        w = apri("--parte=avvio")
+        prima = w.righe(NOME)
+        with Negata(PACCHETTI + r"\Zqj.E_abc\T"):
+            w.rileggi()
+            una, testo = w.righe(NOME), w.avviso()
+        ok(nome, len(prima) == 3 and una == prima and IN_PACCHETTO in testo and "errore 5" in testo, (prima, una, testo))
+        pacchetto("Zqj.G_abc", {"T": 2}, manifesto([("T", "Zqj terza", "")]))
+        w.rileggi()
+        shutil.rmtree(os.path.join(st["dir"], "pacchetti", "Zqj.G_abc"))
+        with Negata(PACCHETTI + r"\Zqj.E_abc\T"):
+            w.rileggi()
+            resta = w.righe(NOME)
+        ok("pacchetti: un'app tolta se ne va anche se un'altra non si legge", resta == prima, resta)
+        shutil.rmtree(os.path.join(st["dir"], "pacchetti", "Zqj.E_abc"))
+        pacchetto("Zqj.E_abc", {"T": 0}, manifesto([("T", "Zqj dopo", "")]), pieno="Zqj.E_2.0.0.0_x64__abc")
+        shutil.rmtree(os.path.join(st["dir"], "pacchetti", "Zqj.F_abc"))
+        w.rileggi()
+        ok("pacchetti: aggiornata, la stessa riga; tolta, se ne va", w.righe(NOME, STATO) == {r"Zqj.E_abc\T": ("Zqj dopo", "Spenta"),
+           "zqj-1mia": ("zqj-1mia", "Accesa")}, w.righe(NOME, STATO))
+
+    @caso("pacchetti veri, solo letti: ognuno ha un nome suo")
+    def pk_veri(nome):
+        st["w"] = w = Avvio(vere=True)
+        w.parte(3)
+        aspetta(lambda: w.chiedi(47, 0) == 2)
+        time.sleep(1.0)
+        v = {k: x for k, x in w.righe(NOME, EDITORE, DOVE, EXE).items() if x[2] == IN_PACCHETTO}
+        n = (len(v), sum(not x[1] for x in v.values()), sum(not x[3] for x in v.values()))
+        print("      in pacchetto %d, senza editore %d, senza exe %d" % n)
+        if not v:  # un PC senza app in pacchetto all'avvio: niente da guardare
+            print("  --  saltato:", nome)
+            return
+        ok(nome, all(x[0] and "ms-resource" not in x[0] + x[1] for x in v.values()))
+
     scelti = [c for c in casi if not voluti or any(v in c[0].casefold() for v in voluti)]
     if not scelti:
         sys.exit("nessun caso. I casi:\n  " + "\n  ".join(c[0] for c in casi))
@@ -362,7 +626,7 @@ def main():
                 C["IMPOSTAZIONI"].replace("avvio_colonne=avvio_stato", "avvio_colonne=avvio_dove,avvio_stato"))
             st["dir"] = tempfile.mkdtemp(prefix="zt-avvio-")
             C["togli_chiave"](CHIAVE)
-            for v in ("utente", "tutti"):
+            for v in ("utente", "tutti", "pacchetti"):
                 os.makedirs(os.path.join(st["dir"], v))
                 valore(CHIAVE, "cartella_" + v, os.path.join(st["dir"], v))
             try:

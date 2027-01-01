@@ -29,6 +29,12 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## [z]t: le app di avvio in pacchetto (z-t-dev, gennaio 2027)
+
+- (Zyruel) Con «Riavvia come amministratore», sulle App di avvio, «Apri le impostazioni di avvio» su una in pacchetto:
+  si apre la pagina App > Avvio delle Impostazioni, davanti a [z]t. Spegnine una e torna a [z]t: la riga è spenta
+  subito e il tooltip dice «Spenta dall'utente»; poi riaccendila.
+
 ## [z]t: App di avvio, sul registro vero (prompt 076, fase 3, z-t-dev, dicembre 2026)
 
 Claude ha provato accendere e spegnere solo su chiavi di prova (`--avvio-prova=<chiave>`, sotto
