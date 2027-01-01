@@ -551,7 +551,8 @@ static void partShow(int p) {
         svcErrSay();
     } else if (p == PART_RUN) {
         A.selFlags.resize(A.runs.size(), 0);
-        if (A.runLoaded) runRebuild(true);
+        runRebuild(true); // anche a prima lettura non finita: una parte può essere già arrivata
+        runErrSay();
         // A ogni apertura: le voci cambiano quando si installa qualcosa, e nessuno lo dice. Non prima del primo
         // frame (riaperto con --parte=avvio): la lettura carica shell32, e la chiede main.cpp dopo
         // Una lettura già in corso è di adesso (quella dopo il primo frame): non se ne accoda un'altra

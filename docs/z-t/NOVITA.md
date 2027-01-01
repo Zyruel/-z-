@@ -52,7 +52,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
 - **App di avvio:** le voci di avvio del registro e delle cartelle Esecuzione automatica,
   dell'utente e di tutti, con nome ed editore dell'exe e dove stanno. L'interruttore le accende e
   le spegne con un clic, con Spazio sulle righe scelte o dal menu, come fa Windows: la voce resta,
-  cambia solo se parte. Quelle di tutti gli utenti chiedono i diritti.
+  cambia solo se parte. Quelle di tutti gli utenti chiedono i diritti. Un programma su un server spento
+  non fa aspettare l'elenco, e una parte del registro che non si legge si dice, invece di sembrare vuota.
 - **Prestazioni:** i grafici degli ultimi 60 secondi di CPU, Memoria, I/O dei dischi (lettura e
   scrittura), Rete (ricezione e invio) e di ogni scheda video, in una griglia a due colonne (una se
   la finestra è stretta) che scorre con la rotellina, i tasti e la barra di scorrimento (il cursore si

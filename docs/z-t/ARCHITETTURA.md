@@ -523,11 +523,29 @@ peggiori (`statsToggle`, e `appStatsReset`).
   `StartupFolder`): spenta = bit 0 del primo byte (`02…` accesa, `03…`+FILETIME spenta, `06…` accesa
   su SecurityHealth); una voce senza valore è accesa, un valore senza voce si ignora.
 - **Un valore di `Run` senza un comando** (vuoto, o solo virgolette) non è una voce (`runReadKey`).
-- **L'exe** dal comando (`runExeOf`: virgolette, fino a ".exe", `SearchPathW`), i collegamenti con
+- **L'esito di ogni sorgente** (`RunSnap::errs`): "non c'è" (chiave o cartella inesistente) è letta e
+  vuota; un altro errore, anche solo di `StartupApproved`, è "non letta", e `onRuns` lascia le sue
+  righe com'erano. `runErrSet` compone l'avviso e la riga del registro, `runErrSay` lo dà con la parte
+  che si vede.
+- **L'exe** dal comando come lo cerca `CreateProcess` (`runExeOf`, `runProgram`): tra virgolette
+  quello; senza, il primo file che esiste tra il testo fino a ogni spazio; ".exe" aggiunto se manca
+  l'estensione; senza cartella System32, poi il `PATH`. Nelle voci a 32 bit `%ProgramFiles%` è prima
+  "Program Files (x86)" (`runCmd32`; *Deduzione*: non provato su una voce vera). I collegamenti con
   `IShellLink` (COM inizializzato sul thread); nome ed editore con `detVersion` (`dettaglio.cpp`), a
   ogni lettura. Senza descrizione il nome è quello della voce, o del file senza ".lnk".
+- **La rete non ferma l'elenco:** `runRead` cerca solo gli exe di questo PC; quelli di un altro
+  (`runRemote`) e i nomi fuori da System32 (il `PATH` può avere cartelle di rete) li cerca
+  `runNetRun`, un thread solo per tutti, uno alla volta (`WM_APP_RUNNET`), dopo che le righe ci sono;
+  quelli non trovati si ricercano alla lettura dopo, quelli trovati restano com'erano finché il
+  comando è lo stesso. Un server è spento se lo dice il codice (`netErrorCode`) o l'attesa
+  (`runDead`). La cartella Esecuzione automatica in rete si legge per ultima: le altre voci arrivano
+  prima, ma gli avvisi e gli exe in rete aspettano la fine della lettura. Oltre `RUN_PART` (50 ms),
+  guardati tra un exe e l'altro, le voci arrivano senza aspettare gli exe che mancano.
 - **La presa** (`onRuns`) riconosce una voce da sorgente e nome (`runById`); una voce che si sta
-  scrivendo (`busy`) tiene lo stato chiesto.
+  scrivendo (`busy`) tiene lo stato chiesto; una con l'exe non ancora cercato e lo stesso comando
+  tiene nome e icona di prima.
+- **Di chi** sono le voci è un parametro (`RunUser`: radice del registro e token), oggi sempre l'utente
+  di [z]t (`kRunMe`).
 - **L'interruttore** (`drawSwitch` del motore, un'animazione per riga in `RunItem::knob`): clic
   (solo la sua riga), Spazio (le righe scelte prendono lo stato opposto a quello del cursore; con un
   filtro scritto Spazio scrive nel filtro), menu Accendi/Spegni (`menuRunRows`, solo se cambiano
@@ -537,7 +555,9 @@ peggiori (`statsToggle`, e `appStatsReset`).
   diritti, niente tentativo.
 - **Le prove** non scrivono il registro vero: nella build di prova `--avvio-prova=<chiave>` sposta
   le chiavi sotto `HKCU\Software\z-t-prova\<chiave>\HKCU|HKLM\…` e le cartelle nei valori
-  `cartella_utente`/`cartella_tutti` di quella chiave (`runKeyOf`, `runFolder`).
+  `cartella_utente`/`cartella_tutti` di quella chiave (`runKeyOf`, `runFolder`). La prova a messaggi è
+  `prove/zt-avvio-prova.py` (circa 2 minuti; `--caso`): sorgenti negate con i permessi, un server
+  spento (TEST-NET-1), l'exe di ogni forma di comando.
 
 *Misurato* (12/12/2026, build di prova MSVC, senza diritti, 22 voci vere e 6 di prova; F12 e
 `--prova-avvio`):
@@ -624,7 +644,7 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo; `partCompact`, comune alle parti |
 | `app/z-t/devguard.cpp` | il blocco della build di prova (`ZF_DEV`): quali processi, servizi e chiavi di avvio si possono toccare, il rifiuto con avviso e registro |
 | `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e `partViewRebuild`, comune a Servizi e App di avvio |
-| `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
+| `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, gli exe di un altro PC su un altro, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio), gli argomenti per riaprire [z]t com'è (`restartViewArgs`: diritti e aggiornamento) |
 | `app/z-t/nomi.cpp` | il percorso di un handle di un altro processo, da un thread di servizio con un'attesa massima (`nameResolve`) |
 | `app/z-t/aperti.cpp` | i file aperti: gli handle del sistema, i file di un processo (`openFilesOf`), chi tiene aperto un percorso (`holdRun`: Restart Manager, moduli, handle) e il filtro con un percorso |

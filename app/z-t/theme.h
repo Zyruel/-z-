@@ -17,6 +17,8 @@ constexpr float RUN_PUB_W = 180, RUN_WHERE_W = 150, RUN_STATE_W = 72;
 // Le App di avvio si leggono a ogni apertura della parte (registro, cartelle, la versione di ogni exe):
 // oltre LOG_RUN ms sul thread nel registro; accendere o spegnere oltre LOG_RUN_SET
 constexpr double LOG_RUN = 300, LOG_RUN_SET = 200;
+// Oltre RUN_PART ms, guardati tra un exe e l'altro, le voci arrivano senza aspettare gli exe che mancano
+constexpr double RUN_PART = 50;
 constexpr float NAME_MIN = 160;    // spazio minimo della colonna Nome, dall'inizio della lista
 // Lettura dei servizi (servizi.cpp): ogni READ_PERIOD con la parte Servizi che si vede, ogni SVC_IDLE
 // altrimenti (serve solo il numero degli avviati nella barra laterale). Oltre LOG_SVC ms sul thread

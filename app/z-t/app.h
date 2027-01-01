@@ -206,6 +206,9 @@ struct RunItem {
     std::wstring entry;        // il nome del valore (o del file): quello che StartupApproved ricorda
     std::wstring publisher, cmd, place; // editore; comando; la chiave o la cartella da cui viene
     std::wstring exe;          // l'exe del comando (o del collegamento), per l'icona; vuoto se non si trova
+    std::wstring target;       // RunInfo::target, per cercarlo in rete
+    bool net = false;          // per trovare l'exe serve la rete: lo cerca runNetRun
+    std::wstring netCmd;       // il comando con cui l'ha cercato l'ultima volta
     uint8_t src = 0, where = RW_USER_REG;
     bool on = true;            // accesa (StartupApproved non la spegne)
     bool busy = false;         // la scrittura è in corso: la riga mostra già lo stato chiesto
@@ -287,6 +290,10 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool runStale = false;
     std::vector<uint32_t> runPre; // come svcPre
     int runLive = 0;           // le accese (la voce della barra laterale)
+    std::wstring runErr;       // le sorgenti non lette dall'ultima lettura, in parole (runErrSet); vuoto: tutte lette
+    bool runErrSaid = false;   // l'avviso è già stato dato (runErrSay)
+    bool runNetBusy = false;   // runNetRun cerca gli exe di un altro PC
+    double runNetMs = 0, runNetMax = 0;     // la ricerca di quegli exe sul suo thread
     double runMs = 0, runMax = 0;           // una lettura sul thread (registro, cartelle, versioni degli exe)
     double runMergeMs = 0, runMergeMax = 0; // la stessa presa dal thread dell'interfaccia
     double runSetMs = 0, runSetMax = 0;     // accendere o spegnere sul thread
@@ -506,7 +513,9 @@ static void runRebuild(bool force);                 // run.cpp
 static void runViewRebuild(int curRow, bool refilter);
 static void runAsk();                               // run.cpp: una lettura delle App di avvio
 template <class Fn> static void partRows(Fn&& fn);  // run.cpp: le righe della parte che si vede (ProcRows, SvcRows, RunRows)
-static void drawExeIcon(const std::wstring& path, bool gone, float x, float y, float k, double now); // render.cpp
+static void drawExeIcon(const std::wstring& path, bool gone, float x, float y, float k, double now, bool net = false); // render.cpp
+static void runErrSay();                            // run.cpp: l'avviso delle sorgenti non lette
+static const wchar_t* runEmptyText();
 static TableState& partSt(int p);                   // la tabella della parte p, che si veda o no
 static TableWin& partWin(int p);
 static void partShow(int p);

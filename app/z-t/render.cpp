@@ -52,10 +52,10 @@ static TableHead headBox() {
 // Icona di un processo: quella dell'exe (icons.cpp del motore, per percorso, su un thread), o quella
 // generica degli exe se il percorso non si legge (System, Registry…). Finché non arriva, il segnaposto
 // del foglio; poi entra con la dissolvenza delle icone di [z]f, nello stesso spazio (DESIGN §8)
-// (Anche le App di avvio, con l'exe del loro comando: drawExeIcon)
-static void drawExeIcon(const std::wstring& path, bool gone, float x, float y, float k, double now) {
+// (Anche le App di avvio, con l'exe del loro comando: drawExeIcon; net: l'exe è di un altro PC, sulla coda lenta)
+static void drawExeIcon(const std::wstring& path, bool gone, float x, float y, float k, double now, bool net) {
     float iconS = (float)I.size;
-    const IconEntry* ie = path.empty() ? iconExt(L"file.exe") : iconReal(path, false);
+    const IconEntry* ie = path.empty() ? iconExt(L"file.exe") : iconReal(path, net);
     float ia = ie ? iconFade(*ie, now) : 0.0f;
     if (ia < 1) rect(x + floorf(iconS * ui::PH_FILE_X), y, floorf(iconS * ui::PH_FILE_W), iconS, fadeA(C_FILE, (1 - ia) * k));
     if (ie) drawIcon(x, y, *ie, fadeA(gone ? C_ICON_HIDDEN : C_ICON, ia * k));
@@ -144,7 +144,7 @@ static void drawRows(double dt, double now) {
         if (loaded && A.view.empty() && A.groups.empty() && (!A.filter.empty() || A.colFilter.any()))
             drawText(A.iconX, ty, L"Nessun risultato per il filtro", C_DIM);
         else if (A.part == PART_RUN && loaded && A.view.empty() && A.groups.empty())
-            drawText(A.iconX, ty, L"Nessuna app di avvio", C_DIM);
+            drawText(A.iconX, ty, runEmptyText(), A.runErr.empty() ? C_DIM : C_ERR);
         else if (A.part == PART_SVC && !A.svcLoaded && A.svcErr)
             drawText(A.iconX, ty, L"Servizi non letti", C_ERR);
         return;

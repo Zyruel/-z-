@@ -453,6 +453,8 @@ selezionate.
   - **Spazio ed esito:** Spazio dà alle righe scelte lo stato opposto a quello del cursore, e con un
     filtro scritto scrive nel filtro. Quando la scrittura riesce nessun avviso: lo dice
     l'interruttore; se non riesce la riga torna com'era e l'avviso dice perché. *Deciso.*
+    Se la riga del cursore non si può cambiare (di tutti gli utenti, senza diritti) il verso lo dà la
+    prima delle scelte che si può cambiare. *Proposta.*
   - **Nome:** la descrizione dell'exe; senza, il nome del valore o del file senza ".lnk" (Discord
     si chiama "Update", come la descrizione del suo exe). *Proposta.*
   - **Ordine** per Nome; filtro per colonna su Editore, Dove e Stato; gruppi per Dove, Stato ed
@@ -463,6 +465,13 @@ selezionate.
     *Deciso.*
   - **Senza righe:** "Nessuna app di avvio" in `C_DIM` (o "Nessun risultato per il filtro").
     *Proposta.*
+  - **Una sorgente che non si legge** (una chiave, una cartella, o lo stato delle sue voci) non vale
+    "non c'è niente": le sue righe restano com'erano, le altre si leggono, e un avviso la nomina,
+    "App di avvio non lette: Registro di tutti (errore 5)", una volta per errore. Senza righe resta
+    scritto "App di avvio non lette" in `C_ERR`. Una chiave o una cartella che non esiste è vuota,
+    senza avviso. *Proposta.*
+  - **Un exe di un altro PC** non fa aspettare l'elenco: la riga c'è subito, con il nome della voce e
+    l'icona generica, e prende nome, editore e icona quando il server risponde. *Proposta.*
   - **L'avviso dei diritti:** "App di avvio di tutti gli utenti: servono i diritti di
     amministratore", con lo scudo come quello dei Servizi. *Proposta.*
 - **Prestazioni:** i grafici degli ultimi 60 secondi con il grafico del motore (DESIGN comune §7):

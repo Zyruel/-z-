@@ -14,6 +14,7 @@
 #define WM_APP_SVCDONE (WM_APP + 8) // l'esito di Avvia, Ferma o Riavvia, su un thread (servizi.cpp): lParam SvcDone*
 #define WM_APP_RUNS    (WM_APP + 9) // una lettura delle App di avvio (run.cpp): lParam RunSnap*
 #define WM_APP_RUNDONE (WM_APP + 10) // l'esito di Accendi o Spegni, su un thread (run.cpp): lParam RunDone*
+#define WM_APP_RUNNET  (WM_APP + 11) // un exe di un'App di avvio che sta su un altro PC (run.cpp): lParam RunNetDone*
 
 // I campi di [z]t nella parte della finestra che leggono i thread (WinLive, core/work.h): nessuno
 struct WinLiveExtra {};

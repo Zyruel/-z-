@@ -33,12 +33,17 @@ static const wchar_t* const kRunStateNames[2] = { L"Accesa", L"Spenta" };
 #ifdef ZF_DEV
 static std::wstring g_runTest;
 #endif
+// L'utente di cui si leggono le voci e si cambia lo stato: la radice del suo registro e il suo token per la sua
+// cartella (nullptr: quello di [z]t). Un parametro, perché con i diritti di un altro account non è lo stesso utente
+struct RunUser { HKEY hive; HANDLE token; };
+static const RunUser kRunMe = { HKEY_CURRENT_USER, nullptr };
+
 struct RunKey { HKEY root; std::wstring path; };
-static RunKey runKeyOf(const RunSrc& s, const wchar_t* sub) {
+static RunKey runKeyOf(const RunUser& u, const RunSrc& s, const wchar_t* sub) {
 #ifdef ZF_DEV
     if (!g_runTest.empty()) return RunKey{ HKEY_CURRENT_USER, L"Software\\z-t-prova\\" + g_runTest + (s.machine ? L"\\HKLM\\" : L"\\HKCU\\") + sub };
 #endif
-    return RunKey{ s.machine ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, sub };
+    return RunKey{ s.machine ? HKEY_LOCAL_MACHINE : u.hive, sub };
 }
 // Come si scrive la chiave da cui viene la voce (il tooltip): "HKLM\Software\…\Run" (la cartella la mette
 // runReadFolder)
@@ -46,9 +51,12 @@ static std::wstring runPlaceText(const RunKey& k) {
     return (k.root == HKEY_LOCAL_MACHINE ? L"HKLM\\" : L"HKCU\\") + k.path;
 }
 
-// La cartella Esecuzione automatica (dell'utente o di tutti), vuota se non c'è
-static std::wstring runFolder(bool all) {
-    std::wstring out;
+// L'errore di chi non trova una chiave, una cartella o un file: non c'è, ed è una risposta
+static bool runMissing(DWORD e) { return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND; }
+
+// La cartella Esecuzione automatica (dell'utente o di tutti) in out, vuota se non c'è; 0, o l'errore se non si sa
+// qual è. Non si guarda se esiste (KF_FLAG_DONT_VERIFY): può essere su un server spento
+static DWORD runFolder(const RunUser& u, bool all, std::wstring& out) {
 #ifdef ZF_DEV
     if (!g_runTest.empty()) {
         HKEY h;
@@ -59,23 +67,36 @@ static std::wstring runFolder(bool all) {
                 out.assign(b, wcsnlen(b, n / sizeof(wchar_t)));
             RegCloseKey(h);
         }
-        return out;
+        return 0;
     }
 #endif
     PWSTR p = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(all ? FOLDERID_CommonStartup : FOLDERID_Startup, 0, nullptr, &p)) && p) out = p;
+    HRESULT hr = SHGetKnownFolderPath(all ? FOLDERID_CommonStartup : FOLDERID_Startup, KF_FLAG_DONT_VERIFY, u.token, &p);
+    if (SUCCEEDED(hr) && p) out = p;
     CoTaskMemFree(p);
-    return out;
+    DWORD e = SUCCEEDED(hr) ? 0 : HRESULT_FACILITY(hr) == FACILITY_WIN32 ? (DWORD)HRESULT_CODE(hr) : (DWORD)hr;
+    return runMissing(e) ? 0 : e;
 }
 
 // --- la lettura, sul thread ---------------------------------------------------------------------------
+// Ogni sorgente dice se è stata letta: una che non si legge (accesso negato, un errore del registro) non vale
+// «non c'è niente», e onRuns tiene le righe di prima. Una chiave o una cartella che non esiste è letta: è vuota.
+//
+// Prima le voci, poi ciò che chiede la rete: un server spento fa aspettare decine di secondi. runRead legge le
+// voci e cerca gli exe su questo PC; quelli di un altro PC li cerca runNetRun, uno alla volta
 struct RunInfo {
     std::wstring entry, name, publisher, cmd, exe, place;
     uint8_t src = 0, where = 0;
     bool on = true;
+    std::wstring target; // il file da cui vengono nome e icona, quando si sa già: quello della cartella (un .bat, un
+                         // documento) o il bersaglio di un collegamento, anche una cartella; se no lo dice cmd
+    bool known = false; // exe, nome ed editore cercati; se no name è quello della voce
 };
 struct RunSnap {
     std::vector<RunInfo> rows;
+    bool asked[RUN_SRC_COUNT] = {}; // le sorgenti di cui questa consegna dice qualcosa
+    DWORD errs[RUN_SRC_COUNT] = {}; // di quelle, 0: letta
+    bool last = false;              // la lettura è finita; prima può arrivarne una parte (RUN_PART)
     double ms = 0;
     uint64_t gen = 0;
 };
@@ -86,94 +107,163 @@ static std::wstring runLower(std::wstring s) {
     return s;
 }
 
-// StartupApproved di una sorgente: il nome della voce (minuscolo: i nomi dei valori non distinguono le
-// maiuscole) e se la spegne
-static std::unordered_map<std::wstring, bool> runApproved(const RunSrc& s) {
-    std::unordered_map<std::wstring, bool> off;
-    RunKey k = runKeyOf(s, s.approved);
+// I valori di una chiave: fn(nome, tipo, dati, byte). 0: letta, anche se la chiave non c'è o è stata eliminata
+// intanto; se no l'errore
+template <class Fn> static DWORD runEachValue(const RunKey& k, Fn&& fn) {
     HKEY h;
-    if (RegOpenKeyExW(k.root, k.path.c_str(), 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &h) != ERROR_SUCCESS) return off;
-    wchar_t name[16384];
-    BYTE data[64];
-    for (DWORD i = 0;; i++) {
-        DWORD nl = 16384, dl = sizeof(data), type = 0;
-        LONG e = RegEnumValueW(h, i, name, &nl, nullptr, &type, data, &dl);
-        if (e == ERROR_MORE_DATA) continue; // un valore più lungo di data non è di Windows
-        if (e != ERROR_SUCCESS) break;      // finiti, o la chiave eliminata intanto: darebbe lo stesso errore a ogni indice
-        if (type != REG_BINARY || dl < 1) continue;
-        off[runLower(std::wstring(name, nl))] = (data[0] & 1) != 0;
-    }
-    RegCloseKey(h);
-    return off;
-}
-
-// L'exe del comando: tra virgolette, o fino a ".exe" (i percorsi con gli spazi senza virgolette, che Windows
-// accetta), o la prima parola; senza cartella, dove Windows lo cercherebbe (System32, PATH)
-static std::wstring runExeOf(const std::wstring& cmd) {
-    wchar_t ex[MAX_PATH * 2];
-    DWORD n = ExpandEnvironmentStringsW(cmd.c_str(), ex, MAX_PATH * 2);
-    std::wstring c = n && n <= MAX_PATH * 2 ? std::wstring(ex) : cmd;
-    size_t a = c.find_first_not_of(L" \t");
-    if (a == std::wstring::npos) return std::wstring();
-    std::wstring exe;
-    if (c[a] == L'"') {
-        size_t e = c.find(L'"', a + 1);
-        exe = c.substr(a + 1, e == std::wstring::npos ? std::wstring::npos : e - a - 1);
-    } else {
-        std::wstring low = runLower(c);
-        size_t e = low.find(L".exe", a);
-        if (e != std::wstring::npos) exe = c.substr(a, e + 4 - a);
-        else exe = c.substr(a, c.find_first_of(L" \t", a) - a);
-    }
-    if (exe.empty()) return exe;
-    if (exe.find(L'\\') == std::wstring::npos) {
-        wchar_t found[MAX_PATH];
-        DWORD m = SearchPathW(nullptr, exe.c_str(), L".exe", MAX_PATH, found, nullptr);
-        if (m && m < MAX_PATH) exe = found;
-        else return std::wstring();
-    }
-    return GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES ? std::wstring() : exe;
-}
-
-// Nome ed editore dalla versione dell'exe (detVersion, dettaglio.cpp); senza descrizione il nome della voce
-static void runNames(RunInfo& r, const std::wstring& fallback) {
-    std::wstring desc;
-    if (!r.exe.empty()) detVersion(r.exe, desc, r.publisher);
-    r.name = desc.empty() ? fallback : desc;
-}
-
-static void runReadKey(int si, std::vector<RunInfo>& out) {
-    const RunSrc& s = kRunSrc[si];
-    RunKey k = runKeyOf(s, s.run);
-    HKEY h;
-    if (RegOpenKeyExW(k.root, k.path.c_str(), 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &h) != ERROR_SUCCESS) return;
-    std::unordered_map<std::wstring, bool> off = runApproved(s);
-    std::wstring place = runPlaceText(k);
-    wchar_t name[16384];
+    DWORD e = (DWORD)RegOpenKeyExW(k.root, k.path.c_str(), 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &h);
+    if (e) return runMissing(e) ? 0 : e;
+    std::vector<wchar_t> name(16384); // il nome più lungo di un valore
     std::vector<BYTE> data(4096);
     for (DWORD i = 0;; i++) {
-        DWORD nl = 16384, dl = (DWORD)data.size(), type = 0;
-        LONG e = RegEnumValueW(h, i, name, &nl, nullptr, &type, data.data(), &dl);
-        if (e == ERROR_MORE_DATA) { data.resize(dl + 2); i--; continue; } // lo stesso valore con più posto
-        if (e != ERROR_SUCCESS) break; // finiti, o la chiave eliminata intanto (come in runApproved)
-        if (!nl || (type != REG_SZ && type != REG_EXPAND_SZ)) continue; // il valore predefinito non è una voce
+        DWORD nl = (DWORD)name.size(), dl = (DWORD)data.size(), type = 0;
+        e = (DWORD)RegEnumValueW(h, i, name.data(), &nl, nullptr, &type, data.data(), &dl);
+        if (e == ERROR_MORE_DATA && dl > data.size()) { data.resize(dl); i--; continue; } // lo stesso valore con più posto
+        if (e) break;
+        fn(std::wstring(name.data(), nl), type, data.data(), dl);
+    }
+    RegCloseKey(h);
+    return e == ERROR_NO_MORE_ITEMS || e == ERROR_KEY_DELETED ? 0 : e;
+}
+
+// StartupApproved di una sorgente: il nome della voce (minuscolo: i nomi dei valori non distinguono le
+// maiuscole) e se la spegne
+typedef std::unordered_map<std::wstring, bool> RunOff;
+static DWORD runApproved(const RunUser& u, const RunSrc& s, RunOff& off) {
+    return runEachValue(runKeyOf(u, s, s.approved), [&](const std::wstring& name, DWORD type, const BYTE* data, DWORD n) {
+        if (type == REG_BINARY && n) off[runLower(name)] = (data[0] & 1) != 0;
+    });
+}
+static bool runIsOn(const RunOff& off, const std::wstring& entry) {
+    auto it = off.find(runLower(entry));
+    return it == off.end() || !it->second;
+}
+
+// --- l'exe di un comando ---
+// Il percorso è di un altro PC (\\server\… o un'unità di rete)? Chiederlo non tocca la rete
+static bool runRemote(const std::wstring& p) {
+    if (!p.compare(0, 4, L"\\\\?\\")) return !_wcsnicmp(p.c_str() + 4, L"UNC\\", 4);
+    if (!p.compare(0, 2, L"\\\\")) return true;
+    return p.size() > 2 && p[1] == L':' && GetDriveTypeW((p.substr(0, 2) + L"\\").c_str()) == DRIVE_REMOTE;
+}
+
+// Una domanda a un altro PC fatta a t0 e finita con l'errore e: il server non risponde? Lo dicono certi codici
+// (netErrorCode, core/base.h) o l'attesa: spento può dare anche «percorso non trovato», e acceso ne dà altri subito
+// (una condivisione che non c'è), che non fermano la ricerca
+static bool runDead(DWORD e, double t0) { return netErrorCode(e) || nowMs() - t0 > ui::UPD_NET_SLOW_MS; }
+
+// Non c'è; trovato; per saperlo serve la rete; il server non risponde (inutile provare altri nomi lì)
+enum { RX_NONE, RX_FOUND, RX_NET, RX_DEAD };
+// Il programma p di un comando: senza cartella sta in System32 o nel PATH (che può avere cartelle di rete), senza
+// estensione prende ".exe". net: si può aspettare la rete
+static int runProgram(const std::wstring& p, bool net, std::wstring& out) {
+    size_t cut = p.find_last_of(L"\\/");
+    if (p.empty()) return RX_NONE; // "" e poi altro
+    if (cut == std::wstring::npos) {
+        wchar_t sys[MAX_PATH], found[1024];
+        UINT n = GetSystemDirectoryW(sys, MAX_PATH);
+        DWORD m = n && n < MAX_PATH ? SearchPathW(sys, p.c_str(), L".exe", _countof(found), found, nullptr) : 0;
+        if (!m && !net) return RX_NET;
+        if (!m) m = SearchPathW(nullptr, p.c_str(), L".exe", _countof(found), found, nullptr);
+        if (!m || m >= _countof(found)) return RX_NONE;
+        out = found;
+        return RX_FOUND;
+    }
+    if (p.size() < 3 || (p[1] != L':' && p.compare(0, 2, L"\\\\"))) return RX_NONE; // un percorso a metà dipende da chi lo avvia
+    bool remote = runRemote(p);
+    if (remote && !net) return RX_NET;
+    bool bare = p.find(L'.', cut) == std::wstring::npos;
+    for (int i = 0; i < (bare ? 2 : 1); i++) {
+        std::wstring f = i ? p + L".exe" : p;
+        double t = nowMs();
+        DWORD a = GetFileAttributesW(f.c_str());
+        if (a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY)) { out = std::move(f); return RX_FOUND; }
+        if (remote && a == INVALID_FILE_ATTRIBUTES && runDead(GetLastError(), t)) return RX_DEAD;
+    }
+    return RX_NONE;
+}
+
+static std::wstring runExpand(const std::wstring& s) {
+    DWORD n = ExpandEnvironmentStringsW(s.c_str(), nullptr, 0);
+    std::vector<wchar_t> b((size_t)n + 1);
+    DWORD m = n ? ExpandEnvironmentStringsW(s.c_str(), b.data(), n + 1) : 0;
+    return m && m <= n + 1 ? std::wstring(b.data()) : s;
+}
+
+// L'exe che un comando avvia, come lo cerca Windows (CreateProcess): tra virgolette quello; senza, il primo che
+// esiste tra il testo fino a ogni spazio, perché un percorso con gli spazi si può scrivere anche così
+static int runExeOf(const std::wstring& cmd, bool net, std::wstring& out) {
+    std::wstring c = runExpand(cmd);
+    size_t a = c.find_first_not_of(L" \t");
+    if (a == std::wstring::npos) return RX_NONE;
+    if (c[a] == L'"') return runProgram(c.substr(a + 1, c.find(L'"', a + 1) - a - 1), net, out); // senza la seconda, fino in fondo
+    for (size_t e = a;;) {
+        e = c.find_first_of(L" \t", e);
+        int r = runProgram(c.substr(a, e == std::wstring::npos ? e : e - a), net, out);
+        if (r != RX_NONE || e == std::wstring::npos) return r;
+        e++;
+    }
+}
+
+// Un comando delle voci a 32 bit: per un programma a 32 bit %ProgramFiles% è "Program Files (x86)"
+static std::wstring runCmd32(std::wstring c) {
+    std::wstring low = runLower(c);
+    for (const wchar_t* v : { L"%programfiles%", L"%commonprogramfiles%" })
+        for (size_t at, n = wcslen(v) - 1; (at = low.find(v)) != std::wstring::npos;) {
+            c.insert(at + n, L"(x86)");
+            low.insert(at + n, L"(x86)");
+        }
+    return c;
+}
+
+// Exe, nome ed editore di una voce: la descrizione e la società dalla versione dell'exe (detVersion,
+// dettaglio.cpp); senza descrizione il nome resta quello della voce. Falso: per saperlo serve la rete, e net dice di no
+static bool runDetails(RunInfo& r, bool net) {
+    if (!r.target.empty()) {
+        if (runRemote(r.target) && !net) return false;
+        if (GetFileAttributesW(r.target.c_str()) != INVALID_FILE_ATTRIBUTES) r.exe = r.target;
+    } else {
+        int x = RX_NONE;
+        if (r.src == RUN_SRC_ALL32) x = runExeOf(runCmd32(r.cmd), net, r.exe);
+        if (x == RX_NONE) x = runExeOf(r.cmd, net, r.exe);
+        if (x == RX_NET) return false;
+    }
+    std::wstring desc;
+    if (!r.exe.empty()) detVersion(r.exe, desc, r.publisher);
+    if (!desc.empty()) r.name = desc;
+    r.known = true;
+    return true;
+}
+
+// --- le sorgenti ---
+// Aggiunge a out le voci della sorgente si e dà 0, o l'errore senza aggiungere niente. Anche StartupApproved deve
+// leggersi: senza, una voce spenta apparirebbe accesa
+static DWORD runReadKey(const RunUser& u, int si, std::vector<RunInfo>& out) {
+    const RunSrc& s = kRunSrc[si];
+    RunOff off;
+    DWORD e = runApproved(u, s, off);
+    if (e) return e;
+    RunKey k = runKeyOf(u, s, s.run);
+    std::wstring place = runPlaceText(k);
+    size_t from = out.size();
+    e = runEachValue(k, [&](const std::wstring& name, DWORD type, const BYTE* data, DWORD n) {
+        if (name.empty() || (type != REG_SZ && type != REG_EXPAND_SZ)) return; // il valore predefinito non è una voce
         RunInfo r;
         r.src = (uint8_t)si;
         r.where = s.where;
-        r.entry.assign(name, nl);
-        r.cmd.assign((const wchar_t*)data.data(), wcsnlen((const wchar_t*)data.data(), dl / sizeof(wchar_t)));
-        if (r.cmd.find_first_not_of(L" \t\"") == std::wstring::npos) continue; // vuoto o "": non avvia niente
+        r.entry = r.name = name;
+        r.cmd.assign((const wchar_t*)data, wcsnlen((const wchar_t*)data, n / sizeof(wchar_t)));
+        if (r.cmd.find_first_not_of(L" \t\"") == std::wstring::npos) return; // vuoto o "": non avvia niente
         r.place = place;
-        auto it = off.find(runLower(r.entry));
-        r.on = it == off.end() || !it->second;
-        r.exe = runExeOf(r.cmd);
-        runNames(r, r.entry);
+        r.on = runIsOn(off, name);
         out.push_back(std::move(r));
-    }
-    RegCloseKey(h);
+    });
+    if (e) out.resize(from);
+    return e;
 }
 
-// Un collegamento: l'exe a cui porta e i suoi argomenti (IShellLink, COM inizializzato dal thread)
+// Un collegamento: l'exe a cui porta e i suoi argomenti (IShellLink, COM inizializzato dal thread). Legge solo il
+// collegamento, non il file a cui porta
 static bool runLink(const std::wstring& path, std::wstring& target, std::wstring& args) {
     IShellLinkW* sl = nullptr;
     if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW, (void**)&sl))) return false;
@@ -192,44 +282,44 @@ static bool runLink(const std::wstring& path, std::wstring& target, std::wstring
     return ok;
 }
 
-static void runReadFolder(int si, std::vector<RunInfo>& out) {
+static DWORD runReadFolder(const RunUser& u, int si, const std::wstring& dir, std::vector<RunInfo>& out) {
     const RunSrc& s = kRunSrc[si];
-    std::wstring dir = runFolder(s.where == RW_ALL_DIR);
-    if (dir.empty()) return;
+    RunOff off;
+    DWORD e = runApproved(u, s, off);
+    if (e) return e;
     WIN32_FIND_DATAW fd;
+    double t0 = nowMs();
     HANDLE f = FindFirstFileExW((dir + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
-    if (f == INVALID_HANDLE_VALUE) return;
-    std::unordered_map<std::wstring, bool> off = runApproved(s);
+    if (f == INVALID_HANDLE_VALUE) {
+        e = GetLastError();
+        return runMissing(e) && !(runRemote(dir) && runDead(e, t0)) ? 0 : e;
+    }
+    size_t from = out.size();
     do {
         // desktop.ini (nascosto e di sistema) non è una voce: Windows non lo avvia
         if (fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
         RunInfo r;
         r.src = (uint8_t)si;
         r.where = s.where;
-        r.entry = fd.cFileName;
+        r.entry = r.name = fd.cFileName;
         r.place = dir;
-        std::wstring path = dir + L"\\" + r.entry;
-        auto it = off.find(runLower(r.entry));
-        r.on = it == off.end() || !it->second;
-        std::wstring base = r.entry;
-        size_t dot = base.rfind(L'.');
-        std::wstring ext = dot == std::wstring::npos ? std::wstring() : runLower(base.substr(dot));
-        if (dot != std::wstring::npos && ext == L".lnk") base.resize(dot); // "Telegram.lnk" si chiama Telegram
-        std::wstring target, args;
-        if (ext == L".lnk" && runLink(path, target, args)) {
-            r.cmd = L"\"" + target + L"\"" + (args.empty() ? L"" : L" " + args);
-            r.exe = runExeOf(r.cmd);
-        } else {
-            r.cmd = path;
-            r.exe = path; // un .bat, un documento: l'icona è la sua (la versione non c'è, il nome resta quello del file)
-        }
-        runNames(r, base);
+        r.on = runIsOn(off, r.entry);
+        size_t dot = r.entry.rfind(L'.');
+        bool link = dot != std::wstring::npos && runLower(r.entry.substr(dot)) == L".lnk";
+        if (link) r.name.resize(dot); // "Telegram.lnk" si chiama Telegram
+        std::wstring path = dir + L"\\" + r.entry, args;
+        if (link && runLink(path, r.target, args)) r.cmd = L"\"" + r.target + L"\"" + (args.empty() ? L"" : L" " + args);
+        else r.cmd = r.target = path; // un .bat, un documento: la versione non c'è, il nome resta quello del file
         out.push_back(std::move(r));
     } while (FindNextFileW(f, &fd));
+    e = GetLastError();
     FindClose(f);
+    if (e == ERROR_NO_MORE_FILES) return 0;
+    out.resize(from);
+    return e;
 }
 
-struct RunReq { HWND hwnd; uint64_t gen; };
+struct RunReq { HWND hwnd; uint64_t gen; RunUser user; };
 static void runRead(std::unique_ptr<RunReq> q) {
 #ifdef ZF_DEV
     static volatile LONG slowed = 0; // solo la prima lettura
@@ -237,25 +327,92 @@ static void runRead(std::unique_ptr<RunReq> q) {
 #endif
     double t0 = nowMs();
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // i collegamenti
-    std::unique_ptr<RunSnap> s(new RunSnap);
+    RunSnap s;
+    s.gen = q->gen;
+    bool part = false; // una parte è già partita
+    auto post = [&](bool last) {
+        s.last = last;
+        s.ms = nowMs() - t0;
+        part = true;
+        workPost<WM_APP_RUNS>(q->hwnd, new RunSnap(s));
+    };
+    // Le voci arrivano insieme ai nomi, che di solito costano pochi ms: consegnarle prima farebbe vedere per un
+    // frame i nomi delle voci. Se gli exe tardano (il disco a freddo) partono da sole, tra un exe e l'altro
+    size_t at = 0;
+    auto details = [&] {
+        for (; at < s.rows.size(); at++) {
+            if (!part && nowMs() - t0 > ui::RUN_PART) post(false);
+            runDetails(s.rows[at], false);
+        }
+    };
+    std::wstring remoteDir[RUN_SRC_COUNT]; // le cartelle in rete (il profilo su un server): dopo tutto il resto
     for (int si = 0; si < RUN_SRC_COUNT; si++) {
-        if (kRunSrc[si].run) runReadKey(si, s->rows);
-        else runReadFolder(si, s->rows);
+        DWORD e = 0;
+        if (kRunSrc[si].run) {
+            e = runReadKey(q->user, si, s.rows);
+        } else {
+            std::wstring dir;
+            e = runFolder(q->user, kRunSrc[si].where == RW_ALL_DIR, dir);
+            if (!e && runRemote(dir)) { remoteDir[si] = dir; continue; }
+            if (!e && !dir.empty()) e = runReadFolder(q->user, si, dir, s.rows);
+        }
+        s.asked[si] = true;
+        s.errs[si] = e;
+    }
+    details();
+    for (int si = 0; si < RUN_SRC_COUNT; si++) {
+        if (remoteDir[si].empty()) continue;
+        post(false);
+        s.errs[si] = runReadFolder(q->user, si, remoteDir[si], s.rows);
+        s.asked[si] = true;
+        details();
     }
     if (SUCCEEDED(co)) CoUninitialize();
-    s->ms = nowMs() - t0;
-    s->gen = q->gen;
-    workPost<WM_APP_RUNS>(q->hwnd, s.release());
+    post(true);
 }
 
 // Una lettura; se una è già in corso, parte dopo di lei (le letture sono poche: all'apertura della parte e
 // dopo una scrittura)
 static void runAsk() {
     if (A.runBusy) { A.runAgain = true; return; }
-    std::unique_ptr<RunReq> q(new RunReq{ A.hwnd, workGen() });
+    std::unique_ptr<RunReq> q(new RunReq{ A.hwnd, workGen(), kRunMe });
     if (!workStart<runRead>(q)) { workStartFailed(L"App di avvio non lette"); return; }
     A.runBusy = true;
     UI.dirty = true; // «caricamento…» si conta dal frame che vede la lettura partita
+}
+
+// --- gli exe di un altro PC ---
+// Un thread solo per tutti, così un server spento che si chiede a ogni apertura non ne accumula; intanto
+// l'elenco si rilegge e si cambia
+struct RunNetReq { HWND hwnd; std::vector<RunInfo> rows; };
+struct RunNetDone { RunInfo r; bool last; double ms; };
+ZF_WORK(WM_APP_RUNNET, RunNetDone)
+static void runNetRun(std::unique_ptr<RunNetReq> q) {
+    double t0 = nowMs();
+    for (size_t i = 0; i < q->rows.size(); i++) {
+        runDetails(q->rows[i], true);
+        workPost<WM_APP_RUNNET>(q->hwnd, new RunNetDone{ std::move(q->rows[i]), i + 1 == q->rows.size(), nowMs() - t0 });
+    }
+}
+// Cerca quelli mai cercati con questo comando; again (dopo una lettura): anche quelli non trovati, perché il
+// server può essere tornato
+static void runNetAsk(bool again) {
+    if (A.runNetBusy) return;
+    std::unique_ptr<RunNetReq> q(new RunNetReq{ A.hwnd, {} });
+    for (RunItem& v : A.runs) {
+        if (!v.net || v.gone || (v.netCmd == v.cmd && !(again && v.exe.empty()))) continue;
+        RunInfo r;
+        r.src = v.src;
+        r.entry = v.entry;
+        r.name = v.name;
+        r.cmd = v.cmd;
+        r.target = v.target;
+        v.netCmd = v.cmd;
+        q->rows.push_back(std::move(r));
+    }
+    if (q->rows.empty()) return;
+    if (!workStart<runNetRun>(q)) { hitchLog("app di avvio: ricerca in rete non partita", GetLastError(), 0); return; } // nessuno l'ha chiesta: niente avviso
+    A.runNetBusy = true;
 }
 
 // --- le righe della tabella del motore -----------------------------------------------------------------
@@ -359,7 +516,8 @@ static void runViewRebuild(int curRow, bool refilter) { partViewRebuild(RunRows{
 
 // Come i servizi (partRebuild, servizi.cpp)
 static void runRebuild(bool force) {
-    partRebuild(A.runs, A.runById, &RunItem::id, RunRows{ A.runs }, A.colFilter.on(RC_STATE), A.runStale, force,
+    bool dynamic = A.colFilter.on(RC_STATE) || A.colFilter.on(RC_PUB); // l'editore può arrivare dopo la riga (onRunNet)
+    partRebuild(A.runs, A.runById, &RunItem::id, RunRows{ A.runs }, dynamic, A.runStale, force,
                 [](int curRow) { runViewRebuild(curRow, true); });
 }
 
@@ -370,17 +528,57 @@ static void runLiveCount() {
 }
 
 // --- la lettura presa dal thread dell'interfaccia ---------------------------------------------------------
+static std::wstring runIdOf(const RunInfo& i) { return std::to_wstring(i.src) + L"|" + runLower(i.entry); }
+
+// L'exe cercato di una voce, e ciò che si legge da lui
+static void runTake(RunItem& v, RunInfo& i) {
+    if (v.name != i.name) { v.name = std::move(i.name); v.lower = runLower(v.name); }
+    v.publisher = std::move(i.publisher);
+    v.exe = std::move(i.exe);
+}
+
+// La lista vuota dopo una lettura: l'avviso scade, la lista no
+static const wchar_t* runEmptyText() { return A.runErr.empty() ? L"Nessuna app di avvio" : L"App di avvio non lette"; }
+
+// L'avviso delle sorgenti non lette, una volta per errore e solo con la parte che si vede (come svcErrSay)
+static void runErrSay() {
+    if (A.runErr.empty() || A.runErrSaid || A.part != PART_RUN) return;
+    A.runErrSaid = true;
+    notice(L"App di avvio non lette: " + A.runErr, false);
+}
+// Le sorgenti non lette, in parole: "Registro di tutti, Cartella dell'utente (errore 5)"; il codice è del primo
+static void runErrSet(const RunSnap& s) {
+    std::wstring t;
+    DWORD code = 0;
+    for (int si = 0; si < RUN_SRC_COUNT; si++) {
+        if (!s.errs[si]) continue;
+        const wchar_t* who = kRunWhereNames[kRunSrc[si].where];
+        if (t.find(who) == std::wstring::npos) t += (t.empty() ? L"" : L", ") + std::wstring(who); // Run e Run a 32 bit sono uno solo
+        if (!code) code = s.errs[si];
+    }
+    if (code) t += L" (errore " + std::to_wstring(code) + L")";
+    if (t != A.runErr) { // un errore nuovo si dice, e uno finito che torna si dice di nuovo
+        if (code) hitchLog("app di avvio: sorgente non letta", code, s.ms);
+        A.runErr = std::move(t);
+        A.runErrSaid = false;
+    }
+    runErrSay();
+}
+
 static void onRuns(RunSnap* raw) {
     std::unique_ptr<RunSnap> s(raw);
-    A.runBusy = false;
-    if (A.runAgain) { A.runAgain = false; runAsk(); }
-    if (s->gen <= A.runGen) return;
+    if (s->last) {
+        A.runBusy = false;
+        if (A.runAgain) { A.runAgain = false; runAsk(); }
+    }
+    if (s->gen < A.runGen) return; // le parti di una lettura hanno lo stesso numero
     A.runGen = s->gen;
     double t0 = nowMs();
-    bool first = !A.runLoaded;
-    for (RunItem& v : A.runs) v.seen = false;
+    bool first = A.runs.empty(); // non !runLoaded: dopo una parte le righe si vedono già, e l'ordine può essere fermo
+    // Una sorgente non letta, o non ancora, non dice niente: le sue righe restano come sono
+    for (RunItem& v : A.runs) v.seen = !s->asked[v.src] || s->errs[v.src];
     for (RunInfo& i : s->rows) {
-        std::wstring id = std::to_wstring(i.src) + L"|" + runLower(i.entry);
+        std::wstring id = runIdOf(i);
         auto it = A.runById.find(id);
         uint32_t row;
         if (it == A.runById.end()) {
@@ -393,11 +591,12 @@ static void onRuns(RunSnap* raw) {
             row = it->second;
         }
         RunItem& v = A.runs[row];
-        if (v.name != i.name) { v.name = std::move(i.name); v.lower = runLower(v.name); }
+        // Exe non ancora cercato: con lo stesso comando resta quello di prima
+        if (i.known || v.entry.empty() || v.cmd != i.cmd) runTake(v, i);
+        if (s->last || i.known) v.net = !i.known;
+        v.target = std::move(i.target);
         v.entry = std::move(i.entry);
-        v.publisher = std::move(i.publisher);
         v.cmd = std::move(i.cmd);
-        v.exe = std::move(i.exe);
         v.place = std::move(i.place);
         v.src = i.src;
         v.where = i.where;
@@ -409,17 +608,38 @@ static void onRuns(RunSnap* raw) {
     }
     for (RunItem& v : A.runs) if (!v.seen) v.gone = true;
     runLiveCount();
-    A.runLoaded = true;
-    A.runMs = s->ms;
-    A.runMax = std::max(A.runMax, A.runMs);
+    if (s->last) {
+        A.runLoaded = true;
+        A.runMs = s->ms;
+        A.runMax = std::max(A.runMax, A.runMs);
+        if (A.runMs > ui::LOG_RUN) hitchLog("lettura app di avvio lenta", (unsigned)s->rows.size(), A.runMs);
+        runErrSet(*s);
+    }
     partSt(PART_RUN).selFlags.resize(A.runs.size(), 0);
     if (A.part == PART_RUN) runRebuild(first);
     else A.runStale = true;
     A.runMergeMs = nowMs() - t0;
     A.runMergeMax = std::max(A.runMergeMax, A.runMergeMs);
-    if (A.runMs > ui::LOG_RUN) hitchLog("lettura app di avvio lenta", (unsigned)s->rows.size(), A.runMs);
     if (A.runMergeMs > ui::LOG_MERGE) hitchLog("app di avvio prese lente", (unsigned)s->rows.size(), A.runMergeMs);
+    if (s->last) runNetAsk(true);
     UI.dirty = true;
+}
+
+// Un exe di un altro PC, cercato: la riga può aver cambiato comando intanto, e allora non vale
+static void onRunNet(RunNetDone* raw) {
+    std::unique_ptr<RunNetDone> d(raw);
+    auto it = A.runById.find(runIdOf(d->r));
+    if (it != A.runById.end() && A.runs[it->second].cmd == d->r.cmd) {
+        runTake(A.runs[it->second], d->r);
+        if (A.part == PART_RUN) runRebuild(false);
+        else A.runStale = true;
+        UI.dirty = true;
+    }
+    if (!d->last) return;
+    A.runNetBusy = false;
+    A.runNetMs = d->ms;
+    A.runNetMax = std::max(A.runNetMax, d->ms);
+    runNetAsk(false); // le voci in rete comparse intanto
 }
 
 // --- il disegno di una riga ------------------------------------------------------------------------------
@@ -427,7 +647,7 @@ static void drawRunRow(RunItem& v, uint32_t row, float y, float textOff, float k
     bool sel = tableIsSel(A, row);
     uint32_t dimC = v.gone ? C_FAINT : sel ? C_DIM_SEL : C_DIM;
     float iconS = (float)I.size;
-    drawExeIcon(v.exe, v.gone, A.iconX, y + floorf((UI.rowH - iconS) * 0.5f), k, now);
+    drawExeIcon(v.exe, v.gone, A.iconX, y + floorf((UI.rowH - iconS) * 0.5f), k, now, v.net);
     drawText(A.nameX, y + textOff, v.name, fadeA(v.gone ? C_FAINT : C_TEXT, k), A.nameEnd);
     for (int c : kRunColOrder) {
         if (A.colWd[c] <= 0) continue;
@@ -465,7 +685,7 @@ static bool runTip(int row) {
 // --- accendere e spegnere -----------------------------------------------------------------------------------
 // Su un thread (il registro è un disco): il thread riceve sorgente, voce e stato (mai A.runs) e dà l'esito
 struct RunSetOne { std::wstring id, entry; uint8_t src; bool on; };
-struct RunSet { HWND hwnd; std::vector<RunSetOne> items; };
+struct RunSet { HWND hwnd; RunUser user; std::vector<RunSetOne> items; };
 struct RunDone {
     std::vector<RunSetOne> items;
     std::vector<DWORD> errs; // per voce, 0: riuscita
@@ -478,7 +698,7 @@ static void runSetRun(std::unique_ptr<RunSet> r) {
     double t0 = nowMs();
     for (RunSetOne& it : r->items) {
         const RunSrc& s = kRunSrc[it.src];
-        RunKey k = runKeyOf(s, s.approved);
+        RunKey k = runKeyOf(r->user, s, s.approved);
         // Come Windows: accesa 02 e zeri; spenta 03, tre zeri e l'ora (FILETIME) in cui è stata spenta
         BYTE v[12] = {};
         v[0] = it.on ? 2 : 3;
@@ -508,6 +728,8 @@ static void runSetRun(std::unique_ptr<RunSet> r) {
 static std::vector<uint32_t> runRows(bool alive) { return partSelRows(A.runs, alive); }
 
 static bool runAllUsers(const RunItem& v) { return v.where == RW_ALL_REG || v.where == RW_ALL_DIR; }
+// Si può cambiare adesso?
+static bool runCanSet(const RunItem& v) { return !v.gone && (A.elevated || !runAllUsers(v)); }
 
 // Stato di qualche riga cambiato: il conto, la vista se filtra o raggruppa per Stato (con l'ordine fermo resta dov'è)
 static void runShowChange() {
@@ -519,7 +741,7 @@ static void runShowChange() {
 // Accende (on) o spegne le righe: la riga cambia subito, la scrittura va sul thread e se non riesce la riga
 // torna com'era. Le voci di tutti gli utenti senza diritti restano come sono, con l'avviso dei diritti
 static void runSet(const std::vector<uint32_t>& rows, bool on) {
-    std::unique_ptr<RunSet> r(new RunSet{ A.hwnd, {} });
+    std::unique_ptr<RunSet> r(new RunSet{ A.hwnd, kRunMe, {} });
     int denied = 0;
     bool later = false;
     for (uint32_t row : rows) {
@@ -534,7 +756,7 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
 #ifdef ZF_DEV
     // Senza --avvio-prova le chiavi sono quelle vere: la riga resta com'è
     for (const RunSetOne& it : r->items) {
-        RunKey k = runKeyOf(kRunSrc[it.src], kRunSrc[it.src].approved);
+        RunKey k = runKeyOf(r->user, kRunSrc[it.src], kRunSrc[it.src].approved);
         if (!devRunKeyOk(k.root, k.path)) { devRefuse(kDevRefusedRun); return; }
     }
 #endif
@@ -554,18 +776,23 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
     runShowChange();
 }
 
-// Spazio: lo stato opposto a quello della riga del
-// cursore, per tutte le righe scelte, così finiscono tutte uguali
+// Spazio: lo stato opposto a quello della riga del cursore, per tutte le righe scelte, così finiscono tutte uguali.
+// Il verso lo dà una riga che si può cambiare: se quella del cursore non lo è (di tutti gli utenti, senza diritti)
+// resterebbe com'è, e ogni Spazio chiederebbe lo stesso. Allora è la prima delle scelte
 static void runToggle() {
     if (A.part != PART_RUN || A.sel < 0 || A.sel >= (int)A.view.size()) return;
-    runSet(runRows(true), !A.runs[A.view[(size_t)A.sel]].on);
+    std::vector<uint32_t> rows = runRows(true);
+    uint32_t from = A.view[(size_t)A.sel];
+    if (!runCanSet(A.runs[from]))
+        for (uint32_t r : rows) if (runCanSet(A.runs[r])) { from = r; break; }
+    runSet(rows, !A.runs[from].on);
 }
 
 static void onRunDone(RunDone* raw) {
     std::unique_ptr<RunDone> d(raw);
     int fail = 0;
     std::wstring failText;
-    std::unique_ptr<RunSet> again(new RunSet{ A.hwnd, {} }); // cambiate di nuovo mentre si scriveva
+    std::unique_ptr<RunSet> again(new RunSet{ A.hwnd, kRunMe, {} }); // cambiate di nuovo mentre si scriveva
     for (size_t i = 0; i < d->items.size(); i++) {
         auto it = A.runById.find(d->items[i].id);
         RunItem* v = it != A.runById.end() ? &A.runs[it->second] : nullptr;

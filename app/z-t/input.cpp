@@ -480,7 +480,7 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         if (r == 2) devRefuse(kDevRefusedSvc);
     } else if (wp == 5) { // App di avvio: la chiave in cui scriverebbe la sorgente lp, senza scriverci: 1 sì, 2 no
         if (lp >= 0 && lp < RUN_SRC_COUNT) {
-            RunKey k = runKeyOf(kRunSrc[lp], kRunSrc[lp].approved);
+            RunKey k = runKeyOf(kRunMe, kRunSrc[lp], kRunSrc[lp].approved);
             r = 1;
             if (!devRunKeyOk(k.root, k.path)) { devRefuse(kDevRefusedRun); r = 2; }
         }
@@ -599,6 +599,19 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         if ((size_t)lp < A.filter.size()) r = A.filter[(size_t)lp];
     } else if (wp >= 40 && wp <= 45) {
         r = devAskCols(wp, lp);
+    } else if (wp == 46) { // App di avvio: il carattere LOWORD(lp) della riga lp >> 24 della vista; il campo lp >> 16 & 255:
+                           // una colonna (RC_*), RC_COUNT l'exe trovato, RC_COUNT + 1 la voce
+        const size_t vi = (size_t)(lp >> 24), i = LOWORD(lp);
+        const int c = (int)(lp >> 16 & 255);
+        if (A.part == PART_RUN && vi < A.view.size()) {
+            const RunItem& v = A.runs[A.view[vi]];
+            int n = (int)(c == RC_COUNT ? v.exe : v.entry).size();
+            const wchar_t* s = c < RC_COUNT ? runText(v, c, n) : c == RC_COUNT ? v.exe.c_str() : v.entry.c_str();
+            if (i < (size_t)n) r = s[i];
+        }
+    } else if (wp == 47) { // App di avvio: lp 0: 2 se la prima lettura è arrivata, se no 1; lp 1: 2 se la lista vuota dice che non si è letta;
+                           // lp 2: 2 se si cercano ancora gli exe di un altro PC
+        r = (lp == 2 ? A.runNetBusy : lp ? wcsstr(runEmptyText(), L"non lette") != nullptr : A.runLoaded) ? 2 : 1;
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1
         r = 1;
         if (!g_runTest.empty() && A.part == PART_RUN && A.sel >= 0 && A.sel < (int)A.view.size()) {
@@ -625,6 +638,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_SVCDONE: onSvcDone((SvcDone*)lp); return 0;
     case WM_APP_RUNS: onRuns((RunSnap*)lp); return 0;
     case WM_APP_RUNDONE: onRunDone((RunDone*)lp); return 0;
+    case WM_APP_RUNNET: onRunNet((RunNetDone*)lp); return 0;
     case WM_DROPFILES: { // un file trascinato (anche da [z]f): il suo percorso nel filtro, e chi lo tiene aperto subito
         // DragQueryFileW è di shell32, a caricamento ritardato: il primo file trascinato la carica qui, sul
         // thread dell'interfaccia (inevitabile: l'HDROP è di questo messaggio); il registro dei messaggi lenti lo misura
@@ -1198,13 +1212,14 @@ static void appStatsRows(StatsRows& s, int part) {
         s.head(L"App di avvio");
         s.rowf(L"app di avvio", L"%d · accese %d", (int)A.runs.size(), A.runLive);
         s.row2(L"lettura (thread)", A.runMs, A.runMax); // registro, cartelle, la versione di ogni exe
+        s.row2(L"exe in rete (thread)", A.runNetMs, A.runNetMax); // un server spento fa aspettare: le righe ci sono già
         s.row2(L"presa (interfaccia)", A.runMergeMs, A.runMergeMax);
         s.row2(L"accendi, spegni (thread)", A.runSetMs, A.runSetMax);
     } else if (part == STATS_STARTUP) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
-static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runMergeMax = A.runSetMax = A.perf.eachMax = A.perf.gpuMax = A.perf.drawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runNetMax = A.runMergeMax = A.runSetMax = A.perf.eachMax = A.perf.gpuMax = A.perf.drawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static void appMenuQuery() {} // [z]t non accende la ricerca dei menu del motore
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
