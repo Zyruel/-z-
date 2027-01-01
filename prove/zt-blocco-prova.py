@@ -217,11 +217,11 @@ def chiudi_tutti():
 
 # --- la finestra di [z]t ----------------------------------------------------------------------------
 class Finestra(C["Finestra"]):
-    def __init__(self, args=()):
+    def __init__(self, args=(), exe=ZT):
         si = subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 7  # SW_SHOWMINNOACTIVE: non prende la tastiera di chi sta scrivendo
-        self.p = subprocess.Popen([ZT, *args], startupinfo=si)
+        self.p = subprocess.Popen([exe, *args], startupinfo=si)
         self.io = Proc.apri(self.p.pid)
         self.h = None
         for _ in range(100):
@@ -900,6 +900,7 @@ def main():
         stato["w"].chiudi()
         w = stato["w"] = Finestra(["--avvio-prova=blocco", "--scala=1"])  # nessuna freccia ancora
         a = avvia(PROVA, "dorme")
+        time.sleep(1.5)  # letto prima di scrivere: la prima riga scelta è quella che c'è mentre si scrive
         w.testo("processo-prova")
         time.sleep(2.5)
         if w.bersagli() != [a.pid]:
@@ -1210,15 +1211,21 @@ def main():
         time.sleep(0.3)
         ignorato = w.chiedi(1) == 1 and b.vivo()
         time.sleep(1.2)
-        if w.bersagli() != [b.pid]:
+        if w.chiedi(7) - 1 != b.pid:
             raise Fermo("il cursore non è sulla riga accanto")
         w.tasto(DEL)
         time.sleep(1.0)
-        ok(nome, ignorato and w.chiedi(1) == 2 and b.vivo(), (ignorato, w.chiedi(1), b.vivo()))
+        ancora = w.chiedi(1) == 1 and b.vivo()
+        w.tasto(HOME)
+        time.sleep(0.4)
+        w.tasto(DEL)
+        time.sleep(1.0)
+        ok(nome, ignorato and ancora and w.chiedi(1) == 2 and b.vivo(), (ignorato, ancora, w.chiedi(1), b.vivo()))
         w.tasto(ESC)
 
     @caso("Canc su due righe: tolta la domanda col mouse, la riga finita che se ne va non ferma il Canc sull'altra")
     def canc_dopo_mouse(nome):
+        time.sleep(5.0)  # le righe grigie del caso prima se ne vanno: qui se ne conta una sola
         a, b = avvia(PROVA, "chiude"), avvia(PROVA, "ignora")
         w = w_()
         w.scegli("processo-prova", [a, b])
@@ -1234,8 +1241,10 @@ def main():
         fine = time.monotonic() + 2.8
         while w.chiedi(11, b.pid) != 2 and time.monotonic() < fine:
             time.sleep(0.02)
-        if w.chiedi(9) != 2 or w.chiedi(11, 0) != 1:  # il mouse esce: la domanda si annulla
-            raise Fermo("la riga finita non è in grigio, o la domanda non si annulla")
+        grigie = w.chiedi(9)
+        via = w.chiedi(11, 0) if grigie == 2 else 0  # il mouse esce: la domanda si annulla
+        if grigie != 2 or via != 1:
+            raise Fermo("la riga finita non è in grigio, o la domanda non si annulla: grigie+1 %s, annullata %s, a %s, b %s, conferma %s" % (grigie, via, a.vivo(), b.vivo(), w.chiedi(1)))
         fine = time.monotonic() + 5
         while w.chiedi(9) != 1 and time.monotonic() < fine:
             time.sleep(0.02)
@@ -1244,7 +1253,7 @@ def main():
         ok(nome, w.chiedi(9) == 1 and w.chiedi(1) == 2 and b.vivo(), (w.chiedi(9), w.chiedi(1), b.vivo()))
         w.tasto(ESC)
 
-    @caso("Chiudi l'albero: tolta la domanda col mouse, un Canc sul figlio dov'è andato il cursore agisce")
+    @caso("Chiudi l'albero: tolta la domanda col mouse, sul figlio dov'è andato il cursore Canc non agisce")
     def canc_figlio_dopo_mouse(nome):
         p = avvia(PROVA, "famiglia", "chiude")
         f = discendenti(p, 1)[0]
@@ -1258,9 +1267,8 @@ def main():
         if w.chiedi(7) - 1 != f.pid or w.chiedi(11, 0) != 1:
             raise Fermo("il cursore non è sul figlio, o la domanda non si annulla")
         time.sleep(1.2)  # una lettura
-        w.tasto(DEL)
-        time.sleep(0.3)
-        ok(nome, w.chiedi(1) == 2 and f.vivo(), (w.chiedi(1), f.vivo()))
+        niente = niente_scelto()
+        ok(nome, niente and f.vivo(), (niente, w.chiedi(1), f.vivo()))
         w.tasto(ESC)
 
     def scrivi_impostazioni(testo):
@@ -1309,13 +1317,12 @@ def main():
             if w.chiedi(1) != 1:
                 raise Fermo("una riga aspetta ancora")
         fine = time.monotonic() + 4
-        while w.bersagli() != [c.pid] and time.monotonic() < fine:
+        while w.bersagli() and time.monotonic() < fine:  # finite le due scelte, non resta nessun bersaglio
             time.sleep(0.02)
-        if w.bersagli() != [c.pid]:
-            raise Fermo("la seconda riga non se n'è andata")
-        w.tasto(DEL)  # il Canc dato per saltare l'attesa
-        time.sleep(0.3)
-        ok(nome, w.chiedi(1) == 1 and c.vivo(), (w.chiedi(1), c.vivo()))
+        if w.bersagli() or w.chiedi(7) - 1 != c.pid:
+            raise Fermo("la seconda riga non se n'è andata: bersagli %s, cursore %d, atteso %d" % (w.bersagli(), w.chiedi(7) - 1, c.pid))
+        niente = niente_scelto()  # il Canc dato per saltare l'attesa
+        ok(nome, niente and c.vivo(), (niente, w.chiedi(1), c.vivo(), avviso()))
         w.tasto(ESC)
 
     @caso("Canc su una riga scelta dopo: la riga finita prima se ne va e non lo ferma")
@@ -1370,7 +1377,9 @@ def main():
                 break
             w.tasto(ENTER)  # non era lui: si toglie
             time.sleep(0.3)
-        ok(nome, righe == min(a.pid, b.pid), (righe, a.pid, b.pid, c.pid))
+        w.tasto(ESC)  # il menu del filtro resta aperto dopo la spunta: Canc andrebbe a lui
+        niente = niente_scelto()
+        ok(nome, righe == min(a.pid, b.pid) and niente, (righe, a.pid, b.pid, c.pid, niente, w.chiedi(1), avviso()))
         for _ in range(4):
             w.tasto(ESC)
 
@@ -1388,7 +1397,9 @@ def main():
         w.testo("processo-prova")
         time.sleep(1.0)
         scritto = w.chiedi(7) - 1
-        ok(nome, su in (a.pid, b.pid) and dopo == su and scritto == sorted((a.pid, b.pid))[0], (su, dopo, scritto))
+        # Con l'ordine fermo dai tasti i due non stanno per forza in ordine di PID: la prima è quella che si vede
+        prima = next((p for p in (w.chiedi(50, i) - 1 for i in range(8)) if p in (a.pid, b.pid)), 0)
+        ok(nome, su in (a.pid, b.pid) and dopo == su and scritto == prima, (su, dopo, scritto, prima))
         w.tasto(ESC)
 
     @caso("Esc nel filtro col cursore mai mosso: resta sul processo che aveva")
@@ -1653,6 +1664,488 @@ def main():
         ok("un handle che non risponde: cercato di nuovo non si richiede", fermi[0] >= 1 and fermi[1] == fermi[0], fermi)
         U.PostMessageW(w.h, 0x0010, 0, 0)  # WM_CLOSE, con il thread abbandonato ancora fermo
         ok(nome, aspetta(lambda: w.p.poll() is not None, 8.0))
+
+    # --- un'azione tocca solo la riga scelta (prompt 236) ------------------------------------------
+    def avviso():
+        return "".join(iter(lambda c=iter(range(200)): chr(w_().chiedi(28, next(c))), "\0"))
+
+    def fresca(args=(), exe=ZT):
+        """Una finestra nuova, senza frecce né clic ancora."""
+        stato["w"].chiudi()
+        stato["w"] = Finestra(["--avvio-prova=blocco", "--scala=1", *args], exe)
+        return stato["w"]
+
+    def niente_scelto():
+        """Canc non chiede a nessuno, non chiude e dice di scegliere."""
+        w = w_()
+        w.tasto(DEL)
+        time.sleep(0.4)
+        return w.chiedi(1) == 1 and "Scegli" in avviso()
+
+    @caso("bersaglio: cursore mai mosso, Canc non fa niente e avvisa")
+    def b_mai_mosso(nome):
+        a = avvia(PROVA, "dorme")
+        w = fresca(["--filtro=processo-prova"])  # il filtro arriva dall'esterno: nessuno l'ha scritto
+        time.sleep(2.0)
+        niente = niente_scelto()
+        ok(nome, niente and a.vivo() and w.chiedi(53) == 1, (niente, w.chiedi(1), w.chiedi(53), a.vivo()))
+
+    @caso("bersaglio: la riga scelta finisce, Canc sulla vicina non fa niente, una freccia la sceglie")
+    def b_finita(nome):
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        w = w_()
+        solo(a, [b])
+        a.termina()
+        time.sleep(6.0)  # oltre FREEZE_KEYS e due letture
+        if w.chiedi(7) - 1 != b.pid:
+            raise Fermo("il cursore non è sulla vicina")
+        niente = niente_scelto() and b.vivo()
+        time.sleep(1.5)  # il blocco non scade
+        dopo = niente_scelto() and b.vivo()
+        w.tasto(HOME)
+        time.sleep(0.4)
+        w.tasto(DEL)
+        time.sleep(0.4)
+        ok(nome, niente and dopo and w.chiedi(1) == 2 and b.vivo(), (niente, dopo, w.chiedi(1), b.vivo()))
+        w.tasto(ESC)
+
+    @caso("bersaglio: un clic sul gruppo chiude la riga scelta, la riga dopo non è scelta")
+    def b_gruppo(nome):
+        stato["w"].chiudi()
+        scrivi_impostazioni(C["IMPOSTAZIONI"].replace("gruppo=nessuno", "gruppo=app", 1))
+        w = stato["w"] = Finestra(["--avvio-prova=blocco", "--scala=1"])
+        scrivi_impostazioni(C["IMPOSTAZIONI"])
+        x, y = copia_di("zqj-a.exe"), copia_di("zqj-b.exe")
+        w.scegli("zqj-", [x, y])
+        w.tasto(HOME)
+        time.sleep(0.4)
+        if w.bersagli() != [x.pid]:
+            raise Fermo("il cursore non è sulla riga del primo gruppo")
+        pt = w.chiedi(32, 0)
+        if not pt:
+            raise Fermo("l'intestazione del primo gruppo non si vede")
+        w.clic(pt & 0xFFFF, pt >> 16)
+        time.sleep(0.4)
+        cursore, quanti = w.chiedi(7) - 1, w.chiedi(53) - 1
+        niente = niente_scelto()
+        ok(nome, cursore == y.pid and quanti == 0 and niente and x.vivo() and y.vivo(), (cursore, y.pid, quanti, niente))
+
+    @caso("bersaglio: scritto il filtro, la prima riga è scelta e l'ordine resta fermo")
+    def b_filtro(nome):
+        a = avvia(PROVA, "dorme")
+        w = fresca()
+        w.testo("processo-prova")
+        time.sleep(1.2)
+        if w.bersagli() != [a.pid]:
+            raise Fermo("la prima riga non è il processo di prova")
+        primo = copia_di("a-processo-prova.exe")  # per nome sta in cima
+        time.sleep(1.3)  # dentro FREEZE_KEYS dalla scrittura
+        fermo = w.chiedi(50, 0) - 1 == a.pid and w.bersagli() == [a.pid]
+        time.sleep(3.5)  # l'ordine si sblocca, il cursore segue il suo processo
+        segue = w.chiedi(50, 0) - 1 == primo.pid and w.bersagli() == [a.pid]
+        w.tasto(DEL)
+        time.sleep(0.4)
+        ok(nome, fermo and segue and w.chiedi(1) == 2 and a.vivo(), (fermo, segue, w.chiedi(1)))
+        w.tasto(ESC)
+
+    @caso("bersaglio: riordino con un clic sull'intestazione, la riga scelta resta scelta")
+    def b_riordino(nome):
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        w = w_()
+        solo(a, [b])
+        pt = w.chiedi(44, 0)
+        w.clic(pt & 0xFFFF, pt >> 16)
+        time.sleep(0.4)
+        ok(nome, w.bersagli() == [a.pid] and w.chiedi(7) - 1 == a.pid, (w.bersagli(), a.pid, b.pid))
+        w.clic(pt & 0xFFFF, pt >> 16)  # l'ordine di prima
+
+    @caso("bersaglio: Ctrl+clic toglie l'ultima scelta, Canc non fa niente")
+    def b_ctrl(nome):
+        a = avvia(PROVA, "dorme")
+        w = fresca(["--filtro=processo-prova"])  # nessuna riga scelta: il clic deve cadere sulla riga
+        time.sleep(1.5)
+        for y in range(400, 60, -10):  # da sotto: la prima riga che si incontra, non l'intestazione
+            w.clic(400, y)
+            if w.bersagli() == [a.pid]:
+                break
+        else:
+            raise Fermo("nessuna riga sotto il clic")
+        time.sleep(0.5)
+        w.clic(400, y, 8)  # MK_CONTROL
+        niente = niente_scelto()
+        ok(nome, niente and a.vivo(), (niente, w.chiedi(53), w.chiedi(1)))
+
+    @caso("bersaglio: cambio di parte, ogni tabella tiene la sua scelta e il cursore mai mosso resta in cima")
+    def b_parti(nome):
+        a = avvia(PROVA, "dorme")
+        w = fresca(["--filtro=processo-prova"])
+        w.con([CTRL], ord("2"))
+        time.sleep(1.5)
+        w.tasto(DOWN)
+        w.con([CTRL], ord("1"))
+        primo = copia_di("a-processo-prova.exe")
+        time.sleep(5.0)  # oltre FREEZE_KEYS dalla freccia e una lettura
+        in_cima = w.chiedi(7) - 1 == primo.pid
+        w.tasto(HOME)
+        w.con([CTRL], ord("2"))
+        time.sleep(1.0)
+        w.con([CTRL], ord("1"))
+        time.sleep(0.5)
+        scelta = w.bersagli() == [primo.pid]
+        ok(nome, in_cima and scelta, (in_cima, w.chiedi(7) - 1, primo.pid, a.pid, scelta))
+
+    @caso("bersaglio: Servizi e App di avvio mai mossi non hanno righe per le azioni")
+    def b_altre_parti(nome):
+        w = fresca()
+        w.con([CTRL], ord("2"))
+        time.sleep(2.0)
+        servizi_vuoto = w.chiedi(53) == 1
+        w.tasto(DOWN)
+        time.sleep(0.4)
+        servizi_scelto = w.chiedi(53) == 2
+        try:
+            winreg.DeleteValue(winreg.OpenKey(winreg.HKEY_CURRENT_USER, APPROVATE, 0, winreg.KEY_SET_VALUE), "zqj-finta")
+        except FileNotFoundError:
+            pass
+        w.con([CTRL], ord("3"))
+        time.sleep(1.5)
+        avvio_vuoto = w.chiedi(53) == 1
+        if w.chiedi(6) != 2 and not avvio_vuoto:
+            raise Fermo("la riga delle App di avvio non è la sola voce finta")
+        w.tasto(SPACE)  # con chiavi di prova: senza la correzione scrive solo la voce finta
+        time.sleep(1.0)
+        non_scritta = valore_approvato() is None and "Scegli" in avviso()
+        w.tasto(HOME)
+        time.sleep(0.4)
+        w.tasto(SPACE)
+        time.sleep(1.0)
+        scritta = valore_approvato() is not None
+        ok(nome, servizi_vuoto and servizi_scelto and avvio_vuoto and non_scritta and scritta,
+           (servizi_vuoto, servizi_scelto, avvio_vuoto, non_scritta, scritta))
+
+    @caso("bersaglio: il collegamento al padre nel pannello sceglie la riga d'arrivo")
+    def b_collegamento(nome):
+        p = avvia(PROVA, "albero")
+        f = discendenti(p, 2)
+        stato["w"].chiudi()
+        scrivi_impostazioni(C["IMPOSTAZIONI"].replace("dettaglio=0", "dettaglio=1", 1))
+        w = stato["w"] = Finestra(["--avvio-prova=blocco", "--scala=1"])
+        scrivi_impostazioni(C["IMPOSTAZIONI"])
+        figlio = f[0]
+        w.scegli("processo-prova", [p] + f)
+        w.tasto(HOME)
+        for _ in range(8):
+            if w.chiedi(7) - 1 == figlio.pid:
+                break
+            w.tasto(DOWN)
+        time.sleep(1.5)
+        pt = w.chiedi(54, 0)
+        if not pt:
+            raise Fermo("nessun collegamento a un processo nel pannello")
+        w.clic(pt & 0xFFFF, pt >> 16)
+        time.sleep(0.5)
+        arrivo = w.chiedi(7) - 1
+        ok(nome, arrivo != figlio.pid and w.bersagli() == [arrivo], (arrivo, figlio.pid, w.bersagli()))
+
+    @caso("bersaglio: chi tiene aperto, la prima riga trovata è scelta")
+    def b_cercati(nome):
+        cartella = os.path.join(BUILD, "zqj-blocca")
+        os.makedirs(cartella, exist_ok=True)
+        popen = subprocess.Popen([PROVA, "dorme"], cwd=cartella, creationflags=0x08000000)
+        a = Proc.apri(popen.pid)  # la cartella di lavoro è il suo handle
+        a.popen = popen
+        time.sleep(0.5)
+        w = fresca()
+        w.testo(cartella)
+        fine = time.monotonic() + 15
+        while w.chiedi(53) != 2 and time.monotonic() < fine:
+            time.sleep(0.2)
+        bersagli = w.bersagli()
+        w.tasto(DEL)
+        time.sleep(0.4)
+        ok(nome, bersagli == [a.pid] and w.chiedi(1) == 2 and a.vivo(), (bersagli, a.pid, w.chiedi(1)))
+        w.tasto(ESC)
+
+    # --- l'identità e l'esito per tutto il gesto --------------------------------------------------
+    def apribile(pid):
+        h = K.OpenProcess(0x1000, False, pid)
+        if h:
+            K.CloseHandle(h)
+        return bool(h)
+
+    @caso("gesto: l'handle del processo resta aperto finché la domanda c'è (il PID non si riusa)")
+    def g_handle(nome):
+        w = w_()
+        p = avvia(PROVA, "ignora")
+        w.scegli("processo-prova", [p])
+        w.tasto(DEL)
+        time.sleep(3.0)  # oltre CLOSE_WAIT: «Terminare?»
+        if w.chiedi(1) != 2:
+            raise Fermo("la domanda non c'è")
+        w.chiedi(52, 1)
+        try:
+            p.termina()
+            time.sleep(0.3)
+            K.CloseHandle(p.h)
+            p.popen._handle.Close()
+            Proc.tutti.remove(p)
+            time.sleep(0.3)
+            tenuto = apribile(p.pid)
+            w.tasto(ESC)  # la domanda si annulla: gli handle si lasciano
+            time.sleep(0.5)
+            lasciato = not apribile(p.pid)
+        finally:
+            w.chiedi(52, 0)
+        ok(nome, tenuto and lasciato, (tenuto, lasciato))
+
+    @caso("gesto: un processo finito di cui qualcuno tiene un handle «non c'è più», non «Accesso negato»")
+    def g_finito(nome):
+        w = w_()
+        a = avvia(PROVA, "dorme")
+        w.scegli("processo-prova", [a])
+        w.chiedi(51, 1)
+        w.chiedi(52, 1)
+        try:
+            a.termina()  # l'handle della prova resta: Windows lo apre ancora
+            time.sleep(0.3)
+            w.tasto(DEL)
+            time.sleep(0.5)
+            t1 = avviso()
+            if w.chiedi(1) == 2:
+                w.tasto(DEL)
+                time.sleep(0.5)
+            t2 = avviso()
+        finally:
+            w.chiedi(52, 0)
+            w.chiedi(51, 0)
+        ok(nome, "Accesso negato" not in t1 + t2 and "non c'è più" in t1 + t2, (t1, t2))
+
+    @caso("gesto: l'albero si ricalcola a «Terminare?» e al secondo Canc")
+    def g_albero(nome):
+        w = w_()
+        p = avvia(PROVA, "tardi")
+        w.scegli("processo-prova", [p])
+        nasci = os.path.join(BUILD, "processo-prova.nasci")
+        w.controlla()
+        w.con([SHIFT], DEL)
+        open(nasci, "w").close()  # subito: il figlio nasce dopo il gesto e prima di «Terminare?»
+        primo = discendenti(p, 1)[0]
+        time.sleep(3.0)  # CLOSE_WAIT e una lettura
+        domande = w.chiedi(1) - 1
+        open(nasci, "w").close()
+        figli = discendenti(p, 2)
+        time.sleep(1.5)
+        w.tasto(DEL)
+        ok(nome, domande == 2 and finito(p) and all(finito(q) for q in figli), (domande, p.vivo(), [q.vivo() for q in figli]))
+        if os.path.exists(nasci):
+            os.remove(nasci)
+
+    @caso("gesto: [z]t nell'albero si chiude per ultimo")
+    def g_se_stesso(nome):
+        zt = os.path.join(BUILD, "zqj-processo-prova-zt.exe")
+        COPIE.append(zt)
+        shutil.copyfile(ZT, zt)
+        w = fresca(exe=zt)
+        a = avvia(PROVA, "ignora")
+        w.scegli("processo-prova", [a, w.io])
+        w.canc()
+        time.sleep(3.0)
+        aperto = w.p.poll() is None
+        chiede = aperto and w.chiedi(1) == 3
+        if chiede:
+            w.tasto(DEL)
+        ok(nome, aperto and chiede and finito(a) and finito(w.io), (aperto, chiede, a.vivo(), w.io.vivo()))
+
+    @caso("gesto: finestra disattivata e dialogo suo non si toccano, subito «Terminare?»")
+    def g_modale(nome):
+        w = w_()
+        p = avvia(PROVA, "modale")
+        time.sleep(0.5)
+        w.scegli("processo-prova", [p])
+        w.canc()
+        time.sleep(1.0)
+        ok(nome, p.vivo() and w.chiedi(1) == 2, (p.vivo(), w.chiedi(1), avviso()))
+        w.tasto(ESC)
+
+    @caso("gesto: la finestra di proprietà di una invisibile si chiude con le buone")
+    def g_proprietaria(nome):
+        w = w_()
+        p = avvia(PROVA, "proprietaria")
+        time.sleep(0.5)
+        w.scegli("processo-prova", [p])
+        w.canc()
+        ok(nome, finito(p))
+
+    @caso("esito: Riprendi su un processo sospeso due volte dice che è ancora sospeso")
+    def e_sospeso(nome):
+        w = w_()
+        p = avvia(PROVA, "dorme")
+        NT.NtSuspendProcess(p.h)
+        NT.NtSuspendProcess(p.h)
+        time.sleep(1.5)
+        w.scegli("processo-prova", [p])
+        w.voce(CMD_RESUME)
+        t1, fermo = avviso(), p.sospeso()
+        time.sleep(1.5)
+        w.scegli("processo-prova", [p])
+        w.voce(CMD_RESUME)
+        t2 = avviso()
+        ok(nome, "ancora sospeso" in t1 and fermo and "ripreso" in t2 and not p.sospeso(), (t1, fermo, t2, p.sospeso()))
+
+    @caso("esito: affinità riuscita solo in parte, si dice quante e quali no")
+    def e_parziale(nome):
+        w = w_()
+        a, b = avvia(PROVA, "protetto"), avvia(PROVA, "dorme")
+        time.sleep(0.5)
+        w.scegli("processo-prova", [a, b])
+        w.voce(CMD_AFF_MENU, M_AFF)
+        t = avviso()
+        ok(nome, "cambiata" in t and "accesso negato" in t.lower(), t)
+
+    @caso("esito: errori diversi insieme si contano per tipo")
+    def e_tipi(nome):
+        w = w_()
+        a, b = avvia(PROVA, "protetto"), avvia(PROVA, "dorme")
+        time.sleep(0.5)
+        w.scegli("processo-prova", [a, b])
+        w.chiedi(51, 1)
+        w.chiedi(52, 1)
+        try:
+            b.termina()
+            time.sleep(0.3)
+            w.voce(CMD_PRIO_MENU, M_PRIO)
+            t = avviso()
+        finally:
+            w.chiedi(52, 0)
+            w.chiedi(51, 0)
+        ok(nome, "accesso negato" in t.lower() and "non c'è più" in t, t)
+
+    @caso("gesto: un figlio nato in «Chiusura…», col padre finito prima dell'attesa, riceve «Terminare?»")
+    def g_erede(nome):
+        w = w_()
+        p = avvia(PROVA, "erede")
+        w.scegli("processo-prova", [p])
+        w.controlla()
+        w.con([SHIFT], DEL)
+        figli = discendenti(p, 1)
+        time.sleep(3.5)  # il padre è finito, una lettura, e CLOSE_WAIT
+        chiede, vivo = w.chiedi(1), figli[0].vivo()
+        if chiede == 2:
+            w.tasto(DEL)
+        ok(nome, chiede == 2 and vivo and finito(figli[0]), (chiede, vivo, figli[0].vivo()))
+
+    @caso("bersaglio: scrivendo, la sola riga selezionata passa al primo risultato")
+    def b_scritto_selezione(nome):
+        avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        time.sleep(0.5)
+        w = fresca()
+        w.testo("processo")
+        time.sleep(1.5)
+        w.tasto(HOME)
+        w.tasto(DOWN)  # cursore e selezione sulla seconda riga
+        seconda = w.bersagli()
+        w.testo("-prova")  # le righe restano quelle, il cursore va alla prima
+        time.sleep(0.4)
+        prima, visti = w.chiedi(50, 0) - 1, w.bersagli()
+        ok(nome, visti == [prima] and visti != seconda, (seconda, prima, visti))
+
+    @caso("bersaglio: scrivendo, un primo risultato già finito non è quello scelto")
+    def b_scritto_finito(nome):
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        time.sleep(0.5)
+        w = fresca()
+        w.testo("processo")
+        time.sleep(0.4)
+        cima = w.chiedi(50, 0) - 1
+        primo, altro = (a, b) if cima == a.pid else (b, a)
+        primo.termina()
+        time.sleep(1.5)  # la lettura lo segna finito, con l'ordine ancora fermo dai tasti
+        w.testo("-")
+        time.sleep(0.4)
+        grigia, visti = w.chiedi(50, 0) - 1 == primo.pid, w.bersagli()
+        ok(nome, grigia and visti == [altro.pid], (primo.pid, altro.pid, grigia, visti))
+
+    @caso("esito: la riga che guida è finita, l'affinità non dice «Accesso negato» e cambia le altre")
+    def e_guida_finita(nome):
+        w = w_()
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        time.sleep(0.5)
+        w.scegli("processo-prova", [a, b])
+        guida, altra = (a, b) if w.chiedi(7) - 1 == a.pid else (b, a)
+        prima = altra.affinita()
+        w.chiedi(51, 1)
+        w.chiedi(52, 1)
+        visto = ""
+        try:
+            guida.termina()
+            time.sleep(0.3)
+            try:
+                w.voce(CMD_AFF_MENU, M_AFF)
+            except Fermo as e:  # senza la correzione il menu dei processori non si apre nemmeno
+                visto = str(e)
+            t = avviso()
+        finally:
+            w.chiedi(52, 0)
+            w.chiedi(51, 0)
+        ok(nome, "Accesso negato" not in t and "non c'è più" in t and "cambiata" in t and altra.affinita() != prima, (t, visto, prima, altra.affinita()))
+
+    @caso("esito: Canc sulla riga scelta che è finita lo dice")
+    def e_scelta_finita(nome):
+        w = w_()
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        time.sleep(0.5)
+        solo(a, [b])
+        a.termina()
+        time.sleep(1.8)  # una lettura, entro FREEZE_KEYS dalla freccia: la riga finita resta in grigio
+        if w.chiedi(7):  # 0: il cursore è su una riga finita
+            raise Fermo("il cursore non è sulla riga finita")
+        prima = avviso()
+        w.tasto(DEL)
+        time.sleep(0.4)
+        dopo = avviso()
+        ok(nome, "non c'è più" not in prima and "non c'è più" in dopo and b.vivo(), (prima, dopo, b.vivo()))
+
+    # --- impostazioni.txt all'avvio (settingsRead e l'esito a settingsLoaded) ------------------------
+    IMP = os.path.join(os.environ["APPDATA"], "z-t-dev", "impostazioni.txt")
+
+    def avvio_con(contenuto, blocca=False):
+        """Una finestra nuova con impostazioni.txt fatto così (None: non c'è); blocca: tenuto senza condivisione
+        finché la finestra non c'è, come fa un antivirus. Poi Ctrl+«+», un'impostazione che si salva."""
+        stato["w"].chiudi()
+        stato["w"] = None
+        if contenuto is None:
+            if os.path.exists(IMP):
+                os.remove(IMP)
+        else:
+            scrivi_impostazioni(contenuto)
+        K.CreateFileW.restype = W.HANDLE
+        h = K.CreateFileW(IMP, 0x80000000, 0, None, 3, 0, None) if blocca else None
+        try:
+            stato["w"] = w = Finestra(["--avvio-prova=blocco"])
+            visto = avviso()
+        finally:
+            if h:
+                K.CloseHandle(W.HANDLE(h))
+        w.con([CTRL], 0xBB)
+        time.sleep(1.0)
+        letto = open(IMP, encoding="utf-8").read() if os.path.exists(IMP) else ""
+        return visto, letto
+
+    @caso("impostazioni: un file bloccato all'avvio resta com'è, e lo dice")
+    def i_bloccato(nome):
+        testo = C["IMPOSTAZIONI"].replace("gruppo=nessuno", "gruppo=app", 1)
+        visto, letto = avvio_con(testo, blocca=True)
+        scrivi_impostazioni(C["IMPOSTAZIONI"])
+        ok(nome, letto == testo and "non lette" in visto, (visto, letto[:120]))
+
+    @caso("impostazioni: un file assente si crea, uno letto si salva con i suoi valori")
+    def i_letto(nome):
+        _, nuovo = avvio_con(None)
+        testo = C["IMPOSTAZIONI"].replace("gruppo=nessuno", "gruppo=app", 1)
+        visto, letto = avvio_con(testo)
+        scrivi_impostazioni(C["IMPOSTAZIONI"])
+        ok(nome, "dimensione=" in nuovo and "gruppo=app" in letto and letto != testo and "non lette" not in visto,
+           (nuovo[:80], visto, letto[:120]))
 
     @caso("[z]t-dev chiude sé stesso")
     def se_stesso(nome):

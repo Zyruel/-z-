@@ -368,16 +368,15 @@ static void groupToggle(int g) {
     auto it = std::find_if(A.groupClosed.begin(), A.groupClosed.end(), [&](const TableValue& c) { return tableValueSame(c, v); });
     if (it != A.groupClosed.end()) A.groupClosed.erase(it);
     else A.groupClosed.push_back(v);
-    bool hadSel = tableSelCount(A) > 0;
     int curRow = A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[(size_t)A.sel] : -1;
     viewRebuild(curRow, false);
     // Il cursore di un gruppo che si chiude passa alla prima voce dei gruppi dopo (all'ultima prima, se
     // dopo sono tutti chiusi: il first del gruppo chiuso è la fine della vista): docs/core/DESIGN.md §7,
-    // come in [z]f. Se la selezione è uscita tutta dalla vista, si seleziona il cursore
+    // come in [z]f. A differenza di [z]f la riga dove arriva non si seleziona: nessuno l'ha scelta, e un
+    // Canc la chiuderebbe (DESIGN [z]t §5)
     if (curRow >= 0 && tableViewIndexOf(A, curRow) < 0 && g < (int)A.groups.size())
         A.sel = std::max(0, std::min(A.groups[(size_t)g].first, (int)A.view.size() - 1));
     tableSelKeepVisible(A);
-    if (hadSel && !A.view.empty() && tableSelCount(A) == 0) tableSelOnly(A, A.sel);
     UI.dirty = true;
 }
 

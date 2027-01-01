@@ -95,11 +95,19 @@ struct ProcEdges {
 };
 
 // --- la tabella ------------------------------------------------------------------------------------
+// I tasti fermano l'ordine per FREEZE_KEYS (DESIGN §4)
+static void keysFreeze() {
+    A.keysUntil = nowMs() + ui::FREEZE_KEYS;
+    SetTimer(UI.hwnd, TIMER_UNFREEZE, (UINT)ui::FREEZE_KEYS + 1, nullptr);
+}
 // Il filtro è cambiato: la vista da capo. keep (il filtro si è accorciato o svuotato, è tornato il testo di un
 // taglio non riuscito, o è cambiato quello di una colonna): il cursore resta sulla sua riga, o va alla prima se
-// il filtro la nasconde, come in [z]f; scrivendo va alla prima, in cima
+// il filtro la nasconde, come in [z]f; scrivendo va alla prima, in cima. Scritto dall'utente (A.wrote), la prima
+// riga è scelta e l'ordine si ferma: un'azione dopo la scrittura va a ciò che si vede, e non a un altro arrivato lì.
+// Come in [z]f la selezione di una sola riga passa con il cursore al primo risultato; di più righe resta
 static void filterChanged(bool keep) {
     actCancel();
+    const int before = tableSelCount(A);
     layout(); // una colonna con un filtro cede per ultima: messo o tolto, possono cambiare quelle che ci stanno (per il testo non serve, e costa 1 µs)
     if (procsShown()) holdCheck(false); // un percorso: chi lo tiene aperto (la vista resta vuota finché non lo si sa)
     int cur = keep && A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[(size_t)A.sel] : -1;
@@ -112,10 +120,27 @@ static void filterChanged(bool keep) {
     if (cur >= 0 || frozen()) viewRebuild(cur, true); // l'ordine resta quello di adesso
     if (cur >= 0) hidden = tableViewIndexOf(A, cur) < 0; // prima di tableRebuild, che togliendo le righe finite cambia gli indici
     if (!frozen()) tableRebuild(false);
-    if (hidden) A.cursorMoved = moved; // nessuno ha scelto la riga di adesso
+    if (hidden) { A.cursorMoved = moved; A.pick = -1; } // nessuno ha scelto la riga di adesso
     if (!keep || hidden) A.sel = 0;
     if (keep) tableEnsureVisible(A, A); // scrivendo lo scorrimento è già in cima
     tableSelKeepVisible(A);
+    // Anche dopo aver cancellato una lettera se prima non c'era nessuna riga (un refuso)
+    if (A.wrote && (!keep || cur < 0) && !A.filter.empty()) {
+        // Con l'ordine fermo in cima può restare la riga grigia di una voce finita: si sceglie la prima viva
+        auto gone = [](uint32_t r) { return A.part == PART_SVC ? A.svcs[r].gone : A.part == PART_RUN ? A.runs[r].gone : A.procs[r].gone; };
+        for (int i = A.sel; i < (int)A.view.size(); i++) {
+            if (gone(A.view[(size_t)i])) continue;
+            A.sel = i;
+            tableEnsureVisible(A, A);
+            break;
+        }
+        A.pick = A.view.empty() ? -1 : (int)A.view[(size_t)A.sel];
+        if (A.pick >= 0) {
+            if (before <= 1) tableSelOnly(A, A.sel);
+            A.cursorMoved = true;
+            keysFreeze();
+        }
+    }
     colsChanged(); // un filtro per Utente vuole gli utenti letti
     UI.dirty = true;
 }
@@ -133,7 +158,7 @@ static void sortBy(int c) {
 }
 
 // Il cursore va alla riga vi (della vista); con Shift seleziona da anchor, altrimenti solo lei. I
-// tasti fermano l'ordine per FREEZE_KEYS (DESIGN §4: con la tastiera la riga non scappa da sotto)
+// tasti fermano l'ordine (keysFreeze: con la tastiera la riga non scappa da sotto)
 static void cursorTo(int vi, bool shift) {
     if (A.view.empty()) return;
     actCancel(); // la conferma sta sulla riga: uscirne la annulla (DESIGN §5)
@@ -150,12 +175,9 @@ static void cursorTo(int vi, bool shift) {
         tableSelOnly(A, vi);
     }
     A.sel = vi;
+    A.pick = (int)A.view[(size_t)vi];
     tableEnsureVisible(A, A);
     UI.dirty = true;
-}
-static void keysFreeze() {
-    A.keysUntil = nowMs() + ui::FREEZE_KEYS;
-    SetTimer(UI.hwnd, TIMER_UNFREEZE, (UINT)ui::FREEZE_KEYS + 1, nullptr);
 }
 
 // Clic su una riga: solo lei; Ctrl la aggiunge o la toglie; Shift l'intervallo dall'ancora
@@ -168,6 +190,7 @@ static void rowClick(int vi, bool ctrl, bool shift) {
         A.selFlags[row] = !A.selFlags[row];
         A.anchor = (int)row;
         A.sel = vi;
+        A.pick = A.selFlags[row] ? (int)row : -1;
         UI.dirty = true;
         return;
     }
@@ -626,6 +649,20 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
             const wchar_t* s = UI.menu.items[HIWORD(lp)].label;
             if (s && LOWORD(lp) < wcslen(s)) r = s[LOWORD(lp)];
         }
+    } else if (wp == 50) { // il PID + 1 della riga lp della vista dei processi, 0 oltre l'ultima
+        if (procsShown() && (size_t)lp < A.view.size()) r = (LRESULT)A.procs[A.view[(size_t)lp]].pid + 1;
+    } else if (wp == 51) { // lp 1: i gesti non saltano i processi finiti (come in z-t.exe, dove il blocco non c'è)
+        g_devKeepGone = lp != 0;
+        r = 1;
+    } else if (wp == 52) { // lp 1: le letture non si prendono più, la tabella resta com'è (un processo finito non è ancora sparito)
+        g_devFreeze = lp != 0;
+        r = 1;
+    } else if (wp == 54) { // il centro del lp-esimo collegamento a un processo del pannello, 0 se non c'è
+        int n = 0;
+        for (const DetLink& l : A.detLinks)
+            if (l.kind == LINK_PROC && n++ == (int)lp) r = MAKELPARAM((int)(l.x + l.w / 2), (int)(l.y + l.h / 2));
+    } else if (wp == 53) { // quante righe avrebbe un'azione, nella parte che si vede, + 1
+        r = 1 + (LRESULT)(A.part == PART_SVC ? svcRows(true).size() : A.part == PART_RUN ? runRows(true).size() : actRows(true).size());
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1
         r = 1;
         if (!g_runTest.empty() && A.part == PART_RUN && A.sel >= 0 && A.sel < (int)A.view.size()) {
@@ -680,6 +717,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         partShow(PART_PROCS); // chi tiene aperto un file sono processi
         A.filter = p;
+        A.wrote = true; // trascinato è come scritto: il primo processo trovato è scelto
         holdCheck(true);
         filterChanged(false);
         if (count > 1 && A.holdState != HOLD_FAILED) notice(L"Più file trascinati: cercato solo il primo", true); // l'errore resta
@@ -703,7 +741,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_CLIPTEXT: { // Ctrl+V nella casella del filtro: il testo degli appunti, letto su un thread
         std::unique_ptr<ClipText> c((ClipText*)lp);
         clipTextNotice(*c); // gli appunti che non si aprono: un avviso, anche se il menu o un gesto in corso scarta il testo
-        if (!UI.menu.open && !appBusy() && c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) filterChanged(false); // una richiesta più recente la sostituisce
+        if (!UI.menu.open && !appBusy() && c->gen == g_clipGen && tableFilterPaste(A, A, c->target, c->text)) { A.wrote = true; filterChanged(false); } // una richiesta più recente la sostituisce
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -1029,10 +1067,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (appBusy() || UI.menu.open || c < 32 || c == 127 || A.part == PART_PERF) return 0; // Prestazioni non ha un filtro
         if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no: scrive @, #, €
         if (A.fltFocus) { // la casella: il carattere va al suo cursore
-            if (tableFilterChar(A, A, c)) filterChanged(false);
+            if (tableFilterChar(A, A, c)) { A.wrote = true; filterChanged(false); }
             return 0;
         }
         A.filter += c;
+        A.wrote = true;
         filterChanged(false);
         return 0;
     }

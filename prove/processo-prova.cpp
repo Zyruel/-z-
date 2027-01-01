@@ -12,7 +12,14 @@
 //   albero  aspetta e lancia un figlio "albero2", che lancia un nipote "dorme": padre, figlio, nipote
 //   padre <exe>  aspetta e lancia <exe> in "dorme": l'albero misto, con un figlio che non è di prova
 //           (prove\zt-blocco-prova.py gli dà una sua copia)
+//   erede   come chiude, ma a WM_CLOSE lancia prima un figlio "dorme": un figlio nato durante la chiusura
 //   famiglia chiude|ignora  la finestra di quel modo, e un figlio in "dorme": l'albero con e senza finestre
+//   tardi   come ignora, e un figlio in "dorme" ogni volta che compare build\processo-prova.nasci (poi il file
+//           sparisce): un figlio nato dopo il primo Canc
+//   modale  una finestra disattivata con un dialogo suo davanti, come un programma che chiede di salvare; a
+//           WM_CLOSE a una delle due il processo finisce
+//   proprietaria  una finestra visibile di proprietà di una invisibile (la finestra principale di certi programmi),
+//           che si chiude con WM_CLOSE
 //   protetto [chiude|ignora]  come dorme (o con la finestra di quel modo), ma nessuno può terminarlo,
 //           sospenderlo, cambiargli priorità e affinità: il caso "accesso negato". Finisce quando esiste build\processo-prova.fine
 //   servizio <nome>  un servizio di Windows (prove\zt-diritti-prova.py, che lo crea e lo toglie, coi diritti): ci
@@ -27,9 +34,12 @@
 #include <wchar.h>
 
 static const wchar_t* g_mode = L"dorme";
+static void spawn(const wchar_t* mode, const wchar_t* other = nullptr);
+
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_CLOSE) {
         if (!wcscmp(g_mode, L"ignora")) return 0; // non si chiude: serve terminarlo
+        if (!wcscmp(g_mode, L"erede")) spawn(L"dorme"); // chiudendosi lascia un figlio
         DestroyWindow(h);
         return 0;
     }
@@ -38,7 +48,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 
 // other: un altro exe al posto di questo (il figlio di "padre")
-static void spawn(const wchar_t* mode, const wchar_t* other = nullptr) {
+static void spawn(const wchar_t* mode, const wchar_t* other) {
     wchar_t exe[MAX_PATH * 2], cmd[MAX_PATH * 2 + 32];
     GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
     if (other) wcscpy_s(exe, other);
@@ -76,6 +86,16 @@ static void protect() {
     PACL acl = nullptr;
     if (SetEntriesInAclW(1, &ea, nullptr, &acl) == ERROR_SUCCESS)
         SetSecurityInfo(GetCurrentProcess(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, acl, nullptr);
+}
+
+// Il file che fa nascere un figlio al processo "tardi" (prove\zt-blocco-prova.py)
+static bool bornFile() {
+    wchar_t exe[MAX_PATH * 2];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+    wchar_t* dot = wcsrchr(exe, L'.');
+    if (dot) *dot = 0;
+    wcscat_s(exe, L".nasci");
+    return DeleteFileW(exe) != FALSE;
 }
 
 // "blocca": il thread resta dentro la lettura sincrona (l'handle è aperto senza FILE_FLAG_OVERLAPPED), e con
@@ -137,16 +157,26 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     else if (!wcscmp(g_mode, L"albero2")) spawn(L"dorme");
     else if (!wcscmp(g_mode, L"padre") && __argc > 2) spawn(L"dorme", __wargv[2]);
     else if (!wcscmp(g_mode, L"famiglia") && __argc > 2) { spawn(L"dorme"); g_mode = __wargv[2]; }
-    const bool tool = !wcscmp(g_mode, L"strumenti");
-    if (tool || !wcscmp(g_mode, L"ignora") || !wcscmp(g_mode, L"chiude")) {
+    const bool tool = !wcscmp(g_mode, L"strumenti"), late = !wcscmp(g_mode, L"tardi");
+    const bool modal = !wcscmp(g_mode, L"modale"), owned = !wcscmp(g_mode, L"proprietaria");
+    if (late) g_mode = L"ignora";
+    if (tool || modal || owned || !wcscmp(g_mode, L"ignora") || !wcscmp(g_mode, L"chiude") || !wcscmp(g_mode, L"erede")) {
         WNDCLASSW wc = {};
         wc.lpfnWndProc = proc;
         wc.hInstance = inst;
         wc.lpszClassName = L"zt-prova";
         wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
         RegisterClassW(&wc);
-        CreateWindowExW(tool ? WS_EX_TOOLWINDOW : 0, L"zt-prova", !wcscmp(g_mode, L"ignora") ? L"z-t prova ignora" : L"z-t prova chiude", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-                        40, 40, 260, 120, nullptr, nullptr, inst, nullptr);
+        HWND owner = owned ? CreateWindowExW(0, L"zt-prova", L"z-t prova nascosta", WS_OVERLAPPEDWINDOW, 40, 40, 260, 120, nullptr, nullptr, inst, nullptr) : nullptr;
+        HWND main = CreateWindowExW(tool ? WS_EX_TOOLWINDOW : 0, L"zt-prova", !wcscmp(g_mode, L"ignora") ? L"z-t prova ignora" : L"z-t prova chiude", WS_OVERLAPPEDWINDOW,
+                                    40, 40, 260, 120, owner, nullptr, inst, nullptr);
+        // Visibile ma in fondo e senza attivarsi: non prende il fuoco a chi usa il PC
+        auto show = [](HWND h) { SetWindowPos(h, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); };
+        show(main);
+        if (modal) { // il dialogo davanti, e la finestra sotto disattivata
+            show(CreateWindowExW(0, L"zt-prova", L"z-t prova dialogo", WS_OVERLAPPEDWINDOW, 80, 80, 200, 90, main, nullptr, inst, nullptr));
+            EnableWindow(main, FALSE);
+        }
         ULONGLONG until = GetTickCount64() + 15 * 60 * 1000;
         MSG m;
         for (;;) { // ogni mezzo secondo si guarda il file che dice di finire
@@ -156,6 +186,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 DispatchMessageW(&m);
             }
             if (GetTickCount64() > until || stopFile()) return 0;
+            if (late && bornFile()) spawn(L"dorme");
             MsgWaitForMultipleObjects(0, nullptr, FALSE, 500, QS_ALLINPUT);
         }
     }

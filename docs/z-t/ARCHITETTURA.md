@@ -88,8 +88,11 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   sull'intestazione, `tableRebuild` toglie le righe finite (`procsCompact`, che rimappa selezione,
   ancora e `byKey`), ordina con `tableSort` e rifà la vista con `tableFilterInto` e `groupsBuild`.
   - cursore e selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore,
-    dato "Chiudi", o tolto, accorciato o cambiato un filtro (`A.cursorMoved`), resta sulla prima
-    riga;
+    scritto nel filtro, dato "Chiudi", o tolto, accorciato o cambiato un filtro (`cursorMoved`), resta
+    sulla prima riga;
+  - la riga scelta (DESIGN §5) è `pick`, indice di riga rimappato da `partCompact`: la mettono
+    `cursorTo`, `rowClick`, il tasto destro e `filterChanged` quando il filtro l'ha scritto l'utente
+    (`wrote`). Con `cursorMoved` sta in `PartPick`, una per parte;
   - finito un gesto, chiuso un menu o cambiata parte il mouse si rimette in pari senza muoversi
     (`mouseAtCursor`): conta solo se sotto c'è la finestra di [z]t (`WindowFromPoint`). Sotto
     un'altra finestra non è sulla tabella: preso per buono terrebbe l'ordine fermo senza un
@@ -102,7 +105,7 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     filtro per Tipo aspettavano, rifanno la vista subito (`tableRebuild(true)`);
   - il clic su un gruppo (`groupToggle`) rifà i gruppi sulla vista di adesso (`viewRebuild(…, false)`:
     il filtro non si rivaluta, così una fascia di CPU non fa entrare o uscire righe) e, come in
-    [z]f, il cursore di un gruppo chiuso passa alla prima voce dei gruppi dopo.
+    [z]f, il cursore di un gruppo chiuso passa alla prima voce dei gruppi dopo, senza selezionarla.
 - **La tabella** è quella del motore: `App` eredita `TableState`, `TableLayout`, `TableLines`,
   `TableFilterBar` e `TableWin`; la sorgente delle righe è `ProcRows` (`colonne.cpp`: confronto per
   colonna, poi nome, poi PID, con i testi vuoti in fondo in tutti e due i versi; testo del filtro:
@@ -179,12 +182,17 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   subito (`OpenProcess` con il solo accesso che serve, `TerminateProcess`, `SetPriorityClass`,
   `SetProcessAffinityMask`, `SetProcessInformation` per la modalità efficienza, `PostMessage`
   WM_CLOSE alle finestre di primo livello trovate con `EnumWindows`) e `actEach` ne misura il tempo
-  (oltre `LOG_ACT`, 4 ms, va nel registro; F12 ha la riga "azione"). Si agisce sulle righe scelte
-  (`actRows`: indici di riga ricalcolati a ogni azione, mai tenuti tra due frame); l'esito si conta
-  (`ActRes`) e `actReport` dà un solo avviso. Ciò che può bloccarsi va su un thread (sotto).
+  (oltre `LOG_ACT`, 4 ms, va nel registro; F12 ha la riga "azione"). Le righe di un'azione, in ogni
+  parte, le decide un posto solo, `partSelRows` (`servizi.cpp`: indici ricalcolati a ogni azione, mai
+  tenuti tra due frame); senza righe `partNoRows` dice perché, e `partRef`/`actLiveRef` dicono quale
+  guida. L'esito si conta per motivo (`ActRes`) e `actReport` dà un solo avviso. Un processo finito
+  di cui qualcuno tiene un handle si apre ancora: `actOpenId` guarda `GetExitCodeProcess` e lo dà per
+  "non c'è più". Ciò che può bloccarsi va su un thread (sotto).
   - **Sospendi e Riprendi** (`NtSuspendProcess`/`NtResumeProcess` da ntdll con `GetProcAddress`)
     aspettano i thread di ogni processo: vanno su un thread (`suspendRun`, con una copia di PID, ora
-    di avvio, chiave e nome: mai `A.procs` da lì) e `onSuspendDone` mette lo stato e l'avviso.
+    di avvio, chiave e nome: mai `A.procs` da lì) e `onSuspendDone` mette lo stato e l'avviso. Dopo
+    Riprendi il thread rilegge chi è ancora sospeso (`procsSuspendedNow`: sospeso più volte, Windows
+    ne toglie una).
   - **Un solo lavoro per volta** (`g_susBusy`): `Proc::suspended` cambia a lavoro finito, e due
     Sospendi di fila sospenderebbero due volte. Dopo l'esito la lettura non lo cambia per
     `SUSPEND_HOLD` (`Proc::susHold`): una già partita è di prima. [z]t non sospende se stesso.
@@ -194,7 +202,12 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     finita: per `actHover` vale come una che chiede). Alla scadenza, o al secondo Canc, `actConfirmArm`
     guarda con `actAlive` (`GetExitCodeProcess`, misurato come le altre azioni) chi c'è ancora; se nessuna
     riga del gesto ha finestre si passa subito alla conferma. `ACT_CLOSING` e `ACT_CONFIRM` non stanno mai
-    insieme: con la domanda già su alcune righe, il mouse sulle altre la annullerebbe.
+    insieme: con la domanda già su alcune righe, il mouse sulle altre la annullerebbe. La richiesta di
+    chiudersi (`closeEnum`) salta le finestre disattivate e i dialoghi di una finestra visibile.
+  - **Il gesto e i PID:** `actCloseCmd` tiene un handle per riga (`g_gest`) finché il gesto dura o è
+    annullato (`actGestEnd`): finché c'è, Windows non dà quel PID a un altro processo. Con l'albero
+    `actGestChildren` aggiunge chi è nato intanto a ogni lettura (`actConfirmCheck`), a fine attesa e a
+    "Terminare?".
   - **L'avviso della domanda:** `actAsk` arma la conferma; `actNote` tiene l'avviso con il conto finché la
     domanda c'è, e lo toglie con lei (un altro avviso ci sta sopra il suo tempo, poi il conto torna).
   - **Il cursore e la domanda:** `actCursorCheck` (da `actAsk`, in fondo a `procsViewRebuild` e al
@@ -203,10 +216,6 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     vista non ne ha: finché l'avviso si vede (`A.actHold`) un altro Canc non agisce, perché era per la
     domanda annullata. Senza, finito il padre il cursore passerebbe a un processo qualsiasi e Canc
     terminerebbe i figli.
-  - **Le righe finite da sole:** `actGoneCheck` (dopo ogni vista rifatta, ogni lettura e a fine attesa): se
-    nessuna aspetta, nessuna riga scelta è rimasta e il cursore non è più su quella di `A.actCursor`, arma
-    `A.actHold` per `ACT_GONE_HOLD`, una volta per gesto. `actCancel` e `actTerminate` azzerano
-    `A.actCursor`: dopo un altro tasto o un clic la riga del cursore è una scelta.
   - **L'albero e i processi critici:** l'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si
     riusano, la sola `ppid` non basta). I processi critici (`actCritical`) si rifiutano due volte, qui e in Sospendi: prima di cominciare
     (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`).
@@ -438,7 +447,8 @@ peggiori (`statsToggle`, e `appStatsReset`).
 - **Ordine fermo** come nei processi (`frozen`): una voce nuova va in fondo, una sparita resta in
   `C_FAINT` fino al riordino; con i gruppi o il filtro per Stato la vista non si rifà finché
   l'ordine è fermo (`svcRebuild`, `runRebuild`). `partViewRebuild` (template in
-  `servizi.cpp`) serve a tutte e due le parti, `partCompact` (template in `procs.cpp`) anche ai processi.
+  `servizi.cpp`) serve a tutte e due le parti, `partCompact` (template in `procs.cpp`, che rimappa anche
+  la riga scelta) anche ai processi.
 - **Impostazioni** per parte con un prefisso (`servizi_ordine`, `servizi_colonne`, `servizi_gruppo`,
   `avvio_…`) e chiavi di colonna proprie (`servizio_pid`…); le larghezze le scrive il motore.
   [z]t parte sempre su Processi; `--parte=servizi`, `--parte=avvio` e `--parte=prestazioni` (la

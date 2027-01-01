@@ -182,6 +182,10 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
     una voce del filtro di una colonna) il cursore resta sul suo processo, o va al primo se il
     filtro lo nasconde; scrivendo va al primo, come in [z]f. Con un percorso nel filtro ogni modifica è
     una ricerca nuova, e il cursore va al primo. *Proposta*;
+  - scrivendo, incollando o trascinando un file il primo risultato è **scelto** (§5) e l'ordine si
+    ferma come dopo una freccia. *Deciso.* Come in [z]f la selezione di una sola riga passa al primo
+    risultato, e una di più righe resta. Una riga finita in cima, ancora in grigio, si salta.
+    *Proposta*;
   - una riga nuova entra con la dissolvenza leggera; una che sparisce va via di colpo (§5 di
     `docs/core/DESIGN.md`);
   - con i gruppi, o con un filtro per colonna su CPU, Memoria, Priorità o Tipo (i valori che
@@ -193,7 +197,8 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
   stesso percorso: "vivaldi.exe · 14"), Utente ("Non letto" per i processi di cui non si apre il
   token), Tipo. Si apre e si chiude con un clic sull'intestazione, che resta dov'è; chiuso, un
   gruppo tiene i suoi totali; il cursore che era dentro passa alla prima voce dei gruppi dopo (come
-  in [z]f). *Proposta: i valori e i totali.*
+  in [z]f), ma a differenza di [z]f la riga d'arrivo non si seleziona: nessuno l'ha scelta (§5).
+  *Proposta: i valori, i totali e la selezione.*
   - **Tipo:** "App con finestre" ha almeno una finestra di primo livello visibile, senza
     proprietario e non "di strumenti" (come quelle della barra delle applicazioni; le finestre di
     un'app di Windows sospesa, che Windows nasconde con il "cloak", contano lo stesso); "Servizi"
@@ -233,13 +238,32 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
 ## 5. Azioni sui processi
 
 Dal menu del tasto destro (anche con Menu e Maiusc+F10) e dalle scorciatoie (`kKeys`), sulle righe
-selezionate.
+scelte.
+
+- **Un'azione tocca solo una riga scelta.** Sono quelle selezionate che si vedono; senza selezione
+  quella del cursore, se l'ha scelta chi usa [z]t: un clic, una freccia, Ctrl+A, o la prima riga dopo
+  aver scritto nel filtro (§4). *Deciso.* Vale in Processi, Servizi e App di avvio.
+  - Una riga dove il cursore è arrivato da solo (la sua è finita, un filtro o un gruppo l'ha
+    nascosta, la parte si è appena aperta) non si tocca: l'azione non fa niente, con l'avviso "Scegli
+    prima la riga: clic o frecce". *Deciso;* le parole: *Proposta.*
+  - Un filtro che [z]t rimette da solo (riaperto con i diritti) non sceglie niente; un collegamento a
+    un processo (pannello, "Vai al processo") sceglie la riga d'arrivo; Ctrl+clic che toglie l'ultima
+    scelta non ne lascia nessuna. *Proposta.*
+  - Il menu da tastiera (Menu, Maiusc+F10) su una riga non scelta non si apre, con lo stesso avviso;
+    il tasto destro la sceglie. Se le righe scelte sono finite: "La riga scelta non c'è più".
+    *Proposta.*
+  - Fra le righe di un'azione ne guida una: quella del cursore se è tra loro, se no la prima viva.
+    Da lei vengono il verso di Riprendi, dell'interruttore, dell'efficienza e di un processore, le
+    spunte del menu, Apri percorso e Vai al processo. *Proposta.*
 
 - **Chiudi** (Canc), prima gentile poi forzata:
   - il primo Canc chiede alle finestre del processo di chiudersi, come un clic sulla loro ×:
     l'app può chiedere di salvare. Le finestre di strumenti (che la barra delle applicazioni non mostra)
     non si toccano: di `explorer.exe` si chiudono le cartelle, non la barra né il desktop. Avviso "Chiesto a vivaldi.exe di chiudersi"; la riga dice
     "Chiusura…" (in `C_DIM`, `C_DIM_SEL` sulla riga selezionata, a destra del nome) finché aspetta;
+  - nemmeno una finestra disattivata (aspetta un suo dialogo) né il dialogo di una finestra visibile
+    ricevono la richiesta: chiuderlo lascerebbe il programma a metà. Se non ne resta nessuna,
+    "Terminare?" subito. *Proposta;*
   - se dopo `CLOSE_WAIT` (2 s) il processo è vivo, o subito se non ci sono finestre, la riga passa alla **conferma sul
     posto** del motore (DESIGN comune §7): "Terminare?" in `C_ERR`; il secondo Canc, o un clic su
     "Terminare?", lo termina ("vivaldi.exe terminato"). *Proposta: il tempo e le parole;*
@@ -263,14 +287,15 @@ selezionate.
       chiudersi parte per tutte e il rifiuto arriva dopo l'attesa, al posto di tutte le domande. Di due
       che non si possono terminare, quella con una finestra la riceve anche se l'altra non ne ha.
       *Proposta.*
-  - se il processo del cursore finisce da solo durante il gesto e la sua riga se ne va, il cursore passa a
-    una riga che nessuno ha scelto: per 1 s (`ACT_GONE_HOLD`) un altro Canc non agisce, perché era per
-    lei. *Deciso.* Con più righe il tempo parte quando finisce l'ultima, e se una
-    scelta è rimasta Canc agisce su di lei. *Proposta*;
+  - per tutto il gesto il PID di un suo processo finito non passa a un altro, e un finito dà "non c'è
+    più", non "Accesso negato". Se la sua riga se ne va e il cursore passa a un'altra, Canc non agisce
+    su di lei (riga scelta, sopra). *Proposta;*
   - un clic o un Canc termina tutte le righe che la aspettano; [z]t non termina se stesso da fuori:
     chiude la sua finestra;
   - **Chiudi l'albero** (Maiusc+Canc): il processo con tutti quelli nati da lui (stesso padre,
-    avviati dopo), con la stessa conferma su ogni riga;
+    avviati dopo), con la stessa conferma su ogni riga. L'albero si ricalcola mentre il gesto dura,
+    così chi nasce intanto è compreso, anche se il padre si è già chiuso. [z]t si chiude per ultimo; se
+    resta solo lui la finestra si chiude senza domanda. *Proposta;*
   - **un gesto, una sola attesa e una sola domanda** (albero o più righe scelte): se una riga ha finestre,
     "Chiusura…" sta su tutte, e dopo `CLOSE_WAIT` "Terminare?" compare insieme su quelle ancora vive. Per
     il mouse le righe del gesto già finite (in grigio) contano come quelle che chiedono: muoverlo lì non
@@ -284,8 +309,9 @@ selezionate.
     *Proposta*). Finché l'avviso si vede un altro Canc non agisce, un altro tasto o un clic lo libera.
     *Proposta;*
 - **Sospendi e Riprendi:** un processo sospeso (tutti i suoi thread fermi) ha CPU vuota e
-  "Sospeso" in `C_DIM` nella colonna CPU. Il comando del menu è uno solo, "Riprendi" se è sospeso
-  il processo col cursore, e agisce solo sulle righe che cambiano. [z]t non sospende se stesso
+  "Sospeso" in `C_DIM` nella colonna CPU. Il comando del menu è uno solo, "Riprendi" se è sospesa
+  la riga che guida, e agisce solo sulle righe che cambiano. Un processo sospeso più volte, dopo
+  Riprendi, "è ancora sospeso" e l'avviso lo dice. [z]t non sospende se stesso
   (avviso), e con una sospensione ancora in corso un'altra non parte (avviso, che dice da quanto se
   dura oltre `SUSPEND_LATE`). Se tutte le righe sono già nello stato chiesto l'avviso lo dice. *Proposta: l'aspetto.*
   - **Anche qui decide Windows:** un critico e chi Windows non lascia sospendere sono rifiutati come
@@ -295,7 +321,7 @@ selezionate.
   **Affinità** (sottomenu con un processore per voce, voci a spunta che non chiudono il menu,
   e "Tutti i processori"), **Modalità efficienza** (a spunta; accende la modalità efficienza di
   Windows e la priorità Bassa). Il sottomenu prende il posto del menu, come "Raggruppa per…" in
-  [z]f, e la spunta mostra ciò che ha già il processo col cursore. Tempo reale non c'è. Sono solo nel menu: senza scorciatoia. *Proposta.*
+  [z]f, e la spunta mostra ciò che ha già la riga che guida. Tempo reale non c'è. Sono solo nel menu: senza scorciatoia. *Proposta.*
 - **Apri percorso**: la cartella dell'exe con l'exe selezionato, nel file
   explorer predefinito di Windows: [z]f se è attivo "[z]f al posto di Explorer", altrimenti Esplora
   file. Con i diritti sempre la shell di Windows, mai un programma scritto nel registro
@@ -303,8 +329,9 @@ selezionate.
 - **Copia** (Ctrl+C): le righe selezionate come testo, con le colonne scelte (anche quelle nascoste
   per lo spazio), separate da tabulazioni. *Proposta.*
 - **Un'azione che non riesce** (processo di un altro utente, elevato, protetto) dà l'errore con
-  `notice`: "Accesso negato a csrss.exe"; niente finestre. Con più righe l'avviso dice quante non
-  sono riuscite.
+  `notice`: "Accesso negato a csrss.exe"; niente finestre. Con più righe l'avviso dice quante sono
+  riuscite e quante no, per ogni motivo (negato, non c'è più, critico, ancora sospeso), separate da
+  " · ". *Proposta.*
 - **Diritti** (su richiesta, non sempre né mai): [z]t parte senza diritti di amministratore. Lo
   scudo 🛡 nella barra in fondo, all'estremo destro, in `C_DIM` (tooltip "Diritti di
   amministratore"), apre la richiesta di Windows e riapre [z]t con i diritti, nella stessa parte
@@ -412,7 +439,8 @@ selezionate.
   - **Ordine predefinito** per Nome; filtro per colonna su Stato e Avvio; gruppi per Stato, Avvio
     e Processo (i servizi ospitati dallo stesso svchost). *Deciso.*
   - **Azioni** (menu del tasto destro): Avvia, Ferma, Riavvia, solo quelle che cambiano qualcosa
-    sulle righe selezionate; solo con i diritti, altrimenti l'avviso dei diritti (sotto, e §5). Un servizio che non si ferma (altri dipendono da lui, o non accetta
+    sulle righe scelte (§5); solo con i diritti, altrimenti l'avviso dei diritti (sotto, e §5). Un
+    servizio già in avvio o in arresto dà "È in corso un avvio o un arresto" (*Proposta*). Un servizio che non si ferma (altri dipendono da lui, o non accetta
     l'arresto) dà l'errore con `notice`. Il tipo di avvio non si cambia. Avvia, Ferma, Riavvia e
     Vai al processo sono solo nel menu, senza scorciatoia: un tasto premuto per sbaglio fermerebbe
     un servizio di sistema. *Deciso.*
@@ -450,7 +478,7 @@ selezionate.
     sono nel filtro, nei gruppi, nel tooltip e in Copia. Un clic cambia solo la sua riga, anche il
     secondo di un doppio clic (che la rimette com'era, anche se la prima scrittura non è ancora
     finita: la riga cambia subito e l'ultima richiesta si scrive quando torna la prima). *Deciso.*
-  - **Spazio ed esito:** Spazio dà alle righe scelte lo stato opposto a quello del cursore, e con un
+  - **Spazio ed esito:** Spazio dà alle righe scelte (§5) lo stato opposto a quello della riga che guida, e con un
     filtro scritto scrive nel filtro. Quando la scrittura riesce nessun avviso: lo dice
     l'interruttore; se non riesce la riga torna com'era e l'avviso dice perché. *Deciso.*
     Se la riga del cursore non si può cambiare (di tutti gli utenti, senza diritti) il verso lo dà la

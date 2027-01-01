@@ -88,6 +88,9 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   tastiera al campo del filtro, se ci stavi scrivendo.
 - **File che non rispondono:** non bloccano più l'elenco né la ricerca; il pannello e un avviso dicono
   che qualcosa manca.
+- **Un'azione tocca solo la riga che scegli:** con un clic, le frecce, Ctrl+A, o scrivendo nel
+  filtro (il primo risultato). Se la tua riga finisce e il cursore passa a un'altra, [z]t non fa
+  niente e lo dice.
 - **Chiudi** (Canc): prima chiede alle finestre di chiudersi ("Chiusura…"); se il processo resta,
   la riga chiede "Terminare?" e un secondo Canc (o un clic) lo termina; la domanda si toglie come in
   [z]f, anche muovendo il mouse fuori dalla riga. **Chiudi l'albero**

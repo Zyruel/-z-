@@ -163,12 +163,23 @@ enum { PART_PROCS, PART_SVC, PART_RUN, PART_PERF, PART_COUNT };
 static_assert(CMD_PART == CMD_PERF_EACH + 1, "CMD_PART è l'ultimo comando: le parti occupano gli id dopo");
 static_assert(CMD_PART + PART_COUNT <= M_PRIO,"gli id di Ctrl+1…4 (CMD_PART + parte) prima di quelli della Priorità");
 static const int PART_TABLES = PART_PERF;
+// La scelta della riga, di ogni tabella: un'azione non tocca mai una riga che chi usa [z]t non ha scelto (partSelRows)
+struct PartPick {
+    // L'utente ha mosso il cursore, scritto nel filtro, dato "Chiudi", o tolto, accorciato o cambiato un filtro
+    // (filterChanged): da qui il cursore segue il suo processo; prima resta in cima
+    bool cursorMoved = false;
+    // La riga (indice in A.procs, A.svcs, A.runs) su cui l'utente ha messo il cursore: un clic, una freccia, o la
+    // prima riga dopo aver scritto nel filtro; -1 nessuna. Il cursore che ne va via da solo non sceglie la riga dove arriva
+    int pick = -1;
+    bool wrote = false; // il filtro di adesso l'ha scritto (o trascinato) l'utente: il primo risultato è scelto
+};
 struct PartTable {
     TableState st;
     TableLayout lay;
     TableLines lines;
     TableFilterBar fb;
     TableWin win;
+    PartPick pick;
 };
 
 // Un servizio di Windows (servizi.cpp). Come per i processi l'indice in A.svcs è la riga della tabella: resta
@@ -259,7 +270,7 @@ struct Perf {
 };
 
 // --- lo stato della finestra -----------------------------------------------------------------------
-struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, TableWin {
+struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, TableWin, PartPick {
     // La parte che si vede, e le tabelle di quelle che non si vedono (il posto della corrente non vale)
     int part = PART_PROCS;
     PartTable parts[PART_COUNT];
@@ -316,10 +327,6 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool active = false;       // la finestra è in primo piano: il cursore si vede (DESIGN comune, "La tabella")
     bool sysMenu = false;      // il menu di sistema di Windows è aperto (WM_ENTERMENULOOP): i tasti sono suoi
     bool minimized = false;
-    // L'utente ha mosso il cursore, dato "Chiudi", o tolto, accorciato o cambiato un filtro (filterChanged):
-    // da qui il cursore segue il suo processo; prima resta in cima
-    bool cursorMoved = false;
-
     // Gruppi (colonne.cpp): i totali di ogni gruppo di groups, le righe che c'erano prima dei gruppi (la
     // vista dopo il filtro, anche quelle di un gruppo chiuso) col gruppo di ognuna (-1 nessuno), l'intestazione
     // sotto il mouse, e il gruppo che il tooltip mostra con quanto ne dice (se i gruppi si rifanno e lì ce n'è
@@ -377,10 +384,10 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     UpdRow updRow = {};        // com'era nell'ultimo frame, per il mouse
     HoverFade shFade;
     double closeAt = 0;        // quando scade CLOSE_WAIT per i processi in ACT_CLOSING (0: nessuno)
-    // La riga del cursore (Proc::key) quando "Chiudi" è partito (actCursorCheck, actGoneCheck); 0: nessun gesto, o
-    // già arrivato in fondo o annullato
+    // La riga del cursore (Proc::key) quando "Chiudi" è partito (actCursorCheck); 0: nessun gesto, o già
+    // arrivato in fondo o annullato
     uint64_t actCursor = 0;
-    double actHold = 0;        // fino a quando "Chiudi" non agisce: domanda annullata da sola, o righe del gesto finite da sole (actCloseCmd)
+    double actHold = 0;        // fino a quando "Chiudi" non agisce: domanda annullata perché non si vede (actCloseCmd)
     bool actNoteOn = false;    // l'avviso che si vede è quello di quante righe chiedono (actNote): non scade
 
     // Pannello di dettaglio (dettaglio.cpp)
@@ -545,7 +552,6 @@ static HANDLE actOpenId(DWORD pid, uint64_t created, DWORD access); // (serve a 
 #endif
 static void actNote(bool first = false);
 static void actCursorCheck();
-static void actGoneCheck();
 static void actConfirmCheck();
 static void actHover(int vi);
 static void filterChanged(bool keep);               // input.cpp: un filtro è cambiato, la vista da capo (keep: il cursore resta)

@@ -559,7 +559,7 @@ static void drawDetail(double dt, double now) {
             bool hot = !UI.menu.open && !statsCovers((int)A.mx, (int)A.my) && A.mx >= vx && A.mx < R && A.my >= y && A.my < y + lh;
             drawText(vx, y, ls[i], hot ? C_TEXT : C_ACCENT, R);
             if (hot) rect(vx, y + (float)F.lineH, std::min((float)textWidth(ls[i].c_str(), (int)ls[i].size()), vw), 1, C_TEXT);
-            A.detLinks.push_back({ vx, y, vw, lh, LINK_PATH, 0ull });
+            A.detLinks.push_back({ vx, y, vw, lh, LINK_PATH, p->key });
             y += lh;
         }
         if (cut) cutAt(vx, y0, vw, y - y0, p->path);
@@ -581,7 +581,7 @@ static void drawDetail(double dt, double now) {
         else if (p->ppid) line(L"Padre", std::to_wstring(p->ppid) + L" (non più attivo)", C_DIM, 1);
         int shown = 0, more = 0;
         for (uint32_t q = 0; q < (uint32_t)A.procs.size(); q++) {
-            if (!procIsChild(A.procs[q], *p)) continue;
+            if (!procIsChild(A.procs[q], p->pid, procCreated(*p))) continue;
             if (shown < ui::DETAIL_LIST) { link(L"Figli", A.procs[q].name + L" (" + std::to_wstring(A.procs[q].pid) + L")", LINK_PROC, A.procs[q].key, shown == 0); shown++; }
             else more++;
         }
@@ -683,7 +683,7 @@ static bool detLinkClick(int x, int y, bool dbl) {
     if (i < 0) return false;
     const DetLink l = A.detLinks[(size_t)i];
     if (dbl) return true; // il secondo clic non apre due volte la cartella né rifà il salto
-    if (l.kind == LINK_PATH) { actOpenPath(); return true; }
+    if (l.kind == LINK_PATH) { actOpenPathKey(l.key); return true; }
     if (l.kind == LINK_FILES) { filesToggle(); return true; }
     auto it = A.byKey.find(l.key); // per chiave: dall'ultimo frame le righe possono essersi compattate
     if (it == A.byKey.end() || A.procs[it->second].gone) { notice(L"Il processo non c'è più", false); return true; }

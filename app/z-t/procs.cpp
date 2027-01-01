@@ -43,6 +43,37 @@ static const LONG NT_LENGTH_MISMATCH = (LONG)0xC0000004L;
 
 static uint64_t procKey(DWORD pid, uint64_t created) { return ((uint64_t)pid << 32) ^ created; }
 
+// Sospeso: ogni thread aspetta perché sospeso (i thread seguono la struttura del processo)
+static bool ntAllSuspended(const NtProc& e) {
+    const NtThread* th = (const NtThread*)((const BYTE*)&e + sizeof(NtProc));
+    for (ULONG t = 0; t < e.NumberOfThreads; t++)
+        if (th[t].ThreadState != NT_WAITING || th[t].WaitReason != NT_WAIT_SUSPENDED) return false;
+    return e.NumberOfThreads > 0;
+}
+
+// I PID sospesi adesso, per dire dopo "Riprendi" chi lo è ancora (sospeso più volte, Windows ne toglie una). Su un
+// thread: è la chiamata che legge tutti i processi. Vuoto anche se Windows non risponde
+static std::vector<DWORD> procsSuspendedNow() {
+    std::vector<DWORD> out;
+    PFN_NtQSI nt = (PFN_NtQSI)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation");
+    if (!nt) return out;
+    std::vector<BYTE> buf(1 << 20);
+    LONG st = NT_LENGTH_MISMATCH;
+    for (int tries = 0; tries < 4 && st == NT_LENGTH_MISMATCH; tries++) {
+        ULONG need = 0;
+        st = nt(NT_PROCESSES, buf.data(), (ULONG)buf.size(), &need);
+        if (st == NT_LENGTH_MISMATCH) buf.resize(need + (64 << 10));
+    }
+    if (st < 0) return out;
+    for (const BYTE* p = buf.data();;) {
+        const NtProc& e = *(const NtProc*)p;
+        if (ntAllSuspended(e)) out.push_back((DWORD)(ULONG_PTR)e.UniqueProcessId);
+        if (!e.NextEntryOffset) break;
+        p += e.NextEntryOffset;
+    }
+    return out;
+}
+
 // Un processo come lo manda il thread: nome e percorso solo la prima volta che il thread lo vede
 // (fresh), il resto a ogni lettura
 struct ProcInfo {
@@ -305,13 +336,7 @@ static void procsRead(ProcReader& r) {
                 if (s->haveSvc) { auto sv = r.svc.find(pid); if (sv != r.svc.end()) i.svc = sv->second; }
                 if (s->haveTcp) { auto tc = r.tcp.find(pid); if (tc != r.tcp.end()) i.tcp = tc->second; }
                 if (s->haveWin) i.hasWin = std::binary_search(r.wins.begin(), r.wins.end(), pid);
-                if (e.NumberOfThreads) { // sospeso: ogni thread aspetta perché sospeso (i thread seguono la struttura)
-                    const NtThread* th = (const NtThread*)(p + sizeof(NtProc));
-                    bool all = true;
-                    for (ULONG t = 0; t < e.NumberOfThreads && all; t++)
-                        all = th[t].ThreadState == NT_WAITING && th[t].WaitReason == NT_WAIT_SUSPENDED;
-                    i.suspended = all;
-                }
+                i.suspended = ntAllSuspended(e);
                 if (diff && it != r.prev.end()) {
                     // tempi in unità di 100 ns; il 100% è tutti i processori per il tempo trascorso
                     i.cpu = (float)((double)(cpu - it->second.cpu) / 10000.0 / el / r.cpus * 100.0);
@@ -394,12 +419,12 @@ static void procsWantUpdate() {
 static bool frozen() { return A.mouseIn || UI.menu.open || A.colDrag >= 0 || A.thumbDrag || nowMs() < A.keysUntil; }
 
 // Toglie le righe dei processi finiti: gli indici cambiano, e con loro la selezione (per riga), la
-// riga da cui partono gli intervalli e la mappa per chiave. curRow: la riga del cursore, rimappata
-// (-1 se il suo processo è finito). Per tutte le parti: rows e by, la mappa con la chiave id di ogni riga
-// (processi, servizi, App di avvio); st, la tabella della parte, quella che si vede o quella salvata
-// (procsCompactHidden). Dà la mappa dai vecchi indici ai nuovi, vuota se non è sparito niente
+// riga da cui partono gli intervalli, quella scelta dall'utente e la mappa per chiave. curRow: la riga del cursore,
+// rimappata (-1 se il suo processo è finito). Per tutte le parti: rows e by, la mappa con la chiave id di ogni riga
+// (processi, servizi, App di avvio); st e pick, la tabella della parte e la sua scelta, quella che si vede o quella
+// salvata (procsCompactHidden). Dà la mappa dai vecchi indici ai nuovi, vuota se non è sparito niente
 template <class Row, class Map, class Key>
-static std::vector<int> partCompact(std::vector<Row>& rows, Map& by, Key Row::*id, int& curRow, TableState& st) {
+static std::vector<int> partCompact(std::vector<Row>& rows, Map& by, Key Row::*id, int& curRow, TableState& st, int& pick) {
     std::vector<int> to(rows.size(), -1);
     size_t n = 0;
     for (size_t i = 0; i < rows.size(); i++) {
@@ -417,9 +442,10 @@ static std::vector<int> partCompact(std::vector<Row>& rows, Map& by, Key Row::*i
     st.selFlags.resize(n);
     if (st.anchor >= 0) st.anchor = to[(size_t)st.anchor];
     if (curRow >= 0) curRow = to[(size_t)curRow];
+    if (pick >= 0) pick = to[(size_t)pick];
     return to;
 }
-static std::vector<int> procsCompact(int& curRow, TableState& st) { return partCompact(A.procs, A.byKey, &Proc::key, curRow, st); }
+static std::vector<int> procsCompact(int& curRow, TableState& st, int& pick) { return partCompact(A.procs, A.byKey, &Proc::key, curRow, st, pick); }
 
 // Con un'altra parte che si vede, o ridotta a icona, la vista dei processi non si rifà, ma i finiti si tolgono lo stesso: lasciato
 // per ore sui Servizi (una compilazione: migliaia di processi brevi) A.procs crescerebbe senza fine, e ogni
@@ -428,7 +454,7 @@ static std::vector<int> procsCompact(int& curRow, TableState& st) { return partC
 static void procsCompactHidden() {
     TableState& st = partSt(PART_PROCS);
     int curRow = st.sel >= 0 && st.sel < (int)st.view.size() ? (int)st.view[(size_t)st.sel] : -1;
-    std::vector<int> to = procsCompact(curRow, st);
+    std::vector<int> to = procsCompact(curRow, st, A.part == PART_PROCS ? A.pick : A.parts[PART_PROCS].pick.pick);
     if (to.empty()) return;
     size_t k = 0;
     for (uint32_t r : st.view) if (r < to.size() && to[r] >= 0) st.view[k++] = (uint32_t)to[r];
@@ -454,7 +480,6 @@ static void procsViewRebuild(int curRow, bool refilter) {
     A.sel = vi >= 0 ? vi : std::max(0, std::min(oldSel, (int)A.view.size() - 1));
     tableClampScroll(A, A);
     actCursorCheck(); // il cursore può aver cambiato riga da solo con "Terminare?" in corso
-    actGoneCheck();   // o a gesto appena finito
 }
 
 // Riordina e rifà la vista, se l'ordine non è fermo (force: un clic sull'intestazione lo fa lo stesso).
@@ -477,7 +502,7 @@ static void procsRebuild(bool force) {
         A.stale = true;
         return;
     }
-    procsCompact(curRow, A);
+    procsCompact(curRow, A, A.pick);
     tableSort(ProcRows{ A.procs }, A.order, A.sortCol, A.sortDesc);
     procsViewRebuild(curRow, true);
     A.stale = false;
@@ -510,8 +535,15 @@ static void unfreezeCheck() {
 }
 
 // --- la lettura presa dal thread dell'interfaccia --------------------------------------------------
+#ifdef ZF_DEV
+// Una prova di prove\zt-blocco-prova.py tiene ferma la tabella: un processo finito non è ancora sparito (devAsk)
+static bool g_devFreeze = false;
+#endif
 static void onProcs(ProcSnap* raw) {
     std::unique_ptr<ProcSnap> s(raw);
+#ifdef ZF_DEV
+    if (g_devFreeze) return;
+#endif
     if (s->gen <= A.gen) return;
     if (!s->ok) { // una volta: lo stesso errore ogni secondo non dice niente di nuovo
         if (!A.readErr) {
@@ -649,10 +681,7 @@ static void onProcs(ProcSnap* raw) {
     // icona nessuno la guarda: si rifà al ripristino (appResized), con le letture lente e il dettaglio. In tutti e
     // due i casi i finiti si tolgono lo stesso (procsCompactHidden: partSt è A quando Processi si vede)
     if (!procsShown() || A.minimized) { procsCompactHidden(); A.procsStale = true; }
-    else {
-        procsRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
-        actGoneCheck(); // a ordine fermo la vista può non essersi rifatta
-    }
+    else procsRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
     detGraphTipFollow(); // dopo la vista: il cursore può essere passato a un altro processo
     if (first) {
         A.loaded = true;

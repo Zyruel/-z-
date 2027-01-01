@@ -309,7 +309,7 @@ static void partRebuild(std::vector<Row>& rows, std::unordered_map<std::wstring,
         view(curRow);
         return;
     }
-    partCompact(rows, by, id, curRow, A);
+    partCompact(rows, by, id, curRow, A, A.pick);
     tableSort(src, A.order, A.sortCol, A.sortDesc);
     view(curRow);
     stale = false;
@@ -321,16 +321,35 @@ static void svcRebuild(bool force) {
                 [](int curRow) { svcViewRebuild(curRow, true); });
 }
 
-// Le righe scelte che si vedono; senza selezione quella del cursore. alive: senza quelle sparite (processi,
-// servizi, App di avvio)
+// Le righe di un'azione, il solo punto che le decide: quelle scelte che si vedono; senza selezione quella del
+// cursore, solo se l'ha scelta l'utente (A.pick). Una riga dove il cursore è arrivato da solo non si tocca.
+// alive: senza quelle sparite (processi, servizi, App di avvio)
 template <class Row> static std::vector<uint32_t> partSelRows(const std::vector<Row>& rows, bool alive) {
     std::vector<uint32_t> t;
     tableSelEach(A, [&](uint32_t r) { if (!alive || !rows[r].gone) t.push_back(r); });
-    if (t.empty() && A.sel >= 0 && A.sel < (int)A.view.size()) {
+    if (t.empty() && A.sel >= 0 && A.sel < (int)A.view.size() && (int)A.view[(size_t)A.sel] == A.pick) {
         uint32_t r = A.view[(size_t)A.sel];
         if (!alive || !rows[r].gone) t.push_back(r);
     }
     return t;
+}
+// Il cursore è su una riga che nessuno ha scelto, e non c'è selezione
+static bool partCursorUnchosen() {
+    return tableSelCount(A) == 0 && A.sel >= 0 && A.sel < (int)A.view.size() && (int)A.view[(size_t)A.sel] != A.pick;
+}
+// Un'azione chiesta senza righe dice perché: la riga non è scelta, o quelle scelte non ci sono più (restano in
+// grigio finché l'ordine è fermo)
+static void partNoRows() {
+    if (partCursorUnchosen()) notice(L"Scegli prima la riga: clic o frecce", false);
+    else if (A.sel >= 0 && A.sel < (int)A.view.size())
+        notice(tableSelCount(A) > 1 ? L"Le righe scelte non ci sono più" : L"La riga scelta non c'è più", false);
+}
+// Fra le righe di un'azione quella che la guida (l'interruttore, la spunta, l'icona rovesciata, il percorso):
+// quella del cursore se c'è, se no la prima
+static uint32_t partRef(const std::vector<uint32_t>& rows) {
+    if (A.sel >= 0 && A.sel < (int)A.view.size() && std::find(rows.begin(), rows.end(), A.view[(size_t)A.sel]) != rows.end())
+        return A.view[(size_t)A.sel];
+    return rows.front();
 }
 
 // Le righe come testo (Ctrl+C): il nome e le colonne scelte, anche quelle nascoste per lo spazio (ciò che si
@@ -350,7 +369,7 @@ template <class Order, class Cell> static void partCopy(const std::vector<uint32
         s += L"\r\n";
         n++;
     }
-    if (!n) return;
+    if (!n) { partNoRows(); return; }
     clipSetText(new ClipSet{ A.hwnd, std::move(s), n == 1 ? L"Riga copiata" : L"Righe copiate", L"Impossibile copiare le righe" });
 }
 
@@ -517,6 +536,7 @@ static void partSwap(PartTable& t) {
     std::swap(static_cast<TableLines&>(A), t.lines);
     std::swap(static_cast<TableFilterBar&>(A), t.fb);
     std::swap(static_cast<TableWin&>(A), t.win);
+    std::swap(static_cast<PartPick&>(A), t.pick);
 }
 
 // Mostra la parte p (un clic sulla sua voce della barra laterale): la tabella di adesso va al suo posto in
@@ -646,7 +666,7 @@ static bool svcActChanges(const Svc& v, int verb) {
 // quasi tutti i servizi: l'avviso dice come averli e la riga non mostra un cambio che non avverrà
 static void svcAct(int verb) {
     std::vector<uint32_t> rows = svcRows(true);
-    if (rows.empty()) return;
+    if (rows.empty()) { partNoRows(); return; }
 #ifdef ZF_DEV
     // Tutto o niente, sulla configurazione già letta (il thread dell'interfaccia non chiede a Windows); il
     // controllo sull'handle lo rifà il thread (svcActRun) prima di agire
@@ -745,8 +765,10 @@ static void svcCopy() {
 // "Vai al processo" (menu, doppio clic sulla cella PID): Processi, con il cursore sul processo che ospita il
 // servizio del cursore
 static void svcGotoProc() {
-    if (A.part != PART_SVC || A.sel < 0 || A.sel >= (int)A.view.size()) return;
-    const Svc& v = A.svcs[A.view[(size_t)A.sel]];
+    if (A.part != PART_SVC) return;
+    std::vector<uint32_t> rows = svcRows(true);
+    if (rows.empty()) { partNoRows(); return; }
+    const Svc& v = A.svcs[partRef(rows)];
     if (!v.pid) { notice(v.disp + L" è fermo: non ha un processo", false); return; }
     DWORD pid = v.pid;
     partShow(PART_PROCS);

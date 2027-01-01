@@ -24,6 +24,10 @@ static const std::wstring& devProbePath() {
     return path;
 }
 
+// Le prove di prove\zt-blocco-prova.py: g_devKeepGone lascia passare i processi finiti, per vedere che cosa ne dice
+// z-t.exe (su un processo finito un'azione non fa niente)
+static bool g_devKeepGone = false;
+
 // Si può agire sul processo di h (aperto almeno con PROCESS_QUERY_LIMITED_INFORMATION)? Anche da un thread
 static bool devProcOk(HANDLE h) {
     if (g_devRealProcs) return true;
@@ -102,11 +106,12 @@ static bool devRows(std::vector<uint32_t>& rows, DevHold& hold, bool close) {
         const Proc& p = A.procs[r];
         if (!(close && p.pid == GetCurrentProcessId())) {
             HANDLE h = actOpenId(p.pid, procCreated(p), 0);
-            if (!h && GetLastError() == ERROR_NOT_FOUND) { gone = p.name; continue; }
+            if (!h && GetLastError() == ERROR_NOT_FOUND) { // finito
+                if (g_devKeepGone) ok.push_back(r);     // come in z-t.exe: lo dice l'esito
+                else gone = p.name;
+                continue;
+            }
             if (h) hold.h.push_back(h);
-            // Finito ma ancora apribile (qualcuno ne tiene un handle): Windows non ne dà più il percorso
-            DWORD code = 0;
-            if (h && GetExitCodeProcess(h, &code) && code != STILL_ACTIVE) { gone = p.name; continue; }
             if (!h || !devProcOk(h)) { devRefuse(kDevRefusedProc); return false; }
         }
         ok.push_back(r);

@@ -853,9 +853,10 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
 // Il verso lo dà una riga che si può cambiare: se quella del cursore non lo è (di tutti gli utenti, senza diritti; in
 // pacchetto) resterebbe com'è, e ogni Spazio chiederebbe lo stesso. Allora è la prima delle scelte
 static void runToggle() {
-    if (A.part != PART_RUN || A.sel < 0 || A.sel >= (int)A.view.size()) return;
+    if (A.part != PART_RUN) return;
     std::vector<uint32_t> rows = runRows(true);
-    uint32_t from = A.view[(size_t)A.sel];
+    if (rows.empty()) { partNoRows(); return; }
+    uint32_t from = partRef(rows);
     if (!runCanSet(A.runs[from]))
         for (uint32_t r : rows) if (runCanSet(A.runs[r])) { from = r; break; }
     runSet(rows, !A.runs[from].on);
