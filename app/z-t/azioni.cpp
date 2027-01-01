@@ -175,6 +175,10 @@ template <class Fn> static ActRes actEach(const std::vector<uint32_t>& rows, DWO
 // WM_CLOSE rispondono con la finestra "Arresta Windows"
 static BOOL CALLBACK closeEnum(HWND w, LPARAM lp) {
     if (winIsTool(w)) return TRUE;
+    // Una finestra disattivata aspetta un suo dialogo, e un dialogo si chiude con la finestra di cui è: chiedere a
+    // loro lascerebbe il programma a metà. Quella di proprietà di una finestra invisibile è la sua finestra
+    HWND owner = GetWindow(w, GW_OWNER);
+    if (!IsWindowEnabled(w) || (owner && IsWindowVisible(owner))) return TRUE;
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     auto* m = (std::unordered_map<DWORD, int>*)lp;
