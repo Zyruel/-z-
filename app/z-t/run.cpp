@@ -477,6 +477,7 @@ static const wchar_t* runText(const RunItem& v, int c, int& n) {
 struct RunRows {
     const std::vector<RunItem>& r;
     uint32_t count() const { return (uint32_t)r.size(); }
+    bool gone(uint32_t i) const { return r[i].gone; } // in grigio fino al riordino: non si conta
     bool less(int col, uint32_t a, uint32_t b, bool desc) const {
         const RunItem &x = r[a], &y = r[b];
         int c = 0;
@@ -555,7 +556,7 @@ static void runViewRebuild(int curRow, bool refilter) { partViewRebuild(RunRows{
 // Come i servizi (partRebuild, servizi.cpp)
 static void runRebuild(bool force) {
     bool dynamic = A.colFilter.on(RC_STATE) || A.colFilter.on(RC_PUB); // l'editore può arrivare dopo la riga (onRunNet)
-    partRebuild(A.runs, A.runById, &RunItem::id, RunRows{ A.runs }, dynamic, A.runStale, force,
+    partRebuild(A.runs, A.runById, &RunItem::id, RunRows{ A.runs }, A.runPre, dynamic, A.runStale, force,
                 [](int curRow) { runViewRebuild(curRow, true); });
 }
 

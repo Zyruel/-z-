@@ -26,6 +26,7 @@ struct Proc {
     std::wstring name, lower;  // il nome dell'exe; minuscolo per il filtro e l'ordine
     std::wstring path;         // percorso dell'exe, vuoto se non si legge (System, Registry…)
     bool net = false;          // l'exe è su una rete o un disco ottico: l'icona passa dalla coda lenta
+    bool late = false;         // nato a ordine fermo e non ancora entrato nella vista (procsFrozen)
     wchar_t pidText[12] = {};  // il PID scritto, per il filtro
     uint64_t ws = 0;           // working set privato (la colonna Memoria di Windows), byte
     uint64_t commit = 0;       // il commit (PagefileUsage), byte
@@ -316,6 +317,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool runLoaded = false;
     bool runStale = false;
     std::vector<uint32_t> runPre; // come svcPre
+    std::vector<int> partOf;      // il gruppo di ogni riga di svcPre o runPre, della parte che si vede (partGroupsCount)
     int runLive = 0;           // le accese (la voce della barra laterale)
     std::wstring runErr;       // le sorgenti non lette dall'ultima lettura, in parole (runErrSet); vuoto: tutte lette
     bool runErrSaid = false;   // l'avviso è già stato dato (runErrSay)
@@ -338,6 +340,8 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     std::wstring readErrText;  // e il suo testo, scritto nella lista finché non c'è una lettura
     bool setLoaded = false;    // impostazioni.txt letto (o non letto)
     bool stale = false;        // letture arrivate con l'ordine fermo: al riordino si rifà tutto
+    bool blind = false;        // dopo una sospensione la CPU non c'è per un giro: chi ordina o filtra per lei sta fermo (blindNow)
+    bool blindSort = false;    // ordinati o filtrati lo stesso in quel giro (tornando a Processi): si rifà appena c'è
     bool listOld = false;      // nessuna lettura da più di READ_HOLD: le righe in C_FAINT, e la barra in fondo lo dice
     bool active = false;       // la finestra è in primo piano: il cursore si vede (DESIGN comune, "La tabella")
     bool sysMenu = false;      // il menu di sistema di Windows è aperto (WM_ENTERMENULOOP): i tasti sono suoi
@@ -553,6 +557,7 @@ static bool frozen();
 static void unfreezeCheck();
 static void hoverFollow();
 static int rowAt(int x, int y);                     // input.cpp
+static int groupAt(int x, int y);
 static void mouseAtCursor();                        // input.cpp: il mouse rimesso in pari senza un suo messaggio
 static void rowClick(int vi, bool ctrl, bool shift);
 static void cursorTo(int vi, bool shift);

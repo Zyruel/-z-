@@ -171,6 +171,18 @@ static void drawRows(double dt, double now) {
         drawText(A.iconX, A.listTop + floorf(rh * 0.5f), A.readErrText, C_ERR);
 }
 
+// Il numero in fondo: le righe che si vedono, senza quelle finite che aspettano il riordino
+static size_t footCount() {
+    size_t n = 0;
+    partRows([&](const auto& rows) { for (uint32_t r : A.view) n += !rows.gone(r); });
+    return n;
+}
+static size_t footSelected() {
+    size_t n = 0;
+    partRows([&](const auto& rows) { tableSelEach(A, [&](uint32_t r) { n += !rows.gone(r); }); });
+    return n;
+}
+
 // La barra in fondo (DESIGN §3): i contatori a destra, il filtro (del motore) a sinistra, e dopo il
 // filtro l'avviso, troncato prima dei contatori (come in [z]f)
 static void drawFoot(double dt) {
@@ -216,13 +228,11 @@ static void drawFoot(double dt) {
         drawText(right - w, ty, kOld, (int)wcslen(kOld), C_ERR);
         right -= w;
     } else if (loaded) {
-        // Le righe che si vedono, anche quelle finite in attesa del riordino: lo stesso numero del
-        // suggerimento del filtro
-        size_t n = A.view.size();
+        size_t n = footCount();
         std::wstring s = withThousands((uint64_t)n) + (procs ? (n == 1 ? L" processo" : L" processi")
                                                        : run ? L" app di avvio" // "app" non cambia al plurale
                                                              : (n == 1 ? L" servizio" : L" servizi"));
-        int sel = tableSelCount(A);
+        size_t sel = footSelected();
         if (sel) s += L" \x00B7 " + withThousands((uint64_t)sel) + (run ? (sel == 1 ? L" selezionata" : L" selezionate") // "app" è femminile
                                                                          : (sel == 1 ? L" selezionato" : L" selezionati"));
         float w = (float)textWidth(s.c_str(), (int)s.size());

@@ -160,6 +160,7 @@ template <class V> static int procCmp(V a, V b) { return a < b ? -1 : a > b ? 1 
 struct ProcRows {
     const std::vector<Proc>& p;
     uint32_t count() const { return (uint32_t)p.size(); }
+    bool gone(uint32_t i) const { return p[i].gone; } // in grigio fino al riordino: non si conta
     // Il valore della colonna con cui si ordina; a parità il nome, poi il PID: un ordine stabile tra
     // una lettura e l'altra. Nelle colonne di testo i vuoti stanno in fondo, in tutti e due i versi
     bool less(int col, uint32_t a, uint32_t b, bool desc) const {
@@ -262,16 +263,18 @@ static bool groupsReady() {
     return A.groupCol >= 0;
 }
 
-// I totali di ogni gruppo (DESIGN §4), dalle righe di prima dei gruppi: i processi di un gruppo chiuso
-// ci sono lo stesso, quelli finiti no. A ogni lettura anche con l'ordine fermo: i numeri cambiano, le
+// I totali e il conteggio di ogni gruppo (DESIGN §4), dalle righe di prima dei gruppi: i processi di un gruppo
+// chiuso ci sono lo stesso, quelli finiti no. A ogni lettura anche con l'ordine fermo: i numeri cambiano, le
 // righe no
 static void groupSumsUpdate() {
     A.groupSums.assign(A.groups.size(), GroupSum{});
+    for (Group& g : A.groups) g.total = 0;
     for (size_t i = 0; i < A.groupRows.size(); i++) {
         int g = A.groupOf[i];
         if (g < 0) continue;
         const Proc& q = A.procs[A.groupRows[i]];
         if (q.gone) continue; // finito, e in C_FAINT fino al riordino: i suoi ultimi valori non sono più di nessuno
+        A.groups[(size_t)g].total++;
         GroupSum& s = A.groupSums[(size_t)g];
         if (q.cpu > 0) s.cpu += q.cpu;
         if (q.io > 0) s.io += q.io;
@@ -280,6 +283,24 @@ static void groupSumsUpdate() {
         s.threads += q.threads;
         s.handles += q.handles;
         s.tcp += (uint64_t)q.tcp;
+    }
+}
+
+// Il gruppo (in A.groups) di ogni riga di prima dei gruppi, dal valore: il testo per chi lo ha (App, Utente), la
+// chiave per gli altri. Di ogni parte (partViewRebuild)
+template <class Rows> static void groupOfRows(const Rows& rows, const std::vector<uint32_t>& before, std::vector<int>& of) {
+    std::unordered_map<std::wstring_view, int> byText;
+    std::unordered_map<uint32_t, int> byKey;
+    for (size_t i = 0; i < A.groups.size(); i++) {
+        const TableValue& v = A.groups[i].v;
+        if (!v.text.empty()) byText[std::wstring_view(v.text)] = (int)i;
+        else byKey[v.key] = (int)i;
+    }
+    of.assign(before.size(), -1);
+    for (size_t i = 0; i < before.size(); i++) {
+        TableBucket b = rows.bucket(A.groupCol, before[i]);
+        if (b.text) { auto it = byText.find(std::wstring_view(b.text)); if (it != byText.end()) of[i] = it->second; }
+        else { auto it = byKey.find(b.key); if (it != byKey.end()) of[i] = it->second; }
     }
 }
 
@@ -295,29 +316,9 @@ static void groupsBuild() {
     ProcRows rows{ A.procs };
     A.groupRows = A.view; // la vista di prima dei gruppi: tableGroupsBuild la riordina e toglie i gruppi chiusi
     tableGroupsBuild(rows, A);
-    // Il gruppo di ogni riga di prima, dal valore: il testo per chi lo ha (App, Utente), la chiave per gli altri
-    std::unordered_map<std::wstring_view, int> byText;
-    std::unordered_map<uint32_t, int> byKey;
-    for (size_t i = 0; i < A.groups.size(); i++) {
-        const TableValue& v = A.groups[i].v;
-        if (!v.text.empty()) byText[std::wstring_view(v.text)] = (int)i;
-        else byKey[v.key] = (int)i;
-    }
-    A.groupOf.resize(A.groupRows.size(), -1);
-    for (size_t i = 0; i < A.groupRows.size(); i++) {
-        TableBucket b = rows.bucket(A.groupCol, A.groupRows[i]);
-        if (b.text) { auto it = byText.find(std::wstring_view(b.text)); if (it != byText.end()) A.groupOf[i] = it->second; }
-        else { auto it = byKey.find(b.key); if (it != byKey.end()) A.groupOf[i] = it->second; }
-    }
+    groupOfRows(rows, A.groupRows, A.groupOf);
     groupSumsUpdate();
     tableGroupsPlace(A, A);
-}
-
-// Con i gruppi, o con un filtro che segue un valore che cambia (CPU, Memoria, Priorità, Tipo), la vista cambia a ogni
-// lettura: a ordine fermo (il mouse sulla tabella) non si rifà, così nessuna riga si sposta o sparisce
-// sotto il mouse; i numeri e i totali sì (procs.cpp, procsRebuild)
-static bool viewDynamic() {
-    return A.groupCol >= 0 || A.colFilter.on(COL_CPU) || A.colFilter.on(COL_MEM) || A.colFilter.on(COL_PRIO) || A.colFilter.on(COL_TYPE);
 }
 
 // Le colonne che hanno un totale nell'intestazione di un gruppo: le quantità che si sommano
@@ -503,7 +504,13 @@ static void menuOpenFilter(int c, float x) {
     if (procsShown() && c == COL_TYPE && !A.typeSeen) return;
     tipHide();
     actCancel();
-    partRows([&](const auto& rows) { tableMenuFilter(cols, A, A, rows, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0); });
+    partRows([&](const auto& rows) {
+        // I conteggi del menu sono dei vivi: per contarli, l'ordine senza le righe finite che l'ordine fermo tiene in tabella
+        std::vector<uint32_t> order = A.order;
+        A.order.erase(std::remove_if(A.order.begin(), A.order.end(), [&](uint32_t r) { return rows.gone(r); }), A.order.end());
+        tableMenuFilter(cols, A, A, rows, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0);
+        A.order.swap(order);
+    });
 }
 
 // --- impostazioni.txt ---------------------------------------------------------------------------------

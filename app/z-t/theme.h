@@ -46,6 +46,9 @@ constexpr double SVC_HOLD = 3000, LOG_SVC_ACT = 2000;
 constexpr int READ_SECOND = 250, READ_PERIOD = 1000, READ_HOLD = 10000;
 constexpr double SLEEP_MIN = 500;
 constexpr int STALE_LATE = 50; // ms oltre READ_HOLD del timer che se ne accorge: non arriva mai prima della scadenza
+// A ordine fermo le righe dei processi finiti restano in tabella: oltre GONE_MAX quelle fuori vista se ne vanno.
+// *Proposta*
+constexpr int GONE_MAX = 200;
 // Una lettura più vicina di così alla precedente (la ripresa subito dopo un giro) non dà la CPU: i
 // tempi di Windows vanno a scatti di 15,6 ms e su pochi ms darebbero picchi finti
 constexpr int READ_SOON = 125;

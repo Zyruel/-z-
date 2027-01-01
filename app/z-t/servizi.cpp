@@ -212,6 +212,7 @@ static void svcHostsUpdate() {
 struct SvcRows {
     const std::vector<Svc>& s;
     uint32_t count() const { return (uint32_t)s.size(); }
+    bool gone(uint32_t i) const { return s[i].gone; } // in grigio fino al riordino: non si conta
     // A parità il nome leggibile, poi il nome breve: un ordine stabile. I testi vuoti in fondo
     bool less(int col, uint32_t a, uint32_t b, bool desc) const {
         const Svc &x = s[a], &y = s[b];
@@ -286,6 +287,14 @@ struct SvcRows {
 // Come per i processi (procs.cpp): con il mouse sulla tabella le righe restano dove sono, un servizio nuovo
 // va in fondo, uno sparito resta in C_FAINT fino al riordino (partCompact, procs.cpp)
 
+// Il conteggio di ogni gruppo: le righe che ci sono, non quelle sparite che aspettano il riordino (come
+// groupSumsUpdate per i processi)
+template <class Rows> static void partGroupsCount(const Rows& rows, const std::vector<uint32_t>& pre) {
+    if (A.groups.empty() || A.partOf.size() != pre.size()) return;
+    for (Group& g : A.groups) g.total = 0;
+    for (size_t i = 0; i < pre.size(); i++) if (A.partOf[i] >= 0 && !rows.gone(pre[i])) A.groups[(size_t)A.partOf[i]].total++;
+}
+
 // La vista dall'ordine, con il filtro e i gruppi; il cursore resta sulla sua riga, o nella stessa posizione
 // (servizi e App di avvio: i processi hanno i loro gruppi con i totali, procs.cpp). Senza refilter (un
 // gruppo chiuso o aperto) i gruppi si rifanno sulla vista filtrata di prima (pre, una per parte), come
@@ -296,7 +305,12 @@ template <class Rows> static void partViewRebuild(const Rows& rows, int curRow, 
     else A.view = pre;
     pre = A.view; // prima dei gruppi: tableGroupsBuild riordina la vista e toglie i gruppi chiusi
     A.groups.clear();
-    if (A.groupCol >= 0) tableGroupsBuild(rows, A);
+    A.partOf.clear();
+    if (A.groupCol >= 0) {
+        tableGroupsBuild(rows, A);
+        groupOfRows(rows, pre, A.partOf);
+        partGroupsCount(rows, pre);
+    }
     tableGroupsPlace(A, A);
     int vi = tableViewIndexOf(A, curRow);
     A.sel = vi >= 0 ? vi : std::max(0, std::min(oldSel, (int)A.view.size() - 1));
@@ -315,11 +329,11 @@ static void svcViewRebuild(int curRow, bool refilter) {
 // ordine fermo non si rifà, e stale dice di rifarla al riordino
 template <class Row, class Rows, class View>
 static void partRebuild(std::vector<Row>& rows, std::unordered_map<std::wstring, uint32_t>& by, std::wstring Row::*id,
-                        const Rows& src, bool dynamic, bool& stale, bool force, View view) {
+                        const Rows& src, const std::vector<uint32_t>& pre, bool dynamic, bool& stale, bool force, View view) {
     int curRow = A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[(size_t)A.sel] : -1;
     if (!force && frozen()) {
         stale = true;
-        if (A.groupCol >= 0 || dynamic) return;
+        if (A.groupCol >= 0 || dynamic) { partGroupsCount(src, pre); return; }
         std::vector<uint8_t> in(rows.size(), 0);
         for (uint32_t r : A.order) in[r] = 1;
         for (uint32_t r = 0; r < (uint32_t)rows.size(); r++) if (!in[r]) A.order.push_back(r);
@@ -334,7 +348,7 @@ static void partRebuild(std::vector<Row>& rows, std::unordered_map<std::wstring,
 }
 static void svcRebuild(bool force) {
     bool dynamic = A.colFilter.on(SC_STATE) || A.colFilter.on(SC_START);
-    partRebuild(A.svcs, A.svcByName, &Svc::name, SvcRows{ A.svcs }, dynamic, A.svcStale, force,
+    partRebuild(A.svcs, A.svcByName, &Svc::name, SvcRows{ A.svcs }, A.svcPre, dynamic, A.svcStale, force,
                 [](int curRow) { svcViewRebuild(curRow, true); });
 }
 
@@ -627,8 +641,12 @@ static void procGoto(uint32_t row) {
     if (vi >= 0) { cursorTo(vi, false); return; }
     const std::wstring& name = A.procs[row].name;
     // groupRows è la vista prima dei gruppi: chi c'è e non si vede sta in un gruppo chiuso
-    if (std::find(A.order.begin(), A.order.end(), row) == A.order.end()) notice(name + L" non è ancora nell'elenco", false);
-    else if (A.groupCol >= 0 && std::find(A.groupRows.begin(), A.groupRows.end(), row) != A.groupRows.end()) notice(L"Un gruppo chiuso nasconde " + name, false);
+    // Un processo appena nato che l'ordine fermo tiene fuori (procsFrozen) arriva da solo, se il filtro lo lascia passare
+    ProcRows rows{ A.procs };
+    TableTest t;
+    bool passes = !tableTestInit(t, rows, A, -1) || tableTestPass(t, rows, row);
+    if (A.groupCol >= 0 && std::find(A.groupRows.begin(), A.groupRows.end(), row) != A.groupRows.end()) notice(L"Un gruppo chiuso nasconde " + name, false);
+    else if (passes && (A.procs[row].late || std::find(A.order.begin(), A.order.end(), row) == A.order.end())) notice(name + L" non è ancora nell'elenco", false);
     else notice(L"Il filtro nasconde " + name, false);
 }
 

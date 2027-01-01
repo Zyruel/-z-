@@ -473,21 +473,23 @@ static void procsWantUpdate() {
 // --- l'ordine e la vista ---------------------------------------------------------------------------
 // L'ordine è fermo (DESIGN §4): il mouse sulla tabella, un menu aperto, un bordo (di una colonna, del
 // pannello o della barra laterale) o la barra di scorrimento trascinati, o un tasto che ha mosso il cursore da meno di
-// FREEZE_KEYS. Le righe restano al loro posto: i numeri cambiano, un processo nuovo va in fondo, uno
-// finito resta in C_FAINT
-static bool frozen() { return A.mouseIn || UI.menu.open || A.colDrag >= 0 || A.thumbDrag || nowMs() < A.keysUntil; }
+// FREEZE_KEYS. Anche il giro senza CPU dopo una sospensione (blindNow), se si ordina o si filtra per lei. Le righe
+// restano al loro posto: i numeri cambiano, un processo nuovo entra senza muovere la riga che si guarda
+// (procsFrozen), uno finito resta in C_FAINT
+static bool blindNow() { return A.blind && procsShown() && (A.sortCol == COL_CPU || A.sortCol == COL_IO || A.colFilter.on(COL_CPU)); }
+static bool frozen() { return A.mouseIn || blindNow() || UI.menu.open || A.colDrag >= 0 || A.thumbDrag || nowMs() < A.keysUntil; }
 
 // Toglie le righe dei processi finiti: gli indici cambiano, e con loro la selezione (per riga), la
 // riga da cui partono gli intervalli, quella scelta dall'utente e la mappa per chiave. curRow: la riga del cursore,
 // rimappata (-1 se il suo processo è finito). Per tutte le parti: rows e by, la mappa con la chiave id di ogni riga
 // (processi, servizi, App di avvio); st e pick, la tabella della parte e la sua scelta, quella che si vede o quella
-// salvata (procsCompactHidden). Dà la mappa dai vecchi indici ai nuovi, vuota se non è sparito niente
-template <class Row, class Map, class Key>
-static std::vector<int> partCompact(std::vector<Row>& rows, Map& by, Key Row::*id, int& curRow, TableState& st, int& pick) {
+// salvata (procsCompactHidden); drop(riga): si toglie. Dà la mappa dai vecchi indici ai nuovi, vuota se non è sparito niente
+template <class Row, class Map, class Key, class Drop>
+static std::vector<int> partCompact(std::vector<Row>& rows, Map& by, Key Row::*id, int& curRow, TableState& st, int& pick, Drop drop) {
     std::vector<int> to(rows.size(), -1);
     size_t n = 0;
     for (size_t i = 0; i < rows.size(); i++) {
-        if (rows[i].gone) { by.erase(rows[i].*id); continue; }
+        if (drop(i)) { by.erase(rows[i].*id); continue; }
         to[i] = (int)n;
         if (n != i) {
             rows[n] = std::move(rows[i]);
@@ -504,7 +506,17 @@ static std::vector<int> partCompact(std::vector<Row>& rows, Map& by, Key Row::*i
     if (pick >= 0) pick = to[(size_t)pick];
     return to;
 }
+template <class Row, class Map, class Key>
+static std::vector<int> partCompact(std::vector<Row>& rows, Map& by, Key Row::*id, int& curRow, TableState& st, int& pick) {
+    return partCompact(rows, by, id, curRow, st, pick, [&rows](size_t i) { return rows[i].gone; });
+}
 static std::vector<int> procsCompact(int& curRow, TableState& st, int& pick) { return partCompact(A.procs, A.byKey, &Proc::key, curRow, st, pick); }
+// Una lista di righe con gli indici nuovi, senza quelle sparite
+static void rowsRemap(std::vector<uint32_t>& v, const std::vector<int>& to) {
+    size_t k = 0;
+    for (uint32_t r : v) if (r < to.size() && to[r] >= 0) v[k++] = (uint32_t)to[r];
+    v.resize(k);
+}
 
 // Con un'altra parte che si vede, o ridotta a icona, la vista dei processi non si rifà, ma i finiti si tolgono lo stesso: lasciato
 // per ore sui Servizi (una compilazione: migliaia di processi brevi) A.procs crescerebbe senza fine, e ogni
@@ -515,9 +527,7 @@ static void procsCompactHidden() {
     int curRow = st.sel >= 0 && st.sel < (int)st.view.size() ? (int)st.view[(size_t)st.sel] : -1;
     std::vector<int> to = procsCompact(curRow, st, A.part == PART_PROCS ? A.pick : A.parts[PART_PROCS].pick.pick);
     if (to.empty()) return;
-    size_t k = 0;
-    for (uint32_t r : st.view) if (r < to.size() && to[r] >= 0) st.view[k++] = (uint32_t)to[r];
-    st.view.resize(k);
+    rowsRemap(st.view, to);
     st.order.clear();
     st.groups.clear();
     A.groupRows.clear(); // indici di prima: tornando la vista si rifiltra
@@ -532,6 +542,7 @@ static void procsCompactHidden() {
 // (una fascia di CPU) farebbe entrare o uscire righe: un clic su un gruppo chiude o apre quello e basta
 static void procsViewRebuild(int curRow, bool refilter) {
     int oldSel = A.sel;
+    if (refilter && blindNow()) A.blindSort = true; // filtrata senza la CPU: si rifà appena c'è
     if (refilter || A.groupRows.empty()) tableFilterInto(ProcRows{ A.procs }, A, A.view, -1);
     else A.view = A.groupRows;
     groupsBuild(); // con i gruppi la vista si riordina per gruppo, e quelli chiusi non hanno righe
@@ -541,26 +552,170 @@ static void procsViewRebuild(int curRow, bool refilter) {
     actCursorCheck(); // il cursore può aver cambiato riga da solo con "Terminare?" in corso
 }
 
-// Riordina e rifà la vista, se l'ordine non è fermo (force: un clic sull'intestazione lo fa lo stesso).
-// Con l'ordine fermo le righe nuove vanno in fondo all'ordine di adesso, e il riordino aspetta
-// (A.stale, unfreezeCheck). Con i gruppi, o con un filtro che segue un valore che cambia (viewDynamic), una riga
-// nuova o un valore che cambia sposterebbe le righe sotto di sé: la vista resta com'è, cambiano i
-// numeri e i totali dei gruppi
+// --- l'ordine fermo: chi entra e chi esce senza muovere ciò che si guarda ----------------------------------
+// Ciò che a ordine fermo resta dov'è sullo schermo: la riga sotto il mouse, o l'intestazione di gruppo; senza, la riga
+// del cursore se si vede; senza, la prima riga che si vede
+struct ViewPin { int row = -1; bool head = false; TableValue group; float y = 0; };
+static ViewPin viewPin(int curRow) {
+    ViewPin p;
+    bool mouse = A.mouseIn && A.mx >= 0;
+    int vi = mouse ? rowAt(A.mx, A.my) : -1, g = mouse && vi < 0 ? groupAt(A.mx, A.my) : -1;
+    if (g >= 0) {
+        p.head = true;
+        p.group = A.groups[(size_t)g].v;
+        p.y = A.groups[(size_t)g].at - A.scrollY;
+        return p;
+    }
+    if (vi < 0 && (vi = tableViewIndexOf(A, curRow)) >= 0) {
+        float y = tableItemAlong(A, A, vi) - A.scrollY;
+        if (y <= -UI.rowH || y >= A.listH) vi = -1;
+    }
+    if (vi < 0) {
+        int first, last;
+        tableItemsInSpan(A, A, A.scrollY, A.scrollY + A.listH, first, last);
+        if (first >= last) return p;
+        vi = first;
+    }
+    p.row = (int)A.view[(size_t)vi];
+    p.y = tableItemAlong(A, A, vi) - A.scrollY;
+    return p;
+}
+// Scorre di quanto serve perché p torni dov'era. false: non si può (una lista che sta tutta nella finestra)
+static bool viewPinHold(const ViewPin& p) {
+    float at = 0;
+    if (p.head) {
+        auto g = std::find_if(A.groups.begin(), A.groups.end(), [&](const Group& x) { return tableValueSame(x.v, p.group); });
+        if (g == A.groups.end()) { tableClampScroll(A, A); return false; }
+        at = g->at;
+    } else {
+        int vi = tableViewIndexOf(A, p.row);
+        if (vi < 0) { tableClampScroll(A, A); return p.row < 0; }
+        at = tableItemAlong(A, A, vi);
+    }
+    float d = at - A.scrollY - p.y, want = A.scrollY + d;
+    A.scrollY = want;
+    A.scrollTarget += d;
+    tableClampScroll(A, A);
+    return fabsf(A.scrollY - want) < 0.5f;
+}
+// Le righe della vista prima dei gruppi, anche quelle dei gruppi chiusi
+static const std::vector<uint32_t>& viewBase() { return A.groups.empty() ? A.view : A.groupRows; }
+
+// Le righe add entrano nella vista: in fondo, o nel loro gruppo. Se spostano ciò che si guarda la vista torna
+// com'era, e dà false; in below quelle che stanno sotto, che da sole non lo spostano
+static bool procsEnter(const std::vector<uint32_t>& add, const ViewPin& pin, std::vector<uint32_t>* below = nullptr) {
+    std::vector<uint32_t> view = A.view, rows = A.groupRows;
+    std::vector<Group> groups = A.groups;
+    std::vector<int> of = A.groupOf;
+    float y = A.scrollY, target = A.scrollTarget;
+    std::vector<uint32_t> base = viewBase();
+    base.insert(base.end(), add.begin(), add.end());
+    A.view.swap(base);
+    groupsBuild();
+    if (viewPinHold(pin)) return true;
+    if (below) { // una riga nuova va in fondo al suo gruppo: sposta solo i gruppi dopo
+        int at = -1;
+        for (size_t i = 0; i < A.groupOf.size(); i++)
+            if (A.groupOf[i] >= 0 && (pin.head ? tableValueSame(A.groups[(size_t)A.groupOf[i]].v, pin.group) : (int)A.groupRows[i] == pin.row)) { at = A.groupOf[i]; break; }
+        for (size_t i = A.groupOf.size() - std::min(add.size(), A.groupOf.size()); at >= 0 && i < A.groupOf.size(); i++)
+            if (A.groupOf[i] >= at) below->push_back(A.groupRows[i]);
+    }
+    A.view.swap(view);
+    A.groupRows.swap(rows);
+    A.groups.swap(groups);
+    A.groupOf.swap(of);
+    A.scrollY = y;
+    A.scrollTarget = target;
+    groupSumsUpdate();
+    return false;
+}
+
+// Il mouse lasciato sulla tabella (una compilazione: migliaia di processi brevi): oltre GONE_MAX righe finite se ne
+// vanno quelle che non si vedono e che nessuno ha scelto
+static void procsTrimGone(int& curRow) {
+    if (std::count_if(A.procs.begin(), A.procs.end(), [](const Proc& p) { return p.gone; }) <= ui::GONE_MAX) return;
+    std::vector<uint8_t> keep(A.procs.size(), 0);
+    int first, last;
+    float s0 = std::min(A.scrollY, A.scrollTarget), s1 = std::max(A.scrollY, A.scrollTarget) + A.listH;
+    tableItemsInSpan(A, A, s0, s1, first, last);
+    for (int i = first; i < last; i++) keep[A.view[(size_t)i]] = 1;
+    // Un'intestazione a vista resta anche se i suoi processi sono tutti finiti: toglierla muoverebbe le righe dopo
+    groupSumsUpdate();
+    for (size_t i = 0; i < A.groupOf.size(); i++) {
+        if (A.groupOf[i] < 0) continue;
+        const Group& g = A.groups[(size_t)A.groupOf[i]];
+        if (!g.total && g.at + UI.rowH > s0 && g.at < s1) keep[A.groupRows[i]] = 1;
+    }
+    for (int r : { curRow, A.pick, A.anchor }) if (r >= 0) keep[(size_t)r] = 1;
+    ViewPin pin = viewPin(curRow);
+    std::vector<uint32_t> base = viewBase();
+    std::vector<int> to = partCompact(A.procs, A.byKey, &Proc::key, curRow, A, A.pick, [&](size_t i) {
+        return A.procs[i].gone && !keep[i] && !A.selFlags[i] && A.procs[i].act == ACT_NONE;
+    });
+    if (to.empty()) return;
+    rowsRemap(A.order, to);
+    rowsRemap(base, to);
+    A.view.swap(base);
+    groupsBuild();
+    if (pin.row >= 0) pin.row = to[(size_t)pin.row];
+    viewPinHold(pin);
+    if (T.kind == TIP_PROC && T.index >= 0 && T.index < (int)to.size() && (T.index = to[(size_t)T.index]) < 0) tipHide();
+}
+
+// Una lettura a ordine fermo: il riordino aspetta (A.stale, unfreezeCheck), le righe di prima restano dove sono e il
+// filtro non si rivaluta per loro. I processi nati intanto entrano se passano il filtro, in fondo o nel loro
+// gruppo, e la vista scorre di quanto serve perché ciò che si guarda non si muova; dove non può scorrere
+// aspettano il riordino. Chi non passa ancora (il tipo e l'utente arrivano dopo, la CPU dalla seconda lettura) si
+// riprova a ogni lettura. Durante un gesto (un menu, la barra di scorrimento) non entra nessuno
+static void procsFrozen(int curRow) {
+    A.stale = true;
+    if (UI.menu.open || A.thumbDrag) { groupSumsUpdate(); return; }
+    procsTrimGone(curRow);
+    std::vector<uint8_t> in(A.procs.size(), 0);
+    for (uint32_t r : A.order) in[r] = 1;
+    for (uint32_t r = 0; r < (uint32_t)A.procs.size(); r++) if (!in[r]) { A.order.push_back(r); A.procs[r].late = true; }
+    std::fill(in.begin(), in.end(), (uint8_t)0);
+    for (uint32_t r : viewBase()) in[r] = 1;
+    ProcRows rows{ A.procs };
+    TableTest t;
+    bool test = tableTestInit(t, rows, A, -1);
+    std::vector<uint32_t> add;
+    for (uint32_t r = 0; r < (uint32_t)A.procs.size(); r++) {
+        Proc& p = A.procs[r];
+        if (!p.late) continue;
+        if (p.gone || in[r]) { p.late = false; continue; }
+        if (A.colFilter.on(COL_CPU) && p.cpu < 0) continue; // senza la sua CPU passerebbe per "Inattivo"
+        if ((A.groupCol == COL_USER || A.colFilter.on(COL_USER)) && !(p.have & EX_USER)) continue; // o resterebbe tra i "Non letto"
+        if (!test || tableTestPass(t, rows, r)) add.push_back(r);
+    }
+    groupSumsUpdate();
+    if (!add.empty()) {
+        // Tutti insieme; se così ciò che si guarda si muoverebbe, solo chi sta sotto: al più due volte, quanti che siano
+        ViewPin pin = viewPin(curRow);
+        std::vector<uint32_t> below;
+        if (!procsEnter(add, pin, &below) && !below.empty() && below.size() < add.size()) procsEnter(below, pin);
+    }
+    int vi = tableViewIndexOf(A, curRow);
+    A.sel = vi >= 0 ? vi : std::max(0, std::min(A.sel, (int)A.view.size() - 1));
+    if (T.kind == TIP_GROUP) { // il gruppo del tooltip può avere un altro indice (tipGroupFollow lo chiuderebbe)
+        auto g = std::find_if(A.groups.begin(), A.groups.end(), [](const Group& x) { return tableValueSame(x.v, A.tipGroup); });
+        if (g != A.groups.end()) T.index = (int)(g - A.groups.begin());
+    }
+    // La riga sotto il mouse è la stessa con un altro indice: l'hover la segue qui, o hoverFollow la prenderebbe per
+    // un'altra e annullerebbe la domanda (actHover)
+    if (A.mx >= 0) {
+        int h = rowAt(A.mx, A.my);
+        if (h != A.hover) { hoverFadeMoved(A.rowFade, h); A.hover = h; }
+    }
+    actCursorCheck();
+}
+
+// Riordina e rifà la vista, se l'ordine non è fermo (force: un clic sull'intestazione lo fa lo stesso)
 static void procsRebuild(bool force) {
     int curRow = A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[A.sel] : -1;
-    if (!force && frozen() && viewDynamic()) {
-        groupSumsUpdate();
-        A.stale = true;
-        return;
-    }
-    if (!force && frozen()) {
-        std::vector<uint8_t> in(A.procs.size(), 0);
-        for (uint32_t r : A.order) in[r] = 1;
-        for (uint32_t r = 0; r < (uint32_t)A.procs.size(); r++) if (!in[r]) A.order.push_back(r);
-        procsViewRebuild(curRow, true);
-        A.stale = true;
-        return;
-    }
+    if (!force && frozen()) { procsFrozen(curRow); return; }
+    if (!frozen()) for (Proc& p : A.procs) p.late = false;
+    A.blindSort = blindNow();
     procsCompact(curRow, A, A.pick);
     tableSort(ProcRows{ A.procs }, A.order, A.sortCol, A.sortDesc);
     procsViewRebuild(curRow, true);
@@ -719,6 +874,9 @@ static void onProcs(ProcSnap* raw) {
     // il cursore: prima l'ordine era solo per nome (CPU vuota), e la finestra può comparire sotto il mouse
     bool firstCpu = s->diff && !A.cpuSeen;
     if (s->diff) A.cpuSeen = true;
+    // Dopo una sospensione la CPU e l'I/O dei processi mancano per un giro: ordinati adesso sarebbero a caso
+    if (s->diff || s->lost)
+        A.blind = s->lost;
     // Il tipo (finestre e servizi) è arrivato: se si raggruppa, si ordina o si filtra per Tipo la vista cambia ora,
     // anche con l'ordine fermo (la scelta è di un secondo fa)
     bool typeNow = typeWanted() && !A.typeSeen && s->haveSvc && s->haveWin;
@@ -777,7 +935,7 @@ static void onProcs(ProcSnap* raw) {
     // icona nessuno la guarda: si rifà al ripristino (appResized), con le letture lente e il dettaglio. In tutti e
     // due i casi i finiti si tolgono lo stesso (procsCompactHidden: partSt è A quando Processi si vede)
     if (!procsShown() || A.minimized) { procsCompactHidden(); A.procsStale = true; }
-    else procsRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
+    else procsRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed) || (s->diff && A.blindSort));
     detGraphTipFollow(); // dopo la vista: il cursore può essere passato a un altro processo
     if (first) {
         A.loaded = true;
