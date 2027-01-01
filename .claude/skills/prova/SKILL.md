@@ -186,10 +186,16 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
   Proprietà, e una build fatta prima del 217 non ce l'ha: il controllo resta.
 - **z-t-dev agisce solo sul `processo-prova.exe` della sua cartella** (dal 218, `app/z-t/devguard.cpp`): chiudi,
   termina, albero, sospendi, priorità, affinità ed efficienza su altro, anche una sua copia con un altro nome o
-  altrove, sono rifiutati con «Build di prova: …»; i servizi sempre; le app di avvio si cambiano solo sulle chiavi di
+  altrove, sono rifiutati con «Build di prova: …»; i servizi, salvo quelli finti `z-t-prova-*`; le app di avvio si cambiano solo sulle chiavi di
   `--avvio-prova`. `--processi-veri` toglie il blocco dei soli processi: nessuno script lo usa. Non ferma Apri
   percorso, Copia (appunti veri) né la richiesta dei diritti, e una build fatta prima del 218 non ce l'ha: prima di
   un gesto lo script controlla comunque la riga.
+- **Le prove con i diritti di [z]t** (`prove\zt-diritti-prova.py`): prima si compila senza diritti (`z-t dev` e
+  `prova`), poi si chiede a Zyruel se è al PC; prima di ogni richiesta di Windows gli si dice quante sono, che
+  programma nominano («Python») e che cosa premere, e si aspetta il suo sì. Si avvia con `Start-Process
+  C:\Python314\python.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-I','-X','utf8','<percorso>\prove\zt-diritti-prova.py'`;
+  l'esito è in `build\diritti-prova.txt` (`--solo`, `--riavvio`, `--csrss`, `--togli`: in testa allo script).
+  Mentre gira non si tocca il mouse e non si lanciano altre suite di [z]t.
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
   Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`). Unica eccezione
   (D-025): le chiavi finte delle prove di [z]t con `--avvio-prova=<chiave>`, sotto

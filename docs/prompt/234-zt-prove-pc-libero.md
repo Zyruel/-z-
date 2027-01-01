@@ -1,5 +1,5 @@
 # 234 · [z]t: le otto prove a PC libero prima della beta.1
-Stato: pronto · Dopo: 233 · In parallelo con: — · Esecuzione: — · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · Dopo: 233 · In parallelo con: — · Esecuzione: — · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Le otto prove di [z]t che vogliono il mouse vero, gli appunti o lo schermo sono fatte sul codice che esce.
