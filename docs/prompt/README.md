@@ -10,7 +10,7 @@
 | [226 · Motore: le tre voci da sistemare](226-motore-da-sistemare.md) | pronto | — | — |
 | [227 · [z]f: «Vai a» sullo zip e le due scelte del confronto](227-zf-da-sistemare.md) | pronto | 226 | — |
 | [228 · `prove/scadute.py`: le prove a mano scadute](228-prove-scadute.md) | pronto | — | — |
-| [236 · [z]t: un'azione tocca solo la riga scelta](236-zt-bersaglio-delle-azioni.md) | pronto | le app in pacchetto | — |
+| [236 · [z]t: un'azione tocca solo la riga scelta](236-zt-bersaglio-delle-azioni.md) | pronto | — | — |
 | [237 · [z]t: un'azione sui servizi finisce, o dice dove si è fermata](237-zt-servizi-azioni-complete.md) | pronto | 236 | — |
 | [238 · [z]t: i numeri e l'elenco dicono il vero](238-zt-letture-ed-elenco.md) | pronto | 237 | — |
 | [239 · [z]t: «chi tiene aperto» non dice «nessuno» se non lo sa](239-zt-chi-tiene-aperto.md) | pronto | 238 | — |

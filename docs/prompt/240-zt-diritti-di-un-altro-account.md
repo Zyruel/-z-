@@ -21,6 +21,10 @@ il riavvio con i diritti), la parte delle app in pacchetto.
    «Apri le impostazioni di avvio»; più utenti collegati; utente non riconosciuto.
 3. Chi usa il PC lo decide una funzione sola, da una fonte che Windows dà (non un nome passato sulla riga di comando). Se
    non si riesce a saperlo le voci dell'utente non si mostrano e si dice: mai quelle di un altro.
+   Registro, `StartupApproved`, cartella e stato delle app in pacchetto prendono già l'utente da `RunUser` (`run.cpp`).
+   Non ancora: i pacchetti installati (`GetPackagesByPackageFamily` risponde solo per l'account di [z]t; una strada da
+   verificare è il registro dell'utente, che ha la cartella di ogni pacchetto), i nomi presi dalle risorse, le variabili
+   nei comandi e `shellDesktopOpen`.
 4. A7: il [z]t nuovo non aspetta il vecchio senza poterlo sapere; se non parte, il vecchio resta aperto.
 5. Ogni caso provato prima del commit, anche che fallisce senza la correzione, sulle chiavi finte; `/controllo` e
    `/code-review` sul diff non committato; un commit per causa, già corretto.
