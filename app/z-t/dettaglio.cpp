@@ -502,8 +502,8 @@ static void drawDetail(double dt, double now) {
     // file eseguibile, per estensione se non c'è il percorso (le stesse chiavi di drawProcIcon); entra con
     // la dissolvenza delle icone, e finché non arriva il suo posto resta vuoto (DESIGN comune §7)
     float bs = (float)I.bigSize;
-    const IconEntry* ie = p->path.empty() ? iconBigForKey(L".exe", L"file.exe", FILE_ATTRIBUTE_NORMAL, true)
-                                          : iconBigForKey(p->path, p->path, 0, false);
+    const IconEntry* ie = p->path.empty() || iconFailed(p->path) ? iconBigForKey(L".exe", L"file.exe", FILE_ATTRIBUTE_NORMAL, true)
+                                                                 : iconBigForKey(p->path, p->path, 0, false, p->net);
     if (ie) drawIconBig(L, y, *ie, fadeA(p->gone ? C_ICON_HIDDEN : C_ICON, iconFade(*ie, now)));
     float tx = L + bs + px(ui::GAP_M);
     // Un testo di una riga: se non ci sta finisce in "…", e il tooltip lo dice per intero

@@ -441,8 +441,7 @@ static void onSvcs(SvcSnap* raw) {
             A.svcs.emplace_back();
             Svc& v = A.svcs.back();
             v.name = i.name;
-            v.lower = v.name;
-            if (!v.lower.empty()) CharLowerBuffW(&v.lower[0], (DWORD)v.lower.size());
+            v.lower = textLower(v.name);
             v.bornAt = first ? 0 : t0;
             A.svcByName.emplace(i.name, row);
         } else {
@@ -452,8 +451,7 @@ static void onSvcs(SvcSnap* raw) {
         if (v.disp != i.disp) {
             v.disp = std::move(i.disp);
             if (v.disp.empty()) v.disp = v.name;
-            v.dispLower = v.disp;
-            if (!v.dispLower.empty()) CharLowerBuffW(&v.dispLower[0], (DWORD)v.dispLower.size());
+            v.dispLower = textLower(v.disp);
         }
         v.state = i.state;
         svcActHold(v, t0);

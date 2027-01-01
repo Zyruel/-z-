@@ -25,6 +25,7 @@ struct Proc {
     DWORD pid = 0;
     std::wstring name, lower;  // il nome dell'exe; minuscolo per il filtro e l'ordine
     std::wstring path;         // percorso dell'exe, vuoto se non si legge (System, Registry…)
+    bool net = false;          // l'exe è su una rete o un disco ottico: l'icona passa dalla coda lenta
     wchar_t pidText[12] = {};  // il PID scritto, per il filtro
     uint64_t ws = 0;           // working set privato (la colonna Memoria di Windows), byte
     uint64_t commit = 0;       // il commit (PagefileUsage), byte
@@ -44,7 +45,7 @@ struct Proc {
     uint32_t memH[ui::HIST_N] = {};
     uint8_t hn = 0, hp = 0;
     // Per i gruppi App: il percorso dell'exe, o il nome se non si legge (System, Registry…): stesso exe,
-    // stesso gruppo
+    // stesso gruppo, anche se Windows lo scrive con altre maiuscole (App::appKeys)
     std::wstring appKey;
     // Le colonne che si leggono su un thread. Le tre lente (desc, user, cmd) una volta per processo, con
     // `have` che dice quali sono arrivate (vuoto dopo averle lette: non si legge); le altre a ogni giro,
@@ -324,6 +325,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
 
     std::vector<Proc> procs;
     std::unordered_map<uint64_t, uint32_t> byKey; // chiave → riga
+    std::unordered_map<std::wstring, std::wstring> appKeys; // il percorso (o il nome) in minuscolo → come si è visto la prima volta
     std::shared_ptr<WorkEvery> reader;            // il thread della lettura (procs.cpp)
     uint64_t gen = 0;          // l'ultima lettura presa: una più vecchia si scarta
     bool loaded = false;       // la prima lettura è arrivata

@@ -104,11 +104,6 @@ struct RunSnap {
 };
 ZF_WORK(WM_APP_RUNS, RunSnap)
 
-static std::wstring runLower(std::wstring s) {
-    if (!s.empty()) CharLowerBuffW(&s[0], (DWORD)s.size());
-    return s;
-}
-
 // I valori di una chiave: fn(nome, tipo, dati, byte). 0: letta, anche se la chiave non c'è o è stata eliminata
 // intanto; se no l'errore
 template <class Fn> static DWORD runEachValue(const RunKey& k, Fn&& fn) {
@@ -133,11 +128,11 @@ template <class Fn> static DWORD runEachValue(const RunKey& k, Fn&& fn) {
 typedef std::unordered_map<std::wstring, bool> RunOff;
 static DWORD runApproved(const RunUser& u, const RunSrc& s, RunOff& off) {
     return runEachValue(runKeyOf(u, s, s.approved), [&](const std::wstring& name, DWORD type, const BYTE* data, DWORD n) {
-        if (type == REG_BINARY && n) off[runLower(name)] = (data[0] & 1) != 0;
+        if (type == REG_BINARY && n) off[textLower(name)] = (data[0] & 1) != 0;
     });
 }
 static bool runIsOn(const RunOff& off, const std::wstring& entry) {
-    auto it = off.find(runLower(entry));
+    auto it = off.find(textLower(entry));
     return it == off.end() || !it->second;
 }
 
@@ -209,7 +204,7 @@ static int runExeOf(const std::wstring& cmd, bool net, std::wstring& out) {
 
 // Un comando delle voci a 32 bit: per un programma a 32 bit %ProgramFiles% è "Program Files (x86)"
 static std::wstring runCmd32(std::wstring c) {
-    std::wstring low = runLower(c);
+    std::wstring low = textLower(c);
     for (const wchar_t* v : { L"%programfiles%", L"%commonprogramfiles%" })
         for (size_t at, n = wcslen(v) - 1; (at = low.find(v)) != std::wstring::npos;) {
             c.insert(at + n, L"(x86)");
@@ -307,7 +302,7 @@ static DWORD runReadFolder(const RunUser& u, int si, const std::wstring& dir, st
         r.place = dir;
         r.on = runIsOn(off, r.entry);
         size_t dot = r.entry.rfind(L'.');
-        bool link = dot != std::wstring::npos && runLower(r.entry.substr(dot)) == L".lnk";
+        bool link = dot != std::wstring::npos && textLower(r.entry.substr(dot)) == L".lnk";
         if (link) r.name.resize(dot); // "Telegram.lnk" si chiama Telegram
         std::wstring path = dir + L"\\" + r.entry, args;
         if (link && runLink(path, r.target, args)) r.cmd = L"\"" + r.target + L"\"" + (args.empty() ? L"" : L" " + args);
@@ -571,11 +566,11 @@ static void runLiveCount() {
 }
 
 // --- la lettura presa dal thread dell'interfaccia ---------------------------------------------------------
-static std::wstring runIdOf(const RunInfo& i) { return std::to_wstring(i.src) + L"|" + runLower(i.entry); }
+static std::wstring runIdOf(const RunInfo& i) { return std::to_wstring(i.src) + L"|" + textLower(i.entry); }
 
 // L'exe cercato di una voce, e ciò che si legge da lui
 static void runTake(RunItem& v, RunInfo& i) {
-    if (v.name != i.name) { v.name = std::move(i.name); v.lower = runLower(v.name); }
+    if (v.name != i.name) { v.name = std::move(i.name); v.lower = textLower(v.name); }
     v.publisher = std::move(i.publisher);
     v.exe = std::move(i.exe);
 }

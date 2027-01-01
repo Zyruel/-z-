@@ -92,6 +92,7 @@ struct ProcInfo {
     std::wstring svc;      // i servizi che ospita, separati da ", "
     int tcp = 0;
     bool hasWin = false;
+    bool net = false;      // solo con fresh, come il percorso
 };
 struct ProcSnap {
     uint64_t gen = 0;
@@ -126,6 +127,7 @@ struct ProcReader {
     int cpus = 1;
     std::vector<std::pair<std::wstring, std::wstring>> devs; // \Device\HarddiskVolumeN → C:
     bool devsFresh = false; // devs già riletta in questo giro
+    signed char slow[26];   // le unità di rete e ottiche, per lettera (procSlow): -1 non ancora chiesto in questo giro
     // Le tabelle in più di un giro, per PID (solo se servono, g_procWant); i vettori restano tra un giro
     // e l'altro per non riallocare
     std::unordered_map<DWORD, std::wstring> svc;
@@ -176,6 +178,22 @@ static std::wstring procPath(ProcReader& r, DWORD pid) {
     // Registry e MemCompression: Windows dà un nome, non un file; aperto come percorso varrebbe nella nostra cartella
     if (!wmemchr(b, L'\\', info.ImageName.len / 2)) return std::wstring();
     return procDosPath(r, b, info.ImageName.len / 2);
+}
+// L'exe è su una rete o su un disco ottico (appSlowPath), chiesto a Windows una volta per unità e per giro: alla prima
+// lettura i processi nuovi sono tutti
+static bool procSlow(ProcReader& r, const std::wstring& p) {
+    wchar_t c = p.size() > 1 && p[1] == L':' ? (wchar_t)(p[0] & ~0x20) : 0;
+    if (c < L'A' || c > L'Z') return appSlowPath(p);
+    signed char& s = r.slow[c - L'A'];
+    if (s < 0) s = appSlowPath(p);
+    return s > 0;
+}
+// Un processo lanciato con il nome corto (C:\PROGRA~1\…) è lo stesso exe: il percorso intero, se il disco è di questo PC
+static void procLongPath(std::wstring& p) {
+    wchar_t b[1024];
+    if (p.find(L'~') == std::wstring::npos) return;
+    DWORD n = GetLongPathNameW(p.c_str(), b, 1024);
+    if (n && n < 1024) p.assign(b, n);
 }
 
 // --- le tabelle in più: servizi, connessioni, finestre --------------------------------------------------
@@ -281,6 +299,7 @@ static void procsRead(ProcReader& r) {
     std::unique_ptr<ProcSnap> s(new ProcSnap);
     LONG st = -1;
     r.devsFresh = false;
+    std::fill(r.slow, r.slow + 26, (signed char)-1);
     if (r.buf.empty()) r.buf.resize(1 << 20); // qui e non alla partenza: il thread dell'interfaccia non tocca 1 MB prima del primo frame
     for (int tries = 0; tries < 4; tries++) {
         ULONG need = 0;
@@ -358,6 +377,8 @@ static void procsRead(ProcReader& r) {
                     if (e.ImageName.buf) i.name.assign(e.ImageName.buf, e.ImageName.len / 2);
                     else i.name = pid == 4 ? L"System" : L"?";
                     i.path = procPath(r, pid);
+                    i.net = procSlow(r, i.path);
+                    if (!i.net) procLongPath(i.path);
                 }
                 // In un giro troppo vicino un processo noto tiene i tempi di prima; uno nuovo non entra
                 // (prevAt resta quello vecchio: la sua differenza al giro dopo sarebbe divisa per troppo),
@@ -584,10 +605,13 @@ static void onProcs(ProcSnap* raw) {
             p.key = i.key;
             p.pid = i.pid;
             p.name = i.fresh ? std::move(i.name) : L"?";
-            p.lower = p.name;
-            if (!p.lower.empty()) CharLowerBuffW(&p.lower[0], (DWORD)p.lower.size());
+            p.lower = textLower(p.name);
             p.path = std::move(i.path);
-            p.appKey = p.path.empty() ? p.name : p.path; // il gruppo App: lo stesso exe, la stessa chiave
+            p.net = i.net;
+            { // il gruppo App: lo stesso exe, la stessa chiave
+                const std::wstring& app = p.path.empty() ? p.name : p.path;
+                p.appKey = A.appKeys.emplace(textLower(app), app).first->second;
+            }
             if (!p.path.empty()) { // la descrizione di quell'exe è già stata letta: niente lavoro per il thread
                 auto d = A.descByPath.find(p.path);
                 if (d != A.descByPath.end()) { p.desc = d->second; p.have |= EX_DESC; }

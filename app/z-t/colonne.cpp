@@ -3,6 +3,12 @@
 // colonne, dei gruppi e del filtro di una colonna. Le regole: docs/z-t/DESIGN.md §4; la tabella, i
 // gruppi e i menu sono del motore (core/table.h, table-cols.cpp, table-rows.cpp).
 
+// Il testo in minuscolo, per confrontare senza badare alle maiuscole (nomi, percorsi)
+static std::wstring textLower(std::wstring s) {
+    if (!s.empty()) CharLowerBuffW(&s[0], (DWORD)s.size());
+    return s;
+}
+
 // --- il testo delle celle ----------------------------------------------------------------------------
 // Uno zero si scrive vuoto (DESIGN §4), così l'occhio va su chi consuma. Ogni funzione scrive in buf
 // (31 caratteri) e dà quanti ne ha scritti, 0 per una cella vuota
