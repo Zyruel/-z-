@@ -440,10 +440,32 @@ scelte.
     e Processo (i servizi ospitati dallo stesso svchost). *Deciso.*
   - **Azioni** (menu del tasto destro): Avvia, Ferma, Riavvia, solo quelle che cambiano qualcosa
     sulle righe scelte (§5); solo con i diritti, altrimenti l'avviso dei diritti (sotto, e §5). Un
-    servizio già in avvio o in arresto dà "È in corso un avvio o un arresto" (*Proposta*). Un servizio che non si ferma (altri dipendono da lui, o non accetta
-    l'arresto) dà l'errore con `notice`. Il tipo di avvio non si cambia. Avvia, Ferma, Riavvia e
-    Vai al processo sono solo nel menu, senza scorciatoia: un tasto premuto per sbaglio fermerebbe
-    un servizio di sistema. *Deciso.*
+    servizio che non si ferma (altri dipendono da lui, o non accetta l'arresto) dà l'errore con
+    `notice`. Il tipo di avvio non si cambia. *Deciso.*
+    - **Un'azione che adesso non vale:** un servizio già in avvio o in arresto dà "È in corso un
+      avvio o un arresto"; Avvia su uno in pausa dice che Riavvia lo fa ripartire. *Proposta.*
+    - **Senza scorciatoia:** Avvia, Ferma, Riavvia e Vai al processo sono solo nel menu, perché un
+      tasto premuto per sbaglio fermerebbe un servizio di sistema. *Deciso.*
+  - **Un'azione è finita quando Windows dice lo stato chiesto.** Se non ci arriva, l'avviso dice in
+    che stato è rimasto il servizio e perché ("… è rimasto fermo: Windows lo sta eliminando", "… si
+    è avviato e poi si è fermato (errore 1067)", "… si sta ancora fermando"); con più righe dice chi
+    è riuscito e ogni motivo di chi no. Ogni riga si libera quando il suo servizio ha finito.
+    *Proposta.*
+    - **Riavvia** non ferma ciò che sa di non poter riavviare (Disabilitato, letto subito prima), e
+      ciò che ha fermato lo riavvia o lo dice. Con un arresto oltre 20 s avvisa ("[z]t lo riavvia
+      appena è fermo") e aspetta fino a 2 minuti. *Proposta.*
+    - **Con più righe** chi dipende da un altro servizio scelto si ferma prima di lui e si avvia
+      dopo. Chi dipende e non è scelto non si tocca: il servizio resta com'è, e l'avviso lo dice.
+      *Proposta.*
+    - **Chiudere [z]t con un'azione in corso:** la finestra sparisce e il processo esce quando
+      l'azione è finita, al più dopo un minuto; un riavvio non ancora cominciato non parte. Se non
+      riesce lo dice un avviso a comparsa. Riaprire [z]t intanto fa tornare la stessa finestra; se
+      quella ha i diritti e il nuovo no, Windows non lo permette e se ne apre un'altra. *Proposta.*
+  - **Avvio, Account e Percorso** cambiati da fuori si vedono entro circa mezzo minuto, subito per
+    un servizio che cambia stato o dopo un'azione. *Proposta.*
+  - **Un salto a un processo che non si vede** (Vai al processo, i collegamenti del dettaglio) dice
+    il motivo vero: il filtro lo nasconde, è in un gruppo chiuso, non è ancora nell'elenco, non c'è
+    più. *Proposta.*
   - **L'avviso dei diritti** è "Servizi: servono i diritti di amministratore" con lo scudo del font
     di icone davanti (l'avviso con un'icona del motore): il carattere 🛡 nel font del testo esce come
     un quadratino. Lo scudo è anche negli altri avvisi dei diritti: le App di avvio, "Accesso negato

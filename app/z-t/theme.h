@@ -30,11 +30,13 @@ constexpr double LOG_SVC = 200;
 // La configurazione di un servizio (avvio, account, percorso) si rilegge a turno: SVC_CFG_TURN per giro, 4 ms
 // al secondo sul thread (misurati il 01/01/2027), e mezzo minuto per vedere un cambio su 300 servizi
 constexpr int SVC_CFG_TURN = 10;
-// Azioni sui servizi (DESIGN §7): Riavvia aspetta che il servizio sia fermo al più SVC_STOP_WAIT ms,
-// guardando ogni SVC_POLL; dopo l'azione la lettura ha SVC_HOLD ms per dire lo stato nuovo, e fino ad
-// allora la riga dice "Avvio…" o "Arresto…" (una lettura già partita è di prima). Il lavoro sul suo
-// thread oltre LOG_SVC_ACT ms va nel registro
-constexpr int SVC_STOP_WAIT = 20000, SVC_POLL = 100;
+// Azioni sui servizi (DESIGN §7): il thread guarda ogni SVC_POLL ms. Senza progressi per SVC_SLOW un arresto o
+// un avvio si dice ancora in corso e l'azione finisce; Riavvia lo dice e aspetta ancora, fino a SVC_GIVEUP.
+// Anche con dei progressi, al più SVC_MAX per passaggio. Un servizio avviato si guarda per altri SVC_SETTLE:
+// chi parte male cade subito. Chiudendo [z]t si aspetta al più SVC_CLOSE_WAIT
+constexpr int SVC_POLL = 100, SVC_SLOW = 20000, SVC_GIVEUP = 120000, SVC_MAX = 300000, SVC_SETTLE = 500, SVC_CLOSE_WAIT = 60000;
+// Dopo l'azione la lettura ha SVC_HOLD ms per dire lo stato nuovo, e fino ad allora la riga dice "Avvio…" o
+// "Arresto…" (una lettura già partita è di prima). Il lavoro sul suo thread oltre LOG_SVC_ACT ms va nel registro
 constexpr double SVC_HOLD = 3000, LOG_SVC_ACT = 2000;
 // Lettura dei processi (DESIGN §8): la seconda presto, perché la CPU è la differenza tra due letture,
 // poi una al secondo. Una lettura con la precedente più vecchia di READ_STALE periodi (dopo una

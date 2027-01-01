@@ -43,6 +43,13 @@ static bool otherInstance() {
     ULONGLONG until = GetTickCount64() + ui::FWD_WAIT;
     while (!(w = FindWindowW(ZF_ID, nullptr)) && GetTickCount64() < until) Sleep(ui::FWD_POLL);
     if (!w) return false; // il primo non ha fatto la finestra: questo va avanti da solo
+    // Chiuso, ma aspetta la fine di un'azione sui servizi: si fa tornare. Se non torna (è appena uscito, o ha i
+    // diritti e Windows non lascia passare la richiesta) questo va avanti da solo
+    if (GetPropW(w, kClosingProp)) {
+        if (!ShowWindowAsync(w, SW_SHOW)) return false;
+        while (IsWindow(w) && !IsWindowVisible(w) && GetTickCount64() < until) Sleep(ui::FWD_POLL);
+        if (!IsWindowVisible(w)) return false;
+    }
     if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE); // senza aspettare: il primo [z]t può essere fermo
     SetForegroundWindow(w);
     return true;
@@ -83,6 +90,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             for (wchar_t c : k) ok = ok && (iswalnum(c) || c == L'-' || c == L'_');
             if (ok) g_runTest = k;
         }
+        // I servizi da un file, in memoria (devservizi.cpp)
+        else if (!wcsncmp(__wargv[i], L"--servizi-finti=", 16)) { g_fakeFile = __wargv[i] + 16; fakeLoad(); }
         // Il blocco della build di prova (devguard.cpp), tolto per i processi: solo a mano, mai in uno script
         else if (!wcscmp(__wargv[i], L"--processi-veri")) g_devRealProcs = true;
 #endif
@@ -264,6 +273,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             }
         }
     }
+    // L'avviso di un'azione sui servizi non riuscita a finestra chiusa (svcCloseTell) vive con il processo:
+    // si aspetta che sparisca, anche se [z]t sta per riaprirsi (in [z]f no: lì l'avviso non dice di un servizio fermo)
+    if (g_instance && popupNoticeBusy()) { CloseHandle(g_instance); g_instance = nullptr; } // intanto un altro [z]t può partire
+    while (popupNoticeBusy()) Sleep(ui::POPNOTICE_POLL);
     coreStateFree();
     stateDelete(t_app);
     t_ui = nullptr;

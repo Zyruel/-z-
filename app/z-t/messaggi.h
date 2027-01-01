@@ -11,7 +11,7 @@
 #define WM_APP_EXTRA   (WM_APP + 5) // un lotto delle letture lente per le colonne (dettaglio.cpp, extraRun): lParam ExtraRes*
 #define WM_APP_HOLD    (WM_APP + 6) // chi tiene aperto il percorso del filtro (aperti.cpp, holdRun): lParam HoldRes*
 #define WM_APP_SVCS    (WM_APP + 7) // una lettura dei servizi (servizi.cpp): lParam SvcSnap*
-#define WM_APP_SVCDONE (WM_APP + 8) // l'esito di Avvia, Ferma o Riavvia, su un thread (servizi.cpp): lParam SvcDone*
+#define WM_APP_SVCDONE (WM_APP + 8) // i passaggi e l'esito di Avvia, Ferma o Riavvia, su un thread (servizi-azioni.cpp): lParam SvcDone*
 #define WM_APP_RUNS    (WM_APP + 9) // una lettura delle App di avvio (run.cpp): lParam RunSnap*
 #define WM_APP_RUNDONE (WM_APP + 10) // l'esito di Accendi o Spegni, su un thread (run.cpp): lParam RunDone*
 #define WM_APP_RUNNET  (WM_APP + 11) // un exe di un'App di avvio che sta su un altro PC (run.cpp): lParam RunNetDone*

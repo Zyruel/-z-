@@ -481,7 +481,7 @@ peggiori (`statsToggle`, e `appStatsReset`).
   un `HoverFade` (`A.perf.flash`) spegne il fondo `C_HOVER` con `TAU_HOVER_OUT`. I totali hanno
   l'hover della barra laterale con gli indici dopo le parti (`sideHoverAt`, `PART_COUNT + TOT_*`).
 
-### Servizi (`servizi.cpp`)
+### Servizi (`servizi.cpp`, `servizi-azioni.cpp`)
 
 - **La lettura** è un lavoro periodico (`WorkEvery`, `svcRead`), che parte dopo il primo frame
   (`svcStart`): `EnumServicesStatusEx` (tutti i servizi Win32, con stato e PID) a ogni giro. Un giro
@@ -496,17 +496,37 @@ peggiori (`statsToggle`, e `appStatsReset`).
 - **La presa** (`onSvcs`) mette i valori per nome; la selezione (della tabella che si vede o di
   quella salvata) segue sempre il numero dei servizi.
 - **Le azioni** (Avvia, Ferma, Riavvia: `svcAct`, `svcActRun`, `onSvcDone`) su un thread con
-  `workStart`: `OpenService` con i soli diritti che servono, `StartService`,
-  `ControlService(SERVICE_CONTROL_STOP)`; Riavvia aspetta Fermo guardando ogni `SVC_POLL` fino a
-  `SVC_STOP_WAIT`. La riga dice subito "Avvio…"/"Arresto…" (`Svc::act`, `svcActHold` dentro
-  `onSvcs`) finché la lettura non dà lo stato nuovo o passano `SVC_HOLD` dalla fine del thread; chi
-  non riesce torna com'era. Gli errori in parole (`svcErrText`) con `notice`; senza diritti nessun
-  tentativo, l'avviso dei diritti. Il menu (`menuSvcRows`, `azioni.cpp`) mostra solo le azioni che
-  cambiano qualcosa sulle righe scelte.
-- **Vai al processo** (menu e doppio clic sulla cella PID): `partShow(PART_PROCS)` e `cursorTo` sul
-  processo con quel PID. Il PID si disegna in `C_ACCENT` (`drawSvcRow`) e sul suo testo il cursore è
-  la mano (`svcPidAt`, `A.svcPidHover`, controllato anche a ogni frame perché un servizio che si
-  ferma lo perde); un servizio fermo non ne ha. **Copia** (`svcCopy`) come `actCopy`.
+  `workStart`. `SvcRun` porta avanti tutti i servizi insieme, un passo ogni `SVC_POLL`, e ognuno tiene
+  lo stesso handle dall'inizio alla fine. Le fasi (`SP_*`): aspetta di potersi fermare, si ferma,
+  aspetta di potersi avviare, si avvia, si guarda ancora `SVC_SETTLE` (chi parte male cade subito).
+  Prima di ogni richiesta si legge lo stato: un passaggio già in corso si aspetta.
+  - **L'ordine tra gli scelti** viene da `EnumDependentServices` (`links`, `free`); gli altri non si
+    aspettano, e uno lento ferma solo chi dipende da lui.
+  - **I tempi massimi** contano dall'ultimo progresso (stato o checkpoint): `SVC_SLOW`, per Riavvia
+    `SVC_GIVEUP`, e in tutto `SVC_MAX` per passaggio. Il tempo in cui una chiamata di Windows blocca
+    il thread vi conta poco (`SvcRun::clock`).
+  - **I messaggi** (`SvcDone::what`): ora si avvia, ha finito (la riga si libera con lo stato letto
+    dal thread), ci mette molto, e la fine con l'esito di tutti (`SO_*`), da cui l'avviso
+    (`svcReport`).
+  - La riga dice subito "Avvio…"/"Arresto…" (`Svc::act`, `svcActHold` dentro `onSvcs`) finché la
+    lettura non dà lo stato nuovo o passano `SVC_HOLD` dalla fine del thread. Senza diritti nessun
+    tentativo, l'avviso dei diritti. Il menu (`menuSvcRows`, `azioni.cpp`) mostra solo le azioni che
+    cambiano qualcosa sulle righe scelte.
+- **La chiusura con un'azione in corso** (`A.svcJobs`): `WM_CLOSE` chiama `closeWaitStart`, lo
+  stesso dello scambio dell'exe; la finestra si nasconde (`UI.closePending`) e `closeIfIdle` la
+  distrugge a lavoro finito, o `TIMER_SVCCLOSE` dopo `SVC_CLOSE_WAIT`. Un esito non riuscito va in
+  un avviso a comparsa (`svcCloseTell`), che `wWinMain` aspetta anche prima di riaprirsi per un
+  aggiornamento, e nel registro; oltre il tempo ci sono anche gli esiti già arrivati (`A.svcFails`).
+  Un altro `z-t.exe` vede `kClosingProp` sulla finestra e la fa tornare (`otherInstance`,
+  `closeWaitUndo`); se Windows non lascia passare la richiesta (la finestra ha i diritti) si apre da
+  solo.
+- **Vai al processo** (menu e doppio clic sulla cella PID): `partShow(PART_PROCS)` e `procGoto` sul
+  processo con quel PID, la stessa dei collegamenti del dettaglio, che dice perché una riga non si
+  vede. Un PID che non c'è è finito, o non ancora letto se l'ha portato una lettura dei servizi più
+  nuova di quella dei processi (`Svc::pidGen`). Il PID si disegna in `C_ACCENT` (`drawSvcRow`) e sul
+  suo testo il cursore è la mano (`svcPidAt`, `A.svcPidHover`, controllato anche a ogni frame perché
+  un servizio che si ferma lo perde); un servizio fermo non ne ha. **Copia** (`svcCopy`) come
+  `actCopy`.
 
 *Misurato* (12/12/2026, build di prova MSVC, senza diritti, 292 servizi, 130–131 avviati; F12 e
 `--prova-avvio`):
@@ -665,10 +685,15 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 - **Il rifiuto di chi Windows non lascia terminare** si prova senza diritti (`zt-blocco-prova.py`) con
   `processo-prova.exe protetto`, anche con una finestra: `devAsk` 38 dice l'avviso che si vede, 39 la
   frase della lista vuota.
-- **I servizi finti:** sette `z-t-prova-*` (`processo-prova.exe servizio <nome>`, avvio solo su
-  richiesta), tolti sempre alla fine; se ne esiste già uno, lo script si ferma. Girano come SYSTEM, e
-  gli eseguibili restano aperti in sola lettura finché i servizi ci sono. Se lo script è stato chiuso
-  da fuori, `--togli` rimuove quelli rimasti con l'eseguibile in `build\`.
+- **Un gestore dei servizi in memoria** (`devservizi.cpp`): con `--servizi-finti=<file>` le funzioni
+  dei servizi di Windows rispondono da quel file; dei servizi veri si leggono solo i nomi degli
+  avviati, per la tabella dei processi (`svcEach`). Serve a provare senza diritti arresti lenti,
+  servizi che cadono, dipendenze e la chiusura a metà (`prove\zt-servizi-prova.py`); `ZF_FRETTA=<n>`
+  divide i tempi massimi delle azioni.
+- **I servizi finti sul gestore vero:** sette `z-t-prova-*` (`processo-prova.exe servizio <nome>`,
+  avvio solo su richiesta), tolti sempre alla fine; se ne esiste già uno, lo script si ferma. Girano
+  come SYSTEM, e gli eseguibili restano aperti in sola lettura finché i servizi ci sono. Se lo
+  script è stato chiuso da fuori, `--togli` rimuove quelli rimasti con l'eseguibile in `build\`.
 - **Argomenti:** `--solo <nomi>` sceglie le prove; `--riavvio` aspetta lo `z-t-dev` riaperto coi
   diritti da `prove\zt-diritti-riavvio.py` (senza diritti: le due richieste di «Riavvia come
   amministratore»); `--csrss` aggiunge il solo Canc su `csrss.exe`, dopo aver visto il blocco
@@ -688,7 +713,9 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/prestazioni.cpp` | Prestazioni: la storia dei grafici (`perfPush`), il costo delle letture (`perfCost`), la pagina (`perfPlace`, `perfDraw`), lo scorrimento, il mouse e i tooltip, "Per processore", il clic su un totale (`perfFocus`) |
 | `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo; `partCompact`, comune alle parti |
 | `app/z-t/devguard.cpp` | il blocco della build di prova (`ZF_DEV`): quali processi, servizi e chiavi di avvio si possono toccare, il rifiuto con avviso e registro |
-| `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e `partViewRebuild`, comune a Servizi e App di avvio |
+| `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, Vai al processo (`procGoto`), Copia; il cambio di parte (`partSwap`, `partShow`) e `partViewRebuild`, comune a Servizi e App di avvio |
+| `app/z-t/servizi-azioni.cpp` | Avvia, Ferma e Riavvia: il thread (`SvcRun`), l'esito e il suo avviso, la finestra chiusa che aspetta la fine (`closeWaitStart`, `closeIfIdle`) |
+| `app/z-t/devservizi.cpp` | il gestore dei servizi in memoria per le prove (`ZF_DEV`, `--servizi-finti`) |
 | `app/z-t/pacchetti.cpp` | le App di avvio in pacchetto: lo stato dal registro, i pacchetti di una famiglia, il manifesto (`pkgRead`), in sola lettura |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, gli exe di un altro PC su un altro, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio), gli argomenti per riaprire [z]t com'è (`restartViewArgs`: diritti e aggiornamento) |

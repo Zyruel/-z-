@@ -654,9 +654,14 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
     } else if (wp == 51) { // lp 1: i gesti non saltano i processi finiti (come in z-t.exe, dove il blocco non c'è)
         g_devKeepGone = lp != 0;
         r = 1;
-    } else if (wp == 52) { // lp 1: le letture non si prendono più, la tabella resta com'è (un processo finito non è ancora sparito)
-        g_devFreeze = lp != 0;
+    } else if (wp == 52) { // lp 1: le letture dei processi non si prendono più, la tabella resta com'è (un processo
+                           // finito non è ancora sparito); 2: quelle dei servizi; 0: come prima
+        g_devFreeze = lp;
         r = 1;
+    } else if (wp == 60) { // i servizi finti si rileggono dal loro file (devservizi.cpp)
+        if (!g_fakeFile.empty()) { fakeLoad(); r = 1; }
+    } else if (wp == 61) { // lo scorrimento della tabella che si vede, in pixel, + 1
+        r = (LRESULT)A.scrollY + 1;
     } else if (wp == 54) { // il centro del lp-esimo collegamento a un processo del pannello, 0 se non c'è
         int n = 0;
         for (const DetLink& l : A.detLinks)
@@ -1135,6 +1140,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             UI.dirty = true;
         } else if (wp == TIMER_CLOSE) {
             actCloseTimer();
+        } else if (wp == TIMER_SVCCLOSE) {
+            svcCloseExpired();
         } else if (wp == TIMER_DETAIL) {
             detailTimer();
         } else if (wp == TIMER_HOLD) {
@@ -1182,13 +1189,14 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     // Uscire durante lo scambio dell'exe (il consenso di Windows aperto) lascerebbe l'exe rinominato e il nuovo
-    // non arrivato: la finestra sparisce e il processo esce quando lo scambio è finito (appUpdateSwapEnded)
+    // non arrivato: la finestra sparisce e il processo esce quando lo scambio è finito (appUpdateSwapEnded). Lo
+    // stesso con un'azione sui servizi in corso (servizi-azioni.cpp)
     case WM_CLOSE:
-        if (updSwapRunning()) {
-            UI.closePending = true;
-            ShowWindow(hwnd, SW_HIDE);
-            return 0;
-        }
+        if (UI.closePending) return 0; // sta già aspettando
+        if (updSwapRunning() || A.svcJobs) { closeWaitStart(); return 0; }
+        break;
+    case WM_SHOWWINDOW:
+        if (wp) closeWaitUndo();
         break;
     case WM_DESTROY:
 #ifdef ZF_DEV
@@ -1244,9 +1252,7 @@ static void appResized() {
 }
 static void appDpiChanged() { layout(); }
 // Lo scambio dell'exe è finito, riuscito o no: una finestra chiusa che aspettava per uscire esce adesso
-static void appUpdateSwapEnded() {
-    if (UI.closePending) DestroyWindow(UI.hwnd);
-}
+static void appUpdateSwapEnded() { closeIfIdle(); }
 static void appStatsRows(StatsRows& s, int part) {
     if (part == STATS_TOP) {
         s.head(L"Processi");
@@ -1276,7 +1282,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row2(L"lettura (thread)", A.svcMs, A.svcMax);
         s.row2(L"configurazione (thread)", A.svcCfgMs, A.svcCfgMax); // dei servizi di quel giro, con la parte che si vede
         s.row2(L"presa (interfaccia)", A.svcMergeMs, A.svcMergeMax);
-        s.row2(L"azione (thread)", A.svcActMs, A.svcActMax); // Avvia, Ferma, Riavvia: Riavvia aspetta il servizio
+        s.row2(L"azione (thread)", A.svcActMs, A.svcActMax); // Avvia, Ferma, Riavvia, fino allo stato chiesto
         s.head(L"App di avvio");
         s.rowf(L"app di avvio", L"%d · accese %d", (int)A.runs.size(), A.runLive);
         s.row2(L"lettura (thread)", A.runMs, A.runMax); // registro, cartelle, la versione di ogni exe

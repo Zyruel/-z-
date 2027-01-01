@@ -202,6 +202,7 @@ struct Svc {
     // non dà lo stato nuovo. actBusy: il thread ci lavora; dopo, la lettura ha fino a actUntil per dirlo
     uint8_t act = SVA_NONE, actFrom = SS_STOP; // actFrom: lo stato di prima, se l'azione non riesce
     bool actBusy = false;
+    bool actUp = false;        // Riavvia: il servizio si è fermato, adesso si avvia
     double actUntil = 0;
 };
 
@@ -293,7 +294,10 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     double svcMs = 0, svcMax = 0;       // una lettura sul thread
     double svcCfgMs = 0, svcCfgMax = 0; // di cui la configurazione dei servizi di quel giro
     double svcMergeMs = 0, svcMergeMax = 0; // la stessa presa dal thread dell'interfaccia
-    double svcActMs = 0, svcActMax = 0;     // Avvia, Ferma, Riavvia sul loro thread (Riavvia aspetta il servizio)
+    double svcActMs = 0, svcActMax = 0;     // Avvia, Ferma, Riavvia sul loro thread, fino allo stato chiesto
+    int svcJobs = 0;           // le azioni sui servizi in corso: la finestra chiusa le aspetta (closeIfIdle)
+    bool svcLate = false;      // oltre SVC_CLOSE_WAIT: non le aspetta più
+    std::vector<std::pair<std::wstring, std::wstring>> svcFails; // nome ed esito di chi non è riuscito, finché l'azione non finisce
 
     // Le app di avvio (run.cpp): lette su un thread a ogni apertura della parte e dopo ogni scrittura
     std::vector<RunItem> runs;
@@ -572,7 +576,9 @@ static void perfEachToggle();                       // prestazioni.cpp: apre o c
 static void tipMouseMove(int x, int y);             // input.cpp
 
 // I timer della finestra (WM_TIMER); i comandi stanno sopra, con i loro id
-enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD, TIMER_LOADING };
+enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD, TIMER_LOADING, TIMER_SVCCLOSE };
+// Sulla finestra chiusa che aspetta la fine di un'azione sui servizi (closeWaitStart, servizi-azioni.cpp): la legge un altro [z]t
+static const wchar_t kClosingProp[] = L"" ZF_ID L"-chiude";
 // I tooltip di [z]t (quelli della tabella sono del motore, da TIP_TABLE)
 // lo scudo dei diritti; una riga (index: la riga di A.procs); nel pannello di dettaglio il percorso, un collegamento a un
 // altro processo, il bordo da trascinare e il titolo dei file aperti; un'intestazione di gruppo (index: il gruppo di A.groups);

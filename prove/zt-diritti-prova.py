@@ -806,8 +806,100 @@ def prova_riavvio():
             ctypes.windll.kernel32.WaitForSingleObject(img.h, 8000)
 
 
+def configura(nome, tipo=0xFFFFFFFF, come=None):
+    """Il tipo di avvio di un servizio finto, o i suoi tempi (processo-prova.cpp, modo servizio)."""
+    with Svc(nome) as s:
+        riga = '"%s" servizio %s %s' % (B["PROVA"], nome, come) if come is not None else None
+        if not A.ChangeServiceConfigW(s.h, 0xFFFFFFFF, tipo, 0xFFFFFFFF, riga, None, None, None, None, None, None):
+            raise B["Fermo"]("%s non configurato" % nome)
+
+
+def prova_azioni_finite(w):
+    """Prompt 237: i casi di prove/zt-servizi-prova.py che contano, sul gestore dei servizi vero."""
+    parte(w, 2)
+    # cade appena avviato
+    configura(A1, come="avvio=300 cade=100")
+    scegli_svc(w, A1, [A1])
+    voce(w, CMD_START, None)
+    a = aspetta_avviso(w, "1067")
+    ok("Avvia un servizio che cade subito: l'avviso lo dice, con l'errore", "si è fermato" in a and "1067" in a, a)
+    # Riavvia un Disabilitato avviato
+    configura(SPENTO, SVC_DEMAND)
+    pid = avvia_svc(SPENTO)
+    configura(SPENTO, SVC_DISABLED)
+    time.sleep(1.5)
+    scegli_svc(w, SPENTO, [SPENTO])
+    voce(w, CMD_RESTART, None)
+    a = aspetta_avviso(w, "disabilitato")
+    time.sleep(1.0)
+    with Svc(SPENTO) as s:
+        ok("Riavvia un Disabilitato: non si tocca, e lo dice", "disabilitato" in a and s.stato() == (RUNNING, pid), (a, s.stato(), pid))
+    # la base e chi dipende da lei, scelti insieme
+    avvia_svc(BASE)
+    avvia_svc(FIGLIO)
+    time.sleep(1.5)
+    filtra(w, PREFISSO)
+    visti = []
+    for cmd, parola, stato in ((CMD_STOP, "fermati", STOPPED), (CMD_START, "avviati", RUNNING), (CMD_RESTART, "riavviati", RUNNING)):
+        cursore_su(w, BASE)
+        w.con([0x10], DOWN)  # Maiusc: fino a figlio, la riga dopo
+        if cella(w, SC_KEY) != FIGLIO:
+            raise B["Fermo"]("la riga dopo la base non è figlio")
+        voce(w, cmd, [BASE, FIGLIO])
+        a = aspetta_avviso(w, "2 servizi " + parola, 20)
+        with Svc(BASE) as x, Svc(FIGLIO) as y:
+            visti.append((a == "2 servizi " + parola and x.stato()[0] == stato == y.stato()[0], a))
+    ok("Ferma, Avvia e Riavvia una base con chi dipende da lei, scelti insieme", all(v[0] for v in visti), visti)
+    # tolto da Windows mentre si ferma
+    avvia_svc(A3)
+    time.sleep(1.5)
+    scegli_svc(w, A3, [A3])
+    with Svc(A3) as s:
+        voce(w, CMD_RESTART, None)
+        aspetta(A3, STOP_PENDING, 3)
+        A.DeleteService(s.h)
+        a = aspetta_avviso(w, "rimasto fermo", 10)
+    ok("Riavvia un servizio tolto mentre si ferma: «è rimasto fermo», e perché", "eliminando" in a, a)
+    w.chiudi()
+    # un arresto lento, coi tempi massimi divisi per 10: l'avviso a 2 s
+    configura(A1, come="avvio=300 arresto=5000")
+    configura(A2, come="avvio=300 arresto=3000")
+    pid1, pid2 = avvia_svc(A1), avvia_svc(A2)
+    os.environ["ZF_FRETTA"] = "10"
+    try:
+        w2 = B["Finestra"](["--scala=1"])
+    finally:
+        del os.environ["ZF_FRETTA"]
+    try:
+        parte(w2, 2)
+        scegli_svc(w2, A1, [A1])
+        voce(w2, CMD_RESTART, None)
+        a = aspetta_avviso(w2, "appena è fermo")
+        b = aspetta_avviso(w2, "riavviato")
+        nuovo = aspetta(A1, RUNNING)
+        ok("Riavvia con un arresto lento: lo dice, aspetta e riavvia", "appena è fermo" in a and b == A1 + " riavviato" and nuovo not in (None, pid1), (a, b))
+        # chiuso a metà di un riavvio
+        scegli_svc(w2, A2, [A2])
+        voce(w2, CMD_RESTART, None)
+        aspetta(A2, STOP_PENDING, 3)
+        U.PostMessageW(w2.h, 0x10, 0, 0)
+        time.sleep(0.5)
+        nascosta, vivo = not U.IsWindowVisible(w2.h), w2.p.poll() is None
+        try:
+            w2.p.wait(10)
+        except subprocess.TimeoutExpired:
+            pass
+        nuovo = aspetta(A2, RUNNING, 2)
+        ok("[z]t chiuso a metà di un riavvio: la finestra sparisce, il servizio riparte, poi [z]t esce",
+           nascosta and vivo and w2.p.poll() is not None and nuovo not in (None, pid2), (nascosta, vivo, w2.p.poll(), nuovo))
+    finally:
+        w2.chiudi()
+
+
+# prova_azioni_finite per ultima: toglie a3 e cambia i tempi di a1 e a2
 PROVE = [prova_blocco, prova_ferma_avvia_riavvia, prova_dipendenti, prova_disabilitato, prova_piu_righe, prova_filtro_e_gruppi,
-         prova_pid, prova_impostazioni, prova_privilegio, prova_diagnosi, prova_chi_tiene_aperto, prova_apri_percorso, prova_admin_e_critico]
+         prova_pid, prova_impostazioni, prova_privilegio, prova_diagnosi, prova_chi_tiene_aperto, prova_apri_percorso, prova_admin_e_critico,
+         prova_azioni_finite]
 
 
 def main():

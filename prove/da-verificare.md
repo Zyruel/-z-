@@ -11,6 +11,16 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: le azioni sui servizi sul gestore vero (z-t-dev, gennaio 2027)
+
+Provate senza diritti sul gestore in memoria (`prove\zt-servizi-prova.py`, tutti i casi). Sul gestore di Windows
+vogliono un «Sì» di Zyruel ai diritti; lo script crea e toglie da sé i servizi finti e scrive in
+`build\diritti-prova.txt`. Da PowerShell, nella cartella della copia di [z]t, con le due build di prova compilate:
+
+- `Start-Process C:\Python314\python.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-I','-X','utf8',"$PWD\prove\zt-diritti-prova.py",'--solo','prova_ferma_avvia_riavvia,prova_dipendenti,prova_disabilitato,prova_piu_righe,prova_azioni_finite'`:
+  i gesti di base, un servizio che cade subito, Riavvia di un Disabilitato, base e dipendente scelti insieme, uno
+  tolto mentre si ferma, un arresto lento, [z]t chiuso a metà di un riavvio.
+
 ## [z]t: le righe grigie col mouse (z-t-dev, gennaio 2027)
 
 Vogliono lo schermo vero e il PC libero: sul desktop a parte (`prove\a-parte.py`) dicono «non provata».

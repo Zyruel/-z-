@@ -537,12 +537,12 @@ static void unfreezeCheck() {
 // --- la lettura presa dal thread dell'interfaccia --------------------------------------------------
 #ifdef ZF_DEV
 // Una prova di prove\zt-blocco-prova.py tiene ferma la tabella: un processo finito non è ancora sparito (devAsk)
-static bool g_devFreeze = false;
+static LPARAM g_devFreeze = 0; // 1: la tabella dei processi; 2: quella dei servizi (onSvcs)
 #endif
 static void onProcs(ProcSnap* raw) {
     std::unique_ptr<ProcSnap> s(raw);
 #ifdef ZF_DEV
-    if (g_devFreeze) return;
+    if (g_devFreeze == 1) return;
 #endif
     if (s->gen <= A.gen) return;
     if (!s->ok) { // una volta: lo stesso errore ogni secondo non dice niente di nuovo

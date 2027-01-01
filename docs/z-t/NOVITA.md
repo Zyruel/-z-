@@ -47,8 +47,11 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   da scegliere Nome breve, Descrizione, Account e Percorso; ordine, filtro per Stato e Avvio, gruppi
   per Stato, Avvio e Processo, come i processi. Dal menu del tasto destro Avvia, Ferma e Riavvia
   (con i diritti; la riga dice "Avvio…" o "Arresto…" finché non cambia), Vai al processo (anche con
-  un doppio clic sul PID, che si vede come un collegamento) e Copia. Gli avvisi che chiedono i
-  diritti di amministratore hanno lo scudo davanti.
+  un doppio clic sul PID, che si vede come un collegamento) e Copia. Un'azione è finita quando lo dice
+  Windows; se non riesce, l'avviso dice com'è rimasto il servizio e perché. Riavvia non ferma
+  un servizio disabilitato, che poi non ripartirebbe; se chiudi [z]t a metà, prima di uscire aspetta
+  che riparta, al più un minuto. Gli avvisi che chiedono i diritti di amministratore hanno lo scudo
+  davanti.
 - **App di avvio:** le voci di avvio del registro e delle cartelle Esecuzione automatica,
   dell'utente e di tutti, e le app in pacchetto (quelle del Microsoft Store), con nome, editore e dove
   stanno. L'interruttore le accende e le spegne con un clic, con Spazio sulle righe scelte o dal menu,

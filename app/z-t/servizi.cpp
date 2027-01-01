@@ -393,15 +393,14 @@ template <class Order, class Cell> static void partCopy(const std::vector<uint32
 // --- la lettura presa dal thread dell'interfaccia --------------------------------------------------------
 // Un servizio su cui un'azione è in corso: la riga dice "Avvio…" o "Arresto…" finché la lettura non dà lo
 // stato a cui l'azione porta, o finché SVC_HOLD non è passato dalla fine del thread. Riavvia dice
-// "Arresto…" finché il servizio non è fermo, poi "Avvio…"
+// "Arresto…" finché il thread non vede il servizio fermo, poi "Avvio…"
 static void svcActHold(Svc& v, double now) {
     if (!v.act) return;
-    uint8_t s = v.state;
-    bool reached = v.act == SVA_STOP ? s == SS_STOP : s == SS_RUN;
+    // Un avvio riuscito che la lettura dà fermo è caduto dopo: il thread l'ha visto avviato per SVC_SETTLE, quindi
+    // non è una lettura di prima
+    bool reached = v.state == SS_STOP || (v.act != SVA_STOP && v.state == SS_RUN);
     if (!v.actBusy && (reached || now > v.actUntil)) { v.act = SVA_NONE; return; }
-    if (v.act == SVA_START) v.state = SS_STARTING;
-    else if (v.act == SVA_STOP) v.state = SS_STOPPING;
-    else v.state = s == SS_STOP || s == SS_STARTING || (s == SS_RUN && !v.actBusy) ? SS_STARTING : SS_STOPPING;
+    v.state = v.act == SVA_START || (v.act == SVA_RESTART && v.actUp) ? SS_STARTING : SS_STOPPING;
 }
 
 // L'avviso dell'errore dei servizi, una volta per errore e solo con la parte che si vede: lo stesso errore ogni
@@ -414,6 +413,9 @@ static void svcErrSay() {
 
 static void onSvcs(SvcSnap* raw) {
     std::unique_ptr<SvcSnap> s(raw);
+#ifdef ZF_DEV
+    if (g_devFreeze == 2) return; // la tabella dice ancora lo stato di prima (devAsk 52)
+#endif
     if (s->gen <= A.svcGen) return;
     A.svcGen = s->gen;
     if (!s->ok) {
@@ -605,173 +607,9 @@ static void partShow(int p) {
     UI.dirty = true;
 }
 
-// --- Avvia, Ferma, Riavvia (DESIGN §7) ---------------------------------------------------------------------
-// Su un thread: Riavvia aspetta che il servizio sia fermo (fino a SVC_STOP_WAIT) e un servizio lento a
-// rispondere terrebbe fermo il thread dell'interfaccia. Il thread riceve i nomi (mai A.svcs) e dà l'esito di
-// ognuno. Il tipo di avvio non si cambia (DESIGN §7)
-struct SvcAct { HWND hwnd; int verb; std::vector<std::wstring> names; };
-struct SvcDone {
-    int verb = SVA_NONE;
-    std::vector<std::wstring> names;
-    std::vector<DWORD> errs; // per nome, 0: riuscito
-    double ms = 0;
-};
-ZF_WORK(WM_APP_SVCDONE, SvcDone)
-
-// Ferma il servizio aperto in h; wait: aspetta che sia fermo (Riavvia). Uno già fermo va bene
-static DWORD svcStopOne(SC_HANDLE h, bool wait) {
-    SERVICE_STATUS st = {};
-    if (!ControlService(h, SERVICE_CONTROL_STOP, &st)) {
-        DWORD e = GetLastError();
-        if (e != ERROR_SERVICE_NOT_ACTIVE) return e;
-    }
-    if (!wait) return 0;
-    double t0 = nowMs();
-    for (;;) {
-        SERVICE_STATUS_PROCESS sp = {};
-        DWORD n = 0;
-        if (!QueryServiceStatusEx(h, SC_STATUS_PROCESS_INFO, (BYTE*)&sp, sizeof(sp), &n)) return GetLastError();
-        if (sp.dwCurrentState == SERVICE_STOPPED) return 0;
-        if (nowMs() - t0 > ui::SVC_STOP_WAIT) return ERROR_SERVICE_REQUEST_TIMEOUT;
-        Sleep(ui::SVC_POLL);
-    }
-}
-
-static void svcActRun(std::unique_ptr<SvcAct> r) {
-    std::unique_ptr<SvcDone> d(new SvcDone);
-    d->verb = r->verb;
-    double t0 = nowMs();
-    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
-    DWORD scmErr = scm ? 0 : GetLastError();
-    DWORD access = r->verb == SVA_START ? SERVICE_START : r->verb == SVA_STOP ? SERVICE_STOP : SERVICE_STOP | SERVICE_START | SERVICE_QUERY_STATUS;
-#ifdef ZF_DEV
-    access |= SERVICE_QUERY_CONFIG; // il blocco della build di prova chiede a Windows l'eseguibile sull'handle
-#endif
-    for (std::wstring& name : r->names) {
-        DWORD e = scmErr;
-        if (scm) {
-            SC_HANDLE h = OpenServiceW(scm, name.c_str(), access);
-            if (!h) {
-                e = GetLastError();
-            } else {
-#ifdef ZF_DEV
-                if (!devServiceOk(h, name)) e = ERROR_ACCESS_DENIED; // subito prima di ControlService e StartServiceW
-#endif
-                if (!e && r->verb != SVA_START) e = svcStopOne(h, r->verb == SVA_RESTART);
-                if (!e && r->verb != SVA_STOP && !StartServiceW(h, 0, nullptr)) {
-                    e = GetLastError();
-                    if (e == ERROR_SERVICE_ALREADY_RUNNING) e = 0; // partito da solo nel frattempo: lo stato chiesto c'è
-                }
-                CloseServiceHandle(h);
-            }
-        }
-        d->names.push_back(std::move(name));
-        d->errs.push_back(e);
-    }
-    if (scm) CloseServiceHandle(scm);
-    d->ms = nowMs() - t0;
-    HWND h = r->hwnd;
-    workPost<WM_APP_SVCDONE>(h, d.release());
-}
-
+// --- copia, vai al processo ------------------------------------------------------------------------------
 static std::vector<uint32_t> svcRows(bool alive) { return partSelRows(A.svcs, alive); }
 
-// L'azione cambia qualcosa su v? Avvia un servizio fermo; Ferma e Riavvia uno avviato (anche in pausa). Non
-// uno su cui un'altra azione è in corso
-static bool svcActChanges(const Svc& v, int verb) {
-    if (v.act || v.gone) return false;
-    if (verb == SVA_START) return v.state == SS_STOP;
-    return v.state == SS_RUN || v.state == SS_PAUSED;
-}
-
-// Il comando, sulle righe scelte che cambiano (le altre restano com'erano). Senza diritti Windows rifiuta
-// quasi tutti i servizi: l'avviso dice come averli e la riga non mostra un cambio che non avverrà
-static void svcAct(int verb) {
-    std::vector<uint32_t> rows = svcRows(true);
-    if (rows.empty()) { partNoRows(); return; }
-#ifdef ZF_DEV
-    // Tutto o niente, sulla configurazione già letta (il thread dell'interfaccia non chiede a Windows); il
-    // controllo sull'handle lo rifà il thread (svcActRun) prima di agire
-    for (uint32_t row : rows)
-        if (!devServiceName(A.svcs[row].name) || !devServicePath(A.svcs[row].path.c_str())) { devRefuse(kDevRefusedSvc); return; }
-#endif
-    // Lo scudo come icona dell'avviso (drawNotice): il carattere 🛡 nel font del testo esce come un quadratino
-    if (!A.elevated) { notice(L"Servizi: servono i diritti di amministratore", false, IC_SHIELD); return; }
-    std::unique_ptr<SvcAct> r(new SvcAct{ A.hwnd, verb, {} });
-    for (uint32_t row : rows) if (svcActChanges(A.svcs[row], verb)) r->names.push_back(A.svcs[row].name);
-    if (r->names.empty()) {
-        bool busy = false, moving = false; // in avvio o arresto (anche non chiesto da [z]t): né già avviato né già fermo
-        for (uint32_t row : rows) {
-            busy = busy || A.svcs[row].act;
-            moving = moving || A.svcs[row].state == SS_STARTING || A.svcs[row].state == SS_STOPPING;
-        }
-        bool one = rows.size() == 1;
-        notice(busy ? L"Un'azione è già in corso" : moving ? L"È in corso un avvio o un arresto" : verb == SVA_START ? (one ? L"Già avviato" : L"Già avviati") : (one ? L"Già fermo" : L"Già fermi"), true);
-        return;
-    }
-    if (!workStart<svcActRun>(r)) { workStartFailed(L"Impossibile avviare l'azione"); return; }
-    double now = nowMs();
-    for (uint32_t row : rows) {
-        Svc& v = A.svcs[row];
-        if (!svcActChanges(v, verb)) continue;
-        v.actFrom = v.state;
-        v.act = (uint8_t)verb;
-        v.actBusy = true;
-        svcActHold(v, now); // "Avvio…" o "Arresto…" subito
-    }
-    UI.dirty = true;
-}
-
-static const wchar_t* const kSvcDone1[4] = { L"", L" avviato", L" fermato", L" riavviato" };
-static const wchar_t* const kSvcDoneN[4] = { L"", L" servizi avviati", L" servizi fermati", L" servizi riavviati" };
-static const wchar_t* const kSvcFail1[4] = { L"", L" non avviato", L" non fermato", L" non riavviato" };
-static const wchar_t* const kSvcFailN[4] = { L"", L" servizi non avviati", L" servizi non fermati", L" servizi non riavviati" };
-
-// Perché un servizio non ha cambiato stato, in parole (DESIGN §7: chi non si ferma lo dice l'avviso)
-static std::wstring svcErrText(const std::wstring& who, int verb, DWORD e) {
-    switch (e) {
-    case ERROR_ACCESS_DENIED: return L"Accesso negato a " + who;
-    case ERROR_DEPENDENT_SERVICES_RUNNING: return who + L" non si ferma: altri servizi avviati dipendono da lui";
-    case ERROR_INVALID_SERVICE_CONTROL: return who + L" non accetta l'arresto";
-    case ERROR_SERVICE_CANNOT_ACCEPT_CTRL: return who + L" adesso non accetta comandi";
-    case ERROR_SERVICE_DISABLED: return who + L" è disabilitato: non si avvia";
-    case ERROR_SERVICE_DEPENDENCY_FAIL: case ERROR_SERVICE_DEPENDENCY_DELETED: return who + L" non si avvia: un servizio da cui dipende non parte";
-    case ERROR_SERVICE_REQUEST_TIMEOUT: return who + L" non ha risposto in tempo";
-    case ERROR_SERVICE_DOES_NOT_EXIST: return who + L" non c'è più";
-    }
-    return who + kSvcFail1[verb] + L" (errore " + std::to_wstring(e) + L")";
-}
-
-// L'esito dal thread: chi non è riuscito torna com'era subito, chi è riuscito aspetta la lettura (SVC_HOLD),
-// che si chiede adesso invece che al giro dopo
-static void onSvcDone(SvcDone* raw) {
-    std::unique_ptr<SvcDone> d(raw);
-    double now = nowMs();
-    int ok = 0, fail = 0;
-    std::wstring okName, failText;
-    for (size_t i = 0; i < d->names.size(); i++) {
-        auto it = A.svcByName.find(d->names[i]);
-        Svc* v = it != A.svcByName.end() ? &A.svcs[it->second] : nullptr;
-        const std::wstring& who = v ? v->disp : d->names[i];
-        DWORD e = d->errs[i];
-        if (v) {
-            v->actBusy = false;
-            v->actUntil = now + ui::SVC_HOLD;
-            if (e) { v->act = SVA_NONE; v->state = v->actFrom; }
-        }
-        if (!e) { if (!ok++) okName = who; }
-        else if (!fail++) failText = svcErrText(who, d->verb, e);
-    }
-    A.svcActMs = d->ms;
-    A.svcActMax = std::max(A.svcActMax, d->ms);
-    if (d->ms > ui::LOG_SVC_ACT) hitchLog("azione sui servizi lenta (thread)", (unsigned)d->names.size(), d->ms);
-    if (fail) notice(fail == 1 ? failText : std::to_wstring(fail) + kSvcFailN[d->verb] + L" (" + failText + L")", false);
-    else if (ok) notice(ok == 1 ? okName + kSvcDone1[d->verb] : std::to_wstring(ok) + kSvcDoneN[d->verb], true);
-    if (A.svcReader) SetEvent(A.svcReader->wake);
-    UI.dirty = true;
-}
-
-// --- copia, vai al processo ------------------------------------------------------------------------------
 static void svcCopy() {
     wchar_t buf[32];
     partCopy(svcRows(false), kSvcColOrder, [&](uint32_t r, int c, std::wstring& s) {

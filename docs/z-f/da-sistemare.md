@@ -122,7 +122,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. **Scelta di Zyruel**
   (prompt 231: serve un meccanismo nuovo tra le due istanze): **A** (*Proposta*) lasciare com'è, il caso
   chiede di chiudere [z]t mentre il consenso è aperto e di riaprirlo prima di rispondere; **B** il secondo [z]t
-  manda al primo un messaggio registrato "rimostrati": il primo si rimostra e non esce a scambio finito.
+  manda al primo un messaggio registrato "rimostrati": il primo si rimostra e non esce a scambio finito. Dal
+  prompt 237 il meccanismo c'è, per la chiusura durante un'azione sui servizi (`kClosingProp`, `closeWaitUndo`,
+  `app/z-t/servizi-azioni.cpp`): per B basta mettere la proprietà anche durante lo scambio.
+- [ ] **[z]t: uscire da Windows a metà di un Riavvia può lasciare il servizio fermo** (`/code-review` del prompt 237,
+  dedotto dal codice). Nessuno gestisce `WM_QUERYENDSESSION`: chiudendo la sessione fra l'arresto e l'avvio il processo
+  muore e il servizio resta fermo fino a che qualcuno lo avvia (allo spegnimento non conta: i servizi ripartono col PC).
+  **Scelta di Zyruel:** **A** (*Proposta*) lasciare com'è, il caso è stretto; **B** chiedere a Windows di aspettare
+  (`ShutdownBlockReasonCreate`), cioè la sua schermata «un'app impedisce di uscire».
 - [ ] **[z]t: il secondo clic ricordato sull'interruttore si perde se si chiude subito** (`/code-review` del prompt 229,
   dedotto dal codice). La richiesta si scrive quando torna la prima (`onRunDone`, `app/z-t/run.cpp`): chiusa la finestra
   prima, la voce resta allo stato del primo clic. La scrittura dura meno di 1 ms: serve un registro fermo. Non corretto

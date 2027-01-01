@@ -22,8 +22,9 @@
 //           che si chiude con WM_CLOSE
 //   protetto [chiude|ignora]  come dorme (o con la finestra di quel modo), ma nessuno può terminarlo,
 //           sospenderlo, cambiargli priorità e affinità: il caso "accesso negato". Finisce quando esiste build\processo-prova.fine
-//   servizio <nome>  un servizio di Windows (prove\zt-diritti-prova.py, che lo crea e lo toglie, coi diritti): ci
-//           mette 2 s ad avviarsi e a fermarsi, così si vede «Avvio…» e «Arresto…»
+//   servizio <nome> [avvio=<ms>] [arresto=<ms>] [cade=<ms>]  un servizio di Windows (prove\zt-diritti-prova.py, che lo
+//           crea e lo toglie, coi diritti): ci mette 2 s, o i ms dati, ad avviarsi e a fermarsi, così si vede «Avvio…» e
+//           «Arresto…»; con cade si ferma da solo dopo quei ms, con l'errore 1067
 //   blocca <cartella>  come dorme, con la cartella letta da un ReadDirectoryChangesW sincrono che non torna
 //           finché nessuno la cambia: chi chiede il nome di quell'handle aspetta il lock dell'oggetto (232)
 //
@@ -119,8 +120,12 @@ static void block(const wchar_t* path) {
 // 15 minuti o quando esiste il file che dice di finire
 static SERVICE_STATUS_HANDLE g_svcStatus;
 static HANDLE g_svcStop;
-static void svcState(DWORD state) {
-    SERVICE_STATUS s = { SERVICE_WIN32_OWN_PROCESS, state, state == SERVICE_RUNNING ? (DWORD)SERVICE_ACCEPT_STOP : 0u, 0, 0, 0, 0 };
+static DWORD svcArg(const wchar_t* key, DWORD none) { // "chiave=ms" dopo il nome, nella riga di comando del servizio
+    for (int i = 3; i < __argc; i++) if (!wcsncmp(__wargv[i], key, wcslen(key))) return (DWORD)_wtoi(__wargv[i] + wcslen(key));
+    return none;
+}
+static void svcState(DWORD state, DWORD exit = 0) {
+    SERVICE_STATUS s = { SERVICE_WIN32_OWN_PROCESS, state, state == SERVICE_RUNNING ? (DWORD)SERVICE_ACCEPT_STOP : 0u, exit, 0, 0, 0 };
     s.dwWaitHint = 10000;
     SetServiceStatus(g_svcStatus, &s);
 }
@@ -133,12 +138,17 @@ static void WINAPI svcMain(DWORD, LPWSTR* argv) {
     g_svcStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_svcStatus || !g_svcStop) return;
     svcState(SERVICE_START_PENDING);
-    Sleep(2000);
+    Sleep(svcArg(L"avvio=", 2000));
     svcState(SERVICE_RUNNING);
+    if (const DWORD fall = svcArg(L"cade=", 0)) {
+        Sleep(fall);
+        svcState(SERVICE_STOPPED, ERROR_PROCESS_ABORTED);
+        return;
+    }
     for (ULONGLONG until = GetTickCount64() + 15 * 60 * 1000; GetTickCount64() < until && !stopFile();)
         if (WaitForSingleObject(g_svcStop, 500) == WAIT_OBJECT_0) break;
     svcState(SERVICE_STOP_PENDING);
-    Sleep(2000);
+    Sleep(svcArg(L"arresto=", 2000));
     svcState(SERVICE_STOPPED);
 }
 
