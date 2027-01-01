@@ -103,6 +103,8 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   finestra di prova sotto il mouse vero (il mouse non si muove); quello col mouse sopra la tabella la mette anche
   davanti alle altre, solo a PC libero. Con solo il desktop sotto il cursore, o per il caso «resta» con il PC in uso,
   dicono «non provata» ed escono con 1;
+- `zt-colonne-prova.py`: le colonne di [z]t con la finestra stretta, a soli messaggi (circa 45 s per scala;
+  `--caso <testo>`, `--scala <1.25>`);
 - `blocco-prova.py` (217): il blocco della build di prova (`app/z-f/devguard.cpp`), a soli messaggi: ogni
   gesto su una voce fuori dalla cartella delle prove la lascia com'era e dà l'avviso, lo stesso gesto
   dentro funziona; giunzione, collegamento fisico, percorsi scritti in altri modi, `--file-veri`, la
