@@ -95,6 +95,10 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   contiene nel nome, in 3–15 s invece di circa 2 minuti); vuole `build\processo-prova.exe` (`build.bat prova
   prove\processo-prova.cpp user32.lib advapi32.lib`), usa chiavi finte in `HKCU\Software\z-t-prova` e rimette
   `impostazioni.txt` di `z-t-dev`;
+- `zt-avvio-prova.py`: le App di avvio di [z]t, a soli messaggi, con chiavi, cartelle e manifesti finti in
+  `HKCU\Software\z-t-prova\avvio` (quelle vere solo lette): sorgenti che non si leggono, server spento, exe del
+  comando, app in pacchetto. Vuole `build\z-t-dev.exe` e `build\processo-prova.exe`, senza diritti; circa 3 minuti,
+  `--caso <testo>` (ripetibile) mentre si corregge;
 - `zt-blocco-prova.py` (218): il blocco della build di prova di [z]t (`app/z-t/devguard.cpp`), a soli messaggi: ogni
   gesto su una copia di `processo-prova.exe` con un altro nome o in un'altra cartella la lascia com'era e dà l'avviso,
   lo stesso gesto su `processo-prova.exe` funziona; servizi e app di avvio vere solo con la funzione che giudica.
@@ -103,6 +107,8 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   finestra di prova sotto il mouse vero (il mouse non si muove); quello col mouse sopra la tabella la mette anche
   davanti alle altre, solo a PC libero. Con solo il desktop sotto il cursore, o per il caso «resta» con il PC in uso,
   dicono «non provata» ed escono con 1;
+- `zt-colonne-prova.py`: le colonne di [z]t con la finestra stretta, a soli messaggi (circa 45 s per scala;
+  `--caso <testo>`, `--scala <1.25>`);
 - `blocco-prova.py` (217): il blocco della build di prova (`app/z-f/devguard.cpp`), a soli messaggi: ogni
   gesto su una voce fuori dalla cartella delle prove la lascia com'era e dà l'avviso, lo stesso gesto
   dentro funziona; giunzione, collegamento fisico, percorsi scritti in altri modi, `--file-veri`, la
