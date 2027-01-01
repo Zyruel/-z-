@@ -467,7 +467,7 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 | `core/shortcuts.cpp` | le scorciatoie: tasti (`ShortcutKey`, `K`), gruppi (`ShortcutGroup`), nome del tasto (`keyName`), il comando di un tasto (`shortcutCmd`), la scorciatoia di una voce di menu (`shortcutFor`, `shortcutsOf`); la tabella la dà l'app con `appShortcuts` |
 | `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, il pulsante a icona che apre solo un menu (`drawUiIconMenu`: la ˅ piccola sull'angolo dell'icona, col ritaglio del fondo; `uiIconMenuW` per impaginarlo; in [z]f i profili), `drawSwitch` (l'interruttore, con uno `anim` per interruttore dell'app: sotto zero niente animazione alla comparsa; in [z]f nelle opzioni), `drawTextRight`, la conferma sul posto (`confirmSet`, `confirmCancel`, `confirmHover`, `confirmKey` (un modificatore da solo, `keyIsModifier`, non annulla), `confirmPress`, `confirmDraw`, `confirmAt`: stato in `UI.confirm`, regole in `docs/core/DESIGN.md` §7), `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec`; a richiesta la casella di ricerca (`menuFilter`, `menuQueryChanged`, `menuChar`, `menuInsert`, `menuFieldPress`; il richiamo `appMenuQuery`) |
-| `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, che con `TableCols::hideUnfit` acceso dall'app nasconde le colonne che non stanno nemmeno a `COL_MIN`, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
+| `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, che con `TableCols::hideUnfit` acceso dall'app nasconde le colonne che non stanno nemmeno al loro minimo, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
 | `core/table-rows.cpp` | la tabella, le righe: la geometria a linee di una lista (`TableLines`: misure delle celle, voci per linea, `across` per le linee che sono colonne, hover, cursore che scivola) e il campo del filtro (`TableFilterBar`), ereditate da `ListPane`; la selezione (`tableSel*`, `tableSelEach`), i gruppi nella geometria (`tableGroupsPlace`, `tableGroupOf`, `tableItemAlong`, `tableItemsInSpan`, `tableGroupHeadAt`), scorrimento e cursore (`tableClampScroll`, `tableScrollToItem`, `tableCursorInView`, `tableEnsureVisible`, con il richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`, `tablePageStep`), il disegno (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con il richiamo `appKeysElsewhere` e con `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla: in [z]f `listThumbEnd`, `input.cpp`, anche per l'anteprima). Dopo `core/table-cols.cpp` |
 | `core/sidebar.cpp` | la barra laterale: stato in `UI.sidebar`, larghezza e bordo (per il gesto dei bordi della tabella), scorrimento, superficie, titolo di sezione, voce con testo a destra e barra d'uso, nota, ⚙ in fondo e banda a barra nascosta (`sidebar*`); il contenuto e l'hit test sono dell'app ("Barra laterale"). Dopo `core/table-rows.cpp` |
 | `core/notice.h` | gli avvisi: `Notice` (testo, tipo, scadenza, icona), `noticeSet` e `drawNotice` (nella barra di stato di [z]f); l'avviso dell'esito di una copia negli appunti (`clipSetNotice`, da `onClipSet` di [z]f); `notice()` è di [z]f (`shell.cpp`), che li tiene per riquadro |
@@ -1609,13 +1609,16 @@ pool e della shell, non un difetto.
     - I due messaggi sono mandati, non in coda: `GetMessageW` li esegue senza ritornare. `uiWndProc`
       si mette in coda un `WM_NULL` (`PostMessageW`), così il ciclo esce dall'attesa e disegna.
   - **Colonne che non ci stanno (`TableCols::hideUnfit`, DESIGN comune §7):** `tableColsPlace`
-    prima conta le colonne volute a `COL_MIN` e toglie quelle in più (`tableColsUnfit`) nell'ordine
+    prima conta le colonne volute al loro minimo e toglie quelle in più (`tableColsUnfit`) nell'ordine
     di `yield`, quelle con un filtro (il parametro `flt`, di `TableState::colFilter`) solo dopo tutte
     le altre, poi fa cedere le rimaste dalle larghezze volute. Scrive solo `colWd`, che l'app rimette
     a ogni disposizione: `colOn` e le larghezze scelte non cambiano, e non serve ricordare che cosa
     era nascosto. Un cambio dei filtri vuole quindi una disposizione nuova. *Perché un membro di
     `TableCols`:* lo accende l'app (D-036), e chi inizializza la tabella con quattro valori resta
     com'era.
+    - Il minimo è `tableColMin`: `COL_MIN`, o `TableLayout::colMin` se l'app lo mette accanto a `colWd`
+      ([z]t, per i numeri; [z]f no). Non supera la larghezza voluta: stretta a mano, vale la scelta.
+      *Perché nella disposizione e non in `TableColDef`:* dipende dal carattere e dalla scala.
     - Il menu delle colonne (`tableMenuCols`, con la disposizione della lista) dice «non ci sta»
       rifacendo il conto con la colonna aggiunta a `TableLayout::want`, con `keep` e `room`
       dell'ultima disposizione.
@@ -1633,8 +1636,8 @@ pool e della shell, non un difetto.
       controlla `prove\colonne-nascoste-prova.cpp` (senza finestra: larghezze, scale, filtri, Questo
       PC, anteprima, menu). Il tempo di una disposizione è alla voce "Colonne".
     - Misurato (`--prova-colonne`, tre colonne oltre la prima di cui una filtrata, spazio per una,
-      100.000 disposizioni, tre giri, dicembre 2026): 11–13 ns a disposizione senza la regola,
-      15–17 con.
+      100.000 disposizioni, tre giri, gennaio 2027, con il minimo per colonna): 17–23 ns a disposizione
+      senza la regola, 19–27 con.
   - **`TABLE_COLS` è 24** (per le colonne di [z]t); misurato insieme a 16 con `confronto.sh` (7
     giri, dicembre 2026) su 100.000 voci: gruppi per Tipo 2,8 → 3,3 ms, ordinare per Tipo 36,8 →
     39,8, valori di Tipo 2,5 → 2,9, PagGiù da cima a fondo in Dettagli con i gruppi per Tipo 1,31 →

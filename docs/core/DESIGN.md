@@ -550,8 +550,11 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     torna compare dov'è, senza scivolare;
   - **colonne:** la prima prende lo spazio che avanza, le altre stanno a destra nell'ordine
     dell'app, larghe quanto scelto (minimo `COL_MIN`); con la finestra stretta cedono una dopo
-    l'altra fino al minimo, nell'ordine dell'app. Lo spazio tra due testi sta nella colonna di
-    sinistra, tranne dopo una allineata a destra, dove sta in quella di destra;
+    l'altra fino al minimo, nell'ordine dell'app. Il minimo è `COL_MIN`, o quello che l'app dà a una
+    colonna (`TableLayout::colMin`) se troncata direbbe il falso, come un numero senza
+    l'unità; trascinando il bordo si scende comunque fino a `COL_MIN` (*Proposta*). Lo spazio tra
+    due testi sta nella colonna di sinistra, tranne dopo una allineata a destra, dove sta in quella
+    di destra;
     - **colonne che non stanno nemmeno al minimo**, in un'app che lo accende
       (`TableCols::hideUnfit`): si nascondono una alla volta, nello stesso ordine in cui cedono,
       invece di restare troncate; lo spazio che lasciano torna alle altre; la prima non si nasconde

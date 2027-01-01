@@ -1702,6 +1702,52 @@ static void columnsProbe() {
     TableLayout k5 = place(on, mn * n - 1, &f0);
     ok("prova colonne: senza filtri, come prima", k5.colWd[h] == 0 && k5.colWd[h2] > 0);
 
+    // Il minimo dato dall'app (TableLayout::colMin): Numero ne chiede uno suo, le altre restano a COL_MIN. A
+    // ogni spazio Numero si vede almeno al suo o non si vede, e chi si nasconde è ancora il primo di yield
+    const float own = mn + 20; // sotto la larghezza voluta di Numero (NUM_W)
+    auto placeOwn = [&](float room, const TableFilter* f = nullptr) {
+        TableLayout l;
+        for (int c = 1; c < COL_COUNT; c++) l.colWd[c] = px(kColDefs[c].w);
+        l.colMin[COL_NUM] = own;
+        tableColsPlace(on, l, right, room, f);
+        return l;
+    };
+    const float sumOwn = mn * (n - 1) + own;
+    bool ownOk = own < px(NUM_W), ownFits = true;
+    for (float room = big; room >= -20; room -= 1) {
+        TableLayout l = placeOwn(room);
+        float sum = 0;
+        int gone = 0;
+        while (gone < n && l.colWd[kColYield[gone]] <= 0) gone++;
+        for (int c = 1; c < COL_COUNT; c++) sum += l.colWd[c];
+        for (int k = gone; k < n; k++) ownOk = ownOk && l.colWd[kColYield[k]] >= (kColYield[k] == COL_NUM ? own : mn);
+        ownFits = ownFits && sum <= std::max(0.0f, room) && (room >= own || gone == n) && (room < sumOwn || gone == 0);
+    }
+    ok("prova colonne: minimo dell'app, almeno quello o nascosta", ownOk);
+    ok("prova colonne: minimo dell'app, le altre cedono e spariscono come prima", ownFits);
+    TableLayout m1 = placeOwn(sumOwn), m2 = placeOwn(sumOwn - 1);
+    ok("prova colonne: minimo dell'app, tutte al minimo prima di sparire", m1.colWd[COL_NUM] == own && m1.colWd[h] == mn && m1.colWd[h2] == mn);
+    ok("prova colonne: minimo dell'app, un pixel meno e sparisce la prima di yield", m2.colWd[h] == 0 && m2.colWd[h2] > 0 && m2.colWd[COL_NUM] >= own);
+    ok("prova colonne: minimo dell'app, la filtrata resta e Numero sparisce",
+       placeOwn(own, &f1).colWd[h] > 0 && placeOwn(own, &f1).colWd[COL_NUM] == 0);
+    // Chi cede si ferma al suo minimo e la successiva cede il resto: sulla prima di yield, che altrimenti
+    // scenderebbe a COL_MIN. E senza hideUnfit Numero non scende sotto il suo nemmeno senza spazio
+    TableLayout y, u, s1;
+    for (int c = 1; c < COL_COUNT; c++) y.colWd[c] = u.colWd[c] = s1.colWd[c] = px(kColDefs[c].w);
+    y.colMin[h] = own;
+    tableColsPlace(on, y, right, wanted - (px(kColDefs[h].w) - own) - 8);
+    u.colMin[COL_NUM] = own;
+    tableColsPlace(off, u, right, 0);
+    ok("prova colonne: minimo dell'app, chi cede si ferma lì e cede la successiva",
+       y.colWd[h] == own && y.colWd[h2] == px(kColDefs[h2].w) - 8 && u.colWd[COL_NUM] == own && u.colWd[h] == mn);
+    // Un minimo più grande della larghezza voluta (la colonna stretta a mano) non la allarga né la nasconde prima
+    s1.colWd[COL_NUM] = mn + 2;
+    s1.colMin[COL_NUM] = own;
+    TableLayout s2 = s1;
+    tableColsPlace(on, s1, right, mn * (n - 1) + mn + 2);
+    tableColsPlace(on, s2, right, mn + 2);
+    ok("prova colonne: minimo dell'app, stretta a mano vale la scelta", s1.colWd[COL_NUM] == mn + 2 && s1.colWd[h] == mn && s2.colWd[COL_NUM] == mn + 2);
+
     // Il menu delle colonne dice «non ci sta» a destra di ciò che non si vede per lo spazio
     TableWin mw;
     tableWinInit(on, mw);
@@ -1727,6 +1773,10 @@ static void columnsProbe() {
     ok("prova colonne: menu, una che cederebbe il posto a quella nuova", notes(onlyOn(1u << COL_KIND, mn), 1u << COL_KIND) == L"---");
     // Spuntata Numero (l'ultima di yield): Tipo e Dimensione non ci starebbero
     ok("prova colonne: menu, una non spuntata che non ci starebbe", notes(onlyOn(1u << COL_NUM, mn), 1u << COL_NUM) == L"x-x");
+    // Il menu conta con il minimo dell'app: con il posto di Numero la nota è sulle altre due, con un pixel meno su
+    // tutte (a COL_MIN Numero ci starebbe ancora)
+    ok("prova colonne: menu, conta con il minimo dell'app",
+       notes(placeOwn(own), all) == L"x-x" && notes(placeOwn(own - 1), all) == L"xxx");
     // Il conto del menu tiene i filtri della disposizione: la filtrata (Tipo) resta senza nota, le altre no
     mw.colOn = all;
     TableLayout lf = place(on, mn, &f1);
