@@ -102,6 +102,10 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   `HKCU\Software\z-t-prova\avvio` (quelle vere solo lette): sorgenti che non si leggono, server spento, exe del
   comando, app in pacchetto. Vuole `build\z-t-dev.exe` e `build\processo-prova.exe`, senza diritti; circa 3 minuti,
   `--caso <testo>` (ripetibile) mentre si corregge;
+- `zt-servizi-prova.py`: Avvia, Ferma e Riavvia di [z]t su un gestore dei servizi finto, in memoria
+  (`--servizi-finti=<file>`, `app/z-t/devservizi.cpp`), senza diritti e senza toccare servizi di Windows: esiti, tempi
+  lunghi (accorciati con `ZF_FRETTA`), dipendenti, chiusura a metà. Circa 4 minuti, `--caso <testo>` (ripetibile). Gli
+  stessi casi sul gestore vero sono in `zt-diritti-prova.py --solo prova_azioni_finite`, col «Sì» di Zyruel;
 - `zt-blocco-prova.py` (218): il blocco della build di prova di [z]t (`app/z-t/devguard.cpp`), a soli messaggi: ogni
   gesto su una copia di `processo-prova.exe` con un altro nome o in un'altra cartella la lascia com'era e dà l'avviso,
   lo stesso gesto su `processo-prova.exe` funziona; servizi e app di avvio vere solo con la funzione che giudica.

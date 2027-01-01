@@ -1,5 +1,5 @@
 # 238 · [z]t: i numeri e l'elenco dicono il vero, o dicono che non lo sanno
-Stato: pronto · Dopo: 237 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 CPU, grafici ed elenco non mostrano mai un valore vecchio o parziale come se fosse di adesso.

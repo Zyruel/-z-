@@ -97,6 +97,13 @@ if [ "$1" = "--prova" ]; then
 0|cat prove/zt-blocco-prova.py | head; git add prove/zt-blocco-prova.py
 0|tasklist //FI \"IMAGENAME eq z-t-dev.exe\"
 0|ls -la build/z-t-dev.exe
+0|git diff dev -- prove/zt-blocco-prova.py prove/zt-colonne-prova.py
+0|$P -I -X utf8 C:/x/prove/a-parte.py prove/zt-blocco-prova.py --caso x
+0|wc -l prove/gesti.py prove\\zt-avvio-prova.py
+2|py prove/zt-blocco-prova.py
+2|git diff -- prove/a.py prove/b.py; python prove/zt-blocco-prova.py
+2|bash -c \"cd x\npython -I prove/zt-blocco-prova.py\"
+2|\"C:\\Python314\\python.exe\" -I prove\\zt-blocco-prova.py
 2|sed -i 's/a/b/' docs/prompt/README.md
 2|cd docs && sed -E -i \"s/a/b/\" prompt/120-x.md
 2|sed --in-place 's/a/b/' NOVITA.md
@@ -264,10 +271,11 @@ chk() { [[ ${3-$uno} =~ $1 ]] && blocca "$2"; }
 # che ha lasciato il PC, per i casi con il mouse vero.
 if [[ ! $uno =~ PC_LIBERO ]]; then
     m="apre finestre di prova sullo schermo di Zyruel. Si lancia con: python -I -X utf8 prove/a-parte.py prove/<script>.py … (stessi argomenti e stesso codice d'uscita; anche per un .exe). Se a-parte.py manca in questa copia: git merge dev. Solo se Zyruel ha detto che ha lasciato il PC, e per i casi con il mouse vero: PC_LIBERO=1 davanti (/prova, sezione 3)."
-    P="(python3?|py)([.]exe)?([[:space:]]+(-[a-z]+|utf8))*[[:space:]]+[\\]*[${Q}]?([^[:space:]${Q};&|]*[/\\])?prove[/\\]+([a-z0-9_-]+)[.]py"
+    # Davanti a python non c'è un altro pezzo di nome: il .py in fondo a un file non è un lancio
+    P="(^|[^.a-z0-9_-]|[\\][nrt])(python3?|py)([.]exe)?[\\]*[${Q}]?([[:space:]]+(-[a-z]+|utf8))*[[:space:]]+[\\]*[${Q}]?([^[:space:]${Q};&|]*[/\\])?prove[/\\]+([a-z0-9_-]+)[.]py"
     resto=$uno
     while [[ $resto =~ $P ]]; do
-        case ${BASH_REMATCH[6],,} in
+        case ${BASH_REMATCH[7],,} in
             a-parte|finestra-prova|gesti|rotella|riferimento|build-ambiente|scadute|handle-tipi|formattata-tokenizer) ;;
             aggiornamenti-prova|anteprima-prova|colonne-prova|confronto-azioni-prova|confronto-contenuto-coppie) ;;
             confronto-filtro-prova|confronto-ordine-prova|correzioni-messaggi-prova|formattata-prova|griglia-prova|riquadri-prova) ;;
