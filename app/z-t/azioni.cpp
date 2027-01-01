@@ -82,14 +82,19 @@ static void actCriticalNotice(const std::wstring& name, int n, bool suspend) {
                                  : (n == 1 ? L"terminarlo fermerebbe il PC" : L"terminarli fermerebbe il PC");
     notice(who + why, false);
 }
-// Prima di terminare o sospendere le righe rows: con un processo critico tra loro non parte niente, e l'avviso dice perché
+// Prima di terminare o sospendere le righe rows: con un processo critico tra loro non parte niente, e l'avviso dice perché.
+// Con i diritti nemmeno con uno che non si apre (DESIGN §5): col privilegio di debug non si apre solo chi Windows
+// protegge a parte, e non si sa se è indispensabile. Senza diritti non si aprono quelli degli altri utenti: lo dice l'esito
 static bool actCriticalRefuse(const std::vector<uint32_t>& rows, bool suspend) {
     double t0 = nowMs(); // si misura qui: chi rifiuta esce senza passare da actEach
-    int n = 0;
-    std::wstring name;
+    int n = 0, closed = 0;
+    std::wstring name, closedName;
     for (uint32_t r : rows) {
         HANDLE h = actOpen(A.procs[r], 0);
-        if (!h) continue; // non si apre: non riuscirà nemmeno l'azione, e lo dirà l'esito
+        if (!h) { // finito (ERROR_NOT_FOUND) si salta: lo dirà l'esito
+            if (A.elevated && GetLastError() != ERROR_NOT_FOUND && !closed++) closedName = A.procs[r].name;
+            continue;
+        }
         if (actCritical(h) && !n++) name = A.procs[r].name;
         CloseHandle(h);
     }
@@ -98,7 +103,8 @@ static bool actCriticalRefuse(const std::vector<uint32_t>& rows, bool suspend) {
     A.actMax = std::max(A.actMax, ms);
     if (ms > ui::LOG_ACT) hitchLog("processi critici: controllo lento", (unsigned)rows.size(), ms);
     if (n) actCriticalNotice(name, n, suspend);
-    return n > 0;
+    else if (closed) notice(L"Accesso negato a " + (closed == 1 ? closedName : std::to_wstring(closed) + L" processi"), false);
+    return n > 0 || closed > 0;
 }
 
 // --- l'esito, in un avviso ----------------------------------------------------------------------------

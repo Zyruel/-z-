@@ -19,12 +19,12 @@ Le altre nove voci sono provate con `prove\zt-diritti-prova.py` e `prove\zt-diri
       il rilascio [z]t è davanti (prima di Canc, guardarlo). Che il trascinamento arrivi è provato (WM_DROPFILES mandato
       da un programma senza diritti); il primo piano vuole il mouse vero, che nella prova non c'è stato.
 - [ ] con i diritti, una cartella e una DLL di sistema trovano anche i processi degli altri utenti, e l'avviso "Senza
-      diritti si cerca solo tra i processi dell'utente" non compare. **Fallisce** (233): i processi di SYSTEM non si
-      trovano e non c'è avviso; vedi `da-sistemare.md`, il privilegio di debug.
+      diritti si cerca solo tra i processi dell'utente" non compare. Nel 233 falliva; ora [z]t accende il privilegio di
+      debug, **non ancora riprovato con i diritti**.
 - [ ] **Processi critici, con i diritti:** un solo Canc su `csrss.exe` deve dare l'avviso "è indispensabile a Windows" e
-      nessuna domanda. **Fallisce** (233, con `z-t-dev.exe`): il controllo non riesce ad aprire `csrss.exe` e lo salta;
-      il gesto l'ha fermato il blocco di prova. Stessa causa, in `da-sistemare.md`; dopo la correzione si rifà con
-      `prove\zt-diritti-prova.py --solo prova_admin_e_critico --csrss`.
+      nessuna domanda. Nel 233 falliva (senza il privilegio di debug non si apriva). **Non ancora riprovato con i
+      diritti:** `prove\zt-diritti-prova.py --solo prova_privilegio,prova_chi_tiene_aperto,prova_admin_e_critico --csrss`
+      (un solo «Sì»; guarda anche il privilegio acceso e la voce qui sopra).
 
 ## [z]t: le prove a PC libero (prompt 234, z-t-dev, dicembre 2026)
 

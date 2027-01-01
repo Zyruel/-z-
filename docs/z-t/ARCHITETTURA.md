@@ -199,7 +199,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     `A.actCursor`: dopo un altro tasto o un clic la riga del cursore è una scelta.
   - **L'albero e i processi critici:** l'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si
     riusano, la sola `ppid` non basta). I processi critici (`actCritical`) si rifiutano due volte, qui e in Sospendi: prima di cominciare
-    (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`).
+    (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`). Con i diritti
+    `actCriticalRefuse` rifiuta anche chi non si apre (non finito): di lui non si sa se è critico.
   - **La conferma:** lo stato per riga resta in `Proc::act`, l'armarsi e le regole sono del motore
     (`confirm*`, un solo id `CONFIRM_PROC`: `confirmSet` dove una riga passa a `ACT_CONFIRM`,
     `confirmDraw` per la domanda in `render.cpp`). Un secondo Canc o il clic su "Terminare?"
@@ -224,6 +225,10 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     alla shell già aperta, senza diritti; se il file non c'è più, l'errore. La chiave in HKCU la può
     riscrivere un programma senza diritti, e nemmeno `SHOpenFolderAndSelectItems` va bene: in un
     processo con i diritti avvia il verbo scritto lì, con i diritti.
+  - **Privilegio di debug:** con i diritti `main.cpp` accende `SeDebugPrivilege` (nel token c'è spento),
+    dopo aver letto l'elevazione; se non si accende va nel registro. I programmi avviati da [z]t lo
+    ereditano acceso: hanno già i diritti e potrebbero accenderlo da sé. *Misurato*
+    (`LookupPrivilegeValue`, primo uso in un processo nuovo, 15 volte): 0,6 ms, solo con i diritti.
   - **Diritti**, sullo stesso thread e messaggio: `ShellExecuteEx` con `runas`, che si ferma sulla
     richiesta di Windows. Se riesce, la vecchia istanza si chiude da sola (WM_CLOSE); la nuova
     aspetta il suo processo (`--dopo=`, `ELEVATE_WAIT`) e parte con `--filtro=`.
@@ -569,7 +574,10 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 - **Con i diritti** (`prove\zt-diritti-prova.py`): uno script che, con un solo «Sì» a Windows,
   comanda uno `z-t-dev` con i diritti a messaggi. Fa solo le prove scritte nel file, non legge
   comandi da fuori e finisce da sé. `prove\zt-diritti-premessa.py` è il programma minimo che
-  verifica che basti.
+  verifica che basti. `prove\zt-diritti-parziale.py` conta i processi con file aperti che non si
+  aprono per leggerne gli handle.
+- **Il rifiuto di chi non si apre** si prova anche senza diritti (`zt-blocco-prova.py`): `devAsk` 38
+  fa come se [z]t li avesse, su un `processo-prova.exe protetto`.
 - **I servizi finti:** sette `z-t-prova-*` (`processo-prova.exe servizio <nome>`, avvio solo su
   richiesta), tolti sempre alla fine; se ne esiste già uno, lo script si ferma. Girano come SYSTEM, e
   gli eseguibili restano aperti in sola lettura finché i servizi ci sono. Se lo script è stato chiuso

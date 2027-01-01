@@ -235,8 +235,11 @@ selezionate.
   - **un processo critico di Windows** (`IsProcessCritical`: `csrss.exe`, alcuni `svchost.exe`) non si termina
     mai, nemmeno con i diritti: nessuna domanda, solo l'avviso "csrss.exe è indispensabile a Windows:
     terminarlo fermerebbe il PC". *Deciso.* Con uno tra le righe scelte, o
-    nell'albero, non parte niente per nessuna. *Proposta.* Vale per i processi che [z]t può aprire: senza
-    diritti uno che non si apre (`csrss.exe`) chiede "Terminare?" come gli altri e dà "Accesso negato";
+    nell'albero, non parte niente per nessuna. *Proposta;*
+  - **un processo che non si apre:** con i diritti è rifiutato come un critico, prima di ogni domanda e
+    senza fare niente per nessuna riga: non si sa se è indispensabile. *Deciso.* L'avviso è "Accesso
+    negato a <nome>". *Proposta: le parole.* Senza diritti (`csrss.exe`, quelli degli altri utenti)
+    chiede "Terminare?" come gli altri e dà "Accesso negato". Vale anche per Sospendi;
   - se il processo del cursore finisce da solo durante il gesto e la sua riga se ne va, il cursore passa a
     una riga che nessuno ha scelto: per 1 s (`ACT_GONE_HOLD`) un altro Canc non agisce, perché era per
     lei. *Deciso.* Con più righe il tempo parte quando finisce l'ultima, e se una
@@ -284,6 +287,10 @@ selezionate.
   e con lo stesso filtro; con i diritti lo scudo è in `C_ACCENT` e un clic dà solo l'avviso "[z]t
   ha già i diritti di amministratore". Anche nel menu ("Riavvia come amministratore"). Se si
   rifiuta la richiesta, un avviso lo dice e [z]t resta com'è. *Proposta: lo scudo e dove sta.*
+  - **Che cosa può fare con i diritti:** come Gestione attività, [z]t accende il privilegio di debug e
+    arriva anche ai processi di sistema: li termina, li sospende, ne cambia priorità e affinità, dove
+    Windows lo lascia fare. I critici e quelli che non si aprono non si terminano né si sospendono
+    (sopra). *Deciso.*
   - **Finestra con i diritti e UIPI:** Windows non lascia a un'app senza diritti mandare messaggi a
     una con i diritti (UIPI). Una copia di [z]t senza diritti, aperta quando ce n'è una con i
     diritti, la trova (il mutex non si apre) ma non può portarla davanti. L'istanza con i diritti

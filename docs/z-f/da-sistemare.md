@@ -25,18 +25,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   esempio un recente «…\interno.zip» a chi ha scritto «dentro.zip». È la regola di «Esegui» (DESIGN §7), ora anche per
   la riga di uno zip. Due strade: tenerla, o restare su «Vai a» con l'avviso «La verifica del comando non ha risposto».
 
-- [ ] **[z]t con i diritti non apre i processi degli altri utenti** (prompt 233, provato con `prove\zt-diritti-prova.py`).
-  Il privilegio di debug (`SeDebugPrivilege`) è nel token con i diritti ma spento, e [z]t non lo accende. Misurato:
-  `csrss.exe` non si apre in nessun modo (errore 5); `winlogon.exe` e un servizio di SYSTEM solo con le informazioni
-  limitate, non la memoria né gli handle. Due effetti: la ricerca di chi tiene aperta una DLL o una cartella non trova
-  i processi di SYSTEM e, con i diritti, non lo dice (`app/z-t/aperti.cpp`, l'avviso è solo senza diritti); il controllo
-  dei processi critici salta quelli che non si aprono (`actCriticalRefuse`, `app/z-t/azioni.cpp`), quindi su `csrss.exe`
-  `z-t.exe` chiederebbe «Terminare?» (dedotto dal codice) invece di «è indispensabile a Windows» (DESIGN [z]t §5,
-  *Deciso*: nemmeno con i diritti); terminarlo Windows lo rifiuta comunque. Due strade: **A** accendere il privilegio
-  quando [z]t ha i diritti, come Gestione attività (*Proposta*: la ricerca e il controllo funzionano, ma [z]t può agire
-  su quasi ogni processo, e la conferma sul posto e il controllo dei critici diventano la sola protezione); **B**
-  lasciarlo spento, dire «è indispensabile» anche quando un processo di sistema non si apre e avvisare che la ricerca è
-  parziale.
+- [ ] **[z]t con i diritti: la ricerca di chi tiene aperta una cartella può essere parziale senza dirlo** (correzione
+  del privilegio di debug dopo il 233). `holdHandles` (`app/z-t/aperti.cpp`) segna `partial` per ogni processo con file
+  aperti che non si apre con `PROCESS_DUP_HANDLE`, e l'avviso c'è solo senza diritti. Con i diritti restano chiusi,
+  dedotto e da misurare, i processi protetti da Windows: tra loro `System`, che tiene sempre dei file (691 handle,
+  misurato senza diritti: 153 processi su 288 con file non si aprono). Se resta chiuso, un avviso «la ricerca è
+  parziale» comparirebbe a ogni ricerca di una cartella. Strade: **A** tacere, com'è; **B** avvisare sempre, senza lo
+  scudo; **C** avvisare solo se non si apre un processo che non è protetto (*Proposta*: l'avviso resta un segnale, ma
+  dei protetti non dice mai niente). I numeri con i diritti: `prove\zt-diritti-prova.py --solo prova_privilegio`.
+
+- [ ] **[z]t con i diritti chiede «Terminare?» anche per un processo protetto che poi Windows rifiuta** (stessa
+  correzione, dedotto). Un processo protetto e non critico (l'antivirus di Windows) si apre per le informazioni
+  limitate ma non per terminarlo: la domanda compare e poi dà «Accesso negato». Non si tocca niente. Strade: tenerla
+  (*Proposta*), o chiedere in `actCriticalRefuse` anche il diritto di terminare.
 
 ## Da correggere
 
@@ -44,6 +45,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   dedotto da «Apri percorso», dove la shell avviava il verbo di HKCU; non provato). `updOpenRelease` →
   `shellOpenNow` (`core/update.cpp`) usa l'associazione scritta nel registro dell'utente, che un programma senza diritti
   può riscrivere. Con i diritti: passare l'indirizzo all'`explorer.exe` di Windows, o non aprire. Motore: in `dev-core`.
+  In [z]t il programma eredita anche il privilegio di debug. Zyruel ha scelto di correggerla dopo la 0.1.0-beta.1.
 
 - [ ] **[z]f: «Vai a», il Tab sulla riga di uno zip con la cartella rinominata non dà segno mentre si riverifica**
   (revisione del 222; dubbio, non provato su una rete). `gotoComplete` (`goto.cpp`): sulla riga di uno zip il Tab rifà

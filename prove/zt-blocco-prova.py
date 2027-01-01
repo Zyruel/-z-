@@ -613,6 +613,58 @@ def main():
         finally:
             w_().chiedi(10, 0)
 
+    # Con i diritti chi non si apre non si tocca: non si sa se è indispensabile. Il processo "protetto" nega tutto a
+    # tutti, e senza diritti non si apre; i diritti li finge il messaggio 38. In z-t-dev il blocco lo fermerebbe
+    # comunque, con il suo avviso: si guarda quale dei due avvisi compare
+    def chiuso():
+        p = subprocess.Popen([PROVA, "protetto"], creationflags=0x08000000)  # CREATE_NO_WINDOW
+        q = Proc(p.pid, int(p._handle))  # l'handle di chi l'ha creato ha tutto l'accesso
+        q.popen = p
+        for _ in range(50):
+            time.sleep(0.1)
+            h = K.OpenProcess(0x1000, False, p.pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return q
+            K.CloseHandle(h)
+        raise Fermo("il processo protetto si apre ancora")
+
+    @caso("con i diritti: chi non si apre non chiede e non si tocca, da solo e in una selezione")
+    def chiuso_canc(nome):
+        visti = []
+        try:
+            p, q = chiuso(), avvia(PROVA, "dorme")
+            w_().chiedi(38, 1)
+            w_().scegli(str(p.pid), [p])
+            w_().canc()
+            visti.append((w_().chiedi(1) == 1, w_().chiedi(38, 2) == 2, p.vivo()))
+            w_().scegli("processo-prova", [p, q])
+            w_().canc()
+            visti.append((w_().chiedi(1) == 1, w_().chiedi(38, 2) == 2, p.vivo(), q.vivo()))
+            w_().scegli(str(p.pid), [p])
+            w_().voce(CMD_SUSPEND)
+            visti.append((w_().chiedi(38, 2) == 2, not p.sospeso()))
+            # Senza diritti resta com'è: arriva al blocco di prova
+            w_().chiedi(38, 0)
+            w_().scegli(str(p.pid), [p])
+            w_().canc()
+            visti.append((w_().chiedi(38, 2) == 1, w_().chiedi(3) == 2, p.vivo()))
+            ok(nome, all(all(v) for v in visti), visti)
+        finally:
+            w_().chiedi(38, 0)
+
+    @caso("con i diritti: tra un critico e uno che non si apre l'avviso è quello del critico")
+    def chiuso_critico(nome):
+        try:
+            p, q = chiuso(), avvia(PROVA, "dorme")
+            w_().chiedi(38, 1)
+            w_().scegli("processo-prova", [p, q])
+            w_().chiedi(10, q.pid)
+            w_().canc()
+            ok(nome, w_().chiedi(1) == 1 and w_().chiedi(10) == 2 and p.vivo() and q.vivo())
+        finally:
+            w_().chiedi(10, 0)
+            w_().chiedi(38, 0)
+
     @caso("processo di prova: albero")
     def buono_albero(nome):
         p = avvia(PROVA, "albero")

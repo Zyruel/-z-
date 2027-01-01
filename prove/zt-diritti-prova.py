@@ -537,8 +537,51 @@ def prova_impostazioni(w):
     ok("z-t-dev coi diritti legge le impostazioni di %APPDATA% dell'utente (pannello di dettaglio acceso)", w.chiedi(16, 1) > 0, w.chiedi(16, 1))
 
 
+def privilegio_di_debug(pid):
+    """Il privilegio di debug nel token del processo pid: «acceso», «spento», «assente» o l'errore."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = W.HANDLE
+    k.CloseHandle.argtypes = [W.HANDLE]
+    A.OpenProcessToken.argtypes = [W.HANDLE, W.DWORD, ctypes.POINTER(W.HANDLE)]
+    A.GetTokenInformation.argtypes = [W.HANDLE, ctypes.c_int, ctypes.c_void_p, W.DWORD, ctypes.POINTER(W.DWORD)]
+
+    class LA(ctypes.Structure):  # LUID_AND_ATTRIBUTES
+        _fields_ = [("lo", W.DWORD), ("hi", W.LONG), ("attr", W.DWORD)]
+
+    voluto, tok, need = LA(), W.HANDLE(), W.DWORD()
+    buf = ctypes.create_string_buffer(4096)
+    h = k.OpenProcess(0x1000, False, pid)
+    try:
+        if not (h and A.OpenProcessToken(h, 8, ctypes.byref(tok)) and A.GetTokenInformation(tok, 3, buf, len(buf), ctypes.byref(need))
+                and A.LookupPrivilegeValueW(None, "SeDebugPrivilege", ctypes.byref(voluto))):
+            return "errore"
+        for e in (LA * W.DWORD.from_buffer(buf).value).from_buffer(buf, 4):  # TokenPrivileges
+            if e.lo == voluto.lo and e.hi == voluto.hi:
+                return "acceso" if e.attr & 2 else "spento"
+        return "assente"
+    finally:
+        if tok:
+            k.CloseHandle(tok)
+        if h:
+            k.CloseHandle(h)
+
+
+def prova_privilegio(w):
+    """[z]t coi diritti accende il privilegio di debug; e quanti processi restano chiusi anche così (in un processo a
+    parte, che accende il suo: quello di questo script resta spento, e le altre prove di z-t-dev non lo ereditano)."""
+    stato = privilegio_di_debug(w.p.pid)
+    ok("z-t-dev coi diritti ha il privilegio di debug acceso", stato == "acceso", stato)
+    esito = os.path.join(BUILD, "diritti-parziale.txt")
+    if os.path.exists(esito):
+        os.remove(esito)  # se il conteggio fallisce non si leggono i numeri di un altro lancio
+    subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(QUI, "zt-diritti-parziale.py"), esito], timeout=60, check=True)
+    for riga in open(esito, encoding="utf-8").read().splitlines():
+        nota(riga)
+
+
 def prova_diagnosi(w):
-    """Solo lettura: il privilegio di debug del token e che cosa Windows lascia aprire con i diritti (lo stesso token di [z]t)."""
+    """Solo lettura: che cosa Windows lascia aprire con i diritti senza il privilegio di debug (il token di questo
+    script; [z]t il suo lo accende: prova_privilegio)."""
     out = subprocess.run(["whoami.exe", "/priv"], capture_output=True, text=True, errors="replace").stdout
     nota("whoami /priv: %s" % [" ".join(r.split()) for r in out.splitlines() if "SeDebugPrivilege" in r])
     k = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -574,6 +617,7 @@ def prova_chi_tiene_aperto(w):
         a = a + " | " + avviso(w)
         dentro = (w.chiedi(35, pid1) == 2, any(w.chiedi(35, p) == 2 for p in logon), w.chiedi(26) % 1000 - 1)
         foto(w, "chi-tiene-" + ("dll" if "dll" in percorso else "cartella"))
+        nota("%s: la ricerca è durata %d ms" % (nome, w.chiedi(24) - 1))
         ok("%s: trova anche i processi degli altri utenti, senza l'avviso dei diritti" % nome,
            dentro[0] and "Senza diritti" not in a, "servizio finto di SYSTEM %s, winlogon %s, %d processi, avviso %r" % (dentro + (a,)))
     for _ in range(3):
@@ -763,7 +807,7 @@ def prova_riavvio():
 
 
 PROVE = [prova_blocco, prova_ferma_avvia_riavvia, prova_dipendenti, prova_disabilitato, prova_piu_righe, prova_filtro_e_gruppi,
-         prova_pid, prova_impostazioni, prova_diagnosi, prova_chi_tiene_aperto, prova_apri_percorso, prova_admin_e_critico]
+         prova_pid, prova_impostazioni, prova_privilegio, prova_diagnosi, prova_chi_tiene_aperto, prova_apri_percorso, prova_admin_e_critico]
 
 
 def main():

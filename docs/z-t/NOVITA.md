@@ -86,7 +86,9 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   la riga chiede "Terminare?" e un secondo Canc (o un clic) lo termina; la domanda si toglie come in
   [z]f, anche muovendo il mouse fuori dalla riga. **Chiudi l'albero**
   (Maiusc+Canc) fa lo stesso con i processi nati da lui, e un avviso dice quanti sono da terminare. Un processo indispensabile a Windows non si
-  termina né si sospende mai: un avviso dice perché.
+  termina né si sospende mai: un avviso dice perché. Con i diritti di amministratore [z]t arriva
+  anche ai processi di sistema, come Gestione attività; quelli che Windows non lascia aprire non si
+  terminano né si sospendono.
 - **Sospendi e Riprendi**, **Priorità**, **Affinità** (un processore per voce) e **Modalità
   efficienza** dal menu del tasto destro; un processo sospeso dice "Sospeso" nella colonna CPU.
 - **Tooltip di una riga** (a pannello chiuso): descrizione, percorso, comando, utente, avvio e padre

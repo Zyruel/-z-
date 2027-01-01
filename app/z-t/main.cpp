@@ -112,10 +112,25 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (startPart == PART_PROCS) t_app->filter = startFilter; // il filtro di chi ha chiesto i diritti (di un'altra parte: sotto)
     { // con i diritti di amministratore? (il token di questo processo, una chiamata)
         HANDLE tok = nullptr;
-        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
+        // Il diritto di cambiare i privilegi serve solo dopo: se Windows lo nega, l'elevazione si legge lo stesso
+        bool adjust = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_PRIVILEGES, &tok) != 0;
+        if (adjust || OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
             TOKEN_ELEVATION el = {};
             DWORD n = 0;
             if (GetTokenInformation(tok, TokenElevation, &el, sizeof(el), &n)) t_app->elevated = el.TokenIsElevated != 0;
+            // Con i diritti il privilegio di debug, che nel token c'è spento: si aprono anche i processi di sistema,
+            // come in Gestione attività (DESIGN §5). I programmi avviati da qui lo ereditano acceso
+            if (t_app->elevated) {
+                TOKEN_PRIVILEGES tp = { 1, { { {}, SE_PRIVILEGE_ENABLED } } };
+                DWORD err = ERROR_ACCESS_DENIED;
+                if (adjust) { // AdjustTokenPrivileges riesce anche senza assegnare niente: lo dice GetLastError
+                    BOOL done = LookupPrivilegeValueW(nullptr, SE_DEBUG_NAME, &tp.Privileges[0].Luid) &&
+                                AdjustTokenPrivileges(tok, FALSE, &tp, 0, nullptr, nullptr);
+                    err = GetLastError(); // riuscito del tutto: ERROR_SUCCESS
+                    if (!done && !err) err = ERROR_GEN_FAILURE;
+                }
+                if (err) hitchLog("privilegio di debug non acceso", err, 0); // resta il rifiuto di chi non si apre
+            }
             CloseHandle(tok);
         }
     }
