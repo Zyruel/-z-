@@ -1,5 +1,5 @@
 # 237 · [z]t: un'azione sui servizi finisce, o dice dove si è fermata
-Stato: pronto · Dopo: 236 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Riavvia non lascia mai un servizio fermo senza dirlo, e «avviato» e «fermato» si dicono quando è vero.
@@ -25,7 +25,8 @@ finti `z-t-prova-*`.
 
 ## Fuori dal compito
 I servizi veri: si leggono soltanto. La conferma di Windows per i diritti la dà solo Zyruel: la parte che la vuole si
-raccoglie in una prova sola.
+raccoglie in una prova sola, pronta per quando dice che è al PC e può dare la conferma: [z]t coi diritti si apre sullo
+schermo vero, quindi non si lancia prima.
 
 ## Fatto quando
 Tabella dei casi provata (o il motivo), suite passate, documenti aggiornati, push.
