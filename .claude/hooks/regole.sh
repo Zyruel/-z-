@@ -81,6 +81,22 @@ if [ "$1" = "--prova" ]; then
 0|python - <<'EOF'\nimport json\nopen('dati.json','w').write('{}')\nEOF
 0|python -I prove/rotella.py 1234 2
 0|python -I -X utf8 prove/formattata-prova.py
+2|python -I -X utf8 prove/zt-blocco-prova.py --caso gesto
+2|cd x && C:/Python314/python.exe -I -X utf8 C:/x/prove/motore-prove.py
+2|for c in uno due; do python -I -X utf8 prove/blocco-prova.py --caso \"$c\" 2>&1 | tail -4; done
+2|cmd //c '.\\build.bat z-t dev' && python -I -X utf8 prove\\zt-colonne-prova.py
+2|python -I -X utf8 prove/prova-nuova.py
+2|python -I -X utf8 prove/a-parte.py prove/zt-avvio-prova.py; python -I -X utf8 prove/zt-avvio-prova.py
+2|build/z-t-dev.exe --scala=1 &
+2|Start-Process build\\processo-prova.exe -ArgumentList ignora
+0|python -I -X utf8 prove/a-parte.py prove/zt-blocco-prova.py --caso gesto
+0|python -I -X utf8 C:/x/prove/a-parte.py --lascia build/z-t-dev.exe
+0|PC_LIBERO=1 python -I -X utf8 prove/zt-blocco-prova.py --caso riga
+0|$env:PC_LIBERO='1'; python -I -X utf8 prove/zt-blocco-prova.py
+0|python -I -X utf8 prove/finestra-prova.py 1234 foto x.png
+0|cat prove/zt-blocco-prova.py | head; git add prove/zt-blocco-prova.py
+0|tasklist //FI \"IMAGENAME eq z-t-dev.exe\"
+0|ls -la build/z-t-dev.exe
 2|sed -i 's/a/b/' docs/prompt/README.md
 2|cd docs && sed -E -i \"s/a/b/\" prompt/120-x.md
 2|sed --in-place 's/a/b/' NOVITA.md
@@ -241,6 +257,26 @@ BEGIN { A = sprintf("%c", 39) }
 }')
 [ -z "$uno" ] && uno=$cmd
 chk() { [[ ${3-$uno} =~ $1 ]] && blocca "$2"; }
+
+# Prove che aprono finestre: sul desktop a parte (prove/a-parte.py), perché lì non prendono il fuoco a Zyruel. Il
+# 01/01/2027 processo-prova.exe gliel'ha preso per ore, e un messaggio a una sessione non è bastato a fermarla. Passano
+# gli script che non aprono finestre; uno nuovo si ferma finché non è scritto qui. PC_LIBERO=1: solo se Zyruel ha detto
+# che ha lasciato il PC, per i casi con il mouse vero.
+if [[ ! $uno =~ PC_LIBERO ]]; then
+    m="apre finestre di prova sullo schermo di Zyruel. Si lancia con: python -I -X utf8 prove/a-parte.py prove/<script>.py … (stessi argomenti e stesso codice d'uscita; anche per un .exe). Se a-parte.py manca in questa copia: git merge dev. Solo se Zyruel ha detto che ha lasciato il PC, e per i casi con il mouse vero: PC_LIBERO=1 davanti (/prova, sezione 3)."
+    P="(python3?|py)([.]exe)?([[:space:]]+(-[a-z]+|utf8))*[[:space:]]+[\\]*[${Q}]?([^[:space:]${Q};&|]*[/\\])?prove[/\\]+([a-z0-9_-]+)[.]py"
+    resto=$uno
+    while [[ $resto =~ $P ]]; do
+        case ${BASH_REMATCH[6],,} in
+            a-parte|finestra-prova|gesti|rotella|riferimento|build-ambiente|scadute|handle-tipi|formattata-tokenizer) ;;
+            aggiornamenti-prova|anteprima-prova|colonne-prova|confronto-azioni-prova|confronto-contenuto-coppie) ;;
+            confronto-filtro-prova|confronto-ordine-prova|correzioni-messaggi-prova|formattata-prova|griglia-prova|riquadri-prova) ;;
+            *) blocca "$m" ;;
+        esac
+        resto=${resto#*"${BASH_REMATCH[0]}"}
+    done
+    chk "(^|[;&|(])[[:space:]]*(start-process[[:space:]]+)?[\\]*[${Q}]?([^[:space:]${Q};&|]*[/\\])?(z-t-dev|processo-prova)[.]exe" "$m"
+fi
 
 # Finestre chiuse per nome: chiuderebbero anche quelle di Zyruel (z-f.exe) o le finestre di prova
 # di un'altra sessione (z-f-dev.exe). Si chiude per PID.

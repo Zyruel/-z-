@@ -94,6 +94,12 @@ ne riallega solo i primi 5.000 token (https://code.claude.com/docs/en/skills), q
   mai il contrario. Una prova che li cambia li salva prima e li rimette dopo con
   `prove/dati-dev.sh` (sezione 3). Anche classe della finestra, mutex e messaggi sono di z-f-dev: le finestre di
   prova non parlano con quelle di Zyruel (un'opzione cambiata in prova non arriva alle sue).
+- **Le prove vanno sul desktop a parte:** `python -I -X utf8 prove/a-parte.py prove/<script>.py …` (stessi
+  argomenti e stesso codice d'uscita; 3 se qualcosa è comparso in primo piano sullo schermo vero). Per una finestra
+  sola: `a-parte.py --lascia build/z-t-dev.exe` dà il PID, e anche `finestra-prova.py <pid> …` si lancia da `a-parte.py`,
+  perché i messaggi passano solo nello stesso desktop. Le foto funzionano; mouse e tastiera veri no, e quei casi
+  dicono «non provata»: si fanno con `PC_LIBERO=1` davanti, solo quando Zyruel ha detto che ha lasciato il PC. Senza,
+  li ferma `.claude/hooks/regole.sh`.
 - **Una finestra nuova prende la tastiera:** se Zyruel sta scrivendo (anche in chat a Claude),
   i suoi tasti finiscono nel filtro della finestra di prova (29/11: "o chi" di "ho chiuso"). Per le
   prove a messaggi (sezione 4) non succede: la finestra si avvia ridotta da PowerShell,
