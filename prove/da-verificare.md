@@ -13,13 +13,12 @@ le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sis
 
 ## [z]t: le azioni sui servizi sul gestore vero (z-t-dev, gennaio 2027)
 
-Provate senza diritti sul gestore in memoria (`prove\zt-servizi-prova.py`, tutti i casi). Sul gestore di Windows
-vogliono un «Sì» di Zyruel ai diritti; lo script crea e toglie da sé i servizi finti e scrive in
+Vuole un «Sì» di Zyruel ai diritti. Lo script gira su un desktop invisibile, crea e toglie da sé i servizi finti e scrive in
 `build\diritti-prova.txt`. Da PowerShell, nella cartella della copia di [z]t, con le due build di prova compilate:
 
-- `Start-Process C:\Python314\python.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-I','-X','utf8',"$PWD\prove\zt-diritti-prova.py",'--solo','prova_ferma_avvia_riavvia,prova_dipendenti,prova_disabilitato,prova_piu_righe,prova_azioni_finite'`:
-  i gesti di base, un servizio che cade subito, Riavvia di un Disabilitato, base e dipendente scelti insieme, uno
-  tolto mentre si ferma, un arresto lento, [z]t chiuso a metà di un riavvio.
+- `Start-Process C:\Python314\python.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-I','-X','utf8',"$PWD\prove\a-parte.py","$PWD\prove\zt-diritti-prova.py",'--solo','prova_azioni_finite'`:
+  resta da vedere un servizio che Windows sta eliminando (prima del gesto e mentre si ferma: l'avviso dice «Windows lo sta
+  eliminando», e la prova scrive `DeleteFlag`) e Avvia o Ferma su uno già in avvio o in arresto. Il resto è già passato.
 
 ## [z]t: le righe grigie col mouse (z-t-dev, gennaio 2027)
 

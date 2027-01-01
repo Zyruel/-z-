@@ -18,8 +18,9 @@
 # aspetta lo z-t-dev riaperto; --csrss aggiunge il solo Canc su csrss.exe (mai due volte la stessa prova senza motivo);
 # --togli non prova niente: rimuove i servizi finti rimasti, solo quelli con l'eseguibile in build\.
 #
-# Uso (da PowerShell; la richiesta di Windows nomina «Python»):
-#   Start-Process C:\Python314\python.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-I','-X','utf8','<percorso>\prove\zt-diritti-prova.py'
+# Uso (da PowerShell, nella cartella del progetto; la richiesta di Windows nomina «Python»), sul desktop di a-parte.py:
+#   Start-Process C:\Python314\python.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-I','-X','utf8',"$PWD\prove\a-parte.py","$PWD\prove\zt-diritti-prova.py"
+# Le voci col mouse vero lì non si provano: per quelle si lancia senza a-parte.py, con il PC libero.
 # Alla fine scrive «PRONTO_RIAVVIO» e aspetta lo z-t-dev coi diritti di zt-diritti-riavvio.py (al più 20 min).
 import atexit, ctypes, os, runpy, shutil, subprocess, sys, threading, time, winreg
 from ctypes import wintypes as W
@@ -280,8 +281,9 @@ def cursore_su(w, nome):
     raise B["Fermo"]("il cursore non arriva a %s" % nome)
 
 
-def voce(w, cmd, solo):
-    """Il menu delle righe, la voce cmd accesa e Invio; prima si controlla che le righe scelte siano tutte finte."""
+def voce(w, cmd, solo, intanto=None):
+    """Il menu delle righe, la voce cmd accesa e Invio; prima si controlla che le righe scelte siano tutte finte.
+    intanto() gira a menu aperto, prima di Invio."""
     assert cella(w, SC_KEY).startswith(PREFISSO), cella(w, SC_KEY)
     assert not solo or all(n.startswith(PREFISSO) for n in solo)
     w.tasto(APPS)
@@ -293,6 +295,9 @@ def voce(w, cmd, solo):
     if w.chiedi(2) != cmd + 1:
         w.tasto(ESC)
         raise B["Fermo"]("la voce %d del menu non c'è" % cmd)
+    if intanto:
+        intanto()
+        assert cella(w, SC_KEY).startswith(PREFISSO), cella(w, SC_KEY)
     w.tasto(ENTER)
 
 
@@ -814,6 +819,66 @@ def configura(nome, tipo=0xFFFFFFFF, come=None):
             raise B["Fermo"]("%s non configurato" % nome)
 
 
+def eliminazione(nome):
+    """DeleteFlag e Start nella chiave del servizio finto, None se non ci sono: da lì [z]t sa che Windows lo sta eliminando."""
+    assert nome in NOMI
+    visti = []
+    for v in ("DeleteFlag", "Start"):
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services" + "\\" + nome) as k:
+                visti.append(winreg.QueryValueEx(k, v)[0])
+        except OSError:
+            visti.append(None)
+    return tuple(visti)
+
+
+def prova_eliminazione_e_passaggi(w):
+    """Dentro prova_azioni_finite: figlio già in eliminazione prima del gesto, a2 in avvio o in arresto a menu aperto."""
+    # già in eliminazione prima del gesto: figlio, avviato dalla prova di sopra. L'handle aperto lo fa restare da fermo
+    prima = eliminazione(FIGLIO)
+    pid = aspetta(FIGLIO, RUNNING)
+    with Svc(FIGLIO) as s:
+        A.DeleteService(s.h)
+        chiave = eliminazione(FIGLIO)
+        nota("DeleteFlag e Start di figlio: prima %s, dopo DeleteService %s" % (prima, chiave))
+        time.sleep(1.5)
+        scegli_svc(w, FIGLIO, [FIGLIO])
+        nota("la colonna Avvio di figlio dice «%s»" % cella(w, SC_START))
+        voce(w, CMD_RESTART, None)
+        a = aspetta_avviso(w, "eliminando")
+        time.sleep(1.0)
+        ok("Riavvia un servizio già in eliminazione: non si ferma, e dice perché",
+           a == FIGLIO + " non riavviato: Windows lo sta eliminando" and s.stato() == (RUNNING, pid), (a, s.stato(), pid))
+        voce(w, CMD_STOP, None)
+        f = aspetta_avviso(w, "fermato")
+        time.sleep(1.5)
+        voce(w, CMD_START, None)
+        a = aspetta_avviso(w, "eliminando")
+        ok("Ferma e poi Avvia un servizio già in eliminazione: si ferma, e Avvia dice perché non parte",
+           f == FIGLIO + " fermato" and a == FIGLIO + " non avviato: Windows lo sta eliminando" and s.stato()[0] == STOPPED, (f, a, s.stato()))
+    # in avvio o in arresto da fuori, a menu aperto (dal 236)
+    configura(A2, come="avvio=6000 arresto=6000")
+    scegli_svc(w, A2, [A2])
+    visti = []
+    for cmd, riga, arriva in ((CMD_START, "Avvio…", RUNNING), (CMD_STOP, "Arresto…", STOPPED)):
+        def intanto():
+            with Svc(A2) as s:
+                if cmd == CMD_START:
+                    A.StartServiceW(s.h, 0, None)
+                else:
+                    A.ControlService(s.h, 1, (W.DWORD * 7)())
+            fine = time.monotonic() + 4
+            while cella(w, SC_STATE) != riga and time.monotonic() < fine:
+                time.sleep(0.1)
+        voce(w, cmd, None, intanto)
+        a = aspetta_avviso(w, "È in corso", 3)
+        visti.append((a, cella(w, SC_STATE)))
+        aspetta(A2, arriva)
+        time.sleep(1.5)
+    ok("Avvia e Ferma su un servizio già in avvio o in arresto: lo dicono",
+       visti == [("È in corso un avvio o un arresto", "Avvio…"), ("È in corso un avvio o un arresto", "Arresto…")], visti)
+
+
 def prova_azioni_finite(w):
     """Prompt 237: i casi di prove/zt-servizi-prova.py che contano, sul gestore dei servizi vero."""
     parte(w, 2)
@@ -859,7 +924,9 @@ def prova_azioni_finite(w):
         aspetta(A3, STOP_PENDING, 3)
         A.DeleteService(s.h)
         a = aspetta_avviso(w, "rimasto fermo", 10)
-    ok("Riavvia un servizio tolto mentre si ferma: «è rimasto fermo», e perché", "eliminando" in a, a)
+        chiave = eliminazione(A3)
+    ok("Riavvia un servizio tolto mentre si ferma: «è rimasto fermo», e perché", a == A3 + " è rimasto fermo: Windows lo sta eliminando", (a, chiave))
+    prova_eliminazione_e_passaggi(w)
     w.chiudi()
     # un arresto lento, coi tempi massimi divisi per 10: l'avviso a 2 s
     configura(A1, come="avvio=300 arresto=5000")

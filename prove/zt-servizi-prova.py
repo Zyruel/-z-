@@ -224,10 +224,27 @@ def main():
 
     @caso("Riavvia: tolto da Windows mentre si ferma, l'avviso dice che è rimasto fermo")
     def riavvia_tolto(nome):
-        w = apri(a1=dict(stato="avviato", sparisce=1))
+        w = apri(a1=dict(stato="avviato", arresto=800))
         w.fai(RESTART, "a1")
+        time.sleep(0.1)
+        w.rileggi(a1=dict(arresto=800, sparisce=1))
         _, testo = w.esito()
-        ok(nome, "è rimasto fermo" in testo and "eliminando" in testo, testo)
+        ok(nome, testo == P + "a1 è rimasto fermo: Windows lo sta eliminando" and w.chiesto() == ["ferma a1", "avvia a1"]
+           and aspetta(lambda: cella(w, STATO) == "Fermo", 1), (testo, w.chiesto(), cella(w, STATO)))
+
+    @caso("già in eliminazione: Riavvia non lo ferma, Avvia dice perché, Ferma lo ferma; un Disabilitato resta «disabilitato»")
+    def eliminato_prima(nome):
+        w = apri(a1=dict(stato="avviato", sparisce=1), a2=dict(sparisce=1), a3=dict(tipo="disabilitato"))
+        visti = []
+        for cmd, s, atteso, stato in ((RESTART, "a1", "a1 non riavviato: Windows lo sta eliminando", "Avviato"),
+                                      (START, "a2", "a2 non avviato: Windows lo sta eliminando", "Fermo"),
+                                      (START, "a3", "a3 è disabilitato: non si avvia", "Fermo"),
+                                      (STOP, "a1", "a1 fermato", "Fermo")):
+            aspetta(lambda: not avviso(w), 6)
+            w.fai(cmd, s)
+            t = w.esito()[1]
+            visti.append((t == P + atteso and aspetta(lambda: cella(w, STATO) == stato, 2), t, cella(w, STATO)))
+        ok(nome, all(v[0] for v in visti) and w.chiesto() == ["avvia a2", "avvia a3", "ferma a1"], (visti, w.chiesto()))
 
     @caso("Riavvia: riparte e cade, l'avviso dice che è rimasto fermo")
     def riavvia_cade(nome):
@@ -330,6 +347,25 @@ def main():
         due = w.esito()[1]
         s2 = aspetta(lambda: cella(w, STATO) == "Fermo", 2)
         ok(nome, uno == P + "a1 avviato" and s1 and due == P + "a2 fermato" and s2, (uno, s1, due, s2))
+
+    @caso("in avvio o in arresto a menu aperto, e la tabella lo sa: l'avviso lo dice e non si chiede niente")
+    def in_corso(nome):
+        w = apri(a1=dict(stato="fermo"))
+        w.su("a1")
+        visti = []
+        for cmd, stato, riga in ((START, "parte", "Avvio…"), (STOP, "smette", "Arresto…")):
+            if cmd == STOP:
+                w.rileggi(a1=dict(stato="avviato", forza=1))
+                aspetta(lambda: cella(w, STATO) == "Avviato", 3)
+                aspetta(lambda: not avviso(w), 6)
+
+            def cambia():
+                w.chiedi(52, 0)
+                w.rileggi(a1=dict(stato=stato, avvio=4000, arresto=4000, forza=1))
+                aspetta(lambda: cella(w, STATO) == riga, 3)
+            w.menu_poi(cmd, cambia)
+            visti.append((w.esito(3)[1], cella(w, STATO) == riga))
+        ok(nome, visti == [("È in corso un avvio o un arresto", True)] * 2 and w.chiesto() == [], (visti, w.chiesto()))
 
     @caso("tolto a menu aperto: «non c'è più»")
     def tolto(nome):

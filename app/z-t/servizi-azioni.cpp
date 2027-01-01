@@ -67,8 +67,17 @@ struct SvcJob {
     bool force = false;        // non aspetta gli altri (dipendenze in cerchio)
 };
 
+// Windows sta eliminando il servizio (DeleteService: sparisce quando è fermo e nessuno lo tiene aperto)? Avviarlo dà
+// l'errore di un Disabilitato: lo distingue solo DeleteFlag nella sua chiave del registro, che non è un contratto
+// documentato. Se un giorno non ci fosse più, l'avviso tornerebbe a dire "è disabilitato"
+static bool svcDeleting(const std::wstring& name) {
+    DWORD v = 0, n = sizeof(v);
+    return !RegGetValueW(HKEY_LOCAL_MACHINE, (L"SYSTEM\\CurrentControlSet\\Services\\" + name).c_str(), L"DeleteFlag", RRF_RT_REG_DWORD, nullptr, &v, &n) && v;
+}
+
 // Windows lo avvierebbe? Riavvia lo chiede subito prima di fermarlo: la configurazione della tabella può essere vecchia
-static DWORD svcStartable(SC_HANDLE h) {
+static DWORD svcStartable(SC_HANDLE h, const std::wstring& name) {
+    if (svcDeleting(name)) return ERROR_SERVICE_MARKED_FOR_DELETE;
     std::vector<BYTE> b(8 << 10); // il massimo che Windows dà
     DWORD need = 0;
     if (!QueryServiceConfigW(h, (QUERY_SERVICE_CONFIGW*)b.data(), (DWORD)b.size(), &need)) return GetLastError();
@@ -94,6 +103,8 @@ struct SvcRun {
     void phase(SvcJob& j, int p) { j.phase = p; j.from = j.since = clock; }
     void end(SvcJob& j, int out, DWORD err = 0) {
         j.phase = SP_END;
+        // Lo dice StartServiceW. Prima di chiudere l'handle, che può farlo sparire con la sua chiave. Il codice di chi è caduto (SO_FELL) è suo
+        if ((out == SO_ERR || out == SO_LEFT) && err == ERROR_SERVICE_DISABLED && svcDeleting(j.res.name)) err = ERROR_SERVICE_MARKED_FOR_DELETE;
         j.res.out = (uint8_t)out;
         j.res.err = err;
         j.res.seen = j.state != 0;
@@ -194,7 +205,7 @@ struct SvcRun {
             if (late) j.state == SERVICE_PAUSE_PENDING ? end(j, SO_ERR, ERROR_SERVICE_CANNOT_ACCEPT_CTRL) : end(j, SO_STARTING);
             return;
         }
-        DWORD e = verb == SVA_RESTART ? svcStartable(j.h) : 0;
+        DWORD e = verb == SVA_RESTART ? svcStartable(j.h, j.res.name) : 0;
 #ifdef ZF_DEV
         if (!e && !devServiceOk(j.h, j.res.name)) e = ERROR_ACCESS_DENIED; // subito prima di ControlService e StartServiceW
 #endif

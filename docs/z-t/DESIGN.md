@@ -451,9 +451,9 @@ scelte.
     è avviato e poi si è fermato (errore 1067)", "… si sta ancora fermando"); con più righe dice chi
     è riuscito e ogni motivo di chi no. Ogni riga si libera quando il suo servizio ha finito.
     *Proposta.*
-    - **Riavvia** non ferma ciò che sa di non poter riavviare (Disabilitato, letto subito prima), e
-      ciò che ha fermato lo riavvia o lo dice. Con un arresto oltre 20 s avvisa ("[z]t lo riavvia
-      appena è fermo") e aspetta fino a 2 minuti. *Proposta.*
+    - **Riavvia** non ferma ciò che sa di non poter riavviare (Disabilitato, o che Windows sta
+      eliminando, letto subito prima), e ciò che ha fermato lo riavvia o lo dice. Con un arresto
+      oltre 20 s avvisa ("[z]t lo riavvia appena è fermo") e aspetta fino a 2 minuti. *Proposta.*
     - **Con più righe** chi dipende da un altro servizio scelto si ferma prima di lui e si avvia
       dopo. Chi dipende e non è scelto non si tocca: il servizio resta com'è, e l'avviso lo dice.
       *Proposta.*

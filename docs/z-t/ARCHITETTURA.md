@@ -500,6 +500,10 @@ peggiori (`statsToggle`, e `appStatsReset`).
   lo stesso handle dall'inizio alla fine. Le fasi (`SP_*`): aspetta di potersi fermare, si ferma,
   aspetta di potersi avviare, si avvia, si guarda ancora `SVC_SETTLE` (chi parte male cade subito).
   Prima di ogni richiesta si legge lo stato: un passaggio già in corso si aspetta.
+  - **Un servizio in eliminazione** dà, ad avviarlo, l'errore di un Disabilitato:
+    `ERROR_SERVICE_DISABLED`, non `ERROR_SERVICE_MARKED_FOR_DELETE`. Lo distingue `svcDeleting`, sul
+    thread e in sola lettura, da `DeleteFlag` nella sua chiave del registro; senza, l'avviso direbbe
+    "è disabilitato".
   - **L'ordine tra gli scelti** viene da `EnumDependentServices` (`links`, `free`); gli altri non si
     aspettano, e uno lento ferma solo chi dipende da lui.
   - **I tempi massimi** contano dall'ultimo progresso (stato o checkpoint): `SVC_SLOW`, per Riavvia

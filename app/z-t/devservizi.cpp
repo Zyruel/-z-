@@ -18,7 +18,8 @@
 //   torna=1  appena fermo è di nuovo avviato, in un altro processo (pid + 4)
 //   sordo=1  accetta l'arresto e resta avviato; rifiuta=1: non accetta l'arresto
 //   nega=1   non si apre per avviarlo o fermarlo
-//   sparisce=1  Windows lo sta eliminando: si ferma, ma non riparte
+//   sparisce=1  Windows lo sta eliminando (DeleteService): si ferma, ma per Windows è Disabilitato e avviarlo dà quell'errore;
+//            lo distingue solo DeleteFlag nella sua chiave del registro (qui resta in elenco finché il file lo nomina)
 //   poi=disabilitato  quando si ferma diventa Disabilitato
 // Ogni arresto e ogni avvio chiesto si scrive in <file>.log, nell'ordine.
 #ifdef ZF_DEV
@@ -177,8 +178,7 @@ static BOOL devStartServiceW(SC_HANDLE h, DWORD n, LPCWSTR* v) {
     FakeSvc& s = *fakeOf(h);
     fakeLog(L"avvia", s);
     if (fakeState(s) != SERVICE_STOPPED) return fakeErr(ERROR_SERVICE_ALREADY_RUNNING);
-    if (s.leaving) return fakeErr(ERROR_SERVICE_MARKED_FOR_DELETE);
-    if (s.start == SERVICE_DISABLED) return fakeErr(ERROR_SERVICE_DISABLED);
+    if (s.leaving || s.start == SERVICE_DISABLED) return fakeErr(ERROR_SERVICE_DISABLED);
     for (const std::wstring& d : s.deps) {
         auto it = g_fakes.find(d);
         if (it == g_fakes.end() || fakeState(*it->second) != SERVICE_RUNNING) return fakeErr(ERROR_SERVICE_DEPENDENCY_FAIL);
@@ -216,7 +216,7 @@ static BOOL devQueryServiceConfigW(SC_HANDLE h, LPQUERY_SERVICE_CONFIGW c, DWORD
     for (const std::wstring& d : s.deps) deps += d + std::wstring(1, L'\0');
     auto fill = [&](BYTE* b) {
         FakeText t{ b, sizeof(QUERY_SERVICE_CONFIGW) };
-        QUERY_SERVICE_CONFIGW q = { SERVICE_WIN32_OWN_PROCESS, s.start, SERVICE_ERROR_NORMAL };
+        QUERY_SERVICE_CONFIGW q = { SERVICE_WIN32_OWN_PROCESS, s.leaving ? (DWORD)SERVICE_DISABLED : s.start, SERVICE_ERROR_NORMAL };
         q.lpBinaryPathName = t.put(path);
         q.lpLoadOrderGroup = t.put(L"");
         q.lpDependencies = t.put(deps);
@@ -286,7 +286,20 @@ static BOOL devEnumDependentServicesW(SC_HANDLE h, DWORD state, LPENUM_SERVICE_S
     return TRUE;
 }
 
+// La chiave di un servizio: solo DeleteFlag. Le altre letture del registro vanno a Windows
+static LSTATUS devRegGetValueW(HKEY root, LPCWSTR key, LPCWSTR value, DWORD flags, LPDWORD type, PVOID data, LPDWORD size) {
+    static const std::wstring under = L"SYSTEM\\CurrentControlSet\\Services\\";
+    if (g_fakeFile.empty() || root != HKEY_LOCAL_MACHINE || !key || under.compare(0, under.size(), key, std::min(under.size(), wcslen(key))))
+        return RegGetValueW(root, key, value, flags, type, data, size);
+    FakeLock lock;
+    auto it = g_fakes.find(key + under.size());
+    if (it == g_fakes.end() || !it->second->leaving || wcscmp(value, L"DeleteFlag")) return ERROR_FILE_NOT_FOUND;
+    *(DWORD*)data = 1;
+    return ERROR_SUCCESS;
+}
+
 // Da qui in poi [z]t passa da queste
+#define RegGetValueW devRegGetValueW
 #define OpenSCManagerW devOpenSCManagerW
 #define OpenServiceW devOpenServiceW
 #define CloseServiceHandle devCloseServiceHandle
