@@ -43,6 +43,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   che l'app cambia dice solo selezionata e sparita; per le app in pacchetto [z]t lo attenua (acceso `C_DIM`, spento
   `C_FAINT`, DESIGN [z]t §7). Una riga in `docs/core/DESIGN.md`, in `dev-core`.
 
+- [ ] **[z]f: all'unione del motore del prompt 235, leggere `impostazioni.txt` con `settingsRead`** (ramo `dev-zf`).
+  `sidebar.cpp` legge con `readDataLines` e `settingsLoaded(lines)` prende le righe per lette: un file bloccato
+  all'avvio si riscrive con i predefiniti. Passare l'esito a `settingsLoaded(lines, read)`. Nello stesso giro: il
+  commento di `griglia_dimensione` in `settings.cpp` («non si riscrive»: ora la riga resta nel file), la riga in
+  NOVITA.md e, in ARCHITETTURA, che [z]f la legge così.
+
+- [ ] **[z]t: lo stesso per `impostazioni.txt`** (ramo `dev-zt`). `main.cpp`: `setLoadRun` con `settingsRead` e l'esito
+  a `settingsLoaded`; il ramo del thread che non parte passa `false`.
+
 - [ ] **[z]f: «Vai a», il Tab sulla riga di uno zip con la cartella rinominata non dà segno mentre si riverifica**
   (revisione del 222; dubbio, non provato su una rete). `gotoComplete` (`goto.cpp`): sulla riga di uno zip il Tab rifà
   la verifica e non fa altro. Su disco la riga cambia subito; con una verifica lenta (zip su un server) fino all'esito

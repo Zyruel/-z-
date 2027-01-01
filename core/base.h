@@ -284,7 +284,7 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_SETTINGS   (WM_APP + 51) // impostazioni cambiate in un'altra finestra del processo (winsShare, windows.cpp): lParam std::string*
 #define WM_APP_GPU        (WM_APP + 52) // il device del processo è cambiato: driver pronto, GPU persa e ricreata (hybrid.cpp)
 #define WM_APP_UPDATE     (WM_APP + 53) // controllo, download o scambio con i diritti dell'aggiornamento finito (update.cpp): lParam UpdJob*
-#define WM_APP_UPDCLEAN   (WM_APP + 54) // exe della versione precedente tolto dopo un aggiornamento (update.cpp); wParam 1: la copia di prima è rimasta in una cartella protetta
+#define WM_APP_UPDCLEAN   (WM_APP + 54) // exe della versione precedente tolto dopo un aggiornamento (update.cpp); wParam 1: la copia di prima è rimasta in una cartella protetta; 2: uno scambio interrotto, l'exe è tornato al suo nome
 #define WM_APP_ICON       (WM_APP + 55) // icone della shell pronte per la finestra (icons.cpp): un messaggio per lotto
 #define WM_APP_NOTICE     (WM_APP + 56) // un avviso nuovo per la finestra dell'avviso a comparsa (popup.cpp): nessun dato, sta in g_noticePending
 #define WM_APP_UPDSWAP    (WM_APP + 57) // lo scambio dell'exe con i diritti è finito, in qualunque modo (update.cpp, updSwapEnded): nessun dato; ogni finestra chiama appUpdateSwapEnded

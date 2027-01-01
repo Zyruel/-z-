@@ -102,7 +102,10 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
   - i file dei dati (`core/settings.cpp`): la cartella `zfDataPath` (da `ZF_ID`), letti con
     `readDataLines` su un thread (`readDataRetry` se il file può essere momentaneamente bloccato) e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
     `impostazioni.txt` le chiavi del motore e quelle dell'app (`appSettingsText`/
-    `appSettingsApply`), `settingsSave` dopo ogni cambio, `fontSizeStep`, `themeApply`; quelle
+    `appSettingsApply`), `settingsSave` dopo ogni cambio, `fontSizeStep`, `themeApply`;
+    `impostazioni.txt` si legge con `settingsRead` e l'esito va a `settingsLoaded` (un file che c'è e non
+    si legge non si riscrive; le chiavi sconosciute restano, quindi `appSettingsText` scrive sempre tutte
+    le sue); quelle
     cambiate in un'altra finestra le riceve il motore (`settingsFromOther`), all'app restano
     `appSettingsOtherBefore`/`appSettingsOther`;
   - lo stato del motore di una finestra (`core/stato.cpp`): `coreStateNew` e `coreStateFree`,
