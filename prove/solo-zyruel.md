@@ -29,6 +29,12 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## [z]t: un'azione tocca solo la riga scelta (z-t-dev, gennaio 2027)
+
+- (Zyruel) Con «Riavvia come amministratore», su un servizio di prova `z-t-prova-*` che si sta avviando o
+  fermando, Ferma o Avvia dal menu: l'avviso dice «È in corso un avvio o un arresto», non «Già fermo» né «Già
+  avviato».
+
 ## [z]t: le app di avvio in pacchetto (z-t-dev, gennaio 2027)
 
 - (Zyruel) Con «Riavvia come amministratore», sulle App di avvio, «Apri le impostazioni di avvio» su una in pacchetto:

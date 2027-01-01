@@ -658,10 +658,13 @@ static void svcAct(int verb) {
     std::unique_ptr<SvcAct> r(new SvcAct{ A.hwnd, verb, {} });
     for (uint32_t row : rows) if (svcActChanges(A.svcs[row], verb)) r->names.push_back(A.svcs[row].name);
     if (r->names.empty()) {
-        bool busy = false;
-        for (uint32_t row : rows) busy = busy || A.svcs[row].act;
+        bool busy = false, moving = false; // in avvio o arresto (anche non chiesto da [z]t): né già avviato né già fermo
+        for (uint32_t row : rows) {
+            busy = busy || A.svcs[row].act;
+            moving = moving || A.svcs[row].state == SS_STARTING || A.svcs[row].state == SS_STOPPING;
+        }
         bool one = rows.size() == 1;
-        notice(busy ? L"Un'azione è già in corso" : verb == SVA_START ? (one ? L"Già avviato" : L"Già avviati") : (one ? L"Già fermo" : L"Già fermi"), true);
+        notice(busy ? L"Un'azione è già in corso" : moving ? L"È in corso un avvio o un arresto" : verb == SVA_START ? (one ? L"Già avviato" : L"Già avviati") : (one ? L"Già fermo" : L"Già fermi"), true);
         return;
     }
     if (!workStart<svcActRun>(r)) { workStartFailed(L"Impossibile avviare l'azione"); return; }
