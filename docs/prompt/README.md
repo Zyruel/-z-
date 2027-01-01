@@ -10,8 +10,7 @@
 | [226 · Motore: le tre voci da sistemare](226-motore-da-sistemare.md) | pronto | — | — |
 | [227 · [z]f: «Vai a» sullo zip e le due scelte del confronto](227-zf-da-sistemare.md) | pronto | 226 | — |
 | [228 · `prove/scadute.py`: le prove a mano scadute](228-prove-scadute.md) | pronto | — | — |
-| [238 · [z]t: i numeri e l'elenco dicono il vero](238-zt-letture-ed-elenco.md) | pronto | — | — |
-| [239 · [z]t: «chi tiene aperto» non dice «nessuno» se non lo sa](239-zt-chi-tiene-aperto.md) | pronto | 238 | — |
+| [239 · [z]t: «chi tiene aperto» non dice «nessuno» se non lo sa](239-zt-chi-tiene-aperto.md) | pronto | — | — |
 | [240 · [z]t: con i diritti di un altro account, i dati restano di chi usa il PC](240-zt-diritti-di-un-altro-account.md) | pronto | 239 | — |
 
 ## Il modello

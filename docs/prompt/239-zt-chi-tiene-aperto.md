@@ -1,5 +1,5 @@
 # 239 · [z]t: «chi tiene aperto» e il pannello non dicono «nessuno» se non lo sanno
-Stato: pronto · Dopo: 238 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 La ricerca trova chi blocca un file o una cartella, anche un programma in esecuzione lì dentro, e ogni «nessuno», «non
