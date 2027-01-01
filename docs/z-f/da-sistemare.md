@@ -27,17 +27,24 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **[z]t con i diritti: la ricerca di chi tiene aperta una cartella può essere parziale senza dirlo** (correzione
   del privilegio di debug dopo il 233). `holdHandles` (`app/z-t/aperti.cpp`) segna `partial` per ogni processo con file
-  aperti che non si apre con `PROCESS_DUP_HANDLE`, e l'avviso c'è solo senza diritti. Con i diritti restano chiusi,
-  dedotto e da misurare, i processi protetti da Windows: tra loro `System`, che tiene sempre dei file (691 handle,
-  misurato senza diritti: 153 processi su 288 con file non si aprono). Se resta chiuso, un avviso «la ricerca è
-  parziale» comparirebbe a ogni ricerca di una cartella. Strade: **A** tacere, com'è; **B** avvisare sempre, senza lo
-  scudo; **C** avvisare solo se non si apre un processo che non è protetto (*Proposta*: l'avviso resta un segnale, ma
-  dei protetti non dice mai niente). I numeri con i diritti: `prove\zt-diritti-prova.py --solo prova_privilegio`.
+  aperti che non si apre con `PROCESS_DUP_HANDLE`, e l'avviso c'è solo senza diritti. Misurato con i diritti: 14
+  processi su 302 con file restano chiusi (919 handle su 7469; `System` 642, poi l'antivirus, `lsass`, `services`,
+  `csrss`, `wininit`, `smss` e due `svchost`). `System` non si apre mai, quindi un avviso a ogni processo chiuso
+  comparirebbe a ogni ricerca di una cartella. Strade: **A** tacere, com'è (*Proposta*: i chiusi sono di Windows e
+  del suo antivirus); **B** avvisare sempre, senza lo scudo; **C** avvisare solo se non si apre un processo che non è
+  protetto (su questo PC, dedotto, non comparirebbe mai).
 
 - [ ] **[z]t con i diritti chiede «Terminare?» anche per un processo protetto che poi Windows rifiuta** (stessa
-  correzione, dedotto). Un processo protetto e non critico (l'antivirus di Windows) si apre per le informazioni
-  limitate ma non per terminarlo: la domanda compare e poi dà «Accesso negato». Non si tocca niente. Strade: tenerla
-  (*Proposta*), o chiedere in `actCriticalRefuse` anche il diritto di terminare.
+  correzione). Misurato con i diritti: `MsMpEng.exe`, `lsass.exe`, `Registry` e `System` non sono critici per Windows,
+  si aprono per le informazioni limitate ma non per terminarli. La domanda compare e poi dà «Accesso negato»
+  (dedotto): non si tocca niente. Strade: tenerla (*Proposta*), o chiedere in `actCriticalRefuse` anche il diritto di
+  terminare.
+
+- [ ] **[z]t con i diritti può terminare processi di sistema che Windows non segna come critici** (stessa correzione).
+  Misurato con i diritti: `winlogon.exe`, `dwm.exe` e `fontdrvhost.exe` non sono critici e Windows concede di aprirli
+  per terminarli, quindi dopo «Terminare?» [z]t li termina. L'effetto (con `winlogon.exe` la sessione si chiude) è
+  dedotto, non provato. È la scelta «come Gestione attività»: strade: tenerla (*Proposta*), o rifiutare anche
+  `winlogon.exe` per nome.
 
 ## Da correggere
 

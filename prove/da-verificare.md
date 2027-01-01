@@ -13,18 +13,11 @@ le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sis
 
 ## [z]t: le prove con i diritti (prompt 233, z-t-dev, dicembre 2026)
 
-Le altre nove voci sono provate con `prove\zt-diritti-prova.py` e `prove\zt-diritti-riavvio.py`; restano queste tre.
+Le altre undici voci sono provate con `prove\zt-diritti-prova.py` e `prove\zt-diritti-riavvio.py`; resta questa.
 
 - [ ] [z]t con i diritti (lo scudo) e un file trascinato **con il mouse** da Esplora file o da [z]f, che non li hanno: dopo
       il rilascio [z]t è davanti (prima di Canc, guardarlo). Che il trascinamento arrivi è provato (WM_DROPFILES mandato
       da un programma senza diritti); il primo piano vuole il mouse vero, che nella prova non c'è stato.
-- [ ] con i diritti, una cartella e una DLL di sistema trovano anche i processi degli altri utenti, e l'avviso "Senza
-      diritti si cerca solo tra i processi dell'utente" non compare. Nel 233 falliva; ora [z]t accende il privilegio di
-      debug, **non ancora riprovato con i diritti**.
-- [ ] **Processi critici, con i diritti:** un solo Canc su `csrss.exe` deve dare l'avviso "è indispensabile a Windows" e
-      nessuna domanda. Nel 233 falliva (senza il privilegio di debug non si apriva). **Non ancora riprovato con i
-      diritti:** `prove\zt-diritti-prova.py --solo prova_privilegio,prova_chi_tiene_aperto,prova_admin_e_critico --csrss`
-      (un solo «Sì»; guarda anche il privilegio acceso e la voce qui sopra).
 
 ## [z]t: le prove a PC libero (prompt 234, z-t-dev, dicembre 2026)
 

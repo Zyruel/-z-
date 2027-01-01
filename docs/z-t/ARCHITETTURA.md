@@ -229,6 +229,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     dopo aver letto l'elevazione; se non si accende va nel registro. I programmi avviati da [z]t lo
     ereditano acceso: hanno già i diritti e potrebbero accenderlo da sé. *Misurato*
     (`LookupPrivilegeValue`, primo uso in un processo nuovo, 15 volte): 0,6 ms, solo con i diritti.
+    *Misurato con i diritti* (`z-t-dev`): la ricerca di chi tiene aperta una DLL di sistema 160 ms, una cartella
+    di sistema 39 ms; restano chiusi 14 processi su 302 con file aperti, tra cui `System`.
   - **Diritti**, sullo stesso thread e messaggio: `ShellExecuteEx` con `runas`, che si ferma sulla
     richiesta di Windows. Se riesce, la vecchia istanza si chiude da sola (WM_CLOSE); la nuova
     aspetta il suo processo (`--dopo=`, `ELEVATE_WAIT`) e parte con `--filtro=`.
