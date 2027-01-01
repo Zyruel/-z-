@@ -365,6 +365,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - `saveFlush` a finestra già distrutta: fine processo (`main.cpp`), `WM_ENDSESSION` e `WM_DESTROY`
   dell'ultima finestra del processo principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
   codice").
+- `updExitWait` (l'ultima cosa di `saveFlush`): lo scambio dell'exe in corso si aspetta al massimo
+  `UPD_EXIT_WAIT` (ARCHITETTURA, "Attese sul thread UI").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture (`firstWait`,
   `core/avvio.cpp`).
