@@ -55,6 +55,7 @@ struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #include "totali.cpp" // i totali del sistema per la barra laterale, letti dal thread dei processi (prima di app.h, che li tiene)
 #include "app.h"      // stato della finestra, processi, colonne
 #include "colonne.cpp" // le celle, i processi come righe della tabella del motore, i gruppi, i menu delle colonne
+#include "storia.cpp" // la storia dei grafici con i vuoti, per Prestazioni e per il pannello di dettaglio
 #include "procs.cpp"  // la lettura dei processi su un thread, la vista e l'ordine fermo
 #include "devservizi.cpp" // un gestore dei servizi finto per le prove (ZF_DEV; prima di chi usa i servizi)
 #include "devguard.cpp" // la build di prova agisce solo sui processi di prova (ZF_DEV; prima di chi agisce)

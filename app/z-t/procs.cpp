@@ -96,12 +96,15 @@ struct ProcInfo {
 };
 struct ProcSnap {
     uint64_t gen = 0;
+    double at = 0;         // l'istante della lettura (nowMs): i campioni dei grafici si contano da qui
     double readMs = 0;     // la lettura sul thread, differenze comprese
     double ntMs = 0;       // di cui NtQuerySystemInformation
     double optMs = 0;      // di cui le tabelle in più (servizi, connessioni, finestre)
     bool ok = false;       // NtQuerySystemInformation ha risposto
     LONG status = 0;       // altrimenti il suo errore, per l'avviso
     bool diff = false;     // CPU e I/O calcolati: senza, la finestra tiene i valori di prima
+    bool lost = false;     // non si calcolano perché la lettura di prima è troppo lontana, o il PC ha dormito: quei valori non valgono più
+    bool sample = false;   // la lettura vale un campione dei grafici: non la prima, né una troppo vicina
     bool haveSvc = false, haveTcp = false, haveWin = false; // quali tabelle in più sono state lette in questo giro
     std::vector<ProcInfo> rows;
     SysTotals tot;         // i totali della barra laterale e di Prestazioni (totali.cpp)
@@ -124,6 +127,11 @@ struct ProcReader {
     struct Prev { uint64_t cpu, io; };
     std::unordered_map<uint64_t, Prev> prev, next;
     double prevAt = 0;
+    double asleep = 0;     // quanto il PC ha dormito dall'avvio di Windows alla lettura di prima (procAsleep), ms
+#ifdef ZF_DEV
+    double devShift = 0;   // quanto l'orologio della lettura è stato spostato avanti (DEV_NAP, DEV_SLEEP)
+    bool devSlept = false;
+#endif
     int cpus = 1;
     std::vector<std::pair<std::wstring, std::wstring>> devs; // \Device\HarddiskVolumeN → C:
     bool devsFresh = false; // devs già riletta in questo giro
@@ -194,6 +202,13 @@ static void procLongPath(std::wstring& p) {
     if (p.find(L'~') == std::wstring::npos) return;
     DWORD n = GetLongPathNameW(p.c_str(), b, 1024);
     if (n && n < 1024) p.assign(b, n);
+}
+// Quanto il PC ha dormito dall'avvio di Windows, ms: la differenza tra l'orologio che conta la sospensione e quello
+// che si ferma
+static double procAsleep() {
+    ULONGLONG awake = 0;
+    QueryUnbiasedInterruptTime(&awake);
+    return (double)GetTickCount64() - (double)awake / 10000.0;
 }
 
 // --- le tabelle in più: servizi, connessioni, finestre --------------------------------------------------
@@ -295,6 +310,9 @@ static BOOL CALLBACK winsEnum(HWND w, LPARAM lp) {
 // Un giro: tutti i processi in una chiamata, nel buffer che cresce; CPU e I/O come differenza con la
 // lettura di prima (per chiave, in prev), diviso il tempo trascorso; percorso solo per i nuovi
 static void procsRead(ProcReader& r) {
+#ifdef ZF_DEV
+    if (devBroken(DEV_SLOW)) Sleep(3000);
+#endif
     double t0 = nowMs();
     std::unique_ptr<ProcSnap> s(new ProcSnap);
     LONG st = -1;
@@ -309,7 +327,15 @@ static void procsRead(ProcReader& r) {
     }
     double at = nowMs();
     s->ntMs = at - t0;
+#ifdef ZF_DEV
+    if (devBroken(DEV_LIST)) st = (LONG)0xC0000001L;
+    if (devBroken(DEV_NAP)) { InterlockedAnd(&g_devRead, ~(LONG)DEV_NAP); r.devShift += 4000; r.devSlept = true; }
+    if (devBroken(DEV_SLEEP)) { InterlockedAnd(&g_devRead, ~(LONG)DEV_SLEEP); r.devShift += 60000; r.devSlept = true; }
+    at += r.devShift;
+    if (devBroken(DEV_BACK)) for (auto& p : r.prev) { p.second.cpu += 1000000000000ull; p.second.io += 1000000000000ull; }
+#endif
     s->status = st;
+    s->at = at;
     if (st >= 0) {
         s->ok = true;
         // Le tabelle in più, solo se una colonna o un gruppo le vuole (DESIGN §8: il costo del giro con
@@ -337,15 +363,21 @@ static void procsRead(ProcReader& r) {
             s->haveWin = true;
         }
         s->optMs = nowMs() - o0;
-        // La CPU della prima lettura, o con la precedente troppo vecchia (dopo una pausa: il PC
-        // sospeso), non c'è: sarebbe da quando il processo è nato, o la media della pausa. Con la
-        // precedente troppo vicina (ripresa subito dopo un giro) neanche: i tempi di Windows vanno a
-        // scatti di 15,6 ms e su pochi ms darebbero picchi finti; allora prev resta, e il giro dopo
-        // misura su tutto l'intervallo
-        double el = at - r.prevAt;
-        bool soon = r.prevAt > 0 && el < ui::READ_SOON;
-        bool diff = r.prevAt > 0 && !soon && el < ui::READ_STALE * ui::READ_PERIOD;
+        // La CPU della prima lettura non c'è: sarebbe da quando il processo è nato. Dopo, la differenza è la media
+        // del tempo passato, anche più di un periodo (un PC sovraccarico fa leggere tardi); ma non oltre READ_HOLD, né
+        // se in mezzo il PC ha dormito (lost). Con la precedente troppo vicina (ripresa subito dopo un giro)
+        // neanche: i tempi di Windows vanno a scatti di 15,6 ms e su pochi ms darebbero picchi finti; allora prev
+        // resta, e il giro dopo misura su tutto l'intervallo
+        double el = at - r.prevAt, asleep = procAsleep();
+        bool first = r.prevAt == 0, soon = !first && el < ui::READ_SOON, slept = asleep - r.asleep > ui::SLEEP_MIN;
+#ifdef ZF_DEV
+        slept = slept || r.devSlept;
+        r.devSlept = false;
+#endif
+        bool diff = !first && !soon && !slept && el <= ui::READ_HOLD;
         s->diff = diff;
+        s->lost = !first && !soon && !diff;
+        s->sample = !first && !soon;
         s->rows.reserve(r.prev.size() + 16);
         r.next.clear();
         for (BYTE* p = r.buf.data();;) {
@@ -369,9 +401,10 @@ static void procsRead(ProcReader& r) {
                 if (s->haveWin) i.hasWin = std::binary_search(r.wins.begin(), r.wins.end(), pid);
                 i.suspended = ntAllSuspended(e);
                 if (diff && it != r.prev.end()) {
-                    // tempi in unità di 100 ns; il 100% è tutti i processori per il tempo trascorso
-                    i.cpu = (float)((double)(cpu - it->second.cpu) / 10000.0 / el / r.cpus * 100.0);
-                    i.io = (float)((double)(io - it->second.io) * 1000.0 / el);
+                    // tempi in unità di 100 ns; il 100% è tutti i processori per il tempo trascorso. Un contatore che
+                    // torna indietro vale 0: senza segno la differenza sarebbe enorme
+                    i.cpu = (float)((double)(cpu - std::min(cpu, it->second.cpu)) / 10000.0 / el / r.cpus * 100.0);
+                    i.io = (float)((double)(io - std::min(io, it->second.io)) * 1000.0 / el);
                 }
                 if (i.fresh) {
                     if (e.ImageName.buf) i.name.assign(e.ImageName.buf, e.ImageName.len / 2);
@@ -391,19 +424,12 @@ static void procsRead(ProcReader& r) {
             p += e.NextEntryOffset;
         }
         r.prev.swap(r.next);
-        // I totali della barra laterale: la CPU è la somma dei processi (coincide con GetSystemTimes,
-        // ARCHITETTURA), il resto da Windows
-        double s0 = nowMs();
-        if (diff) {
-            double cpu = 0;
-            for (const ProcInfo& i : s->rows) if (i.cpu > 0) cpu += i.cpu;
-            s->tot.cpu = (float)std::min(100.0, cpu);
-        }
+        double s0 = nowMs(); // i totali della barra laterale e di Prestazioni (totali.cpp)
         s->tot.procs = (int)s->rows.size(); // la riga sotto il grafico CPU di Prestazioni
         for (const ProcInfo& i : s->rows) s->tot.threads += i.threads;
-        sysRead(r.sys, s->tot, diff, soon, r.prevAt == 0, el, InterlockedCompareExchange(&g_sysPerf, 0, 0) != 0, s->sysCost);
+        sysRead(r.sys, s->tot, diff, soon, first, el, InterlockedCompareExchange(&g_sysPerf, 0, 0) != 0, s->sysCost);
         s->sysMs = nowMs() - s0;
-        if (!soon) r.prevAt = at;
+        if (!soon) { r.prevAt = at; r.asleep = asleep; }
     }
     s->readMs = nowMs() - t0;
     s->gen = workGen();
@@ -417,8 +443,8 @@ static bool procsStart() {
     r->hwnd = A.hwnd;
     r->cpus = std::max(1, (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
     r->nt = (PFN_NtQSI)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation");
-    r->sys.nt = r->nt; // la CPU per processore (totali.cpp)
-    r->sys.cpus = r->cpus;
+    r->sys.nt = r->nt; // la CPU totale e per processore (totali.cpp)
+    r->sys.ntEx = (PFN_NtQSIEx)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformationEx");
     // l'errore (di GetProcAddress o di workEveryStart) letto subito e rimesso dopo aver liberato r:
     // main.cpp lo legge con GetLastError
     if (r->nt && workEveryStart<procsRead>(A.reader, r, ui::READ_SECOND, ui::READ_PERIOD)) return true;
@@ -572,13 +598,56 @@ static void unfreezeCheck() {
 // Una prova di prove\zt-blocco-prova.py tiene ferma la tabella: un processo finito non è ancora sparito (devAsk)
 static LPARAM g_devFreeze = 0; // 1: la tabella dei processi; 2: quella dei servizi (onSvcs)
 #endif
+// Le misure troppo vecchie (READ_HOLD) tornano vuote, ognuna per conto suo (DESIGN §3, "Un valore che invecchia").
+// L'orologio è della finestra: vale anche se il thread si è piantato e non arriva più niente. Dell'elenco restano le
+// righe, in C_FAINT, e la barra in fondo lo dice (listOld)
+static void agesExpire(double now) {
+    auto old = [now](int a) {
+        if (A.seenAt[a] <= 0 || now - A.seenAt[a] <= ui::READ_HOLD) return false;
+        A.seenAt[a] = 0;
+        return true;
+    };
+    SysTotals& t = A.tot;
+    if (old(AGE_CPU)) { t.cpu = -1; t.cpuEach.clear(); }
+    if (old(AGE_MEM)) t.memTotal = 0;
+    if (old(AGE_IO)) { t.ioBps = t.ioRead = t.ioWrite = -1; t.ioActive = -1; }
+    if (old(AGE_NET)) { t.netBps = t.netIn = t.netOut = -1; t.netUse = -1; t.netLink = 0; }
+    if (old(AGE_GPU)) t.gpus.clear();
+    // Le connessioni e i servizi di un processo: a zero, cioè vuoti nella tabella
+    if (old(AGE_TCP)) for (Proc& p : A.procs) p.tcp = 0;
+    if (old(AGE_SVC)) for (Proc& p : A.procs) p.svc.clear();
+    if (old(AGE_LIST)) { A.listOld = true; t.procs = 0; t.threads = 0; }
+}
+
+// Una lettura non riuscita, o che non è arrivata: il tempo fino ad at è un vuoto in ogni grafico
+static void readMissed(double at) {
+    if (A.loaded) {
+        int slots = histSlots(at);
+        perfPush(SysTotals(), slots, false);
+        for (Proc& p : A.procs) if (!p.gone) procHistPut(p, slots, false, false, false);
+        detGraphTipFollow();
+    }
+    agesExpire(nowMs());
+    if (T.visible && T.kind == TIP_TOTAL) tipShow(); // come in onProcs: un totale scaduto non resta scritto lì
+    A.dirty = true;
+}
+
+// TIMER_STALE, riarmato a ogni lettura che arriva: il thread tace da più di READ_HOLD. Da qui un giro al secondo,
+// finché non torna, perché i grafici vadano avanti con il vuoto
+static void procsLate() {
+    SetTimer(A.hwnd, TIMER_STALE, ui::READ_PERIOD, nullptr);
+    readMissed(nowMs());
+}
+
 static void onProcs(ProcSnap* raw) {
     std::unique_ptr<ProcSnap> s(raw);
 #ifdef ZF_DEV
     if (g_devFreeze == 1) return;
 #endif
     if (s->gen <= A.gen) return;
+    SetTimer(A.hwnd, TIMER_STALE, ui::READ_HOLD + ui::STALE_LATE, nullptr);
     if (!s->ok) { // una volta: lo stesso errore ogni secondo non dice niente di nuovo
+        readMissed(s->at);
         if (!A.readErr) {
             A.readErr = true;
             hitchLog("lettura dei processi: errore", (unsigned)s->status, s->readMs);
@@ -594,6 +663,11 @@ static void onProcs(ProcSnap* raw) {
     double t0 = nowMs();
     A.gen = s->gen;
     bool first = !A.loaded;
+    int slots = s->sample ? histSlots(s->at) : 0; // i campioni nuovi dei grafici, dei processi e di Prestazioni
+    A.seenAt[AGE_LIST] = t0;
+    if (s->haveTcp) A.seenAt[AGE_TCP] = t0;
+    if (s->haveSvc) A.seenAt[AGE_SVC] = t0;
+    A.listOld = false;
     for (Proc& p : A.procs) p.seen = false;
     for (ProcInfo& i : s->rows) {
         auto it = A.byKey.find(i.key);
@@ -633,16 +707,8 @@ static void onProcs(ProcSnap* raw) {
         if (s->haveTcp) p.tcp = i.tcp;
         if (s->haveWin) p.hasWin = i.hasWin;
         if (nowMs() >= p.susHold) p.suspended = i.suspended;
-        if (s->diff) { // senza differenze restano i valori di prima: l'ordine per CPU non salta
-            p.cpu = i.cpu;
-            p.io = i.io;
-            if (i.cpu >= 0) { // la storia del pannello (DESIGN §6); un processo appena nato non ha ancora la CPU: niente campione inventato
-                p.cpuH[p.hp] = (uint16_t)std::min(1000.0f, i.cpu * 10.0f + 0.5f);
-                p.memH[p.hp] = (uint32_t)std::min<uint64_t>(i.ws >> 10, 0xFFFFFFFFu);
-                p.hp = (uint8_t)((p.hp + 1) % ui::HIST_N);
-                if (p.hn < ui::HIST_N) p.hn++;
-            }
-        }
+        if (s->diff || s->lost) { p.cpu = i.cpu; p.io = i.io; } // una lettura troppo vicina tiene i valori di prima: l'ordine per CPU non salta
+        if (slots) procHistPut(p, slots, i.cpu >= 0, true, s->diff); // la storia del pannello (DESIGN §6)
         p.seen = true;
     }
     for (Proc& p : A.procs)
@@ -659,53 +725,47 @@ static void onProcs(ProcSnap* raw) {
     if (typeNow) A.typeSeen = true;
     A.optMs = s->optMs;
     A.optMax = std::max(A.optMax, A.optMs);
-    // I totali della barra laterale: la memoria a ogni giro; CPU, I/O e rete solo con le differenze, come
-    // i valori dei processi (senza restano quelli di prima)
-    A.tot.memUsed = s->tot.memUsed;
-    A.tot.memTotal = s->tot.memTotal;
-    A.tot.memAvail = s->tot.memAvail;
-    A.tot.commit = s->tot.commit;
-    A.tot.commitLimit = s->tot.commitLimit;
-    A.tot.procs = s->tot.procs;
-    A.tot.threads = s->tot.threads;
-    // Un valore che questo giro non ha (-1: una scheda appena trovata, GetIfTable2 che non risponde)
-    // lascia quello di prima, invece di svuotare il totale per un secondo. Se non torna più (oltre NET_RESCAN giri
-    // di fila: GetIfTable2 che fallisce sempre, nessun disco che risponde) il totale e il suo grafico tornano a
-    // "non ancora": meglio del numero vecchio per sempre
-    if (s->diff) {
-        if (s->tot.cpu >= 0) A.tot.cpu = s->tot.cpu;
-        if (s->tot.ioBps >= 0) A.ioMiss = 0;
-        else if (++A.ioMiss == ui::NET_RESCAN + 1) {
-            A.tot.ioBps = A.tot.ioRead = A.tot.ioWrite = -1;
-            A.tot.ioActive = -1;
-            perfForget(true);
-        }
-        if (s->tot.netBps >= 0) A.netMiss = 0;
-        else if (++A.netMiss == ui::NET_RESCAN + 1) {
-            A.tot.netBps = A.tot.netIn = A.tot.netOut = -1;
-            A.tot.netUse = -1;
-            A.tot.netLink = 0;
-            perfForget(false);
-        }
-        if (s->tot.ioBps >= 0) {
-            A.tot.ioBps = s->tot.ioBps;
-            A.tot.ioRead = s->tot.ioRead;
-            A.tot.ioWrite = s->tot.ioWrite;
-            A.tot.ioActive = s->tot.ioActive;
-        }
-        if (s->tot.netBps >= 0) {
-            A.tot.netBps = s->tot.netBps;
-            A.tot.netIn = s->tot.netIn;
-            A.tot.netOut = s->tot.netOut;
-            A.tot.netUse = s->tot.netUse;
-            A.tot.netLink = s->tot.netLink; // anche 0, senza schede collegate: non resta la velocità di prima
-        }
-        // Le letture di Prestazioni: un giro che non le ha (la prima raccolta di PDH) lascia quelle di prima
-        bool each = !s->tot.cpuEach.empty();
-        if (each) A.tot.cpuEach.swap(s->tot.cpuEach);
-        if (s->tot.gpuRead) A.tot.gpus.swap(s->tot.gpus);
-        perfPush(each, s->tot.gpuRead); // la storia dei grafici di Prestazioni (prestazioni.cpp), dai totali di adesso
+    // I totali della barra laterale e di Prestazioni. Un valore che questo giro non ha (Windows non risponde, la prima
+    // raccolta di PDH) lascia quello di prima, invece di svuotare il totale per un secondo; se non torna, dopo
+    // READ_HOLD lo svuota agesExpire
+    SysTotals &to = A.tot, &from = s->tot;
+    if (slots) perfPush(from, slots, s->diff); // la storia dei grafici, solo di ciò che questo giro ha misurato
+    to.procs = from.procs;
+    to.threads = from.threads;
+    if (from.memTotal) {
+        A.seenAt[AGE_MEM] = t0;
+        to.memUsed = from.memUsed;
+        to.memTotal = from.memTotal;
+        to.memAvail = from.memAvail;
+        to.commit = from.commit;
+        to.commitLimit = from.commitLimit;
     }
+    if (from.cpu >= 0) {
+        A.seenAt[AGE_CPU] = t0;
+        to.cpu = from.cpu;
+        to.cpuEach.swap(from.cpuEach); // la stessa misura, vuota prima di Prestazioni
+    }
+    if (from.ioBps >= 0) {
+        A.seenAt[AGE_IO] = t0;
+        to.ioBps = from.ioBps;
+        to.ioRead = from.ioRead;
+        to.ioWrite = from.ioWrite;
+        to.ioActive = from.ioActive;
+    }
+    if (from.netBps >= 0) {
+        A.seenAt[AGE_NET] = t0;
+        to.netBps = from.netBps;
+        to.netIn = from.netIn;
+        to.netOut = from.netOut;
+        to.netUse = from.netUse;
+        to.netLink = from.netLink; // anche 0, senza schede collegate: non resta la velocità di prima
+    }
+    if (A.appKeys.size() > ui::DESC_CACHE + A.procs.size()) { // una sessione lunga (exe in cartelle sempre nuove): restano quelli in tabella
+        A.appKeys.clear();
+        for (const Proc& p : A.procs) A.appKeys.emplace(textLower(p.appKey), p.appKey);
+    }
+    if (from.gpuRead) { A.seenAt[AGE_GPU] = t0; to.gpus.swap(from.gpus); }
+    agesExpire(t0);
     A.procLive = (int)s->rows.size();
     A.sysMs = s->sysMs;
     A.sysMax = std::max(A.sysMax, A.sysMs);

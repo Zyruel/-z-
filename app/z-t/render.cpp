@@ -65,7 +65,7 @@ static void drawExeIcon(const std::wstring& path, bool gone, float x, float y, f
     if (ia < 1) rect(x + floorf(iconS * ui::PH_FILE_X), y, floorf(iconS * ui::PH_FILE_W), iconS, fadeA(C_FILE, (1 - ia) * k));
     if (ie) drawIcon(x, y, *ie, fadeA(gone ? C_ICON_HIDDEN : C_ICON, ia * k));
 }
-static void drawProcIcon(const Proc& p, float x, float y, float k, double now) { drawExeIcon(p.path, p.gone, x, y, k, now, p.net); }
+static void drawProcIcon(const Proc& p, float x, float y, float k, double now) { drawExeIcon(p.path, p.gone || A.listOld, x, y, k, now, p.net); }
 
 // I totali di ogni gruppo visibile, nelle colonne dei numeri sulla riga della sua intestazione: la somma di
 // tutte le sue righe, anche se il gruppo è chiuso (DESIGN §4). Non c'è un totale per PID, per i testi, per la
@@ -81,7 +81,7 @@ static void drawGroupTotals(float oy) {
         for (int c : kColOrder) {
             if (A.colWd[c] <= 0) continue;
             int n = groupSumText(t, c, buf);
-            if (n) drawTextRight(tableColStart(kCols, A, c, UI.padX), tableColEnd(kCols, A, c, UI.padX), y + textOff, buf, n, C_DIM);
+            if (n) drawTextRight(tableColStart(kCols, A, c, UI.padX), tableColEnd(kCols, A, c, UI.padX), y + textOff, buf, n, A.listOld ? C_FAINT : C_DIM);
         }
     }
 }
@@ -122,8 +122,9 @@ static void drawRows(double dt, double now) {
             drawText(nEnd - w, y + textOff, kClosingText, (int)wcslen(kClosingText), fadeA(dimSel, k));
             nEnd -= w + px(ui::GAP_M);
         }
-        drawText(A.nameX, y + textOff, p.name, fadeA(p.gone ? C_FAINT : C_TEXT, k), nEnd);
-        uint32_t dimC = p.gone ? C_FAINT : tableIsSel(A, A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
+        bool faint = p.gone || A.listOld; // finito, o nessuna lettura da un pezzo: non sono valori di adesso
+        drawText(A.nameX, y + textOff, p.name, fadeA(faint ? C_FAINT : C_TEXT, k), nEnd);
+        uint32_t dimC = faint ? C_FAINT : tableIsSel(A, A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
         for (int c : kColOrder) {
             if (A.colWd[c] <= 0) continue;
             int n;
@@ -209,7 +210,12 @@ static void drawFoot(double dt) {
             A.footLoading = true;
         }
     }
-    if (loaded) {
+    if (procs && loaded && A.listOld) { // un conteggio vecchio sembrerebbe di adesso (agesExpire)
+        static const wchar_t kOld[] = L"Elenco non aggiornato";
+        float w = (float)textWidth(kOld, (int)wcslen(kOld));
+        drawText(right - w, ty, kOld, (int)wcslen(kOld), C_ERR);
+        right -= w;
+    } else if (loaded) {
         // Le righe che si vedono, anche quelle finite in attesa del riordino: lo stesso numero del
         // suggerimento del filtro
         size_t n = A.view.size();

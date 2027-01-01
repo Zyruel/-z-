@@ -4,41 +4,32 @@
 // (onProcs) con un campione al secondo, il costo delle letture per F12 e il registro, e la pagina: la
 // griglia dei grafici al posto della tabella, lo scorrimento, "Per processore", i tooltip e il menu.
 
-// La lettura di I/O (o della rete) ha smesso: il grafico ricomincia vuoto, come il totale che torna a "non
-// ancora" (onProcs); altrimenti mostrerebbe fermi i campioni vecchi come se fossero gli ultimi secondi.
-// Proposta
-static void perfForget(bool io) {
+// I campioni nuovi di ogni grafico (slots, histSlots), dai totali t di una lettura. Un valore che la lettura non ha
+// è un vuoto (histPut): il grafico non inventa valori (DESIGN comune §7). covers: i valori valgono per tutto il tempo
+// passato, se no solo per l'ultimo campione
+static void perfPush(const SysTotals& t, int slots, bool covers) {
     Perf& f = A.perf;
-    GraphHist& g = io ? f.io : f.net;
-    if (g.n) graphInit(g, ui::HIST_N, 2);
-}
-
-// Un campione per grafico, dai totali di adesso (A.tot), solo nei giri con le differenze. Un valore
-// che non c'è ancora (-1: I/O e rete prima della terza lettura) non entra: il grafico non inventa
-// valori (DESIGN comune §7). each, gpu: questo giro ha letto la CPU per processore, la GPU
-static void perfPush(bool each, bool gpu) {
-    Perf& f = A.perf;
-    const SysTotals& t = A.tot;
     if (!f.cpu.n) {
         graphInit(f.cpu, ui::HIST_N, 1);
         graphInit(f.mem, ui::HIST_N, 1);
         graphInit(f.io, ui::HIST_N, 2);  // lettura (area) e scrittura (linea)
         graphInit(f.net, ui::HIST_N, 2); // ricezione (area) e invio (linea)
     }
-    if (t.cpu >= 0) graphPush(f.cpu, t.cpu);
-    if (t.memTotal) graphPush(f.mem, (float)t.memUsed);
-    if (t.ioRead >= 0) graphPush(f.io, (float)t.ioRead, (float)t.ioWrite);
-    if (t.netIn >= 0) graphPush(f.net, (float)t.netIn, (float)t.netOut);
-    if (each) {
-        // I processori non cambiano mentre [z]t gira (quasi mai: un processore aggiunto a caldo); se il
-        // numero cambia, i grafici ricominciano
-        if (f.cpus.size() != t.cpuEach.size()) {
-            f.cpus.assign(t.cpuEach.size(), GraphHist());
-            for (GraphHist& g : f.cpus) graphInit(g, ui::HIST_N, 1);
-        }
-        for (size_t i = 0; i < t.cpuEach.size(); i++) graphPush(f.cpus[i], t.cpuEach[i]);
+    if (t.memTotal) f.memTop = (float)t.memTotal;
+    histPut(f.cpu, slots, t.cpu >= 0, covers, t.cpu);
+    histPut(f.mem, slots, t.memTotal != 0, covers, (float)t.memUsed);
+    histPut(f.io, slots, t.ioRead >= 0, covers, (float)t.ioRead, (float)t.ioWrite);
+    histPut(f.net, slots, t.netIn >= 0, covers, (float)t.netIn, (float)t.netOut);
+    // I processori non cambiano mentre [z]t gira (quasi mai: un processore aggiunto a caldo); se il
+    // numero cambia, i grafici ricominciano
+    bool each = !t.cpuEach.empty();
+    if (each && f.cpus.size() != t.cpuEach.size()) {
+        f.cpus.assign(t.cpuEach.size(), GraphHist());
+        for (GraphHist& g : f.cpus) graphInit(g, ui::HIST_N, 1);
     }
-    if (gpu) {
+    for (size_t i = 0; i < f.cpus.size(); i++) histPut(f.cpus[i], slots, each && t.cpuEach[i] >= 0, covers, each ? t.cpuEach[i] : 0);
+    if (!t.gpuRead) for (PerfGpu& g : f.gpus) histPut(g.g, slots, false, false, 0);
+    if (t.gpuRead) {
         // Un grafico per scheda, nell'ordine dei totali: una scheda nuova parte vuota, una che non c'è
         // più perde il suo
         std::vector<PerfGpu> next;
@@ -51,7 +42,7 @@ static void perfPush(bool each, bool gpu) {
                 next.back().luid = g.luid;
                 graphInit(next.back().g, ui::HIST_N, 1);
             }
-            graphPush(next.back().g, g.use);
+            histPut(next.back().g, slots, true, covers, g.use);
         }
         f.gpus.swap(next);
     }
@@ -154,14 +145,19 @@ static std::wstring perfUptime() {
     return b;
 }
 static std::wstring perfValue(int id, float v) {
+    if (!std::isfinite(v)) return L"—"; // un vuoto, nel tooltip
     if (id == PG_MEM) return perfGb(v);
     if (id == PG_IO || id == PG_NET) return perfRate(v);
     return perfPct(v);
 }
 
 // Il valore attuale e il più alto dei 60 s; I/O e rete con le due serie sommate (lo stesso numero dei totali
-// della barra laterale)
-static float perfNow(const GraphHist& g) { return g.count ? graphAt(g, 0, 0) + (g.series == 2 ? graphAt(g, 1, 0) : 0) : 0; }
+// della barra laterale). Quello attuale è l'ultimo misurato finché il totale vale, poi non c'è (NAN)
+static float perfNow(int id, const GraphHist& g) {
+    const SysTotals& t = A.tot;
+    bool on = id == PG_CPU ? t.cpu >= 0 : id == PG_MEM ? t.memTotal != 0 : id == PG_IO ? t.ioBps >= 0 : id == PG_NET ? t.netBps >= 0 : !t.gpus.empty();
+    return on ? histLast(g, 0) + (g.series == 2 ? histLast(g, 1) : 0) : NAN;
+}
 static float perfMax(const GraphHist& g) {
     if (g.series == 1) return graphMax(g);
     float m = 0;
@@ -175,7 +171,7 @@ static float perfMax(const GraphHist& g) {
 // somma passa da una storia di una serie sola (sum, tenuta tra un frame e l'altro), così l'arrotondamento
 // resta quello del motore
 static float perfTop(int id, const GraphHist& g) {
-    if (id == PG_MEM) return A.tot.memTotal ? (float)A.tot.memTotal : 1.0f;
+    if (id == PG_MEM) return A.perf.memTop > 0 ? A.perf.memTop : 1.0f;
     if (id != PG_IO && id != PG_NET) return 100;
     static GraphHist sum;
     if (sum.n != g.n) graphInit(sum, g.n, 1);
@@ -190,6 +186,7 @@ static std::wstring perfReadings(int id) {
     const wchar_t* dot = L" \x00B7 ";
     switch (id) {
     case PG_CPU:
+        if (!t.procs) return L"Attivo da " + perfUptime(); // l'elenco non è aggiornato (agesExpire)
         return L"Processi " + withThousands((uint64_t)t.procs) + dot + L"Thread " + withThousands(t.threads) + dot + L"Attivo da " + perfUptime();
     case PG_MEM:
         if (!t.memTotal) return std::wstring();
@@ -212,6 +209,11 @@ static std::wstring perfReadings(int id) {
     std::wstring s = g.name;
     if (g.dedTotal) s += dot + std::wstring(L"Memoria dedicata ") + perfOf((double)g.dedUsed, (double)g.dedTotal);
     return s;
+}
+
+// Il valore e il massimo, sopra il grafico
+static std::wstring perfHead(int id, const GraphHist& g) {
+    return histHead(g, perfNow(id, g), perfMax(g), [id](float v) { return perfValue(id, v); });
 }
 
 // L'altezza di un grafico con il nome sopra e le letture sotto
@@ -256,8 +258,8 @@ static void perfPlace() {
         if (k && !col) {
             y += ch + gap;
             if (k == cols && f.eachOn) { // la griglia dei processori, sotto la riga della CPU
-                int cpus = (int)A.tot.cpuEach.size();
-                if (!cpus) cpus = std::min(64, std::max(1, (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS))); // lo spazio c'è già prima della prima lettura
+                int cpus = (int)f.cpus.size();
+                if (!cpus) cpus = std::max(1, (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)); // lo spazio c'è già prima della prima lettura
                 float eg = px(ui::GAP_M), eh = px(ui::PERF_EACH_H);
                 int most = std::max(1, (int)((w + eg) / (px(ui::PERF_EACH_MIN) + eg)));
                 int rows = (cpus + most - 1) / most, ec = (cpus + rows - 1) / rows;
@@ -374,7 +376,7 @@ static void perfDraw() {
             float pad = px(ui::GAP_S);
             rrect(b.x - pad, gy - above, b.w + pad * 2, above + b.h + below, px(ui::R_S), fadeA(C_HOVER, fa));
         }
-        graphDraw(*g, b.x, gy, b.w, b.h, top, f.hoverId == pb.id ? f.hoverAge : -1);
+        histDraw(*g, b.x, gy, b.w, b.h, top, f.hoverId == pb.id ? f.hoverAge : -1);
         if (each) continue;
         // Sopra: il nome in C_DIM (la CPU con la freccia, come un gruppo: si clicca), a destra il valore, il
         // massimo dei 60 s e per I/O e rete la scala
@@ -393,7 +395,7 @@ static void perfDraw() {
                 drawTextRight(ne, end, ty, sc.c_str(), (int)sc.size(), C_DIM);
                 vr = end - (float)textWidth(sc.c_str(), (int)sc.size());
             }
-            std::wstring v = perfValue(pb.id, perfNow(*g)) + L" \x00B7 max " + perfValue(pb.id, perfMax(*g));
+            std::wstring v = perfHead(pb.id, *g);
             drawTextRight(ne + px(ui::GAP_M), vr, ty, v.c_str(), (int)v.size(), C_TEXT);
         }
         // Sotto: le letture
@@ -537,9 +539,9 @@ static void perfMenu(int x, int y, bool fromKeyboard) {
 // Il costo delle letture di Prestazioni in questo giro (F12; nel registro oltre le soglie)
 static void perfCost(const SysCost& c, unsigned gpus) {
     Perf& f = A.perf;
-    if (!f.wanted) return;
     f.eachMs = c.each;
     f.eachMax = std::max(f.eachMax, c.each);
+    if (!f.wanted) return;
     f.gpuMs = c.gpu;
     f.gpuMax = std::max(f.gpuMax, c.gpu);
     if (c.open > 0) {

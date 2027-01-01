@@ -103,7 +103,7 @@ static void drawSidebar(double dt) {
         r.indent = noIcon;
         r.current = p == A.part;
         // Il conteggio: i processi che ci sono, i servizi avviati, le app di avvio accese
-        if (p == PART_PROCS && A.loaded) r.rightText = withThousands((uint64_t)A.procLive);
+        if (p == PART_PROCS && A.loaded && !A.listOld) r.rightText = withThousands((uint64_t)A.procLive);
         if (p == PART_SVC && A.svcLoaded) r.rightText = withThousands((uint64_t)A.svcLive);
         if (p == PART_RUN && A.runLoaded) r.rightText = withThousands((uint64_t)A.runLive);
         sidebarRow(pen, r, kPartNames[p]);
@@ -136,7 +136,7 @@ static void sideTotalTip(int i) {
     T.title = kTotNames[i];
     switch (i) {
     case TOT_CPU:
-        tipRow(L"", L"Tutti i processori, la somma dei processi");
+        tipRow(L"", L"Tutti i processori, con i processi già finiti");
         break;
     case TOT_MEM:
         if (t.memTotal) {

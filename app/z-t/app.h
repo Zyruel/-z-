@@ -247,6 +247,7 @@ struct PerfGpu { uint64_t luid = 0; GraphHist g; }; // una scheda video (GpuTota
 struct PerfBox { int id; Box b; }; // un grafico della pagina (PG_*), nelle coordinate della pagina non scorsa
 struct Perf {
     GraphHist cpu, mem;          // % di tutti i processori; byte in uso
+    float memTop = 0;            // la memoria del PC, la cima del suo grafico anche quando il totale è scaduto
     GraphHist io, net;           // due serie: lettura e scrittura, ricezione e invio (byte/s)
     std::vector<GraphHist> cpus; // un grafico per processore logico (dalla prima apertura)
     std::vector<PerfGpu> gpus;   // uno per scheda, nell'ordine di SysTotals::gpus (dalla prima apertura)
@@ -274,6 +275,9 @@ struct Perf {
     double openMs = 0, loadMs = 0;  // pdh.dll caricata e la query aperta, una volta; di cui il caricamento di pdh.dll
     double drawMs = 0, drawMax = 0; // la pagina in un frame (perfDraw)
 };
+
+// Le misure che invecchiano, ognuna per conto suo (DESIGN §3, "Un valore che invecchia"; procs.cpp, agesExpire)
+enum { AGE_LIST, AGE_TCP, AGE_SVC, AGE_CPU, AGE_MEM, AGE_IO, AGE_NET, AGE_GPU, AGE_COUNT };
 
 // --- lo stato della finestra -----------------------------------------------------------------------
 struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, TableWin, PartPick {
@@ -334,6 +338,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     std::wstring readErrText;  // e il suo testo, scritto nella lista finché non c'è una lettura
     bool setLoaded = false;    // impostazioni.txt letto (o non letto)
     bool stale = false;        // letture arrivate con l'ordine fermo: al riordino si rifà tutto
+    bool listOld = false;      // nessuna lettura da più di READ_HOLD: le righe in C_FAINT, e la barra in fondo lo dice
     bool active = false;       // la finestra è in primo piano: il cursore si vede (DESIGN comune, "La tabella")
     bool sysMenu = false;      // il menu di sistema di Windows è aperto (WM_ENTERMENULOOP): i tasti sono suoi
     bool minimized = false;
@@ -364,7 +369,8 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     // La barra laterale (barra.cpp; lo stato del motore è in UI.sidebar): i totali dell'ultima lettura
     // (totali.cpp), i processi che ci sono (la voce Processi), il bordo sotto il mouse
     SysTotals tot;
-    int ioMiss = 0, netMiss = 0;       // giri di fila senza il valore di I/O, della rete (onProcs)
+    double seenAt[AGE_COUNT] = {};     // quando la finestra ha preso l'ultima misura (agesExpire); 0: mai, o scaduta
+    double histAt = 0;                 // l'istante dell'ultimo campione dei grafici (storia.cpp); 0: nessuno
     int procLive = 0;
     bool sideEdgeHover = false;        // il mouse sul bordo della barra (cursore ↔)
     double sysMs = 0, sysMax = 0;      // i totali sul thread della lettura
@@ -571,8 +577,7 @@ static void holdCheck(bool now);                    // aperti.cpp: il filtro è 
 static void holdTimer();
 static const wchar_t* holdEmptyText();
 static bool holdIsPath(const std::wstring& f);
-static void perfForget(bool io);                    // prestazioni.cpp: il grafico di I/O (o della rete) ricomincia vuoto
-static void perfPush(bool each, bool gpu);          // prestazioni.cpp: un campione per grafico, nella presa
+static void perfPush(const SysTotals& t, int slots, bool covers); // prestazioni.cpp: i campioni nuovi, nella presa
 static void perfCost(const SysCost& c, unsigned gpus);
 static void perfWant();                             // prestazioni.cpp: la prima apertura, le letture in più
 static void perfHoverAt(int x, int y);              // prestazioni.cpp: il grafico e il titolo sotto il mouse
@@ -581,7 +586,8 @@ static void perfEachToggle();                       // prestazioni.cpp: apre o c
 static void tipMouseMove(int x, int y);             // input.cpp
 
 // I timer della finestra (WM_TIMER); i comandi stanno sopra, con i loro id
-enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD, TIMER_LOADING, TIMER_SVCCLOSE };
+enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD, TIMER_LOADING, TIMER_SVCCLOSE,
+       TIMER_STALE }; // nessuna lettura dei processi da READ_HOLD (procsLate)
 // Sulla finestra chiusa che aspetta la fine di un'azione sui servizi (closeWaitStart, servizi-azioni.cpp): la legge un altro [z]t
 static const wchar_t kClosingProp[] = L"" ZF_ID L"-chiude";
 // I tooltip di [z]t (quelli della tabella sono del motore, da TIP_TABLE)

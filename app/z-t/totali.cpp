@@ -14,7 +14,7 @@ struct GpuTotal {
 
 // Ciò che la finestra mostra. -1: non ancora (serve una seconda lettura, come per la CPU dei processi)
 struct SysTotals {
-    float cpu = -1;                     // % di tutti i processori: la somma dei processi
+    float cpu = -1;                     // % di tutti i processori, dal loro tempo inattivo (sysCpuRead)
     uint64_t memUsed = 0, memTotal = 0; // byte (GlobalMemoryStatusEx)
     uint64_t memAvail = 0;              // byte disponibili (la memoria libera e quella in standby)
     uint64_t commit = 0, commitLimit = 0; // la memoria impegnata e il suo limite (memoria e file di paging), byte
@@ -33,9 +33,9 @@ struct SysTotals {
     bool gpuRead = false;               // gpus è di questo giro (vuoto: nessuna scheda con il grafico)
 };
 
-// Quanto è costato un giro delle letture di Prestazioni (F12, registro), ms sul thread
+// Quanto sono costati in un giro la CPU e le letture di Prestazioni (F12, registro), ms sul thread
 struct SysCost {
-    double each = 0;   // la CPU per processore
+    double each = 0;   // i tempi dei processori: la CPU totale e, per Prestazioni, quella di ognuno
     double gpu = 0;    // PDH (raccolta e lettura), con i nomi DXGI quando servono
     double open = 0;   // il caricamento di pdh.dll e l'apertura della query: una volta, 0 negli altri giri
     double load = 0;   // di open, il solo caricamento di pdh.dll
@@ -86,10 +86,18 @@ typedef DWORD(WINAPI* PFN_IfEntry)(NetIfRow*); // GetIfEntry2: rilegge la riga d
 typedef void(WINAPI* PFN_FreeMib)(PVOID);
 
 // NtQuerySystemInformation (ntdll, anche per i processi in procs.cpp) e la sua classe 8,
-// SystemProcessorPerformanceInformation: 48 byte per processore logico del gruppo di processori del thread
-// (fino a 64; oltre servirebbe la versione Ex), misurati con prove\gpu-cpu-misura.cpp. Tempi in 100 ns; KernelTime
-// comprende IdleTime
+// SystemProcessorPerformanceInformation: 48 byte per processore logico, misurati con prove\gpu-cpu-misura.cpp.
+// Tempi in 100 ns; KernelTime comprende IdleTime. Dà un gruppo di processori (fino a 64): quello del thread, o con la
+// versione Ex quello che le si chiede
+#ifdef ZF_DEV
+// Le letture guastate da una prova (devAsk 20, prove\zt-letture-prova.py): la finestra scrive, il thread legge. NAP e
+// SLEEP valgono un giro solo: l'orologio della lettura salta avanti di 4 e di 60 secondi, come se il PC avesse dormito
+enum { DEV_IO = 1, DEV_CPU = 2, DEV_MEM = 4, DEV_GPU = 8, DEV_DXGI = 16, DEV_LIST = 32, DEV_BACK = 64, DEV_NAP = 128, DEV_SLOW = 256, DEV_SLEEP = 512 };
+static volatile LONG g_devRead = 0;
+static bool devBroken(LONG bit) { return (InterlockedCompareExchange(&g_devRead, 0, 0) & bit) != 0; }
+#endif
 typedef LONG(NTAPI* PFN_NtQSI)(ULONG, PVOID, ULONG, PULONG);
+typedef LONG(NTAPI* PFN_NtQSIEx)(ULONG, PVOID, ULONG, PVOID, ULONG, PULONG); // il gruppo di processori, USHORT, per primo
 static const ULONG NT_PROCESSOR_PERF = 8;
 struct NtCpuTimes { LARGE_INTEGER idle, kernel, user, dpc, irq; ULONG irqCount; };
 static_assert(sizeof(NtCpuTimes) == 48, "NtCpuTimes non è SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION (x64)");
@@ -111,8 +119,8 @@ static const PdhStatus PDH_MORE = (PdhStatus)0x800007D2L; // PDH_MORE_DATA: il b
 // \\.\PhysicalDriveN) e per scheda, i tempi dei processori, la query PDH delle schede video
 struct SysReader {
     PFN_NtQSI nt = nullptr;  // procsStart
-    int cpus = 1;            // i processori logici (GetActiveProcessorCount)
-    std::vector<NtCpuTimes> cpuNow, cpuPrev;
+    PFN_NtQSIEx ntEx = nullptr;
+    std::vector<NtCpuTimes> cpuNow, cpuPrev; // di tutti i gruppi, uno dopo l'altro; cpuPrev vuoto: niente da confrontare
     // PDH: la query con l'uso dei motori ("GPU Engine") e la memoria dedicata ("GPU Adapter Memory");
     // tried: caricata (o provata e non riuscita: non si riprova). rounds: le raccolte fatte, l'uso c'è
     // dalla seconda (è una differenza)
@@ -160,22 +168,47 @@ static void sysNetLoad(SysReader& r) {
     if (!r.freeMib || !r.ifEntry) r.ifTable = nullptr;
 }
 
-// La CPU di ogni processore logico: 1 − tempo inattivo sul tempo di kernel e utente del giro (0,07–0,21 ms,
-// nessuna DLL). Senza diff, o se il numero dei processori cambia, solo i tempi per il giro dopo
-static void sysCpuEach(SysReader& r, SysTotals& t, bool diff) {
-    if (!r.nt) return;
-    r.cpuNow.resize((size_t)r.cpus);
-    ULONG got = 0;
-    if (r.nt(NT_PROCESSOR_PERF, r.cpuNow.data(), (ULONG)(r.cpuNow.size() * sizeof(NtCpuTimes)), &got) != 0) return;
-    r.cpuNow.resize(got / sizeof(NtCpuTimes));
+// I tempi di tutti i processori logici in r.cpuNow, un gruppo di processori alla volta; false se Windows non li dà
+static bool sysCpuTimes(SysReader& r) {
+    r.cpuNow.clear();
+#ifdef ZF_DEV
+    if (devBroken(DEV_CPU)) return false;
+#endif
+    WORD groups = r.ntEx ? GetActiveProcessorGroupCount() : 1;
+    for (USHORT g = 0; g < groups; g++) {
+        size_t at = r.cpuNow.size(), n = (size_t)GetActiveProcessorCount(g);
+        r.cpuNow.resize(at + n);
+        ULONG got = 0, size = (ULONG)(n * sizeof(NtCpuTimes));
+        LONG st = r.ntEx ? r.ntEx(NT_PROCESSOR_PERF, &g, sizeof(g), r.cpuNow.data() + at, size, &got)
+                         : r.nt(NT_PROCESSOR_PERF, r.cpuNow.data() + at, size, &got);
+        if (st != 0) return false;
+        r.cpuNow.resize(at + std::min(n, got / sizeof(NtCpuTimes)));
+    }
+    return !r.cpuNow.empty();
+}
+
+// La CPU totale e, con each, quella di ogni processore logico: 1 − tempo inattivo sul tempo di kernel e utente
+// del giro (0,07–0,21 ms, nessuna DLL). Una fonte sola per la barra laterale e per i grafici: la somma dei processi
+// perderebbe quelli nati e finiti tra due letture. Senza diff, o se il numero dei processori cambia, solo i
+// tempi per il giro dopo; se i tempi non vanno avanti non c'è una misura, e il valore resta vuoto
+static void sysCpuRead(SysReader& r, SysTotals& t, bool diff, bool each) {
+    if (!sysCpuTimes(r)) { r.cpuPrev.clear(); return; }
+#ifdef ZF_DEV
+    if (devBroken(DEV_BACK)) for (NtCpuTimes& c : r.cpuPrev) c.idle.QuadPart = c.kernel.QuadPart += 1000000000000ll;
+#endif
     if (diff && r.cpuPrev.size() == r.cpuNow.size()) {
-        t.cpuEach.resize(r.cpuNow.size());
+        double idleSum = 0, allSum = 0;
+        if (each) t.cpuEach.resize(r.cpuNow.size());
         for (size_t i = 0; i < r.cpuNow.size(); i++) {
             const NtCpuTimes &a = r.cpuNow[i], &b = r.cpuPrev[i];
             double idle = (double)(a.idle.QuadPart - b.idle.QuadPart);
             double all = (double)(a.kernel.QuadPart - b.kernel.QuadPart + a.user.QuadPart - b.user.QuadPart);
-            t.cpuEach[i] = all > 0 ? (float)std::min(100.0, std::max(0.0, 100.0 * (1.0 - idle / all))) : 0;
+            idleSum += idle;
+            allSum += all;
+            if (each) t.cpuEach[i] = all > 0 ? (float)std::min(100.0, std::max(0.0, 100.0 * (1.0 - idle / all))) : -1; // -1: i suoi tempi non vanno avanti, niente misura
         }
+        if (allSum > 0 && idleSum >= 0) t.cpu = (float)std::max(0.0, 100.0 * (1.0 - idleSum / allSum));
+        else t.cpuEach.clear();
     }
     r.cpuPrev.swap(r.cpuNow);
 }
@@ -235,6 +268,9 @@ static bool sysGpuNames(SysReader& r) {
         a = nullptr;
     }
     f->Release();
+#ifdef ZF_DEV
+    if (devBroken(DEV_DXGI)) r.gpuNames.clear(); // DXGI non conosce ancora nessuna scheda
+#endif
     return true;
 }
 
@@ -277,9 +313,16 @@ static int sysEngOf(const wchar_t* s) {
 // e l'uso della scheda è il motore più occupato, come Gestione attività; la memoria dedicata in uso è la
 // somma delle istanze della scheda. Solo le schede che DXGI conosce, e con memoria dedicata (Proposta:
 // senza nome e senza memoria niente grafico). 0,56 ms misurati (500 istanze)
-static void sysGpuRead(SysReader& r, SysTotals& t) {
-    if (!r.pdh.q || r.pdh.collect(r.pdh.q) != 0) return;
-    if (++r.pdh.rounds < 2) return; // l'uso è una differenza: dalla seconda raccolta
+static void sysGpuRead(SysReader& r, SysTotals& t, bool diff) {
+#ifdef ZF_DEV
+    if (devBroken(DEV_GPU)) { r.pdh.rounds = 0; return; }
+    if (devBroken(DEV_DXGI) && !r.gpuNames.empty()) { r.gpuNames.clear(); r.gpuMissing.clear(); r.gpuNamesRead = false; } // anche se i nomi c'erano già
+#endif
+    if (!r.pdh.q) return;
+    if (r.pdh.collect(r.pdh.q) != 0) { r.pdh.rounds = 0; return; }
+    // L'uso è una differenza tra due raccolte: dalla seconda. Senza diff (dopo una sospensione) questa è la prima
+    r.pdh.rounds = diff ? r.pdh.rounds + 1 : 1;
+    if (r.pdh.rounds < 2) return;
     for (SysReader::GpuAcc& g : r.gpuAcc) { std::fill(g.eng, g.eng + ui::GPU_ENGINES, 0.0f); g.ded = 0; g.seen = false; }
     auto acc = [&](uint64_t luid) -> SysReader::GpuAcc& {
         for (SysReader::GpuAcc& g : r.gpuAcc) if (g.luid == luid) { g.seen = true; return g; }
@@ -288,7 +331,7 @@ static void sysGpuRead(SysReader& r, SysTotals& t) {
     };
     DWORD n = 0;
     uint64_t luid = 0;
-    // Senza l'uso dei motori il giro non dice niente: i grafici tengono i loro campioni (gpuRead resta falso)
+    // Senza l'uso dei motori il giro non dice niente (gpuRead resta falso): un vuoto nei grafici
     if (!r.pdh.eng || !sysPdhArray(r, r.pdh.eng, PDH_DOUBLE | PDH_NOCAP100, n)) return;
     t.gpuRead = true;
     {
@@ -329,18 +372,18 @@ static void sysGpuRead(SysReader& r, SysTotals& t) {
         }
 }
 
-#ifdef ZF_DEV
-static volatile LONG g_devSysFail = 0; // la prova: scritto dalla finestra, letto dal thread
-#endif
-
 // Un giro: memoria sempre; I/O e rete come differenza con il giro di prima, se diff (lo stesso criterio
 // della CPU dei processi: la lettura di prima non è troppo vecchia). el: ms dal giro di prima. In un giro
 // troppo vicino (soon) i contatori di prima restano, come prev in procsRead: il giro dopo misura su tutto
 // l'intervallo. Nella prima lettura (first), che il primo frame aspetta, solo la memoria: dischi e rete
-// cominciano dalla seconda, a READ_SECOND, e danno i valori dalla terza. La CPU la somma procsRead.
+// cominciano dalla seconda, a READ_SECOND, e danno i valori dalla terza.
 static void sysReadBase(SysReader& r, SysTotals& t, bool diff, bool soon, bool first, double el) {
     MEMORYSTATUSEX ms = { sizeof(ms) };
-    if (GlobalMemoryStatusEx(&ms)) {
+    bool mem = GlobalMemoryStatusEx(&ms) != 0;
+#ifdef ZF_DEV
+    mem = mem && !devBroken(DEV_MEM);
+#endif
+    if (mem) {
         t.memTotal = ms.ullTotalPhys;
         t.memAvail = ms.ullAvailPhys;
         t.memUsed = ms.ullTotalPhys - ms.ullAvailPhys;
@@ -351,7 +394,11 @@ static void sysReadBase(SysReader& r, SysTotals& t, bool diff, bool soon, bool f
     }
     if (soon || first) return;
 #ifdef ZF_DEV
-    if (g_devSysFail) return; // la prova: dischi e rete non si leggono più (devAsk, input.cpp)
+    if (devBroken(DEV_IO)) { // come le vere letture che non riescono: niente contatori di prima
+        for (SysReader::Disk& d : r.disks) d.prev = false;
+        r.nets.clear();
+        return;
+    }
 #endif
     double sec = el / 1000.0;
     // I dischi: byte letti e scritti, e la parte del tempo non inattiva (IdleTime e QueryTime in 100 ns).
@@ -450,20 +497,21 @@ static void sysReadBase(SysReader& r, SysTotals& t, bool diff, bool soon, bool f
     }
 }
 
-// perf: Prestazioni è stata aperta (g_sysPerf), si leggono anche CPU per processore e GPU, con il loro
-// costo in cost. Dopo dischi e rete: l'apertura di PDH (250–300 ms, una volta) fra la lettura dei processi e
-// la loro gonfierebbe I/O e rete di quel giro, divisi per el, e abbasserebbe quelli del giro dopo. PDH si apre
-// dopo il primo giro con le differenze (diffSeen), non in quello a READ_SECOND, che ritarderebbe il primo campione
+// La CPU dal primo giro (il secondo, a READ_SECOND, ne dà già la differenza). perf: Prestazioni è stata aperta
+// (g_sysPerf), si leggono anche la CPU di ogni processore e la GPU, con il loro costo in cost. La GPU dopo
+// dischi e rete: l'apertura di PDH (250–300 ms, una volta) fra la lettura dei processi e la loro gonfierebbe
+// I/O e rete di quel giro, divisi per el, e abbasserebbe quelli del giro dopo. PDH si apre dopo il primo giro con
+// le differenze (diffSeen), non in quello a READ_SECOND, che ritarderebbe il primo campione
 static void sysRead(SysReader& r, SysTotals& t, bool diff, bool soon, bool first, double el, bool perf, SysCost& cost) {
+    double c0 = nowMs();
+    if (!soon) sysCpuRead(r, t, diff, perf);
+    cost.each = nowMs() - c0;
     sysReadBase(r, t, diff, soon, first, el);
     if (soon || first) return;
     if (perf) {
-        double c0 = nowMs();
-        sysCpuEach(r, t, diff);
-        cost.each = nowMs() - c0;
         c0 = nowMs();
         if (!r.pdh.tried && r.diffSeen) { sysGpuOpen(r, cost.load); cost.open = nowMs() - c0; c0 = nowMs(); }
-        sysGpuRead(r, t);
+        sysGpuRead(r, t, diff);
         cost.gpu = nowMs() - c0;
     }
     if (diff) r.diffSeen = true;

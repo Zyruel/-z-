@@ -556,15 +556,16 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         T.kind = TIP_DET_CUT; T.index = c; T.mx = x; T.my = y;
         if (appTipBuild()) r = (LRESULT)T.title.size();
         tipHide();
-    } else if (wp == 20) { // lp 1: dischi e rete non si leggono più (totali.cpp); 0: come prima
-        InterlockedExchange(&g_devSysFail, lp != 0);
+    } else if (wp == 20) { // le letture guastate da adesso (DEV_*, totali.cpp); 0: come prima
+        InterlockedExchange(&g_devRead, (LONG)lp);
         r = 1;
     } else if (wp == 21) { // 1, + 1 se il totale I/O ha un valore, + 2 se ce l'ha la rete
         r = 1 + (A.tot.ioBps >= 0 ? 1 : 0) + (A.tot.netBps >= 0 ? 2 : 0);
     } else if (wp == 22) { // chi tiene aperto il percorso del filtro: lo stato (HOLD_*), + 10 se la ricerca è partita
         r = A.holdState + (A.holdGen ? 10 : 0);
-    } else if (wp == 23) { // 1, + 1 se il grafico di I/O ha campioni, + 2 se li ha quello della rete
-        r = 1 + (A.perf.io.count > 0 ? 1 : 0) + (A.perf.net.count > 0 ? 2 : 0);
+    } else if (wp == 23) { // 1, + 1 se il grafico di I/O ha l'ultimo campione, + 2 se ce l'ha quello della rete
+        auto last = [](const GraphHist& g) { return g.count > 0 && std::isfinite(graphAt(g, 0, 0)); };
+        r = 1 + (last(A.perf.io) ? 1 : 0) + (last(A.perf.net) ? 2 : 0);
     } else if (wp == 24) { // quanto è durata l'ultima ricerca di chi tiene aperto, senza l'attesa dell'anello: ms + 1
         r = (LRESULT)A.holdMs + 1;
     } else if (wp == 25) { // i file aperti del dettaglio della riga del cursore: 0 non ancora letti; se no 1, + 2 se di qualche file manca il nome, + 4 per ogni file
@@ -1141,6 +1142,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             actCloseTimer();
         } else if (wp == TIMER_SVCCLOSE) {
             svcCloseExpired();
+        } else if (wp == TIMER_STALE) {
+            procsLate();
         } else if (wp == TIMER_DETAIL) {
             detailTimer();
         } else if (wp == TIMER_HOLD) {
@@ -1157,6 +1160,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_SETTINGCHANGE: // chiaro o scuro cambiato in Windows: con "Come Windows" lo si segue, come in [z]f
         if (lp && !wcscmp((const wchar_t*)lp, L"ImmersiveColorSet") && UI.theme == THEME_SYSTEM) themeApply();
+        break;
+    case WM_POWERBROADCAST: // il PC si è svegliato: una lettura subito, i valori a schermo sono di prima
+        if (wp == PBT_APMRESUMEAUTOMATIC && A.reader) SetEvent(A.reader->wake);
         break;
     case WM_ACTIVATE:
         A.active = LOWORD(wp) != WA_INACTIVE;
@@ -1263,8 +1269,8 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row(L"di cui Windows", L"%.2f ms%s", A.ntMs, L" (NtQuerySystemInformation)");
         s.row2(L"tabelle in più (thread)", A.optMs, A.optMax); // servizi, connessioni, finestre: solo se una colonna o il tipo le vuole
         s.row2(L"totali (thread)", A.sysMs, A.sysMax);         // memoria, dischi e rete della barra laterale
+        s.row2(L"di cui CPU", A.perf.eachMs, A.perf.eachMax);  // i tempi dei processori
         if (A.perf.wanted) { // le letture di Prestazioni, dalla sua prima apertura (prestazioni.cpp)
-            s.rowf(L"di cui per processore", L"%.2f ms · peggiore %.2f · processori %d", A.perf.eachMs, A.perf.eachMax, (int)A.tot.cpuEach.size());
             s.rowf(L"di cui GPU", L"%.2f ms · peggiore %.2f · schede %d", A.perf.gpuMs, A.perf.gpuMax, (int)A.tot.gpus.size());
             if (A.perf.openMs > 0) s.rowf(L"apertura GPU", L"%.0f ms · di cui pdh.dll %.1f ms (una volta)", A.perf.openMs, A.perf.loadMs); // prima del giro che la apre non c'è
             s.row2(L"Prestazioni (disegno)", A.perf.drawMs, A.perf.drawMax); // la pagina dei grafici in un frame

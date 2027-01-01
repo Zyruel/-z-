@@ -39,10 +39,13 @@ constexpr int SVC_POLL = 100, SVC_SLOW = 20000, SVC_GIVEUP = 120000, SVC_MAX = 3
 // "Arresto…" (una lettura già partita è di prima). Il lavoro sul suo thread oltre LOG_SVC_ACT ms va nel registro
 constexpr double SVC_HOLD = 3000, LOG_SVC_ACT = 2000;
 // Lettura dei processi (DESIGN §8): la seconda presto, perché la CPU è la differenza tra due letture,
-// poi una al secondo. Una lettura con la precedente più vecchia di READ_STALE periodi (dopo una
-// pausa: il PC sospeso) non dà la CPU: sarebbe la media di tutta la pausa
-constexpr int READ_SECOND = 250, READ_PERIOD = 1000;
-constexpr float READ_STALE = 2;
+// poi una al secondo. READ_HOLD (DESIGN §3, "Un valore che invecchia") è quanto un valore vale senza una misura
+// nuova: una differenza tra due letture più lontane non si fa, e un numero che nessuna lettura ha rinnovato da
+// più tempo torna vuoto. Il PC ha dormito, tra due letture, se l'orologio che conta anche la sospensione è andato
+// avanti di SLEEP_MIN ms più dell'altro. *Proposta*
+constexpr int READ_SECOND = 250, READ_PERIOD = 1000, READ_HOLD = 10000;
+constexpr double SLEEP_MIN = 500;
+constexpr int STALE_LATE = 50; // ms oltre READ_HOLD del timer che se ne accorge: non arriva mai prima della scadenza
 // Una lettura più vicina di così alla precedente (la ripresa subito dopo un giro) non dà la CPU: i
 // tempi di Windows vanno a scatti di 15,6 ms e su pochi ms darebbero picchi finti
 constexpr int READ_SOON = 125;
@@ -110,7 +113,7 @@ constexpr double LOG_HOLD = 600;
 // I totali della barra laterale (totali.cpp, DESIGN §3): i dischi fisici cercati (\\.\PhysicalDrive0…N, i
 // numeri possono avere buchi), e sotto MEM_GB_DEC GB di memoria in tutto la memoria si scrive con un decimale
 constexpr int DISK_MAX = 16;
-constexpr int NET_RESCAN = 10;     // ogni quanti giri si rifà l'elenco delle schede di rete (una scheda nuova compare entro 10 s); anche quanti giri di fila un totale I/O o Rete può mancare prima di tornare "non ancora"
+constexpr int NET_RESCAN = 10;     // ogni quanti giri si rifà l'elenco delle schede di rete (una scheda nuova compare entro 10 s)
 constexpr double MEM_GB_DEC = 10;
 // Le letture di Prestazioni (totali.cpp, DESIGN §7): al più GPU_ENGINES motori per scheda (misurati 15 sulla
 // RTX, 25 su una scheda dello schermo remoto; quelli oltre non contano). Nel registro un giro di PDH oltre

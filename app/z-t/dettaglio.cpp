@@ -393,13 +393,15 @@ static void detHistFill(bool mem, const Proc& p) {
     g.count = g.next = 0;
     for (int i = 0; i < p.hn; i++) { // dal più vecchio
         int at = ((int)p.hp - (int)p.hn + i + ui::HIST_N * 2) % ui::HIST_N;
-        graphPush(g, mem ? (float)p.memH[at] / 1024.0f : (float)p.cpuH[at] / 10.0f);
+        bool gap = mem ? p.memH[at] == MEM_GAP : p.cpuH[at] == CPU_GAP;
+        histPut(g, 1, !gap, true, mem ? (float)p.memH[at] / 1024.0f : (float)p.cpuH[at] / 10.0f);
     }
 }
 // La cima della scala: la CPU sul 100%, la Memoria sul massimo arrotondato, mai sotto 1 MB (DESIGN §6)
 static float detGraphTop(bool mem) { return mem ? graphTop(A.detHist[1], 0, 1) : 100; }
 static const wchar_t* detGraphName(bool mem) { return mem ? L"Memoria" : L"CPU"; } // sopra il grafico e nel tooltip
 static std::wstring detGraphValue(bool mem, float v) {
+    if (!std::isfinite(v)) return L"—"; // un vuoto (storia.cpp)
     wchar_t b[32];
     procTenths(v, mem ? L" MB" : L"%", b);
     return b;
@@ -502,9 +504,10 @@ static void drawDetail(double dt, double now) {
     // file eseguibile, per estensione se non c'è il percorso (le stesse chiavi di drawProcIcon); entra con
     // la dissolvenza delle icone, e finché non arriva il suo posto resta vuoto (DESIGN comune §7)
     float bs = (float)I.bigSize;
+    bool faint = p->gone || A.listOld;
     const IconEntry* ie = p->path.empty() || iconFailed(p->path) ? iconBigForKey(L".exe", L"file.exe", FILE_ATTRIBUTE_NORMAL, true)
                                                                  : iconBigForKey(p->path, p->path, 0, false, p->net);
-    if (ie) drawIconBig(L, y, *ie, fadeA(p->gone ? C_ICON_HIDDEN : C_ICON, iconFade(*ie, now)));
+    if (ie) drawIconBig(L, y, *ie, fadeA(faint ? C_ICON_HIDDEN : C_ICON, iconFade(*ie, now)));
     float tx = L + bs + px(ui::GAP_M);
     // Un testo di una riga: se non ci sta finisce in "…", e il tooltip lo dice per intero
     // Si tiene solo ciò che il tooltip può mostrare, e un carattere in più che gli dice di mettere i puntini
@@ -514,7 +517,7 @@ static void drawDetail(double dt, double now) {
         drawText(x0, yy, s, col, R);
         if ((float)textWidth(s.c_str(), (int)s.size()) > R - x0) cutAt(x0, yy, R - x0, lh, s);
     };
-    oneLine(tx, y + floorf((bs - (float)F.lineH) * 0.5f), p->name, p->gone ? C_FAINT : C_TEXT);
+    oneLine(tx, y + floorf((bs - (float)F.lineH) * 0.5f), p->name, faint ? C_FAINT : C_TEXT);
     y += std::max(bs, lh) + px(ui::GAP_XS);
     if (d && !d->desc.empty()) { oneLine(L, y, d->desc, C_DIM); y += lh; }
     if (d && !d->company.empty()) { oneLine(L, y, d->company, C_FAINT); y += lh; }
@@ -612,9 +615,11 @@ static void drawDetail(double dt, double now) {
             int under = statsCovers((int)A.mx, (int)A.my) ? -1 : graphAgeAt(g, gb.x, gb.y, gb.w, gb.h, (float)A.mx, (float)A.my);
             if (under != (A.detGraphHover == mem ? A.detGraphAge : -1)) UI.animActive = true;
         }
-        graphDraw(g, gb.x, gb.y, gb.w, gb.h, detGraphTop(mem != 0), A.detGraphHover == mem ? A.detGraphAge : -1);
+        histDraw(g, gb.x, gb.y, gb.w, gb.h, detGraphTop(mem != 0), A.detGraphHover == mem ? A.detGraphAge : -1);
         drawText(L, y, detGraphName(mem != 0), C_DIM);
-        std::wstring t = detGraphValue(mem != 0, g.count ? graphAt(g, 0, 0) : 0) + L" · max " + detGraphValue(mem != 0, graphMax(g));
+        // Il valore di adesso è quello della tabella: l'ultimo misurato, finché vale
+        bool on = !A.listOld && (mem || p->cpu >= 0);
+        std::wstring t = histHead(g, on ? histLast(g, 0) : NAN, graphMax(g), [mem](float v) { return detGraphValue(mem != 0, v); });
         drawTextRight(L, R, y, t.c_str(), (int)t.size(), C_TEXT); // come sopra i grafici di Prestazioni
         y += lh + gh + px(ui::GAP_M);
     }
