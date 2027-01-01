@@ -100,7 +100,7 @@ servizi) e toglie i suoi quattro fastidi:
     più pieno tra ricezione e invio). Il numero a destra resta byte al secondo. *Deciso.*
   - **Larghezza e Ctrl+B:** il bordo si trascina (doppio clic: 210 px) e Ctrl+B la nasconde, come in
     [z]f; larghezza e stato in `impostazioni.txt`, scritti dal motore. La barra si stringe fino a
-    `SIDE_MIN` per lasciare alla tabella Nome, le colonne mostrate al minimo e il pannello di
+    `SIDE_MIN` per lasciare alla tabella Nome, `COL_MIN` per ogni colonna scelta e il pannello di
     dettaglio; il pannello, a sua volta, non toglie alla tabella quello spazio con la barra a
     `SIDE_MIN`. Il bordo ha il tooltip con Ctrl+B. *Deciso.*
   - **Un clic su un totale** (CPU, Memoria, I/O, Rete) apre Prestazioni e scorre fino al grafico di
@@ -136,7 +136,24 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
   Commit, Connessioni, Servizi (quelli che il processo ospita) si scelgono. *Proposta.*
   - L'ordine delle colonne è fisso (Nome, Descrizione, Utente, Tipo, PID, CPU, Memoria, Commit, I/O,
     Thread, Handle, Connessioni, Priorità, Avviato, Servizi, Percorso, Riga di comando); quelle che
-    non ci stanno cedono larghezza a partire dalla Riga di comando.
+    non ci stanno cedono larghezza a partire dalla Riga di comando, e CPU per ultima.
+  - **Una colonna di numeri o di date si vede intera, con la sua unità, o non si vede** ("952 …"
+    non dice se sono KB o MB). Con la finestra stretta cede fino a quanto serve al suo testo più
+    lungo, poi sparisce (`TableCols::hideUnfit`: `docs/core/DESIGN.md` §7); i testi cedono fino a
+    `COL_MIN`, poi spariscono anche loro. Il minimo è un parametro del motore che ogni app dà alle
+    sue colonne. *Deciso.* Vale in ogni parte: nei Servizi il numero è il PID, le App di avvio
+    hanno solo testi.
+    - Il testo più lungo (*Proposta*): PID 8 cifre, CPU "Sospeso", Memoria e Commit
+      "999.999,9 MB", I/O "99.999,9 MB/s", Thread e Connessioni "9.999.999", Handle
+      "99.999.999", Avviato con la data, Priorità due cifre (i nomi si troncano). A carattere 13 i
+      minimi vanno da 62 (CPU) a 125 px (Avviato), 90 per la Memoria; la Priorità resta a `COL_MIN`.
+      Seguono il carattere, e allargano la larghezza predefinita quando non basta.
+    - Una larghezza scelta trascinando il bordo resta com'è anche se un numero ci si tronca. Il
+      doppio clic che adatta, invece, a un numero lascia il posto del suo testo più lungo, perché i
+      valori cambiano ogni secondo: se basta, rimette la larghezza predefinita. *Proposta.*
+    - Il pannello di dettaglio e la barra laterale si stringono solo per lasciare
+      `COL_MIN` a ogni colonna scelta (§3); se ai numeri serve di più, si nascondono le colonne.
+      *Proposta.*
   - Nascondere la colonna per cui si ordina rimette l'ordine per Nome; nasconderne una con un
     filtro lo toglie. *Proposta.*
 - **Valori:**
@@ -283,8 +300,8 @@ selezionate.
   explorer predefinito di Windows: [z]f se è attivo "[z]f al posto di Explorer", altrimenti Esplora
   file. Con i diritti sempre la shell di Windows, mai un programma scritto nel registro
   dell'utente. Si apre con Ctrl+Invio, e dal collegamento del percorso nel pannello.
-- **Copia** (Ctrl+C): le righe selezionate come testo, con le colonne che si vedono, separate da
-  tabulazioni. *Proposta.*
+- **Copia** (Ctrl+C): le righe selezionate come testo, con le colonne scelte (anche quelle nascoste
+  per lo spazio), separate da tabulazioni. *Proposta.*
 - **Un'azione che non riesce** (processo di un altro utente, elevato, protetto) dà l'errore con
   `notice`: "Accesso negato a csrss.exe"; niente finestre. Con più righe l'avviso dice quante non
   sono riuscite.

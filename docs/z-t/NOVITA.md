@@ -26,8 +26,10 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   ne va, come con gli altri menu.
 - **Le colonne si scelgono** (tasto destro sull'intestazione): Descrizione, Utente, Tipo, Commit,
   Thread, Handle, Connessioni, Priorità, Avviato, Servizi, Percorso e Riga di comando, oltre a Nome,
-  PID, CPU, Memoria e I/O. Le scelte si ricordano. Descrizione, utente e riga di comando si leggono una
-  volta per processo, senza fermare niente.
+  PID, CPU, Memoria e I/O. Le scelte si ricordano. Con la finestra stretta una colonna che non ci sta
+  si nasconde (nel menu dice «non ci sta») e torna da sola quando c'è posto: un numero si vede
+  intero, con la sua unità, se non stringi tu la colonna. Descrizione, utente e riga di comando si leggono una volta per processo,
+  senza fermare niente.
 - **I gruppi** (tasto destro sull'intestazione, "Raggruppa per…"): App (lo stesso exe), Utente e
   Tipo (App con finestre, In background, Servizi). L'intestazione di ogni gruppo ha i totali di CPU,
   Memoria, I/O, Commit, Thread, Handle e Connessioni, e un clic la chiude o la apre.

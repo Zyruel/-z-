@@ -106,11 +106,23 @@ static const wchar_t* procText(const Proc& q, int c, wchar_t* buf, int& n) {
     buf[n] = 0;
     return buf;
 }
-// Le colonne che si misurano con le cifre più larghe (tableColFit): quelle di numeri e date
-static bool colDigits(int c) {
-    return c == COL_PID || c == COL_CPU || c == COL_MEM || c == COL_IO || c == COL_COMMIT || c == COL_THREADS ||
-           c == COL_HANDLES || c == COL_CONN || c == COL_START;
+// La forma più lunga che la cella di una colonna di numeri o date può avere (anche il totale di un gruppo), da cui
+// il suo minimo (colsSize); nullptr per le colonne di testo. Le cifre contano tutte come la più larga (digitsWidth)
+static const wchar_t* procColForm(int c) {
+    switch (c) {
+    case COL_PID: return L"99999999";
+    case COL_CPU: return L"Sospeso"; // più largo di "100,0"
+    case COL_MEM: case COL_COMMIT: return L"999.999,9 MB";
+    case COL_IO: return L"99.999,9 MB/s";
+    case COL_THREADS: case COL_CONN: return L"9.999.999";
+    case COL_HANDLES: return L"99.999.999";
+    case COL_START: return L"00/00/0000 00:00";
+    case COL_PRIO: return L"00"; // i nomi si troncano come gli altri testi, il numero di una base fuori dai livelli no
+    }
+    return nullptr;
 }
+// Le colonne che si misurano con le cifre più larghe (tableColFit): quelle di numeri e date
+static bool colDigits(int c) { return procColForm(c) != nullptr; }
 
 // --- i valori per il filtro e per i gruppi ----------------------------------------------------------
 // Le fasce di CPU e di Memoria del filtro (DESIGN §4, *Proposta*: le sceglie Zyruel): il limite
@@ -309,6 +321,20 @@ static bool groupTotalCol(int c) {
     return c == COL_CPU || c == COL_MEM || c == COL_IO || c == COL_COMMIT || c == COL_THREADS || c == COL_HANDLES || c == COL_CONN;
 }
 
+// Il totale t di un gruppo nella colonna c (groupTotalCol), in buf; dà quanti caratteri, 0 per una cella vuota
+static int groupSumText(const GroupSum& t, int c, wchar_t* buf) {
+    switch (c) {
+    case COL_CPU: return fmtCpu(t.cpu, buf);
+    case COL_MEM: return fmtMb((double)t.ws, buf);
+    case COL_IO: return fmtIo(t.io, buf);
+    case COL_COMMIT: return fmtMb((double)t.commit, buf);
+    case COL_THREADS: return fmtCount(t.threads, buf);
+    case COL_HANDLES: return fmtCount(t.handles, buf);
+    case COL_CONN: return fmtCount(t.tcp, buf);
+    }
+    return 0;
+}
+
 // Dove finisce il posto del nome nell'intestazione di un gruppo: alla prima colonna che mostra un totale
 // (le colonne di testo e il PID sono vuote su quella riga: il nome ci passa sopra)
 static float groupLabelEnd() {
@@ -355,10 +381,33 @@ static void groupToggle(int g) {
     UI.dirty = true;
 }
 
+// La larghezza (px) con cui un numero o una data della colonna c, nella parte che si vede, sta sempre intero: la
+// forma più lunga con lo spazio tra due testi, da tutti e due i lati per chi è allineato a sinistra
+// (tableColStart, tableColEnd). Segue il carattere; 0 per le colonne di testo
+static float colNeed(int c) {
+    const wchar_t* form = procsShown() ? procColForm(c) : A.part == PART_SVC && c == SC_PID ? procColForm(COL_PID) : nullptr;
+    return form ? ceilf(digitsWidth(form, (int)wcslen(form))) + UI.padX * (partCols()[c].right ? 1 : 2) : 0;
+}
+// Le larghezze volute e i minimi delle colonne della parte che si vede, prima di tableColsPlace (layout): un
+// numero o una data si vede intero, con la sua unità, o la colonna si nasconde (DESIGN §4). La larghezza
+// predefinita si allarga a colNeed se non basta; quella scelta a mano resta com'è, anche più stretta (una che
+// impostazioni.txt arrotonda proprio alla predefinita, riaprendo vale come predefinita). Anche per le colonne
+// non scelte: il menu dice se ci starebbero
+static void colsSize() {
+    const TableCols& cols = partCols();
+    for (int c = 1; c < cols.n; c++) {
+        float w = px(A.colW[c]);
+        A.colMin[c] = colNeed(c);
+        if (A.colW[c] == cols[c].w) w = std::max(w, A.colMin[c]);
+        else A.colMin[c] = std::min(A.colMin[c], w); // qui e non solo nel motore: la colonna può non essere scelta
+        A.colWd[c] = (A.colOn >> c & 1) ? w : 0;
+    }
+}
+
 // La larghezza sotto cui la tabella non scende quando barra laterale e pannello di dettaglio prendono
-// spazio: Nome al minimo, le colonne mostrate ristrette fino a COL_MIN (tableColsPlace non le stringe
-// oltre: più stretta, coprirebbero i nomi), la barra di scorrimento e il margine a destra, come le
-// misura layout (NAME_MIN conta già da dove comincia la lista)
+// spazio: Nome al minimo, COL_MIN per ogni colonna scelta (anche nascosta per lo spazio), la barra di scorrimento
+// e il margine a destra, come le misura layout (NAME_MIN conta già da dove comincia la lista). Non è il minimo dei
+// numeri (colNeed): pannello e barra non cedono di più per loro, e le colonne che non ci stanno si nascondono
 static float tableMinW() {
     if (A.part == PART_PERF) return px(ui::PERF_COL_MIN) + px(ui::GAP_L) * 2 + UI.sbW; // i grafici in una colonna, con i margini e la barra di scorrimento (perfPlace)
     int cols = 0;
@@ -421,7 +470,7 @@ static int colFltMenu() { return UI.menu.open && UI.menu.kind == MENU_FILTER ? U
 // Tasto destro sull'intestazione: le colonne da mostrare (menu del motore) e "Raggruppa per…"
 static void menuOpenHeader(float x, float y) {
     tipHide();
-    tableMenuCols(partCols(), A, MENU_HEADER, M_COLUMN, 0, CMD_GROUP_MENU, x, y, nowMs());
+    tableMenuCols(partCols(), A, MENU_HEADER, M_COLUMN, 0, CMD_GROUP_MENU, x, y, nowMs(), 0, &A); // &A: «non ci sta» su quelle che non si vedrebbero
 }
 
 // "Raggruppa per…": al posto del menu delle colonne (x, y: il suo angolo in alto a sinistra). Non

@@ -31,11 +31,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   compresi. L'elenco non dice che ne mancano e DESIGN [z]t §7 non ne parla. Due strade: leggerle e cambiarle
   (*Proposta*, dopo la 0.1.0-beta.1: prima si guarda dove Windows tiene lo stato), o scrivere che [z]t non le mostra.
 
-- [ ] **[z]t: in una finestra stretta un numero resta senza unità** (prompt 234, visto a 125% e 175% con il pannello e la
-  colonna Tipo). Memoria e I/O cedono fino a `COL_MIN` e dicono «0,4 …», «952 …»: non si sa se KB o MB. È la regola di
-  DESIGN comune §7 (le colonne cedono una dopo l'altra). Due strade: tenerla, o accendere in [z]t
-  `TableCols::hideUnfit`, o un minimo per colonna che tenga il numero intero (*Proposta*).
-
 ## Da correggere
 
 - [ ] **[z]t: chi tiene aperto, appena trovato e non ancora nella lista** (revisione del 01/01/2027, dedotto).

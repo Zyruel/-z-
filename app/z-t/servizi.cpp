@@ -333,7 +333,8 @@ template <class Row> static std::vector<uint32_t> partSelRows(const std::vector<
     return t;
 }
 
-// Le righe come testo (Ctrl+C): il nome e le colonne che si vedono, nell'ordine dello schermo, separate da
+// Le righe come testo (Ctrl+C): il nome e le colonne scelte, anche quelle nascoste per lo spazio (ciò che si
+// copia non dipende dalla larghezza della finestra), nell'ordine dello schermo, separate da
 // tabulazioni (un foglio di calcolo le mette in colonne), una riga per riga della tabella. cell(r, c, s)
 // aggiunge a s il testo della colonna c della riga r (c < 0: il nome)
 template <class Order, class Cell> static void partCopy(const std::vector<uint32_t>& rows, const Order& order, Cell cell) {
@@ -342,7 +343,7 @@ template <class Order, class Cell> static void partCopy(const std::vector<uint32
     for (uint32_t r : rows) {
         cell(r, -1, s);
         for (int c : order) {
-            if (A.colWd[c] <= 0) continue;
+            if (!(A.colOn >> c & 1)) continue;
             s += L'\t';
             cell(r, c, s);
         }

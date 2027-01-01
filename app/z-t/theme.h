@@ -3,7 +3,8 @@
 
 namespace ui {
 // Colonne dei processi: larghezze predefinite (Nome prende lo spazio che avanza)
-// (CPU_W lascia posto a "Sospeso", DESIGN §5)
+// (CPU_W lascia posto a "Sospeso", DESIGN §5). I numeri che hanno bisogno di più spazio, col carattere di
+// adesso, lo prendono da colNeed (colonne.cpp)
 constexpr float PID_W = 64, CPU_W = 68, MEM_W = 88, IO_W = 80;
 // Quelle che si scelgono (DESIGN §4): il testo lungo ha più spazio, i numeri quanto "1.234.567"
 constexpr float DESC_W = 200, USER_W = 120, CMD_W = 320, PATH_W = 300, START_W = 132, SVC_W = 200;

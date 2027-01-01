@@ -443,7 +443,8 @@ static const int kColOrder[COL_COUNT - 1] = { COL_DESC, COL_USER, COL_TYPE, COL_
                                               COL_THREADS, COL_HANDLES, COL_CONN, COL_PRIO, COL_START, COL_SVC, COL_PATH, COL_CMD };
 static const int kColYield[COL_COUNT - 1] = { COL_CMD, COL_PATH, COL_SVC, COL_DESC, COL_START, COL_USER, COL_TYPE, COL_PRIO, COL_CONN,
                                               COL_HANDLES, COL_THREADS, COL_COMMIT, COL_PID, COL_IO, COL_MEM, COL_CPU };
-static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield };
+// true (hideUnfit, qui e nelle altre parti): quelle che non ci stanno al loro minimo (colsSize) si nascondono
+static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield, true };
 
 // Le colonne dei Servizi (DESIGN §7): Nome, Stato, Avvio e PID si vedono di predefinito (Deciso con Zyruel il
 // 12/12/2026), le altre si scelgono. Le chiavi sono diverse da quelle dei processi: le larghezze stanno nello
@@ -460,7 +461,7 @@ static const TableColDef kSvcColDefs[SC_COUNT] = {
 };
 static const int kSvcColOrder[SC_COUNT - 1] = { SC_KEY, SC_STATE, SC_START, SC_PID, SC_ACCOUNT, SC_DESC, SC_PATH };
 static const int kSvcColYield[SC_COUNT - 1] = { SC_PATH, SC_DESC, SC_ACCOUNT, SC_KEY, SC_PID, SC_START, SC_STATE };
-static const TableCols kSvcCols = { kSvcColDefs, SC_COUNT, kSvcColOrder, kSvcColYield };
+static const TableCols kSvcCols = { kSvcColDefs, SC_COUNT, kSvcColOrder, kSvcColYield, true };
 // I gruppi dei Servizi: Stato, Avvio e Processo (la colonna PID: i servizi ospitati dallo stesso processo)
 static const int kSvcGroupCols[3] = { SC_STATE, SC_START, SC_PID };
 static const wchar_t* const kSvcGroupTitles[3] = { L"Stato", L"Avvio", L"Processo" };
@@ -476,7 +477,7 @@ static const TableColDef kRunColDefs[RC_COUNT] = {
 };
 static const int kRunColOrder[RC_COUNT - 1] = { RC_PUB, RC_WHERE, RC_STATE, RC_CMD };
 static const int kRunColYield[RC_COUNT - 1] = { RC_CMD, RC_PUB, RC_WHERE, RC_STATE };
-static const TableCols kRunCols = { kRunColDefs, RC_COUNT, kRunColOrder, kRunColYield };
+static const TableCols kRunCols = { kRunColDefs, RC_COUNT, kRunColOrder, kRunColYield, true };
 // I gruppi delle App di avvio: Dove, Stato, Editore
 static const int kRunGroupCols[3] = { RC_WHERE, RC_STATE, RC_PUB };
 static const wchar_t* const kRunGroupTitles[3] = { L"Dove", L"Stato", L"Editore" };

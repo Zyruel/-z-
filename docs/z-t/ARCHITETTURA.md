@@ -126,6 +126,16 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     arriva tardi si scarta, il testo di un taglio non riuscito torna e il menu si chiude;
   - le colonne sono `kColDefs` (17 con Nome, nell'ordine di `kColOrder`); i valori di cella sono in
     `procText`, i testi interi in `procString`;
+  - **numeri interi o nascosti** (DESIGN §4): `hideUnfit` è acceso nelle tre tabelle e `colsSize`
+    (`colonne.cpp`, da `layout`) dà a ogni colonna di numeri il minimo `TableLayout::colMin`: `colNeed`,
+    misurato sulla sua forma più lunga (`procColForm`). Una forma nuova di `procText` o di
+    `groupSumText` più lunga si scrive lì.
+    - `filterChanged` rifà la disposizione, perché una colonna con un filtro cede per ultima.
+    - `ProcEdges::set` dà `colNeed` come minimo al doppio clic (`fit`; se basta la larghezza
+      predefinita rimette lei, che segue il carattere), e lascia tornare il bordo
+      trascinato alla larghezza di partenza quando, stringendo, ricompare un'altra colonna.
+    - Misurato con 16 colonne (gennaio 2027): circa 1,2 µs a disposizione, di cui 1 per `colsSize`.
+      La prova a messaggi è `prove/zt-colonne-prova.py` (circa 2 minuti; `--caso`, `--scala`);
   - **Tipo** è una colonna (`COL_TYPE`, chiave `tipo`, larghezza `TYPE_W`) e anche un gruppo: il
     valore è `procTypeKey` (`procType`, o `TY_UNREAD` finché finestre e servizi non sono letti), la
     cella dice le parole di `kTypeNames` (vuota se non letto), il filtro passa da `bucket` e

@@ -29,10 +29,10 @@ static void layout() {
     A.nameX = A.iconX + (float)I.size + px(ui::GAP_M);
     // Colonne della parte che si vede: Nome prende quello che avanza, le altre a destra (core/table-cols.cpp)
     const TableCols& cols = partCols();
-    for (int c = 1; c < cols.n; c++) A.colWd[c] = (A.colOn >> c & 1) ? px(A.colW[c]) : 0;
+    colsSize();
     float right = A.listR - UI.sbW - UI.padX;
     A.nameRoom = right - A.listX - px(ui::NAME_MIN);
-    tableColsPlace(cols, A, right, A.nameRoom);
+    tableColsPlace(cols, A, right, A.nameRoom, &A.colFilter);
     A.nameEnd = right;
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.order[i];
@@ -75,16 +75,7 @@ static void drawGroupTotals(float oy) {
         const GroupSum& t = A.groupSums[(size_t)i];
         for (int c : kColOrder) {
             if (A.colWd[c] <= 0) continue;
-            int n = 0;
-            switch (c) {
-            case COL_CPU: n = fmtCpu(t.cpu, buf); break;
-            case COL_MEM: n = fmtMb((double)t.ws, buf); break;
-            case COL_IO: n = fmtIo(t.io, buf); break;
-            case COL_COMMIT: n = fmtMb((double)t.commit, buf); break;
-            case COL_THREADS: n = fmtCount(t.threads, buf); break;
-            case COL_HANDLES: n = fmtCount(t.handles, buf); break;
-            case COL_CONN: n = fmtCount(t.tcp, buf); break;
-            }
+            int n = groupSumText(t, c, buf);
             if (n) drawTextRight(tableColStart(kCols, A, c, UI.padX), tableColEnd(kCols, A, c, UI.padX), y + textOff, buf, n, C_DIM);
         }
     }

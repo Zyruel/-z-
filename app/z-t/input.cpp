@@ -70,6 +70,7 @@ static bool filterFieldAt(int x, int y) { return !statsCovers(x, y) && !sidebarE
 // I bordi per il trascinamento del motore (core/table-cols.cpp): le colonne e il bordo della barra
 // laterale (EDGE_SIDE, a destra di ciò che comanda: cresce verso destra)
 struct ProcEdges {
+    bool fit = false; // il doppio clic che adatta (tableColFit)
     float& chosen(int b) { return b == EDGE_SIDE ? sidebarChosen() : b == EDGE_DETAIL ? A.detWidth : A.colW[b]; }
     float shown(int b) { return b == EDGE_SIDE ? sidebarShown() : b == EDGE_DETAIL ? A.detW : A.colWd[b]; }
     bool vertical(int) { return false; }
@@ -77,7 +78,15 @@ struct ProcEdges {
     void set(int b, float w) {
         if (b == EDGE_SIDE) sidebarWidthSet(w);
         else if (b == EDGE_DETAIL) tableEdgeSet(A.detWidth, w, px(ui::DETAIL_MIN), detailMaxW((float)G.w)); // i limiti di detailPlace
-        else tableColSetWidth(A, b, w, tableColMax(partCols(), A, b, A.nameRoom));
+        else {
+            // Adattata, una colonna di numeri non scende sotto ciò che le serve sempre: i valori cambiano ogni
+            // secondo, e i totali dei gruppi sono più lunghi delle righe. Trascinata, torna fino alla larghezza di
+            // partenza anche se intanto, stringendola, ne è ricomparsa un'altra (che si nasconde di nuovo)
+            float need = fit ? colNeed(b) : 0, from = A.colDrag == b ? A.colDragW0 : 0, def = partCols()[b].w;
+            // Se basta la predefinita è lei, che segue il carattere (colsSize); non per la Priorità, che è un testo
+            if (need > 0 && !(procsShown() && b == COL_PRIO) && w <= std::max(px(def), need)) { A.colW[b] = def; UI.dirty = true; }
+            else tableColSetWidth(A, b, std::max(w, need), std::max({ tableColMax(partCols(), A, b, A.nameRoom), need, from }));
+        }
         layout();
     }
     void aside(int) {}
@@ -91,6 +100,7 @@ struct ProcEdges {
 // il filtro la nasconde, come in [z]f; scrivendo va alla prima, in cima
 static void filterChanged(bool keep) {
     actCancel();
+    layout(); // una colonna con un filtro cede per ultima: messo o tolto, possono cambiare quelle che ci stanno (per il testo non serve, e costa 1 µs)
     if (procsShown()) holdCheck(false); // un percorso: chi lo tiene aperto (la vista resta vuota finché non lo si sa)
     int cur = keep && A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[(size_t)A.sel] : -1;
     if (!keep) {
@@ -346,8 +356,73 @@ static LPCWSTR cursorFor(POINT c) {
 }
 
 #ifdef ZF_DEV
-// Le domande di prove\zt-blocco-prova.py e, dalla 28 alla 37, di prove\zt-diritti-*.py (messaggio registrato
-// "z-t-dev.prova-chiede"): prima di un gesto lo script
+// Il testo più largo che la colonna c può scrivere, con le funzioni vere (procText): numeri grandi quanto si può
+// pensare, una data, un processo sospeso e una priorità senza nome. Non legge le forme di procColForm né chi ne
+// dipende (colDigits): la prova controlla quelle
+static float devColLongest(int c) {
+    wchar_t buf[32];
+    int n;
+    if (A.part == PART_SVC) {
+        Svc v;
+        v.pid = 99999999;
+        wcscpy_s(v.pidText, L"99999999");
+        const wchar_t* s = svcText(v, c, buf, n);
+        return digitsWidth(s, n);
+    }
+    if (!procsShown()) return 0;
+    Proc q;
+    q.basePrio = 11;
+    q.pid = 99999999;
+    q.key = 133000000000000000ULL ^ ((uint64_t)q.pid << 32); // un giorno del 2022: la data e l'ora
+    q.ws = q.commit = (uint64_t)(999999.9 * 1048576.0);
+    q.io = 99999.9f * 1048576.0f;
+    q.cpu = 100;
+    q.threads = (uint32_t)(q.tcp = 9999999);
+    q.handles = 99999999;
+    float w = 0;
+    for (bool sus : { false, true }) {
+        q.suspended = sus;
+        const wchar_t* s = procText(q, c, buf, n);
+        w = std::max(w, digitsWidth(s, n));
+    }
+    return w;
+}
+// Il testo più largo che si vede davvero nella colonna c: le righe della vista e i totali dei gruppi
+static float devColShown(int c) {
+    wchar_t buf[32];
+    int n;
+    float w = 0;
+    for (uint32_t v : A.view) {
+        if (A.part == PART_RUN) break; // le App di avvio non hanno numeri
+        const wchar_t* s = A.part == PART_SVC ? svcText(A.svcs[v], c, buf, n) : procText(A.procs[v], c, buf, n);
+        w = std::max(w, (float)textWidth(s, n));
+    }
+    if (procsShown()) for (const GroupSum& t : A.groupSums) { n = groupSumText(t, c, buf); w = std::max(w, (float)textWidth(buf, n)); }
+    return w;
+}
+// Le domande di prove\zt-colonne-prova.py, sulla colonna lp della parte che si vede (0: una colonna che non c'è)
+static LRESULT devAskCols(WPARAM wp, LPARAM lp) {
+    const TableCols& cols = partCols();
+    const int c = (int)lp;
+    if (wp == 45) { // lo stato, + 100000
+        int v = c == 0 ? (int)A.nameRoom : c == 2 ? tableColArrow(cols, A, A.sortCol) : c == 3 ? A.sortCol : c == 4 ? (int)UI.sidebar.visible
+              : c == 5 ? (int)(A.detW > 0) : c == 6 ? (int)A.groups.size() : 0;
+        if (c == 1) for (int i = 1; i < cols.n; i++) v += (int)A.colWd[i];
+        return v + 100000;
+    }
+    if (c < 0 || c >= cols.n) return 0;
+    if (wp == 44) // il punto sul bordo della colonna; 0: quello sull'intestazione del Nome
+        return c && A.colWd[c] <= 0 ? 0 : MAKELPARAM((int)(c ? tableColBorderX(cols, A, c, UI.padX) : A.nameX + 4), (int)(A.headY + UI.rowH / 2));
+    if (!c) return 0;
+    if (wp == 40) return A.colWd[c] > 0 ? 1 + (LRESULT)(tableColEnd(cols, A, c, UI.padX) - tableColStart(cols, A, c, UI.padX)) : 0; // lo spazio per il testo + 1, 0 nascosta
+    if (wp == 41) return 1 + (LRESULT)devColLongest(c);
+    if (wp == 42) return 1 + (LRESULT)devColShown(c);
+    if (wp == 43 && UI.menu.open && UI.menu.kind == MENU_HEADER) // la voce nel menu delle colonne: 2 «non ci sta», 1 senza nota, 0 il menu non c'è
+        for (const MenuItem& m : UI.menu.items) if (m.id == M_COLUMN + c) return m.keys && !wcscmp(m.keys, L"non ci sta") ? 2 : 1;
+    return 0;
+}
+// Le domande di prove\zt-blocco-prova.py, dalla 28 alla 37 di prove\zt-diritti-*.py e dalla 40 alla 45 di
+// prove\zt-colonne-prova.py (messaggio registrato "z-t-dev.prova-chiede"): prima di un gesto lo script
 // controlla su quali processi agirebbe e quale voce del menu è accesa, e dopo che nessuna riga aspetta. Non toccano
 // niente fuori da z-t-dev: 4 e 5 danno il rifiuto vero (avviso e registro), 8 rende chi giudica più severo
 static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
@@ -522,6 +597,8 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         if (A.shW > 0) r = MAKELPARAM((int)(A.shX + A.shW / 2), (int)(A.footY - UI.statusH / 2));
     } else if (wp == 37) { // il carattere lp del filtro di adesso
         if ((size_t)lp < A.filter.size()) r = A.filter[(size_t)lp];
+    } else if (wp >= 40 && wp <= 45) {
+        r = devAskCols(wp, lp);
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1
         r = 1;
         if (!g_runTest.empty() && A.part == PART_RUN && A.sel >= 0 && A.sel < (int)A.view.size()) {
@@ -717,6 +794,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int b = tableColBorderAt(cols, A, x, UI.padX);
             if (b > 0) {
                 ProcEdges e;
+                e.fit = dbl;
                 if (dbl) partRows([&](const auto& rows) { tableColFit(cols, A, A, A, rows, e, b, UI.padX); });
                 else tableDragStart(A, e, b, x, y);
                 return 0;
