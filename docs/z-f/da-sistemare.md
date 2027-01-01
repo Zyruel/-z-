@@ -38,17 +38,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z]t: «Apri percorso» su Registry e Memory Compression apre la cartella sbagliata** (prompt 234, visto). Windows
-  dà a questi due processi un nome al posto del percorso («Registry», «MemCompression»): `procPath` (`app/z-t/procs.cpp`)
-  lo tiene, il pannello lo mostra come collegamento e Ctrl+Invio apre [z]f sulla cartella di lavoro di [z]t, invece
-  dell'avviso «Nessun percorso per …» che danno System e Secure System. Per lo stesso motivo l'icona resta il segnaposto
-  grigio, e Memory Compression è spesso la prima riga ordinando per Memoria. Un percorso senza unità né `\\` vale come
-  nessun percorso.
-
-- [ ] **[z]t: una voce di avvio con il comando vuoto compare come accesa** (prompt 234, visto). Un valore di `Run` che
-  contiene solo `""` non avvia niente e Gestione attività non lo elenca; `runReadKey` (`app/z-t/run.cpp`) lo mostra, e
-  conta tra le accese della barra laterale. Saltare i valori senza un comando.
-
 - [ ] **[z]t: chi tiene aperto, appena trovato e non ancora nella lista** (revisione del 01/01/2027, dedotto).
   `onHold` (`app/z-t/aperti.cpp`) mette in `holdKeys` anche un processo avviato dopo l'ultima lettura: la vista è vuota
   fino alla lettura dopo e `drawRows` scrive «Nessun processo lo tiene aperto», anche se la ricerca l'ha trovato.

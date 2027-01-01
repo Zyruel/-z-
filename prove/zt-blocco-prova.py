@@ -1142,6 +1142,56 @@ def main():
         w.con([CTRL], ord("1"))
         time.sleep(1.0)
 
+    @caso("app di avvio: un valore senza comando non è una voce")
+    def avvio_vuoto(nome):
+        w = w_()
+        for _ in range(3):
+            w.tasto(ESC)
+        nomi = ("zqj-vuota", "zqj-virgolette", "zqj-piena")  # la terza si vede: dice che la rilettura è arrivata
+
+        def righe(basta):
+            fine = time.monotonic() + 8
+            while not basta(w.chiedi(30) - 1) and time.monotonic() < fine:
+                time.sleep(0.1)
+            return w.chiedi(30) - 1
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CHIAVE + C["RUN"][len(C["CHIAVE"]):], 0, winreg.KEY_SET_VALUE) as h:
+            for n, v in zip(nomi, ("", '""', r"C:\zqj\non-esiste.exe")):
+                winreg.SetValueEx(h, n, 0, winreg.REG_SZ, v)
+            try:
+                w.con([CTRL], ord("3"))
+                time.sleep(0.5)  # la parte è cambiata: le righe non sono più quelle dei processi
+                visti = righe(lambda n: n > 1)
+            finally:
+                for n in nomi:
+                    winreg.DeleteValue(h, n)
+        w.con([CTRL], ord("1"))
+        time.sleep(1.0)
+        w.con([CTRL], ord("3"))  # riletta senza i valori di questo caso
+        time.sleep(0.5)
+        dopo = righe(lambda n: n == 1)
+        w.con([CTRL], ord("1"))
+        time.sleep(1.0)
+        ok(nome, visti == 2 and dopo == 1, (visti, dopo))
+
+    @caso("Apri percorso su Registry: Windows dà un nome e non un file, si avvisa e basta")
+    def percorso_nome(nome):
+        w = w_()
+        for _ in range(3):
+            w.tasto(ESC)
+        w.testo("Registry")
+        time.sleep(2.0)
+        w.tasto(HOME)
+        riga = subprocess.run(["tasklist", "/fo", "csv", "/nh", "/fi", "imagename eq Registry"], capture_output=True, text=True, errors="replace").stdout
+        pid = int(riga.split('","')[1]) if '","' in riga else 0
+        if not pid or w.chiedi(7) - 1 != pid:
+            raise Fermo("il cursore non è su Registry")
+        w.con([CTRL], ENTER)
+        time.sleep(0.3)
+        testo = "".join(iter(lambda c=iter(range(200)): chr(w.chiedi(28, next(c))), "\0"))
+        w.tasto(ESC)
+        ok(nome, testo == "Nessun percorso per Registry", testo)
+
     @caso("Canc: se la riga se ne va da sola, il secondo Canc non chiede alla riga accanto")
     def canc_accanto(nome):
         a, b = avvia(PROVA, "chiude"), avvia(PROVA, "ignora")

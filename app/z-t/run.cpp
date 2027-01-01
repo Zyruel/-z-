@@ -162,6 +162,7 @@ static void runReadKey(int si, std::vector<RunInfo>& out) {
         r.where = s.where;
         r.entry.assign(name, nl);
         r.cmd.assign((const wchar_t*)data.data(), wcsnlen((const wchar_t*)data.data(), dl / sizeof(wchar_t)));
+        if (r.cmd.find_first_not_of(L" \t\"") == std::wstring::npos) continue; // vuoto o "": non avvia niente
         r.place = place;
         auto it = off.find(runLower(r.entry));
         r.on = it == off.end() || !it->second;

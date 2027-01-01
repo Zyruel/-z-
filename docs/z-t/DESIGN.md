@@ -418,7 +418,8 @@ selezionate.
     dice i gesti (il PID e l'interruttore si spiegano da sé). *Deciso.*
   - **Senza righe:** "Nessun risultato per il filtro" in `C_DIM`, come i processi; se la lettura
     non riesce, "Servizi non letti" in `C_ERR`. *Proposta.*
-- **App di avvio:** una tabella come le altre.
+- **App di avvio:** una tabella come le altre. Un valore di `Run` senza un comando (vuoto, o solo
+  virgolette) non è una voce, come in Gestione attività. *Proposta.*
   - **Colonne:** Nome (la descrizione dell'exe, o il nome della voce se non ce l'ha), Editore, Dove
     (Registro dell'utente, Registro di tutti, Cartella dell'utente, Cartella di tutti), Stato si
     vedono di predefinito; Comando si sceglie. *Proposta.*

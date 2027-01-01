@@ -142,6 +142,8 @@ static std::wstring procPath(ProcReader& r, DWORD pid) {
     info.ImageName.buf = b;
     info.ImageName.max = (USHORT)sizeof(b);
     if (r.nt(NT_PROCESS_ID, &info, sizeof(info), nullptr) < 0 || !info.ImageName.len) return std::wstring();
+    // Registry e MemCompression: Windows dà un nome, non un file; aperto come percorso varrebbe nella nostra cartella
+    if (!wmemchr(b, L'\\', info.ImageName.len / 2)) return std::wstring();
     return procDosPath(r, b, info.ImageName.len / 2);
 }
 

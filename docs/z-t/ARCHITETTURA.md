@@ -512,6 +512,7 @@ peggiori (`statsToggle`, e `appStatsReset`).
   Esecuzione automatica (`SHGetKnownFolderPath`). Di ogni sorgente `StartupApproved` (`Run`, `Run32`,
   `StartupFolder`): spenta = bit 0 del primo byte (`02…` accesa, `03…`+FILETIME spenta, `06…` accesa
   su SecurityHealth); una voce senza valore è accesa, un valore senza voce si ignora.
+- **Un valore di `Run` senza un comando** (vuoto, o solo virgolette) non è una voce (`runReadKey`).
 - **L'exe** dal comando (`runExeOf`: virgolette, fino a ".exe", `SearchPathW`), i collegamenti con
   `IShellLink` (COM inizializzato sul thread); nome ed editore con `detVersion` (`dettaglio.cpp`), a
   ogni lettura. Senza descrizione il nome è quello della voce, o del file senza ".lnk".
@@ -646,8 +647,9 @@ niente: apre processi, servizi e chiavi solo per sapere se l'accesso c'è.
   127 su 128.
 - **Percorso dell'exe** (`percorsi`): `SystemProcessIdInformation` lo dà per PID senza aprire il
   processo (`\Device\HarddiskVolumeN\…`, da tradurre con `QueryDosDevice`). *Misurato:* 269 su 271
-  in 0,13 ms in tutto (i due senza sono System e Registry); `OpenProcess` più
-  `QueryFullProcessImageName` 128 su 271 in 2,3 ms. 107 exe diversi.
+  in 0,13 ms in tutto; `OpenProcess` più `QueryFullProcessImageName` 128 su 271 in 2,3 ms. 107 exe
+  diversi. A Registry e Memory Compression Windows dà un nome invece del percorso: `procPath` li tiene
+  senza percorso.
 - **Icone** (`icone`): `SHGetFileInfo` come `icons.cpp`. *Misurato:* la prima chiamata 18 ms, poi
   1,1 ms di mediana a icona (0,4–3,9), 301 ms per 105 exe: su un thread, mai prima del primo frame.
 - **Accesso senza diritti** (`accesso`): nella sessione dell'utente 126 processi su 134 si aprono
