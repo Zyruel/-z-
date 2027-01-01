@@ -11,6 +11,14 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: le righe grigie col mouse (z-t-dev, gennaio 2027)
+
+Vogliono lo schermo vero e il PC libero: sul desktop a parte (`prove\a-parte.py`) dicono «non provata».
+
+- `python -I -X utf8 prove\zt-blocco-prova.py --caso "riga grigia:"`: i quattro casi (dopo un bordo rilasciato,
+  un menu o un cambio di parte col mouse sotto un'altra finestra la riga finita se ne va; col mouse sopra la
+  tabella resta).
+
 ## [z]t: le app di avvio in pacchetto (z-t-dev, gennaio 2027)
 
 Provato a messaggi (`prove\zt-avvio-prova.py --caso pacchetti`), che non aprono le Impostazioni sullo schermo.

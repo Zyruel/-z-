@@ -661,6 +661,19 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         int n = 0;
         for (const DetLink& l : A.detLinks)
             if (l.kind == LINK_PROC && n++ == (int)lp) r = MAKELPARAM((int)(l.x + l.w / 2), (int)(l.y + l.h / 2));
+    } else if (wp == 55) { // il cursore alla riga lp e, senza un frame in mezzo, il clic sul percorso del pannello:
+                           // il PID + 1 di chi si aprirebbe (non si apre niente), 0 se il collegamento non c'è
+        for (const DetLink& l : A.detLinks) {
+            if (l.kind != LINK_PATH) continue;
+            const int x = (int)(l.x + l.w / 2), y = (int)(l.y + l.h / 2);
+            cursorTo((int)lp, false);
+            g_devNoOpen = true;
+            g_devOpened = 0;
+            detLinkClick(x, y, false);
+            g_devNoOpen = false;
+            if (g_devOpened) r = (LRESULT)g_devOpened + 1;
+            break;
+        }
     } else if (wp == 53) { // quante righe avrebbe un'azione, nella parte che si vede, + 1
         r = 1 + (LRESULT)(A.part == PART_SVC ? svcRows(true).size() : A.part == PART_RUN ? runRows(true).size() : actRows(true).size());
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1

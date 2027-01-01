@@ -1633,7 +1633,7 @@ def main():
                     popen = subprocess.Popen([PROVA, "dorme"], creationflags=0x08000000, **extra)
                     p = Proc.apri(popen.pid)
                     p.popen = popen
-                    w.scegli(str(p.pid), [p])
+                    w.scegli("processo-prova", [p])  # non il PID nel filtro: 660 trova anche 23660
                     aspetta(lambda: w.chiedi(25) != 0, 8.0)
                     visti.append(w.chiedi(25))
                     p.termina()
@@ -1846,6 +1846,93 @@ def main():
         time.sleep(0.5)
         arrivo = w.chiedi(7) - 1
         ok(nome, arrivo != figlio.pid and w.bersagli() == [arrivo], (arrivo, figlio.pid, w.bersagli()))
+
+    @caso("bersaglio: un PID scritto nel filtro toglie le righe scelte, e il bersaglio è la prima che si vede")
+    def b_pid(nome):
+        a, c = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        b = accanto("dorme", lambda p: str(p) not in str(a.pid) and str(p) not in str(c.pid))
+        time.sleep(0.5)
+        w = fresca()
+        w.scegli("processo-prova", [a, b, c])
+        w.tasto(ESC)
+        w.testo(str(b.pid))
+        time.sleep(0.5)
+        prima, visti = w.chiedi(50, 0) - 1, w.bersagli()
+        ok(nome, visti == [prima] and a.pid not in visti and c.pid not in visti, (a.pid, b.pid, c.pid, prima, visti))
+
+    @caso("bersaglio: «Vai al processo» dai Servizi sceglie la riga d'arrivo")
+    def b_vai(nome):
+        CMD_GOTO = 19  # CMD_GOTO_PROC (app.h)
+        w = fresca()
+        w.con([CTRL], ord("2"))
+        time.sleep(2.0)
+        # Solo lettura, sui servizi veri: si scende fino a uno con un processo e si va da lui, nient'altro
+        for _ in range(60):
+            w.tasto(DOWN)
+            w.tasto(APPS)
+            time.sleep(0.2)
+            for _ in range(8):
+                if w.chiedi(2) == CMD_GOTO + 1:
+                    break
+                w.tasto(DOWN)
+            if w.chiedi(2) == CMD_GOTO + 1:
+                w.tasto(ENTER)
+                break
+            w.tasto(ESC)
+        else:
+            raise Fermo("nessun servizio con un processo nelle prime righe")
+        time.sleep(0.8)
+        arrivo = w.chiedi(7) - 1
+        ok(nome, arrivo > 0 and w.bersagli() == [arrivo], (arrivo, w.bersagli()))
+
+    @caso("bersaglio: il clic sul percorso del pannello apre il processo mostrato, non quello del cursore di adesso")
+    def b_percorso(nome):
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        stato["w"].chiudi()
+        scrivi_impostazioni(C["IMPOSTAZIONI"].replace("dettaglio=0", "dettaglio=1", 1))
+        w = stato["w"] = Finestra(["--avvio-prova=blocco", "--scala=1"])
+        scrivi_impostazioni(C["IMPOSTAZIONI"])
+        w.scegli("processo-prova", [a, b])
+        w.tasto(HOME)
+        time.sleep(1.5)
+        mostrato = w.chiedi(7) - 1
+        righe = [w.chiedi(50, i) - 1 for i in range(8)]
+        altro = b if mostrato == a.pid else a
+        aperto = w.chiedi(55, righe.index(altro.pid)) - 1
+        ok(nome, mostrato in (a.pid, b.pid) and aperto == mostrato and w.chiedi(7) - 1 == altro.pid,
+           (mostrato, aperto, altro.pid, w.chiedi(7) - 1))
+
+    @caso("bersaglio: Maiusc+freccia e Maiusc+clic scelgono le righe fino a quella d'arrivo")
+    def b_maiusc(nome):
+        a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
+        w = fresca(["--filtro=processo-prova"])  # nessuna riga scelta finché non si clicca
+        time.sleep(1.5)
+        punti = {}
+        for y in range(400, 60, -10):
+            w.clic(400, y)
+            visti = w.bersagli()
+            if len(visti) == 1 and visti[0] not in punti:
+                punti[visti[0]] = y
+            if len(punti) == 2:
+                break
+        if set(punti) != {a.pid, b.pid}:
+            raise Fermo("le due righe sotto il clic non si trovano: %s" % punti)
+        sotto, sopra = sorted(punti, key=punti.get, reverse=True)
+        time.sleep(0.6)
+        w.clic(400, punti[sotto])
+        w.con([SHIFT], 38)  # freccia su
+        time.sleep(0.4)
+        tasti = sorted(w.bersagli())
+        w.tasto(38)
+        time.sleep(0.6)
+        w.clic(400, punti[sotto])
+        time.sleep(0.6)
+        uno = w.bersagli()
+        w.clic(400, punti[sopra], 4)  # MK_SHIFT
+        time.sleep(0.4)
+        clic = sorted(w.bersagli())
+        due = sorted((a.pid, b.pid))
+        ok(nome, tasti == due and uno == [sotto] and clic == due, (due, tasti, uno, clic))
 
     @caso("bersaglio: chi tiene aperto, la prima riga trovata è scelta")
     def b_cercati(nome):

@@ -34,6 +34,9 @@ importante)` o `(lavoro, importante)`.
 - (Zyruel) Con «Riavvia come amministratore», su un servizio di prova `z-t-prova-*` che si sta avviando o
   fermando, Ferma o Avvia dal menu: l'avviso dice «È in corso un avvio o un arresto», non «Già fermo» né «Già
   avviato».
+- (Zyruel) Con i diritti e un servizio di prova `z-t-prova-*` avviato e scelto, col menu aperto il servizio si
+  ferma (o viene tolto) da fuori: la voce scelta non agisce su un altro servizio. Richiede di creare il servizio
+  di prova, e quelli veri si possono solo leggere.
 
 ## [z]t: le app di avvio in pacchetto (z-t-dev, gennaio 2027)
 

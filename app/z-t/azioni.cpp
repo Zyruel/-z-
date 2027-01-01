@@ -844,7 +844,16 @@ static void runSettingsOpen() {
     if (!workStart<runSettingsRun>(r)) workStartFailed(L"Impossibile aprire le impostazioni di avvio");
 }
 
+#ifdef ZF_DEV
+// La prova del clic sul percorso (devAsk): si guarda chi si aprirebbe, e non si apre niente (la cartella comparirebbe
+// sullo schermo di chi usa il PC)
+static bool g_devNoOpen = false;
+static DWORD g_devOpened = 0;
+#endif
 static void actOpenPathOf(const Proc& p) {
+#ifdef ZF_DEV
+    if (g_devNoOpen) { g_devOpened = p.pid; return; }
+#endif
     if (p.path.empty()) { notice(L"Nessun percorso per " + p.name, false); return; }
     std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, p.path, p.name, A.elevated });
     std::wstring fail = L"Impossibile aprire la cartella di " + p.name; // prima di workStart: comporlo dopo può cambiare il codice
