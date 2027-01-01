@@ -282,6 +282,17 @@ def punto(w, pid):
     return (600 & 0xFFFF) | ((y + 10) << 16)
 
 
+def conta_vivi(w, finiti):
+    """I processi finiti sono ancora righe, e i conteggi (in fondo e dei gruppi) sono delle sole righe vive. Si contano le
+    righe: il totale di prima non basta, perché intanto il PC apre e chiude processi suoi."""
+    righe = []
+    while (v := w.chiedi(50, len(righe))) > 0:
+        righe.append(v - 1)
+    vivi = sum(w.chiedi(35, p) == 2 for p in righe)
+    gruppi = w.chiedi(67) - 1
+    return all(p in righe and w.chiedi(35, p) != 2 for p in finiti) and w.chiedi(66) - 1 == vivi and gruppi in (0, vivi)
+
+
 def nuovo(w, nome, filtro):
     """Ordine fermo col mouse su una riga vista a metà elenco: un processo nuovo entra, e quella riga non si muove."""
     for _ in range(3):
@@ -297,10 +308,9 @@ def nuovo(w, nome, filtro):
     a, b = avvia(PROVA, "dorme"), avvia(PROVA, "dorme")
     entrati = aspetta(lambda: w.chiedi(35, a.pid) == 2 and w.chiedi(35, b.pid) == 2, 4)
     y1 = w.chiedi(65, pid)
-    conto, gruppi = w.chiedi(66), w.chiedi(67)
     a.termina()
     b.termina()
-    calati = aspetta(lambda: w.chiedi(66) <= conto - 2 and (gruppi == 1 or w.chiedi(67) <= gruppi - 2), 4)
+    calati = aspetta(lambda: conta_vivi(w, (a.pid, b.pid)), 4)
     y2 = w.chiedi(65, pid)
     w.chiedi(72, 0)
     ok(nome, dentro and entrati and y0 == y1 == y2 and calati, (dentro, bool(entrati), y0, y1, y2, bool(calati)))
