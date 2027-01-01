@@ -2,10 +2,10 @@
 // ciclo dei messaggi; --prova-avvio per le misure (DESIGN §8).
 
 // impostazioni.txt letto su un thread all'avvio (il thread dell'interfaccia non tocca il disco)
-struct SetLoad { HWND hwnd; std::vector<std::wstring> lines; DWORD restartPid; };
+struct SetLoad { HWND hwnd; std::vector<std::wstring> lines; DWORD restartPid; bool read = false; };
 ZF_WORK(WM_APP_SETLOAD, SetLoad)
 static void setLoadRun(std::unique_ptr<SetLoad> L) {
-    readDataLines(L"impostazioni.txt", L->lines);
+    L->read = settingsRead(L->lines);
     // Il file che il processo di prima ha scritto per il riavvio (restartQueue): [z]t non ne legge niente
     if (L->restartPid) DeleteFileW(zfDataPath((L"riavvio-" + std::to_wstring(L->restartPid) + L".txt").c_str()).c_str());
     HWND h = L->hwnd;
@@ -14,7 +14,7 @@ static void setLoadRun(std::unique_ptr<SetLoad> L) {
 static void onSetLoad(SetLoad* raw) {
     std::unique_ptr<SetLoad> L(raw);
     A.setLoaded = true;
-    if (settingsLoaded(L->lines)) fontCreate(UI.scale);
+    if (settingsLoaded(L->lines, L->read)) fontCreate(UI.scale);
     themeApply(); // tema scelto a mano in impostazioni.txt
     // Un ordine per una colonna che non si vede (le colonne si leggono dopo, o il file è scritto a mano): Nome
     for (int p = 0; p < PART_TABLES; p++) {
@@ -172,7 +172,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // impostazioni.txt e la prima lettura dei processi, in parallelo con Direct3D
     settingsMarkStart();
     std::unique_ptr<SetLoad> L(new SetLoad{ UI.hwnd, {}, restartPid });
-    if (!workStart<setLoadRun>(L)) { settingsLoaded(std::vector<std::wstring>()); A.setLoaded = true; }
+    if (!workStart<setLoadRun>(L)) { settingsLoaded(std::vector<std::wstring>(), false); A.setLoaded = true; } // non letto: non si riscrive
     if (!procsStart()) {
         DWORD e = GetLastError();
         hitchLog("lettura dei processi: non parte", e, 0);

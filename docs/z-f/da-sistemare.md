@@ -49,9 +49,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   commento di `griglia_dimensione` in `settings.cpp` («non si riscrive»: ora la riga resta nel file), la riga in
   NOVITA.md e, in ARCHITETTURA, che [z]f la legge così.
 
-- [ ] **[z]t: lo stesso per `impostazioni.txt`** (ramo `dev-zt`). `main.cpp`: `setLoadRun` con `settingsRead` e l'esito
-  a `settingsLoaded`; il ramo del thread che non parte passa `false`.
-
 - [ ] **[z]f: «Vai a», il Tab sulla riga di uno zip con la cartella rinominata non dà segno mentre si riverifica**
   (revisione del 222; dubbio, non provato su una rete). `gotoComplete` (`goto.cpp`): sulla riga di uno zip il Tab rifà
   la verifica e non fa altro. Su disco la riga cambia subito; con una verifica lenta (zip su un server) fino all'esito
