@@ -246,19 +246,31 @@ template <class Fn> static bool tcpEach(Fn fn) {
 }
 
 // Una finestra di strumenti, che la barra delle applicazioni non mostra: per esempio, in explorer.exe, la
-// barra stessa e il desktop. Vale per il tipo e per la chiusura gentile (closeEnum, azioni.cpp)
+// barra stessa e il desktop
 static bool winIsTool(HWND w) {
     LONG ex = GetWindowLongW(w, GWL_EXSTYLE);
     return (ex & WS_EX_TOOLWINDOW) && !(ex & WS_EX_APPWINDOW);
 }
 
-// I PID che hanno una finestra di primo livello visibile, senza proprietario e non di strumenti (il
-// tipo "App con finestre", DESIGN §4): come quelle della barra delle applicazioni. Una chiamata a
-// EnumWindows, senza messaggi alle finestre
-static BOOL CALLBACK winsEnum(HWND w, LPARAM lp) {
-    if (!IsWindowVisible(w) || GetWindow(w, GW_OWNER) || winIsTool(w)) return TRUE;
+// Il processo di cui è, per chi usa il PC, una finestra di primo livello; 0: nessuno (non si vede, o è di strumenti).
+// La usano il tipo e la chiusura gentile (closeEnum). Un'app di Windows (Impostazioni, Calcolatrice) sta dentro
+// una cornice di ApplicationFrameHost.exe: la finestra è dell'app che contiene, non di chi disegna la cornice; la
+// cornice vuota che resta di un'app sospesa o chiusa non è di nessuno. Solo letture, senza messaggi alla finestra
+static DWORD winOwner(HWND w) {
+    if (!IsWindowVisible(w) || winIsTool(w)) return 0;
+    wchar_t cls[32];
+    if (GetClassNameW(w, cls, 32) && !wcscmp(cls, L"ApplicationFrameWindow") &&
+        !(w = FindWindowExW(w, nullptr, L"Windows.UI.Core.CoreWindow", nullptr))) return 0;
     DWORD pid = 0;
-    if (GetWindowThreadProcessId(w, &pid) && pid) ((std::vector<DWORD>*)lp)->push_back(pid);
+    GetWindowThreadProcessId(w, &pid);
+    return pid;
+}
+
+// I PID che hanno una finestra (winOwner) senza proprietario: il tipo "App con finestre" (DESIGN §4), come quelle
+// della barra delle applicazioni. Una chiamata a EnumWindows
+static BOOL CALLBACK winsEnum(HWND w, LPARAM lp) {
+    if (GetWindow(w, GW_OWNER)) return TRUE;
+    if (DWORD pid = winOwner(w)) ((std::vector<DWORD>*)lp)->push_back(pid);
     return TRUE;
 }
 
