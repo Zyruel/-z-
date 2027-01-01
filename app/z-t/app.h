@@ -112,10 +112,13 @@ static const DWORD kPrioClass[5] = { IDLE_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_
 static const LONG kPrioBase[5] = { 4, 6, 8, 10, 13 };
 static const LONG PRIO_REALTIME = 24;
 static const LONG PRIO_NORMAL = kPrioBase[2], PRIO_EFFICIENT = kPrioBase[0]; // Normale; Bassa (la modalità efficienza)
-// La priorità di base di Windows nel livello della scelta (0..4), -1 per le altre (Tempo reale)
+// La priorità di base di Windows nel livello della scelta (0..4), -1 per Tempo reale. Una base tra due livelli (9 e
+// 11: un processo che si è dato un'altra classe, o di Windows) è del più vicino sotto di lei. *Proposta*
 static int prioLevel(LONG base) {
-    for (int i = 0; i < 5; i++) if (kPrioBase[i] == base) return i;
-    return -1;
+    if (base >= PRIO_REALTIME) return -1;
+    int i = 4;
+    while (i > 0 && base < kPrioBase[i]) i--;
+    return i;
 }
 
 // I totali di un gruppo nelle colonne dei numeri (DESIGN §4): la somma di tutte le sue righe, anche

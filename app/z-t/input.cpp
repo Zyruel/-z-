@@ -83,8 +83,8 @@ struct ProcEdges {
             // secondo, e i totali dei gruppi sono più lunghi delle righe. Trascinata, torna fino alla larghezza di
             // partenza anche se intanto, stringendola, ne è ricomparsa un'altra (che si nasconde di nuovo)
             float need = fit ? colNeed(b) : 0, from = A.colDrag == b ? A.colDragW0 : 0, def = partCols()[b].w;
-            // Se basta la predefinita è lei, che segue il carattere (colsSize); non per la Priorità, che è un testo
-            if (need > 0 && !(procsShown() && b == COL_PRIO) && w <= std::max(px(def), need)) { A.colW[b] = def; UI.dirty = true; }
+            // Se basta la predefinita è lei, che segue il carattere (colsSize)
+            if (need > 0 && w <= std::max(px(def), need)) { A.colW[b] = def; UI.dirty = true; }
             else tableColSetWidth(A, b, std::max(w, need), std::max({ tableColMax(partCols(), A, b, A.nameRoom), need, from }));
         }
         layout();
@@ -380,7 +380,7 @@ static LPCWSTR cursorFor(POINT c) {
 
 #ifdef ZF_DEV
 // Il testo più largo che la colonna c può scrivere, con le funzioni vere (procText): numeri grandi quanto si può
-// pensare, una data, un processo sospeso e una priorità senza nome. Non legge le forme di procColForm né chi ne
+// pensare, una data e un processo sospeso. Non legge le forme di procColForm né chi ne
 // dipende (colDigits): la prova controlla quelle
 static float devColLongest(int c) {
     wchar_t buf[32];
@@ -394,7 +394,6 @@ static float devColLongest(int c) {
     }
     if (!procsShown()) return 0;
     Proc q;
-    q.basePrio = 11;
     q.pid = 99999999;
     q.key = 133000000000000000ULL ^ ((uint64_t)q.pid << 32); // un giorno del 2022: la data e l'ora
     q.ws = q.commit = (uint64_t)(999999.9 * 1048576.0);

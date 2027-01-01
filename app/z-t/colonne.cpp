@@ -39,14 +39,10 @@ static int procStartText(const Proc& p, wchar_t* buf) {
     return n < 0 ? 0 : n;
 }
 
-// La priorità di base come si legge: il livello che si sceglie (Bassa…Alta), Tempo reale, o il numero
-static const wchar_t kPrioRealtimeName[] = L"Tempo reale";
-static const wchar_t* prioText(LONG base, wchar_t* buf, int& n) {
+// La priorità di base come si legge: il livello (Bassa…Alta) o Tempo reale
+static const wchar_t* prioText(LONG base) {
     int lvl = prioLevel(base);
-    const wchar_t* s = lvl >= 0 ? kPrioName[lvl] : base >= PRIO_REALTIME ? kPrioRealtimeName : nullptr;
-    if (!s) { n = _snwprintf(buf, 31, L"%ld", (long)base); if (n < 0) n = 0; buf[n] = 0; return buf; }
-    n = (int)wcslen(s);
-    return s;
+    return lvl >= 0 ? kPrioName[lvl] : L"Tempo reale";
 }
 
 // Il tipo del processo (colonna e gruppo Tipo): ha una finestra di primo livello visibile, o ospita servizi, o
@@ -94,7 +90,11 @@ static const wchar_t* procText(const Proc& q, int c, wchar_t* buf, int& n) {
     case COL_HANDLES: n = fmtCount(q.handles, buf); break;
     case COL_CONN: n = fmtCount((uint64_t)q.tcp, buf); break;
     case COL_START: n = procStartText(q, buf); break;
-    case COL_PRIO: return prioText(q.basePrio, buf, n);
+    case COL_PRIO: {
+        const wchar_t* s = prioText(q.basePrio);
+        n = (int)wcslen(s);
+        return s;
+    }
     case COL_TYPE: { // finché non si sa, la cella è vuota
         uint32_t k = procTypeKey(q);
         if (k >= TY_UNREAD) break;
@@ -117,7 +117,6 @@ static const wchar_t* procColForm(int c) {
     case COL_THREADS: case COL_CONN: return L"9.999.999";
     case COL_HANDLES: return L"99.999.999";
     case COL_START: return L"00/00/0000 00:00";
-    case COL_PRIO: return L"00"; // i nomi si troncano come gli altri testi, il numero di una base fuori dai livelli no
     }
     return nullptr;
 }
@@ -143,12 +142,11 @@ static uint32_t procMemBand(const Proc& q) {
     while (b < 4 && mb >= kMemLimitMb[b]) b++;
     return b;
 }
-// Il valore della priorità nel filtro: il livello (0 Bassa … 4 Alta), 5 Tempo reale, 6 un'altra
+// Il valore della priorità nel filtro: il livello (0 Bassa … 4 Alta), 5 Tempo reale
 static uint32_t procPrioKey(const Proc& q) {
     int lvl = prioLevel(q.basePrio);
-    return lvl >= 0 ? (uint32_t)lvl : q.basePrio >= PRIO_REALTIME ? 5u : 6u;
+    return lvl >= 0 ? (uint32_t)lvl : 5u;
 }
-static uint32_t prioRank(uint32_t key) { return key >= 6 ? 6u : 5u - key; } // dalla più alta; "Altra" in fondo
 // (non "T": è lo stato del tooltip del motore)
 template <class V> static int procCmp(V a, V b) { return a < b ? -1 : a > b ? 1 : 0; }
 
@@ -214,7 +212,7 @@ struct ProcRows {
         case COL_USER: return v.text.empty() ? std::wstring(L"Non letto") : v.text;
         case COL_CPU: return kCpuBands[std::min<uint32_t>(v.key, 4)];
         case COL_MEM: return kMemBands[std::min<uint32_t>(v.key, 4)];
-        case COL_PRIO: return v.key < 5 ? kPrioName[v.key] : v.key == 5 ? kPrioRealtimeName : L"Altra";
+        case COL_PRIO: return prioText(v.key < 5 ? kPrioBase[v.key] : PRIO_REALTIME);
         case COL_TYPE: return kTypeNames[std::min<uint32_t>(v.key, TY_SERVICE)]; // TY_UNREAD non arriva qui: il menu e i gruppi aspettano typeSeen
         }
         return std::wstring();
@@ -230,7 +228,7 @@ struct ProcRows {
         case COL_USER:
             if (a.text.empty() != b.text.empty()) return b.text.empty();
             return _wcsicmp(a.text.c_str(), b.text.c_str()) < 0;
-        case COL_PRIO: return prioRank(a.key) < prioRank(b.key);
+        case COL_PRIO: return a.key > b.key;
         }
         return a.key < b.key;
     }

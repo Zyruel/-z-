@@ -587,12 +587,7 @@ static void drawDetail(double dt, double now) {
         }
         if (more && y + lh <= bot) { drawText(vx, y, detMoreText((uint64_t)more), C_DIM); y += lh; }
     }
-    {
-        wchar_t pb[32];
-        int pn;
-        const wchar_t* pt = prioText(p->basePrio, pb, pn);
-        line(L"Priorità", std::wstring(pt, (size_t)pn), C_TEXT, 1);
-    }
+    line(L"Priorità", prioText(p->basePrio), C_TEXT, 1);
     if (d) {
         for (size_t i = 0; i < d->services.size() && (int)i < ui::DETAIL_LIST; i++) line(i ? L"" : L"Servizi", d->services[i], C_TEXT, 1);
         if ((int)d->services.size() > ui::DETAIL_LIST && y + lh <= bot) {

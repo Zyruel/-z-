@@ -27,13 +27,13 @@ SCALE, CARATTERI = (1.0, 1.25, 1.75), (10, 13, 24)
 # Le domande alla build di prova (input.cpp, devAsk)
 SPAZIO, LUNGO, VERI, NOTA, PUNTO, STATO = 40, 41, 42, 43, 44, 45
 
-# Le tabelle: colonna -> (chiave, 1 un numero o una data, 2 un testo che può essere un numero, allineata a destra), e l'ordine in cui cedono. Scritti qui e
+# Le tabelle: colonna -> (chiave, 1 un numero o una data, allineata a destra), e l'ordine in cui cedono. Scritti qui e
 # non letti dal programma: se cambiano in app.h la prova lo dice
 PROCESSI = dict(
     parte=1, chiave="colonne",
     colonne={1: ("pid", 1, 1), 2: ("cpu", 1, 1), 3: ("memoria", 1, 1), 4: ("io", 1, 1), 5: ("descrizione", 0, 0), 6: ("utente", 0, 0),
              7: ("comando", 0, 0), 8: ("percorso", 0, 0), 9: ("avviato", 1, 0), 10: ("thread", 1, 1), 11: ("handle", 1, 1),
-             12: ("priorita", 2, 0), 13: ("commit", 1, 1), 14: ("connessioni", 1, 1), 15: ("servizi", 0, 0), 16: ("tipo", 0, 0)},
+             12: ("priorita", 0, 0), 13: ("commit", 1, 1), 14: ("connessioni", 1, 1), 15: ("servizi", 0, 0), 16: ("tipo", 0, 0)},
     cede=[7, 8, 15, 5, 9, 6, 16, 12, 14, 11, 10, 13, 1, 4, 3, 2])
 SERVIZI = dict(
     parte=2, chiave="servizi_colonne",
@@ -160,7 +160,7 @@ def guarda(w, t, m, volute, errori, dove, filtrate=(), a_mano=()):
     for c in s:
         if not t["colonne"][c][1] or c in a_mano:
             continue
-        for che, q in (("il più lungo", LUNGO), ("della vista", VERI))[:3 - t["colonne"][c][1]]:  # 2: i nomi si troncano
+        for che, q in (("il più lungo", LUNGO), ("della vista", VERI)):
             if (largo := w.chiedi(q, c) - 1) > s[c]:
                 errori.append("%s: %s troncata, %s è largo %d e ha %d" % (dove, t["colonne"][c][0], che, largo, s[c]))
     return s
