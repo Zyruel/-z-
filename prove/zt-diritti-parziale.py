@@ -10,8 +10,12 @@ import sys
 k = C.WinDLL("kernel32", use_last_error=True)
 adv = C.WinDLL("advapi32", use_last_error=True)
 nt = C.WinDLL("ntdll")
+k.CloseHandle.argtypes = [W.HANDLE]
 k.OpenProcess.restype = k.CreateFileW.restype = k.GetCurrentProcess.restype = k.CreateToolhelp32Snapshot.restype = W.HANDLE
 adv.OpenProcessToken.argtypes = [W.HANDLE, W.DWORD, C.POINTER(W.HANDLE)]
+
+SISTEMA = ("system", "registry", "smss.exe", "csrss.exe", "wininit.exe", "services.exe", "lsass.exe", "winlogon.exe",
+           "dwm.exe", "fontdrvhost.exe", "msmpeng.exe")
 
 
 class LUID(C.Structure):
@@ -79,6 +83,23 @@ def main():
     print(f"non si aprono: {len(closed)} processi, {sum(c for c, *_ in closed)} handle di file", file=out)
     for c, name, pid, err in sorted(closed, reverse=True):
         print(f"  {name:40} pid {pid:6}  handle {c:5}  errore {err}", file=out)
+    # Quali processi di sistema Windows segna come critici: gli altri [z]t coi diritti li termina dopo «Terminare?»
+    for pid, name in sorted(nm.items(), key=lambda e: e[1].lower()):
+        if name.lower() not in SISTEMA:
+            continue
+        h = k.OpenProcess(0x1000, False, pid)
+        err, crit = C.get_last_error(), W.BOOL()
+        if not h:
+            stato = f"non si apre, errore {err}"
+        elif not k.IsProcessCritical(W.HANDLE(h), C.byref(crit)):
+            stato = f"nessuna risposta, errore {C.get_last_error()}"
+        else:
+            stato = "critico" if crit.value else "NON critico"
+        t = k.OpenProcess(0x1001, False, pid)  # aprirlo per terminarlo: si guarda solo se Windows lo concede
+        for x in (h, t):
+            if x:
+                k.CloseHandle(x)
+        print(f"  {name:28} pid {pid:6}  {stato}; aprirlo per terminarlo: {'concesso' if t else 'negato'}", file=out)
 
 
 main()
