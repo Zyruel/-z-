@@ -484,12 +484,15 @@ peggiori (`statsToggle`, e `appStatsReset`).
 ### Servizi (`servizi.cpp`)
 
 - **La lettura** è un lavoro periodico (`WorkEvery`, `svcRead`), che parte dopo il primo frame
-  (`svcStart`): `EnumServicesStatusEx` (tutti i servizi Win32, con stato e PID) a ogni giro; la
-  configurazione (`QueryServiceConfig`: avvio, account, percorso; `QueryServiceConfig2`: avvio
-  ritardato e descrizione, già tradotta) una volta per servizio, e di tutti da capo a ogni apertura
-  della parte (`g_svcCfg`). Un giro al secondo con la parte che si vede, ogni `SVC_IDLE` (10 s)
-  altrimenti, solo per il numero degli avviati nella barra laterale (`svcShown`). Un servizio che
-  nega la configurazione senza diritti (McmSvc) resta "Non letto" e con le celle vuote.
+  (`svcStart`): `EnumServicesStatusEx` (tutti i servizi Win32, con stato e PID) a ogni giro. Un giro
+  al secondo con la parte che si vede, ogni `SVC_IDLE` (10 s) altrimenti, solo per il numero degli
+  avviati nella barra laterale (`svcShown`).
+- **La configurazione** (`svcConfig`: avvio, account, percorso, avvio ritardato e descrizione, già
+  tradotta) si legge di tutti da capo a ogni apertura della parte e dopo un'azione (`g_svcCfg`),
+  subito per un servizio nuovo, ricreato o con lo stato cambiato, e degli altri `SVC_CFG_TURN` per
+  giro, a turno: Windows non avvisa quando cambia. Un errore di passaggio non svuota le celle
+  (`SvcInfo::cfg`, `noDelay`, `noDesc`). Un servizio che la nega senza diritti (McmSvc) resta "Non
+  letto" e con le celle vuote.
 - **La presa** (`onSvcs`) mette i valori per nome; la selezione (della tabella che si vede o di
   quella salvata) segue sempre il numero dei servizi.
 - **Le azioni** (Avvia, Ferma, Riavvia: `svcAct`, `svcActRun`, `onSvcDone`) su un thread con
@@ -509,8 +512,9 @@ peggiori (`statsToggle`, e `appStatsReset`).
 `--prova-avvio`):
 
 - un giro sul thread 0,94 ms (peggiore 1,26); con la configurazione di tutti, all'apertura della
-  parte, 88–92 ms (288 ms la prima volta a freddo); la configurazione dei soli servizi nuovi
-  0,03 ms;
+  parte e dopo un'azione, 88–92 ms (288 ms la prima volta a freddo);
+- con `SVC_CFG_TURN` configurazioni a turno (01/01/2027, 292 servizi, F12) un giro sul thread è
+  4,6–5,5 ms (peggiore 5,6), di cui 3,5–4,2 di configurazione (peggiore 4,3);
 - la presa sull'interfaccia 0,07–0,09 ms (peggiore 0,18); con il gruppo Stato 0,11 ms, con il
   gruppo Processo 0,22 ms (peggiore 0,24): l'ordine dei gruppi confronta i nomi dei processi da
   una mappa PID → nome (`svcHosts`, `svcHostsUpdate`) invece di costruire le etichette a ogni

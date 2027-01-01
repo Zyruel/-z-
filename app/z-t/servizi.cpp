@@ -5,12 +5,13 @@
 // --- la lettura, sul thread ---------------------------------------------------------------------------
 // Ogni giro: tutti i servizi con stato e PID (EnumServicesStatusEx, una chiamata). La configurazione
 // (avvio, account, percorso, descrizione) costa un'apertura per servizio: si legge solo con la parte
-// Servizi che si vede, una volta per servizio, e da capo a ogni apertura della parte (g_svcCfg)
+// Servizi che si vede, pochi servizi per giro, e da capo a ogni apertura della parte e dopo un'azione (g_svcCfg)
 struct SvcInfo {
     std::wstring name, disp;
     DWORD pid = 0;
     uint8_t state = SS_STOP;
     bool cfg = false;          // questo giro porta la configurazione (letta adesso)
+    bool noDelay = false, noDesc = false; // l'avvio ritardato, la descrizione non letti: la riga tiene quelli che ha
     uint8_t start = SV_UNREAD;
     std::wstring desc, account, path;
 };
@@ -23,11 +24,12 @@ struct SvcSnap {
 };
 ZF_WORK(WM_APP_SVCS, SvcSnap)
 
-// 1: la parte Servizi si vede, la configurazione si legge; 2: si legge da capo (la parte si è appena aperta)
+// 1: la parte Servizi si vede, la configurazione si legge; 2: si legge tutta da capo, una volta
 static volatile LONG g_svcCfg = 0;
 struct SvcReader {
     HWND hwnd = nullptr;
-    std::unordered_set<std::wstring> cfgDone; // i servizi di cui la configurazione è già stata mandata
+    std::unordered_map<std::wstring, uint8_t> cfgDone; // chi ha già mandato la configurazione, e in che stato era
+    size_t cfgNext = 0;        // da quale servizio riprende la rilettura a giro
 };
 
 static uint8_t svcState(DWORD s) {
@@ -41,11 +43,10 @@ static uint8_t svcState(DWORD s) {
 }
 
 // La configurazione di un servizio; senza accesso (alcuni servizi la negano senza diritti) resta SV_UNREAD e
-// le celle vuote
+// le celle vuote. Un altro errore può essere di passaggio: i.cfg resta falso, e la riga tiene quella di prima
 static void svcConfig(SC_HANDLE scm, SvcInfo& i, std::vector<BYTE>& b) {
-    i.cfg = true;
     SC_HANDLE h = OpenServiceW(scm, i.name.c_str(), SERVICE_QUERY_CONFIG);
-    if (!h) return;
+    if (!h) { i.cfg = GetLastError() == ERROR_ACCESS_DENIED; return; }
     DWORD need = 0;
     BOOL ok = QueryServiceConfigW(h, (QUERY_SERVICE_CONFIGW*)b.data(), (DWORD)b.size(), &need);
     if (!ok && GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
@@ -53,12 +54,14 @@ static void svcConfig(SC_HANDLE scm, SvcInfo& i, std::vector<BYTE>& b) {
         ok = QueryServiceConfigW(h, (QUERY_SERVICE_CONFIGW*)b.data(), (DWORD)b.size(), &need);
     }
     if (!ok) { CloseServiceHandle(h); return; }
+    i.cfg = true;
     const QUERY_SERVICE_CONFIGW* c = (const QUERY_SERVICE_CONFIGW*)b.data();
     bool delayed = false;
     if (c->dwStartType == SERVICE_AUTO_START) {
         SERVICE_DELAYED_AUTO_START_INFO d = {};
         DWORD n = 0;
         if (QueryServiceConfig2W(h, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, (BYTE*)&d, sizeof(d), &n)) delayed = d.fDelayedAutostart != 0;
+        else i.noDelay = true;
     }
     i.start = c->dwStartType == SERVICE_DISABLED ? SV_DISABLED : c->dwStartType == SERVICE_DEMAND_START ? SV_MANUAL : delayed ? SV_DELAYED : SV_AUTO;
     if (c->lpServiceStartName) i.account = c->lpServiceStartName;
@@ -71,6 +74,7 @@ static void svcConfig(SC_HANDLE scm, SvcInfo& i, std::vector<BYTE>& b) {
     }
     const SERVICE_DESCRIPTIONW* d = (const SERVICE_DESCRIPTIONW*)b.data();
     if (ok && d->lpDescription) i.desc = d->lpDescription;
+    i.noDesc = !ok;
     CloseServiceHandle(h);
 }
 
@@ -109,11 +113,24 @@ static void svcRead(SvcReader& r) {
             resume = 0; // troppi per il buffer: si riparte più largo
             b.resize(std::max<size_t>(b.size() * 2, (size_t)need + (16 << 10)));
         }
-        if (s->ok && want) { // la configurazione dei servizi che non l'hanno ancora mandata
+        // La configurazione letta scade: si rilegge subito per un servizio nuovo, ricreato o con lo stato cambiato,
+        // e degli altri SVC_CFG_TURN per giro, a turno (Windows non dice quando cambia)
+        if (s->ok && want) {
             double c0 = nowMs();
             std::vector<BYTE> cb(8 << 10);
-            for (SvcInfo& v : s->rows)
-                if (r.cfgDone.insert(v.name).second) svcConfig(scm, v, cb);
+            std::unordered_map<std::wstring, uint8_t> done; // solo chi c'è adesso: uno tolto e ricreato è nuovo
+            const size_t n = s->rows.size();
+            if (r.cfgNext >= n) r.cfgNext = 0;
+            for (size_t i = 0; i < n; i++) {
+                SvcInfo& v = s->rows[i];
+                auto it = r.cfgDone.find(v.name);
+                const bool known = it != r.cfgDone.end() && it->second == v.state;
+                if (known && (i + n - r.cfgNext) % n >= (size_t)ui::SVC_CFG_TURN) { done.emplace(v.name, v.state); continue; }
+                svcConfig(scm, v, cb);
+                if (v.cfg || known) done.emplace(v.name, v.state); // non riuscita e mai letta: si riprova al giro dopo
+            }
+            r.cfgNext += ui::SVC_CFG_TURN;
+            r.cfgDone.swap(done);
             s->cfgMs = nowMs() - c0;
         }
         CloseServiceHandle(scm);
@@ -443,8 +460,8 @@ static void onSvcs(SvcSnap* raw) {
             _snwprintf(v.pidText, 11, L"%lu", (unsigned long)i.pid);
         }
         if (i.cfg) {
-            v.start = i.start;
-            v.desc = std::move(i.desc);
+            if (!i.noDelay || v.start != SV_DELAYED) v.start = i.start;
+            if (!i.noDesc) v.desc = std::move(i.desc);
             v.account = std::move(i.account);
             v.path = std::move(i.path);
         }

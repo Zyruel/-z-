@@ -23,10 +23,13 @@ constexpr double RUN_PART = 50;
 constexpr float NAME_MIN = 160;    // spazio minimo della colonna Nome, dall'inizio della lista
 // Lettura dei servizi (servizi.cpp): ogni READ_PERIOD con la parte Servizi che si vede, ogni SVC_IDLE
 // altrimenti (serve solo il numero degli avviati nella barra laterale). Oltre LOG_SVC ms sul thread
-// nel registro: la lettura che apre la parte legge anche la configurazione di tutti i servizi (88 ms
-// per 292 il 12/12/2026), le altre 1 ms
+// nel registro: la lettura che apre la parte, e quella dopo un'azione, leggono la configurazione di tutti i
+// servizi (88 ms per 292 il 12/12/2026), le altre 1 ms più la configurazione di SVC_CFG_TURN servizi
 constexpr int SVC_IDLE = 10000;
 constexpr double LOG_SVC = 200;
+// La configurazione di un servizio (avvio, account, percorso) si rilegge a turno: SVC_CFG_TURN per giro, 4 ms
+// al secondo sul thread (misurati il 01/01/2027), e mezzo minuto per vedere un cambio su 300 servizi
+constexpr int SVC_CFG_TURN = 10;
 // Azioni sui servizi (DESIGN §7): Riavvia aspetta che il servizio sia fermo al più SVC_STOP_WAIT ms,
 // guardando ogni SVC_POLL; dopo l'azione la lettura ha SVC_HOLD ms per dire lo stato nuovo, e fino ad
 // allora la riga dice "Avvio…" o "Arresto…" (una lettura già partita è di prima). Il lavoro sul suo

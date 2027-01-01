@@ -1274,7 +1274,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.head(L"Servizi");
         s.rowf(L"servizi", L"%d · avviati %d", (int)A.svcs.size(), A.svcLive);
         s.row2(L"lettura (thread)", A.svcMs, A.svcMax);
-        s.row2(L"configurazione (thread)", A.svcCfgMs, A.svcCfgMax); // dei servizi nuovi, con la parte che si vede
+        s.row2(L"configurazione (thread)", A.svcCfgMs, A.svcCfgMax); // dei servizi di quel giro, con la parte che si vede
         s.row2(L"presa (interfaccia)", A.svcMergeMs, A.svcMergeMax);
         s.row2(L"azione (thread)", A.svcActMs, A.svcActMax); // Avvia, Ferma, Riavvia: Riavvia aspetta il servizio
         s.head(L"App di avvio");

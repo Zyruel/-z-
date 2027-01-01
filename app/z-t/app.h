@@ -190,7 +190,7 @@ enum { SVA_NONE, SVA_START, SVA_STOP, SVA_RESTART };             // l'azione in 
 struct Svc {
     std::wstring name, lower;  // il nome breve ("Spooler"); minuscolo per il filtro
     std::wstring disp, dispLower; // il nome leggibile ("Spooler di stampa")
-    std::wstring desc, account, path; // dalla configurazione, letta una volta per servizio
+    std::wstring desc, account, path; // dalla configurazione, riletta a turno (svcRead)
     DWORD pid = 0;             // il processo che lo ospita, 0 se fermo
     wchar_t pidText[12] = {};
     uint8_t state = SS_STOP;
@@ -290,7 +290,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     DWORD svcErrCode = 0;      // il codice dell'errore, per l'avviso
     int svcLive = 0;           // i servizi avviati (la voce della barra laterale)
     double svcMs = 0, svcMax = 0;       // una lettura sul thread
-    double svcCfgMs = 0, svcCfgMax = 0; // di cui la configurazione dei servizi nuovi
+    double svcCfgMs = 0, svcCfgMax = 0; // di cui la configurazione dei servizi di quel giro
     double svcMergeMs = 0, svcMergeMax = 0; // la stessa presa dal thread dell'interfaccia
     double svcActMs = 0, svcActMax = 0;     // Avvia, Ferma, Riavvia sul loro thread (Riavvia aspetta il servizio)
 
