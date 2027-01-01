@@ -119,6 +119,9 @@ constexpr double MEM_GB_DEC = 10;
 // RTX, 25 su una scheda dello schermo remoto; quelli oltre non contano). Nel registro un giro di PDH oltre
 // LOG_GPU ms e la sua apertura (una volta, 250–380 ms misurati) oltre LOG_GPU_OPEN
 constexpr int GPU_ENGINES = 64;
+// Una scheda che PDH dà e DXGI non conosce ancora (collegata a caldo): i nomi si richiedono ogni GPU_AGAIN giri, al
+// più GPU_AGAIN_MAX volte. Poi è una scheda senza nome (quella dello schermo remoto) e non costa più niente. *Proposta*
+constexpr int GPU_AGAIN = 10, GPU_AGAIN_MAX = 6;
 constexpr double LOG_GPU = 4, LOG_GPU_OPEN = 600;
 // La pagina di Prestazioni (prestazioni.cpp, DESIGN §7): i grafici in due colonne, una se ognuna sarebbe più
 // stretta di PERF_COL_MIN; l'altezza di un grafico (senza il nome sopra e la riga delle letture sotto); i

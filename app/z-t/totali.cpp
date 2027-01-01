@@ -137,6 +137,7 @@ struct SysReader {
     struct Gpu { uint64_t luid; std::wstring name; uint64_t dedTotal; };
     std::vector<Gpu> gpuNames;      // nell'ordine di DXGI, senza le schede software
     std::vector<uint64_t> gpuMissing;
+    int gpuAge = 0, gpuTries = 0;   // giri dall'ultima richiesta per quelle, e quante se ne sono fatte (GPU_AGAIN)
     bool gpuNamesRead = false;
     // C'è stato un giro con le differenze (la prima stima della CPU): PDH si apre solo dopo, così con [z]t
     // aperto su Prestazioni i suoi 250–380 ms non ritardano il giro a READ_SECOND
@@ -349,13 +350,20 @@ static void sysGpuRead(SysReader& r, SysTotals& t, bool diff) {
     }
     r.gpuAcc.erase(std::remove_if(r.gpuAcc.begin(), r.gpuAcc.end(), [](const SysReader::GpuAcc& g) { return !g.seen; }), r.gpuAcc.end());
     // Una scheda mai vista fa rileggere i nomi (una scheda arrivata dopo); se DXGI non la conosce resta in
-    // gpuMissing e non li fa rileggere più
+    // gpuMissing, e li fa rileggere ancora qualche volta (PDH può darla prima di DXGI), poi mai più
+    bool again = !r.gpuMissing.empty() && r.gpuTries < ui::GPU_AGAIN_MAX && ++r.gpuAge >= ui::GPU_AGAIN;
+    if (again) {
+        r.gpuMissing.clear();
+        r.gpuAge = 0;
+        r.gpuTries++;
+    }
     auto known = [&](uint64_t l) {
         return std::any_of(r.gpuNames.begin(), r.gpuNames.end(), [&](const SysReader::Gpu& d) { return d.luid == l; }) ||
                std::find(r.gpuMissing.begin(), r.gpuMissing.end(), l) != r.gpuMissing.end();
     };
     bool unseen = !r.gpuNamesRead;
     for (const SysReader::GpuAcc& g : r.gpuAcc) unseen = unseen || !known(g.luid);
+    if (unseen && !again) r.gpuTries = r.gpuAge = 0; // una scheda nuova ha i suoi tentativi
     if (unseen && sysGpuNames(r)) {
         for (const SysReader::GpuAcc& g : r.gpuAcc) if (!known(g.luid)) r.gpuMissing.push_back(g.luid);
     }
