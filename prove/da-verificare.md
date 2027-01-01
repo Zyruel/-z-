@@ -11,6 +11,14 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: i numeri e l'elenco dicono il vero (z-t-dev, gennaio 2027)
+
+Provato a messaggi, con le letture guastate apposta: `prove\zt-letture-prova.py`. Le altre voci sono in
+`prove/solo-zyruel.md`.
+
+- Con un'app di Windows aperta (Calcolatrice), raggruppati per Tipo: sta in «App con finestre», e Gestione cornici non
+  ci sta per lei; ridotta a icona e sospesa resta lì; «Chiudi» su di lei la chiude.
+
 ## [z]t: le righe grigie col mouse (z-t-dev, gennaio 2027)
 
 Vogliono lo schermo vero e il PC libero: sul desktop a parte (`prove\a-parte.py`) dicono «non provata».

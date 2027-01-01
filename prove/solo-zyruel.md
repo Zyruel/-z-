@@ -29,6 +29,14 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## [z]t: i numeri e l'elenco dicono il vero (z-t-dev, gennaio 2027)
+
+- (Zyruel) Sospendi il PC con [z]t aperto su Prestazioni e risveglialo: i grafici hanno un vuoto, senza zeri né picchi,
+  e dopo un paio di secondi i numeri sono quelli di adesso. Con la prova la sospensione era finta.
+- (Zyruel) Con [z]t aperto e il tema «Come Windows», cambia il tema delle app nelle Impostazioni: [z]t lo segue subito.
+- (Zyruel) Una scheda video esterna collegata con [z]t aperto su Prestazioni: compare con il suo nome. E un PC con più
+  di 64 processori logici li mostra tutti (qui ce n'è un gruppo solo).
+
 ## [z]t: un'azione tocca solo la riga scelta (z-t-dev, gennaio 2027)
 
 - (Zyruel) Con i diritti e un servizio di prova `z-t-prova-*` avviato e scelto, col menu aperto il servizio si

@@ -443,6 +443,69 @@ static LRESULT devAskCols(WPARAM wp, LPARAM lp) {
         for (const MenuItem& m : UI.menu.items) if (m.id == M_COLUMN + c) return m.keys && !wcscmp(m.keys, L"non ci sta") ? 2 : 1;
     return 0;
 }
+// Le domande di prove\zt-letture-prova.py: che cosa dicono adesso i totali, i grafici e l'elenco
+static LRESULT devAskRead(WPARAM wp, LPARAM lp) {
+    auto row = [&]() -> const Proc* { for (const Proc& p : A.procs) if (p.pid == (DWORD)lp) return &p; return nullptr; };
+    if (wp == 62) { // un totale: 1 vuoto, se no 2 + il valore; lp 0 CPU in decimi, 1 MB in uso, 2 KB/s di I/O, 3 di rete, 4 schede video, 5 processori
+        double v = lp == 0 ? (A.tot.cpu < 0 ? -1 : A.tot.cpu * 10.0) : lp == 1 ? (A.tot.memTotal ? (double)(A.tot.memUsed >> 20) : -1)
+                 : lp == 2 ? A.tot.ioBps / 1024 : lp == 3 ? A.tot.netBps / 1024 : lp == 4 ? (A.tot.gpus.empty() ? -1 : (double)A.tot.gpus.size())
+                 : (A.tot.cpuEach.empty() ? -1 : (double)A.tot.cpuEach.size());
+        return v < 0 ? 1 : 2 + (LRESULT)v;
+    }
+    if (wp == 63) { // il grafico lp di Prestazioni (PG_*; 1000 e 1001: CPU e memoria del pannello): i campioni + 1, + 256 per ogni vuoto, + 65536 se l'ultimo è vuoto
+        const Proc* p = lp >= 1000 ? menuProc() : nullptr;
+        if (p) detHistFill(lp == 1001, *p);
+        const GraphHist* g = lp >= 1000 ? (p ? &A.detHist[lp - 1000] : nullptr) : perfHist((int)lp);
+        if (!g || !g->n) return 0;
+        int gaps = 0;
+        for (int a = 0; a < g->count; a++) gaps += !std::isfinite(graphAt(*g, 0, a));
+        return 1 + g->count + 256 * gaps + (g->count && !std::isfinite(graphAt(*g, 0, 0)) ? 65536 : 0);
+    }
+    if (wp == 64) { const Proc* p = row(); return !p ? 0 : p->cpu < 0 ? 1 : 2 + (LRESULT)std::min(1e6f, p->cpu * 10); } // la CPU del PID lp: 0 non c'è, 1 vuota, se no 2 + decimi
+    if (wp == 65) { // la y a schermo della riga del PID lp + 100000, 0 se non è nella vista
+        if (procsShown()) for (size_t i = 0; i < A.view.size(); i++)
+            if (A.procs[A.view[i]].pid == (DWORD)lp) return 100000 + (LRESULT)(A.listTop + tableItemAlong(A, A, (int)i) - A.scrollY);
+        return 0;
+    }
+    if (wp == 66) return 1 + (LRESULT)footCount(); // il numero in fondo + 1
+    if (wp == 67) { int n = 0; for (const Group& g : A.groups) n += g.total; return 1 + n; } // la somma dei conteggi dei gruppi + 1
+    if (wp == 68) { int n = 0; for (const Proc& p : A.procs) n += p.gone; return 1 + n; } // le righe finite ancora in tabella + 1
+    if (wp == 69) { const Proc* p = row(); return p ? 1 + procType(*p) : 0; } // il tipo del PID lp + 1
+    if (wp == 70) { // lp 1: i colori del tema opposto a quello voluto, come se Windows fosse cambiato; 2 se i colori sono quelli voluti
+        if (lp) { themeColors(!themeWanted()); UI.themeLight = g_themeLight; }
+        return 1 + (themeWanted() == (g_themeLight != 0));
+    }
+    if (wp == 71) return 1 + A.listOld; // 2 se l'elenco è detto non aggiornato
+    if (wp == 73) { for (Proc& p : A.procs) if (p.pid == (DWORD)lp) { p.path = L"\\Device\\zqj\\processo-prova.exe"; UI.dirty = true; return 1; } return 0; } // il percorso del PID lp non ha un'unità
+    if (wp == 74) { const Proc* p = row(); if (!p) return 0; const IconEntry* ie = exeIcon(p->path, false); return ie && ie->state == 2 ? 2 : 1; } // 2 se l'icona del PID lp si vede
+    if (wp == 75) return iswdigit(prioText((LONG)lp)[0]) ? 1 : 2; // 1 se la priorità di base lp si scrive come numero
+    if (wp == 76) { // 2 se sopra il grafico lp di Prestazioni c'è un massimo, 1 se c'è solo "—"
+        const GraphHist* g = perfHist((int)lp);
+        return !g ? 0 : 1 + (perfHead((int)lp, *g).find(L"max") != std::wstring::npos);
+    }
+    if (wp == 77) { // le righe + 1 del tooltip della Memoria, nella barra laterale; 0 se non si vede; lp 1: lo apre
+        if (lp) {
+            T.mx = (int)(UI.sidebar.w / 2);
+            T.my = (int)(sidebarContentY() + sideTotalsY() + UI.sidebar.itemH * (TOT_MEM + 0.5f));
+            T.kind = TIP_TOTAL;
+            T.index = TOT_MEM;
+            tipShow();
+        }
+        return T.visible && T.kind == TIP_TOTAL ? 1 + (LRESULT)T.rows.size() : 0;
+    }
+    if (wp == 78) return 1 + (LRESULT)footSelected(); // i selezionati nella barra in fondo + 1
+    if (wp == 79) { // le righe che il menu del filtro della colonna lp conta + 1
+        menuOpenFilter((int)lp, 300);
+        int n = 0;
+        if (UI.menu.open && UI.menu.kind == MENU_FILTER) for (const wchar_t* k = UI.menu.items[0].keys; *k; k++) if (iswdigit(*k)) n = n * 10 + (*k - L'0');
+        menuClose();
+        return 1 + n;
+    }
+    if (wp == 80) { partShow((int)lp); return 1; } // si vede la parte lp (PART_*)
+    if (wp == 81) { LRESULT us = (LRESULT)(A.mergeMax * 1000); if (lp) A.mergeMax = 0; return 1 + us; } // la presa più lunga, in µs + 1; lp 1: si ricomincia
+    mouseUpdate(lp ? GET_X_LPARAM(lp) : -1, lp ? GET_Y_LPARAM(lp) : -1); // 72: come il mouse in quel punto (0: fuori)
+    return 1 + (A.mouseIn ? 1 : 0);
+}
 // Le domande di prove\zt-blocco-prova.py, dalla 28 alla 37 di prove\zt-diritti-*.py e dalla 40 alla 45 di
 // prove\zt-colonne-prova.py (messaggio registrato "z-t-dev.prova-chiede"): prima di un gesto lo script
 // controlla su quali processi agirebbe e quale voce del menu è accesa, e dopo che nessuna riga aspetta. Non toccano
@@ -559,6 +622,8 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
     } else if (wp == 20) { // le letture guastate da adesso (DEV_*, totali.cpp); 0: come prima
         InterlockedExchange(&g_devRead, (LONG)lp);
         r = 1;
+    } else if (wp >= 62 && wp <= 81) {
+        r = devAskRead(wp, lp);
     } else if (wp == 21) { // 1, + 1 se il totale I/O ha un valore, + 2 se ce l'ha la rete
         r = 1 + (A.tot.ioBps >= 0 ? 1 : 0) + (A.tot.netBps >= 0 ? 2 : 0);
     } else if (wp == 22) { // chi tiene aperto il percorso del filtro: lo stato (HOLD_*), + 10 se la ricerca è partita

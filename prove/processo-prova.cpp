@@ -25,6 +25,10 @@
 //   servizio <nome> [avvio=<ms>] [arresto=<ms>] [cade=<ms>]  un servizio di Windows (prove\zt-diritti-prova.py, che lo
 //           crea e lo toglie, coi diritti): ci mette 2 s, o i ms dati, ad avviarsi e a fermarsi, così si vede «Avvio…» e
 //           «Arresto…»; con cade si ferma da solo dopo quei ms, con l'errore 1067
+//   lampo   60 ms di CPU e finisce, tra due letture;  soffio  1,6 s senza CPU: in tabella per una o due letture
+//   brevi <modo> <quanti al secondo> <secondi>  lancia processi di quel modo (al massimo 15 s), poi finisce
+//   cornice  una finestra della classe delle cornici delle app di Windows, vuota;  cuore <hwnd>  ci mette dentro la
+//           finestra dell'app, di un altro processo (prove\zt-letture-prova.py)
 //   blocca <cartella>  come dorme, con la cartella letta da un ReadDirectoryChangesW sincrono che non torna
 //           finché nessuno la cambia: chi chiede il nome di quell'handle aspetta il lock dell'oggetto (232)
 //
@@ -33,6 +37,7 @@
 #include <windows.h>
 #include <aclapi.h>
 #include <wchar.h>
+#include <algorithm>
 
 static const wchar_t* g_mode = L"dorme";
 static void spawn(const wchar_t* mode, const wchar_t* other = nullptr);
@@ -163,6 +168,42 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (__argc > 2) g_mode = __wargv[2]; // con la finestra di quel modo (chiude, ignora)
     }
     if (!wcscmp(g_mode, L"blocca") && __argc > 2) block(__wargv[2]);
+    if (!wcscmp(g_mode, L"lampo")) { // 60 ms di CPU, poi finisce: troppo breve per essere in due letture
+        for (ULONGLONG until = GetTickCount64() + 60; GetTickCount64() < until;) {}
+        return 0;
+    }
+    if (!wcscmp(g_mode, L"soffio")) { Sleep(1600); return 0; } // in tabella per una o due letture, senza CPU
+    if (!wcscmp(g_mode, L"brevi") && __argc > 4) { // brevi <modo> <quanti al secondo> <secondi>
+        const int each = (std::max)(1, 1000 / (std::max)(1, _wtoi(__wargv[3])));
+        const ULONGLONG from = GetTickCount64(), until = from + (ULONGLONG)(std::min)(15, _wtoi(__wargv[4])) * 1000;
+        for (ULONGLONG next = from; GetTickCount64() < until; next += (ULONGLONG)each) {
+            spawn(__wargv[2]);
+            const ULONGLONG t = GetTickCount64();
+            if (next > t) Sleep((DWORD)(next - t));
+        }
+        return 0;
+    }
+    if (!wcscmp(g_mode, L"cornice") || (!wcscmp(g_mode, L"cuore") && __argc > 2)) { // un'app di Windows: la cornice è di un processo, ciò che contiene di un altro
+        const bool frame = !wcscmp(g_mode, L"cornice");
+        const wchar_t* cls = frame ? L"ApplicationFrameWindow" : L"Windows.UI.Core.CoreWindow";
+        WNDCLASSW wc = {};
+        wc.lpfnWndProc = proc;
+        wc.hInstance = inst;
+        wc.lpszClassName = cls;
+        RegisterClassW(&wc);
+        HWND in = frame ? nullptr : (HWND)(ULONG_PTR)_wcstoui64(__wargv[2], nullptr, 10);
+        HWND w = CreateWindowExW(0, cls, L"z-t prova cornice", frame ? WS_OVERLAPPEDWINDOW : WS_CHILD | WS_VISIBLE, 40, 40, 260, 120, in, nullptr, inst, nullptr);
+        if (frame) SetWindowPos(w, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        MSG m;
+        for (ULONGLONG until = GetTickCount64() + 5 * 60 * 1000; GetTickCount64() < until && IsWindow(w);) {
+            while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+                if (m.message == WM_QUIT) return 0;
+                DispatchMessageW(&m);
+            }
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, 200, QS_ALLINPUT);
+        }
+        return 0;
+    }
     if (!wcscmp(g_mode, L"albero")) spawn(L"albero2");
     else if (!wcscmp(g_mode, L"albero2")) spawn(L"dorme");
     else if (!wcscmp(g_mode, L"padre") && __argc > 2) spawn(L"dorme", __wargv[2]);
