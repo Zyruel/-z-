@@ -231,7 +231,8 @@ static void runReadFolder(int si, std::vector<RunInfo>& out) {
 struct RunReq { HWND hwnd; uint64_t gen; };
 static void runRead(std::unique_ptr<RunReq> q) {
 #ifdef ZF_DEV
-    devSlowRead();
+    static volatile LONG slowed = 0; // solo la prima lettura
+    if (!InterlockedExchange(&slowed, 1)) devSlowRead();
 #endif
     double t0 = nowMs();
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // i collegamenti

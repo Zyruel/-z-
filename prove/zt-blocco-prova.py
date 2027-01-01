@@ -17,7 +17,7 @@
 # Uso (da Bash, nella cartella del progetto), con build\z-t-dev.exe e build\processo-prova.exe compilati:
 #   python -I -X utf8 prove\zt-blocco-prova.py [--caso <testo>]…
 # impostazioni.txt di z-t-dev viene sostituito per la prova e poi rimesso. Esce con 1 se un caso non torna.
-import ctypes, os, runpy, shutil, subprocess, sys, tempfile, time, winreg
+import ctypes, msvcrt, os, runpy, shutil, subprocess, sys, tempfile, time, winreg
 from ctypes import wintypes as W
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -1555,6 +1555,31 @@ def main():
         aspetta(lambda: w.chiedi(25) != 0, 8.0)
         v = w.chiedi(25)
         ok("un handle che non risponde: il dettaglio di [z]t non richiede la sua copia", v & 2 and w.chiedi(27) == prima, (v, prima, w.chiedi(27)))
+
+    @caso("file aperti: un percorso oltre 1024 caratteri c'è nell'elenco")
+    def nome_lungo(nome):
+        radice = tempfile.mkdtemp(prefix="zt-lungo-", dir=vuota_dir)
+        d = "\\\\?\\" + os.path.join(os.path.abspath(radice), *["c" * 200] * 6)
+        os.makedirs(d)
+        try:
+            with open(os.path.join(d, "lungo.txt"), "w") as f:
+                h = msvcrt.get_osfhandle(f.fileno())
+                os.set_handle_inheritable(h, True)
+                si = subprocess.STARTUPINFO(lpAttributeList={"handle_list": [h]})
+                visti = []
+                w = con_pannello(impostazioni=C["IMPOSTAZIONI"].replace("dettaglio=0", "dettaglio=1\nfile_aperti=1"))
+                for extra in ({}, {"startupinfo": si}):  # senza il file, poi con il file ereditato
+                    popen = subprocess.Popen([PROVA, "dorme"], creationflags=0x08000000, **extra)
+                    p = Proc.apri(popen.pid)
+                    p.popen = popen
+                    w.scegli(str(p.pid), [p])
+                    aspetta(lambda: w.chiedi(25) != 0, 8.0)
+                    visti.append(w.chiedi(25))
+                    p.termina()
+                    popen.wait(10)  # finché non è finito tiene il file, e la cartella non si toglie
+            ok(nome, visti[0] & 1 and visti[1] == visti[0] + 4, visti)
+        finally:
+            shutil.rmtree("\\\\?\\" + os.path.abspath(radice))
 
     @caso("un handle che non risponde: chi tiene aperto la cartella arriva, e la finestra si chiude")
     def nome_cerca(nome):

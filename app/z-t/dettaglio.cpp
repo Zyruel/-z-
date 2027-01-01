@@ -507,7 +507,9 @@ static void drawDetail(double dt, double now) {
     if (ie) drawIconBig(L, y, *ie, fadeA(p->gone ? C_ICON_HIDDEN : C_ICON, iconFade(*ie, now)));
     float tx = L + bs + px(ui::GAP_M);
     // Un testo di una riga: se non ci sta finisce in "…", e il tooltip lo dice per intero
-    auto cutAt = [&](float x0, float yy, float w, float h, const std::wstring& s) { A.detCuts.push_back({ x0, yy, w, h, s }); };
+    // Si tiene solo ciò che il tooltip può mostrare, e un carattere in più che gli dice di mettere i puntini
+    // (detCutText): si copia a ogni frame, e la riga di comando arriva a 32.000 caratteri
+    auto cutAt = [&](float x0, float yy, float w, float h, const std::wstring& s) { A.detCuts.push_back({ x0, yy, w, h, s.substr(0, ui::TIP_FULL_MAX + 1) }); };
     auto oneLine = [&](float x0, float yy, const std::wstring& s, uint32_t col) {
         drawText(x0, yy, s, col, R);
         if ((float)textWidth(s.c_str(), (int)s.size()) > R - x0) cutAt(x0, yy, R - x0, lh, s);
@@ -535,12 +537,12 @@ static void drawDetail(double dt, double now) {
     auto link = [&](const wchar_t* lab, const std::wstring& v, int kind, uint64_t key, bool first) {
         if (y + lh > bot) return;
         if (first) label(y, lab);
-        float w = std::min((float)textWidth(v.c_str(), (int)v.size()), vw);
+        float full = (float)textWidth(v.c_str(), (int)v.size()), w = std::min(full, vw);
         bool hot = !UI.menu.open && !statsCovers((int)A.mx, (int)A.my) && A.mx >= vx && A.mx < vx + w && A.my >= y && A.my < y + lh;
         drawText(vx, y, v, hot ? C_TEXT : C_ACCENT, R);
         if (hot) rect(vx, y + (float)F.lineH, w, 1, C_TEXT);
         A.detLinks.push_back({ vx, y, w, lh, kind, key });
-        if ((float)textWidth(v.c_str(), (int)v.size()) > vw) cutAt(vx, y, w, lh, v);
+        if (full > vw) cutAt(vx, y, w, lh, v);
         y += lh;
     };
 
@@ -647,10 +649,10 @@ static void drawDetail(double dt, double now) {
         std::wstring name = cut == std::wstring::npos ? f : f.substr(cut + 1), dir = cut == std::wstring::npos ? std::wstring() : f.substr(0, cut);
         if (name.empty()) { name = f; dir.clear(); } // la radice di un disco o di una condivisione ("C:\"): una volta sola
         drawText(L, y, name, C_TEXT, R);
-        float nx = L + (float)textWidth(name.c_str(), (int)name.size()) + px(ui::GAP_M);
+        float nw = (float)textWidth(name.c_str(), (int)name.size()), nx = L + nw + px(ui::GAP_M);
         if (!dir.empty() && nx < R) drawText(nx, y, dir, C_DIM, R);
-        float need = dir.empty() ? (float)textWidth(name.c_str(), (int)name.size()) : nx - L + (float)textWidth(dir.c_str(), (int)dir.size());
-        if (need > R - L) cutAt(L, y, R - L, lh, f);
+        // La cartella si misura solo se il suo inizio ci sta: se no è già troncato
+        if (L + nw > R || (!dir.empty() && (nx >= R || nx + (float)textWidth(dir.c_str(), (int)dir.size()) > R))) cutAt(L, y, R - L, lh, f);
         y += lh;
     }
     // Con una riga sola libera resta l'avviso, non "+ N altri": il conto lo dice già il titolo

@@ -397,8 +397,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     std::wstring holdPath;     // il percorso cercato (il filtro com'era)
     std::unordered_set<uint64_t> holdKeys;
     uint64_t holdGen = 0;      // la ricerca in corso: un risultato con un'altra generazione si scarta
-    bool holdFolder = false;   // il percorso è una cartella (il testo della lista vuota)
-    bool holdPartial = false;  // dei processi o dei file non si sono letti (lo stesso testo)
+    bool holdPartial = false;  // dei processi o dei file non si sono letti (il testo della lista vuota)
 
     // Misure (F12, registro)
     double readMs = 0, readMax = 0;   // una lettura sul thread

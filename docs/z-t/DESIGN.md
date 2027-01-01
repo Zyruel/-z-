@@ -363,9 +363,9 @@ selezionate.
     troppo lungo: non c'è un processo trovato, e Canc andrebbe a uno che non c'entra. *Proposta.*
   - Scrivendo, la ricerca parte dopo una pausa (`HOLD_DELAY`); la lista dice "Cerco chi lo tiene
     aperto…", con l'anello da quando il thread cerca, per almeno un giro (DESIGN comune §5; con le
-    animazioni spente niente attesa); poi, se non c'è nessuno, "Nessun processo
-    tiene aperto il file" (o "qualcosa in questa cartella"), o "Il percorso non esiste"; se la ricerca
-    non parte, "Ricerca non partita" in `C_ERR` con l'avviso dell'errore.
+    animazioni spente niente attesa); poi, se non c'è nessuno, "Nessun processo lo tiene aperto", o "Il
+    percorso non esiste"; se la ricerca non parte, "Ricerca non partita" in `C_ERR` con l'avviso
+    dell'errore.
   - **[z]t non dice "nessuno" se non lo sa:** se non trova nessuno e dei processi non si sono potuti
     leggere, la lista dice "Nessuno tra i processi che Windows lascia leggere". *Deciso. Proposta: le
     parole.* Con dei risultati, e con i diritti, nessun avviso in più.

@@ -72,7 +72,7 @@ struct HoldReq { HWND hwnd; uint64_t gen; std::wstring path; DWORD minMs; }; // 
 struct HoldRes {
     uint64_t gen = 0;
     std::vector<uint64_t> keys;  // PID e ora di avvio (procKey): un PID riusato durante la ricerca non entra
-    bool missing = false, folder = false;
+    bool missing = false;
     bool partial = false;        // dei processi non si sono potuti aprire: ce ne possono essere altri
     bool failed = false;         // l'elenco degli handle non si è letto: la ricerca non è fatta
     bool unnamed = false;        // di qualche file il nome non è arrivato (nomi.cpp): ce ne possono essere altri
@@ -224,7 +224,6 @@ static void holdRun(std::unique_ptr<HoldReq> r) {
     if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND || err == ERROR_BAD_NETPATH || err == ERROR_INVALID_NAME) {
         res->missing = true;
     } else if (at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY)) {
-        res->folder = true;
         holdHandles(holdPathFinal(path), true, *res);
     } else if (!holdRestartManager(path, res->keys)) {
         std::wstring fin = holdPathFinal(path);
@@ -242,8 +241,7 @@ static void holdRun(std::unique_ptr<HoldReq> r) {
 // La frase della lista vuota dopo una ricerca riuscita. Con dei processi non letti non si sa se nessuno lo tiene
 // aperto (DESIGN §6): si dice solo di quelli letti
 static const wchar_t* holdEmptyText() {
-    if (A.holdPartial) return L"Nessuno tra i processi che Windows lascia leggere";
-    return A.holdFolder ? L"Nessun processo tiene aperto qualcosa in questa cartella" : L"Nessun processo tiene aperto il file";
+    return A.holdPartial ? L"Nessuno tra i processi che Windows lascia leggere" : L"Nessun processo lo tiene aperto";
 }
 
 // --- chiederlo, sul thread dell'interfaccia -------------------------------------------------------------------
@@ -293,7 +291,6 @@ static void onHold(HoldRes* raw) {
         if (procsShown()) filterChanged(false); else A.procsStale = true;
         return;
     }
-    A.holdFolder = r->folder;
     A.holdPartial = r->partial || r->unnamed; // di un file senza nome non si sa chi lo ha
     for (uint64_t k : r->keys) A.holdKeys.insert(k); // un processo non ancora nella lettura entra alla prossima
     const bool rights = r->partial && !A.elevated; // lo scudo li chiede: resta anche se un file non risponde

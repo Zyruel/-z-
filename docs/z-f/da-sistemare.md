@@ -29,7 +29,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **[z]t: chi tiene aperto, appena trovato e non ancora nella lista** (revisione del 01/01/2027, dedotto).
   `onHold` (`app/z-t/aperti.cpp`) mette in `holdKeys` anche un processo avviato dopo l'ultima lettura: la vista è vuota
-  fino alla lettura dopo e `drawRows` scrive «Nessun processo tiene aperto il file», anche se la ricerca l'ha trovato.
+  fino alla lettura dopo e `drawRows` scrive «Nessun processo lo tiene aperto», anche se la ricerca l'ha trovato.
   Non scrivere la frase finché una chiave trovata non è passata da una lettura.
 
 - [ ] **[z]t e [z]f con i diritti: la pagina delle novità si apre nel browser predefinito, con i diritti** (prompt 233,

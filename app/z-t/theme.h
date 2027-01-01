@@ -87,8 +87,8 @@ constexpr size_t DETAIL_CACHE = 64;      // processi di cui si tiene il dettagli
 constexpr size_t DESC_CACHE = 2048;      // descrizioni per percorso dell'exe (colonna Descrizione): oltre, si ricomincia
 constexpr size_t TIP_CMD_MAX = 200; // la riga di comando nel tooltip di una riga: oltre, i puntini
 // File aperti (aperti.cpp, DESIGN §6): l'elenco di tutti gli handle del sistema comincia con OPEN_HANDLES_BUF
-// byte (130.000 handle ne prendono 8 MB) e non va oltre OPEN_HANDLES_MAX; un percorso più lungo di
-// OPEN_PATH_MAX caratteri non si mostra. Un percorso scritto nel filtro si cerca dopo HOLD_DELAY ms dall'ultimo
+// byte (130.000 handle ne prendono 8 MB) e non va oltre OPEN_HANDLES_MAX; un percorso scritto nel filtro
+// arriva a OPEN_PATH_MAX caratteri, e si cerca dopo HOLD_DELAY ms dall'ultimo
 // tasto (non a ogni lettera); la ricerca sul thread oltre LOG_HOLD ms va nel registro (una DLL di sistema,
 // cercata nei moduli di tutti i processi, arriva a 430 ms)
 constexpr size_t OPEN_HANDLES_BUF = 8u << 20, OPEN_HANDLES_MAX = 128u << 20;

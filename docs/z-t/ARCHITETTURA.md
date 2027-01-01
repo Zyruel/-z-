@@ -263,7 +263,9 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     ogni giro con differenze.
   - Percorso e riga di comando si spezzano in righe con `textLineEnd` del motore (dopo uno spazio o
     un `\`, fino a `DETAIL_WRAP_MAX` caratteri): `detWrap` a ogni frame, senza memo. Misurato:
-    "dettaglio (disegno)" in F12 0,02 ms (peggiore 0,03) con percorso e comando su due righe.
+    "dettaglio (disegno)" in F12 0,02 ms (peggiore 0,03) con percorso e comando su due righe; 0,11 ms
+    con un comando di 30.000 caratteri e i file aperti, compresi i testi troncati tenuti per il tooltip
+    (`detCuts`, al più `TIP_FULL_MAX` + 1 caratteri l'uno).
   - L'intestazione ha l'icona grande dell'exe (`iconBigForKey` con la chiave di `drawProcIcon`, il
     percorso; `.exe` se manca; `drawIconBig`), che arriva dal thread delle icone del motore: nessun
     lavoro nostro per frame oltre la ricerca in cache; misurata nello stesso "dettaglio (disegno)".

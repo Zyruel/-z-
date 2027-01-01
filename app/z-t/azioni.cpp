@@ -107,11 +107,11 @@ static bool actCriticalRefuse(const std::vector<uint32_t>& rows, DWORD access, s
     if (n) actCriticalNotice(name, n, access == PROCESS_SUSPEND_RESUME);
     return n > 0;
 }
-// "Accesso negato a <nome>" per le righe denied, come in actReport (lo scudo dà i diritti): non parte niente
-static void actDeniedNotice(const std::vector<uint32_t>& denied) {
-    notice(L"Accesso negato a " + (denied.size() == 1 ? A.procs[denied.front()].name : std::to_wstring(denied.size()) + L" processi"),
-           false, A.elevated ? 0 : IC_SHIELD);
+// "Accesso negato a <nome>", prima del gesto (le righe denied) o dal suo esito (actReport): lo scudo dà i diritti
+static void actDeniedNotice(const std::wstring& name, int n) {
+    notice(L"Accesso negato a " + (n == 1 ? name : std::to_wstring(n) + L" processi"), false, A.elevated ? 0 : IC_SHIELD);
 }
+static void actDeniedNotice(const std::vector<uint32_t>& denied) { actDeniedNotice(A.procs[denied.front()].name, (int)denied.size()); }
 
 // --- l'esito, in un avviso ----------------------------------------------------------------------------
 struct ActRes {
@@ -133,7 +133,7 @@ static void actCount(ActRes& r, const Proc& p, bool ok, DWORD err) {
 static void actReport(const ActRes& r, const ActVerb& v, const std::wstring& custom = std::wstring()) {
     if (r.fail) {
         std::wstring who = r.fail == 1 ? r.failName : std::to_wstring(r.fail) + L" processi";
-        if (r.err == ERROR_ACCESS_DENIED) notice(L"Accesso negato a " + who, false, A.elevated ? 0 : IC_SHIELD);
+        if (r.err == ERROR_ACCESS_DENIED) actDeniedNotice(r.failName, r.fail);
         else if (r.err == ACT_ERR_CRITICAL) actCriticalNotice(r.failName, 1, &v == &kVerbSuspend); // solo il primo: gli altri possono non esserlo
         else if (r.err == ERROR_NOT_FOUND) notice(who + (r.fail == 1 ? L" non c'è più" : L": non ci sono più"), false);
         else notice((r.fail == 1 ? r.failName + v.fail1 : std::to_wstring(r.fail) + v.failN) + L" (errore " + std::to_wstring(r.err) + L")", false);
@@ -385,13 +385,19 @@ static void actCloseCmd(bool tree) {
     DevHold hold; // vive fino alla fine di EnumWindows: i PID a cui si scrive sono quelli controllati
     if (!devRows(rows, hold, true) || rows.empty()) return;
 #endif
+    auto measure = [&] { // anche quando si rifiuta: le finestre si sono già guardate
+        double ms = nowMs() - t0;
+        A.actMs = ms;
+        A.actMax = std::max(A.actMax, ms);
+        if (ms > ui::LOG_ACT) hitchLog("chiudi: finestre lente", (unsigned)rows.size(), ms);
+    };
     // PID → finestre a cui si è chiesto di chiudersi. Prima a chi Windows non lascia terminare: se uno di loro non
     // ha una finestra che la riceve non si potrà chiudere in nessun modo, e non parte niente per nessuna riga
     std::unordered_map<DWORD, int> windows, rest;
     for (uint32_t r : denied) windows[A.procs[r].pid] = 0;
     if (!denied.empty()) EnumWindows(closeEnum, (LPARAM)&windows);
     for (uint32_t r : denied)
-        if (!windows[A.procs[r].pid]) { actDeniedNotice(denied); return; }
+        if (!windows[A.procs[r].pid]) { actDeniedNotice(denied); measure(); return; }
     for (uint32_t r : rows)
         if (!windows.count(A.procs[r].pid)) rest[A.procs[r].pid] = 0;
     EnumWindows(closeEnum, (LPARAM)&rest);
@@ -414,10 +420,7 @@ static void actCloseCmd(bool tree) {
         for (uint32_t r : rows) if (windows[A.procs[r].pid]) { who = A.procs[r].name; break; }
         notice(asked == 1 ? L"Chiesto a " + who + L" di chiudersi" : L"Chiesto a " + std::to_wstring(asked) + L" processi di chiudersi", true);
     }
-    double ms = nowMs() - t0;
-    A.actMs = ms;
-    A.actMax = std::max(A.actMax, ms);
-    if (ms > ui::LOG_ACT) hitchLog("chiudi: finestre lente", (unsigned)rows.size(), ms);
+    measure();
     UI.dirty = true;
 }
 

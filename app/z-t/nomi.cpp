@@ -72,7 +72,14 @@ static bool nameAsk(HANDLE h, std::wstring& out) {
     if (GetFileType(h) != FILE_TYPE_DISK) return false;
     wchar_t p[ui::OPEN_PATH_MAX];
     DWORD n = GetFinalPathNameByHandleW(h, p, ui::OPEN_PATH_MAX, FILE_NAME_NORMALIZED);
-    if (!n || n >= ui::OPEN_PATH_MAX) return false;
+    if (!n) return false;
+    if (n >= ui::OPEN_PATH_MAX) { // più lungo del posto: si richiede con la misura data, o il file mancherebbe senza dirlo
+        std::vector<wchar_t> big((size_t)n + 1);
+        DWORD m = GetFinalPathNameByHandleW(h, big.data(), n + 1, FILE_NAME_NORMALIZED);
+        if (!m || m > n) return false;
+        out = pathPlain(big.data(), m);
+        return true;
+    }
     out = pathPlain(p, n);
     return true;
 }
