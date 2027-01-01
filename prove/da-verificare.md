@@ -11,14 +11,6 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
-## [z]t: le prove con i diritti (prompt 233, z-t-dev, dicembre 2026)
-
-Le altre undici voci sono provate con `prove\zt-diritti-prova.py` e `prove\zt-diritti-riavvio.py`; resta questa.
-
-- [ ] [z]t con i diritti (lo scudo) e un file trascinato **con il mouse** da Esplora file o da [z]f, che non li hanno: dopo
-      il rilascio [z]t è davanti (prima di Canc, guardarlo). Che il trascinamento arrivi è provato (WM_DROPFILES mandato
-      da un programma senza diritti); il primo piano vuole il mouse vero, che nella prova non c'è stato.
-
 ## Le tre correzioni del rilascio della 1.0.0-beta.18 (z-f-dev, dicembre 2026)
 
 Scritte durante il rilascio: compilate e rilette, mai provate sull'app. Sono nella beta.18 pubblicata.
