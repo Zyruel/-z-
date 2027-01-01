@@ -25,7 +25,29 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   esempio un recente «…\interno.zip» a chi ha scritto «dentro.zip». È la regola di «Esegui» (DESIGN §7), ora anche per
   la riga di uno zip. Due strade: tenerla, o restare su «Vai a» con l'avviso «La verifica del comando non ha risposto».
 
+- [ ] **[z]t: le App di avvio non hanno quelle installate dal Microsoft Store** (prompt 234, visto accanto a Gestione
+  attività). `kRunSrc` (`app/z-t/run.cpp`) legge registro e cartelle; le app in pacchetto hanno la loro attività di avvio
+  altrove, e Gestione attività le elenca con lo stato (5 su 25 nella prova). Tutte le altre voci coincidono, stati
+  compresi. L'elenco non dice che ne mancano e DESIGN [z]t §7 non ne parla. Due strade: leggerle e cambiarle
+  (*Proposta*, dopo la 0.1.0-beta.1: prima si guarda dove Windows tiene lo stato), o scrivere che [z]t non le mostra.
+
+- [ ] **[z]t: in una finestra stretta un numero resta senza unità** (prompt 234, visto a 125% e 175% con il pannello e la
+  colonna Tipo). Memoria e I/O cedono fino a `COL_MIN` e dicono «0,4 …», «952 …»: non si sa se KB o MB. È la regola di
+  DESIGN comune §7 (le colonne cedono una dopo l'altra). Due strade: tenerla, o accendere in [z]t
+  `TableCols::hideUnfit`, o un minimo per colonna che tenga il numero intero (*Proposta*).
+
 ## Da correggere
+
+- [ ] **[z]t: «Apri percorso» su Registry e Memory Compression apre la cartella sbagliata** (prompt 234, visto). Windows
+  dà a questi due processi un nome al posto del percorso («Registry», «MemCompression»): `procPath` (`app/z-t/procs.cpp`)
+  lo tiene, il pannello lo mostra come collegamento e Ctrl+Invio apre [z]f sulla cartella di lavoro di [z]t, invece
+  dell'avviso «Nessun percorso per …» che danno System e Secure System. Per lo stesso motivo l'icona resta il segnaposto
+  grigio, e Memory Compression è spesso la prima riga ordinando per Memoria. Un percorso senza unità né `\\` vale come
+  nessun percorso.
+
+- [ ] **[z]t: una voce di avvio con il comando vuoto compare come accesa** (prompt 234, visto). Un valore di `Run` che
+  contiene solo `""` non avvia niente e Gestione attività non lo elenca; `runReadKey` (`app/z-t/run.cpp`) lo mostra, e
+  conta tra le accese della barra laterale. Saltare i valori senza un comando.
 
 - [ ] **[z]t: chi tiene aperto, appena trovato e non ancora nella lista** (revisione del 01/01/2027, dedotto).
   `onHold` (`app/z-t/aperti.cpp`) mette in `holdKeys` anche un processo avviato dopo l'ultima lettura: la vista è vuota

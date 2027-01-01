@@ -63,6 +63,8 @@ le app di avvio vere («Build di prova: …», prompt 218).
 - [ ] (Zyruel) il giudizio a occhio sulle parole ("Chiusura…", "Terminare?", "Sospeso", "Affinità
       di … cambiata", "Riavvia come amministratore"), sull'attesa di 2 s (`CLOSE_WAIT`) e sul posto
       dello scudo (`docs/z-t/DESIGN.md` §5, segnati Proposta).
+- [ ] (Zyruel) Apri percorso con "[z]f al posto di Explorer" spento: si apre Esplora file sulla cartella, con l'exe
+      selezionato. Con [z]f predefinito è provato (Claude, 01/01/2027: Ctrl+Invio, il collegamento del pannello, più righe).
 
 ## Passata a 175% ([z]t, z-t-dev, dicembre 2026)
 
@@ -71,6 +73,8 @@ sezione di origine.
 
 - [ ] (Zyruel) [da «[z]t: Prestazioni, i grafici (prompt 101)»] A 175% in z-t-dev: la pagina Prestazioni (`PERF_COL_MIN` 360, `PERF_GRAPH_H` 120, `PERF_EACH_MIN` 120, `PERF_EACH_H` 48: le misure proposte, da scegliere), quando passa a una colonna, la griglia dei processori, le righe sotto i grafici che non si tagliano; i grafici del pannello di dettaglio alti `DETAIL_GRAPH_H`. Se va bene le misure diventano Deciso in DESIGN di [z]t §7.
 - [ ] (Zyruel) [da «Tipo come colonna» e dai prompt 073, 074 e 092] A 125% e a 175%, il giudizio a occhio: Tipo che finisce in "…" nella finestra stretta, il nome dei gruppi accorciato prima dei totali con tutte le colonne, l'icona grande nell'intestazione del pannello, "Sospeso" nella colonna CPU. Con `--scala=1.75` e `--scala=1.25` Claude (31/12) ha visto l'icona al suo posto e "Sospeso" intero; i gruppi con tutte le colonne solo a 100%.
+- [ ] (Zyruel) Con la scala di Windows a 175%: l'icona "[t]" nitida nella barra delle applicazioni e in Alt+Tab. A 100% è
+      nitida e diversa da quella di [z]f, e le misure 28, 40 e 48 del file dell'icona non hanno aloni (Claude, 01/01/2027).
 
 ## Da guardare dopo il push e al prossimo rilascio (dicembre 2026)
 
