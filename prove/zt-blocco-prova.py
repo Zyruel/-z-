@@ -613,57 +613,112 @@ def main():
         finally:
             w_().chiedi(10, 0)
 
-    # Con i diritti chi non si apre non si tocca: non si sa se è indispensabile. Il processo "protetto" nega tutto a
-    # tutti, e senza diritti non si apre; i diritti li finge il messaggio 38. In z-t-dev il blocco lo fermerebbe
-    # comunque, con il suo avviso: si guarda quale dei due avvisi compare
-    def chiuso():
-        p = subprocess.Popen([PROVA, "protetto"], creationflags=0x08000000)  # CREATE_NO_WINDOW
+    # Decide Windows (DESIGN §5): chi non si può terminare non chiede «Terminare?». Il processo "protetto" si apre
+    # ma non si può terminare né sospendere. Il messaggio 38 dice se si vede «Accesso negato a …», e con lo scudo
+    def chiuso(*modo):
+        p = subprocess.Popen([PROVA, "protetto", *modo], creationflags=0 if modo else 0x08000000)  # CREATE_NO_WINDOW
         q = Proc(p.pid, int(p._handle))  # l'handle di chi l'ha creato ha tutto l'accesso
         q.popen = p
         for _ in range(50):
             time.sleep(0.1)
-            h = K.OpenProcess(0x1000, False, p.pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+            h = K.OpenProcess(0x0001, False, p.pid)  # PROCESS_TERMINATE
             if not h:
                 return q
             K.CloseHandle(h)
-        raise Fermo("il processo protetto si apre ancora")
+        raise Fermo("il processo protetto si può ancora terminare")
 
-    @caso("con i diritti: chi non si apre non chiede e non si tocca, da solo e in una selezione")
+    def senza_avviso():  # l'avviso del gesto di prima non deve passare per quello nuovo
+        for _ in range(80):
+            if w_().chiedi(38) == 1:
+                return
+            time.sleep(0.1)
+        raise Fermo("l'avviso di prima non se ne va")
+
+    @caso("protetto: Canc non chiede e avvisa, da solo e in una selezione, e non parte niente")
     def chiuso_canc(nome):
         visti = []
-        try:
-            p, q = chiuso(), avvia(PROVA, "dorme")
-            w_().chiedi(38, 1)
-            w_().scegli(str(p.pid), [p])
-            w_().canc()
-            visti.append((w_().chiedi(1) == 1, w_().chiedi(38, 2) == 2, p.vivo()))
-            w_().scegli("processo-prova", [p, q])
-            w_().canc()
-            visti.append((w_().chiedi(1) == 1, w_().chiedi(38, 2) == 2, p.vivo(), q.vivo()))
-            w_().scegli(str(p.pid), [p])
-            w_().voce(CMD_SUSPEND)
-            visti.append((w_().chiedi(38, 2) == 2, not p.sospeso()))
-            # Senza diritti resta com'è: arriva al blocco di prova
-            w_().chiedi(38, 0)
-            w_().scegli(str(p.pid), [p])
-            w_().canc()
-            visti.append((w_().chiedi(38, 2) == 1, w_().chiedi(3) == 2, p.vivo()))
-            ok(nome, all(all(v) for v in visti), visti)
-        finally:
-            w_().chiedi(38, 0)
+        p = chiuso()
+        w_().scegli("processo-prova", [p])  # il PID come filtro prende anche quelli che lo contengono
+        w_().canc()
+        visti.append((w_().chiedi(1) == 1, w_().chiedi(38) == 2, p.vivo()))
+        q, r = avvia(PROVA, "dorme"), avvia(PROVA, "chiude")  # r si chiuderebbe, se gli si chiedesse
+        senza_avviso()
+        w_().scegli("processo-prova", [p, q, r])
+        w_().canc()
+        visti.append((w_().chiedi(1) == 1, w_().chiedi(38) == 2, p.vivo(), q.vivo(), r.vivo()))
+        ok(nome, all(all(v) for v in visti), visti)
 
-    @caso("con i diritti: tra un critico e uno che non si apre l'avviso è quello del critico")
+    @caso("protetto: Sospendi non parte e avvisa, per nessuna riga")
+    def chiuso_sospendi(nome):
+        p, q = chiuso(), avvia(PROVA, "dorme")
+        w_().scegli("processo-prova", [p, q])
+        w_().voce(CMD_SUSPEND)
+        time.sleep(0.5)
+        visti = (w_().chiedi(38) == 2, not p.sospeso(), not q.sospeso())
+        ok(nome, all(visti), visti)
+
+    @caso("protetto con una finestra: gli si chiede di chiudersi, poi «Accesso negato» e nessuna domanda")
+    def chiuso_finestra(nome):
+        p, q = chiuso("ignora"), avvia(PROVA, "dorme")
+        w_().scegli("processo-prova", [p, q])
+        w_().canc()
+        chiude = w_().chiedi(1) == 3  # «Chiusura…» su tutte e due
+        time.sleep(3.5)  # oltre CLOSE_WAIT, e l'avviso si vede ancora
+        visti = (chiude, w_().chiedi(1) == 1, w_().chiedi(38) == 2, p.vivo(), q.vivo())
+        q.termina()
+        senza_avviso()
+        w_().scegli("processo-prova", [p])
+        w_().canc()
+        w_().canc()  # saltare l'attesa dà la stessa risposta
+        visti += (w_().chiedi(1) == 1, w_().chiedi(38) == 2, p.vivo())
+        ok(nome, all(visti), visti)
+
+    @caso("protetto con una finestra che si chiude: si chiude")
+    def chiuso_gentile(nome):
+        p = chiuso("chiude")
+        w_().scegli("processo-prova", [p])
+        w_().canc()
+        ok(nome, finito(p), p.vivo())
+
+    @caso("protetto: con un critico tra le righe l'avviso è quello del critico")
     def chiuso_critico(nome):
         try:
             p, q = chiuso(), avvia(PROVA, "dorme")
-            w_().chiedi(38, 1)
             w_().scegli("processo-prova", [p, q])
             w_().chiedi(10, q.pid)
             w_().canc()
             ok(nome, w_().chiedi(1) == 1 and w_().chiedi(10) == 2 and p.vivo() and q.vivo())
         finally:
             w_().chiedi(10, 0)
-            w_().chiedi(38, 0)
+
+    # --- chi tiene aperto, quando non trova nessuno (DESIGN §6) ---------------------------------------
+    def cerca(percorso):
+        """Il percorso nel filtro e la frase della lista vuota (39) a ricerca finita."""
+        w = w_()
+        for _ in range(3):
+            w.tasto(ESC)
+        w.testo(percorso)
+        for _ in range(60):
+            time.sleep(0.5)
+            if w.chiedi(22) % 10 == 2:  # HOLD_DONE
+                break
+        time.sleep(0.5)
+        r = w.chiedi(39)
+        w.tasto(ESC)
+        return r
+
+    @caso("ricerca: nessuno trovato e processi chiusi, la frase lo dice; un file libero resta «nessuno»")
+    def ricerca_vuota(nome):
+        vuota = os.path.join(BUILD, "zqj-cartella-vuota")
+        libero = os.path.join(BUILD, "zqj-file-libero.txt")
+        os.makedirs(vuota, exist_ok=True)
+        open(libero, "w").close()
+        try:
+            r = (cerca(os.environ.get("SystemDrive", "C:") + "\\pagefile.sys"), cerca(vuota), cerca(libero))
+            ok(nome, r == (3, 3, 2), r)  # pagefile.sys: lo tiene il sistema, che non si legge
+        finally:
+            os.rmdir(vuota)
+            os.remove(libero)
 
     @caso("processo di prova: albero")
     def buono_albero(nome):

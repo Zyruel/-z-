@@ -398,6 +398,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     std::unordered_set<uint64_t> holdKeys;
     uint64_t holdGen = 0;      // la ricerca in corso: un risultato con un'altra generazione si scarta
     bool holdFolder = false;   // il percorso è una cartella (il testo della lista vuota)
+    bool holdPartial = false;  // dei processi o dei file non si sono letti (lo stesso testo)
 
     // Misure (F12, registro)
     double readMs = 0, readMax = 0;   // una lettura sul thread
@@ -537,6 +538,7 @@ static void procsWantUpdate();                      // procs.cpp: le tabelle in 
 static void extraTick();                            // dettaglio.cpp: le letture lente che mancano
 static void holdCheck(bool now);                    // aperti.cpp: il filtro è un percorso? chi lo tiene aperto
 static void holdTimer();
+static const wchar_t* holdEmptyText();
 static bool holdIsPath(const std::wstring& f);
 static void perfForget(bool io);                    // prestazioni.cpp: il grafico di I/O (o della rete) ricomincia vuoto
 static void perfPush(bool each, bool gpu);          // prestazioni.cpp: un campione per grafico, nella presa

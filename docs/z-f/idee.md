@@ -283,6 +283,14 @@ Non scelti:
 - **Lasciare il secondo Canc al processo accanto** (scelto: ignorarlo per 1 s).
 - **La mano anche sulle voci della barra laterale** (scelto: la freccia, come [z]f).
 
+### [z]t, chi tiene aperto: chiedere al file chi lo usa (01/01/2027, Proposta di Claude)
+
+`NtQueryInformationFile` con `FileProcessIdsUsingFileInformation` (47) dà i PID di chi tiene aperto un
+file, processi chiusi compresi. *Misurato* senza diritti su `ntdll.dll`: 289 processi in 11 ms. Potrebbe
+prendere il posto di `holdModules`, e un file di sistema non lascerebbe più la ricerca a metà. Su una
+cartella dà solo chi tiene aperta la cartella stessa, non i file dentro. Da non fare prima della
+0.1.0-beta.1.
+
 ### [z]t, i file aperti: le strade non prese (12/12/2026, prompt 075)
 
 Zyruel il 12/12 ha scelto il filtro con un percorso più il trascinamento, la sezione dei file aperti

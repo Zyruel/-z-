@@ -373,10 +373,13 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
     } else if (wp == 12) { // l'avviso di "Terminare?" che si vede: 2 quanti chiedono, 3 la domanda annullata, 1 nessuno dei due
         bool on = A.note.until > nowMs();
         r = on && A.note.text.find(L"da terminare") != std::wstring::npos ? 2 : on && A.note.text.find(L"nella lista") != std::wstring::npos ? 3 : 1;
-    } else if (wp == 38) { // lp 1: come se [z]t avesse i diritti (0: no), per ciò che rifiuta senza chiederli davvero;
-                           // lp 2: l'avviso che si vede, 2 «Accesso negato a …» senza lo scudo, 1 un altro o nessuno
-        if (lp == 2) r = A.note.until > nowMs() && !A.note.icon && !A.note.text.compare(0, 16, L"Accesso negato a") ? 2 : 1;
-        else { A.elevated = lp != 0; UI.dirty = true; r = 1; }
+    } else if (wp == 38) { // l'avviso che si vede: 2 «Accesso negato a …» con lo scudo, 3 senza, 1 un altro o nessuno
+        r = A.note.until > nowMs() && !A.note.text.compare(0, 16, L"Accesso negato a") ? (A.note.icon ? 2 : 3) : 1;
+    } else if (wp == 39) { // la lista vuota dopo una ricerca: 3 «…che Windows lascia leggere», 2 che nessuno lo tiene
+                           // aperto, 1 la lista non è vuota o la ricerca non è finita
+        if (procsShown() && A.loaded && A.holdState == HOLD_DONE && A.view.empty() && A.groups.empty() && !A.colFilter.any())
+            r = wcsstr(holdEmptyText(), L"Windows lascia leggere") ? 3 : 2;
+        else r = 1;
     } else if (wp == 2) { // il comando della voce accesa del menu aperto, + 1
         if (UI.menu.open && UI.menu.hot >= 0) r = UI.menu.items[(size_t)UI.menu.hot].id + 1;
     } else if (wp == 9) { // le righe in grigio (finite) della vista dei processi, + 1; 0 se la parte è un'altra

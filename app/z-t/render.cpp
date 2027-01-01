@@ -167,8 +167,7 @@ static void drawRows(double dt, double now) {
     else if (A.loaded && A.view.empty() && A.groups.empty() && A.holdState == HOLD_FAILED)
         drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Ricerca non partita", C_ERR); // l'avviso scade, la lista vuota no
     else if (A.loaded && A.view.empty() && A.groups.empty() && A.holdState == HOLD_DONE && !A.colFilter.any())
-        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), A.holdFolder ? L"Nessun processo tiene aperto qualcosa in questa cartella"
-                                                                      : L"Nessun processo tiene aperto il file", C_DIM);
+        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), holdEmptyText(), C_DIM);
     else if (A.loaded && A.view.empty() && A.groups.empty() && (!A.filter.empty() || A.colFilter.any()))
         drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Nessun risultato per il filtro", C_DIM); // il testo comune (DESIGN comune §7)
     else if (!A.loaded && !A.readErrText.empty()) // l'avviso scade, la lista vuota no: l'errore resta scritto lì

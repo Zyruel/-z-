@@ -199,8 +199,12 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     `A.actCursor`: dopo un altro tasto o un clic la riga del cursore è una scelta.
   - **L'albero e i processi critici:** l'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si
     riusano, la sola `ppid` non basta). I processi critici (`actCritical`) si rifiutano due volte, qui e in Sospendi: prima di cominciare
-    (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`). Con i diritti
-    `actCriticalRefuse` rifiuta anche chi non si apre (non finito): di lui non si sa se è critico.
+    (`actCriticalRefuse`) e sull'handle su cui si agisce (`actTerminate`, `suspendRun`).
+  - **Decide Windows:** `actCriticalRefuse` apre ogni riga con il diritto del gesto e raccoglie quelle rifiutate
+    (`actDeniedNotice`: «Accesso negato a …»). Il controllo è lì, chiamato in tre punti: `actCloseCmd`,
+    `actSuspend` e `actConfirmArm` (dopo l'attesa, per chi aveva una finestra).
+  - **Chi non si può terminare** riceve `WM_CLOSE` per primo: se nessuna sua finestra la riceve, il gesto si
+    ferma prima di chiedere alle altre righe. Le altre si chiedono solo dopo.
   - **La conferma:** lo stato per riga resta in `Proc::act`, l'armarsi e le regole sono del motore
     (`confirm*`, un solo id `CONFIRM_PROC`: `confirmSet` dove una riga passa a `ACT_CONFIRM`,
     `confirmDraw` per la domanda in `render.cpp`). Un secondo Canc o il clic su "Terminare?"
@@ -313,6 +317,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   - **Moduli e handle:** il percorso si normalizza prima (`holdPathFinal`: un'unità mappata, un
     `subst`, un nome corto) e ogni processo trovato dà la sua chiave sul thread (`holdKeyOf`, l'ora
     di avvio): un PID riusato durante la ricerca non entra.
+  - **La lista vuota:** `holdEmptyText`. Con `partial` (un processo che non si apre o di cui non si leggono i
+    moduli; il Restart Manager non lo è) dice solo di quelli che Windows lascia leggere.
   - **Il filtro:** `onHold` mette le chiavi in `holdKeys` (un processo non ancora nella
     lettura entra alla prossima) e `ProcRows::textHas`, finché il filtro è un percorso, mostra solo quelle.
     Il resto (Canc, conferma sul posto, filtri delle colonne) è quello della tabella.
@@ -578,8 +584,9 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
   comandi da fuori e finisce da sé. `prove\zt-diritti-premessa.py` è il programma minimo che
   verifica che basti. `prove\zt-diritti-parziale.py` conta i processi con file aperti che non si
   aprono per leggerne gli handle.
-- **Il rifiuto di chi non si apre** si prova anche senza diritti (`zt-blocco-prova.py`): `devAsk` 38
-  fa come se [z]t li avesse, su un `processo-prova.exe protetto`.
+- **Il rifiuto di chi Windows non lascia terminare** si prova senza diritti (`zt-blocco-prova.py`) con
+  `processo-prova.exe protetto`, anche con una finestra: `devAsk` 38 dice l'avviso che si vede, 39 la
+  frase della lista vuota.
 - **I servizi finti:** sette `z-t-prova-*` (`processo-prova.exe servizio <nome>`, avvio solo su
   richiesta), tolti sempre alla fine; se ne esiste già uno, lo script si ferma. Girano come SYSTEM, e
   gli eseguibili restano aperti in sola lettura finché i servizi ci sono. Se lo script è stato chiuso

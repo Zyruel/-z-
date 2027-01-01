@@ -51,7 +51,7 @@ static HANDLE actOpenId(DWORD pid, uint64_t created, DWORD access) { // anche da
 }
 static HANDLE actOpen(const Proc& p, DWORD access) { return actOpenId(p.pid, procCreated(p), access); }
 
-// Il processo c'è ancora? Un processo che non si apre (protetto) si dà per vivo: la conferma lo dirà
+// Il processo c'è ancora? Un processo che non si apre (protetto) si dà per vivo: lo rifiuta actCriticalRefuse
 static bool actAlive(const Proc& p) {
     HANDLE h = actOpen(p, 0);
     if (!h) return GetLastError() != ERROR_NOT_FOUND;
@@ -82,18 +82,20 @@ static void actCriticalNotice(const std::wstring& name, int n, bool suspend) {
                                  : (n == 1 ? L"terminarlo fermerebbe il PC" : L"terminarli fermerebbe il PC");
     notice(who + why, false);
 }
-// Prima di terminare o sospendere le righe rows: con un processo critico tra loro non parte niente, e l'avviso dice perché.
-// Con i diritti nemmeno con uno che non si apre (DESIGN §5): col privilegio di debug non si apre solo chi Windows
-// protegge a parte, e non si sa se è indispensabile. Senza diritti non si aprono quelli degli altri utenti: lo dice l'esito
-static bool actCriticalRefuse(const std::vector<uint32_t>& rows, bool suspend) {
+// Decide Windows (DESIGN §5): prima di chiedere «Terminare?» e di sospendere si apre ogni riga di rows con il
+// diritto del gesto (access: PROCESS_TERMINATE o PROCESS_SUSPEND_RESUME). In denied vanno quelle che Windows non
+// lascia aprire così. Torna true, con l'avviso, se tra le righe c'è un processo critico: allora non parte niente
+static bool actCriticalRefuse(const std::vector<uint32_t>& rows, DWORD access, std::vector<uint32_t>& denied) {
     double t0 = nowMs(); // si misura qui: chi rifiuta esce senza passare da actEach
-    int n = 0, closed = 0;
-    std::wstring name, closedName;
+    int n = 0;
+    std::wstring name;
     for (uint32_t r : rows) {
-        HANDLE h = actOpen(A.procs[r], 0);
-        if (!h) { // finito (ERROR_NOT_FOUND) si salta: lo dirà l'esito
-            if (A.elevated && GetLastError() != ERROR_NOT_FOUND && !closed++) closedName = A.procs[r].name;
-            continue;
+        HANDLE h = actOpen(A.procs[r], access);
+        if (!h) {
+            if (GetLastError() == ERROR_NOT_FOUND) continue; // finito: lo dirà l'esito
+            denied.push_back(r);
+            h = actOpen(A.procs[r], 0); // rifiutato, ma può essere un critico: allora l'avviso è quello
+            if (!h) continue;
         }
         if (actCritical(h) && !n++) name = A.procs[r].name;
         CloseHandle(h);
@@ -101,10 +103,14 @@ static bool actCriticalRefuse(const std::vector<uint32_t>& rows, bool suspend) {
     double ms = nowMs() - t0;
     A.actMs = ms;
     A.actMax = std::max(A.actMax, ms);
-    if (ms > ui::LOG_ACT) hitchLog("processi critici: controllo lento", (unsigned)rows.size(), ms);
-    if (n) actCriticalNotice(name, n, suspend);
-    else if (closed) notice(L"Accesso negato a " + (closed == 1 ? closedName : std::to_wstring(closed) + L" processi"), false);
-    return n > 0 || closed > 0;
+    if (ms > ui::LOG_ACT) hitchLog("controllo prima del gesto lento", (unsigned)rows.size(), ms);
+    if (n) actCriticalNotice(name, n, access == PROCESS_SUSPEND_RESUME);
+    return n > 0;
+}
+// "Accesso negato a <nome>" per le righe denied, come in actReport (lo scudo dà i diritti): non parte niente
+static void actDeniedNotice(const std::vector<uint32_t>& denied) {
+    notice(L"Accesso negato a " + (denied.size() == 1 ? A.procs[denied.front()].name : std::to_wstring(denied.size()) + L" processi"),
+           false, A.elevated ? 0 : IC_SHIELD);
 }
 
 // --- l'esito, in un avviso ----------------------------------------------------------------------------
@@ -163,7 +169,7 @@ template <class Fn> static ActRes actEach(const std::vector<uint32_t>& rows, DWO
 // --- chiudi ---------------------------------------------------------------------------------------------
 // Il primo Canc chiede alle finestre di primo livello del processo di chiudersi, come un clic sulla
 // loro ×: l'app può chiedere di salvare. Se dopo CLOSE_WAIT è viva, o nessuna riga ha finestre, la riga chiede
-// la conferma sul posto ("Terminare?" in C_ERR) e il secondo Canc la termina. Qualsiasi altra cosa la
+// la conferma sul posto ("Terminare?" in C_ERR, se Windows lascia terminare tutte) e il secondo Canc la termina. Qualsiasi altra cosa la
 // annulla (actCancel)
 // Le finestre di strumenti si saltano: la barra delle applicazioni e il desktop, di explorer.exe, a un
 // WM_CLOSE rispondono con la finestra "Arresta Windows"
@@ -332,12 +338,26 @@ static void actConfirmArm() {
     KillTimer(UI.hwnd, TIMER_CLOSE);
     A.closeAt = 0;
     double t0 = nowMs();
+    std::vector<uint32_t> alive, denied;
     int n = 0;
-    bool ask = false;
-    for (Proc& p : A.procs)
-        if (p.act == ACT_CLOSING) { p.act = actAlive(p) ? ACT_CONFIRM : ACT_ENDED; ask = ask || p.act == ACT_CONFIRM; n++; }
-    if (ask) actAsk();
-    else actGoneCheck();
+    for (uint32_t r = 0; r < (uint32_t)A.procs.size(); r++) {
+        Proc& p = A.procs[r];
+        if (p.act != ACT_CLOSING) continue;
+        n++;
+        if (actAlive(p)) alive.push_back(r);
+        else p.act = ACT_ENDED;
+    }
+    // A chi Windows non lascia terminare si è solo chiesto di chiudersi: se è ancora vivo nessuna riga chiede
+    const bool critical = actCriticalRefuse(alive, PROCESS_TERMINATE, denied);
+    if (critical || !denied.empty()) {
+        if (!critical) actDeniedNotice(denied);
+        for (Proc& p : A.procs) p.act = ACT_NONE;
+        actGoneCheck();
+        A.actCursor = 0; // il gesto è finito
+    } else if (!alive.empty()) {
+        for (uint32_t r : alive) A.procs[r].act = ACT_CONFIRM;
+        actAsk();
+    } else actGoneCheck();
     double ms = nowMs() - t0;
     A.actMs = ms;
     A.actMax = std::max(A.actMax, ms);
@@ -359,14 +379,23 @@ static void actCloseCmd(bool tree) {
     }
     if (rows.empty()) return;
     double t0 = nowMs();
-    if (actCriticalRefuse(rows, false)) return; // anche nell'albero, e prima di chiedere alle finestre
+    std::vector<uint32_t> denied;
+    if (actCriticalRefuse(rows, PROCESS_TERMINATE, denied)) return; // anche nell'albero, e prima di chiedere alle finestre
 #ifdef ZF_DEV
     DevHold hold; // vive fino alla fine di EnumWindows: i PID a cui si scrive sono quelli controllati
     if (!devRows(rows, hold, true) || rows.empty()) return;
 #endif
-    std::unordered_map<DWORD, int> windows; // PID → finestre a cui si è chiesto di chiudersi
-    for (uint32_t r : rows) windows[A.procs[r].pid] = 0;
-    EnumWindows(closeEnum, (LPARAM)&windows);
+    // PID → finestre a cui si è chiesto di chiudersi. Prima a chi Windows non lascia terminare: se uno di loro non
+    // ha una finestra che la riceve non si potrà chiudere in nessun modo, e non parte niente per nessuna riga
+    std::unordered_map<DWORD, int> windows, rest;
+    for (uint32_t r : denied) windows[A.procs[r].pid] = 0;
+    if (!denied.empty()) EnumWindows(closeEnum, (LPARAM)&windows);
+    for (uint32_t r : denied)
+        if (!windows[A.procs[r].pid]) { actDeniedNotice(denied); return; }
+    for (uint32_t r : rows)
+        if (!windows.count(A.procs[r].pid)) rest[A.procs[r].pid] = 0;
+    EnumWindows(closeEnum, (LPARAM)&rest);
+    windows.insert(rest.begin(), rest.end());
     int asked = 0;
     for (uint32_t r : rows) if (windows[A.procs[r].pid]) asked++;
     // Un gesto, una sola attesa e una sola domanda: se una riga aspetta la chiusura gentile aspettano tutte,
@@ -469,7 +498,11 @@ static void actSuspend(bool resume) {
     std::unique_ptr<ActSusp> r(new ActSusp{ A.hwnd, resume, {} });
     bool self = false;
     std::vector<uint32_t> rows = actRows(true);
-    if (!resume && actCriticalRefuse(rows, true)) return; // riprenderne uno sospeso da altri si può
+    if (!resume) { // riprenderne uno sospeso da altri si può
+        std::vector<uint32_t> denied;
+        if (actCriticalRefuse(rows, PROCESS_SUSPEND_RESUME, denied)) return;
+        if (!denied.empty()) { actDeniedNotice(denied); return; }
+    }
 #ifdef ZF_DEV
     DevHold hold;
     if (!devRows(rows, hold, false)) return;

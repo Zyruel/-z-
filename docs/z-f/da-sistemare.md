@@ -25,28 +25,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   esempio un recente «…\interno.zip» a chi ha scritto «dentro.zip». È la regola di «Esegui» (DESIGN §7), ora anche per
   la riga di uno zip. Due strade: tenerla, o restare su «Vai a» con l'avviso «La verifica del comando non ha risposto».
 
-- [ ] **[z]t con i diritti: la ricerca di chi tiene aperta una cartella può essere parziale senza dirlo** (correzione
-  del privilegio di debug dopo il 233). `holdHandles` (`app/z-t/aperti.cpp`) segna `partial` per ogni processo con file
-  aperti che non si apre con `PROCESS_DUP_HANDLE`, e l'avviso c'è solo senza diritti. Misurato con i diritti: 14
-  processi su 302 con file restano chiusi (919 handle su 7469; `System` 642, poi l'antivirus, `lsass`, `services`,
-  `csrss`, `wininit`, `smss` e due `svchost`). `System` non si apre mai, quindi un avviso a ogni processo chiuso
-  comparirebbe a ogni ricerca di una cartella. Strade: **A** tacere, com'è (*Proposta*: i chiusi sono di Windows e
-  del suo antivirus); **B** avvisare sempre, senza lo scudo; **C** avvisare solo se non si apre un processo che non è
-  protetto (su questo PC, dedotto, non comparirebbe mai).
-
-- [ ] **[z]t con i diritti chiede «Terminare?» anche per un processo protetto che poi Windows rifiuta** (stessa
-  correzione). Misurato con i diritti: `MsMpEng.exe`, `lsass.exe`, `Registry` e `System` non sono critici per Windows,
-  si aprono per le informazioni limitate ma non per terminarli. La domanda compare e poi dà «Accesso negato»
-  (dedotto): non si tocca niente. Strade: tenerla (*Proposta*), o chiedere in `actCriticalRefuse` anche il diritto di
-  terminare.
-
-- [ ] **[z]t con i diritti può terminare processi di sistema che Windows non segna come critici** (stessa correzione).
-  Misurato con i diritti: `winlogon.exe`, `dwm.exe` e `fontdrvhost.exe` non sono critici e Windows concede di aprirli
-  per terminarli, quindi dopo «Terminare?» [z]t li termina. L'effetto (con `winlogon.exe` la sessione si chiude) è
-  dedotto, non provato. È la scelta «come Gestione attività»: strade: tenerla (*Proposta*), o rifiutare anche
-  `winlogon.exe` per nome.
-
 ## Da correggere
+
+- [ ] **[z]t: chi tiene aperto, appena trovato e non ancora nella lista** (revisione del 01/01/2027, dedotto).
+  `onHold` (`app/z-t/aperti.cpp`) mette in `holdKeys` anche un processo avviato dopo l'ultima lettura: la vista è vuota
+  fino alla lettura dopo e `drawRows` scrive «Nessun processo tiene aperto il file», anche se la ricerca l'ha trovato.
+  Non scrivere la frase finché una chiave trovata non è passata da una lettura.
 
 - [ ] **[z]t e [z]f con i diritti: la pagina delle novità si apre nel browser predefinito, con i diritti** (prompt 233,
   dedotto da «Apri percorso», dove la shell avviava il verbo di HKCU; non provato). `updOpenRelease` →

@@ -13,8 +13,8 @@
 //   padre <exe>  aspetta e lancia <exe> in "dorme": l'albero misto, con un figlio che non è di prova
 //           (prove\zt-blocco-prova.py gli dà una sua copia)
 //   famiglia chiude|ignora  la finestra di quel modo, e un figlio in "dorme": l'albero con e senza finestre
-//   protetto  come dorme, ma nega a tutti di terminarlo, sospenderlo e cambiargli priorità e affinità:
-//           il caso "senza diritti" (accesso negato). Finisce quando esiste build\processo-prova.fine
+//   protetto [chiude|ignora]  come dorme (o con la finestra di quel modo), ma nessuno può terminarlo,
+//           sospenderlo, cambiargli priorità e affinità: il caso "accesso negato". Finisce quando esiste build\processo-prova.fine
 //   servizio <nome>  un servizio di Windows (prove\zt-diritti-prova.py, che lo crea e lo toglie, coi diritti): ci
 //           mette 2 s ad avviarsi e a fermarsi, così si vede «Avvio…» e «Arresto…»
 //   blocca <cartella>  come dorme, con la cartella letta da un ReadDirectoryChangesW sincrono che non torna
@@ -59,15 +59,16 @@ static bool stopFile() {
     return GetFileAttributesW(exe) != INVALID_FILE_ATTRIBUTES;
 }
 
-// "protetto": il processo nega a tutti terminarlo, sospenderlo e cambiargli priorità e affinità (una ACE
-// di rifiuto sul suo oggetto): il caso "senza diritti" di [z]t senza toccare i processi di nessuno
+// "protetto": il processo non concede a nessuno di terminarlo, sospenderlo e cambiargli priorità e affinità
+// (la DACL del suo oggetto); si apre per leggerne i dati: il caso "accesso negato" di [z]t senza toccare i processi di nessuno
 static void protect() {
     SID_IDENTIFIER_AUTHORITY world = SECURITY_WORLD_SID_AUTHORITY;
     PSID everyone = nullptr;
     if (!AllocateAndInitializeSid(&world, 1, SECURITY_WORLD_RID, 0, 0, 0, 0, 0, 0, 0, &everyone)) return;
     EXPLICIT_ACCESSW ea = {};
-    ea.grfAccessPermissions = PROCESS_TERMINATE | PROCESS_SUSPEND_RESUME | PROCESS_SET_INFORMATION | PROCESS_SET_QUOTA;
-    ea.grfAccessMode = DENY_ACCESS;
+    // Solo una ACE che concede il resto: con una sola ACE di rifiuto non si aprirebbe nemmeno per leggerlo
+    ea.grfAccessPermissions = PROCESS_ALL_ACCESS & ~(PROCESS_TERMINATE | PROCESS_SUSPEND_RESUME | PROCESS_SET_INFORMATION | PROCESS_SET_QUOTA);
+    ea.grfAccessMode = GRANT_ACCESS;
     ea.grfInheritance = NO_INHERITANCE;
     ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
     ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
@@ -127,7 +128,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         SERVICE_TABLE_ENTRYW table[] = { { __wargv[2], svcMain }, { nullptr, nullptr } };
         return StartServiceCtrlDispatcherW(table) ? 0 : 1; // lanciato a mano: non è un servizio, esce
     }
-    if (!wcscmp(g_mode, L"protetto")) protect();
+    if (!wcscmp(g_mode, L"protetto")) {
+        protect();
+        if (__argc > 2) g_mode = __wargv[2]; // con la finestra di quel modo (chiude, ignora)
+    }
     if (!wcscmp(g_mode, L"blocca") && __argc > 2) block(__wargv[2]);
     if (!wcscmp(g_mode, L"albero")) spawn(L"albero2");
     else if (!wcscmp(g_mode, L"albero2")) spawn(L"dorme");

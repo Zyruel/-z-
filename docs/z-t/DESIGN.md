@@ -232,14 +232,20 @@ selezionate.
     ordine nuovi; un tasto tenuto premuto e il secondo clic di un doppio clic non contano. Un
     modificatore da solo, tasto Windows compreso, non la annulla (la conferma di Maiusc+Canc comincia
     da Maiusc);
-  - **un processo critico di Windows** (`IsProcessCritical`: `csrss.exe`, alcuni `svchost.exe`) non si termina
-    mai, nemmeno con i diritti: nessuna domanda, solo l'avviso "csrss.exe è indispensabile a Windows:
-    terminarlo fermerebbe il PC". *Deciso.* Con uno tra le righe scelte, o
-    nell'albero, non parte niente per nessuna. *Proposta;*
-  - **un processo che non si apre:** con i diritti è rifiutato come un critico, prima di ogni domanda e
-    senza fare niente per nessuna riga: non si sa se è indispensabile. *Deciso.* L'avviso è "Accesso
-    negato a <nome>". *Proposta: le parole.* Senza diritti (`csrss.exe`, quelli degli altri utenti)
-    chiede "Terminare?" come gli altri e dà "Accesso negato". Vale anche per Sospendi;
+  - **decide Windows, non un elenco di nomi:** "Terminare?" compare solo se Windows lascia terminare il
+    processo, e uno che Windows segna come critico (`IsProcessCritical`) è sempre rifiutato. Uguale con e
+    senza diritti, senza eccezioni per nome. *Deciso.*
+    - Il critico si rifiuta prima di tutto, anche della richiesta alle finestre: "csrss.exe è
+      indispensabile a Windows: terminarlo fermerebbe il PC". *Proposta: le parole.* Senza diritti, di chi
+      non si apre nemmeno per leggerlo non si sa se è critico: l'avviso è quello del rifiuto, qui sotto.
+    - Chi non si può terminare dà "Accesso negato a <nome>", con lo scudo se [z]t è senza diritti.
+      *Proposta: le parole.* Se ha una finestra gli si chiede lo stesso di chiudersi: se dopo l'attesa è
+      ancora vivo, l'avviso al posto della domanda.
+    - Con una riga rifiutata tra più righe, o nell'albero, non parte niente per nessuna: nessuna
+      richiesta e nessuna domanda. Se quella che non si può terminare ha una finestra, la richiesta di
+      chiudersi parte per tutte e il rifiuto arriva dopo l'attesa, al posto di tutte le domande. Di due
+      che non si possono terminare, quella con una finestra la riceve anche se l'altra non ne ha.
+      *Proposta.*
   - se il processo del cursore finisce da solo durante il gesto e la sua riga se ne va, il cursore passa a
     una riga che nessuno ha scelto: per 1 s (`ACT_GONE_HOLD`) un altro Canc non agisce, perché era per
     lei. *Deciso.* Con più righe il tempo parte quando finisce l'ultima, e se una
@@ -265,8 +271,9 @@ selezionate.
   il processo col cursore, e agisce solo sulle righe che cambiano. [z]t non sospende se stesso
   (avviso), e con una sospensione ancora in corso un'altra non parte (avviso, che dice da quanto se
   dura oltre `SUSPEND_LATE`). Se tutte le righe sono già nello stato chiesto l'avviso lo dice. *Proposta: l'aspetto.*
-  - **Un processo critico di Windows** non si sospende, con lo stesso rifiuto della chiusura: "csrss.exe è
-    indispensabile a Windows: sospenderlo bloccherebbe il PC". *Deciso.* Riprendi vale.
+  - **Anche qui decide Windows:** un critico e chi Windows non lascia sospendere sono rifiutati come
+    nella chiusura, senza sospendere nessuna riga: "csrss.exe è indispensabile a Windows: sospenderlo
+    bloccherebbe il PC", o "Accesso negato a <nome>". *Deciso.* Riprendi vale.
 - **Priorità** (sottomenu a scelta sola: Alta, Sopra la norma, Normale, Sotto la norma, Bassa) e
   **Affinità** (sottomenu con un processore per voce, voci a spunta che non chiudono il menu,
   e "Tutti i processori"), **Modalità efficienza** (a spunta; accende la modalità efficienza di
@@ -289,8 +296,7 @@ selezionate.
   rifiuta la richiesta, un avviso lo dice e [z]t resta com'è. *Proposta: lo scudo e dove sta.*
   - **Che cosa può fare con i diritti:** come Gestione attività, [z]t accende il privilegio di debug e
     arriva anche ai processi di sistema: li termina, li sospende, ne cambia priorità e affinità, dove
-    Windows lo lascia fare. I critici e quelli che non si aprono non si terminano né si sospendono
-    (sopra). *Deciso.*
+    Windows lo lascia fare (Chiudi e Sospendi, sopra). *Deciso.*
   - **Finestra con i diritti e UIPI:** Windows non lascia a un'app senza diritti mandare messaggi a
     una con i diritti (UIPI). Una copia di [z]t senza diritti, aperta quando ce n'è una con i
     diritti, la trova (il mutex non si apre) ma non può portarla davanti. L'istanza con i diritti
@@ -360,6 +366,9 @@ selezionate.
     animazioni spente niente attesa); poi, se non c'è nessuno, "Nessun processo
     tiene aperto il file" (o "qualcosa in questa cartella"), o "Il percorso non esiste"; se la ricerca
     non parte, "Ricerca non partita" in `C_ERR` con l'avviso dell'errore.
+  - **[z]t non dice "nessuno" se non lo sa:** se non trova nessuno e dei processi non si sono potuti
+    leggere, la lista dice "Nessuno tra i processi che Windows lascia leggere". *Deciso. Proposta: le
+    parole.* Con dei risultati, e con i diritti, nessun avviso in più.
   - Avvisi: senza diritti, dove la ricerca vede solo i processi dell'utente (cartelle, DLL di
     sistema), "Senza diritti si cerca solo tra i processi dell'utente"; "Più file trascinati: cercato
     solo il primo"; "Percorso troppo lungo da cercare"; se di qualche file il nome non arriva, "Qualche

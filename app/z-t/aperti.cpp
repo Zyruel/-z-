@@ -194,7 +194,7 @@ static void holdModules(const std::wstring& path, const std::wstring& fin, std::
                     if (holdKeyOf(h, pid, key)) keys.push_back(key);
                     break;
                 }
-        }
+        } else if (pid > 4) partial = true;
         CloseHandle(h);
     }
 }
@@ -237,6 +237,13 @@ static void holdRun(std::unique_ptr<HoldReq> r) {
     if (res->ms < r->minMs) Sleep((DWORD)(r->minMs - res->ms));
     HWND hw = r->hwnd;
     workPost<WM_APP_HOLD>(hw, res.release());
+}
+
+// La frase della lista vuota dopo una ricerca riuscita. Con dei processi non letti non si sa se nessuno lo tiene
+// aperto (DESIGN §6): si dice solo di quelli letti
+static const wchar_t* holdEmptyText() {
+    if (A.holdPartial) return L"Nessuno tra i processi che Windows lascia leggere";
+    return A.holdFolder ? L"Nessun processo tiene aperto qualcosa in questa cartella" : L"Nessun processo tiene aperto il file";
 }
 
 // --- chiederlo, sul thread dell'interfaccia -------------------------------------------------------------------
@@ -287,6 +294,7 @@ static void onHold(HoldRes* raw) {
         return;
     }
     A.holdFolder = r->folder;
+    A.holdPartial = r->partial || r->unnamed; // di un file senza nome non si sa chi lo ha
     for (uint64_t k : r->keys) A.holdKeys.insert(k); // un processo non ancora nella lettura entra alla prossima
     const bool rights = r->partial && !A.elevated; // lo scudo li chiede: resta anche se un file non risponde
     if (rights && r->unnamed) notice(L"Senza diritti si cerca solo tra i processi dell'utente; qualche file non risponde", true, IC_SHIELD);
