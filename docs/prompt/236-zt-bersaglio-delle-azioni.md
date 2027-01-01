@@ -1,5 +1,5 @@
 # 236 · [z]t: un'azione tocca solo la riga scelta
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Nessuna azione arriva a un processo o a un servizio che non è stato scelto, e l'esito dice il vero.
