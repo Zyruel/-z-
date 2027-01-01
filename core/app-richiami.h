@@ -29,7 +29,7 @@ static bool appBusy();                          // onGpuReady: l'utente sta usan
 static void appDeviceChanged(Gfx& old, bool kept); // onGpuReady, gpuAdopt: la finestra è passata a un device nuovo (G): l'app rifà le sue risorse (glifi e icone li sistema il motore); kept: old è ancora valido e si può copiare
 
 // Impostazioni (core/settings.cpp)
-static void appSettingsText(std::string& d, std::string* shared); // settingsText: le righe dell'app in impostazioni.txt (settingsPut; con shared anche quelle che arrivano alle altre finestre)
+static void appSettingsText(std::string& d, std::string* shared); // settingsText: le righe dell'app in impostazioni.txt (settingsPut; con shared anche quelle che arrivano alle altre finestre). Le chiavi ci sono sempre, mai a condizione: una chiave del file che non è qui resta com'era (settingsUnknown)
 static void appSettingsApply(const std::wstring& k, const std::wstring& v); // settingsApply: una chiave letta che non è del motore
 static void appSettingsSaving();                // settingsSave: prima del testo (in [z]f le schede salvate, con l'anteprima di ogni riquadro)
 static void appSettingsOtherBefore();           // settingsFromOther: arrivano impostazioni da un'altra finestra; prima di applicarle, l'app si segna quello che le serve per riconoscere cosa cambia

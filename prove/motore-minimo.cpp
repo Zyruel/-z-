@@ -157,6 +157,9 @@
 //     "prova rete: codici sbagliati" 0). --prova-menu=N controlla anche i modificatori che lasciano aperto un menu
 //     semplice (5 su 5, il tasto Windows compreso) e l'hover di ⚙ rifatto dal layout (0 dopo); e (prompt 156) i
 //     modificatori che lasciano la conferma sul posto (5 su 5) e i tasti che la annullano (2 su 2: un tasto e Esc), la ripetizione di un tasto tenuto premuto che la lascia (1), e quella di un modificatore (1)
+//   - --prova-letture (prompt 235): niente finestra; impostazioni.txt assente, bloccato, troppo grande, rovinato e
+//     di una versione più nuova, il primo controllo degli aggiornamenti (il tempo del timer), lo scambio dell'exe
+//     con exe finti, l'attesa all'uscita e il nome ripristinato; «prova letture: …» nel registro, 1 se va
 //   - --prova-scambio (prompt 156): lo scambio dell'exe con i diritti, senza il consenso di Windows: un controllo
 //     in corso non è uno scambio (updSwapRunning 0), uno scambio in corso sì (1); a scambio finito, rifiutato, il
 //     richiamo appUpdateSwapEnded arriva a ogni finestra, con la finestra che ha cliccato (round 1: 1 richiamo)
@@ -2383,6 +2386,385 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
 }
 static void optionsOpen() { notice(L"Qui si aprirebbero le opzioni dell'app", true); }
 
+// --- --prova-letture (prompt 235) -------------------------------------------------------------------
+// Senza finestra, con APPDATA in una cartella temporanea e exe finti: impostazioni.txt assente, bloccato,
+// troppo grande, rovinato, di una versione più nuova; il controllo degli aggiornamenti mai fatto, recente,
+// vecchio, futuro; lo scambio dell'exe, l'attesa all'uscita e il nome ripristinato. Una riga per caso, 1 se va
+static std::wstring g_lpDir; // la cartella della prova (senza barra finale)
+static HANDLE g_lpLocked = nullptr; // il file è bloccato
+static void lpCheck(const char* what, bool ok) {
+    std::string n = std::string("prova letture: ") + what;
+    hitchLogCount(n.c_str(), ok ? 1u : 0u, 0);
+}
+static bool lpExists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+static std::string lpRead(const std::wstring& p) {
+    std::string d;
+    HANDLE h = CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return "<assente>";
+    char buf[4096];
+    DWORD got = 0;
+    while (ReadFile(h, buf, sizeof(buf), &got, nullptr) && got) d.append(buf, got);
+    CloseHandle(h);
+    return d;
+}
+static void lpWrite(const std::wstring& p, const std::string& d) {
+    HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    DWORD w = 0;
+    WriteFile(h, d.data(), (DWORD)d.size(), &w, nullptr);
+    CloseHandle(h);
+}
+static size_t lpCount(const std::string& d, const char* needle) {
+    size_t c = 0;
+    for (size_t at = d.find(needle); at != std::string::npos; at = d.find(needle, at + 1)) c++;
+    return c;
+}
+// Lo stato di una finestra appena aperta: le impostazioni predefinite, niente letto
+static void lpFresh() {
+    F.px = ui::FONT_PX;
+    F.face = L"Segoe UI";
+    UI.theme = THEME_SYSTEM;
+    UI.animations = true;
+    UI.updAuto = true;
+    UI.updBeta = -1;
+    UI.updLast = 0;
+    UI.setRead = false;
+    UI.setEarly.clear();
+    UI.setShared.clear();
+    UI.setSeq.clear();
+    settingsMarkStart();
+}
+static void lpSave() { settingsSave(); saveFlush(); InterlockedExchange(&g_updSwap, 0); } // saveFlush è l'uscita: lo scambio si riapre per la prova
+static DWORD WINAPI lpLockThread(void* p) { // tiene il file per 40 ms (l'antivirus)
+    HANDLE h = CreateFileW((const wchar_t*)p, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    SetEvent(g_lpLocked);
+    if (h != INVALID_HANDLE_VALUE) { Sleep(40); CloseHandle(h); }
+    return 0;
+}
+static void lpSettings() {
+    std::wstring f = g_lpDir + L"\\" ZF_ID L"\\impostazioni.txt";
+    std::vector<std::wstring> lines;
+    // 1-3: assente, vuoto, leggibile
+    DeleteFileW(f.c_str());
+    lpCheck("file assente letto", settingsRead(lines) && lines.empty());
+    lpWrite(f, "");
+    lines.clear();
+    lpCheck("file vuoto letto", settingsRead(lines) && lines.empty());
+    lpWrite(f, "dimensione=15\r\n");
+    lines.clear();
+    lpCheck("file leggibile letto", settingsRead(lines) && lines.size() == 1);
+    // 4: bloccato per un attimo
+    g_lpLocked = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE th = CreateThread(nullptr, 0, lpLockThread, (void*)f.c_str(), 0, nullptr);
+    WaitForSingleObject(g_lpLocked, 2000);
+    lines.clear();
+    lpCheck("bloccato per un attimo, riprovato", settingsRead(lines) && lines.size() == 1);
+    WaitForSingleObject(th, 2000);
+    CloseHandle(th);
+    CloseHandle(g_lpLocked);
+    // 5 e 10: bloccato oltre le riprove; il file resta com'era, anche con una modifica prima e dopo
+    const std::string user = "dimensione=17\r\ntema=chiaro\r\naggiornamenti=0\r\n";
+    lpWrite(f, user);
+    HANDLE hold = CreateFileW(f.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    lines.clear();
+    lpFresh();
+    bool read = settingsRead(lines);
+    CloseHandle(hold);
+    lpCheck("bloccato: esito non letto", !read);
+    F.px = 14;
+    lpSave(); // una modifica prima dell'arrivo
+    settingsLoaded(lines, read);
+    F.px = 16;
+    lpSave(); // e una dopo
+    lpCheck("bloccato: file intatto", lpRead(f) == user);
+    // 5, h-j: senza il file, niente controllo automatico (il manuale sì)
+    U.base = g_lpDir + L"\\non-c-e";
+    UI.mainInstance = true;
+    UI.updLast = 0;
+    updCheck(false);
+    lpCheck("non letto: niente controllo automatico", updRead() == UP_IDLE);
+    U.base.clear();
+    // 6: oltre 1 MB
+    std::string big = user;
+    big.resize((1 << 20) + 10, 'x');
+    lpWrite(f, big);
+    lines.clear();
+    lpFresh();
+    read = settingsRead(lines);
+    settingsLoaded(lines, read);
+    F.px = 14;
+    lpSave();
+    lpCheck("oltre 1 MB: file intatto", !read && lpRead(f).size() == big.size());
+    // 7, 8, 9, 13: rovinato e di una versione più nuova
+    lpWrite(f, "riga senza uguale\r\n\x01\x02=zz\r\n=senza chiave\r\ndimensione=15\r\nnuova_chiave=valore con spazi\r\ncolonna_nuova=77\r\n"
+               "griglia_dimensione=1\r\naggiornamenti_beta=1\r\ntema=arcobaleno\r\n");
+    lines.clear();
+    lpFresh();
+    read = settingsRead(lines);
+    settingsLoaded(lines, read);
+    F.px = 16;
+    lpSave();
+    std::string d = lpRead(f);
+    lpCheck("rovinato: righe senza chiave tolte", d.find("senza uguale") == std::string::npos && d.find("=zz") == std::string::npos && d.find("senza chiave") == std::string::npos);
+    lpCheck("chiave sconosciuta resta", d.find("nuova_chiave=valore con spazi\r\n") != std::string::npos);
+    lpCheck("colonna sconosciuta resta", d.find("colonna_nuova=77\r\n") != std::string::npos);
+    lpCheck("chiave di prima resta", d.find("griglia_dimensione=1\r\n") != std::string::npos);
+    lpCheck("conservate prima delle correnti", d.find("nuova_chiave=") < d.find("dimensione=16\r\n") && d.find("griglia_dimensione=") < d.find("dimensione=16\r\n"));
+    lpCheck("chiave nota aggiornata, una volta", lpCount(d, "dimensione=16\r\n") == 1 && lpCount(d, "\ndimensione=") + (d.rfind("dimensione=", 0) == 0) == 1);
+    lpCheck("valore nuovo di una chiave nota: sostituito", d.find("tema=arcobaleno") == std::string::npos && d.find("tema=sistema\r\n") != std::string::npos);
+    lpSave();
+    lpCheck("due salvataggi: niente doppioni", lpCount(lpRead(f), "nuova_chiave=") == 1);
+    UI.updBeta = -1;
+    lpSave();
+    lpCheck("riga omessa apposta non ricompare", lpRead(f).find("aggiornamenti_beta") == std::string::npos);
+    // 12: un'impostazione da un'altra finestra in una che non ha letto
+    lpWrite(f, user);
+    hold = CreateFileW(f.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    lines.clear();
+    lpFresh();
+    read = settingsRead(lines);
+    CloseHandle(hold);
+    settingsLoaded(lines, read);
+    settingsFromOther(new std::string("animazioni=0\r\n"), 1);
+    lpSave();
+    lpCheck("da un'altra finestra: applicata, non scritta", !UI.animations && lpRead(f) == user);
+    // 11: cartella dei dati assente
+    SetEnvironmentVariableW(L"APPDATA", nullptr);
+    lines.clear();
+    lpCheck("senza APPDATA vale assente", settingsRead(lines) && lines.empty());
+    SetEnvironmentVariableW(L"APPDATA", g_lpDir.c_str());
+}
+
+// updStartup e il primo giro del timer: il tempo, in ms, fino a WM_TIMER di TIMER_UPD; -1 se non arriva entro 4,5 s.
+// lastAgo: quanti secondi fa l'ultimo controllo (negativo: nel futuro; LLONG_MAX: mai). before: le
+// impostazioni arrivano prima di updStartup
+static double lpFirstTick(long long lastAgo, bool before) {
+    lpFresh();
+    UI.mainInstance = true;
+    std::vector<std::wstring> lines;
+    if (lastAgo != LLONG_MAX) lines.push_back(L"aggiornamenti_ultimo=" + std::to_wstring(unixNow() - lastAgo));
+    KillTimer(UI.hwnd, TIMER_UPD);
+    if (before) settingsLoaded(lines);
+    double t0 = nowMs();
+    updStartup();
+    if (!before) settingsLoaded(lines);
+    MSG m;
+    double out = -1;
+    while (nowMs() - t0 < 4500) {
+        if (PeekMessageW(&m, UI.hwnd, WM_TIMER, WM_TIMER, PM_REMOVE) && m.wParam == TIMER_UPD) { out = nowMs() - t0; break; }
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, 20, QS_TIMER);
+    }
+    KillTimer(UI.hwnd, TIMER_UPD);
+    return out;
+}
+static void lpUpdates() {
+    HWND keep = UI.hwnd;
+    UI.hwnd = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+    // updStartup fa la pulizia accanto all'exe: qui ne ha uno finto nella cartella della prova, non quello vero
+    g_exeRestored = g_lpDir + L"\\finto.exe";
+    InterlockedExchange(&g_updRestored, 1);
+    auto soon = [](double ms) { return ms >= 0 && ms < 4500; };
+    lpCheck("mai controllato: presto", soon(lpFirstTick(LLONG_MAX, false)));
+    lpCheck("vecchio, impostazioni dopo: presto", soon(lpFirstTick(2 * 24 * 3600, false)));
+    lpCheck("vecchio, impostazioni prima: presto", soon(lpFirstTick(2 * 24 * 3600, true)));
+    lpCheck("nel futuro: presto", soon(lpFirstTick(-30 * 24 * 3600, false)));
+    lpCheck("recente: non presto", lpFirstTick(3600, false) < 0);
+    UI.updLast = unixNow() + 30 * 24 * 3600;
+    lpCheck("data futura: non si mostra", updLastText().empty());
+    UI.updLast = unixNow() - 3600;
+    lpCheck("data passata: si mostra", !updLastText().empty());
+    DestroyWindow(UI.hwnd);
+    UI.hwnd = keep;
+    InterlockedExchange(&g_updRestored, 0);
+}
+
+// Lo scambio dell'exe: exe finti (copie di programmi di Windows) in una cartella della prova
+static bool lpRun(const std::wstring& exe, PROCESS_INFORMATION& pi) {
+    std::wstring cmd = L"\"" + exe + L"\" -n 30 127.0.0.1";
+    STARTUPINFOW si = { sizeof(si) };
+    return CreateProcessW(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi) != 0;
+}
+static void lpKill(PROCESS_INFORMATION& pi) {
+    TerminateProcess(pi.hProcess, 0);
+    WaitForSingleObject(pi.hProcess, 5000);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+static void lpClear(const std::wstring& dir) {
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        std::wstring p = dir + L"\\" + fd.cFileName;
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) { SetFileAttributesW(p.c_str(), FILE_ATTRIBUTE_NORMAL); DeleteFileW(p.c_str()); }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
+static volatile LONG g_lpStop = 0, g_lpMissing = 0;
+static DWORD WINAPI lpWatchThread(void* p) {
+    while (!g_lpStop)
+        if (GetFileAttributesW((const wchar_t*)p) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND) InterlockedIncrement(&g_lpMissing);
+    return 0;
+}
+static DWORD WINAPI lpReleaseThread(void* ms) { Sleep((DWORD)(uintptr_t)ms); InterlockedExchange(&g_updSwap, 0); return 0; }
+static void lpSwap() {
+    std::wstring dir = g_lpDir + L"\\scambio", exe = dir + L"\\app.exe", tmp = exe + L".nuovo", old = dir + L"\\app.old.exe";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    wchar_t sys[MAX_PATH];
+    GetSystemDirectoryW(sys, MAX_PATH);
+    std::wstring ping = std::wstring(sys) + L"\\PING.EXE";
+    // s1: il nome dell'exe non manca mai (un thread lo guarda mentre si scambia 200 volte)
+    lpClear(dir);
+    lpWrite(exe, "versione 0");
+    InterlockedExchange(&g_lpStop, 0);
+    InterlockedExchange(&g_lpMissing, 0);
+    HANDLE th = CreateThread(nullptr, 0, lpWatchThread, (void*)exe.c_str(), 0, nullptr);
+    bool all = true;
+    for (int i = 1; i <= 200; i++) {
+        lpWrite(tmp, "versione " + std::to_string(i));
+        all = updReplaceExe(exe, tmp) && all;
+    }
+    InterlockedExchange(&g_lpStop, 1);
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    lpCheck("200 scambi riusciti", all && lpRead(exe) == "versione 200" && lpRead(old) == "versione 199");
+    lpCheck("il nome dell'exe non manca mai", g_lpMissing == 0);
+    // Il file nuovo è sparito (la quarantena dell'antivirus): niente rinomine, l'exe non si tocca
+    DeleteFileW(tmp.c_str());
+    InterlockedExchange(&g_lpStop, 0);
+    InterlockedExchange(&g_lpMissing, 0);
+    th = CreateThread(nullptr, 0, lpWatchThread, (void*)exe.c_str(), 0, nullptr);
+    bool none = true;
+    for (int i = 0; i < 200; i++) none = !updReplaceExe(exe, tmp) && none;
+    InterlockedExchange(&g_lpStop, 1);
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    lpCheck("nuovo sparito: l'exe non si tocca", none && g_lpMissing == 0 && lpRead(exe) == "versione 200");
+    // s2, s3: exe in uso; poi la copia di prima in uso
+    lpClear(dir);
+    CopyFileW(ping.c_str(), exe.c_str(), FALSE);
+    PROCESS_INFORMATION a, b;
+    bool ra = lpRun(exe, a);
+    lpWrite(tmp, "nuovo");
+    double at = nowMs();
+    bool replaced = updReplaceExe(exe, tmp);
+    double swapMs = nowMs() - at;
+    hitchLog("misura: scambio con l'exe in uso", 0, swapMs);
+    lpCheck("exe in uso: sostituito", ra && replaced && lpRead(exe) == "nuovo" && lpRead(old) == lpRead(ping));
+    // Il ripiego arriva solo dopo tutte le riprove: più breve di così, è passata la rinomina unica
+    lpCheck("exe in uso: con una sola rinomina", swapMs < (double)ui::UPD_SWAP_TRIES * ui::SAVE_RETRY);
+    CopyFileW(ping.c_str(), tmp.c_str(), FALSE);
+    bool again = updReplaceExe(exe, tmp); // la copia di prima è in uso: se ne fa un'altra
+    bool rb = lpRun(exe, b);
+    lpWrite(tmp, "terzo");
+    again = updReplaceExe(exe, tmp) && again;
+    WIN32_FIND_DATAW fd;
+    int olds = 0;
+    HANDLE f = FindFirstFileW((dir + L"\\app.old*.exe").c_str(), &fd);
+    if (f != INVALID_HANDLE_VALUE) { do olds++; while (FindNextFileW(f, &fd)); FindClose(f); }
+    lpCheck("copia di prima in uso: un'altra", rb && again && lpRead(exe) == "terzo" && olds >= 2);
+    if (ra) lpKill(a);
+    if (rb) lpKill(b);
+    // s4: senza collegamenti fisici (FAT): due rinomine
+    lpClear(dir);
+    lpWrite(exe, "uno");
+    lpWrite(tmp, "due");
+    lpCheck("senza collegamenti: sostituito", updReplaceExe(exe, tmp, false) && lpRead(exe) == "due" && lpRead(old) == "uno");
+    // s5: la sostituzione in un passo è rifiutata (exe in sola lettura): due rinomine
+    lpClear(dir);
+    lpWrite(exe, "uno");
+    lpWrite(tmp, "due");
+    SetFileAttributesW(exe.c_str(), FILE_ATTRIBUTE_READONLY);
+    lpCheck("sostituzione rifiutata: sostituito", updReplaceExe(exe, tmp) && lpRead(exe) == "due");
+    // s6: il file nuovo c'è ma non si rinomina (tenuto aperto senza condividere la cancellazione): anche
+    // le due rinomine falliscono alla seconda, e l'exe torna al suo nome
+    lpClear(dir);
+    lpWrite(exe, "uno");
+    lpWrite(tmp, "due");
+    HANDLE held = CreateFileW(tmp.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    lpCheck("scambio fallito: exe com'era", held != INVALID_HANDLE_VALUE && !updReplaceExe(exe, tmp) && lpRead(exe) == "uno");
+    if (held != INVALID_HANDLE_VALUE) CloseHandle(held);
+    DeleteFileW(tmp.c_str());
+    // s7: l'uscita aspetta lo scambio in corso (300 ms), e saveFlush è l'uscita
+    InterlockedExchange(&g_updSwap, 1);
+    th = CreateThread(nullptr, 0, lpReleaseThread, (void*)(uintptr_t)300, 0, nullptr);
+    double t0 = nowMs();
+    saveFlush();
+    double took = nowMs() - t0;
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    lpCheck("l'uscita aspetta lo scambio", took >= 250 && took < 2000);
+    // s8: dopo l'uscita lo scambio non parte, e il file nuovo si toglie
+    lpWrite(tmp, "due");
+    lpCheck("dopo l'uscita niente scambio", !updReplaceExe(exe, tmp) && lpRead(exe) == "uno" && !lpExists(tmp));
+    // s7 bis: uno scambio che non finisce si aspetta al massimo 5 s
+    InterlockedExchange(&g_updSwap, 1);
+    t0 = nowMs();
+    updExitWait();
+    took = nowMs() - t0;
+    lpCheck("attesa massima all'uscita", took >= 4000 && took < 7000);
+    InterlockedExchange(&g_updSwap, 0);
+    // s10: interrotto tra le due rinomine: resta .old e .nuovo, lanciando .old si ripristina
+    auto recover = [&](const wchar_t* oldName, bool primary, bool nuovo) {
+        lpClear(dir);
+        std::wstring o = dir + L"\\" + oldName;
+        lpWrite(o, "vecchio");
+        if (primary) lpWrite(exe, "nuovo");
+        if (nuovo) lpWrite(tmp, "nuovo");
+        return !updRecover(o).empty();
+    };
+    lpCheck("interrotto: nome ripristinato", recover(L"app.old.exe", false, true) && lpRead(exe) == "vecchio" && !lpExists(tmp) && !lpExists(old));
+    lpCheck("interrotto, copia numerata: ripristinato", recover(L"app.old-123.exe", false, true) && lpRead(exe) == "vecchio");
+    lpCheck("l'exe c'è: niente", !recover(L"app.old.exe", true, true) && lpRead(exe) == "nuovo" && lpExists(old));
+    lpCheck("senza .nuovo: niente", !recover(L"app.old.exe", false, false) && lpExists(old));
+    lpCheck("non è una copia di prima: niente", !recover(L"app-old.exe", false, true));
+    // La pulizia dopo il primo frame (updCleanRun), con una finestra che riceve il suo avviso: -1 se non ne manda
+    HWND w = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+    auto clean = [&](const std::wstring& run) {
+        std::unique_ptr<UpdClean> c(new UpdClean{ w, run, 0 });
+        updCleanRun(std::move(c));
+        MSG m;
+        return PeekMessageW(&m, w, WM_APP_UPDCLEAN, WM_APP_UPDCLEAN, PM_REMOVE) ? (int)m.wParam : -1;
+    };
+    lpClear(dir);
+    lpWrite(exe, "nuovo");
+    lpWrite(old, "vecchio");
+    lpCheck("dopo uno scambio: copia tolta, avviso", clean(exe) == 0 && !lpExists(old));
+    // Interrotto tra il collegamento e la rinomina: .old è un secondo nome dell'exe di prima, che c'è
+    lpClear(dir);
+    lpWrite(exe, "vecchio");
+    CreateHardLinkW(old.c_str(), exe.c_str(), nullptr);
+    lpWrite(tmp, "nuovo");
+    lpCheck("interrotto prima della rinomina: senza avviso", clean(exe) == -1 && !lpExists(old) && !lpExists(tmp) && lpRead(exe) == "vecchio");
+    // Dopo il ripristino exePath() dice il nome che l'exe ha adesso, non quello con cui è partito
+    lpClear(dir);
+    lpWrite(old, "vecchio");
+    lpWrite(tmp, "nuovo");
+    lpCheck("ripristino: avvisato", clean(old) == 2);
+    lpCheck("ripristino: exePath dice il nome nuovo", exePath() == exe);
+    InterlockedExchange(&g_updRestored, 0);
+    DestroyWindow(w);
+    lpClear(dir);
+    RemoveDirectoryW(dir.c_str());
+}
+static void readsProbe() {
+    wchar_t tmp[MAX_PATH], old[MAX_PATH];
+    DWORD n = GetTempPathW(MAX_PATH, tmp), oldN = GetEnvironmentVariableW(L"APPDATA", old, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
+    g_lpDir = std::wstring(tmp, n) + L"z-prova-letture-" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(g_lpDir.c_str(), nullptr);
+    CreateDirectoryW((g_lpDir + L"\\" ZF_ID).c_str(), nullptr);
+    SetEnvironmentVariableW(L"APPDATA", g_lpDir.c_str());
+    lpSettings();
+    lpUpdates();
+    lpSwap();
+    saveFlush();
+    lpClear(g_lpDir + L"\\" ZF_ID);
+    RemoveDirectoryW((g_lpDir + L"\\" ZF_ID).c_str());
+    RemoveDirectoryW(g_lpDir.c_str());
+    SetEnvironmentVariableW(L"APPDATA", oldN && oldN < MAX_PATH ? old : nullptr);
+}
+
 // --- avvio (core/avvio.cpp) -----------------------------------------------------------------------
 // --prova-scrittura-vuota (prompt 150): senza cartella dei dati (APPDATA tolta) una scrittura con MergeWrite
 // dice comunque l'esito, done(false) senza make; e il registro ha una riga sola per nome finché l'esito non
@@ -2974,6 +3356,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
     bool writeEmpty = false, wordRows = false; // --prova-scrittura-vuota, --parola
+    bool readsRun = false; // --prova-letture (prompt 235)
     bool colProbe = false; // --prova-colonne
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
@@ -3034,6 +3417,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--gpu=hw")) g_gpuPref = GPU_HW;
         if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-scrittura-vuota")) writeEmpty = true;
+        if (!wcscmp(__wargv[i], L"--prova-letture")) readsRun = true;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
         if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
     }
@@ -3097,6 +3481,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     tableWinInit(kCols, *t_mini);
     t_ui = t_mini;
     coreStateNew();
+    if (readsRun) { // senza finestra né Direct3D
+        winsInit();
+        readsProbe();
+        logFlush();
+        return 0;
+    }
     if (noSide) UI.sidebar.visible = false;
     UI.inst = inst;
     UI.stMain = winAgeMs();

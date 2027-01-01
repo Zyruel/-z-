@@ -138,6 +138,9 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
     (`SAVE_TRIES` − 1) × `SAVE_RETRY` = 80 ms per file; `profili.txt` può aspettare anche il
     mutex delle altre finestre (`PROFILE_LOCK_WAIT`, 1 s) e la sua rilettura (altri 80 ms). Un
     tentativo solo perderebbe l'ultima modifica, e lì nessuno aspetta la finestra.
+  - lo scambio dell'exe in corso, all'uscita (`updExitWait`, l'ultima cosa di `saveFlush`): al massimo
+    `UPD_EXIT_WAIT` (5 s), controllando ogni `UPD_EXIT_POLL` (10 ms). Senza scambio niente; se il
+    tempo passa, nel registro «uscita: scambio dell'exe non finito».
   - il contesto Direct3D preso da un'altra finestra (`CtxLock`, sezione "Avvio, finestra e
     rendering"): al più un suo frame, con il suo Present e, con F12 aperto, la sua attesa della GPU
     (0,17 ms al 90% con due finestre che scorrono insieme; in F12 e nel registro); anche
@@ -470,8 +473,8 @@ le sue prove (`--prova-…`) e ne controlla le righe del registro.
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
 | `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, opzioni o avviso del launcher…); prima di `core/windows.cpp` |
 | `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge`), `WinStart` e il posto (`placeParse`, `placeText`, `winPlaceSet`, `winPutBehind`); le finestre per il riavvio (`winsSerialize`) e il messaggio alle altre del processo (`othersPost`) |
-| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), la lettura riprovata di un file che non si apre (`readDataRetry`, su un thread), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, barra laterale solo con `core/sidebar.cpp` incluso prima, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
-| `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
+| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), la lettura riprovata di un file che non si apre (`readDataRetry`, su un thread), il tema (`themeStart`, `themeApply`), `impostazioni.txt` (`settingsRead`: un file che c'è e non si legge non si riscrive, e le righe sconosciute restano): le chiavi del motore (dimensione, carattere, tema, animazioni, barra laterale solo con `core/sidebar.cpp` incluso prima, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
+| `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe (attesa all'uscita e ripristino di uno interrotto), riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
 | `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti; dopo il primo frame attiva la finestra comparsa senza attivarsi (`UI.activateLater`) |
 | `core/avvio.cpp` | l'avvio di una finestra, con l'ordine delle chiamate che resta a `main.cpp`: DPI (`enableDpiAwareness`, che usa anche `launcher.cpp`), `d3d11.dll` su un thread (`d3dPreloadStart`), la classe della finestra con quella della swapchain (`winClassRegister`), come la chiede chi avvia (`startShow`), la comparsa senza attivarsi (`winShowFirst`), la breve attesa delle prime letture (`firstWait`, `FIRST_WAIT`), i quantili di `--prova-avvio` (`probeQuantile`). Dopo `core/loop.cpp` |
@@ -5012,10 +5015,16 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
 opzioni `aggiornamenti` e `aggiornamenti_beta`; icona di stato in `DESIGN.md`, "Versione e
 aggiornamento").
 
-- **Quando:** `UPD_DELAY` (30 s) dopo il primo frame, e poi ogni `UPD_TICK` (un'ora) se l'ultimo
-  controllo (`aggiornamenti_ultimo`) ha più di `UPD_EVERY` (un giorno), la finestra principale fa
-  partire un thread a priorità bassa (`updCheck`). Il thread dell'interfaccia riceve solo il
-  risultato (`WM_APP_UPDATE`, con un contatore di generazione).
+- **Quando:** `UPD_DELAY` (30 s) dopo il primo frame, e poi ogni `UPD_TICK` (un'ora), la finestra
+  principale fa partire un thread a priorità bassa (`updCheck`) se il controllo è dovuto (`updDue`):
+  mai fatto, più vecchio di `UPD_EVERY` (un giorno) o in una data futura (`aggiornamenti_ultimo`).
+  Il thread dell'interfaccia riceve solo il risultato (`WM_APP_UPDATE`, con un contatore di
+  generazione).
+  - **In ritardo:** il primo giro si anticipa a `UPD_DELAY_SOON` (3 s), per chi tiene l'app pochi
+    secondi (`updSchedule`, quando ci sono il primo frame e `impostazioni.txt`). Prima del primo
+    frame non si aggiunge niente.
+  - Il controllo automatico non parte se non si sa che è acceso: `impostazioni.txt` non ancora
+    arrivato, o segnalato come non letto (`settingsLoaded`).
 - **Controllo:** chiede all'API pubblica di GitHub le Release del repository della suite (`ZF_REPO`,
   `app/z-f/id.h`), senza login, con WinHTTP (a caricamento ritardato), il proxy del sistema e tempi
   massimi `UPD_TIMEOUT` (10 s) e `UPD_TIMEOUT_READ` (30 s per leggere). Una GET che finisce con
@@ -5043,13 +5052,28 @@ aggiornamento").
   controlla dimensione, impronta SHA-256 (il `digest` che GitHub dà per ogni file) e firma ECDSA
   P-256 con la chiave pubblica che [z]f contiene (CNG, `bcrypt.dll`, a caricamento ritardato). La
   chiave privata sta solo sul PC di chi pubblica, cifrata con DPAPI (`strumenti\firma.cpp`).
-- **Scambio**, sullo stesso disco: `z-f.exe.nuovo` accanto all'exe, `z-f.exe` → `z-f.old.exe`
-  (un exe in esecuzione si rinomina), `z-f.exe.nuovo` → `z-f.exe`; se il secondo passo fallisce
-  si rimette il primo. Un'altra finestra che controlla dopo lo scambio trova
-  già sul disco l'exe giusto (l'impronta coincide con quella pubblicata). Dopo il primo frame
-  (`updStartup`) la versione nuova cancella `z-f.old.exe` su un thread e dice "Aggiornato a [z]f …". Dopo "Aggiorna" la versione di prima la lancia mentre sta
-  ancora uscendo, e finché il suo processo c'è il suo exe non si può cancellare: il thread aspetta
-  che esca, al massimo `UPD_OLD_WAIT` (10 s).
+- **Scambio** (`updReplaceExe`), sullo stesso disco: `z-f.exe.nuovo` accanto all'exe, scritto
+  fino al disco (`FlushFileBuffers`); `z-f.old.exe` diventa un secondo nome (collegamento fisico)
+  di `z-f.exe`, e una sola rinomina mette il nuovo al posto di `z-f.exe`: il nome dell'exe non manca
+  mai. Un'altra finestra che controlla dopo trova già sul disco l'exe giusto (l'impronta coincide).
+  - La rinomina rifiutata per un istante (l'antivirus) si riprova, al massimo `UPD_SWAP_TRIES`
+    volte ogni `SAVE_RETRY`.
+  - Senza collegamenti (FAT, exFAT), o se la rinomina non passa: `z-f.exe` → `z-f.old.exe`, il
+    nuovo → `z-f.exe`, e se il secondo passo fallisce si rimette il primo. Con il file nuovo
+    sparito non si tocca niente.
+  - Con la copia di prima ancora in uso se ne fa un'altra, `z-f.old-<tick>.exe`.
+- **Scambio interrotto** (PC spento):
+  - tra il collegamento e la rinomina restano l'exe di prima, il suo secondo nome e `.nuovo`: la
+    pulizia li toglie senza avviso;
+  - tra le due rinomine manca `z-f.exe`: chi lancia `z-f.old.exe` lo riporta al suo nome
+    (`updRecover`; da lì `exePath` dice quello), con l'avviso «Ripristinato z-f.exe: riapri
+    l'app».
+- **La versione nuova:** dopo il primo frame (`updStartup`) cancella `z-f.old.exe` su un thread e
+  dice "Aggiornato a [z]f …". Dopo "Aggiorna" la versione di prima la lancia mentre sta ancora
+  uscendo, e finché il suo processo c'è il suo exe non si può cancellare: il thread aspetta che
+  esca, al massimo `UPD_OLD_WAIT` (10 s).
+  - *Misurato* (1/1/2027, programma minimo MSVC, disco locale): lo scambio con l'exe in uso
+    0,8 ms, sul thread.
 - **Cartella protetta (`UP_ADMIN`):** con l'exe in `C:\Program Files\…` scrivere `z-f.exe.nuovo` dà
   "accesso negato" (solo quello: un disco pieno o un antivirus restano `UP_MANUAL`). L'exe, già
   verificato in memoria (dimensione, impronta, firma), si scrive in
@@ -5237,6 +5261,12 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   `profili_apertura` (`schede` o `finestra`), `aggiornamenti`, `aggiornamenti_beta`,
   `aggiornamenti_ultimo` (e, solo in lettura, `griglia_dimensione` delle versioni fino alla
   1.0.0-beta.5).
+  - Il motore offre `settingsRead`, riprovata, e l'app ne passa l'esito a `settingsLoaded` ([z]f
+    legge ancora con `readDataLines`): con un file che c'è e non si è letto (bloccato oltre le
+    riprove, più di 1 MB) quella finestra non lo riscrive, e avvisa «Impostazioni non lette: non si
+    salvano».
+  - Le righe che questa versione non scrive (di una più nuova, o di prima) restano in testa al file
+    (`settingsUnknown`): `appSettingsText` deve quindi scrivere sempre tutte le sue chiavi.
 - **Il pannello delle opzioni** (`options.cpp`; sezioni e aspetto in `DESIGN.md`, "Pannello delle
   opzioni") le cambia con effetto immediato. In fondo la versione apre la sua Release su GitHub
   (`updOpenRelease`, del motore, su un thread), accanto a un collegamento alla cartella delle
@@ -5342,7 +5372,7 @@ solo al primo uso (`/DELAYLOAD`); anche `d3d11.dll`, ma per un altro motivo: la 
 gli avvii tranne `--icona` (vedi "Il launcher"):
 
 - `winhttp` e `bcrypt` (l'aggiornamento): il primo uso arriva `UPD_DELAY` (30 s) dopo il primo
-  frame;
+  frame, o `UPD_DELAY_SOON` (3 s) con il controllo in ritardo;
 - `shell32` e `ole32` invece si caricano comunque all'avvio, prima del primo frame: `iconInit`
   (`main.cpp`, dopo Direct3D e prima del primo `render`) avvia il thread delle icone per estensione
   (`iconThread`, `IQ_EXT`), che chiama subito `CoInitializeEx` e `SHGetFileInfoW` per preparare le

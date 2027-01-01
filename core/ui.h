@@ -168,11 +168,14 @@ struct UiState {
     // finestra con un numero più piccolo è più vecchia e non vale (settingsFromOther)
     std::unordered_map<std::string, uint64_t> setSeq;
     bool setRead = false;             // impostazioni.txt arrivato, o non letto (settingsLoaded): da qui settingsSave lo scrive
+    bool setBad = false;              // impostazioni.txt c'è e non si è letto: non si riscrive, e niente controllo automatico
+    std::string setExtra;             // le righe del file che questa versione non scrive: restano in testa (settingsSave)
 
     // Aggiornamento (update.cpp), in impostazioni.txt
     bool updAuto = true;       // aggiornamenti: controllo automatico una volta al giorno
     int updBeta = -1;          // aggiornamenti_beta: 1 anche le beta, 0 solo le stabili, -1 come la versione in uso
     long long updLast = 0;     // ultimo controllo riuscito, secondi Unix
+    bool updArmed = false;     // updStartup fatto e il primo giro del timer ancora da venire: settingsLoaded lo può anticipare
     bool mainInstance = false; // finestra principale, la prima del processo principale: controlla gli aggiornamenti (in [z]f legge anche schede.txt)
     DWORD restartPid = 0;      // avviata da un aggiornamento (--riavvio=<pid>): lo stato delle finestre è in riavvio-<pid>.txt
     bool restartOnExit = false; // aggiornamento: uscendo, l'app si riapre con l'exe nuovo (restartBegin)

@@ -12,12 +12,13 @@
 //   barra_laterale_larghezza=210  la sua larghezza in pixel a scala 100% (della finestra)
 //                          le due solo se l'app compila core/sidebar.cpp (ZF_SIDEBAR): in un'altra,
 //                          una riga rimasta nel file va all'app come ogni chiave che non conosce e
-//                          sparisce al primo salvataggio
+//                          resta nel file
 //   aggiornamenti=1        0: niente controllo automatico degli aggiornamenti (in [z]f il clic sull'icona accanto alla versione, nelle opzioni, controlla lo stesso)
 //   aggiornamenti_beta=1   anche le beta; senza la riga: sì se la versione in uso è una beta
 //   aggiornamenti_ultimo=0 ultimo controllo degli aggiornamenti (secondi dal 1970): uno al giorno
-// Il file lo legge l'app su un thread (il thread UI non tocca il disco) e lo dà a settingsLoaded; si
-// salva su un thread a parte, scrivendo un file temporaneo e rinominandolo.
+// Il file lo legge l'app su un thread (il thread UI non tocca il disco) con settingsRead e lo dà, con
+// l'esito, a settingsLoaded; si salva su un thread a parte, scrivendo un file temporaneo e rinominandolo.
+// Un file che c'è e non si è letto non si riscrive. Le chiavi che questa versione non conosce restano.
 
 // Per core/sidebar.cpp, che lo trova già definito se è incluso dopo (#error): le chiavi della barra
 // laterale in settingsText e settingsApply dipendono da ZF_SIDEBAR, e un ordine sbagliato le toglierebbe
@@ -98,6 +99,16 @@ static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, b
     if (err) *err = ok ? 0 : last;
     if (tries) *tries = failed;
     return ok;
+}
+
+// impostazioni.txt per l'avvio di una finestra, su un thread: riprovata, intera. false se il file c'è ma
+// non si è letto (lines vuoto): si passa a settingsLoaded, che da lì non lo riscrive più. Un file che
+// non c'è è letto (predefiniti)
+[[maybe_unused]] static bool settingsRead(std::vector<std::wstring>& lines) {
+    DWORD err = 0;
+    if (readDataRetry(L"impostazioni.txt", lines, true, &err)) return true;
+    hitchLog("impostazioni.txt non letto", err, 0);
+    return false;
 }
 
 // --- salvataggio asincrono: per ogni file vale l'ultima versione richiesta ----------------------
@@ -220,8 +231,12 @@ static DWORD WINAPI saveThread(void* flush) {
 // All'uscita, dopo il ciclo dei messaggi (la finestra non c'è più, nessuno aspetta): il ritorno da
 // wWinMain chiuderebbe il processo con i thread di salvataggio appena partiti, e l'ultima modifica
 // (un'operazione sui file finita mentre la finestra si chiudeva) andrebbe persa.
+// Dopo le scritture aspetta anche lo scambio dell'exe di un aggiornamento in corso (updExitWait): è l'ultima
+// cosa prima della fine del processo, e uscire a metà dello scambio potrebbe lasciare l'app senza exe
+static void updExitWait(); // core/update.cpp, dopo
 static void saveFlush() {
     saveThread((void*)1); // g_writeLock aspetta la scrittura in corso; poi scrive quello che resta
+    updExitWait();
 }
 
 // Una volta per processo, prima della prima finestra
@@ -405,7 +420,13 @@ static void settingsShare(const std::string& shared) {
 static void settingsSave() {
     appSettingsSaving();
     std::string shared, d = settingsText(&shared);
-    if (UI.setRead) { settingsShare(shared); saveDataAsync(L"impostazioni.txt", std::move(d)); return; }
+    if (UI.setRead) {
+        settingsShare(shared); // le altre finestre le hanno lo stesso, anche se questa non scrive
+        // Un file che c'è e non si è letto non si riscrive: i predefiniti cancellerebbero quelli dell'utente
+        // Le righe conservate vanno prima: si applicano in ordine, e una chiave vecchia non deve vincere
+        if (!UI.setBad) saveDataAsync(L"impostazioni.txt", UI.setExtra + d);
+        return;
+    }
     for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
         std::string line = d.substr(i, e - i);
         if (UI.setStart.find("\r\n" + line + "\r\n") != std::string::npos) continue; // come all'avvio
@@ -469,11 +490,39 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
     return changed;
 }
 
-// impostazioni.txt letto (o non letto: lines vuoto): i valori del file, con sopra quelli cambiati
-// dall'utente prima del suo arrivo. Da qui settingsSave scrive il file. true se il carattere è
-// cambiato (va ricreato)
-static bool settingsLoaded(const std::vector<std::wstring>& lines) {
+// Una chiave "plausibile": lettere, cifre, _ . -, al massimo 64. Tutto il resto di un file rovinato
+// (righe senza "=", byte a caso) non è di nessuna versione e non si conserva
+static bool settingsKeyOk(const std::wstring& k) {
+    if (k.empty() || k.size() > 64) return false;
+    for (wchar_t c : k)
+        if (!((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || c == L'_' || c == L'.' || c == L'-')) return false;
+    return true;
+}
+
+// Le righe di lines che questa versione non scrive (di una più nuova, o di una vecchia): settingsSave
+// le rimette in testa al file, come sono. Le chiavi che l'app scrive devono esserci sempre in
+// appSettingsText, se no una tolta apposta tornerebbe da qui; la sola del motore scritta a condizione è
+// aggiornamenti_beta
+static std::string settingsUnknown(const std::vector<std::wstring>& lines) {
+    std::string known = "\r\n" + settingsText(), out;
+    for (const std::wstring& l : lines) {
+        size_t eq = l.find(L'=');
+        if (eq == std::wstring::npos) continue;
+        std::wstring k = l.substr(0, eq);
+        if (!settingsKeyOk(k) || k == L"aggiornamenti_beta") continue;
+        if (known.find("\r\n" + toUtf8(k) + "=") == std::string::npos) out += toUtf8(l) + "\r\n";
+    }
+    return out;
+}
+
+static void updSchedule(); // core/update.cpp, dopo
+
+// impostazioni.txt letto (read), o non letto perché c'è e non si apre (read false, lines vuoto: da
+// settingsRead): i valori del file, con sopra quelli cambiati dall'utente prima del suo arrivo. Da qui
+// settingsSave scrive il file, tranne se non si è letto. true se il carattere è cambiato (va ricreato)
+static bool settingsLoaded(const std::vector<std::wstring>& lines, bool read = true) {
     UI.setRead = true;
+    UI.setBad = !read;
     std::vector<std::wstring> early; // prima di settingsApply, che li sovrascrive
     if (!UI.setEarly.empty()) {
         std::string d = settingsText();
@@ -484,8 +533,11 @@ static bool settingsLoaded(const std::vector<std::wstring>& lines) {
         }
     }
     bool font = settingsApply(lines);
+    UI.setExtra = settingsUnknown(lines);
     UI.setShared.clear();
     settingsText(&UI.setShared); // come le altre finestre: dal file (le chiavi cambiate prima, sotto, partono)
+    if (!read) notice(L"Impostazioni non lette: non si salvano", false);
+    updSchedule(); // ora si sa quando è stato l'ultimo controllo degli aggiornamenti
     if (!early.empty()) {
         font = settingsApply(early) || font;
         settingsSave();

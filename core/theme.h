@@ -300,6 +300,12 @@ constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;
 constexpr int UPD_DELAY_TEST = 2000; // con --aggiorna-da (server di prova)
+// Il primo controllo quando l'ultimo riuscito ha più di UPD_EVERY (o non c'è): dopo il primo frame, così arriva
+// anche a un'app che si tiene aperta pochi secondi (in [z]t la si guarda e si chiude)
+constexpr int UPD_DELAY_SOON = 3000;
+// All'uscita, al massimo tanto per lo scambio dell'exe in corso (updExitWait), guardato ogni UPD_EXIT_POLL ms
+constexpr int UPD_EXIT_WAIT = 5000, UPD_EXIT_POLL = 10;
+constexpr int UPD_SWAP_TRIES = 25; // la rinomina che sostituisce l'exe, ogni SAVE_RETRY: mezzo secondo prima di ripiegare
 constexpr int UPD_OLD_WAIT = 10000;  // dopo "Aggiorna": attesa massima che la versione di prima esca (sul thread)
 constexpr int UPD_VERIFY_TRIES = 5, UPD_VERIFY_WAIT = 400; // lo scambio con i diritti: riletture dell'exe copiato (antivirus) · ms tra l'una e l'altra
 constexpr long long UPD_EVERY = 24 * 3600;
