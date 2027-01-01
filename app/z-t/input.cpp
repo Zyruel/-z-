@@ -1156,6 +1156,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             else unfreezeCheck();
         }
         return 0;
+    case WM_SETTINGCHANGE: // chiaro o scuro cambiato in Windows: con "Come Windows" lo si segue, come in [z]f
+        if (lp && !wcscmp((const wchar_t*)lp, L"ImmersiveColorSet") && UI.theme == THEME_SYSTEM) themeApply();
+        break;
     case WM_ACTIVATE:
         A.active = LOWORD(wp) != WA_INACTIVE;
         // Di ritorno dalle impostazioni di avvio (runSettingsOpen), anche con un'altra parte: la barra laterale conta le accese
