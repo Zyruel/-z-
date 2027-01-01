@@ -95,6 +95,9 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   contiene nel nome, in 3–15 s invece di circa 2 minuti); vuole `build\processo-prova.exe` (`build.bat prova
   prove\processo-prova.cpp user32.lib advapi32.lib`), usa chiavi finte in `HKCU\Software\z-t-prova` e rimette
   `impostazioni.txt` di `z-t-dev`;
+- `a-parte.py <script.py | programma.exe> …`: lancia una prova su un desktop di Windows invisibile, così non prende il
+  fuoco; `--lascia` avvia una finestra, ne scrive il PID e torna. Interrotto, chiude anche ciò che ha avviato. Ogni
+  altra voce di questo elenco che apre finestre si lancia da qui (SKILL.md §2);
 - `zt-avvio-prova.py`: le App di avvio di [z]t, a soli messaggi, con chiavi, cartelle e manifesti finti in
   `HKCU\Software\z-t-prova\avvio` (quelle vere solo lette): sorgenti che non si leggono, server spento, exe del
   comando, app in pacchetto. Vuole `build\z-t-dev.exe` e `build\processo-prova.exe`, senza diritti; circa 3 minuti,
