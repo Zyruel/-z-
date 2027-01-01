@@ -192,6 +192,7 @@ struct Svc {
     std::wstring disp, dispLower; // il nome leggibile ("Spooler di stampa")
     std::wstring desc, account, path; // dalla configurazione, riletta a turno (svcRead)
     DWORD pid = 0;             // il processo che lo ospita, 0 se fermo
+    uint64_t pidGen = 0;       // la lettura che l'ha portato (workGen): una dei processi più vecchia può non averlo ancora
     wchar_t pidText[12] = {};
     uint8_t state = SS_STOP;
     uint8_t start = SV_UNREAD;

@@ -677,7 +677,7 @@ static int detLinkAt(int x, int y) {
     }
     return -1;
 }
-// Clic su un collegamento: Apri percorso, o il cursore alla riga (se il filtro la nasconde lo dice)
+// Clic su un collegamento: Apri percorso, o il cursore alla riga (procGoto, che dice perché non si vede)
 static bool detLinkClick(int x, int y, bool dbl) {
     int i = detLinkAt(x, y);
     if (i < 0) return false;
@@ -687,8 +687,6 @@ static bool detLinkClick(int x, int y, bool dbl) {
     if (l.kind == LINK_FILES) { filesToggle(); return true; }
     auto it = A.byKey.find(l.key); // per chiave: dall'ultimo frame le righe possono essersi compattate
     if (it == A.byKey.end() || A.procs[it->second].gone) { notice(L"Il processo non c'è più", false); return true; }
-    int vi = tableViewIndexOf(A, (int)it->second);
-    if (vi < 0) notice(L"Il filtro nasconde " + A.procs[it->second].name, false);
-    else cursorTo(vi, false);
+    procGoto(it->second);
     return true;
 }

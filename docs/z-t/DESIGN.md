@@ -85,8 +85,8 @@ servizi) e toglie i suoi quattro fastidi:
   barra d'uso delle unità di [z]f: CPU, Memoria (in uso su totale), I/O, Rete. *Proposta: ordine
   delle voci, parole delle etichette, da vedere a schermo.*
   - **Le parti:** Processi, Servizi, App di avvio e Prestazioni. Un clic su una voce mostra la sua
-    parte, con la tabella com'era (ordine, filtro, colonne, selezione; Prestazioni con lo
-    scorrimento com'era); [z]t parte sempre su Processi; le voci non hanno tooltip; il pannello di
+    parte, con la tabella com'era (ordine, filtro, colonne, selezione, e lo scorrimento, anche in
+    Prestazioni); [z]t parte sempre su Processi; le voci non hanno tooltip; il pannello di
     dettaglio c'è solo in Processi. *Deciso.*
   - **Ctrl+1…4** mostrano Processi, Servizi, App di avvio, Prestazioni, come un clic sulla voce
     (in `kKeys`, lo stesso gesto delle schede di [z]f). *Deciso.*

@@ -457,6 +457,7 @@ static void onSvcs(SvcSnap* raw) {
         svcActHold(v, t0);
         if (v.pid != i.pid) {
             v.pid = i.pid;
+            v.pidGen = s->gen;
             _snwprintf(v.pidText, 11, L"%lu", (unsigned long)i.pid);
         }
         if (i.cfg) {
@@ -578,6 +579,9 @@ static void partShow(int p) {
     A.perf.flash.pa = 0;
     if (p == PART_PERF) perfWant(); // la prima apertura: il thread legge anche CPU per processore e GPU
     svcShown(p == PART_SVC);
+    // Lo scorrimento torna com'era, anche col cursore fuori vista: layout e la vista rifatta possono stringerlo su
+    // righe che non ci sono ancora
+    const float scroll = A.scrollTarget;
     layout();
     if (p == PART_PROCS) {
         A.selFlags.resize(A.procs.size(), 0);
@@ -595,7 +599,8 @@ static void partShow(int p) {
         // Una lettura già in corso è di adesso (quella dopo il primo frame): non se ne accoda un'altra
         if (UI.firstFrameDone && !A.runBusy) runAsk();
     }
-    tableEnsureVisible(A, A);
+    A.scrollY = A.scrollTarget = scroll;
+    tableClampScroll(A, A);
     mouseAtCursor();
     UI.dirty = true;
 }
@@ -779,6 +784,18 @@ static void svcCopy() {
     });
 }
 
+// Il cursore alla riga di un processo, con Processi in vista; se non si vede l'avviso dice perché. Il solo punto
+// che ci porta: "Vai al processo" e i collegamenti del pannello di dettaglio
+static void procGoto(uint32_t row) {
+    int vi = tableViewIndexOf(A, (int)row);
+    if (vi >= 0) { cursorTo(vi, false); return; }
+    const std::wstring& name = A.procs[row].name;
+    // groupRows è la vista prima dei gruppi: chi c'è e non si vede sta in un gruppo chiuso
+    if (std::find(A.order.begin(), A.order.end(), row) == A.order.end()) notice(name + L" non è ancora nell'elenco", false);
+    else if (A.groupCol >= 0 && std::find(A.groupRows.begin(), A.groupRows.end(), row) != A.groupRows.end()) notice(L"Un gruppo chiuso nasconde " + name, false);
+    else notice(L"Il filtro nasconde " + name, false);
+}
+
 // "Vai al processo" (menu, doppio clic sulla cella PID): Processi, con il cursore sul processo che ospita il
 // servizio del cursore
 static void svcGotoProc() {
@@ -788,13 +805,9 @@ static void svcGotoProc() {
     const Svc& v = A.svcs[partRef(rows)];
     if (!v.pid) { notice(v.disp + L" è fermo: non ha un processo", false); return; }
     DWORD pid = v.pid;
+    const bool unread = !A.loaded || A.gen < v.pidGen; // le due letture si contano insieme (workGen)
     partShow(PART_PROCS);
-    for (uint32_t r = 0; r < (uint32_t)A.procs.size(); r++) {
-        if (A.procs[r].pid != pid || A.procs[r].gone) continue;
-        int vi = tableViewIndexOf(A, (int)r);
-        if (vi < 0) notice(L"Il filtro nasconde " + A.procs[r].name, false);
-        else cursorTo(vi, false);
-        return;
-    }
-    notice(L"Il processo " + std::to_wstring(pid) + L" non c'è più", false);
+    for (uint32_t r = 0; r < (uint32_t)A.procs.size(); r++)
+        if (A.procs[r].pid == pid && !A.procs[r].gone) { procGoto(r); return; }
+    notice(L"Il processo " + std::to_wstring(pid) + (unread ? L" non è ancora nell'elenco" : L" non c'è più"), false);
 }
