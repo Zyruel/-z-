@@ -10,7 +10,7 @@
 | [226 · Motore: le tre voci da sistemare](226-motore-da-sistemare.md) | pronto | — | — |
 | [227 · [z]f: «Vai a» sullo zip e le due scelte del confronto](227-zf-da-sistemare.md) | pronto | 226 | — |
 | [228 · `prove/scadute.py`: le prove a mano scadute](228-prove-scadute.md) | pronto | — | — |
-| [234 · [z]t: le otto prove a PC libero](234-zt-prove-pc-libero.md) | pronto | 233 | — |
+| [234 · [z]t: le otto prove a PC libero](234-zt-prove-pc-libero.md) | in corso | 233 | — |
 
 ## Il modello
 
