@@ -1,5 +1,5 @@
 # 236 · [z]t: un'azione tocca solo la riga scelta
-Stato: pronto · Dopo: le app in pacchetto · In parallelo con: 235 · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: pronto · Dopo: le app in pacchetto · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Nessuna azione arriva a un processo o a un servizio che non è stato scelto, e l'esito dice il vero.
@@ -13,6 +13,9 @@ L'analisi. DESIGN di [z]t §4 e §5. `app/z-t/azioni.cpp`, `procs.cpp` (`procsVi
 `servizi.cpp` (`partSelRows`, `partRebuild`), `run.cpp`, `input.cpp` (tasti, menu, filtro).
 
 ## Da fare
+0. `git merge dev-core` (il motore del 235) e, in un commit suo, la voce «[z]t: lo stesso per `impostazioni.txt`» di
+   `docs/z-f/da-sistemare.md`: `setLoadRun` legge con `settingsRead` e passa l'esito a `settingsLoaded`. Casi: file
+   assente, bloccato all'avvio, letto; con quello bloccato le impostazioni di prima restano nel file.
 1. **Regola decisa** (Zyruel, 01/01/2027): un'azione agisce solo su righe scelte: un clic, una freccia, Ctrl+A, o la
    prima riga dopo aver scritto nel filtro, che resta ferma. Se il cursore si è spostato da solo si avvisa e non si fa
    niente. Motivo: un'azione non tocca mai un processo non scelto. Scartata: una pausa e poi la vicina.

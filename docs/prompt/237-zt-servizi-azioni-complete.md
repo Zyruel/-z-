@@ -1,5 +1,5 @@
 # 237 · [z]t: un'azione sui servizi finisce, o dice dove si è fermata
-Stato: pronto · Dopo: 236 · In parallelo con: 235 · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: pronto · Dopo: 236 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Riavvia non lascia mai un servizio fermo senza dirlo, e «avviato» e «fermato» si dicono quando è vero.
