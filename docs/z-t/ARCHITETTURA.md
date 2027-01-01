@@ -29,11 +29,16 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   - `NtQuerySystemInformation(SystemProcessInformation)` nel buffer del thread (1 MB, si allarga se
     non basta); il processo inattivo (PID 0) non c'è;
   - CPU e I/O come differenza dalla lettura prima, per chiave (PID più ora di avvio, `procKey`),
-    divisa per il tempo trascorso; se la lettura prima è più vecchia di `READ_STALE` periodi (dopo
-    una pausa) i valori restano vuoti per un giro;
+    divisa per il tempo trascorso e mai sotto zero. Se in mezzo il PC ha dormito (`procAsleep`:
+    l'orologio che conta la sospensione contro quello che non la conta, `SLEEP_MIN`) o sono passati
+    più di `READ_HOLD` ms la differenza non si fa: i valori restano vuoti per un giro
+    (`ProcSnap::lost`) e la lettura dopo arriva presto. Svegliandosi
+    (`WM_POWERBROADCAST`) la finestra chiede subito un giro;
   - nome e percorso solo per le chiavi che il thread non ha mai visto: il percorso da
     `SystemProcessIdInformation` senza aprire il processo, da `\Device\…` alla lettera dell'unità
-    con `QueryDosDevice` (la tabella delle unità si fa una volta);
+    con `QueryDosDevice` (la tabella delle unità si fa una volta) e dal nome corto a quello lungo
+    (`procLongPath`), ma non su un percorso lento (`procSlow`); un percorso senza unità resta quello
+    di Windows, con l'icona generica;
   - Thread, Handle e Commit (`NumberOfThreads`, `HandleCount`, `PagefileUsage`), la priorità di base e
     l'ora di avvio vengono dalla stessa chiamata: le colonne non costano nulla in più;
   - **le tabelle in più**, solo se servono (`g_procWant`, aggiornato da `procsWantUpdate` a ogni
@@ -43,13 +48,17 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     si carica qui, solo da System32) per Connessioni, le finestre di primo livello (`winsEnum`) per
     il tipo; `svcEach` e `tcpEach` le usa anche il pannello di dettaglio. `ProcSnap::optMs` è il
     loro tempo (F12, oltre `LOG_OPT` nel registro);
-  - i totali della barra laterale (`totali.cpp`, `sysRead`): la CPU è la somma dei processi del
-    giro, la memoria da `GlobalMemoryStatusEx` a ogni giro; I/O e rete come differenza dei
-    contatori, con gli stessi `diff` e `soon` della CPU. La prima lettura, che il primo frame
-    aspetta, legge solo la memoria: dischi e rete (e `iphlpapi.dll`) cominciano dalla seconda;
-  - **I/O o rete che mancano:** un giro senza il valore tiene quello di prima; oltre `NET_RESCAN`
-    giri di fila (`ioMiss`, `netMiss` in `onProcs`) tornano a -1, "non ancora", e `perfForget` svuota
-    il loro grafico;
+  - **di chi è una finestra** lo dice solo `winOwner`, per il tipo (`winsEnum`) e per la chiusura
+    (`closeEnum`): la cornice di un'app di Windows (`ApplicationFrameWindow`) è dell'app che
+    contiene, e se è vuota non è di nessuno;
+  - i totali della barra laterale (`totali.cpp`, `sysRead`): la CPU dal tempo inattivo dei
+    processori (`sysCpuRead`, sotto), la memoria da `GlobalMemoryStatusEx` a ogni giro; I/O e rete
+    come differenza dei contatori, con gli stessi `diff` e `soon` della CPU. La prima lettura, che
+    il primo frame aspetta, legge la memoria e i tempi dei processori: dischi e rete (e
+    `iphlpapi.dll`) cominciano dalla seconda;
+  - **la CPU totale e quella di ogni processore** sono la stessa misura, per la barra laterale e per
+    i grafici: `NtQuerySystemInformation(SystemProcessorPerformanceInformation)`, un gruppo di
+    processori alla volta. La somma dei processi perderebbe quelli nati e finiti tra due letture;
   - i dischi dei totali: ogni `\\.\PhysicalDrive0…15` si apre senza accesso, si legge con
     `IOCTL_DISK_PERFORMANCE` (byte, e `IdleTime` su `QueryTime` per il tempo attivo) e si chiude a
     ogni giro, così un handle non impedisce di espellere una chiavetta e un disco inserito dopo
@@ -61,16 +70,16 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     rete (le due serie dei grafici), la velocità del collegamento, memoria disponibile e impegnata
     su limite; i processi e i thread dalla lettura dei processi;
   - solo dopo la prima apertura di Prestazioni (`perfWant` scrive `g_sysPerf`; poi sempre, anche
-    fuori dalla parte, così tornando i grafici sono pieni), e dopo dischi e rete (`sysRead` attorno
-    a `sysReadBase`), così un giro lungo non gonfia I/O e rete: la CPU per processore
-    (`sysCpuEach`, `NtQuerySystemInformation(SystemProcessorPerformanceInformation)`, solo il
-    gruppo di processori 0, fino a 64) e la GPU da PDH (`sysGpuRead`, `\GPU Engine(*)\Utilization
+    fuori dalla parte, così tornando i grafici sono pieni): il valore di ogni processore
+    (`SysTotals::cpuEach`) e, dopo dischi e rete (`sysRead` attorno a `sysReadBase`), così un giro
+    lungo non gonfia I/O e rete, la GPU da PDH (`sysGpuRead`, `\GPU Engine(*)\Utilization
     Percentage` e `\GPU Adapter Memory(*)\Dedicated Usage`);
   - la GPU: l'uso di una scheda è il suo motore più occupato (la somma delle istanze per `eng_N`);
     il nome e la memoria dedicata totale vengono da DXGI per LUID (`sysGpuNames`), e una scheda
     senza nome e senza memoria dedicata non ha il grafico. `pdh.dll` si carica, con l'apertura
     della query (`sysGpuOpen`), nel giro dopo il primo con le differenze: non ritarda la prima
-    stima della CPU;
+    stima della CPU. Una scheda che PDH dà prima di DXGI si chiede di nuovo ogni `GPU_AGAIN` giri, al
+    più `GPU_AGAIN_MAX` volte, da capo per ogni scheda nuova;
   - i costi della GPU vanno in `SysCost` (F12, `perfCost`; nel registro oltre `LOG_GPU` e
     `LOG_GPU_OPEN`). Se i contatori non si aprono il registro scrive "GPU: contatori non aperti"
     con il codice (`sysGpuFail`); la build di prova lo fa a richiesta con `ZF_PDH_GUASTO`;
@@ -78,15 +87,24 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     file di sistema, tranne `restartmanager.h` in `aperti.cpp`), con `static_assert` sulle posizioni misurate con l'SDK;
   - il risultato (`ProcSnap`) va alla finestra con `workPost` e una generazione di `workGen`.
 - **La presa** (`onProcs`, thread dell'interfaccia): scarta una generazione superata, aggiunge le
-  righe nuove (indice stabile, `byKey` dalla chiave all'indice; `Proc::appKey`, il percorso, è la
-  chiave del gruppo App; la descrizione di un exe già letto viene da `descByPath`), aggiorna i valori
-  e quelli delle tabelle in più (solo se il giro le ha lette), segna `gone` chi non c'è più (con gli
-  ultimi valori). Le icone le chiede il disegno, per percorso.
-- **Ordine fermo** (`frozen`): con il mouse sulla tabella, un bordo o la barra trascinati, o per
-  `FREEZE_KEYS` (3 s) dopo un tasto di movimento, le righe nuove si aggiungono in fondo e l'ordine
-  non si rifà (`stale`). Quando si libera (il mouse esce, `TIMER_UNFREEZE`) o con un clic
-  sull'intestazione, `tableRebuild` toglie le righe finite (`procsCompact`, che rimappa selezione,
-  ancora e `byKey`), ordina con `tableSort` e rifà la vista con `tableFilterInto` e `groupsBuild`.
+  righe nuove (indice stabile, `byKey` dalla chiave all'indice; `Proc::appKey`, il percorso senza
+  badare alle maiuscole, `A.appKeys`, è la chiave del gruppo App; la descrizione di un exe già letto
+  viene da `descByPath`), aggiorna i valori e quelli delle tabelle in più (solo se il giro le ha
+  lette), segna `gone` chi non c'è più (con gli ultimi valori). Le icone le chiede il disegno, per
+  percorso.
+- **Un valore che invecchia** (DESIGN §3): un totale che il giro non ha resta quello di prima, e
+  ogni misura ha la sua età (`A.seenAt[AGE_*]`).
+  - `agesExpire` svuota chi ha più di `READ_HOLD` ms, con l'orologio della finestra; per l'elenco
+    mette `listOld` (righe in `C_FAINT`, «Elenco non aggiornato» al posto del conteggio).
+  - Se il thread si pianta ci pensa `TIMER_STALE`, riarmato a ogni lettura: `procsLate` da lì fa un
+    giro al secondo.
+  - Una lettura non riuscita (`readMissed`) è un vuoto nei grafici.
+- **Ordine fermo** (`frozen`): con il mouse sulla tabella, un bordo o la barra trascinati, per
+  `FREEZE_KEYS` (3 s) dopo un tasto di movimento, e nel giro senza CPU dopo una sospensione se si
+  ordina o si filtra per lei (`blindNow`), l'ordine non si rifà (`stale`, `procsFrozen`). Quando si
+  libera (il mouse esce, `TIMER_UNFREEZE`) o con un clic sull'intestazione, `tableRebuild` toglie le
+  righe finite (`procsCompact`, che rimappa selezione, ancora e `byKey`), ordina con `tableSort` e
+  rifà la vista con `tableFilterInto` e `groupsBuild`.
   - cursore e selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore,
     scritto nel filtro, dato "Chiudi", o tolto, accorciato o cambiato un filtro (`cursorMoved`), resta
     sulla prima riga;
@@ -98,9 +116,17 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     un'altra finestra non è sulla tabella: preso per buono terrebbe l'ordine fermo senza un
     `WM_MOUSELEAVE` che lo liberi, e le righe finite resterebbero in grigio. Per lo stesso motivo
     il rilascio che chiude un gesto non conta il punto del messaggio (`WM_LBUTTONUP`).
-  - con i gruppi o un filtro per CPU, Memoria, Priorità o Tipo (`viewDynamic`) la vista non si rifà
-    finché l'ordine è fermo, nemmeno per le righe nuove: una riga nuova o un valore che passa una
-    fascia sposterebbe quelle sotto. Cambiano i numeri (`groupSumsUpdate` rifà i totali);
+  - **chi entra** (`procsFrozen`): un processo nuovo (`Proc::late`) entra quando passa il filtro, in
+    fondo o nel suo gruppo; con un filtro per CPU o il gruppo Utente aspetta di avere quel dato. Il
+    filtro non si rivaluta per chi c'è già: cambiano i numeri (`groupSumsUpdate`);
+  - **niente si sposta:** `viewPin` ricorda la riga o l'intestazione sotto il mouse (o il cursore, o
+    la prima riga a vista), `procsEnter` rifà i gruppi e `viewPinHold` scorre per rimetterla
+    dov'era. Se la lista è troppo corta per scorrere entrano solo i nuovi che stanno sotto, al
+    secondo tentativo; gli altri aspettano il riordino;
+  - **chi esce** (`procsTrimGone`): oltre `GONE_MAX` righe finite se ne vanno quelle fuori vista e
+    non scelte. I conteggi (fondo, gruppi, selezionati, menu del filtro) sono dei vivi;
+  - tornando a Processi, o al ripristino, nel giro senza CPU l'ordine si rifà alla lettura dopo
+    (`A.blindSort`);
   - un cambio di gruppo, di filtro o di colonne, e l'arrivo dei dati che il gruppo, l'ordine o il
     filtro per Tipo aspettavano, rifanno la vista subito (`tableRebuild(true)`);
   - il clic su un gruppo (`groupToggle`) rifà i gruppi sulla vista di adesso (`viewRebuild(…, false)`:
@@ -240,7 +266,7 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     finestra vale come primo movimento, e annulla.
   - **Sospeso:** si legge dalla stessa lettura: tutti i thread in attesa con motivo "Suspended"
     (`NtThread`, 80 byte dopo `SYSTEM_PROCESS_INFORMATION`); la priorità di base (`kPrioBase`: 4, 6,
-    8, 10, 13) dice il livello mostrato.
+    8, 10, 13, e i valori in mezzo con `prioLevel`) dice il livello mostrato.
   - **Apri percorso** su un thread (`ZF_WORK`, risultato con `WM_APP_ACTDONE`): legge
     `Directory\shell` in HKCU e, se il predefinito è [z]f, lancia `z-f.exe /select,…`, altrimenti
     `SHOpenFolderAndSelectItems`.
@@ -278,8 +304,9 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   - Una richiesta per volta (`detAsked`, la prossima in `detQueued`: quella del pannello vale più di
     quella di un tooltip), dopo `DETAIL_DELAY` (80 ms) dall'ultimo spostamento del cursore, con una
     cache per chiave (64 voci) rinnovata dopo `DETAIL_REFRESH` (5 s).
-  - I grafici di CPU e Memoria sono i 60 campioni (`HIST_N`) che `onProcs` scrive in `cpuH`/`memH` a
-    ogni giro con differenze.
+  - I grafici di CPU e Memoria sono i 60 campioni (`HIST_N`) che `procHistPut` scrive in
+    `cpuH`/`memH` a ogni giro, anche i vuoti (`CPU_GAP`, `MEM_GAP`); `detHistFill` salta quelli in
+    testa.
   - Percorso e riga di comando si spezzano in righe con `textLineEnd` del motore (dopo uno spazio o
     un `\`, fino a `DETAIL_WRAP_MAX` caratteri): `detWrap` a ogni frame, senza memo. Misurato:
     "dettaglio (disegno)" in F12 0,02 ms (peggiore 0,03) con percorso e comando su due righe; 0,11 ms
@@ -369,6 +396,12 @@ prove a schermo con i processi di `prove\processo-prova.cpp`, 315–318 processi
   "a freddo" di Windows, non del buffer;
 - la presa sul thread dell'interfaccia 0,08 ms, il frame 0,06 ms di mediana (0,08 al 90%, 0,15–0,18
   al 99%);
+- con i tempi dei processori a ogni giro (01/01/2027, `--prova-avvio`, 292–297 processi, 3 avvii):
+  un giro 5,7–6,3 ms, di cui 5,0–5,7 `NtQuerySystemInformation`; con Prestazioni aperta 6,9–8,1 ms,
+  di cui 5,3–5,8; la presa 0,10–0,11 ms, il frame 0,07–0,08 ms di mediana (0,10 al 90%);
+- a ordine fermo, con 60 processi al secondo che nascono e finiscono, la presa più lunga è di 0,38
+  ms senza gruppi e 0,8–1,1 ms con i gruppi App (0,63 ms con l'ordine libero): oltre i 0,5 ms di
+  DESIGN §8, ma solo in quel caso e una volta al secondo;
 - ridotta a icona, con la lettura che continua (12/12/2026, Prestazioni mai aperta): 107–117
   milioni di cicli in 5 s, contro 173–318 milioni con la finestra aperta (`QueryProcessCycleTime`);
 - azioni e dettaglio (F12, "azione", "dettaglio (thread)", "dettaglio (disegno)"): un'azione sul
@@ -458,11 +491,16 @@ peggiori (`statsToggle`, e `appStatsReset`).
 
 - **La storia:** un `GraphHist` del motore per grafico in `A.perf` (CPU, Memoria, I/O e Rete con
   due serie, uno per processore, uno per scheda video con il suo LUID), riempito nella presa
-  (`perfPush`, da `onProcs`) con i totali di adesso, un campione per giro con le differenze; un
-  valore che non c'è ancora non entra. Una scheda nuova parte vuota, una sparita perde il suo.
-- **I campioni fuori ritmo:** anche il giro a `READ_SECOND` e quelli in più di `procsWantUpdate` danno un campione: il primo
-  punto è su 250 ms, e i "s fa" del tooltip prima di un giro anticipato sono indietro di meno di un
-  secondo.
+  (`perfPush`, da `onProcs`) solo con ciò che quel giro ha misurato. Una scheda nuova parte vuota, una
+  sparita perde il suo.
+- **I campioni** (`storia.cpp`, anche per il pannello di dettaglio) valgono un `READ_PERIOD` l'uno:
+  - `histSlots` ne conta tanti quanti il tempo passato, almeno uno: il giro a `READ_SECOND` e quelli
+    in più di `procsWantUpdate` ne danno uno, e i "s fa" prima di loro sono indietro di meno di un
+    secondo;
+  - dopo una lettura in ritardo il valore, che è una media, li riempie tutti (`histPut`, `covers`);
+    il tempo che nessuno ha misurato è un vuoto (NAN);
+  - `histDraw` interrompe lì la linea, con le funzioni del motore; `histHead` scrive il valore e il
+    massimo, o solo "—" se non c'è niente di misurato.
 - **La pagina** (`perfPlace`, a ogni frame e a ogni layout: schede e processori arrivano con le
   letture): `PerfBox` nelle coordinate della pagina non scorsa, la griglia dei processori sotto la
   riga della CPU con le righe che servono e poi le colonne che bastano; `perfDraw` disegna solo i
@@ -686,6 +724,10 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
   comandi da fuori e finisce da sé. `prove\zt-diritti-premessa.py` è il programma minimo che
   verifica che basti. `prove\zt-diritti-parziale.py` conta i processi con file aperti che non si
   aprono per leggerne gli handle.
+- **Le letture guaste** si provano con `prove\zt-letture-prova.py` (circa 3 minuti; `--caso`,
+  `--exe`): `devAsk` 20 guasta le letture dentro la finestra di prova (`DEV_*` in `totali.cpp`: una
+  fonte che manca, un ritardo, una sospensione finta, i contatori indietro), 62–81 dicono che cosa
+  si vede (`devAskRead`). Il PC non si sospende e nessuna impostazione vera cambia.
 - **Il rifiuto di chi Windows non lascia terminare** si prova senza diritti (`zt-blocco-prova.py`) con
   `processo-prova.exe protetto`, anche con una finestra: `devAsk` 38 dice l'avviso che si vede, 39 la
   frase della lista vuota.
@@ -713,7 +755,8 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/theme.h` | misure e tempi di [z]t: larghezze delle colonne, periodi della lettura, soglie del registro |
 | `app/z-t/app.h` | `Proc`, `Svc`, `RunItem`, le parti (`PartTable`, `partCols`, `procsShown`), le colonne (`kColDefs`, `kColOrder`, `kColYield`, `kSvcCols`, `kRunCols`), lo stato della finestra `App`, le dichiarazioni anticipate |
 | `app/z-t/colonne.cpp` | i valori e i testi delle celle, i processi come righe della tabella del motore (`ProcRows`: ordine, fasce, gruppi), i gruppi e i loro totali, i menu delle colonne, dei gruppi e del filtro, ordine, colonne e gruppo di ogni parte in `impostazioni.txt` (con i prefissi) |
-| `app/z-t/totali.cpp` | i totali del sistema per la barra laterale e per Prestazioni (`SysTotals`, `sysRead`; CPU per processore `sysCpuEach`, GPU da PDH `sysGpuOpen`/`sysGpuRead`/`sysGpuNames`, i costi `SysCost`), letti dal thread dei processi |
+| `app/z-t/totali.cpp` | i totali del sistema per la barra laterale e per Prestazioni (`SysTotals`, `sysRead`; CPU totale e per processore `sysCpuRead`, GPU da PDH `sysGpuOpen`/`sysGpuRead`/`sysGpuNames`, i costi `SysCost`), letti dal thread dei processi |
+| `app/z-t/storia.cpp` | la storia dei grafici con i vuoti, per Prestazioni e per il pannello (`histSlots`, `histPut`, `histDraw`, `histHead`, `procHistPut`) |
 | `app/z-t/prestazioni.cpp` | Prestazioni: la storia dei grafici (`perfPush`), il costo delle letture (`perfCost`), la pagina (`perfPlace`, `perfDraw`), lo scorrimento, il mouse e i tooltip, "Per processore", il clic su un totale (`perfFocus`) |
 | `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo; `partCompact`, comune alle parti |
 | `app/z-t/devguard.cpp` | il blocco della build di prova (`ZF_DEV`): quali processi, servizi e chiavi di avvio si possono toccare, il rifiuto con avviso e registro |
@@ -748,7 +791,8 @@ niente: apre processi, servizi e chiavi solo per sapere se l'accesso c'è.
 - **CPU** (`cpu`): differenza dei tempi (utente più kernel) tra due letture, diviso tempo trascorso
   per numero di processori; un processo si riconosce da PID più ora di avvio, perché i PID si
   riusano. *Misurato:* la differenza per 272 processi 0,015 ms; la somma dei processi (6,0%)
-  coincide con `GetSystemTimes` (5,9%).
+  coincide con `GetSystemTimes` (5,9%) se nessuno nasce e finisce tra due letture. Con 189 processi
+  brevi al secondo dà 21,4% contro 37,7%: per questo la CPU totale viene dai processori.
 - **Memoria** (`memoria`): il working set privato è nella stessa lettura, senza aprire i processi.
   *Misurato:* nessun processo a zero; il commit coincide con `GetProcessMemoryInfo` entro il 5% in
   127 su 128.
@@ -838,7 +882,7 @@ impostazioni con `saveDataAsync`, `notice` e aggiornamento con il prefisso `z-t-
   per colonna con le fasce di valori (`TableFilter`, `tableValues`, in `core/table.h`), gruppi con i
   totali delle colonne dei numeri nell'intestazione. Di [z]t sono le righe riconosciute da una chiave
   (PID più ora di avvio) e l'**ordine fermo** con i valori che cambiano ogni secondo: le righe nuove
-  in fondo, quelle finite in `C_FAINT`.
+  in fondo o nel loro gruppo, quelle finite in `C_FAINT`.
   - [z]t usa la tabella dal motore com'è. `TABLE_COLS` è 24 (il tetto vero è 32: le maschere di
     colonna sono `uint32_t`), e le 17 colonne di [z]t ci stanno. Due cose che il motore non dà e a
     cui [z]t ha rimediato da sé:
@@ -870,5 +914,6 @@ impostazioni con `saveDataAsync`, `notice` e aggiornamento con il prefisso `z-t-
 - **Aprire un percorso** nel file explorer predefinito con il file selezionato (`openRun` in
   `azioni.cpp`, la forma `/select,`).
 - **Grafici** degli ultimi secondi (`core/graph.cpp`): `GraphHist`, `graphInit`, `graphPush`,
-  `graphAt`, `graphMax`, `graphTop`, `graphDraw`, `graphAgeAt`, e `graphTip` (`core/tooltip.cpp`),
-  per Prestazioni e per CPU e Memoria del pannello di dettaglio.
+  `graphAt`, `graphMax`, `graphTop`, `graphDraw`, `graphSeries`, `graphAgeAt`, e `graphTip`
+  (`core/tooltip.cpp`), per Prestazioni e per CPU e Memoria del pannello di dettaglio. I vuoti, che il
+  motore non conosce, sono di [z]t (`histDraw`, `storia.cpp`).

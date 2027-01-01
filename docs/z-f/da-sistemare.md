@@ -27,6 +27,16 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Motore: il suggerimento del filtro conta anche le righe finite** (controllo del prompt 238; motore, `dev-core`).
+  `tableFilterBarDraw` (`core/table-rows.cpp`) scrive «Filtra N processi…» con `view.size()`. In [z]t, a ordine fermo,
+  ci sono anche le righe grigie dei processi finiti: il conteggio in fondo dice 290 e il suggerimento 293, fino al
+  riordino. Serve un numero dato dall'app, come fanno i conteggi in fondo.
+- [ ] **Motore: due avvisi dell'aggiornamento dicono «dalle opzioni»** (prompt 238, punto D14; motore, `dev-core`).
+  `core/update.cpp`, gli avvisi di `UP_READY`, `UP_ADMIN` e `UP_MANUAL`: [z]t non ha le opzioni, e chi legge non sa dove
+  andare. Il posto deve dirlo l'app.
+- [ ] **[z]t: un'app di Windows sospesa può restare «App con finestre»** (prompt 238, da verificare). Ridotta a icona,
+  la sua finestra può stare fuori dalla cornice, come finestra di primo livello: `winOwner` (`app/z-t/procs.cpp`) la
+  conta come sua. Non visto: la prova usa una cornice finta. Per DESIGN di [z]t §4 una sospesa conta lo stesso.
 - [ ] **[z]t: chi tiene aperto, appena trovato e non ancora nella lista** (revisione del 01/01/2027, dedotto).
   `onHold` (`app/z-t/aperti.cpp`) mette in `holdKeys` anche un processo avviato dopo l'ultima lettura: la vista è vuota
   fino alla lettura dopo e `drawRows` scrive «Nessun processo lo tiene aperto», anche se la ricerca l'ha trovato.

@@ -92,9 +92,9 @@ servizi) e toglie i suoi quattro fastidi:
     (in `kKeys`, lo stesso gesto delle schede di [z]f). *Deciso.*
   - **`--parte=`:** `--parte=servizi`, `--parte=avvio` e `--parte=prestazioni` riaprono [z]t su
     quella parte (Riavvia come amministratore, §5). *Proposta.*
-  - **Una lettura che smette:** un totale senza il suo numero per un giro tiene quello di prima, anche
-    come campione del grafico; se non torna per oltre `NET_RESCAN` giri di fila, I/O o Rete tornano
-    vuoti come prima della prima lettura, e il loro grafico di Prestazioni ricomincia. *Proposta.*
+  - **La CPU** della barra laterale, del suo grafico e dei processori è la stessa misura, dal tempo
+    in cui i processori sono stati fermi: conta anche i processi nati e finiti tra due letture. Può
+    quindi superare la somma della colonna CPU. *Proposta.*
   - **La scala della barra d'uso:** CPU sul 100%, Memoria sul totale, I/O sul tempo attivo del disco
     fisico più occupato, Rete sulla velocità del collegamento della scheda più occupata (il verso
     più pieno tra ricezione e invio). Il numero a destra resta byte al secondo. *Deciso.*
@@ -121,6 +121,17 @@ servizi) e toglie i suoi quattro fastidi:
   predefinita, come il bordo dell'anteprima di [z]f. *Deciso.*
 - **Barra in fondo**, come quella di [z]f, da destra: lo scudo dei diritti (§5), il filtro, i
   contatori ("272 processi · 1 selezionato"); a sinistra gli avvisi. *Proposta.*
+- **Un valore che invecchia:** nessun numero vecchio o parziale si mostra come se fosse di adesso.
+  Vale per i totali, i grafici e l'elenco. *Proposta.*
+  - **Manca per poco:** il valore di prima resta, al più 10 secondi (`READ_HOLD`); poi è vuoto ("—"
+    sopra i grafici). Quando torna si rivede da solo.
+  - **L'elenco** non letto da più di 10 secondi resta, con le righe in `C_FAINT`, e in fondo, al
+    posto del conteggio, «Elenco non aggiornato» in `C_ERR`.
+  - **Nei grafici** il tempo che nessuno ha misurato (il PC sospeso, Windows che non risponde) è un
+    vuoto: la linea si interrompe, e non scende a zero. Una lettura in ritardo non lascia vuoti: il
+    suo valore è la media di tutto il tempo passato.
+  - **Dopo una sospensione** CPU e I/O dei processi sono vuoti per un giro, e chi è ordinato o
+    filtrato per loro non si riordina finché non tornano.
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è. *Proposta.*
 
 ---
@@ -145,9 +156,9 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
     hanno solo testi.
     - Il testo più lungo (*Proposta*): PID 8 cifre, CPU "Sospeso", Memoria e Commit
       "999.999,9 MB", I/O "99.999,9 MB/s", Thread e Connessioni "9.999.999", Handle
-      "99.999.999", Avviato con la data, Priorità due cifre (i nomi si troncano). A carattere 13 i
-      minimi vanno da 62 (CPU) a 125 px (Avviato), 90 per la Memoria; la Priorità resta a `COL_MIN`.
-      Seguono il carattere, e allargano la larghezza predefinita quando non basta.
+      "99.999.999", Avviato con la data. A carattere 13 i minimi vanno da 62 (CPU) a 125 px
+      (Avviato), 90 per la Memoria; la Priorità è un testo, e arriva a `COL_MIN`. Seguono il
+      carattere, e allargano la larghezza predefinita quando non basta.
     - Una larghezza scelta trascinando il bordo resta com'è anche se un numero ci si tronca. Il
       doppio clic che adatta, invece, a un numero lascia il posto del suo testo più lungo, perché i
       valori cambiano ogni secondo: se basta, rimette la larghezza predefinita. *Proposta.*
@@ -162,10 +173,11 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
     (file, anche dalla cache e dalla rete), in KB/s o MB/s;
   - numeri a destra (`docs/core/DESIGN.md` §4); uno zero si scrive vuoto, così l'occhio va su chi
     consuma. *Proposta.*
+  - Priorità con i nomi del menu ("Normale", "Sopra la norma"…, "Tempo reale"), mai un numero: un
+    valore in mezzo prende il nome del livello in cui cade. *Proposta.*
   - le colonne nuove: Commit in MB come la Memoria; Thread, Handle e Connessioni (TCP) numeri interi
-    con le migliaia; Priorità con i nomi del menu ("Normale", "Sopra la norma"…, "Tempo reale");
-    Avviato "21:39" se è di oggi, altrimenti "11/12/2026 21:39"; Tipo con le parole del gruppo
-    ("App con finestre", "In background", "Servizi"); Descrizione, Utente, Riga di
+    con le migliaia; Avviato "21:39" se è di oggi, altrimenti "11/12/2026 21:39"; Tipo con le parole
+    del gruppo ("App con finestre", "In background", "Servizi"); Descrizione, Utente, Riga di
     comando, Percorso e Servizi sono testi a sinistra, che se non ci stanno finiscono in "…" (Copia
     li dà interi). Un valore che non si legge (un processo protetto) è una cella vuota. *Proposta.*
 - **Un processo che non si può aprire** (servizi, csrss, dwm…; `ARCHITETTURA.md`) ha comunque
@@ -175,8 +187,14 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
 - **Ordine fermo**: ordinata per una colonna che cambia (CPU, Memoria, I/O), con
   il mouse sulla tabella o un menu aperto da lì i numeri cambiano ma le righe restano al loro
   posto; si riordina quando il mouse esce dalla tabella o con un clic sull'intestazione.
-  - mentre l'ordine è fermo, un processo nuovo va in fondo e uno finito resta in `C_FAINT` fino al
-    riordino: niente si sposta sotto il mouse. *Proposta*;
+  - mentre l'ordine è fermo, un processo nuovo va in fondo, o nel suo gruppo, e uno finito resta in
+    `C_FAINT` fino al riordino: niente si sposta sotto il mouse, e la lista scorre da sé di quanto
+    serve. Una lista così corta da non poter scorrere tiene fuori i nuovi che sposterebbero la riga
+    guardata, fino al riordino. *Proposta*;
+  - oltre 200 righe finite (`GONE_MAX`) se ne vanno quelle fuori vista che nessuno ha scelto.
+    *Proposta*;
+  - i conteggi (in fondo, nei gruppi, nel menu del filtro) sono dei processi vivi, mai delle righe
+    in grigio. *Proposta*;
   - selezione e cursore seguono il processo, non la posizione; con la tastiera l'ordine si ferma
     anche per qualche secondo dopo una freccia. Togliendo o accorciando il filtro (Esc, Backspace, ×,
     una voce del filtro di una colonna) il cursore resta sul suo processo, o va al primo se il
@@ -188,20 +206,23 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
     *Proposta*;
   - una riga nuova entra con la dissolvenza leggera; una che sparisce va via di colpo (§5 di
     `docs/core/DESIGN.md`);
-  - con i gruppi, o con un filtro per colonna su CPU, Memoria, Priorità o Tipo (i valori che
-    cambiano ogni secondo, o quando si apre una finestra), la vista non si rifà finché l'ordine è
-    fermo, nemmeno per le righe nuove: cambiano i numeri e i totali dei gruppi, e il resto aspetta
-    il mouse fuori dalla tabella. *Proposta.*
+  - chi è già in tabella non cambia gruppo e non esce da un filtro finché l'ordine è fermo, anche se
+    il suo valore è cambiato: cambiano i numeri e i totali dei gruppi, e il resto aspetta il mouse
+    fuori dalla tabella. *Proposta*;
+  - in Servizi e App di avvio, dove le voci nuove sono rare, con i gruppi o con un filtro sullo
+    stato anche le righe nuove aspettano il riordino. *Proposta.*
 - **Ordine predefinito:** CPU, dal più alto, senza gruppi. *Proposta.*
 - **Gruppi** (Raggruppa per…, dal menu del tasto destro sull'intestazione): App (stesso exe, cioè
-  stesso percorso: "vivaldi.exe · 14"), Utente ("Non letto" per i processi di cui non si apre il
-  token), Tipo. Si apre e si chiude con un clic sull'intestazione, che resta dov'è; chiuso, un
-  gruppo tiene i suoi totali; il cursore che era dentro passa alla prima voce dei gruppi dopo (come
-  in [z]f), ma a differenza di [z]f la riga d'arrivo non si seleziona: nessuno l'ha scelta (§5).
+  stesso percorso, comunque sia scritto: "vivaldi.exe · 14"), Utente ("Non letto" per i processi di
+  cui non si apre il token), Tipo. Si apre e si chiude con un clic sull'intestazione, che resta
+  dov'è; chiuso, un gruppo tiene i suoi totali; il cursore che era dentro passa alla prima voce dei
+  gruppi dopo (come in [z]f), ma a differenza di [z]f la riga d'arrivo non si seleziona: nessuno l'ha
+  scelta (§5).
   *Proposta: i valori, i totali e la selezione.*
   - **Tipo:** "App con finestre" ha almeno una finestra di primo livello visibile, senza
     proprietario e non "di strumenti" (come quelle della barra delle applicazioni; le finestre di
-    un'app di Windows sospesa, che Windows nasconde con il "cloak", contano lo stesso); "Servizi"
+    un'app di Windows sospesa, che Windows nasconde con il "cloak", contano lo stesso). La cornice
+    delle app di Windows è dell'app che contiene, anche per Chiudi; vuota non è di nessuno; "Servizi"
     ospita servizi di Windows; "In background" il resto. Un processo con finestra e servizi è
     un'app. L'ordine dei gruppi è questo, non l'alfabetico. *Proposta.*
   - **Ordine:** App e Utente alfabetici; dentro ogni gruppo l'ordine della colonna scelta. Per la

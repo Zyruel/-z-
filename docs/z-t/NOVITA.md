@@ -18,7 +18,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   processi e totali, così i grafici non hanno buchi quando torna.
 - **Ordine fermo:** ordinato per CPU (o per un'altra colonna, con un clic sull'intestazione), con
   il mouse sull'elenco o per qualche secondo dopo una freccia le righe restano al loro posto; un
-  processo nuovo va in fondo, uno finito resta in grigio fino al riordino.
+  processo nuovo va in fondo, o nel suo gruppo, uno finito resta in grigio fino al riordino e non si
+  conta più. Ciò che stai guardando non si sposta.
 - **Digitare filtra** per nome e PID, come in [z]f; Esc toglie il filtro (il cursore resta sul
   suo processo), e di nuovo quelli delle colonne.
 - **Il campo del filtro:** un clic lo rende una casella, con frecce, selezione e appunti; Su e
@@ -39,10 +40,13 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   (quelle accese) e Prestazioni, con un clic si passa da una all'altra e, in fondo, i totali del PC
   con la barra d'uso, aggiornati ogni secondo: CPU, Memoria (in uso su totale), I/O dei dischi (la
   barra è il tempo attivo del disco più occupato) e Rete (la barra è la parte usata del
-  collegamento). Se la lettura di I/O o Rete smette, il totale torna vuoto invece di restare
-  sull'ultimo numero. Il tooltip di un totale dice che cosa conta, e un clic porta al suo grafico in
-  Prestazioni, che si accende per un istante. Ctrl+1, 2, 3 e 4 passano da una parte all'altra. Il bordo si trascina (doppio clic: la
-  larghezza predefinita) e Ctrl+B la nasconde e la riapre, come in [z]f.
+  collegamento). La CPU conta anche i processi che nascono e finiscono in meno di un secondo. Il
+  tooltip di un totale dice che cosa conta, e un clic porta al suo grafico in Prestazioni, che si
+  accende per un istante. Ctrl+1, 2, 3 e 4 passano da una parte all'altra. Il bordo si trascina
+  (doppio clic: la larghezza predefinita) e Ctrl+B la nasconde e la riapre, come in [z]f.
+- **Niente numeri vecchi:** se Windows non risponde, dopo 10 secondi un totale torna vuoto invece di
+  restare sull'ultimo numero, e l'elenco dice «Elenco non aggiornato». Dopo una sospensione del PC i
+  grafici hanno un vuoto, non uno zero.
 - **Servizi:** la tabella di tutti i servizi con Nome, Stato ("Avviato", "Fermo"), Avvio e PID, e
   da scegliere Nome breve, Descrizione, Account e Percorso; ordine, filtro per Stato e Avvio, gruppi
   per Stato, Avvio e Processo, come i processi. Dal menu del tasto destro Avvia, Ferma e Riavvia
@@ -68,6 +72,7 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   titolo della CPU, o "Per processore" nel menu del tasto destro, apre un grafico piccolo per ogni
   processore. Col mouse sopra, il valore di quell'istante. La GPU si legge solo dopo la prima
   apertura della parte.
+- **Il tema «Come Windows»** segue Windows anche mentre [z]t è aperto.
 - **L'icona "[t]":** [z]t ha la sua icona, nello stesso blu di quella di [z]f ("[f]"), così le due
   app si distinguono nella barra delle applicazioni e in Alt+Tab.
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è.
