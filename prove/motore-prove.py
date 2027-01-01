@@ -54,7 +54,7 @@ def con(prefisso, valori):
 PROVE = (
     prova("testi", ["--prova-testi"], DIETRO, ("prova testi:",), almeno=25),
     prova("tooltip", ["--prova-tooltip"], DIETRO, ("prova tooltip:",), almeno=12),
-    prova("colonne", ["--prova-colonne"], DIETRO, ("prova colonne:",), almeno=39),
+    prova("colonne", ["--prova-colonne"], DIETRO, ("prova colonne:",), almeno=47),
     prova("filtro", ["--prova-filtro"], DIETRO, ("prova filtro:",), almeno=86),
     prova("animazione", ["--prova-animazione"], DIETRO, ("prova animazione:",), almeno=5),
     prova("menu", ["--prova-menu=300"], DIETRO, ("prova menu:",), attesi=con("prova menu", {
