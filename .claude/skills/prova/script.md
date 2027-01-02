@@ -90,6 +90,9 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   (`--exe <file>`; un caso che fallisce salva da sé `build\destinazione-N.png` e `.txt`); con `prove/dati-dev.sh salva|rimetti` intorno. Mentre si corregge: `--caso <testo>`
   (ripetibile) fa solo i blocchi con un caso che lo contiene (13–50 s). La suite intera dura circa 9 minuti:
   **una volta per prompt, alla fine** (`CLAUDE.md`, "Provare");
+- `dati-non-letti-prova.py`: i file dei dati di [z]f bloccati, assenti o letti tardi, con una APPDATA finta: chi non
+  si è letto non si riscrive, e l'avviso lo dice. Circa 5 minuti, `--caso <testo>`, `--exe <file>`; i ganci
+  `ZF_PROVA_UTENTE` (`altro`, `nessuno`, `diritti`) e `ZF_PROVA_UTENTE_ATTESA=<ms>` sono solo di z-f-dev;
 - `zt-filtro-casella-prova.py` (178): la stessa casella in [z]t, a soli messaggi (`--exe <file>`, `--foto` salva
   `build\casella-zt-N.png`; `--caso <testo>`, ripetibile, mentre si corregge: solo i blocchi con un caso che lo
   contiene nel nome, in 3–15 s invece di circa 2 minuti); vuole `build\processo-prova.exe` (`build.bat prova

@@ -61,7 +61,7 @@ Fette (ogni nome è `app/z-f/<nome>.cpp`, salvo dove c'è la cartella o l'estens
 
 - **A**: tutto `core/` (`base.h`, `work.h`, `theme.h`, `ui.h`, `anim.h`, `app-richiami.h`,
   `draw.cpp`, `menu.cpp`, `notice.h`, `tooltip.cpp`, `gfx.cpp`, `text.cpp`, `stats.cpp`,
-  `chrome.cpp`, `windows.cpp`, `hybrid.cpp`, `loop.cpp`, `icons.cpp`, `shortcuts.cpp`,
+  `chrome.cpp`, `windows.cpp`, `utente.cpp`, `hybrid.cpp`, `loop.cpp`, `icons.cpp`, `shortcuts.cpp`,
   `settings.cpp`, `update.cpp`, `shader.hlsl`), con le sole regole comuni
   (sezione 3, "Comuni e di [z]f"); di [z]f `main`, `launcher`, `app`, `app.h`, `menu-extra.h`,
   `win-extra.h`, `id.h`, `messaggi.h`, `theme.h`, `render`, `chrome`, `settings`, `integration`,
@@ -160,7 +160,7 @@ codice di `core/` è una segnalazione (D-012). Le macro di `id.h` (`ZF_VERSION`,
     `PostMessage` con un puntatore nel `lParam`, un dato senza la sua riga `ZF_WORK` accanto alla
     struttura, un contatore `++` per "l'ultima richiesta" al posto di `workGen`. Restano fuori, ed è
     giusto così: i thread che vivono quanto qualcosa (osservatori di `watch.cpp`, `smThread`,
-    `filedlg.cpp`, `winThread`, `saveThread`, `logThread`, `trayThread`: quanto l'icona nell'area
+    `filedlg.cpp`, `winThread`, `saveThread`, `dataUserThread` (all'avvio, non consegna niente), `logThread`, `trayThread`: quanto l'icona nell'area
     di notifica, `core/tray.cpp`, non consegna niente alla finestra), l'avvio della GPU (`hwThread`,
     `gpuRecoverThread`, `d3dPreload`), `CmpGroup` (`comparefs.cpp`: thread di lettura che vivono quanto
     il lavoro del confronto, `cmpDeepRun`, e si annullano con lui; non consegnano niente alla finestra), `cmpVerdictTrashRun`
@@ -367,6 +367,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   codice").
 - `updExitWait` (l'ultima cosa di `saveFlush`): lo scambio dell'exe in corso si aspetta al massimo
   `UPD_EXIT_WAIT` (ARCHITETTURA, "Attese sul thread UI").
+- `dataUserExit` (in `saveFlush`): chiudendo prima che Windows dica chi sta usando il PC si aspetta al massimo
+  `DATA_WHO_WAIT` (ARCHITETTURA, "Attese sul thread UI").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture (`firstWait`,
   `core/avvio.cpp`).
