@@ -59,7 +59,10 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     i percorsi di rete di Windows: `netPlacesRead` (`lnk.cpp`, solo su un thread), in `A.drives`
     con `SideItem::place`;
     la cartella che contiene un percorso: `parentOf` (`app.cpp`);
-  - `notice` (`shell.cpp`: l'avviso nella barra del riquadro, con `noticeSet` del motore);
+  - `notice` (`shell.cpp`: l'avviso nella barra del riquadro, con `noticeSet` del motore); gli errori dell'avvio
+    in un avviso solo (`sidebar.cpp`): `dataUnread` per un file dei dati che c'è e non si è letto (quella
+    finestra non lo riscrive), `startErr` per gli altri, `startErrDrop` quando non è più vero; il perché con
+    `dataWhy` (`fileops.cpp`); `regWhy` (`integration.cpp`) prima di toccare HKEY_CURRENT_USER;
   - la rinomina nella riga (`rename.cpp`): la casella (`beginRename`; `renameCommitAll` quando si fa altro) e
     le due domande prima di aprire un percorso, `renameInFlight` e `renameBlocks` (quale usare è in testa al
     file); lo stato si legge e si scrive solo con le sue funzioni. A rinomina riuscita il nome nuovo va in ogni
