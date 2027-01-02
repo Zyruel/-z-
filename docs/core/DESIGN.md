@@ -836,6 +836,18 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     scrive le misure ingrandite in un PNG e non il `.ico`). I due colori lo script li legge da
     `theme.h`: se cambiano lì, basta rigenerarla. Un'app nuova aggiunge la sua lettera a
     `LETTERE` e i suoi disegni a 16 e 20 px.
+- **I dati sono di chi sta usando il PC** (`core/utente.cpp`): con i diritti presi dalla password di un
+  altro account, impostazioni, dati e tema «come Windows» restano quelli della persona davanti al PC,
+  non quelli dell'amministratore.
+  - **chi è** lo dice una funzione sola, `userWho`: chi ha aperto la sessione di Windows in cui gira
+    l'app. Si decide una volta per processo. *Proposta;*
+  - **Windows non lo dice:** valgono i predefiniti, il tema «come Windows» è quello scuro, e non si
+    legge né si salva niente. Mai i dati dell'amministratore al loro posto. *Proposta;*
+  - **mai fuori dalla sua cartella:** un programma senza diritti può cambiare quella cartella, e un
+    processo con i diritti non lo segue. Con lo stesso account i file si aprono senza i diritti; con
+    un altro account non si passa da collegamenti e giunzioni, e una AppData spostata altrove non si
+    legge né si scrive (valgono i predefiniti). Un file che ha anche un altro nome (collegamento
+    fisico) non si legge; un salvataggio prende il posto del collegamento senza seguirlo. *Proposta.*
 
 ---
 

@@ -459,7 +459,7 @@ static std::wstring updParentDir(const std::wstring& p) {
     return s == std::wstring::npos ? L"" : p.substr(0, s);
 }
 
-// %APPDATA%\<ZF_ID>, senza barra finale: dove aspetta l'exe pronto di UP_ADMIN e dove va la copia di prima
+// La cartella dei dati (zfDataPath), senza barra finale: dove aspetta l'exe pronto di UP_ADMIN e dove va la copia di prima
 static std::wstring updDataDir() { return updParentDir(zfDataPath(L"a")); }
 
 // L'exe pronto per lo scambio con i diritti, nella cartella dei dati. Un nome per processo: un'altra
@@ -667,9 +667,9 @@ static bool updGet(const UpdJob* j, const std::wstring& where, size_t maxBytes, 
 // condividere la scrittura, e dopo la chiusura del primo la lascerebbe a chiunque
 static bool updStage(UpdJob* j, const std::string& bin, const uint8_t* digest) {
     std::wstring path = updStagedPath();
-    if (path.empty()) return false;
-    CreateDirectoryW(updDataDir().c_str(), nullptr); // la prima volta può non esserci
-    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DataIo io(DATA_WRITE); // la prima volta la cartella può non esserci
+    if (path.empty() || io.err) return false;
+    HANDLE h = dataOpen(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD w = 0;
     if (!WriteFile(h, bin.data(), (DWORD)bin.size(), &w, nullptr) || w != bin.size()) {
@@ -1184,7 +1184,7 @@ static void updCleanRun(std::unique_ptr<UpdClean> c) {
     };
     sweep(oldExeName(*exe, L"*"), true, true);
     std::wstring data = updDataDir();
-    if (!data.empty()) {
+    if (DataIo io(DATA_REMOVE); !io.err) {
         sweep(oldExeName(data + exe->substr(exe->find_last_of(L'\\')), L"*"), true, false);
         sweep(data + L"\\" ZF_FILE L".nuovo*.exe", false, false); // l'exe pronto di UP_ADMIN, scambiato o non più nuovo
     }

@@ -82,6 +82,9 @@ PROVE = (
         {"%d%%, %s" % (s, n): [0] for s in (100, 125, 150, 175, 200, 300)
          for n in ("colonne sbagliate", "barra laterale sbagliata", "riscritte diverse")},
         **{"minima e predefinita, cambiate": [0], "da 100% a 300% ogni 5, sbagliate": [0]}))),
+    prova("dati", ["--prova-dati"], SENZA, ("prova dati:",), almeno=250,
+          attesi={"prova dati: in tutto, controlli che non vanno": [0]},
+          liberi=("prova dati: collegamenti, collegamento simbolico provato (0: Windows non lo lascia creare)",)),
     prova("icona-mutex", ["--prova-icona-mutex"], SENZA, ("prova icona (mutex):",), almeno=10),
     prova("icone-menu", ["--prova-icone-menu"], DIETRO, ("prova icone menu:",), almeno=5),
     prova("popup", ["--prova-popup"], DAVANTI, ("prova popup:",), almeno=18),

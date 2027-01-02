@@ -99,6 +99,12 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
     i punti della barra del titolo che sono dell'app li dice `appTitleHit`;
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
     `winsShare`, `WinStart` e il posto con `winPlaceSet`;
+  - chi sta usando il PC (`core/utente.cpp`, prima di `settings.cpp`): `userWho`, una sola per la suite, su
+    un thread; di chi sono i dati, `dataUser` (su un thread) e `dataUserNow` (non aspetta, per
+    l'interfaccia). La cartella dei dati si tocca solo dentro un `DataIo` (`DATA_READ`, `DATA_REMOVE`,
+    `DATA_WRITE`), su un thread e per il tempo di un file, con `zfDataPath`, `dataOpen` e `dataDelete`,
+    mai con `%APPDATA%` o `HKEY_CURRENT_USER` a mano: con i diritti di un altro account sarebbero
+    dell'amministratore (DESIGN comune §7);
   - i file dei dati (`core/settings.cpp`): la cartella `zfDataPath` (da `ZF_ID`), letti con
     `readDataLines` su un thread (`readDataRetry` se il file può essere momentaneamente bloccato) e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
     `impostazioni.txt` le chiavi del motore e quelle dell'app (`appSettingsText`/

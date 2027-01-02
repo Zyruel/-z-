@@ -305,6 +305,7 @@ constexpr int UPD_DELAY_TEST = 2000; // con --aggiorna-da (server di prova)
 constexpr int UPD_DELAY_SOON = 3000;
 // All'uscita, al massimo tanto per lo scambio dell'exe in corso (updExitWait), guardato ogni UPD_EXIT_POLL ms
 constexpr int UPD_EXIT_WAIT = 5000, UPD_EXIT_POLL = 10;
+constexpr int DATA_WHO_WAIT = 2000; // alla chiusura, per sapere chi sta usando il PC (dataUserExit, ogni UPD_EXIT_POLL)
 constexpr int UPD_SWAP_TRIES = 25; // la rinomina che sostituisce l'exe, ogni SAVE_RETRY: mezzo secondo prima di ripiegare
 constexpr int UPD_OLD_WAIT = 10000;  // dopo "Aggiorna": attesa massima che la versione di prima esca (sul thread)
 constexpr int UPD_VERIFY_TRIES = 5, UPD_VERIFY_WAIT = 400; // lo scambio con i diritti: riletture dell'exe copiato (antivirus) · ms tra l'una e l'altra
