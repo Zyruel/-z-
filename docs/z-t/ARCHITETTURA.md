@@ -178,7 +178,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     `colonne=` (le chiavi delle colonne mostrate dopo Nome), `gruppo=` (nessuno, app, utente,
     tipo), `file_aperti` (la sezione del dettaglio), `per_processore` (Prestazioni); le larghezze
     `colonna_<chiave>` le scrive il motore (`tableColsSettingsText`), e così
-    `barra_laterale` e `barra_laterale_larghezza` (la barra laterale).
+    `barra_laterale` e `barra_laterale_larghezza` (la barra laterale). `dettaglio_larghezza` passa da
+    `edgeText` e `edgeRead`, come le altre larghezze: riapre con gli stessi pixel.
 - **I gruppi** (`colonne.cpp`): App, Utente e Tipo. App è la colonna Nome con la chiave `appKey`
   (il percorso, o il nome se non c'è) e il nome del file come testo; Utente è la colonna Utente
   ("Non letto" per chi non si legge); Tipo è la colonna Tipo (`kGroupCols`): il valore è

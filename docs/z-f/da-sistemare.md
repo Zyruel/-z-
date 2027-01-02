@@ -115,9 +115,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **La prova dell'aggiornamento si rifà a mano ogni volta** (108: fatta due volte). Chiave di prova in
   una `LOCALAPPDATA` finta, `ZF_UPD_KEY` di prova in `id.h`, due build, firma, `releases.json`, cartella
   protetta con `icacls`. Uno script in `prove\` che prepara tutto e rimette `id.h` com'era.
-- [ ] **Una larghezza trascinata riapre di 1 px più larga** (prompt 230, letto nel codice; motore, `dev-core`). `tableEdgeSet`
-  tiene `(w + 0,5) / scala` e `impostazioni.txt` la scrive con `lroundf` (colonne, barra laterale, pannello di [z]t,
-  anteprima di [z]f): 380 px diventano 381 alla riapertura. A scala 100%; agli altri zoom lo stesso per arrotondamento.
 - [ ] **DESIGN comune §7: «prendono il posto delle barre di oggi» è storia** (controllo del prompt 095; motore,
   `dev-core`).
 - [ ] **[z]t: riaperto durante lo scambio dell'exe non compare** (controllo del prompt 108; dedotto dal

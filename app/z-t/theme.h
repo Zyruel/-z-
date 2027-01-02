@@ -84,7 +84,7 @@ constexpr double SUSPEND_LATE = 10000; // un lavoro di sospensione ancora in cor
 constexpr double LOG_SUSPEND = 50; // sospendi/riprendi sul suo thread oltre questi ms va nel registro (aspetta i thread di ogni processo)
 // Pannello di dettaglio (DESIGN §6): larghezza predefinita, minima e massima (la metà della finestra)
 constexpr float DETAIL_W = 320, DETAIL_MIN = 220, DETAIL_MAX = 0.5f;
-constexpr int DETAIL_W_FILE_MAX = 8000; // la larghezza letta da impostazioni.txt: un valore più grande è un file rovinato
+constexpr float DETAIL_W_FILE_MAX = 8000; // la larghezza letta da impostazioni.txt: un valore più grande è un file rovinato
 constexpr float DETAIL_GRAPH_H = 28; // altezza di un grafico degli ultimi 60 secondi
 constexpr int HIST_N = 60;         // i secondi che ogni processo ricorda (CPU e Memoria del pannello)
 constexpr int DETAIL_SLOW = 300;   // il dettaglio che arriva dopo più di così nel registro (thread)

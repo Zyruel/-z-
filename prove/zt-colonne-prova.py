@@ -344,6 +344,36 @@ def main():
             strisciata(w, PROCESSI, SOLITE, errori, "Memoria trascinata", a_mano={MEM}, scelte={MEM: (dopo - 1 + math.floor(PAD_X * w.scala)) / w.scala})
         con_finestra(nome, colonne(PROCESSI, SOLITE), fn)
 
+    @caso("chiuso e riaperto: una colonna e il pannello di dettaglio trascinati hanno gli stessi pixel")
+    def riaperta(nome):
+        misure = lambda w: (w.chiedi(SPAZIO, MEM), w.chiedi(16, 1))  # la colonna Memoria, il pannello
+        for scala in scale:
+            errori, righe = [], {"dettaglio": 1, **colonne(PROCESSI, SOLITE)}
+            for giro in range(3):
+                w = Finestra(scala, righe)
+                try:
+                    w.larga(1700)
+                    if giro and misure(w) != attesa:
+                        errori.append("riaperto: %s, erano %s" % (misure(w), attesa))
+                    for p, dx in ((w.chiedi(PUNTO, MEM), 11), (w.chiedi(16, 0), -7)):
+                        x, y = p & 0xFFFF, p >> 16
+                        w.post(0x200, 0, p)
+                        w.post(0x201, 1, p)
+                        w.post(0x200, 1, lp(x + dx, y))
+                        time.sleep(0.1)
+                        w.post(0x202, 0, lp(x + dx, y))
+                        time.sleep(0.3)
+                    prima, attesa = attesa if giro else None, misure(w)
+                    if attesa == prima or not all(attesa):
+                        errori.append("il trascinamento non ha cambiato niente: %s" % (attesa,))
+                except B["Fermo"] as e:
+                    errori.append("FERMO: %s" % e)
+                finally:
+                    w.chiudi()
+                with open(IMP, encoding="utf-8") as f:
+                    righe = dict(r.split("=", 1) for r in f.read().splitlines() if "=" in r)
+            ok("%s (%g%%)" % (nome, scala * 100), errori)
+
     @caso("il bordo trascinato torna indietro anche se intanto è ricomparsa un'altra colonna")
     def ricomparsa(nome):
         def fn(w, errori):

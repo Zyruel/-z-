@@ -1564,14 +1564,14 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
 
 // --- le chiavi di [z]t in impostazioni.txt (il file e il suo salvataggio sono del motore) -----------
 //   dettaglio=1            il pannello di dettaglio si vede
-//   dettaglio_larghezza=320   la sua larghezza, a scala 100%
+//   dettaglio_larghezza=320   la sua larghezza, a scala 100% (edgeText: riapre con gli stessi pixel)
 //   file_aperti=1          la sezione dei file aperti del pannello è aperta
 //   per_processore=1       Prestazioni: la griglia dei grafici per processore è aperta (di predefinito no)
 //   ordine, colonne, gruppo di ogni parte (servizi_ordine…): colonne.cpp
 // Le larghezze delle colonne (colonna_cpu=56…) le scrive e le legge il motore (core/table-cols.cpp)
 static void appSettingsText(std::string& d, std::string* shared) {
     settingsPut(d, shared, "dettaglio", A.detOn ? "1" : "0");
-    settingsPut(d, shared, "dettaglio_larghezza", std::to_string(lroundf(A.detWidth)));
+    settingsPut(d, shared, "dettaglio_larghezza", edgeText(A.detWidth));
     settingsPut(d, shared, "file_aperti", A.filesOn ? "1" : "0");
     settingsPut(d, shared, "per_processore", A.perf.eachOn ? "1" : "0");
     colsSettingsText(d, shared);
@@ -1580,9 +1580,6 @@ static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
     if (k == L"dettaglio") A.detOn = v != L"0";
     else if (k == L"file_aperti") A.filesOn = v == L"1";
     else if (k == L"per_processore") A.perf.eachOn = v == L"1";
-    else if (k == L"dettaglio_larghezza") {
-        int n = _wtoi(v.c_str());
-        if (n >= (int)ui::DETAIL_MIN && n <= ui::DETAIL_W_FILE_MAX) A.detWidth = (float)n;
-    }
+    else if (k == L"dettaglio_larghezza") edgeRead(v, ui::DETAIL_MIN, ui::DETAIL_W_FILE_MAX, A.detWidth);
     else colsSettingsApply(k, v);
 }
