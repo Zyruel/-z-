@@ -365,9 +365,13 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - `saveFlush` a finestra già distrutta: fine processo (`main.cpp`), `WM_ENDSESSION` e `WM_DESTROY`
   dell'ultima finestra del processo principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
   codice").
+- `updExitWait` (l'ultima cosa di `saveFlush`): lo scambio dell'exe in corso si aspetta al massimo
+  `UPD_EXIT_WAIT` (ARCHITETTURA, "Attese sul thread UI").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture (`firstWait`,
   `core/avvio.cpp`).
+- L'attesa di `takeOver` in [z]t (`main.cpp`, al massimo `ui::ELEVATE_WAIT`), prima della finestra: il [z]t con i
+  diritti aspetta che finisca quello che li ha chiesti.
 - L'attesa di `trayStop` (al massimo `ui::TRAY_WAIT_MS`, che la shell tolga l'icona: a fine processo, non
   durante l'uso) e quella di `trayQuit` (che la finestra dell'icona sparisca e il suo mutex si liberi, al
   massimo `ui::TRAY_WAIT_MS`: solo da un thread, come il launcher di un'app), `core/tray.cpp`.

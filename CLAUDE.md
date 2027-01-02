@@ -108,6 +108,12 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
   in una finestra separata con `prove\dev.bat`; le finestre di prova si chiudono per PID, mai per
   nome); le prove col mouse nella lista in una cartella di prova con file finti
   (`prove/cartella.sh`).
+- **Una prova non prende mai il fuoco** (Zyruel, 01/01/2027: «o mi dici che è necessario e quindi
+  finché non lascio il pc non fai le prove o trovi un modo per lanciare i processi senza dare
+  fastidio»). Ogni prova che apre finestre si lancia con `prove/a-parte.py`, su un desktop di Windows
+  invisibile; lanciata senza, la ferma `.claude/hooks/regole.sh`. Ciò che lì non funziona (mouse e
+  tastiera veri) si dice a Zyruel e aspetta che abbia detto di aver lasciato il PC. Vale per le
+  sessioni figlie e per i subagenti: il brief lo ripete.
 - **Le suite lunghe una volta per prompt** (D-038). Mentre si corregge si lancia solo il caso toccato
   (`--caso <testo>`), anche per vedere che fallisce senza la correzione; le suite intere
   (`prove/filtro-casella-prova.py`, `prove/destinazione-vaia-prova.py`: circa 10 e 9 minuti) una

@@ -95,6 +95,25 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   contiene nel nome, in 3–15 s invece di circa 2 minuti); vuole `build\processo-prova.exe` (`build.bat prova
   prove\processo-prova.cpp user32.lib advapi32.lib`), usa chiavi finte in `HKCU\Software\z-t-prova` e rimette
   `impostazioni.txt` di `z-t-dev`;
+- `a-parte.py <script.py | programma.exe> …`: lancia una prova su un desktop di Windows invisibile, così non prende il
+  fuoco; `--lascia` avvia una finestra, ne scrive il PID e torna. Interrotto, chiude anche ciò che ha avviato. Ogni
+  altra voce di questo elenco che apre finestre si lancia da qui (SKILL.md §2);
+- `zt-avvio-prova.py`: le App di avvio di [z]t, a soli messaggi, con chiavi, cartelle e manifesti finti in
+  `HKCU\Software\z-t-prova\avvio` (quelle vere solo lette): sorgenti che non si leggono, server spento, exe del
+  comando, app in pacchetto. Vuole `build\z-t-dev.exe` e `build\processo-prova.exe`, senza diritti; circa 3 minuti,
+  `--caso <testo>` (ripetibile) mentre si corregge;
+- `zt-passaggio-prova.py`: «Riavvia come amministratore» di [z]t, dal vecchio al nuovo, senza la richiesta di Windows;
+  l'altro account si imita negando il processo e il mutex. Circa 1 minuto, `--caso <testo>` (ripetibile);
+- `zt-servizi-prova.py`: Avvia, Ferma e Riavvia di [z]t su un gestore dei servizi finto, in memoria
+  (`--servizi-finti=<file>`, `app/z-t/devservizi.cpp`), senza diritti e senza toccare servizi di Windows: esiti, tempi
+  lunghi (accorciati con `ZF_FRETTA`), dipendenti, chiusura a metà. Circa 4 minuti, `--caso <testo>` (ripetibile). Gli
+  stessi casi sul gestore vero sono in `zt-diritti-prova.py --solo prova_azioni_finite`, col «Sì» di Zyruel;
+- `zt-letture-prova.py`: i totali, i grafici e l'elenco di [z]t quando una lettura manca, arriva tardi, si pianta o il PC
+  ha dormito (finto: `devAsk` 20 guasta le letture, `DEV_*` in `app/z-t/totali.cpp`), e chi entra e chi esce a ordine
+  fermo. Senza diritti, `--caso <testo>` (ripetibile);
+- `zt-aperti-prova.py`: «chi tiene aperto» e il pannello di [z]t: ogni tipo di percorso, gli esiti, la ricerca che
+  riparte, il processo finito, le letture guaste e lente (`devAsk` 56, `DEVO_*` in `app/z-t/nomi.cpp`). Senza diritti,
+  circa 3 minuti, `--caso <testo>` (ripetibile), `--exe <file>` per un'altra build di prova;
 - `zt-blocco-prova.py` (218): il blocco della build di prova di [z]t (`app/z-t/devguard.cpp`), a soli messaggi: ogni
   gesto su una copia di `processo-prova.exe` con un altro nome o in un'altra cartella la lascia com'era e dà l'avviso,
   lo stesso gesto su `processo-prova.exe` funziona; servizi e app di avvio vere solo con la funzione che giudica.

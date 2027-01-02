@@ -94,6 +94,12 @@ ne riallega solo i primi 5.000 token (https://code.claude.com/docs/en/skills), q
   mai il contrario. Una prova che li cambia li salva prima e li rimette dopo con
   `prove/dati-dev.sh` (sezione 3). Anche classe della finestra, mutex e messaggi sono di z-f-dev: le finestre di
   prova non parlano con quelle di Zyruel (un'opzione cambiata in prova non arriva alle sue).
+- **Le prove vanno sul desktop a parte:** `python -I -X utf8 prove/a-parte.py prove/<script>.py …` (stessi
+  argomenti e stesso codice d'uscita; 3 se qualcosa è comparso in primo piano sullo schermo vero). Per una finestra
+  sola: `a-parte.py --lascia build/z-t-dev.exe` dà il PID, e anche `finestra-prova.py <pid> …` si lancia da `a-parte.py`,
+  perché i messaggi passano solo nello stesso desktop. Le foto funzionano; mouse e tastiera veri no, e quei casi
+  dicono «non provata»: si fanno con `PC_LIBERO=1` davanti, solo quando Zyruel ha detto che ha lasciato il PC. Senza,
+  li ferma `.claude/hooks/regole.sh`.
 - **Una finestra nuova prende la tastiera:** se Zyruel sta scrivendo (anche in chat a Claude),
   i suoi tasti finiscono nel filtro della finestra di prova (29/11: "o chi" di "ho chiuso"). Per le
   prove a messaggi (sezione 4) non succede: la finestra si avvia ridotta da PowerShell,
@@ -125,7 +131,8 @@ scriverne uno nuovo.
   `ZF_ICONA_FALLISCI`, `ZF_CONTENUTO_LENTO`, `ZF_TOTALE_LENTO`, `ZF_CACHE_PIENA`, `ZF_CONFRONTO_FILE_LENTO`,
   `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`, `ZF_VERIFICA_LENTA`.
 - **Suite e prove a soli messaggi:** `filtro-casella-prova.py` (circa 10 minuti), `destinazione-vaia-prova.py` (circa 9),
-  `blocco-prova.py` (circa 3), `zt-blocco-prova.py` (circa 3; i casi
+  `blocco-prova.py` (circa 3), `zt-avvio-prova.py` (circa 3), `zt-passaggio-prova.py` (circa 1), `zt-colonne-prova.py` (circa 1 per scala),
+  `zt-servizi-prova.py` (circa 4), `zt-letture-prova.py` (circa 4), `zt-aperti-prova.py` (circa 3), `zt-blocco-prova.py` (circa 14; i casi
   «riga grigia» spostano la finestra sotto il mouse vero),
   `zt-filtro-casella-prova.py`, `menu-lista-prova.py`, `clic-rimandato-prova.py`, `confronto-messaggi-prova.py`, `confronto-prova.py`,
   `correzioni-messaggi-prova.py`, `giunzione-prova.py`, `icona-prova.py`, `rotella.py`, `rete-avvio.py`,
