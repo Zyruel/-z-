@@ -264,7 +264,7 @@ static void undoSave() {
 // annulla.txt letto all'avvio dal thread veloce della barra laterale. Le operazioni fatte prima del
 // suo arrivo restano le più recenti. Senza impostazioni.txt (A.setBad) l'opzione sembra spenta anche se
 // nel file è accesa: accenderla qui non deve riscrivere la cronologia che c'è. Con l'opzione davvero spenta
-// annulla.txt non ha niente da tenere (undoPersistToggle lo svuota): letto o no, accendendola si scrive
+// annulla.txt non ha niente che serva ancora: letto o no, accendendola si riscrive
 static void undoLoaded(const std::vector<std::wstring>& lines, bool read) {
     A.undoUnread = A.setBad || (A.undoPersist && !read);
     if (!A.undoPersist) return;

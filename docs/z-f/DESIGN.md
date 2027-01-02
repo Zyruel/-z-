@@ -1322,7 +1322,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Avvisi** di [z]f (le regole comuni in `docs/core/DESIGN.md` §7, "Avvisi"):
   - **gli errori dell'avvio stanno in un avviso solo** (*Proposta*), perché arrivano uno alla volta e ognuno
     coprirebbe quello prima. Prima i file che non si salvano («Non letti, quindi non si salvano: viste,
-    recenti»; uno solo ha la sua frase col motivo), poi il resto, divisi da un punto. Ciò che si riesce a
+    recenti»; schede e impostazioni, da sole, hanno la loro frase, le schede col motivo), poi il resto, divisi
+    da un punto. Ciò che si riesce a
     leggere dopo se ne va dall'avviso. Un'informazione che nessuno ha chiesto («Aggiornato a…») non lo copre
     finché è nella barra e non c'è stato un gesto;
   - **l'esito di un lavoro non porta via da dove si è andati nel frattempo:** un lavoro il cui esito

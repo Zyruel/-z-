@@ -5326,8 +5326,8 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
 - **Mai sovrascritti se non si sono letti:** un file che c'è e non si legge (un antivirus, un altro
   processo) non è un file vuoto. `sideFastRun` lo riprova (`sideRead`) e la finestra non lo scrive.
   - **L'avviso è uno solo** per tutti gli errori dell'avvio, che arrivano uno alla volta: prima i file che non
-    si salvano (`dataUnread`, `A.unread`: «Non letti, quindi non si salvano: viste, recenti»; un file da
-    solo ha la sua frase), poi il resto (`startErr`: un profilo non trovato, un crash). Ciò che si legge
+    si salvano (`dataUnread`, `A.unread`: «Non letti, quindi non si salvano: viste, recenti»; schede e
+    impostazioni, da sole, hanno la loro frase), poi il resto (`startErr`: un profilo non trovato, un crash). Ciò che si legge
     dopo se ne va dall'avviso (`startErrDrop`).
   - Un'informazione non chiesta non lo copre (`docs/z-f/DESIGN.md` §7, "Avvisi"): `A.startHold`, spento dal
     primo gesto (`appInput`, `msgWheel` con Ctrl, `Drop`).

@@ -498,7 +498,7 @@ struct App : UiState, PaneState, TableWin {
     std::vector<std::wstring> startErrs;
     std::wstring startNote;           // il testo dell'ultimo, per sapere se è ancora quello nella barra
     double startUntil = 0;
-    bool startHold = false;           // nessun tasto né clic da quando è comparso: un'informazione non lo copre (notice)
+    bool startHold = false;           // nessun gesto da quando è comparso: un'informazione non lo copre (notice)
     std::wstring favsUnread;          // preferiti.txt non letto: la sua frase (vuota: letto)
     std::wstring restartUnread;       // riavvio-<pid>.txt non letto, lo stesso: lo rilegge sideRun
     bool restartLeft = false;         // riavvio-<pid>.txt rimasto sul disco senza servire più: lo toglie sideRun

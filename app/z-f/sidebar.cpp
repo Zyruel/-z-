@@ -39,6 +39,7 @@ struct SideLoad {
     bool main = false;                  // …della finestra principale: in schede.txt
     DWORD restartPid = 0;               // …in riavvio-<pid>.txt (riavvio dopo un aggiornamento); in sideRun, da rileggere
     bool restartLeft = false;           // …in sideRun, solo da togliere: le schede le ha date schede.txt
+    bool restartGone = false;           // …e non c'è più
     std::vector<std::wstring> startLines; // …o già lette (A.startLines: riavvio, crash, profilo)
     std::wstring profile;               // …o nel profilo di --profilo=<nome>, in profili.txt
     std::vector<std::wstring> profiles; // righe di profili.txt (solo lettura veloce)
@@ -348,7 +349,8 @@ static std::wstring favShellName(const std::wstring& path) {
 // di Windows). Quelle di rete e ottiche le lascia come sono, per il thread delle voci lente.
 static void sideRun(std::unique_ptr<SideLoad> L) {
     double t0 = nowMs();
-    if (L->restartLeft) dataDelete((L"riavvio-" + std::to_wstring(L->restartPid) + L".txt").c_str()); // ancora bloccato: al prossimo giro
+    if (L->restartLeft) // ancora bloccato: al prossimo giro
+        L->restartGone = dataDelete((L"riavvio-" + std::to_wstring(L->restartPid) + L".txt").c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
     else if (L->restartPid) {
         std::unique_ptr<StartTabs> s(new StartTabs);
         s->late = true;
@@ -613,6 +615,7 @@ static void onSideLoaded(SideLoad* L) {
         delete L;
         return;
     }
+    if (L->restartGone) A.restartLeft = false; // tolto una volta: un altro processo potrebbe riusare il suo PID
     bool changed = false;
     if (!A.favsReady && L->favFile == FAV_UNREAD) {
         // Il file c'è: le cartelle predefinite lo cancellerebbero. favsReady resta falso (favSave non scrive, e quelli
