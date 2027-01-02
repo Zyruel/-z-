@@ -267,11 +267,11 @@ static bool tableTipColFilter(const TableCols& cols, const TableState& st, const
 // --- il tooltip di ⚙ della barra laterale ---------------------------------------------------------
 // L'app lo trova con sidebarOptionsAt (kind TIP_SIDE_OPTIONS, un solo elemento) e in appTipBuild lo
 // costruisce con sidebarTipOptions: keys le scorciatoie delle opzioni (shortcutsOf), news il testo di
-// una versione nuova pronta (updMenuLabel) se c'è il pallino
+// una versione nuova pronta (updMenuLabel) se c'è il pallino, title che cosa apre ⚙ in un'app senza opzioni
 enum TipSidebarKind { TIP_SIDE_OPTIONS = 0x1100 };
-[[maybe_unused]] static void sidebarTipOptions(const std::wstring& keys, const std::wstring& news = std::wstring()) {
+[[maybe_unused]] static void sidebarTipOptions(const std::wstring& keys, const std::wstring& news = std::wstring(), const wchar_t* title = L"Opzioni") {
     T.rows.clear();
-    T.title = L"Opzioni";
+    T.title = title;
     if (!keys.empty()) tipRow(L"Scorciatoia", keys);
     if (!news.empty()) tipRow(L"", news);
     // Con lo scudo il clic chiede il consenso di Windows (updAdminStart): il tooltip lo anticipa

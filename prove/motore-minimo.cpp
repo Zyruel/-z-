@@ -2802,13 +2802,13 @@ static void placeProbe() {
     j.err = L"motivo";
     for (const wchar_t* place : { L"dalle opzioni", L"da un altro posto" }) {
         g_updPlace = place;
-        const std::wstring end = std::wstring(L" ") + place, v = ZF_NAME L" 1.2.0";
+        const std::wstring at = place, v = ZF_NAME L" 1.2.0";
         j.st = UP_READY;
-        mpCheck("avviso, pronto", updNewText(j) == v + L" è pronto: parte al prossimo avvio, o subito" + end);
+        mpCheck("avviso, pronto", updNewText(j) == v + L" è pronto: parte subito " + at + L", o al prossimo avvio");
         j.st = UP_ADMIN;
-        mpCheck("avviso, serve il consenso", updNewText(j) == v + L" è pronto: per metterlo serve il consenso di amministratore," + end);
+        mpCheck("avviso, serve il consenso", updNewText(j) == v + L" è pronto: si mette " + at + L", con il consenso di amministratore");
         j.st = UP_MANUAL;
-        mpCheck("avviso, da scaricare", updNewText(j) == L"C'è " + v + L", ma motivo: si scarica" + end);
+        mpCheck("avviso, da scaricare", updNewText(j) == L"C'è " + v + L": si scarica " + at + L" (motivo)");
         j.st = UP_CURRENT;
         mpCheck("avviso, negli altri stati niente", updNewText(j).empty());
     }
@@ -2878,7 +2878,8 @@ static void edgeProbe() {
 // profili (amministratore, l'account del processo; persona, chi usa il PC) e un'esca dove i collegamenti portano; il
 // registro è una chiave che sparisce alla fine, al posto di HKCU, HKLM e HKEY_USERS di questo processo
 static const wchar_t* const kDpCases[] = { L"stesso", L"diritti", L"altro", L"prima", L"nessuno", L"negata", L"registro", L"registro-assente", L"spostata",
-                                           L"giunzione", L"giunzione-sopra", L"collegamenti", L"lento", L"esca-vuota", L"diritti-giunzione", L"lontano", L"nome", L"nome-ignoto", L"giunzione-pendente" };
+                                           L"giunzione", L"giunzione-sopra", L"collegamenti", L"lento", L"esca-vuota", L"diritti-giunzione", L"lontano", L"nome", L"nome-ignoto", L"giunzione-pendente",
+                                           L"sopra-negata" }; // la cartella dei dati c'è, e in quella sopra non si creano file
 static std::string g_dpCase;
 static int g_dpBad = 0;
 static void dpCheck(const char* what, bool ok) {
@@ -2896,9 +2897,9 @@ static DWORD dpRun(std::wstring cmd) { // senza finestra; l'uscita del programma
     CloseHandle(pi.hThread);
     return code;
 }
-static void dpDeny(const std::wstring& path, bool deny, const std::wstring& sid) {
+static void dpDeny(const std::wstring& path, bool deny, const std::wstring& sid, const wchar_t* what = L"0x1000ff") {
     PSECURITY_DESCRIPTOR sd = nullptr;
-    std::wstring text = deny ? L"D:P(D;;0x1000ff;;;" + sid + L")(A;;FA;;;" + sid + L")" : L"D:P(A;OICI;FA;;;" + sid + L")";
+    std::wstring text = deny ? L"D:P(D;;" + std::wstring(what) + L";;;" + sid + L")(A;;FA;;;" + sid + L")" : L"D:P(A;OICI;FA;;;" + sid + L")";
     if (ConvertStringSecurityDescriptorToSecurityDescriptorW(text.c_str(), SDDL_REVISION_1, &sd, nullptr)) {
         SetFileSecurityW(path.c_str(), DACL_SECURITY_INFORMATION, sd);
         LocalFree(sd);
@@ -3018,6 +3019,11 @@ static void dpCase(const std::wstring& which) {
         hitchLogCount("prova dati: collegamenti, collegamento simbolico provato (0: Windows non lo lascia creare)", symbolic, 0);
     }
     if (is(L"negata")) dpDeny(his, true, sid);
+    if (is(L"sopra-negata")) {
+        dpDeny(roam, true, sid, L"0x2"); // FILE_ADD_FILE
+        lpWrite(roam + L"\\x", "x");
+        dpCheck("negata preparata", !lpExists(roam + L"\\x"));
+    }
 
     wchar_t name[256] = L"";
     DWORD nameLen = _countof(name);
@@ -3146,6 +3152,7 @@ static void dpCase(const std::wstring& which) {
             lpRead(bait + L"\\" ZF_ID L"\\riavvio-1.txt") == baitText && !lpExists(bait + L"\\" ZF_ID L"\\altro.txt") &&
             !lpExists(bait + file) && !lpExists(bait + L"\\nuova") && !lpExists(bait + L"\\altro.txt"));
 
+    if (is(L"sopra-negata")) dpDeny(roam, false, sid);
     for (int i = 0; i < 3; i++) { RegOverridePredefKey(roots[i], nullptr); RegCloseKey(over[i]); }
     if (shut) { shutSet(L"D:(A;;KA;;;" + sid + L")"); RegCloseKey(shut); }
     RegDeleteTreeW(real, base.c_str());

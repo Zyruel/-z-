@@ -306,19 +306,22 @@ static HANDLE dataDirGuard(const std::wstring& dir, DWORD& err) {
 static HANDLE dataDirHold(const std::wstring& profile, bool make, DWORD& err) {
     std::wstring dir = profile;
     HANDLE h = INVALID_HANDLE_VALUE;
+    auto open = [&dir](DWORD& e) {
+        HANDLE d = CreateFileW(dir.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                               FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        e = d == INVALID_HANDLE_VALUE ? GetLastError() : dataIsThat(d, dir) ? 0 : DATA_ELSEWHERE;
+        return d;
+    };
     for (const wchar_t* step : { L"\\AppData", L"\\Roaming", L"\\" ZF_ID }) {
         dir += step;
-        err = 0;
-        if (make && !wcscmp(step, L"\\" ZF_ID)) { // con la guardia in quella sopra, che se no potrebbe diventare una giunzione adesso
+        HANDLE in = open(err);
+        // Si crea solo se manca: la guardia scrive nella cartella sopra, e chi ha già la sua non deve dipendere da quella.
+        // Serve perché quella sopra, vuota, potrebbe diventare una giunzione proprio adesso
+        if (make && err == ERROR_FILE_NOT_FOUND && !wcscmp(step, L"\\" ZF_ID)) {
             HANDLE guard = dataDirGuard(dir.substr(0, dir.size() - wcslen(step)), err);
             if (!err && !CreateDirectoryW(dir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) err = GetLastError();
             if (guard != INVALID_HANDLE_VALUE) CloseHandle(guard);
-        }
-        HANDLE in = INVALID_HANDLE_VALUE;
-        if (!err) {
-            in = CreateFileW(dir.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
-                             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-            err = in == INVALID_HANDLE_VALUE ? GetLastError() : dataIsThat(in, dir) ? 0 : DATA_ELSEWHERE;
+            if (!err) in = open(err);
         }
         if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
         h = in;
