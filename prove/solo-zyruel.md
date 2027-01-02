@@ -50,6 +50,8 @@ resto è provato a messaggi, con l'altro account finto: `prove\zt-avvio-prova.py
   diritti, sulla stessa parte e con lo stesso filtro, e resta una finestra sola.
 - (Zyruel, importante) Le voci sono le stesse di prima, con gli stessi stati, comprese quelle in pacchetto; nel tooltip la
   chiave comincia con `HKU\`. Spegni una tua voce e riaccendila: in Gestione attività, aperta senza diritti, cambia.
+- (Zyruel, importante) Quel [z]t ha le tue colonne, le tue larghezze e il tuo tema. Cambia una colonna, chiudilo e riapri
+  [z]t senza diritti: la colonna è cambiata. È il salvataggio, che da Claude non si può provare con un altro account.
 - (Zyruel) Da quel [z]t, Apri percorso su un tuo programma e «Apri le impostazioni di avvio» su un'app in pacchetto: si
   aprono nella tua sessione, davanti a [z]t. Windows potrebbe non lasciare all'altro account parlare con la tua shell:
   in quel caso l'avviso dice che non si apre, e con quale errore.

@@ -367,8 +367,9 @@ scelte.
     Windows lo lascia fare (Chiudi e Sospendi, sopra). *Deciso.*
   - **Finestra con i diritti e UIPI:** Windows non lascia a un'app senza diritti mandare messaggi a
     una con i diritti (UIPI). Una copia di [z]t senza diritti, aperta quando ce n'è una con i
-    diritti, la trova (il mutex non si apre) ma non può portarla davanti. L'istanza con i diritti
-    ha un'altra cartella dei dati se l'utente dell'elevazione è un altro.
+    diritti, la trova (il mutex non si apre) ma non può portarla davanti.
+  - **Con la password di un altro account** impostazioni e tema restano quelli di chi sta usando il PC
+    (DESIGN comune §7, "I dati sono di chi sta usando il PC"), come le sue App di avvio (§7). *Proposta.*
   - **Il passaggio:** la vecchia istanza si chiude solo quando la nuova è partita, e se la nuova non
     parte resta aperta. Vale anche con la password di un altro account. *Deciso.* La nuova aspetta che
     la vecchia finisca fino a `ELEVATE_WAIT` (5 s: argomento `--dopo=<pid>`), poi si apre lo stesso;

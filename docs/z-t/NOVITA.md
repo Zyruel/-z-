@@ -118,6 +118,7 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
 - **Apri percorso** (Ctrl+Invio) e **Copia** (Ctrl+C: le righe come testo).
 - **Diritti di amministratore** su richiesta, con lo scudo in fondo a destra: [z]t si riapre con i
   diritti, nella stessa parte (Processi, Servizi, App di avvio o Prestazioni) e con lo stesso filtro. Un'azione negata lo dice con un avviso
-  ("Accesso negato a csrss.exe"), senza finestre.
+  ("Accesso negato a csrss.exe"), senza finestre. Anche con la password di un altro account le
+  impostazioni e il tema restano i tuoi.
 - **F12** a ogni apertura e chiusura fa ripartire da zero i tempi peggiori, anche quelli della
   lettura dei processi.

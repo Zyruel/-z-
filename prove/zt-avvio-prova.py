@@ -2,7 +2,8 @@
 # «non c'è niente», un exe su un server spento non ferma l'elenco, l'exe giusto del comando, il verso dello Spazio, le
 # app in pacchetto (chiavi e manifesti finti; quelle vere solo lette, e se ne stampano solo i numeri), e le voci di chi
 # sta usando il PC quando [z]t gira con un altro account: con --utente-prova=altro l'account di [z]t vale come quello di
-# un altro, e HKEY_CURRENT_USER di z-t-dev è la chiave finta AMMINISTRATORE, che non si deve mai vedere.
+# un altro, e HKEY_CURRENT_USER di z-t-dev è la chiave finta AMMINISTRATORE, che non si deve mai vedere. Lo stesso per
+# impostazioni.txt e il tema: la %APPDATA% dell'amministratore è una cartella temporanea.
 #
 # Niente di chi usa il PC: z-t-dev parte con --avvio-prova=avvio, quindi legge e scrive solo sotto
 # HKCU\Software\z-t-prova\avvio, creata e tolta qui, e in cartelle temporanee. Solo messaggi alla finestra.
@@ -758,6 +759,106 @@ def main():
         w.rileggi()
         ok("altro account: senza l'elenco dei pacchetti le righe restano, e si dice", w.righe(NOME) == viste and IN_PACCHETTO in w.avviso(),
            (w.righe(NOME), w.avviso()))
+
+    # --- di chi sono impostazioni.txt e il tema (core/utente.cpp) ---------------------------------------
+    def dell_amministratore(testo):
+        """Una %APPDATA% finta, quella dell'amministratore, con il suo impostazioni.txt."""
+        d = os.path.join(st["dir"], "amministratore")
+        os.makedirs(os.path.join(d, "z-t-dev"))
+        with open(os.path.join(d, "z-t-dev", "impostazioni.txt"), "w", encoding="utf-8", newline="\r\n") as f:
+            f.write(testo)
+        return d
+
+    def contenuto(d):
+        """{nome: byte} dei file dei dati nella %APPDATA% d."""
+        d = os.path.join(d, "z-t-dev")
+        return {n: open(os.path.join(d, n), "rb").read() for n in os.listdir(d)}
+
+    def carattere(d):
+        return next(r for r in contenuto(d)["impostazioni.txt"].decode("utf-8").splitlines() if r.startswith("dimensione="))
+
+    VERA = os.environ["APPDATA"]  # quella della build di prova: dentro si tocca solo z-t-dev
+    barra = lambda w: w.chiedi(45, 4) - 100000  # 1 se la barra laterale si vede
+
+    def spostati():
+        """Un file nuovo di questa %APPDATA% finisce altrove? Succede a chi è avviato da un'app in pacchetto (Claude): per
+        [z]t con un altro account è come una cartella spostata, e non ci scrive."""
+        p = os.path.join(VERA, "z-t-dev-prova-%d.tmp" % os.getpid())
+        open(p, "w").close()
+        try:
+            return os.path.normcase(os.path.realpath(p)) != os.path.normcase(p)
+        finally:
+            os.remove(p)
+
+    @caso("altro account: impostazioni lette e salvate nella cartella di chi usa il PC, mai in quella dell'amministratore")
+    def altro_impostazioni(nome):
+        testo = C["IMPOSTAZIONI"].replace("barra_laterale=1", "barra_laterale=0")
+        with open(imp, "w", encoding="utf-8", newline="\r\n") as f:
+            f.write(testo)
+        sua = dell_amministratore(C["IMPOSTAZIONI"].replace("dimensione=13", "dimensione=20"))
+        orfano = os.path.join("z-t-dev", "riavvio-999999.txt")  # di un [z]t riavviato dopo un aggiornamento: si toglie
+        for d in (VERA, sua):
+            open(os.path.join(d, orfano), "w").close()
+        prima = contenuto(sua)
+        try:
+            w = altro("--riavvio=999999", APPDATA=sua)
+            vista = barra(w)
+            w.con([CTRL], 0xBB)  # Ctrl + : il carattere cresce, e si salva
+            time.sleep(1.0)
+            salvata = spostati() or carattere(VERA) == "dimensione=14"
+            ok(nome, vista == 0 and salvata and contenuto(sua) == prima, (vista, carattere(VERA), list(contenuto(sua))))
+            if spostati():
+                print("  --  non provato da qui: il salvataggio. Windows mette altrove i file nuovi di questa AppData, e [z]t li rifiuta")
+            ok("altro account: il file del riavvio si toglie da lì", not os.path.exists(os.path.join(VERA, orfano)))
+        finally:
+            if os.path.exists(os.path.join(VERA, orfano)):
+                os.remove(os.path.join(VERA, orfano))
+
+    @caso("utente non riconosciuto: impostazioni predefinite, e nessun file toccato")
+    def ignoto_impostazioni(nome):
+        with open(imp, "w", encoding="utf-8", newline="\r\n") as f:
+            f.write(C["IMPOSTAZIONI"].replace("barra_laterale=1", "barra_laterale=0"))
+        sua = dell_amministratore(C["IMPOSTAZIONI"].replace("barra_laterale=1", "barra_laterale=0"))
+        prima = (contenuto(VERA), contenuto(sua))
+        w = altro(chi="nessuno", APPDATA=sua)
+        vista = barra(w)
+        w.con([CTRL], 0xBB)
+        time.sleep(1.0)
+        w.chiudi()
+        ok(nome, vista == 1 and (contenuto(VERA), contenuto(sua)) == prima, (vista, list(contenuto(VERA)), list(contenuto(sua))))
+
+    @caso("chi usa il PC si riconosce solo dopo: le sue voci tornano, le impostazioni non lette restano com'erano")
+    def riconosciuto_dopo(nome):
+        valore(RUN_U, "zqj-mia", r"C:\zqj\a.exe")
+        prima = contenuto(VERA)
+        w = altro(chi="nessuno")
+        ignoto = w.righe(STATO)
+        w.chiedi(83, 0)  # DEVU_NO
+        w.rileggi()
+        viste = w.righe(STATO)
+        w.con([CTRL], 0xBB)
+        time.sleep(1.0)
+        w.chiudi()
+        ok(nome, ignoto == {} and viste == {"zqj-mia": "Accesa"} and contenuto(VERA) == prima, (ignoto, viste, list(contenuto(VERA))))
+
+    @caso("tema «come Windows»: con un altro account quello di chi usa il PC, e scuro se non si sa chi è")
+    def altro_tema(nome):
+        TEMI = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, TEMI) as h:  # solo letta
+                chiaro = winreg.QueryValueEx(h, "AppsUseLightTheme")[0] != 0
+        except FileNotFoundError:
+            chiaro = False
+        testo = C["IMPOSTAZIONI"].replace("tema=scuro", "tema=sistema")
+        visti = []
+        for chi, amministratore in (("altro", not chiaro), ("altro", chiaro), ("nessuno", True)):
+            valore(AMMINISTRATORE + "\\" + TEMI, "AppsUseLightTheme", int(amministratore), winreg.REG_DWORD)
+            with open(imp, "w", encoding="utf-8", newline="\r\n") as f:
+                f.write(testo)
+            w = altro(chi=chi)
+            visti.append(max(w.vedi((700, 500, 701, 501))[:3]) > 128)  # un punto del fondo della lista, senza righe
+            w.chiudi()
+        ok(nome, visti == [chiaro, chiaro, False], (chiaro, visti))
 
     SUE = "quelle dell'utente, perché Windows non dice chi sta usando il PC"
 

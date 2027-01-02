@@ -767,7 +767,7 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         j.err = L"questa è una build di prova";
         notice(updNewText(j), true);
         r = 1;
-    } else if (wp == 83) { // chi sta usando il PC, da adesso (DEVU_*, utente.cpp)
+    } else if (wp == 83) { // chi sta usando il PC, da adesso (DEVU_*, core/utente.cpp): per le App di avvio, non per i dati
         InterlockedExchange(&g_devUser, (LONG)lp);
         r = 1;
     } else if (wp == 53) { // quante righe avrebbe un'azione, nella parte che si vede, + 1

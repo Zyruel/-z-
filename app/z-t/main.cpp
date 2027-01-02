@@ -7,7 +7,7 @@ ZF_WORK(WM_APP_SETLOAD, SetLoad)
 static void setLoadRun(std::unique_ptr<SetLoad> L) {
     L->read = settingsRead(L->lines);
     // Il file che il processo di prima ha scritto per il riavvio (restartQueue): [z]t non ne legge niente
-    if (L->restartPid) DeleteFileW(zfDataPath((L"riavvio-" + std::to_wstring(L->restartPid) + L".txt").c_str()).c_str());
+    if (L->restartPid) dataDelete((L"riavvio-" + std::to_wstring(L->restartPid) + L".txt").c_str());
     HWND h = L->hwnd;
     workPost<WM_APP_SETLOAD>(h, L.release());
 }
@@ -173,7 +173,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     hitchLog("--- avvio", GetCurrentProcessId(), 0);
     if (debugErr) hitchLog("privilegio di debug non acceso", debugErr, 0); // resta il rifiuto di chi non si apre
     enableDpiAwareness();
-    themeStart(); // il fondo che compare subito è già quello del tema
+    themeStart(); // il fondo che compare subito è già quello del tema. Da qui di chi sono i dati è deciso (--utente-prova è già letto)
     winClassRegister(inst);
     saveInit();
     winsInit();

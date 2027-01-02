@@ -683,9 +683,10 @@ peggiori (`statsToggle`, e `appStatsReset`).
     nome letto da `resources.pri` può essere in un'altra lingua.
 - **Fuori dall'elenco,** come in Gestione attività: `RunOnce`, le voci dei criteri
   (`Policies\Explorer\Run`), le attività pianificate.
-- **Di chi** sono le voci lo decide `userWho` (`utente.cpp`): l'account della sessione di Windows
-  (`WTSQuerySessionInformationW`), confrontato con quello di [z]t. `userAsk` lo chiede sul thread a
-  ogni lettura, scrittura e ricerca in rete, e dà un `DeskUser`.
+- **Di chi** sono le voci lo decide `userWho` (del motore, `core/utente.cpp`): l'account della sessione
+  di Windows (`WTSQuerySessionInformationW`), confrontato con quello di [z]t. `userAsk` (`utente.cpp`) lo
+  chiede sul thread a ogni lettura, scrittura e ricerca in rete, e dà un `DeskUser`. Di chi sono
+  `impostazioni.txt` e il tema invece il motore lo decide una volta per processo (`dataUser`).
   - **Lo stesso account** si riconosce dal nome (`GetUserNameExW`), senza chiedere il SID: di un
     dominio lontano `LookupAccountNameW` può aspettare la rete o non trovarlo. Valgono HKCU e le
     funzioni normali di Windows.
@@ -715,8 +716,13 @@ peggiori (`statsToggle`, e `appStatsReset`).
   - **Un altro account senza crearlo:** `--utente-prova=altro` fa valere l'account di [z]t come quello
     di un altro, e mette al posto di HKCU la chiave `z-t-prova\amministratore`
     (`RegOverridePredefKey`): ciò che si legge da lì si vede subito. `=nessuno` è Windows che non
-    risponde, un altro testo il nome della sessione. Le domande 82 e 83 (`devAsk`) provano il passaggio
-    dei diritti senza la richiesta di Windows, e cambiano chi usa il PC a [z]t aperto.
+    risponde, un altro testo il nome della sessione. Vale da prima di `themeStart`, quindi anche per i
+    dati: la prova ha anche i casi di `impostazioni.txt` e del tema, con una `%APPDATA%` finta al posto
+    di quella dell'amministratore. Le domande 82 e 83 (`devAsk`) provano il passaggio dei diritti senza
+    la richiesta di Windows, e cambiano chi usa il PC a [z]t aperto (per le voci, non per i dati).
+  - **Limite:** da un'app in pacchetto (Claude) Windows mette altrove i file nuovi di `%APPDATA%`, e con
+    un altro account [z]t non ci scrive: lì la prova controlla la lettura e dice che il salvataggio non
+    è provato.
 
 *Misurato* (12/12/2026, build di prova MSVC, senza diritti, 22 voci vere e 6 di prova; F12 e
 `--prova-avvio`):
@@ -824,7 +830,7 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, Vai al processo (`procGoto`), Copia; il cambio di parte (`partSwap`, `partShow`) e `partViewRebuild`, comune a Servizi e App di avvio |
 | `app/z-t/servizi-azioni.cpp` | Avvia, Ferma e Riavvia: il thread (`SvcRun`), l'esito e il suo avviso, la finestra chiusa che aspetta la fine (`closeWaitStart`, `closeIfIdle`) |
 | `app/z-t/devservizi.cpp` | il gestore dei servizi in memoria per le prove (`ZF_DEV`, `--servizi-finti`) |
-| `app/z-t/utente.cpp` | chi sta usando il PC (`userWho`, `userAsk`): il suo registro e le sue variabili quando i diritti sono di un altro account; i valori di una chiave (`runEachValue`), `--utente-prova` |
+| `app/z-t/utente.cpp` | di chi sta usando il PC (`userWho`, del motore) il registro e le variabili (`userAsk`), anche quando i diritti sono di un altro account; i valori di una chiave (`runEachValue`), `--utente-prova` |
 | `app/z-t/pacchetti.cpp` | le App di avvio in pacchetto: lo stato dal registro, i pacchetti di una famiglia (anche di un altro account), il manifesto (`pkgRead`), in sola lettura |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, gli exe di un altro PC su un altro, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio), gli argomenti per riaprire [z]t com'è (`restartViewArgs`: diritti e aggiornamento) |

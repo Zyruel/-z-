@@ -1,17 +1,14 @@
-// [z]t — chi sta usando il PC (DESIGN §7): l'utente di cui sono le voci «dell'utente» delle App di avvio. Con i
-// diritti presi dalla password di un altro account non è quello di [z]t, e HKEY_CURRENT_USER, le variabili e le
-// cartelle di [z]t sono dell'amministratore.
+// [z]t — il registro e le variabili di chi sta usando il PC (DESIGN §7): l'utente di cui sono le voci «dell'utente»
+// delle App di avvio. Con i diritti presi dalla password di un altro account non è quello di [z]t, e
+// HKEY_CURRENT_USER, le variabili e le cartelle di [z]t sono dell'amministratore.
 //
-// Lo decide una funzione sola, userWho, e la fonte è la sessione di Windows in cui gira [z]t: non chi ha aperto
-// Explorer, che può mancare o essere stato riavviato da un altro account. Se Windows non lo dice, non si indovina.
+// Chi è lo dice il motore (userWho, core/utente.cpp), e qui si chiede a ogni lettura e a ogni scrittura. La risposta
+// che il motore tiene per tutto il processo (dataUser) è dei file dei dati: se Windows adesso non lo dice una voce non
+// si cambia, anche se all'avvio lo diceva; e se torna a dirlo le voci tornano.
 //
 // Dell'altro utente si legge solo il registro (HKEY_USERS\<SID>). Il suo token darebbe cartelle e variabili già
 // pronte, ma chiederebbe di impersonarlo, e a un amministratore Windows lo lascia soltanto leggere (TOKEN_QUERY).
 
-#include <sddl.h> // ConvertSidToStringSidW, in advapi32
-
-// Windows non dice chi sta usando il PC. Il bit 29 è dei codici delle app: nessun errore di Windows è uguale
-constexpr DWORD USER_UNKNOWN = 0xE0000001;
 static const wchar_t* const kUserUnknownText = L"Windows non dice chi sta usando il PC";
 
 struct DeskUser {
@@ -57,14 +54,12 @@ static std::wstring runValueText(const BYTE* data, DWORD n) {
     return std::wstring((const wchar_t*)data, wcsnlen((const wchar_t*)data, n / sizeof(wchar_t)));
 }
 
-// --- chi è ------------------------------------------------------------------------------------------------
 #ifdef ZF_DEV
-// --utente-prova=altro: l'account di [z]t vale come quello di un altro, e HKEY_CURRENT_USER diventa la chiave
-// Software\z-t-prova\amministratore: ciò che si legge da lì, invece che dall'utente della sessione, si vede subito.
-// =nessuno: Windows non risponde. Se no è il nome al posto di quello della sessione
-enum { DEVU_NO, DEVU_OTHER, DEVU_NONE, DEVU_NAME };
-static volatile LONG g_devUser = DEVU_NO;            // la finestra scrive (devAsk 83), i thread leggono
-static std::wstring g_devUserName;                   // si scrivono una volta in wWinMain, prima dei thread
+// --utente-prova=altro: l'account di [z]t vale come quello di un altro (g_devUser, core/utente.cpp), e HKEY_CURRENT_USER
+// diventa la chiave Software\z-t-prova\amministratore: ciò che si legge da lì, invece che dall'utente della sessione, si
+// vede subito. =nessuno: Windows non risponde. Se no è il nome al posto di quello della sessione.
+// Prima di themeStart: lì il motore decide di chi sono i dati, una volta per processo, e dopo impostazioni e App di
+// avvio sarebbero di due utenti diversi
 static HKEY g_devRoot = HKEY_CURRENT_USER;           // il vero HKCU, dove stanno le chiavi di prova
 static std::wstring g_runTest;                       // --avvio-prova=<chiave> (run.cpp)
 static void devUserSet(const std::wstring& who) {
@@ -79,90 +74,7 @@ static void devUserSet(const std::wstring& who) {
 }
 #endif
 
-// "DOMINIO\nome" di chi ha aperto la sessione di [z]t, vuoto se Windows non lo dice (err: perché, 0 se il nome è
-// vuoto). wtsapi32 si carica qui, su un thread: all'avvio non serve
-static std::wstring userSession(DWORD& err) {
-    err = 0;
-    typedef BOOL(WINAPI * PFN_Query)(HANDLE, DWORD, int, LPWSTR*, DWORD*);
-    typedef void(WINAPI * PFN_Free)(void*);
-#ifdef ZF_DEV
-    if (g_devUser == DEVU_NONE) return std::wstring();
-    if (g_devUser == DEVU_NAME) return g_devUserName;
-#endif
-    static HMODULE lib = LoadLibraryExW(L"wtsapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    static PFN_Query query = lib ? (PFN_Query)(void*)GetProcAddress(lib, "WTSQuerySessionInformationW") : nullptr;
-    static PFN_Free release = lib ? (PFN_Free)(void*)GetProcAddress(lib, "WTSFreeMemory") : nullptr;
-    if (!query || !release) { err = ERROR_PROC_NOT_FOUND; return std::wstring(); }
-    std::wstring out[2];
-    const int what[2] = { 7, 5 }; // WTSDomainName, WTSUserName
-    for (int i = 0; i < 2; i++) {
-        LPWSTR p = nullptr;
-        DWORD n = 0;
-        if (!query(nullptr, (DWORD)-1, what[i], &p, &n)) { err = GetLastError(); return std::wstring(); } // -1: la sessione di [z]t
-        if (!p) return std::wstring();
-        out[i] = p;
-        release(p);
-    }
-    return out[1].empty() ? std::wstring() : out[0].empty() ? out[1] : out[0] + L"\\" + out[1];
-}
-
-// "DOMINIO\nome" dell'account di [z]t, vuoto se non si sa. Windows lo ricorda dall'accesso: non chiede la rete
-static std::wstring userMine() {
-    typedef BOOLEAN(WINAPI * PFN_Name)(int, LPWSTR, ULONG*);
-    static HMODULE lib = LoadLibraryExW(L"secur32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    static PFN_Name name = lib ? (PFN_Name)(void*)GetProcAddress(lib, "GetUserNameExW") : nullptr;
-    wchar_t b[512];
-    ULONG n = _countof(b);
-    return name && name(2, b, &n) ? std::wstring(b) : std::wstring(); // 2: NameSamCompatible
-}
-
-// Perché non si sa chi è, nel registro: una volta, non a ogni lettura
-static DWORD userUnknown(const char* why, DWORD err) {
-    static void* volatile said = nullptr;
-    if (InterlockedExchangePointer(&said, (void*)why) != why) hitchLog(why, err, 0);
-    return USER_UNKNOWN;
-}
-
-// Chi sta usando il PC: se è l'account di [z]t (me), se no il suo SID. 0 o USER_UNKNOWN. Su un thread: il SID di un
-// account di dominio può chiedere la rete. Con lo stesso nome non si chiede: lontano dal dominio non si troverebbe, e
-// chi usa [z]t senza i diritti non vedrebbe le proprie voci
-static DWORD userWho(std::vector<BYTE>& sid, bool& me) {
-    DWORD err;
-    const std::wstring name = userSession(err);
-    me = !name.empty() && !_wcsicmp(name.c_str(), userMine().c_str());
-#ifdef ZF_DEV
-    if (g_devUser == DEVU_OTHER) me = false;
-#endif
-    if (me) return 0;
-    if (name.empty()) return userUnknown("utente della sessione: nessun nome", err);
-    sid.resize(SECURITY_MAX_SID_SIZE);
-    wchar_t dom[256];
-    DWORD n = (DWORD)sid.size(), dn = _countof(dom);
-    SID_NAME_USE use;
-    if (!LookupAccountNameW(nullptr, name.c_str(), sid.data(), &n, dom, &dn, &use))
-        return userUnknown("utente della sessione: nome non risolto", GetLastError());
-    HANDLE tok = nullptr;
-    union { TOKEN_USER u; BYTE b[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE]; } mine;
-    bool got = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok) && GetTokenInformation(tok, TokenUser, &mine, sizeof(mine), &n);
-    err = got ? 0 : GetLastError();
-    if (tok) CloseHandle(tok);
-    if (!got) return userUnknown("utente di [z]t non letto", err);
-    me = EqualSid(mine.u.User.Sid, sid.data()) != 0;
-#ifdef ZF_DEV
-    if (g_devUser == DEVU_OTHER) me = false;
-#endif
-    return 0;
-}
-
 // --- le sue variabili ----------------------------------------------------------------------------------------
-// Le variabili del sistema soltanto: con un token nullo Windows non mette quelle di nessun utente
-static std::wstring userExpandSystem(const std::wstring& s) {
-    typedef BOOL(WINAPI * PFN_Expand)(HANDLE, LPCWSTR, LPWSTR, DWORD);
-    static HMODULE lib = LoadLibraryExW(L"userenv.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    static PFN_Expand expand = lib ? (PFN_Expand)(void*)GetProcAddress(lib, "ExpandEnvironmentStringsForUserW") : nullptr;
-    std::vector<wchar_t> b(32768); // il massimo di una variabile
-    return expand && expand(nullptr, s.c_str(), b.data(), (DWORD)b.size()) ? std::wstring(b.data()) : s;
-}
 static const std::wstring* userVar(const DeskUser& u, const std::wstring& lower) {
     for (const auto& v : u.vars) if (v.first == lower) return &v.second;
     return nullptr;
