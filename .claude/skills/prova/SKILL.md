@@ -132,7 +132,7 @@ scriverne uno nuovo.
   `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`, `ZF_VERIFICA_LENTA`.
 - **Suite e prove a soli messaggi:** `filtro-casella-prova.py` (circa 10 minuti), `destinazione-vaia-prova.py` (circa 9),
   `blocco-prova.py` (circa 3), `zt-avvio-prova.py` (circa 3), `zt-colonne-prova.py` (circa 1 per scala),
-  `zt-servizi-prova.py` (circa 4), `zt-letture-prova.py` (circa 4), `zt-blocco-prova.py` (circa 3; i casi
+  `zt-servizi-prova.py` (circa 4), `zt-letture-prova.py` (circa 4), `zt-aperti-prova.py` (circa 3), `zt-blocco-prova.py` (circa 3; i casi
   «riga grigia» spostano la finestra sotto il mouse vero),
   `zt-filtro-casella-prova.py`, `menu-lista-prova.py`, `clic-rimandato-prova.py`, `confronto-messaggi-prova.py`, `confronto-prova.py`,
   `correzioni-messaggi-prova.py`, `giunzione-prova.py`, `icona-prova.py`, `rotella.py`, `rete-avvio.py`,
