@@ -91,23 +91,7 @@ def copia(nome, *cartelle):
     return p
 
 
-def testo(w, quale):
-    """Un testo dell'ultimo frame (devAsk 57), letto due volte uguale: i frame passano mentre si legge."""
-    def una():
-        s = []
-        while len(s) < 4000:
-            c = w.chiedi(57, quale << 16 | len(s))
-            if not c:
-                break
-            s.append(chr(c))
-        return "".join(s).strip()
-    a = una()
-    for _ in range(5):
-        b = una()
-        if a == b:
-            break
-        a = b
-    return a
+testo = B["testo_frame"]
 
 
 def avviso(w):

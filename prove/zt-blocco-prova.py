@@ -319,6 +319,25 @@ class Finestra(C["Finestra"]):
         time.sleep(0.8)
 
 
+def testo_frame(w, quale):
+    """Un testo dell'ultimo frame (devAsk 57), letto due volte uguale: i frame passano mentre si legge."""
+    def una():
+        s = []
+        while len(s) < 4000:
+            c = w.chiedi(57, quale << 16 | len(s))
+            if not c:
+                break
+            s.append(chr(c))
+        return "".join(s).strip()
+    a = una()
+    for _ in range(5):
+        b = una()
+        if a == b:
+            break
+        a = b
+    return a
+
+
 def righe_registro(da):
     if not os.path.exists(LOG):
         return []

@@ -647,8 +647,8 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
     } else if (wp == 56) { // i file aperti e il dettaglio guastati da adesso (DEVO_*, nomi.cpp); 0: come prima
         InterlockedExchange(&g_devOpen, (LONG)lp);
         r = 1;
-    } else if (wp == 57) { // il carattere LOWORD(lp) del testo HIWORD(lp) dell'ultimo frame: 0 la lista vuota, 1 il pannello, 2 il conteggio in fondo
-        if (HIWORD(lp) < 3 && LOWORD(lp) < g_devText[HIWORD(lp)].size()) r = g_devText[HIWORD(lp)][LOWORD(lp)];
+    } else if (wp == 57) { // il carattere LOWORD(lp) del testo HIWORD(lp) dell'ultimo frame: 0 la lista vuota, 1 il pannello, 2 il conteggio in fondo, 3 il suggerimento del filtro
+        if (HIWORD(lp) < _countof(g_devText) && LOWORD(lp) < g_devText[HIWORD(lp)].size()) r = g_devText[HIWORD(lp)][LOWORD(lp)];
     } else if (wp == 58) { // 2 se il processo lp è tra quelli che la ricerca ha trovato, e vivo; se no 1
         r = 1;
         for (const Proc& p : A.procs) if (p.pid == (DWORD)lp && !p.gone && A.holdKeys.count(p.key)) r = 2;

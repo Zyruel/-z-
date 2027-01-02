@@ -96,6 +96,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   ogni misura ha la sua età (`A.seenAt[AGE_*]`).
   - `agesExpire` svuota chi ha più di `READ_HOLD` ms, con l'orologio della finestra; per l'elenco
     mette `listOld` (righe in `C_FAINT`, «Elenco non aggiornato» al posto del conteggio).
+    Il suggerimento del filtro riceve il conteggio che si vede in fondo (`footCount`, in `drawFoot`), 0
+    se non si vede.
   - Se il thread si pianta ci pensa `TIMER_STALE`, riarmato a ogni lettura: `procsLate` da lì fa un
     giro al secondo.
   - Una lettura non riuscita (`readMissed`) è un vuoto nei grafici.

@@ -291,6 +291,12 @@ def main():
             w.rileggi()
             negata = (w.chiedi(30), w.chiedi(47, 0), w.chiedi(47, 1))
         ok(nome, niente == (1, 2, 1) and negata == (1, 2, 2), (niente, negata))
+        fondo = lambda: tuple(B["testo_frame"](w, i) for i in (2, 3))  # il conteggio e il suggerimento del filtro
+        vuoto = fondo()
+        w.rileggi()
+        una = fondo()
+        ok("lista vuota: niente suggerimento del filtro; con una voce lo stesso numero del conteggio",
+           vuoto == ("0 app di avvio", "") and una == ("1 app di avvio", "Filtra 1 elemento…"), (vuoto, una))
 
     @caso("collegamenti della cartella: a un exe, a una cartella, a un file che non c'è")
     def collegamenti(nome):

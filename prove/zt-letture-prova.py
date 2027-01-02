@@ -276,6 +276,79 @@ def vivi(w, nome):
     ok(nome, calati and prima == (3, 3) and dopo == (2, 2) and grigie == 1, (prima, dopo, grigie))
 
 
+def stesso_numero(w):
+    """Il suggerimento del filtro e il conteggio in fondo dicono lo stesso numero (devAsk 57): dà il numero, None se no.
+    Il conteggio si legge prima e dopo: intanto il PC apre e chiude processi suoi."""
+    for _ in range(10):
+        a, s, b = (B["testo_frame"](w, i) for i in (2, 3, 2))
+        if a == b:
+            n = a.split(" ")[0]
+            return n if s == "Filtra %s element%s…" % (n, "o" if n == "1" else "i") else None
+    return None
+
+
+@caso("suggerimento del filtro: lo stesso numero del conteggio in fondo, senza i finiti", impostazioni=PER_CPU)
+@caso("suggerimento del filtro coi gruppi: lo stesso numero del conteggio in fondo, senza i finiti, anche con un gruppo chiuso", impostazioni=GRUPPI)
+def suggerimento(w, nome):
+    for _ in range(3):
+        w.tasto(27)
+    p = [avvia(PROVA, "dorme") for _ in range(3)]
+    ci_sono = aspetta(lambda: all(w.chiedi(35, x.pid) == 2 for x in p), 4)
+    time.sleep(3.3)  # oltre FREEZE_KEYS
+    dentro = w.chiedi(72, (600 & 0xFFFF) | (300 << 16)) == 2  # il mouse sulla tabella: ordine fermo
+    for x in p:
+        x.termina()
+    grigie = aspetta(lambda: all(w.chiedi(35, x.pid) == 1 for x in p) and w.chiedi(9) > 3, 4)
+    fermo = stesso_numero(w)
+    diversi = w.chiedi(30) != w.chiedi(66)  # le righe della vista sono più di quelle contate: il caso c'è
+    w.chiedi(72, 0)
+    w.testo("processo-prova")
+    time.sleep(0.5)
+    scritto = B["testo_frame"](w, 3)
+    w.tasto(27)
+    time.sleep(0.5)
+    dopo, chiuso = stesso_numero(w), True
+    if w.chiedi(67) > 1:  # coi gruppi: un clic sulla prima intestazione la chiude
+        w.tasto(B["HOME"])  # la prima riga, con la sua intestazione sopra
+        time.sleep(0.3)
+        pid = w.chiedi(50, 0) - 1
+        y = w.chiedi(65, pid) - 100000
+        w.clic(600, y - 10)
+        time.sleep(0.5)
+        # la riga è uscita dalla vista: il totale non basta, intanto può nascere un processo
+        chiuso = w.chiedi(65, pid) == 0 and stesso_numero(w)
+        w.lontano()
+        w.clic(600, y - 10)
+    ok(nome, ci_sono and dentro and grigie and diversi and fermo and scritto == "" and dopo and chiuso,
+       (bool(ci_sono), dentro, bool(grigie), diversi, fermo, scritto, dopo, chiuso))
+
+
+@caso("suggerimento del filtro con un percorso scritto: non c'è, e tolto il filtro torna", impostazioni=BASE)
+def suggerimento_percorso(w, nome):
+    for _ in range(3):
+        w.tasto(27)
+    w.testo(r"C:\zqj\non-esiste.txt")
+    vuota = aspetta(lambda: w.chiedi(30) == 1 and w.chiedi(22) % 10 > 1, 6)  # la ricerca è finita
+    testi = [B["testo_frame"](w, i) for i in (2, 3)]
+    w.tasto(27)
+    time.sleep(0.5)
+    ok(nome, vuota and testi == ["", ""] and stesso_numero(w), (bool(vuota), testi, B["testo_frame"](w, 3)))
+
+
+@caso("suggerimento del filtro con l'elenco non aggiornato: nessun numero vecchio", impostazioni=PER_CPU)
+def suggerimento_vecchio(w, nome):
+    for _ in range(3):
+        w.tasto(27)
+    prima = stesso_numero(w)
+    w.chiedi(20, LISTA)
+    vecchio = aspetta(lambda: w.chiedi(71) == 2, 15)
+    time.sleep(0.3)
+    testi = [B["testo_frame"](w, i) for i in (2, 3)]
+    w.chiedi(20, 0)
+    torna = aspetta(lambda: w.chiedi(71) == 1 and stesso_numero(w), 6)
+    ok(nome, prima and vecchio and testi == ["", ""] and torna, (prima, bool(vecchio), testi, torna))
+
+
 def punto(w, pid):
     """Il mezzo della riga di pid, nell'area interna."""
     y = w.chiedi(65, pid) - 100000

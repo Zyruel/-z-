@@ -27,10 +27,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **Motore: il suggerimento del filtro conta anche le righe finite** (controllo del prompt 238; motore, `dev-core`).
-  `tableFilterBarDraw` (`core/table-rows.cpp`) scrive «Filtra N processi…» con `view.size()`. In [z]t, a ordine fermo,
-  ci sono anche le righe grigie dei processi finiti: il conteggio in fondo dice 290 e il suggerimento 293, fino al
-  riordino. Serve un numero dato dall'app, come fanno i conteggi in fondo.
 - [ ] **Motore: due avvisi dell'aggiornamento dicono «dalle opzioni»** (prompt 238, punto D14; motore, `dev-core`).
   `core/update.cpp`, gli avvisi di `UP_READY`, `UP_ADMIN` e `UP_MANUAL`: [z]t non ha le opzioni, e chi legge non sa dove
   andare. Il posto deve dirlo l'app.

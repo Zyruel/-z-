@@ -16,8 +16,9 @@
 enum { DEVO_NAME = 1, DEVO_SVC = 2, DEVO_TCP = 4, DEVO_SLOW = 8, DEVO_HOLD = 16, DEVO_PATH = 32 };
 static volatile LONG g_devOpen = 0, g_devHolds = 0; // g_devHolds: le ricerche in corso sui loro thread (devAsk 59)
 static bool devOpen(LONG bit) { return (InterlockedCompareExchange(&g_devOpen, 0, 0) & bit) != 0; }
-// I testi dell'ultimo frame (devAsk 57): la lista vuota, il pannello di dettaglio, la barra in fondo
-static std::wstring g_devText[3];
+// I testi dell'ultimo frame (devAsk 57): la lista vuota, il pannello di dettaglio, il conteggio in fondo, il
+// suggerimento del filtro
+static std::wstring g_devText[4];
 #define DEV_SAY(i, s) (g_devText[i] += (s), g_devText[i] += L'\n')
 #else
 #define DEV_SAY(i, s) ((void)0)

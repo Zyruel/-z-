@@ -236,16 +236,17 @@ static void drawFoot(double dt) {
             A.footLoading = true;
         }
     }
+    size_t shown = 0; // il conteggio che si vede, 0 se non si vede: il suggerimento del filtro dice lo stesso numero, o niente
     if (procs && loaded && A.listOld) { // un conteggio vecchio sembrerebbe di adesso (agesExpire)
         static const wchar_t kOld[] = L"Elenco non aggiornato";
         float w = (float)textWidth(kOld, (int)wcslen(kOld));
         drawText(right - w, ty, kOld, (int)wcslen(kOld), C_ERR);
         right -= w;
     } else if (loaded && !(procs && A.holdState != HOLD_NONE && A.view.empty() && A.groups.empty())) { // con un percorso nel filtro lo dice la lista: «0 processi» varrebbe per «nessuno»
-        size_t n = footCount();
-        std::wstring s = withThousands((uint64_t)n) + (procs ? (n == 1 ? L" processo" : L" processi")
-                                                       : run ? L" app di avvio" // "app" non cambia al plurale
-                                                             : (n == 1 ? L" servizio" : L" servizi"));
+        shown = footCount();
+        std::wstring s = withThousands((uint64_t)shown) + (procs ? (shown == 1 ? L" processo" : L" processi")
+                                                           : run ? L" app di avvio" // "app" non cambia al plurale
+                                                                 : (shown == 1 ? L" servizio" : L" servizi"));
         size_t sel = footSelected();
         if (sel) s += L" \x00B7 " + withThousands((uint64_t)sel) + (run ? (sel == 1 ? L" selezionata" : L" selezionate") // "app" è femminile
                                                                          : (sel == 1 ? L" selezionato" : L" selezionati"));
@@ -254,7 +255,12 @@ static void drawFoot(double dt) {
         DEV_SAY(2, s);
         right -= w; // lo spazio prima del filtro lo mette tableFilterBarDraw, come con drawBarCount in [z]f
     }
-    tableFilterBarDraw(A, A, A, right, y0, dt, loaded, false);
+    tableFilterBarDraw(A, A, A, shown, right, y0, dt, loaded, false);
+#ifdef ZF_DEV
+    g_devText[3].clear();
+    wchar_t hint[96];
+    if (loaded && A.filter.empty() && tableFilterHint(A, shown, false, hint, _countof(hint))) DEV_SAY(3, hint);
+#endif
     if (nowMs() < A.note.until) drawNotice(A.fltX + A.fltW + px(ui::GAP_L), y0, UI.statusH, right - px(ui::GAP_L), A.note);
 }
 

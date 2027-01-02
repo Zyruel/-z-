@@ -126,7 +126,7 @@ servizi) e toglie i suoi quattro fastidi:
   - **Manca per poco:** il valore di prima resta, al più 10 secondi (`READ_HOLD`); poi è vuoto ("—"
     sopra i grafici). Quando torna si rivede da solo.
   - **L'elenco** non letto da più di 10 secondi resta, con le righe in `C_FAINT`, e in fondo, al
-    posto del conteggio, «Elenco non aggiornato» in `C_ERR`.
+    posto del conteggio, «Elenco non aggiornato» in `C_ERR`; nemmeno il campo del filtro dice il numero.
   - **Nei grafici** il tempo che nessuno ha misurato (il PC sospeso, Windows che non risponde) è un
     vuoto: la linea si interrompe, e non scende a zero. Una lettura in ritardo non lascia vuoti: il
     suo valore è la media di tutto il tempo passato.
