@@ -390,7 +390,7 @@ static void colSetWidth(int b, float w) {
         bool drag = A.colDrag == b;
         float w0 = drag ? A.colDragW0 : A.colWd[b], l0 = drag ? A.colDragLinkW0 : A.colWd[COL_LINK];
         float lsaved = drag ? A.colDragLinkSaved : A.colW[COL_LINK];
-        if (l0 > 0 && l0 >= px(lsaved) && w > w0) A.colW[COL_LINK] = (std::max(mn, l0 - (w - w0)) + 0.5f) / A.scale;
+        if (l0 > 0 && l0 >= px(lsaved) && w > w0) A.colW[COL_LINK] = edgeChosen(std::max(mn, l0 - (w - w0)));
         else A.colW[COL_LINK] = lsaved;
     }
 }

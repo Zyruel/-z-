@@ -28,6 +28,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 ### Correzioni
 
 - **Impostazioni di una versione più nuova:** tornando a una di prima, le righe che non conosce restano nel file.
+- **Larghezze trascinate:** colonne, barra laterale e anteprima riaprono uguali, non più di un pixel più larghe o più strette.
 - **Aperto con la password di un altro account:** impostazioni, preferiti e tema sono quelli di chi sta usando il PC.
 - **Aggiornamento interrotto:** se il PC si spegne mentre [z]f si aggiorna, il programma non sparisce più dalla sua cartella.
 

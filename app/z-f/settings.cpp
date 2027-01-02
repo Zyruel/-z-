@@ -15,7 +15,8 @@
 //   colonna_destinazione=300  colonna_creazione, colonna_attributi (columns.cpp, kCols)
 //   estensioni=1           0: i nomi dei file nella lista senza l'estensione
 //   anteprima=0            pannello di anteprima (Alt+P)
-//   anteprima_larghezza=360  in pixel a scala 100% (trascinando il bordo; doppio clic: predefinita)
+//   anteprima_larghezza=360  in pixel a scala 100%, come le colonne anche con un decimale ("380.3":
+//                          edgeText); si cambia trascinando il bordo (doppio clic: predefinita)
 //   anteprima_posizione=destra  dove sta l'anteprima: destra o basso (˅ accanto a ◨, opzioni)
 //   anteprima_altezza=280  in basso, in pixel a scala 100% (trascinando il bordo; doppio clic: predefinita)
 //   anteprima_vista=dettagli  vista delle cartelle nell'anteprima: dettagli, elenco, icone 40 (come viste.txt)
@@ -62,9 +63,9 @@ static bool panePrevLine(const std::wstring& l) {
 }
 static std::string panePrevText(const PaneState& s) {
     return std::string("anteprima=") + (s.prevOpen ? "1" : "0") + "\r\n"
-         + "anteprima_larghezza=" + std::to_string(lroundf(s.prevWidth)) + "\r\n"
+         + "anteprima_larghezza=" + edgeText(s.prevWidth) + "\r\n"
          + "anteprima_posizione=" + (s.prevBottom ? "basso" : "destra") + "\r\n"
-         + "anteprima_altezza=" + std::to_string(lroundf(s.prevHeight)) + "\r\n";
+         + "anteprima_altezza=" + edgeText(s.prevHeight) + "\r\n";
 }
 // Le cinque chiavi della finestra (non del riquadro), nel testo di un profilo o di schede.txt. Le due
 // della barra laterale in impostazioni.txt le scrive il motore (settingsText): lì sidebar false
@@ -92,14 +93,8 @@ static bool winPrevKey(const std::wstring& k, const std::wstring& v) {
 static bool panePrevKey(PaneState& s, const std::wstring& k, const std::wstring& v) {
     if (k == L"anteprima") s.prevOpen = v != L"0";
     else if (k == L"anteprima_posizione") s.prevBottom = v == L"basso";
-    else if (k == L"anteprima_larghezza") {
-        int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
-        if (n >= (int)ui::PREVIEW_MIN && n <= (int)ui::PREVIEW_SAVED_MAX) s.prevWidth = (float)n;
-    }
-    else if (k == L"anteprima_altezza") {
-        int n = _wtoi(v.c_str());
-        if (n >= (int)ui::PREVIEW_HMIN && n <= (int)ui::PREVIEW_SAVED_MAX) s.prevHeight = (float)n;
-    }
+    else if (k == L"anteprima_larghezza") edgeRead(v, ui::PREVIEW_MIN, ui::PREVIEW_SAVED_MAX, s.prevWidth); // il massimo lo decide la finestra (layout)
+    else if (k == L"anteprima_altezza") edgeRead(v, ui::PREVIEW_HMIN, ui::PREVIEW_SAVED_MAX, s.prevHeight);
     else return false;
     return true;
 }
