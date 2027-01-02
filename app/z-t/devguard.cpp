@@ -72,11 +72,11 @@ static bool devServiceOk(SC_HANDLE h, const std::wstring& name) {
 }
 
 // Si scrive solo nelle chiavi finte di --avvio-prova (run.cpp): la chiave che si sta per scrivere sta sotto
-// HKCU\Software\z-t-prova
+// Software\z-t-prova, in HKCU o nella radice di chi sta usando il PC (--utente-prova)
 static bool g_devRunRefuse = false; // lo accende una prova (devAsk): no anche alle chiavi finte, così si vede con un
                                     // gesto vero che l'interruttore passa da qui senza toccare quelle vere
 static bool devRunKeyOk(HKEY root, const std::wstring& path) {
-    return !g_devRunRefuse && root == HKEY_CURRENT_USER && path.rfind(L"Software\\z-t-prova\\", 0) == 0; // comincia così
+    return !g_devRunRefuse && root != HKEY_LOCAL_MACHINE && path.rfind(L"Software\\z-t-prova\\", 0) == 0; // comincia così
 }
 
 // Gli avvisi di un gesto fermato. Nel registro va il fatto, senza il nome del processo

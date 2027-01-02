@@ -746,6 +746,8 @@ static bool zfDefaultExe(std::wstring& exe) {
     return GetFileAttributesW(exe.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
+static DWORD shellDesktopOpen(const wchar_t* target, const wchar_t* args = nullptr); // sotto
+
 static void openRun(std::unique_ptr<ActReq> r) {
     std::unique_ptr<ActDone> d(new ActDone);
     d->text = r->name;
@@ -753,14 +755,20 @@ static void openRun(std::unique_ptr<ActReq> r) {
     // Con i diritti mai un programma scritto nel registro dell'utente (una chiave che un programma senza diritti
     // può riscrivere): partirebbe con i diritti, senza richiesta. Nemmeno SHOpenFolderAndSelectItems va bene: in un
     // processo con i diritti avvia il verbo di Directory scritto in HKCU ([z]f quando è il predefinito, o qualsiasi
-    // cosa ci stia). Si avvia l'explorer.exe di Windows, che passa la cartella alla shell già aperta, senza diritti
+    // cosa ci stia). Si avvia l'explorer.exe di Windows, che passa la cartella alla shell già aperta, senza diritti;
+    // se la shell è di un altro account (i diritti presi con la sua password) non può, e allora lo avvia lei
     wchar_t win[MAX_PATH];
+    std::vector<BYTE> sid;
+    bool me = true;
+    const bool byShell = r->elevated && (userWho(sid, me) || !me);
     if (r->elevated) {
         UINT n = GetWindowsDirectoryW(win, MAX_PATH);
         if (n && n < MAX_PATH) exe = std::wstring(win, n) + L"\\explorer.exe";
     }
     if (r->elevated && GetFileAttributesW(r->path.c_str()) == INVALID_FILE_ATTRIBUTES) {
         d->err = GetLastError(); // explorer.exe /select su un file che non c'è apre un'altra cartella senza dirlo
+    } else if (byShell) {
+        d->err = shellDesktopOpen(exe.c_str(), (L"/select,\"" + r->path + L"\"").c_str());
     } else if (r->elevated || zfDefaultExe(exe)) {
         std::wstring cmd = L"\"" + exe + L"\" /select,\"" + r->path + L"\"";
         STARTUPINFOW si = { sizeof(si) };
@@ -781,9 +789,10 @@ static void openRun(std::unique_ptr<ActReq> r) {
 
 // Apre target con la shell del desktop, che gira senza i diritti di [z]t: chiunque risponda a target parte senza. È il
 // modo documentato da Microsoft (l'esempio "Execute in Explorer"): la finestra del desktop, la sua vista, e da lì la
-// ShellExecute del processo di explorer.exe. 0, o l'errore (anche senza una shell aperta)
-static DWORD shellDesktopOpen(const wchar_t* target) {
-    // oleaut32 si carica qui: serve solo per questa stringa
+// ShellExecute del processo di explorer.exe. Con args target è un programma, e quelli i suoi argomenti. 0, o l'errore
+// (anche senza una shell aperta)
+static DWORD shellDesktopOpen(const wchar_t* target, const wchar_t* args) {
+    // oleaut32 si carica qui: serve solo per queste stringhe
     typedef BSTR(WINAPI * PFN_Alloc)(const OLECHAR*);
     typedef void(WINAPI * PFN_Free)(BSTR);
     HMODULE ole = LoadLibraryExW(L"oleaut32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -814,11 +823,13 @@ static DWORD shellDesktopOpen(const wchar_t* target) {
     if (SUCCEEDED(hr)) {
         AllowSetForegroundWindow(ASFW_ANY); // la pagina la apre un altro processo: senza, resterebbe dietro [z]t
         BSTR file = alloc(target);
-        VARIANT show = {};
+        VARIANT show = {}, with = {};
         show.vt = VT_I4;
         show.lVal = SW_SHOWNORMAL;
-        hr = file ? shell->ShellExecute(file, none, none, none, show) : E_OUTOFMEMORY;
+        if (args) { with.vt = VT_BSTR; with.bstrVal = alloc(args); }
+        hr = file && (!args || with.bstrVal) ? shell->ShellExecute(file, with, none, none, show) : E_OUTOFMEMORY;
         release(file);
+        if (args) release(with.bstrVal);
     }
     for (IUnknown* u : { (IUnknown*)shell, (IUnknown*)app, (IUnknown*)dual, (IUnknown*)back, (IUnknown*)view, (IUnknown*)browser, (IUnknown*)sp, (IUnknown*)desk, (IUnknown*)wins })
         if (u) u->Release();

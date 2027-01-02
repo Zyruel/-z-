@@ -158,6 +158,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             for (wchar_t c : k) ok = ok && (iswalnum(c) || c == L'-' || c == L'_');
             if (ok) g_runTest = k;
         }
+        else if (!wcsncmp(__wargv[i], L"--utente-prova=", 15)) devUserSet(__wargv[i] + 15); // chi sta usando il PC (utente.cpp)
         // I servizi da un file, in memoria (devservizi.cpp)
         else if (!wcsncmp(__wargv[i], L"--servizi-finti=", 16)) { g_fakeFile = __wargv[i] + 16; fakeLoad(); }
         // Il blocco della build di prova (devguard.cpp), tolto per i processi: solo a mano, mai in uno script

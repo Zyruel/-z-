@@ -330,6 +330,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool runNetBusy = false;   // runNetRun cerca gli exe di un altro PC
     double runNetMs = 0, runNetMax = 0;     // la ricerca di quegli exe sul suo thread
     bool runSettings = false;  // aperte le impostazioni di avvio di Windows: ogni ritorno a [z]t rilegge
+    double runUserMs = 0, runUserMax = 0;   // chi sta usando il PC e le sue variabili, parte della lettura
     double runPkgMs = 0, runPkgMax = 0;     // le app in pacchetto, parte della lettura sul thread
     double runMs = 0, runMax = 0;           // una lettura sul thread (registro, cartelle, versioni degli exe)
     double runMergeMs = 0, runMergeMax = 0; // la stessa presa dal thread dell'interfaccia
@@ -560,7 +561,6 @@ template <class Fn> static void partRows(Fn&& fn);  // run.cpp: le righe della p
 static void drawExeIcon(const std::wstring& path, bool gone, float x, float y, float k, double now, bool net = false); // render.cpp
 static void runErrSay();                            // run.cpp: l'avviso delle sorgenti non lette
 static const wchar_t* runEmptyText();
-static bool runMissing(DWORD e);
 static TableState& partSt(int p);                   // la tabella della parte p, che si veda o no
 static TableWin& partWin(int p);
 static void partShow(int p);

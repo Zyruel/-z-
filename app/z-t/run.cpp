@@ -32,47 +32,48 @@ static const wchar_t* const kRunStateNames[RS_COUNT] = { L"Accesa", L"Spenta", L
 // La build di prova non tocca il registro vero (CLAUDE.md, "Rispetto per Zyruel"): con
 // --avvio-prova=<chiave> ogni chiave sta sotto HKCU\Software\z-t-prova\<chiave>\HKCU\… o …\HKLM\…, e le
 // cartelle sono i valori cartella_utente, cartella_tutti e cartella_pacchetti (i manifesti finti) di
-// HKCU\Software\z-t-prova\<chiave>. La prova crea le chiavi e le toglie. Si scrive una volta in wWinMain, prima dei thread: poi si legge soltanto
-#ifdef ZF_DEV
-static std::wstring g_runTest;
-#endif
-// L'utente di cui si leggono le voci e si cambia lo stato: la radice del suo registro e il suo token per la sua
-// cartella (nullptr: quello di [z]t). Un parametro, perché con i diritti di un altro account non è lo stesso utente
-struct RunUser { HKEY hive; HANDLE token; };
-static const RunUser kRunMe = { HKEY_CURRENT_USER, nullptr };
+// HKCU\Software\z-t-prova\<chiave>. La prova crea le chiavi e le toglie. g_runTest (utente.cpp) si scrive una volta in
+// wWinMain, prima dei thread: poi si legge soltanto
 
-struct RunKey { HKEY root; std::wstring path; };
-static RunKey runKeyOf(const RunUser& u, const RunSrc& s, const wchar_t* sub) {
+// La chiave sub di una sorgente; hive: la radice del registro di chi sta usando il PC (DeskUser, utente.cpp)
+static RunKey runKeyOf(HKEY hive, const RunSrc& s, const wchar_t* sub) {
 #ifdef ZF_DEV
-    if (!g_runTest.empty()) return RunKey{ HKEY_CURRENT_USER, L"Software\\z-t-prova\\" + g_runTest + (s.machine ? L"\\HKLM\\" : L"\\HKCU\\") + sub };
+    if (!g_runTest.empty()) return RunKey{ s.machine ? g_devRoot : hive, L"Software\\z-t-prova\\" + g_runTest + (s.machine ? L"\\HKLM\\" : L"\\HKCU\\") + sub };
 #endif
-    return RunKey{ s.machine ? HKEY_LOCAL_MACHINE : u.hive, sub };
+    return RunKey{ s.machine ? HKEY_LOCAL_MACHINE : hive, sub };
 }
 // Come si scrive la chiave da cui viene la voce (il tooltip): "HKLM\Software\…\Run" (la cartella la mette
-// runReadFolder)
-static std::wstring runPlaceText(const RunKey& k) {
-    return (k.root == HKEY_LOCAL_MACHINE ? L"HKLM\\" : L"HKCU\\") + k.path;
+// runReadFolder). Di un altro account HKU\<SID>: nel suo HKCU chi ha i diritti non la troverebbe
+static std::wstring runPlaceText(const DeskUser& u, const RunKey& k) {
+    return (k.root == HKEY_LOCAL_MACHINE ? L"HKLM" : u.root) + L"\\" + k.path;
 }
-
-// L'errore di chi non trova una chiave, una cartella o un file: non c'è, ed è una risposta
-static bool runMissing(DWORD e) { return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND; }
 
 #ifdef ZF_DEV
 // Una cartella della prova: un valore della sua chiave
 static std::wstring runTestDir(const wchar_t* name) {
     wchar_t b[MAX_PATH];
     DWORD n = sizeof(b);
-    return RegGetValueW(HKEY_CURRENT_USER, (L"Software\\z-t-prova\\" + g_runTest).c_str(), name, RRF_RT_REG_SZ, nullptr, b, &n) ? std::wstring() : std::wstring(b);
+    return RegGetValueW(g_devRoot, (L"Software\\z-t-prova\\" + g_runTest).c_str(), name, RRF_RT_REG_SZ, nullptr, b, &n) ? std::wstring() : std::wstring(b);
 }
 #endif
 // La cartella Esecuzione automatica (dell'utente o di tutti) in out, vuota se non c'è; 0, o l'errore se non si sa
 // qual è. Non si guarda se esiste (KF_FLAG_DONT_VERIFY): può essere su un server spento
-static DWORD runFolder(const RunUser& u, bool all, std::wstring& out) {
+static DWORD runFolder(const DeskUser& u, bool all, std::wstring& out) {
 #ifdef ZF_DEV
     if (!g_runTest.empty()) { out = runTestDir(all ? L"cartella_tutti" : L"cartella_utente"); return 0; }
 #endif
+    if (!all && !u.me) { // di un altro account: dal suo registro, dove Windows la tiene
+        static const wchar_t kShell[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders";
+        std::wstring raw = L"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"; // se non è scritta
+        DWORD e = runEachValue(RunKey{ u.hive, kShell }, [&](const std::wstring& name, DWORD type, const BYTE* data, DWORD n) {
+            if (!_wcsicmp(name.c_str(), L"Startup") && (type == REG_SZ || type == REG_EXPAND_SZ)) raw = runValueText(data, n);
+        });
+        if (e) return e;
+        out = userExpand(u, raw);
+        return out.find(L'%') == std::wstring::npos ? 0 : ERROR_ENVVAR_NOT_FOUND;
+    }
     PWSTR p = nullptr;
-    HRESULT hr = SHGetKnownFolderPath(all ? FOLDERID_CommonStartup : FOLDERID_Startup, KF_FLAG_DONT_VERIFY, u.token, &p);
+    HRESULT hr = SHGetKnownFolderPath(all ? FOLDERID_CommonStartup : FOLDERID_Startup, KF_FLAG_DONT_VERIFY, nullptr, &p);
     if (SUCCEEDED(hr) && p) out = p;
     CoTaskMemFree(p);
     DWORD e = SUCCEEDED(hr) ? 0 : HRESULT_FACILITY(hr) == FACILITY_WIN32 ? (DWORD)HRESULT_CODE(hr) : (DWORD)hr;
@@ -99,35 +100,16 @@ struct RunSnap {
     DWORD errs[RUN_SRC_TOT] = {}; // di quelle, 0: letta
     std::vector<std::wstring> pkgUnread; // delle app in pacchetto, quelle che non si sono lette (pkgRead)
     bool last = false;            // la lettura è finita; prima può arrivarne una parte (RUN_PART)
-    double ms = 0, pkgMs = 0;     // tutta la lettura; di cui le app in pacchetto
+    double ms = 0, pkgMs = 0, userMs = 0; // tutta la lettura; di cui le app in pacchetto, e chi sta usando il PC
     uint64_t gen = 0;
 };
 ZF_WORK(WM_APP_RUNS, RunSnap)
 
-// I valori di una chiave: fn(nome, tipo, dati, byte). 0: letta, anche se la chiave non c'è o è stata eliminata
-// intanto; se no l'errore
-template <class Fn> static DWORD runEachValue(const RunKey& k, Fn&& fn) {
-    HKEY h;
-    DWORD e = (DWORD)RegOpenKeyExW(k.root, k.path.c_str(), 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &h);
-    if (e) return runMissing(e) ? 0 : e;
-    std::vector<wchar_t> name(16384); // il nome più lungo di un valore
-    std::vector<BYTE> data(4096);
-    for (DWORD i = 0;; i++) {
-        DWORD nl = (DWORD)name.size(), dl = (DWORD)data.size(), type = 0;
-        e = (DWORD)RegEnumValueW(h, i, name.data(), &nl, nullptr, &type, data.data(), &dl);
-        if (e == ERROR_MORE_DATA && dl > data.size()) { data.resize(dl); i--; continue; } // lo stesso valore con più posto
-        if (e) break;
-        fn(std::wstring(name.data(), nl), type, data.data(), dl);
-    }
-    RegCloseKey(h);
-    return e == ERROR_NO_MORE_ITEMS || e == ERROR_KEY_DELETED ? 0 : e;
-}
-
 // StartupApproved di una sorgente: il nome della voce (minuscolo: i nomi dei valori non distinguono le
 // maiuscole) e se la spegne
 typedef std::unordered_map<std::wstring, bool> RunOff;
-static DWORD runApproved(const RunUser& u, const RunSrc& s, RunOff& off) {
-    return runEachValue(runKeyOf(u, s, s.approved), [&](const std::wstring& name, DWORD type, const BYTE* data, DWORD n) {
+static DWORD runApproved(const DeskUser& u, const RunSrc& s, RunOff& off) {
+    return runEachValue(runKeyOf(u.hive, s, s.approved), [&](const std::wstring& name, DWORD type, const BYTE* data, DWORD n) {
         if (type == REG_BINARY && n) off[textLower(name)] = (data[0] & 1) != 0;
     });
 }
@@ -152,8 +134,8 @@ static bool runDead(DWORD e, double t0) { return netErrorCode(e) || nowMs() - t0
 // Non c'è; trovato; per saperlo serve la rete; il server non risponde (inutile provare altri nomi lì)
 enum { RX_NONE, RX_FOUND, RX_NET, RX_DEAD };
 // Il programma p di un comando: senza cartella sta in System32 o nel PATH (che può avere cartelle di rete), senza
-// estensione prende ".exe". net: si può aspettare la rete
-static int runProgram(const std::wstring& p, bool net, std::wstring& out) {
+// estensione prende ".exe". net: si può aspettare la rete. Il PATH è di chi sta usando il PC
+static int runProgram(const DeskUser& u, const std::wstring& p, bool net, std::wstring& out) {
     size_t cut = p.find_last_of(L"\\/");
     if (p.empty()) return RX_NONE; // "" e poi altro
     if (cut == std::wstring::npos) {
@@ -161,7 +143,7 @@ static int runProgram(const std::wstring& p, bool net, std::wstring& out) {
         UINT n = GetSystemDirectoryW(sys, MAX_PATH);
         DWORD m = n && n < MAX_PATH ? SearchPathW(sys, p.c_str(), L".exe", _countof(found), found, nullptr) : 0;
         if (!m && !net) return RX_NET;
-        if (!m) m = SearchPathW(nullptr, p.c_str(), L".exe", _countof(found), found, nullptr);
+        if (!m) m = SearchPathW(u.me ? nullptr : u.path.c_str(), p.c_str(), L".exe", _countof(found), found, nullptr);
         if (!m || m >= _countof(found)) return RX_NONE;
         out = found;
         return RX_FOUND;
@@ -180,23 +162,16 @@ static int runProgram(const std::wstring& p, bool net, std::wstring& out) {
     return RX_NONE;
 }
 
-static std::wstring runExpand(const std::wstring& s) {
-    DWORD n = ExpandEnvironmentStringsW(s.c_str(), nullptr, 0);
-    std::vector<wchar_t> b((size_t)n + 1);
-    DWORD m = n ? ExpandEnvironmentStringsW(s.c_str(), b.data(), n + 1) : 0;
-    return m && m <= n + 1 ? std::wstring(b.data()) : s;
-}
-
 // L'exe che un comando avvia, come lo cerca Windows (CreateProcess): tra virgolette quello; senza, il primo che
 // esiste tra il testo fino a ogni spazio, perché un percorso con gli spazi si può scrivere anche così
-static int runExeOf(const std::wstring& cmd, bool net, std::wstring& out) {
-    std::wstring c = runExpand(cmd);
+static int runExeOf(const DeskUser& u, const std::wstring& cmd, bool net, std::wstring& out) {
+    std::wstring c = userExpand(u, cmd);
     size_t a = c.find_first_not_of(L" \t");
     if (a == std::wstring::npos) return RX_NONE;
-    if (c[a] == L'"') return runProgram(c.substr(a + 1, c.find(L'"', a + 1) - a - 1), net, out); // senza la seconda, fino in fondo
+    if (c[a] == L'"') return runProgram(u, c.substr(a + 1, c.find(L'"', a + 1) - a - 1), net, out); // senza la seconda, fino in fondo
     for (size_t e = a;;) {
         e = c.find_first_of(L" \t", e);
-        int r = runProgram(c.substr(a, e == std::wstring::npos ? e : e - a), net, out);
+        int r = runProgram(u, c.substr(a, e == std::wstring::npos ? e : e - a), net, out);
         if (r != RX_NONE || e == std::wstring::npos) return r;
         e++;
     }
@@ -215,14 +190,14 @@ static std::wstring runCmd32(std::wstring c) {
 
 // Exe, nome ed editore di una voce: la descrizione e la società dalla versione dell'exe (detVersion,
 // dettaglio.cpp); senza descrizione il nome resta quello della voce. Falso: per saperlo serve la rete, e net dice di no
-static bool runDetails(RunInfo& r, bool net) {
+static bool runDetails(const DeskUser& u, RunInfo& r, bool net) {
     if (!r.target.empty()) {
         if (runRemote(r.target) && !net) return false;
         if (GetFileAttributesW(r.target.c_str()) != INVALID_FILE_ATTRIBUTES) r.exe = r.target;
     } else {
         int x = RX_NONE;
-        if (r.src == RUN_SRC_ALL32) x = runExeOf(runCmd32(r.cmd), net, r.exe);
-        if (x == RX_NONE) x = runExeOf(r.cmd, net, r.exe);
+        if (r.src == RUN_SRC_ALL32) x = runExeOf(u, runCmd32(r.cmd), net, r.exe);
+        if (x == RX_NONE) x = runExeOf(u, r.cmd, net, r.exe);
         if (x == RX_NET) return false;
     }
     std::wstring desc;
@@ -235,13 +210,14 @@ static bool runDetails(RunInfo& r, bool net) {
 // --- le sorgenti ---
 // Aggiunge a out le voci della sorgente si e dà 0, o l'errore senza aggiungere niente. Anche StartupApproved deve
 // leggersi: senza, una voce spenta apparirebbe accesa
-static DWORD runReadKey(const RunUser& u, int si, std::vector<RunInfo>& out) {
+static DWORD runReadKey(const DeskUser& u, int si, std::vector<RunInfo>& out) {
     const RunSrc& s = kRunSrc[si];
+    if (u.err && !s.machine) return u.err;
     RunOff off;
     DWORD e = runApproved(u, s, off);
     if (e) return e;
-    RunKey k = runKeyOf(u, s, s.run);
-    std::wstring place = runPlaceText(k);
+    RunKey k = runKeyOf(u.hive, s, s.run);
+    std::wstring place = runPlaceText(u, k);
     size_t from = out.size();
     e = runEachValue(k, [&](const std::wstring& name, DWORD type, const BYTE* data, DWORD n) {
         if (name.empty() || (type != REG_SZ && type != REG_EXPAND_SZ)) return; // il valore predefinito non è una voce
@@ -249,7 +225,7 @@ static DWORD runReadKey(const RunUser& u, int si, std::vector<RunInfo>& out) {
         r.src = (uint8_t)si;
         r.where = s.where;
         r.entry = r.name = name;
-        r.cmd.assign((const wchar_t*)data, wcsnlen((const wchar_t*)data, n / sizeof(wchar_t)));
+        r.cmd = runValueText(data, n);
         if (r.cmd.find_first_not_of(L" \t\"") == std::wstring::npos) return; // vuoto o "": non avvia niente
         r.place = place;
         r.on = runIsOn(off, name);
@@ -259,9 +235,73 @@ static DWORD runReadKey(const RunUser& u, int si, std::vector<RunInfo>& out) {
     return e;
 }
 
+// Il percorso scritto per intero in un collegamento ([MS-SHLLINK], LinkInfo), vuoto se non c'è o se il file non torna:
+// lo scrive un altro utente, quindi niente è dato per buono
+static std::wstring runLinkInfo(const std::wstring& file) {
+    HANDLE h = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return std::wstring();
+    std::vector<BYTE> b(1 << 20); // un collegamento è di pochi KB
+    DWORD n = 0;
+    if (!ReadFile(h, b.data(), (DWORD)b.size(), &n, nullptr)) n = 0;
+    CloseHandle(h);
+    b.resize(n);
+    bool ok = true;
+    auto num = [&](size_t at, size_t size) { // un numero di size byte; oltre la fine il file non torna
+        uint32_t v = 0;
+        if (at > b.size() || b.size() - at < size) { ok = false; return v; }
+        memcpy(&v, b.data() + at, size);
+        return v;
+    };
+    const uint32_t flags = num(0x14, 4);
+    if (num(0, 4) != 0x4C || !(flags & 2)) return std::wstring(); // non un collegamento, o senza LinkInfo
+    const size_t at = 0x4C + (flags & 1 ? 2 + (size_t)num(0x4C, 2) : 0); // dopo l'elenco degli ID
+    const size_t size = num(at, 4), head = num(at + 4, 4);
+    if (!ok || size > b.size() - at || !(num(at + 8, 4) & 1)) return std::wstring(); // 1: c'è un percorso di questo PC
+    // Un testo di LinkInfo, da un campo con la sua posizione; finisce con lo zero, dentro size
+    auto text = [&](size_t field, bool wide) {
+        const size_t from = num(at + field, 4);
+        std::wstring s;
+        if (!ok || from < head || from >= size) { ok = false; return s; }
+        const BYTE* p = b.data() + at + from;
+        const size_t left = size - from;
+        if (wide) { s.resize(left / 2); memcpy(&s[0], p, s.size() * 2); s.resize(wcsnlen(s.c_str(), s.size())); return s; }
+        const int len = (int)strnlen((const char*)p, left);
+        s.resize((size_t)len); // mai più caratteri che byte
+        s.resize((size_t)(len ? MultiByteToWideChar(CP_ACP, 0, (const char*)p, len, &s[0], len) : 0));
+        return s;
+    };
+    const bool wide = head >= 0x24;
+    std::wstring path = text(wide ? 0x1C : 0x10, wide);
+    path += text(wide ? 0x20 : 0x18, wide);
+    return ok ? path : std::wstring();
+}
+
+// La destinazione di un collegamento come la vede chi sta usando il PC. IShellLink la dà riferita al profilo di [z]t
+// quando sta dentro il profilo di chi l'ha creato: per un altro account vale ciò che è scritto nel file, prima con le
+// sue variabili e poi per intero. Falso: non si sa dove porta
+static bool runLinkOther(const DeskUser& u, IShellLinkW* sl, const std::wstring& path, std::wstring& target) {
+    std::wstring t;
+    IShellLinkDataList* data = nullptr;
+    EXP_SZ_LINK* exp = nullptr;
+    if (SUCCEEDED(sl->QueryInterface(IID_IShellLinkDataList, (void**)&data))) {
+        if (SUCCEEDED(data->CopyDataBlock(EXP_SZ_LINK_SIG, (void**)&exp)) && exp) {
+            // Quanto è grande il blocco lo dice il file: uno più corto non ha il testo
+            if (exp->cbSize >= sizeof(EXP_SZ_LINK)) t = userExpand(u, std::wstring(exp->swzTarget, wcsnlen(exp->swzTarget, MAX_PATH)));
+            LocalFree(exp);
+        }
+        data->Release();
+    }
+    if (t.empty() || t.find(L'%') != std::wstring::npos) t = runLinkInfo(path);
+    if (!t.empty()) { target = t; return true; }
+    wchar_t mine[MAX_PATH] = {};
+    const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", mine, MAX_PATH);
+    if (target.empty() || !n || n >= MAX_PATH) return false;
+    return _wcsnicmp(target.c_str(), mine, n) || (target.size() > n && target[n] != L'\\'); // fuori dal profilo di [z]t è uguale per tutti
+}
+
 // Un collegamento: l'exe a cui porta e i suoi argomenti (IShellLink, COM inizializzato dal thread). Legge solo il
 // collegamento, non il file a cui porta
-static bool runLink(const std::wstring& path, std::wstring& target, std::wstring& args) {
+static bool runLink(const DeskUser& u, const std::wstring& path, std::wstring& target, std::wstring& args) {
     IShellLinkW* sl = nullptr;
     if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW, (void**)&sl))) return false;
     IPersistFile* pf = nullptr;
@@ -270,6 +310,7 @@ static bool runLink(const std::wstring& path, std::wstring& target, std::wstring
         if (SUCCEEDED(pf->Load(path.c_str(), STGM_READ))) {
             wchar_t b[MAX_PATH * 2] = {};
             if (SUCCEEDED(sl->GetPath(b, MAX_PATH * 2, nullptr, 0)) && b[0]) { target = b; ok = true; }
+            if (!u.me && !(ok = runLinkOther(u, sl, path, target))) target.clear();
             b[0] = 0;
             if (SUCCEEDED(sl->GetArguments(b, MAX_PATH * 2)) && b[0]) args = b;
         }
@@ -279,7 +320,12 @@ static bool runLink(const std::wstring& path, std::wstring& target, std::wstring
     return ok;
 }
 
-static DWORD runReadFolder(const RunUser& u, int si, const std::wstring& dir, std::vector<RunInfo>& out) {
+// Un'unità che [z]t non vede: collegata da un altro account, o senza diritti e [z]t li ha. Non vale «non c'è»
+static bool runNoDrive(const std::wstring& dir) {
+    return dir.size() > 2 && dir[1] == L':' && GetDriveTypeW((dir.substr(0, 2) + L"\\").c_str()) == DRIVE_NO_ROOT_DIR;
+}
+
+static DWORD runReadFolder(const DeskUser& u, int si, const std::wstring& dir, std::vector<RunInfo>& out) {
     const RunSrc& s = kRunSrc[si];
     RunOff off;
     DWORD e = runApproved(u, s, off);
@@ -289,7 +335,7 @@ static DWORD runReadFolder(const RunUser& u, int si, const std::wstring& dir, st
     HANDLE f = FindFirstFileExW((dir + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
     if (f == INVALID_HANDLE_VALUE) {
         e = GetLastError();
-        return runMissing(e) && !(runRemote(dir) && runDead(e, t0)) ? 0 : e;
+        return runMissing(e) && !(runRemote(dir) && runDead(e, t0)) && !runNoDrive(dir) ? 0 : e;
     }
     size_t from = out.size();
     do {
@@ -305,7 +351,7 @@ static DWORD runReadFolder(const RunUser& u, int si, const std::wstring& dir, st
         bool link = dot != std::wstring::npos && textLower(r.entry.substr(dot)) == L".lnk";
         if (link) r.name.resize(dot); // "Telegram.lnk" si chiama Telegram
         std::wstring path = dir + L"\\" + r.entry, args;
-        if (link && runLink(path, r.target, args)) r.cmd = L"\"" + r.target + L"\"" + (args.empty() ? L"" : L" " + args);
+        if (link && runLink(u, path, r.target, args)) r.cmd = L"\"" + r.target + L"\"" + (args.empty() ? L"" : L" " + args);
         else r.cmd = r.target = path; // un .bat, un documento: la versione non c'è, il nome resta quello del file
         out.push_back(std::move(r));
     } while (FindNextFileW(f, &fd));
@@ -318,19 +364,18 @@ static DWORD runReadFolder(const RunUser& u, int si, const std::wstring& dir, st
 
 // Le app in pacchetto: 0 o l'errore, con quelle che si sono lette; unread e step come in pkgRead
 template <class Step>
-static DWORD runReadPkgs(const RunUser& u, std::vector<RunInfo>& out, std::vector<std::wstring>& unread, Step&& step) {
-    HKEY hive = u.hive;
-    std::wstring path = PKG_DATA, test;
+static DWORD runReadPkgs(const DeskUser& u, std::vector<RunInfo>& out, std::vector<std::wstring>& unread, Step&& step) {
+    if (u.err) { unread.push_back(std::wstring()); return u.err; }
+    std::wstring path = PKG_MODEL, test;
 #ifdef ZF_DEV
     if (!g_runTest.empty()) {
-        hive = HKEY_CURRENT_USER;
         path = L"Software\\z-t-prova\\" + g_runTest + L"\\HKCU\\" + path;
         test = runTestDir(L"cartella_pacchetti");
         if (test.empty()) return 0; // senza i manifesti finti si chiederebbero a Windows i pacchetti veri
     }
 #endif
     std::vector<PkgTask> tasks;
-    DWORD e = pkgRead(hive, path, test, tasks, unread, step);
+    DWORD e = pkgRead(u, path, test, tasks, unread, step);
     for (PkgTask& t : tasks) {
         RunInfo r;
         r.src = RUN_SRC_PKG;
@@ -349,7 +394,7 @@ static DWORD runReadPkgs(const RunUser& u, std::vector<RunInfo>& out, std::vecto
     return e;
 }
 
-struct RunReq { HWND hwnd; uint64_t gen; RunUser user; };
+struct RunReq { HWND hwnd; uint64_t gen; };
 static void runRead(std::unique_ptr<RunReq> q) {
 #ifdef ZF_DEV
     static volatile LONG slowed = 0; // solo la prima lettura
@@ -357,8 +402,12 @@ static void runRead(std::unique_ptr<RunReq> q) {
 #endif
     double t0 = nowMs();
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // i collegamenti
+    DeskUser user;
+    double tu = nowMs(); // dopo COM, che alla prima lettura si carica
+    userAsk(user);
     RunSnap s;
     s.gen = q->gen;
+    s.userMs = nowMs() - tu;
     bool part = false; // una parte è già partita
     auto post = [&](bool last) {
         s.last = last;
@@ -374,32 +423,34 @@ static void runRead(std::unique_ptr<RunReq> q) {
         for (; at < s.rows.size(); at++) {
             if (s.rows[at].known) continue; // in pacchetto: letta intera
             late();
-            runDetails(s.rows[at], false);
+            runDetails(user, s.rows[at], false);
         }
     };
     std::wstring remoteDir[RUN_SRC_COUNT]; // le cartelle in rete (il profilo su un server): dopo tutto il resto
     for (int si = 0; si < RUN_SRC_COUNT; si++) {
         DWORD e = 0;
         if (kRunSrc[si].run) {
-            e = runReadKey(q->user, si, s.rows);
+            e = runReadKey(user, si, s.rows);
+        } else if (user.err && !kRunSrc[si].machine) {
+            e = user.err;
         } else {
             std::wstring dir;
-            e = runFolder(q->user, kRunSrc[si].where == RW_ALL_DIR, dir);
+            e = runFolder(user, kRunSrc[si].where == RW_ALL_DIR, dir);
             if (!e && runRemote(dir)) { remoteDir[si] = dir; continue; }
-            if (!e && !dir.empty()) e = runReadFolder(q->user, si, dir, s.rows);
+            if (!e && !dir.empty()) e = runReadFolder(user, si, dir, s.rows);
         }
         s.asked[si] = true;
         s.errs[si] = e;
     }
     details();
     double tp = nowMs();
-    s.errs[RUN_SRC_PKG] = runReadPkgs(q->user, s.rows, s.pkgUnread, late); // a freddo anche i manifesti tardano
+    s.errs[RUN_SRC_PKG] = runReadPkgs(user, s.rows, s.pkgUnread, late); // a freddo anche i manifesti tardano
     s.asked[RUN_SRC_PKG] = true;
     s.pkgMs = nowMs() - tp;
     for (int si = 0; si < RUN_SRC_COUNT; si++) {
         if (remoteDir[si].empty()) continue;
         post(false);
-        s.errs[si] = runReadFolder(q->user, si, remoteDir[si], s.rows);
+        s.errs[si] = runReadFolder(user, si, remoteDir[si], s.rows);
         s.asked[si] = true;
         details();
     }
@@ -411,7 +462,7 @@ static void runRead(std::unique_ptr<RunReq> q) {
 // dopo una scrittura)
 static void runAsk() {
     if (A.runBusy) { A.runAgain = true; return; }
-    std::unique_ptr<RunReq> q(new RunReq{ A.hwnd, workGen(), kRunMe });
+    std::unique_ptr<RunReq> q(new RunReq{ A.hwnd, workGen() });
     if (!workStart<runRead>(q)) { workStartFailed(L"App di avvio non lette"); return; }
     A.runBusy = true;
     UI.dirty = true; // «caricamento…» si conta dal frame che vede la lettura partita
@@ -425,8 +476,10 @@ struct RunNetDone { RunInfo r; bool last; double ms; };
 ZF_WORK(WM_APP_RUNNET, RunNetDone)
 static void runNetRun(std::unique_ptr<RunNetReq> q) {
     double t0 = nowMs();
+    DeskUser user;
+    userAsk(user);
     for (size_t i = 0; i < q->rows.size(); i++) {
-        runDetails(q->rows[i], true);
+        runDetails(user, q->rows[i], true);
         workPost<WM_APP_RUNNET>(q->hwnd, new RunNetDone{ std::move(q->rows[i]), i + 1 == q->rows.size(), nowMs() - t0 });
     }
 }
@@ -585,17 +638,24 @@ static void runErrSay() {
     A.runErrSaid = true;
     notice(L"App di avvio non lette: " + A.runErr, false);
 }
-// Le sorgenti non lette, in parole: "Registro di tutti, Cartella dell'utente (errore 5)"; il codice è del primo
+// Le sorgenti non lette, in parole: "Registro di tutti, Cartella dell'utente (errore 5)"; il codice è del primo. Se non
+// si sa chi sta usando il PC mancano tutte le sue, e al posto dei nomi c'è il motivo
 static void runErrSet(const RunSnap& s) {
     std::wstring t;
     DWORD code = 0;
+    bool noUser = false;
     for (int si = 0; si < RUN_SRC_TOT; si++) {
         if (!s.errs[si]) continue;
+        if (s.errs[si] == USER_UNKNOWN) { noUser = true; continue; }
         const wchar_t* who = kRunWhereNames[si == RUN_SRC_PKG ? (int)RW_PKG : kRunSrc[si].where];
         if (t.find(who) == std::wstring::npos) t += (t.empty() ? L"" : L", ") + std::wstring(who); // Run e Run a 32 bit sono uno solo
         if (!code) code = s.errs[si];
     }
     if (code) t += L" (errore " + std::to_wstring(code) + L")";
+    if (noUser) {
+        t = L"quelle dell'utente, perché " + std::wstring(kUserUnknownText) + (t.empty() ? L"" : L"; ") + t;
+        if (!code) code = USER_UNKNOWN;
+    }
     if (t != A.runErr) { // un errore nuovo si dice, e uno finito che torna si dice di nuovo
         if (code) hitchLog("app di avvio: sorgente non letta", code, s.ms);
         A.runErr = std::move(t);
@@ -656,6 +716,8 @@ static void onRuns(RunSnap* raw) {
         A.runLoaded = true;
         A.runMs = s->ms;
         A.runMax = std::max(A.runMax, A.runMs);
+        A.runUserMs = s->userMs;
+        A.runUserMax = std::max(A.runUserMax, A.runUserMs);
         A.runPkgMs = s->pkgMs;
         A.runPkgMax = std::max(A.runPkgMax, A.runPkgMs);
         if (A.runMs > ui::LOG_RUN) hitchLog("lettura app di avvio lenta", (unsigned)s->rows.size(), A.runMs);
@@ -750,7 +812,7 @@ static bool runTip(int row) {
 // --- accendere e spegnere -----------------------------------------------------------------------------------
 // Su un thread (il registro è un disco): il thread riceve sorgente, voce e stato (mai A.runs) e dà l'esito
 struct RunSetOne { std::wstring id, entry; uint8_t src; bool on; };
-struct RunSet { HWND hwnd; RunUser user; std::vector<RunSetOne> items; };
+struct RunSet { HWND hwnd; std::vector<RunSetOne> items; };
 struct RunDone {
     std::vector<RunSetOne> items;
     std::vector<DWORD> errs; // per voce, 0: riuscita
@@ -761,9 +823,12 @@ ZF_WORK(WM_APP_RUNDONE, RunDone)
 static void runSetRun(std::unique_ptr<RunSet> r) {
     std::unique_ptr<RunDone> d(new RunDone);
     double t0 = nowMs();
+    DeskUser user;
+    userAsk(user);
     for (RunSetOne& it : r->items) {
         const RunSrc& s = kRunSrc[it.src];
-        RunKey k = runKeyOf(r->user, s, s.approved);
+        if (user.err && !s.machine) { d->errs.push_back(user.err); continue; }
+        RunKey k = runKeyOf(user.hive, s, s.approved);
         // Come Windows: accesa 02 e zeri; spenta 03, tre zeri e l'ora (FILETIME) in cui è stata spenta
         BYTE v[12] = {};
         v[0] = it.on ? 2 : 3;
@@ -807,7 +872,7 @@ static void runShowChange() {
 // torna com'era. Le voci di tutti gli utenti senza diritti e le app in pacchetto restano come sono, con un avviso solo:
 // quello dei diritti se ci sono tutte e due, perché lì [z]t può farlo
 static void runSet(const std::vector<uint32_t>& rows, bool on) {
-    std::unique_ptr<RunSet> r(new RunSet{ A.hwnd, kRunMe, {} });
+    std::unique_ptr<RunSet> r(new RunSet{ A.hwnd, {} });
     int denied = 0;
     bool later = false, pkgs = false, policy = false;
     for (uint32_t row : rows) {
@@ -823,7 +888,7 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
 #ifdef ZF_DEV
     // Senza --avvio-prova le chiavi sono quelle vere: la riga resta com'è
     for (const RunSetOne& it : r->items) {
-        RunKey k = runKeyOf(r->user, kRunSrc[it.src], kRunSrc[it.src].approved);
+        RunKey k = runKeyOf(HKEY_CURRENT_USER, kRunSrc[it.src], kRunSrc[it.src].approved);
         if (!devRunKeyOk(k.root, k.path)) { devRefuse(kDevRefusedRun); return; }
     }
 #endif
@@ -862,7 +927,7 @@ static void onRunDone(RunDone* raw) {
     std::unique_ptr<RunDone> d(raw);
     int fail = 0;
     std::wstring failText;
-    std::unique_ptr<RunSet> again(new RunSet{ A.hwnd, kRunMe, {} }); // cambiate di nuovo mentre si scriveva
+    std::unique_ptr<RunSet> again(new RunSet{ A.hwnd, {} }); // cambiate di nuovo mentre si scriveva
     for (size_t i = 0; i < d->items.size(); i++) {
         auto it = A.runById.find(d->items[i].id);
         RunItem* v = it != A.runById.end() ? &A.runs[it->second] : nullptr;
@@ -876,7 +941,7 @@ static void onRunDone(RunDone* raw) {
         if (v) v->on = !d->items[i].on; // non è cambiata: torna com'era
         if (!fail++) {
             const std::wstring& who = v ? v->name : d->items[i].entry;
-            failText = e == ERROR_ACCESS_DENIED ? L"Accesso negato a " + who : who + L" non cambiata (errore " + std::to_wstring(e) + L")";
+            failText = e == ERROR_ACCESS_DENIED ? L"Accesso negato a " + who : e == USER_UNKNOWN ? who + L" non cambiata: " + kUserUnknownText : who + L" non cambiata (errore " + std::to_wstring(e) + L")";
         }
     }
     for (const RunSetOne& it : again->items) A.runs[A.runById[it.id]].busy = true;

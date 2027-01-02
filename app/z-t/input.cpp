@@ -565,7 +565,7 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         if (r == 2) devRefuse(kDevRefusedSvc);
     } else if (wp == 5) { // App di avvio: la chiave in cui scriverebbe la sorgente lp, senza scriverci: 1 sì, 2 no
         if (lp >= 0 && lp < RUN_SRC_COUNT) {
-            RunKey k = runKeyOf(kRunMe, kRunSrc[lp], kRunSrc[lp].approved);
+            RunKey k = runKeyOf(HKEY_CURRENT_USER, kRunSrc[lp], kRunSrc[lp].approved);
             r = 1;
             if (!devRunKeyOk(k.root, k.path)) { devRefuse(kDevRefusedRun); r = 2; }
         }
@@ -759,6 +759,9 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
                            // un altro z-t-dev, 2 un programma che finisce subito, 3 la richiesta resta aperta 4 s e
                            // poi si annulla, 0 come prima
         g_devElevate = (int)lp;
+        r = 1;
+    } else if (wp == 83) { // chi sta usando il PC, da adesso (DEVU_*, utente.cpp)
+        InterlockedExchange(&g_devUser, (LONG)lp);
         r = 1;
     } else if (wp == 53) { // quante righe avrebbe un'azione, nella parte che si vede, + 1
         r = 1 + (LRESULT)(A.part == PART_SVC ? svcRows(true).size() : A.part == PART_RUN ? runRows(true).size() : actRows(true).size());
@@ -1380,6 +1383,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.head(L"App di avvio");
         s.rowf(L"app di avvio", L"%d · accese %d", (int)A.runs.size(), A.runLive);
         s.row2(L"lettura (thread)", A.runMs, A.runMax); // registro, cartelle, la versione di ogni exe
+        s.row2(L"di cui l'utente", A.runUserMs, A.runUserMax); // chi sta usando il PC: un dominio lontano fa aspettare
         s.row2(L"di cui in pacchetto", A.runPkgMs, A.runPkgMax); // registro e manifesti
         s.row2(L"exe in rete (thread)", A.runNetMs, A.runNetMax); // un server spento fa aspettare: le righe ci sono già
         s.row2(L"presa (interfaccia)", A.runMergeMs, A.runMergeMax);
@@ -1388,7 +1392,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
-static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runPkgMax = A.runNetMax = A.runMergeMax = A.runSetMax = A.perf.eachMax = A.perf.gpuMax = A.perf.drawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runUserMax = A.runPkgMax = A.runNetMax = A.runMergeMax = A.runSetMax = A.perf.eachMax = A.perf.gpuMax = A.perf.drawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static void appMenuQuery() {} // [z]t non accende la ricerca dei menu del motore
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client

@@ -61,6 +61,7 @@ struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #include "devguard.cpp" // la build di prova agisce solo sui processi di prova (ZF_DEV; prima di chi agisce)
 #include "servizi.cpp" // i servizi: lettura, righe della tabella, vista; il cambio di parte
 #include "servizi-azioni.cpp" // Avvia, Ferma, Riavvia: il thread, l'esito, la finestra chiusa che aspetta
+#include "utente.cpp" // chi sta usando il PC, di cui sono le App di avvio dell'utente: il suo registro, le sue variabili
 #include "pacchetti.cpp" // le App di avvio in pacchetto: stato dal registro, nome ed exe dal manifesto
 #include "run.cpp"    // le App di avvio: lettura, righe della tabella, interruttore, accendere e spegnere
 #include "azioni.cpp" // le azioni sui processi, il menu, la conferma sul posto, i diritti

@@ -8,7 +8,8 @@
 #include <appmodel.h> // i pacchetti installati: funzioni di kernel32
 #include <xmllite.h>  // solo tipi: la DLL si carica alla prima app in pacchetto
 
-#define PKG_DATA L"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData"
+// Lì sotto: SystemAppData, gli stati; Repository\Packages, i pacchetti (pkgNames)
+#define PKG_MODEL L"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel"
 
 // Un'attività di avvio. state: RP_* (app.h)
 struct PkgTask { std::wstring family, task, name, publisher, cmd, exe; uint8_t state = RP_UNKNOWN; };
@@ -129,16 +130,84 @@ static std::wstring pkgText(const PkgManifest& m, const std::wstring& s) {
                              : !key.compare(0, 1, L"/") ? host + key
                              : key.find(L'/') != std::wstring::npos ? host + L"/" + key
                                                                     : host + L"/resources/" + key;
-    wchar_t b[1024] = {};
-    if (!load || FAILED(load((L"@{" + m.full + L"?" + uri + L"}").c_str(), b, _countof(b), nullptr))) return std::wstring();
-    return b;
+    // Dal nome del pacchetto, nella lingua di Windows, solo se è installato per l'account di [z]t; dal file delle sue
+    // risorse sempre, ma senza i pacchetti delle lingue
+    for (const std::wstring& from : { m.full, m.dir + L"\\resources.pri" }) {
+        wchar_t b[1024] = {};
+        if (load && SUCCEEDED(load((L"@{" + from + L"?" + uri + L"}").c_str(), b, _countof(b), nullptr)) && b[0]) return b;
+    }
+    return std::wstring();
 }
 
+// Solo i permessi che servono: KEY_READ ne chiede altri, e un rifiuto su quelli passerebbe per «non letta»
+constexpr REGSAM PKG_KEY = KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS;
+
 // --- i pacchetti di una famiglia ------------------------------------------------------------------------
-// Quelli installati per l'utente, con il manifesto letto; vuoto se non ce ne sono. Possono essere più d'uno (un
-// gioco con le sue parti). test: nella build di prova la cartella dei manifesti finti, test\<famiglia>\<nome intero>
-static DWORD pkgOfFamily(const std::wstring& family, const std::wstring& test, std::vector<PkgManifest>& out) {
-    if (!test.empty()) {
+// I pacchetti di un altro account. GetPackagesByPackageFamily risponde solo per quello di [z]t: i nomi si prendono dal
+// registro dell'altro (una chiave non documentata, che ricorda anche quelli aggiornati o tolti), e per ognuno Windows
+// dice se è installato per lui e dove (OpenPackageInfoByFullNameForUser)
+struct PkgNames {
+    bool read = false;
+    DWORD err = 0;
+    std::vector<std::pair<std::wstring, std::wstring>> full; // la famiglia, il nome intero
+};
+static void pkgNames(const DeskUser& u, const std::wstring& model, PkgNames& out) {
+    if (out.read) return;
+    out.read = true;
+    HKEY h;
+    out.err = (DWORD)RegOpenKeyExW(u.hive, (model + L"\\Repository\\Packages").c_str(), 0, PKG_KEY, &h);
+    if (runMissing(out.err)) out.err = ERROR_NOT_FOUND; // non «non ne ha»: non si sa
+    if (out.err) return;
+    out.err = pkgEachKey(h, [&](const std::wstring& full) {
+        wchar_t fam[256]; // come una chiave: il limite di Windows è più basso
+        UINT32 n = _countof(fam);
+        if (PackageFamilyNameFromFullName(full.c_str(), &n, fam) == ERROR_SUCCESS) out.full.emplace_back(fam, full);
+    });
+    RegCloseKey(h);
+}
+// La cartella di un pacchetto dell'altro account in dir; ERROR_NOT_FOUND se per lui non è installato
+static DWORD pkgDirFor(const DeskUser& u, const std::wstring& full, std::wstring& dir) {
+    // Il riferimento è un puntatore (void*): le intestazioni di zig lo dichiarano in un altro modo
+    typedef LONG(WINAPI * PFN_Open)(PSID, PCWSTR, UINT32, void**);
+    typedef LONG(WINAPI * PFN_Info)(void*, UINT32, UINT32*, BYTE*, UINT32*);
+    typedef LONG(WINAPI * PFN_Close)(void*);
+    static HMODULE k = GetModuleHandleW(L"kernelbase.dll"); // kernel32 non ha la prima
+    static PFN_Open open = (PFN_Open)(void*)GetProcAddress(k, "OpenPackageInfoByFullNameForUser");
+    static PFN_Info info = (PFN_Info)(void*)GetProcAddress(k, "GetPackageInfo");
+    static PFN_Close close = (PFN_Close)(void*)GetProcAddress(k, "ClosePackageInfo");
+    if (!open || !info || !close) return ERROR_PROC_NOT_FOUND;
+    void* ref = nullptr;
+    LONG e = open((PSID)u.sid.data(), full.c_str(), 0, &ref);
+    if (e) return (DWORD)e;
+    UINT32 n = 0, count = 0;
+    std::vector<BYTE> b;
+    while ((e = info(ref, PACKAGE_FILTER_HEAD, &n, b.data(), &count)) == ERROR_INSUFFICIENT_BUFFER && n > b.size()) b.resize(n);
+    if (!e && count && ((const PACKAGE_INFO*)b.data())->path) dir = ((const PACKAGE_INFO*)b.data())->path;
+    close(ref);
+    return (DWORD)e;
+}
+
+// Quelli installati per chi sta usando il PC, con il manifesto letto; vuoto se non ce ne sono. Possono essere più d'uno
+// (un gioco con le sue parti). known: di un altro account, letti una volta per lettura. test: nella build di prova la
+// cartella dei manifesti finti, test\<famiglia>\<nome intero>
+static DWORD pkgOfFamily(const DeskUser& u, const std::wstring& model, const std::wstring& family, const std::wstring& test,
+                         PkgNames& known, std::vector<PkgManifest>& out) {
+    DWORD err = 0; // di un pacchetto: gli altri della famiglia si leggono lo stesso
+    if (!u.me) {
+        pkgNames(u, model, known);
+        if (known.err) return known.err;
+        for (const auto& p : known.full) {
+            if (_wcsicmp(p.first.c_str(), family.c_str())) continue;
+            PkgManifest m;
+            m.full = p.second;
+            DWORD e = 0;
+            if (test.empty()) e = pkgDirFor(u, p.second, m.dir);
+            else if (m.dir = test + L"\\" + family + L"\\" + p.second; GetFileAttributesW(m.dir.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+            if (e && e != ERROR_NOT_FOUND && !runMissing(e) && !err) err = e; // «non c'è» non copre un errore vero di un altro
+            if (e) continue;
+            out.push_back(std::move(m));
+        }
+    } else if (!test.empty()) {
         WIN32_FIND_DATAW fd;
         HANDLE f = FindFirstFileW((test + L"\\" + family + L"\\*").c_str(), &fd);
         if (f == INVALID_HANDLE_VALUE) return 0;
@@ -171,7 +240,7 @@ static DWORD pkgOfFamily(const std::wstring& family, const std::wstring& test, s
         }
     }
     for (PkgManifest& m : out) if (!m.dir.empty()) pkgManifestRead(m);
-    return 0;
+    return err;
 }
 
 // Nome, editore ed exe di un'attività dai manifesti della sua famiglia. Falso: non c'è più (il pacchetto è stato
@@ -200,24 +269,22 @@ static bool pkgDetails(PkgTask& t, const std::vector<PkgManifest>& pkgs) {
     return unread;
 }
 
-// Solo i permessi che servono: KEY_READ ne chiede altri, e un rifiuto su quelli passerebbe per «non letta»
-constexpr REGSAM PKG_KEY = KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS;
-
-// Aggiunge a out le attività di avvio dell'utente con la radice hive (path: PKG_DATA, o la chiave di prova). 0, o il
+// Aggiunge a out le attività di avvio di chi sta usando il PC (model: PKG_MODEL, o la chiave di prova). 0, o il
 // primo errore: le altre si leggono lo stesso, e unread ha l'inizio della voce ("famiglia\") di quelle non lette
 // (vuoto: tutte). Solo le famiglie con un'attività aprono il pacchetto: sono poche su un centinaio, e prima di ognuna
-// si chiama step. I pacchetti installati Windows li dice solo dell'utente di [z]t: per un altro servirà un altro modo
+// si chiama step
 template <class Step>
-static DWORD pkgRead(HKEY hive, const std::wstring& path, const std::wstring& test, std::vector<PkgTask>& out,
+static DWORD pkgRead(const DeskUser& u, const std::wstring& model, const std::wstring& test, std::vector<PkgTask>& out,
                      std::vector<std::wstring>& unread, Step&& step) {
     HKEY h;
     DWORD first = 0;
+    PkgNames names;
     auto fail = [&](DWORD e, const std::wstring& start) {
         if (!e || runMissing(e) || e == ERROR_KEY_DELETED) return;
         if (!first) first = e;
         unread.push_back(start);
     };
-    if (DWORD e = (DWORD)RegOpenKeyExW(hive, path.c_str(), 0, PKG_KEY, &h)) { fail(e, std::wstring()); return first; }
+    if (DWORD e = (DWORD)RegOpenKeyExW(u.hive, (model + L"\\SystemAppData").c_str(), 0, PKG_KEY, &h)) { fail(e, std::wstring()); return first; }
     fail(pkgEachKey(h, [&](const std::wstring& family) {
         const std::wstring start = family + L"\\";
         HKEY f;
@@ -236,7 +303,7 @@ static DWORD pkgRead(HKEY hive, const std::wstring& path, const std::wstring& te
         if (tasks.empty()) return;
         step();
         std::vector<PkgManifest> pkgs;
-        fail(pkgOfFamily(family, test, pkgs), start);
+        fail(pkgOfFamily(u, model, family, test, names, pkgs), start);
         for (PkgTask& t : tasks) if (pkgDetails(t, pkgs)) out.push_back(std::move(t));
     }), std::wstring());
     RegCloseKey(h);
