@@ -142,6 +142,8 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   - lo scambio dell'exe in corso, all'uscita (`updExitWait`, l'ultima cosa di `saveFlush`): al massimo
     `UPD_EXIT_WAIT` (5 s), controllando ogni `UPD_EXIT_POLL` (10 ms). Senza scambio niente; se il
     tempo passa, nel registro «uscita: scambio dell'exe non finito».
+  - chi sta usando il PC, se alla chiusura Windows non l'ha ancora detto (`dataUserExit`, in `saveFlush`): al massimo
+    `DATA_WHO_WAIT` (2 s). Oltre, le ultime modifiche non si salvano, e una riga nel registro lo dice.
   - il contesto Direct3D preso da un'altra finestra (`CtxLock`, sezione "Avvio, finestra e
     rendering"): al più un suo frame, con il suo Present e, con F12 aperto, la sua attesa della GPU
     (0,17 ms al 90% con due finestre che scorrono insieme; in F12 e nel registro); anche
@@ -5267,19 +5269,20 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
     chiude, per vedere la riga con il file in sola lettura; `--prova-scrittura-vuota` toglie `APPDATA` e
     conta `done(false)`, `make` e le righe «non scritto» (3: una per codice, di nuovo dopo il successo;
     e fallita · saltata · fallita con lo stesso codice: 2) e prova i codici di rete di `core/base.h`.
-- **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
-  `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
-  `chiaro`), `animazioni`, `preferiti_aperti`, `unita_aperte`, `colonne` (quelle mostrate),
-  `colonna_<chiave>` per ogni colonna (`colonna_tipo`, `colonna_data`, `colonna_creazione`,
-  `colonna_dimensione`, `colonna_attributi`, `colonna_destinazione`, `colonna_stato`: la larghezza di
-  Stato; il suo bit in `colonne=` non conta), `estensioni`, `anteprima`,
-  `anteprima_larghezza`, `anteprima_posizione` (`destra` o `basso`), `anteprima_altezza`,
-  `anteprima_vista`, `carattere_anteprima`, `anteprima_formattata`, `annulla_dopo_riavvio`,
-  `menu_completo`, `dimensione_cartelle`, `confronto_contenuto`, `dialoghi`, `riapri_schede`, `finestre_separate`,
-  `profili_apertura` (`schede` o `finestra`), `aggiornamenti`, `aggiornamenti_beta`,
-  `aggiornamenti_ultimo` (e, solo in lettura, `griglia_dimensione` delle versioni fino alla
-  1.0.0-beta.5). Le larghezze sono in pixel a scala 100%, con un decimale dove serve per riaprire
-  con gli stessi pixel (`edgeChosen`, `edgeText`, `edgeRead`, `core/table-cols.cpp`).
+- **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano. Le chiavi:
+  - aspetto: `dimensione`, `carattere`, `tema` (`sistema`, `scuro` o `chiaro`), `animazioni`, `barra_tempi`;
+  - barra laterale: `barra_laterale`, `barra_laterale_larghezza`, `preferiti_aperti`, `unita_aperte`;
+  - lista: `colonne` (quelle mostrate), `colonna_<chiave>` per la larghezza di ognuna (`tipo`, `data`,
+    `creazione`, `dimensione`, `attributi`, `destinazione`, `stato`; il bit di Stato in `colonne=` non
+    conta), `estensioni`, `dimensione_cartelle`, `confronto_contenuto`;
+  - anteprima: `anteprima`, `anteprima_larghezza`, `anteprima_altezza`, `anteprima_posizione` (`destra` o
+    `basso`), `anteprima_vista`, `anteprima_formattata`, `carattere_anteprima`;
+  - comportamento: `annulla_dopo_riavvio`, `menu_completo`, `dialoghi`, `riapri_schede`,
+    `finestre_separate`, `profili_apertura` (`schede` o `finestra`);
+  - aggiornamenti: `aggiornamenti`, `aggiornamenti_beta`, `aggiornamenti_ultimo`;
+  - solo in lettura: `griglia_dimensione`, delle versioni fino alla 1.0.0-beta.5.
+  - Le larghezze sono in pixel a scala 100%, con un decimale dove serve per riaprire con gli stessi
+    pixel (`edgeChosen`, `edgeText`, `edgeRead`, `core/table-cols.cpp`).
   - `settingsRead` (motore) riprova, e [z]f ne passa l'esito a `settingsLoaded`: con un file che c'è
     e non si è letto (bloccato oltre le riprove, più di 1 MB) quella finestra non lo riscrive, e
     avvisa «Impostazioni non lette: non si salvano».
@@ -5344,6 +5347,11 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   solo su un thread e dentro un `DataIo`. Il thread dell'interfaccia non aspetta `dataUser()`: con
   un dominio lontano arrivano tardi impostazioni e barra, la finestra risponde. Nella build di prova
   `ZF_PROVA_UTENTE` e `ZF_PROVA_UTENTE_ATTESA` (`devUserFromEnv`, `main.cpp`) fingono i casi.
+  - *Misurato* (gennaio 2027, 12 giri alternati, mediane senza e con): la domanda, su un thread, circa 3 ms
+    con le due DLL in più (`wtsapi32`, `secur32`). Primo frame 37,4 e 35,4 ms, contenuto 46,9 e 44,8,
+    icone 78,8 e 75,6: nessun peggioramento, la differenza è rumore.
+  - Perché un file non si è letto, per gli avvisi: `dataWhy` (`fileops.cpp`), che per «non si sa chi» non dà
+    un codice, perché non è di Windows.
 
 **Perché così.** Con il disco lento (antivirus all'accesso, avvio a freddo) l'utente può cambiare
 qualcosa prima che i file arrivino, e salvare allora riscriverebbe il file con i valori
