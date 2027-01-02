@@ -6,7 +6,7 @@
 
 // --- la lettura, sul thread --------------------------------------------------------------------------
 struct DetailReq { HWND hwnd; uint64_t key; DWORD pid; uint64_t created; std::wstring path; bool files; };
-struct DetailRes { Detail d; double ms = 0; };
+struct DetailRes { Detail d; bool over = false; double ms = 0; }; // over: il processo era già finito, o è finito intanto
 ZF_WORK(WM_APP_DETAIL, DetailRes)
 
 // Descrizione ed editore dalla versione dell'exe. version.dll si carica qui, sul thread, al primo uso
@@ -80,16 +80,14 @@ static bool detCommandLine(HANDLE h, std::wstring& out, bool& denied) {
     return true;
 }
 
-// I servizi che il processo ospita (nomi da mostrare); la lettura è quella di procs.cpp (svcEach)
-static void detServices(DWORD pid, std::vector<std::wstring>& out) {
-    svcEach([&](DWORD p, const wchar_t* name) { if (p == pid) out.push_back(name); });
+// I servizi che il processo ospita (nomi da mostrare); la lettura è quella di procs.cpp (svcEach); false: non si sanno
+static bool detServices(DWORD pid, std::vector<std::wstring>& out) {
+    return svcEach([&](DWORD p, const wchar_t* name) { if (p == pid) out.push_back(name); });
 }
 
-// Le connessioni TCP del processo; la lettura è quella di procs.cpp (tcpEach)
-static int detTcp(DWORD pid) {
-    int total = 0;
-    tcpEach([&](DWORD p) { if (p == pid) total++; });
-    return total;
+// Le connessioni TCP del processo; la lettura è quella di procs.cpp (tcpEach); false: non si sanno
+static bool detTcp(DWORD pid, int& total) {
+    return tcpEach([&](DWORD p) { if (p == pid) total++; });
 }
 
 static void detailRun(std::unique_ptr<DetailReq> r) {
@@ -99,16 +97,28 @@ static void detailRun(std::unique_ptr<DetailReq> r) {
     d.key = r->key;
     detVersion(r->path, d.desc, d.company);
     HANDLE h = actOpenId(r->pid, r->created, 0); // il processo della riga, non uno che ne ha preso il PID
+    bool over = false; // finito, o un PID riusato: "—", non "Accesso negato" né i servizi di un altro
     if (h) {
         d.user = detUser(h);
         detCommandLine(h, d.cmd, d.cmdDenied);
-        CloseHandle(h);
     } else {
-        d.cmdDenied = GetLastError() == ERROR_ACCESS_DENIED; // finito, o un PID riusato: "—", non "Accesso negato"
+        d.cmdDenied = GetLastError() == ERROR_ACCESS_DENIED;
+        over = !d.cmdDenied;
     }
-    detServices(r->pid, d.services);
-    d.tcp = detTcp(r->pid);
+#ifdef ZF_DEV
+    if (devOpen(DEVO_SLOW) && r->path.find(L"zqj-lento") != std::wstring::npos) Sleep(6000);
+    d.svcUnread = devOpen(DEVO_SVC);
+    d.tcpUnread = devOpen(DEVO_TCP);
+#endif
+    d.svcUnread = d.svcUnread || !detServices(r->pid, d.services);
+    d.tcpUnread = d.tcpUnread || !detTcp(r->pid, d.tcp);
     if (r->files) { openFilesOf(r->pid, r->created, d.files, d.filesDenied, d.filesUnread, d.filesMissing); d.filesRead = true; } // solo con la sezione aperta
+    // L'handle resta aperto fino a qui: il PID non passa a un altro tra una lettura e l'altra
+    DWORD code = STILL_ACTIVE;
+    if (h && GetExitCodeProcess(h, &code)) over = code != STILL_ACTIVE;
+    if (over) { d.svcUnread = d.tcpUnread = true; d.services.clear(); d.tcp = 0; d.cmdDenied = false; }
+    res->over = over;
+    if (h) CloseHandle(h);
     d.ready = true;
     res->ms = nowMs() - t0;
     HWND hw = r->hwnd;
@@ -116,22 +126,48 @@ static void detailRun(std::unique_ptr<DetailReq> r) {
 }
 
 // --- chiederlo ---------------------------------------------------------------------------------------
+static const App::DetFly* detailFlying(uint64_t key) {
+    for (const App::DetFly& f : A.detFly) if (f.key == key) return &f;
+    return nullptr;
+}
 // Il dettaglio di key, se non c'è già fresco e nessun'altra lettura è in corso (allora si accoda: parte
-// appena quella finisce)
+// appena quella finisce, o appena tarda più di DETAIL_LATE, TIMER_DETLATE)
 static void detailRequest(uint64_t key) {
     auto it = A.byKey.find(key);
     if (it == A.byKey.end() || A.procs[it->second].gone) return;
     auto c = A.detCache.find(key);
     // Con la sezione dei file aperti aperta, un dettaglio letto senza i file non basta
     if (c != A.detCache.end() && c->second.ready && nowMs() - c->second.at < ui::DETAIL_REFRESH && (!A.filesOn || c->second.filesRead)) return;
-    if (A.detAsked) { if (!A.detQueued || key == A.detWant) A.detQueued = key; return; } // la richiesta del pannello vale più di quella di un tooltip
+    const bool files = A.filesOn && A.detW > 0;
+    auto queue = [key] { if (!A.detQueued || key == A.detWant) A.detQueued = key; }; // la richiesta del pannello vale più di quella di un tooltip
+    if (const App::DetFly* f = detailFlying(key)) {
+        if (files && !f->files) queue(); // la sezione aperta mentre si leggeva senza i file: si rilegge appena arriva
+        return;
+    }
+    if (!A.detFly.empty()) {
+        double left = A.detFly.back().at + ui::DETAIL_LATE - nowMs(); // l'ultima partita
+        bool full = A.detFly.size() >= (size_t)ui::DETAIL_FLY;
+        if (left > 0 || full) {
+            queue();
+            if (!full) SetTimer(UI.hwnd, TIMER_DETLATE, (UINT)left + 1, nullptr);
+            return;
+        }
+    }
     const Proc& p = A.procs[it->second];
-    std::unique_ptr<DetailReq> r(new DetailReq{ A.hwnd, key, p.pid, procCreated(p), p.path, A.filesOn && A.detW > 0 });
-    if (workStart<detailRun>(r)) A.detAsked = key;
+    std::unique_ptr<DetailReq> r(new DetailReq{ A.hwnd, key, p.pid, procCreated(p), p.path, files });
+    if (workStart<detailRun>(r)) A.detFly.push_back({ key, nowMs(), files });
 }
+static void detailQueued() { if (uint64_t q = A.detQueued) { A.detQueued = 0; detailRequest(q); } }
 
 static void onDetail(DetailRes* raw) {
     std::unique_ptr<DetailRes> r(raw);
+    if (r->over) { // di un processo finito restano comando e utente già letti (DESIGN §6)
+        auto was = A.detCache.find(r->d.key);
+        if (was != A.detCache.end()) {
+            if (r->d.cmd.empty()) { r->d.cmd = was->second.cmd; r->d.cmdDenied = was->second.cmdDenied; }
+            if (r->d.user.empty()) r->d.user = was->second.user;
+        }
+    }
     if (A.detCache.size() > ui::DETAIL_CACHE) { // al più qualche decina di processi guardati di recente: toglie il più vecchio
         auto old = A.detCache.begin();
         for (auto it = A.detCache.begin(); it != A.detCache.end(); ++it) if (it->second.at < old->second.at) old = it;
@@ -140,11 +176,11 @@ static void onDetail(DetailRes* raw) {
     r->d.at = nowMs();
     uint64_t key = r->d.key;
     A.detCache[key] = std::move(r->d);
-    A.detAsked = 0;
+    for (size_t i = 0; i < A.detFly.size(); i++) if (A.detFly[i].key == key) { A.detFly.erase(A.detFly.begin() + (ptrdiff_t)i); break; }
     A.detMs = r->ms;
     A.detMax = std::max(A.detMax, r->ms);
     if (r->ms > ui::DETAIL_SLOW) hitchLog("dettaglio lento", (unsigned)key, r->ms);
-    if (A.detQueued) { uint64_t q = A.detQueued; A.detQueued = 0; detailRequest(q); }
+    detailQueued();
     // Il tooltip di questa riga: se aspettava le informazioni (appTipWait) si mostra ora; se è già comparso
     // senza (la lettura era in coda, o è arrivata dopo TIP_INFO_WAIT) si rifà con quello che è arrivato
     if ((T.waiting || T.visible) && T.kind == TIP_PROC && T.index >= 0 && T.index < (int)A.procs.size() && A.procs[(size_t)T.index].key == key) tipShow();
@@ -156,6 +192,7 @@ static void detailTrack() {
     if (A.detW <= 0) return;
     uint64_t key = A.sel >= 0 && A.sel < (int)A.view.size() ? A.procs[A.view[(size_t)A.sel]].key : 0;
     if (key == A.detWant) return;
+    if (A.detQueued == A.detWant) A.detQueued = 0; // in coda per il pannello, che ora guarda un altro: gli passerebbe davanti
     A.detWant = key;
     if (key) SetTimer(UI.hwnd, TIMER_DETAIL, ui::DETAIL_DELAY, nullptr);
 }
@@ -487,6 +524,9 @@ static void drawDetail(double dt, double now) {
     A.detLinks.clear();
     A.detCuts.clear();
     A.detGraphBox[0] = A.detGraphBox[1] = Box{}; // si rimettono se c'è posto (il mouse non li trova più altrimenti)
+#ifdef ZF_DEV
+    g_devText[1].clear();
+#endif
     if (A.detW <= 0) return;
     float top = UI.tabH, bot = A.footY - UI.statusH;
     rect(A.detX, top, A.detW, bot - top, C_BG);
@@ -495,7 +535,7 @@ static void drawDetail(double dt, double now) {
     float y = top + px(ui::GAP_L);
     const Proc* p = menuProc();
     if (!p) {
-        drawText(L, y, A.loaded ? L"Nessun processo" : L"", C_DIM);
+        if (A.loaded && A.holdState == HOLD_NONE) { drawText(L, y, L"Nessun processo", C_DIM); DEV_SAY(1, L"Nessun processo"); }
         return;
     }
     uint32_t row = A.view[(size_t)A.sel];
@@ -531,6 +571,7 @@ static void drawDetail(double dt, double now) {
         label(y, lab);
         bool cut = false;
         std::vector<std::wstring> ls = detWrap(v, vw, maxLines, &cut);
+        DEV_SAY(1, std::wstring(lab) + L": " + (ls.empty() ? std::wstring(L"—") : v));
         if (ls.empty()) { drawText(vx, y, L"—", C_FAINT); y += lh; return; }
         float y0 = y;
         for (auto& s : ls) { if (y + lh > bot) break; drawText(vx, y, s, col, R); y += lh; }
@@ -573,9 +614,9 @@ static void drawDetail(double dt, double now) {
         if (d->cmd.empty() && d->cmdDenied) line(L"Comando", L"Accesso negato", C_FAINT, 1); // senza diritti: lo scudo li chiede
         else line(L"Comando", d->cmd, C_TEXT, ui::DETAIL_CMD_LINES);
         line(L"Utente", d->user, C_TEXT, 1);
-    } else {
-        line(L"Comando", L"…", C_FAINT, 1);
-        line(L"Utente", L"…", C_FAINT, 1);
+    } else { // di un processo finito non arriva più niente
+        line(L"Comando", p->gone ? L"" : L"…", C_FAINT, 1);
+        line(L"Utente", p->gone ? L"" : L"…", C_FAINT, 1);
     }
     line(L"Avviato", detStarted(*p), C_TEXT, 1);
     { // padre e figli, collegamenti: portano il cursore lì
@@ -591,12 +632,18 @@ static void drawDetail(double dt, double now) {
         if (more && y + lh <= bot) { drawText(vx, y, detMoreText((uint64_t)more), C_DIM); y += lh; }
     }
     line(L"Priorità", prioText(p->basePrio), C_TEXT, 1);
-    if (d) {
+    // Servizi e connessioni che non si sono letti, o di un processo finito: «—» al posto di ciò che c'era, non niente
+    const bool svcGone = d && (d->svcUnread || (p->gone && !d->services.empty())), tcpGone = d && (d->tcpUnread || (p->gone && d->tcp));
+    if (svcGone) line(L"Servizi", std::wstring(), C_TEXT, 1);
+    else if (d) {
         for (size_t i = 0; i < d->services.size() && (int)i < ui::DETAIL_LIST; i++) line(i ? L"" : L"Servizi", d->services[i], C_TEXT, 1);
         if ((int)d->services.size() > ui::DETAIL_LIST && y + lh <= bot) {
             drawText(vx, y, detMoreText((uint64_t)(d->services.size() - ui::DETAIL_LIST)), C_DIM);
             y += lh;
         }
+    }
+    if (tcpGone) line(L"Connessioni", std::wstring(), C_TEXT, 1);
+    else if (d) {
         if (d->tcp) line(L"Connessioni", std::to_wstring(d->tcp) + L" TCP", C_TEXT, 1);
     }
     y += px(ui::GAP_M);
@@ -629,17 +676,20 @@ static void drawDetail(double dt, double now) {
     {
         bool hot = !UI.menu.open && !statsCovers((int)A.mx, (int)A.my) && A.mx >= L && A.mx < R && A.my >= y && A.my < y + lh;
         std::wstring t = L"File aperti";
-        if (A.filesOn && d && d->filesRead && !d->filesDenied && !d->filesUnread && !(d->files.empty() && d->filesMissing)) // "· 0" sopra una riga che dice che ne manca
+        if (A.filesOn && !p->gone && d && d->filesRead && !d->filesDenied && !d->filesUnread && !(d->files.empty() && d->filesMissing)) // "· 0" sopra una riga che dice che ne manca
             t += L" · " + withThousands((uint64_t)d->files.size());
+        DEV_SAY(1, t);
         drawFold(L, y, (float)F.lineH, A.filesOn, hot, t, R);
         A.detLinks.push_back({ L, y, R - L, lh, LINK_FILES, 0ull });
         y += lh;
     }
     if (!A.filesOn) return;
-    if (!d || !d->filesRead) { if (y + lh <= bot) drawText(L, y, L"…", C_FAINT); return; }
-    if (d->filesDenied) { if (y + lh <= bot) drawText(L, y, L"Accesso negato", C_FAINT); return; } // senza diritti: lo scudo li chiede
-    if (d->filesUnread) { if (y + lh <= bot) drawText(L, y, L"—", C_FAINT); return; } // finito, o Windows non dà gli handle
-    if (d->files.empty() && !d->filesMissing) { if (y + lh <= bot) drawText(L, y, L"Nessun file aperto", C_DIM); return; }
+    auto only = [&](const wchar_t* s, uint32_t col) { if (y + lh <= bot) { drawText(L, y, s, col); DEV_SAY(1, s); } }; // al posto dell'elenco
+    if (p->gone) { only(L"—", C_FAINT); return; } // finito: non tiene più niente
+    if (!d || !d->filesRead) { only(L"…", C_FAINT); return; }
+    if (d->filesDenied) { only(L"Accesso negato", C_FAINT); return; } // senza diritti: lo scudo li chiede
+    if (d->filesUnread) { only(L"—", C_FAINT); return; } // finito, o Windows non dà gli handle
+    if (d->files.empty() && !d->filesMissing) { only(L"Nessun file aperto", C_DIM); return; }
     // Di qualche file il nome non è arrivato (nomi.cpp): l'ultima riga lo dice, e il suo posto si tiene
     int room = (int)floorf((bot - y) / lh) - (d->filesMissing ? 1 : 0), n = (int)d->files.size();
     int shown = n <= room ? n : std::max(0, room - 1); // se non ci stanno tutti, l'ultima riga dice quanti mancano
@@ -649,6 +699,7 @@ static void drawDetail(double dt, double now) {
         std::wstring name = cut == std::wstring::npos ? f : f.substr(cut + 1), dir = cut == std::wstring::npos ? std::wstring() : f.substr(0, cut);
         if (name.empty()) { name = f; dir.clear(); } // la radice di un disco o di una condivisione ("C:\"): una volta sola
         drawText(L, y, name, C_TEXT, R);
+        DEV_SAY(1, f);
         float nw = (float)textWidth(name.c_str(), (int)name.size()), nx = L + nw + px(ui::GAP_M);
         if (!dir.empty() && nx < R) drawText(nx, y, dir, C_DIM, R);
         // La cartella si misura solo se il suo inizio ci sta: se no è già troncato
@@ -657,7 +708,7 @@ static void drawDetail(double dt, double now) {
     }
     // Con una riga sola libera resta l'avviso, non "+ N altri": il conto lo dice già il titolo
     if (shown < n && (!d->filesMissing || room >= 1) && y + lh <= bot) { drawText(L, y, detMoreText((uint64_t)(n - shown)), C_DIM); y += lh; }
-    if (d->filesMissing && y + lh <= bot) drawText(L, y, L"Qualche file non risponde", C_DIM);
+    if (d->filesMissing) only(L"Qualche file non risponde", C_DIM);
 }
 
 // Apre o chiude la sezione dei file aperti: aperta, il dettaglio del processo col cursore si rilegge con i file

@@ -738,10 +738,10 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         if (!g_fakeFile.empty()) { fakeLoad(); r = 1; }
     } else if (wp == 61) { // lo scorrimento della tabella che si vede, in pixel, + 1
         r = (LRESULT)A.scrollY + 1;
-    } else if (wp == 54) { // il centro del lp-esimo collegamento a un processo del pannello, 0 se non c'è
+    } else if (wp == 54) { // il centro del lp-esimo collegamento a un processo del pannello (-1: del titolo «File aperti»), 0 se non c'è
         int n = 0;
         for (const DetLink& l : A.detLinks)
-            if (l.kind == LINK_PROC && n++ == (int)lp) r = MAKELPARAM((int)(l.x + l.w / 2), (int)(l.y + l.h / 2));
+            if (lp == -1 ? l.kind == LINK_FILES : l.kind == LINK_PROC && n++ == (int)lp) r = MAKELPARAM((int)(l.x + l.w / 2), (int)(l.y + l.h / 2));
     } else if (wp == 55) { // il cursore alla riga lp e, senza un frame in mezzo, il clic sul percorso del pannello:
                            // il PID + 1 di chi si aprirebbe (non si apre niente), 0 se il collegamento non c'è
         for (const DetLink& l : A.detLinks) {
@@ -1222,6 +1222,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             procsLate();
         } else if (wp == TIMER_DETAIL) {
             detailTimer();
+        } else if (wp == TIMER_DETLATE) { // la lettura in corso tarda: parte quella in coda
+            KillTimer(hwnd, TIMER_DETLATE);
+            detailQueued();
         } else if (wp == TIMER_HOLD) {
             holdTimer();
         } else if (wp == TIMER_LOADING) { // un frame: la barra in fondo scrive «caricamento…» se la lettura non c'è ancora
@@ -1418,7 +1421,7 @@ static bool appTipWait() {
     if (T.kind != TIP_PROC || T.index < 0 || T.index >= (int)A.procs.size() || detailOf(A.procs[(size_t)T.index].key)) return false;
     uint64_t key = A.procs[(size_t)T.index].key;
     detailRequest(key);
-    return A.detAsked == key || A.detQueued == key;
+    return detailFlying(key) || A.detQueued == key;
 }
 // I tooltip della tabella del motore, e quello dello scudo
 static bool appTipBuild() {

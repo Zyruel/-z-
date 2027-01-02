@@ -285,11 +285,10 @@ static PFN_Tcp tcpTableFn() { // una funzione sola (non il template): la DLL si 
     }();
     return get;
 }
-// false: nessuna delle due tabelle si legge (una sola può mancare: IPv6 spento)
+// false: una delle due tabelle non si legge, e il conto sarebbe a metà (senza IPv6 la sua non c'è, e va bene così)
 template <class Fn> static bool tcpEach(Fn fn) {
     PFN_Tcp get = tcpTableFn();
     if (!get) return false;
-    bool read = false;
     const ULONG kInet = 2, kInet6 = 23; // AF_INET e AF_INET6: senza includere winsock per due numeri
     for (ULONG af : { kInet, kInet6 }) {
         std::vector<BYTE> b(32 << 10);
@@ -300,8 +299,9 @@ template <class Fn> static bool tcpEach(Fn fn) {
             n = (DWORD)b.size();
             r = get(b.data(), &n, FALSE, af, 5, 0);
         }
-        if (r != NO_ERROR) continue;
-        read = true;
+        // Senza IPv6: il codice non è documentato, e con questi argomenti «parametro errato» può dire solo la famiglia
+        if (af == kInet6 && (r == ERROR_NOT_SUPPORTED || r == ERROR_INVALID_PARAMETER)) continue;
+        if (r != NO_ERROR) return false;
         DWORD rows = *(DWORD*)b.data();
         if (af == kInet) { // MIB_TCPROW_OWNER_PID: stato, locale, porta, remoto, porta, pid
             const DWORD* t = (const DWORD*)(b.data() + 4);
@@ -311,7 +311,7 @@ template <class Fn> static bool tcpEach(Fn fn) {
             for (DWORD i = 0; i < rows; i++) fn(*(const DWORD*)(t + i * 56 + 52));
         }
     }
-    return read;
+    return true;
 }
 
 // Una finestra di strumenti, che la barra delle applicazioni non mostra: per esempio, in explorer.exe, la

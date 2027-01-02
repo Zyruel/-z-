@@ -91,6 +91,9 @@ constexpr int DETAIL_SLOW = 300;   // il dettaglio che arriva dopo più di così
 // Il dettaglio si chiede quando il cursore si ferma da DETAIL_DELAY ms (scorrendo con le frecce non si
 // legge niente), e si rilegge dopo DETAIL_REFRESH se il cursore resta lì: servizi e connessioni cambiano
 constexpr int DETAIL_DELAY = 80, DETAIL_REFRESH = 5000;
+// Si legge un dettaglio alla volta; uno che ci mette più di DETAIL_LATE ms (un exe su un server lento) non ferma gli altri,
+// fino a DETAIL_FLY insieme. Proposta
+constexpr int DETAIL_LATE = 1000, DETAIL_FLY = 4;
 constexpr int DETAIL_LIST = 6;     // al più tante voci per elenco (figli, servizi): poi "+ altri"
 constexpr int DETAIL_PATH_LINES = 3, DETAIL_CMD_LINES = 4; // righe del percorso e della riga di comando: poi i puntini
 constexpr size_t DETAIL_WRAP_MAX = 600;  // caratteri di un testo che si spezzano in righe (il resto sono i puntini)

@@ -138,6 +138,7 @@ struct Detail {
     std::wstring desc, company, cmd, user;
     std::vector<std::wstring> services;  // i servizi che il processo ospita
     int tcp = 0;                          // connessioni TCP del processo
+    bool svcUnread = false, tcpUnread = false; // servizi e connessioni non si sono letti, o il processo è finito: "—", non nessuno
     bool cmdDenied = false;               // la riga di comando non si legge (processo protetto o di un altro utente)
     std::vector<std::wstring> files;      // i file su disco che tiene aperti, in ordine
     bool filesRead = false;               // letti (la sezione era aperta quando si è chiesto il dettaglio)
@@ -431,8 +432,9 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     uint64_t detTipKey = 0;    // il processo del tooltip di un grafico: un altro sotto il mouse fermo lo chiude
     bool svcPidHover = false;  // il mouse sul PID di un servizio, un collegamento (la mano)
     std::unordered_map<uint64_t, Detail> detCache; // per chiave; si svuota se cresce troppo
-    uint64_t detAsked = 0;     // la chiave di cui il thread sta leggendo il dettaglio
-    uint64_t detQueued = 0;    // quella chiesta mentre il thread lavorava: parte appena finisce
+    struct DetFly { uint64_t key; double at; bool files; };
+    std::vector<DetFly> detFly; // i dettagli che i thread stanno leggendo, da quando e se con i file aperti (di solito uno: detailRequest)
+    uint64_t detQueued = 0;    // quello chiesto intanto: parte appena uno finisce, o tarda
     uint64_t detWant = 0;      // la chiave a cui il cursore si è fermato (TIMER_DETAIL)
     bool filesOn = false;      // la sezione dei file aperti è aperta (impostazioni.txt: file_aperti)
 
@@ -604,7 +606,8 @@ static void tipMouseMove(int x, int y);             // input.cpp
 
 // I timer della finestra (WM_TIMER); i comandi stanno sopra, con i loro id
 enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD, TIMER_LOADING, TIMER_SVCCLOSE,
-       TIMER_STALE }; // nessuna lettura dei processi da READ_HOLD (procsLate)
+       TIMER_STALE,      // nessuna lettura dei processi da READ_HOLD (procsLate)
+       TIMER_DETLATE };  // il dettaglio in lettura tarda: parte quello in coda (detailRequest)
 // Sulla finestra chiusa che aspetta la fine di un'azione sui servizi (closeWaitStart, servizi-azioni.cpp): la legge un altro [z]t
 static const wchar_t kClosingProp[] = L"" ZF_ID L"-chiude";
 // I tooltip di [z]t (quelli della tabella sono del motore, da TIP_TABLE)
