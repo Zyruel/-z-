@@ -346,7 +346,8 @@ scelte.
 - **Apri percorso**: la cartella dell'exe con l'exe selezionato, nel file
   explorer predefinito di Windows: [z]f se è attivo "[z]f al posto di Explorer", altrimenti Esplora
   file. Con i diritti sempre la shell di Windows, mai un programma scritto nel registro
-  dell'utente. Si apre con Ctrl+Invio, e dal collegamento del percorso nel pannello.
+  dell'utente; con i diritti di un altro account la finestra è di chi sta usando il PC. Si apre con
+  Ctrl+Invio, e dal collegamento del percorso nel pannello.
 - **Copia** (Ctrl+C): le righe selezionate come testo, con le colonne scelte (anche quelle nascoste
   per lo spazio), separate da tabulazioni. *Proposta.*
 - **Un'azione che non riesce** (processo di un altro utente, elevato, protetto) dà l'errore con
@@ -366,8 +367,12 @@ scelte.
     una con i diritti (UIPI). Una copia di [z]t senza diritti, aperta quando ce n'è una con i
     diritti, la trova (il mutex non si apre) ma non può portarla davanti. L'istanza con i diritti
     ha un'altra cartella dei dati se l'utente dell'elevazione è un altro.
-  - La nuova istanza aspetta che la vecchia si chiuda (fino a `ELEVATE_WAIT`, 5 s: argomento
-    `--dopo=<pid>`), così non vede una "finestra già aperta"; il filtro passa con `--filtro=`.
+  - **Il passaggio:** la vecchia istanza si chiude solo quando la nuova è partita, e se la nuova non
+    parte resta aperta. Vale anche con la password di un altro account. *Deciso.* La nuova aspetta che
+    la vecchia finisca fino a `ELEVATE_WAIT` (5 s: argomento `--dopo=<pid>`), poi si apre lo stesso;
+    il filtro passa con `--filtro=`. *Proposta.*
+  - **Gli avvisi:** "[z]t con i diritti si è chiuso prima di aprirsi: questo resta com'è", e per un
+    clic sullo scudo mentre la nuova parte "[z]t con i diritti sta già partendo". *Proposta.*
 
 ---
 
@@ -582,6 +587,17 @@ scelte.
     "App di avvio non lette: Registro di tutti (errore 5)", una volta per errore. Senza righe resta
     scritto "App di avvio non lette" in `C_ERR`. Una chiave o una cartella che non esiste è vuota,
     senza avviso. *Proposta.*
+  - **Di chi sono le voci dell'utente:** di chi sta usando il PC, anche quando i diritti sono arrivati
+    con la password di un altro account; mai dell'amministratore, e accendere o spegnere scrive lì.
+    Sono quelle che chi guarda si aspetta. *Deciso.*
+    - **Chi sta usando il PC** è l'account che ha aperto la sessione di Windows in cui c'è [z]t, non
+      chi ha avviato Explorer. Nel tooltip la chiave di un altro account è `HKU\<SID>\…`. *Proposta.*
+    - **Se non si sa chi è** le voci dell'utente non si mostrano, quelle di tutti sì, e si dice.
+      *Deciso.* L'avviso: "App di avvio non lette: quelle dell'utente, perché Windows non dice chi sta
+      usando il PC"; su un interruttore: "<nome> non cambiata: Windows non dice chi sta usando il PC".
+      *Proposta.*
+    - **La cartella dell'utente su un'unità che [z]t non vede** (collegata da un altro account, o
+      senza i diritti) è una sorgente non letta, non una cartella vuota. *Proposta.*
   - **Un exe di un altro PC** non fa aspettare l'elenco: la riga c'è subito, con il nome della voce e
     l'icona generica, e prende nome, editore e icona quando il server risponde. *Proposta.*
   - **L'avviso dei diritti:** "App di avvio di tutti gli utenti: servono i diritti di

@@ -41,6 +41,20 @@ Il resto è provato a messaggi: `prove\zt-aperti-prova.py`.
 - (Zyruel) Un lettore di schede vuoto, o una chiavetta bloccata con BitLocker, e un file lì dentro: «L'unità … non si
   raggiunge».
 
+## [z]t: i diritti con la password di un altro account (z-t, gennaio 2027)
+
+Serve un PC dove usi un account normale e i diritti si danno con la password di un altro account, amministratore. Il
+resto è provato a messaggi, con l'altro account finto: `prove\zt-avvio-prova.py` e `prove\zt-passaggio-prova.py`.
+
+- (Zyruel, importante) Con [z]t aperto sulle App di avvio, lo scudo e la password dell'altro account: [z]t si riapre con i
+  diritti, sulla stessa parte e con lo stesso filtro, e resta una finestra sola.
+- (Zyruel, importante) Le voci sono le stesse di prima, con gli stessi stati, comprese quelle in pacchetto; nel tooltip la
+  chiave comincia con `HKU\`. Spegni una tua voce e riaccendila: in Gestione attività, aperta senza diritti, cambia.
+- (Zyruel) Da quel [z]t, Apri percorso su un tuo programma e «Apri le impostazioni di avvio» su un'app in pacchetto: si
+  aprono nella tua sessione, davanti a [z]t. Windows potrebbe non lasciare all'altro account parlare con la tua shell:
+  in quel caso l'avviso dice che non si apre, e con quale errore.
+- (Zyruel) Annulla la richiesta della password: [z]t resta aperto e lo dice.
+
 ## [z]t: i numeri e l'elenco dicono il vero (z-t-dev, gennaio 2027)
 
 - (Zyruel) Sospendi il PC con [z]t aperto su Prestazioni e risveglialo: i grafici hanno un vuoto, senza zeri né picchi,

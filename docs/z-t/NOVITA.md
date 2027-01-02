@@ -62,7 +62,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   come fa Windows: la voce resta, cambia solo se parte. Quelle di tutti gli utenti chiedono i diritti;
   le app in pacchetto si cambiano dalle Impostazioni di Windows, che si aprono dal menu. Un programma
   su un server spento non fa aspettare l'elenco, e una parte del registro che non si legge si dice,
-  invece di sembrare vuota.
+  invece di sembrare vuota. Se i diritti arrivano con la password di un altro account le voci restano
+  quelle di chi sta usando il PC, non dell'amministratore.
 - **Prestazioni:** i grafici degli ultimi 60 secondi di CPU, Memoria, I/O dei dischi (lettura e
   scrittura), Rete (ricezione e invio) e di ogni scheda video, in una griglia a due colonne (una se
   la finestra è stretta) che scorre con la rotellina, i tasti e la barra di scorrimento (il cursore si

@@ -273,16 +273,27 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   - **Apri percorso con i diritti:** `explorer.exe` di Windows (`/select,…`), che passa la cartella
     alla shell già aperta, senza diritti; se il file non c'è più, l'errore. La chiave in HKCU la può
     riscrivere un programma senza diritti, e nemmeno `SHOpenFolderAndSelectItems` va bene: in un
-    processo con i diritti avvia il verbo scritto lì, con i diritti.
-  - **Privilegio di debug:** con i diritti `main.cpp` accende `SeDebugPrivilege` (nel token c'è spento),
-    dopo aver letto l'elevazione; se non si accende va nel registro. I programmi avviati da [z]t lo
+    processo con i diritti avvia il verbo scritto lì, con i diritti. Se la shell è di un altro account
+    (`userWho`) `explorer.exe` non la raggiunge, e lo avvia lei (`shellDesktopOpen` con gli argomenti).
+  - **Privilegio di debug:** con i diritti `elevatedStart` (`main.cpp`, prima del passaggio) accende
+    `SeDebugPrivilege` (nel token c'è spento), dopo aver letto l'elevazione; se non si accende va nel
+    registro. I programmi avviati da [z]t lo
     ereditano acceso: hanno già i diritti e potrebbero accenderlo da sé. *Misurato*
     (`LookupPrivilegeValue`, primo uso in un processo nuovo, 15 volte): 0,6 ms, solo con i diritti.
     *Misurato con i diritti* (`z-t-dev`): la ricerca di chi tiene aperta una DLL di sistema 160 ms, una cartella
     di sistema 39 ms; restano chiusi 14 processi su 302 con file aperti, tra cui `System`.
   - **Diritti**, sullo stesso thread e messaggio: `ShellExecuteEx` con `runas`, che si ferma sulla
-    richiesta di Windows. Se riesce, la vecchia istanza si chiude da sola (WM_CLOSE); la nuova
-    aspetta il suo processo (`--dopo=`, `ELEVATE_WAIT`) e parte con `--filtro=`.
+    richiesta di Windows, e poi aspetta il processo nuovo. È la nuova istanza a chiudere la vecchia:
+    `takeOver` (`main.cpp`, `--dopo=<pid>`) le manda `WM_CLOSE`, aspetta il suo processo al più
+    `ELEVATE_WAIT` e parte con `--filtro=`.
+    - **La vecchia non si chiude da sola:** se la nuova finisce senza averla chiusa
+      (`ERROR_PROCESS_ABORTED`) resta aperta e lo dice (`onActDone`). `WM_CLOSE` azzera `g_elevating`:
+      da lì la fine dell'altra non vale più «non è partita».
+    - **Di un altro account** il processo vecchio si apre col privilegio di debug; senza, `takeOver`
+      guarda se Windows nega ancora l'accesso. Scaduta l'attesa la nuova parte lo stesso, a meno
+      che ce ne sia già un'altra oltre alla vecchia (`otherInstance`); se il mutex della vecchia è negato
+      lo riprende a una lettura dopo, quando la vecchia è finita.
+    - La prova a messaggi è `prove/zt-passaggio-prova.py` (circa un minuto; `--caso`).
   - **Il menu** (`menuProc`, il processo del cursore): una voce per azione con la sua scorciatoia
     (`kKeys` → `shortcutFor`); "Priorità…" e "Affinità…" aprono un secondo menu al posto del primo.
     Dopo il clic su una voce il secondo clic di un doppio clic non conta (`g_menuClickAt`), salvo su
@@ -605,7 +616,7 @@ peggiori (`statsToggle`, e `appStatsReset`).
   la parte aperta legge anche la configurazione di tutti. Il registro lo dice con "prova avvio:
   parte piena".
 
-### App di avvio (`run.cpp`, `pacchetti.cpp`)
+### App di avvio (`run.cpp`, `pacchetti.cpp`, `utente.cpp`)
 
 - **Quando si legge:** su un thread (`runRead`, `workStart`) dopo il primo frame (per il numero
   delle accese), a ogni apertura della parte (`runAsk` da `partShow`: le voci cambiano quando si
@@ -642,13 +653,18 @@ peggiori (`statsToggle`, e `appStatsReset`).
   scrivendo (`busy`) tiene lo stato chiesto; una con l'exe non ancora cercato e lo stesso comando
   tiene nome e icona di prima.
 - **Le app in pacchetto** (`pacchetti.cpp`, sullo stesso thread, dopo le voci di questo PC): lo
-  stato è il valore `State` di `<famiglia>\<TaskId>` sotto `PKG_DATA` (in HKCU,
-  `…\AppModel\SystemAppData`): 0 spenta, 1 spenta dall'utente, 2 accesa, 3 e 4 spenta e accesa da un
+  stato è il valore `State` di `<famiglia>\<TaskId>` in `SystemAppData`, sotto `PKG_MODEL` (in HKCU,
+  `…\CurrentVersion\AppModel`): 0 spenta, 1 spenta dall'utente, 2 accesa, 3 e 4 spenta e accesa da un
   criterio, i valori di `StartupTaskState`. La chiave non è documentata: [z]t la legge e basta.
   - **Il manifesto,** solo per le famiglie con un'attività: `GetPackagesByPackageFamily` e
     `GetPackagePathByFullName`, poi XmlLite: `StartupTask` (di `desktop:` o di `uap5:`), l'app che
     la contiene, nome ed editore (solo in `Properties`), con le risorse da `SHLoadIndirectString`.
     `shlwapi` e `xmllite` si caricano lì, alla prima app in pacchetto.
+  - **Di un altro account** `GetPackagesByPackageFamily` non risponde: i nomi vengono da
+    `Repository\Packages` del suo registro (`pkgNames`; una chiave non documentata, che ricorda anche i
+    pacchetti tolti) e `OpenPackageInfoByFullNameForUser` dice se il pacchetto è installato per lui e
+    dove (`pkgDirFor`; è in `kernelbase`, non in `kernel32`). I nomi dalle risorse si cercano anche in
+    `resources.pri`, perché per nome Windows legge solo i pacchetti dell'account di [z]t.
   - La riga si riconosce da famiglia e `TaskId`, mai dalla versione. Un pacchetto non installato, o
     un `TaskId` che il manifesto non ha più, non è una voce; con un manifesto che non si legge la
     voce resta, con il `TaskId` per nome. Una chiave che non si legge dà l'errore della sorgente, ma
@@ -659,13 +675,27 @@ peggiori (`statsToggle`, e `appStatsReset`).
     apre la shell del desktop, senza diritti (`shellDesktopOpen`): chi risponde a quell'indirizzo lo
     può riscrivere in HKCU un programma qualsiasi, e partirebbe con i diritti di [z]t.
   - **Limiti:** un'app installata e mai aperta può essere "Accesa" e non partire (Windows la attiva
-    dalla prima apertura); i pacchetti installati Windows li dice solo dell'utente di [z]t; un
-    pacchetto con l'exe fuori dalla sua cartella (`AllowExternalContent`) avrebbe un comando
-    sbagliato e nessuna icona (*Deduzione*: non provato).
+    dalla prima apertura); un pacchetto con l'exe fuori dalla sua cartella (`AllowExternalContent`)
+    avrebbe un comando sbagliato e nessuna icona (*Deduzione*: non provato); di un altro account un
+    nome letto da `resources.pri` può essere in un'altra lingua.
 - **Fuori dall'elenco,** come in Gestione attività: `RunOnce`, le voci dei criteri
   (`Policies\Explorer\Run`), le attività pianificate.
-- **Di chi** sono le voci è un parametro (`RunUser`: radice del registro e token), oggi sempre l'utente
-  di [z]t (`kRunMe`).
+- **Di chi** sono le voci lo decide `userWho` (`utente.cpp`): l'account della sessione di Windows
+  (`WTSQuerySessionInformationW`), confrontato con quello di [z]t. `userAsk` lo chiede sul thread a
+  ogni lettura, scrittura e ricerca in rete, e dà un `DeskUser`.
+  - **Lo stesso account** si riconosce dal nome (`GetUserNameExW`), senza chiedere il SID: di un
+    dominio lontano `LookupAccountNameW` può aspettare la rete o non trovarlo. Valgono HKCU e le
+    funzioni normali di Windows.
+  - **Un altro account:** il suo registro è `HKEY_USERS\<SID>`, e da lì vengono la cartella
+    Esecuzione automatica (`User Shell Folders`) e le variabili (`userVarsRead`: `Volatile Environment`,
+    poi `Environment`, con il suo `PATH` dopo quello del sistema). *Perché non il suo token:* quello di
+    Explorer agli amministratori Windows lo lascia solo leggere (`TOKEN_QUERY`), e non basta per
+    `SHGetKnownFolderPath`.
+  - **I suoi collegamenti:** `IShellLink` riporta al profilo di chi legge una destinazione dentro il
+    profilo di chi l'ha creato. `runLinkOther` usa il testo con le variabili, poi il percorso intero
+    scritto nel file (`runLinkInfo`, formato [MS-SHLLINK]).
+  - **Non riconosciuto** (`USER_UNKNOWN`): le sorgenti dell'utente non sono lette, le variabili sono
+    solo quelle del sistema, e una scrittura non si fa.
 - **L'interruttore** (`drawSwitch` del motore, un'animazione per riga in `RunItem::knob`): clic
   (solo la sua riga), Spazio (le righe scelte prendono lo stato opposto a quello del cursore; con un
   filtro scritto Spazio scrive nel filtro), menu Accendi/Spegni (`menuRunRows`, solo se cambiano
@@ -679,6 +709,11 @@ peggiori (`statsToggle`, e `appStatsReset`).
   `prove/zt-avvio-prova.py` (circa 3 minuti; `--caso`): sorgenti negate con i permessi, un server
   spento (TEST-NET-1), l'exe di ogni forma di comando, le app in pacchetto con i manifesti finti del
   valore `cartella_pacchetti` (quelle vere solo lette).
+  - **Un altro account senza crearlo:** `--utente-prova=altro` fa valere l'account di [z]t come quello
+    di un altro, e mette al posto di HKCU la chiave `z-t-prova\amministratore`
+    (`RegOverridePredefKey`): ciò che si legge da lì si vede subito. `=nessuno` è Windows che non
+    risponde, un altro testo il nome della sessione. Le domande 82 e 83 (`devAsk`) provano il passaggio
+    dei diritti senza la richiesta di Windows, e cambiano chi usa il PC a [z]t aperto.
 
 *Misurato* (12/12/2026, build di prova MSVC, senza diritti, 22 voci vere e 6 di prova; F12 e
 `--prova-avvio`):
@@ -686,8 +721,10 @@ peggiori (`statsToggle`, e `appStatsReset`).
 - la lettura sul thread 461 ms la prima volta a freddo (con un gioco aperto), 69 ms la prima dopo
   l'avvio, 14–21 ms a caldo: quasi tutta è la versione degli exe; la presa 0,03–0,05 ms; il
   frame 0,17–0,19 ms di preparazione;
-- con le app in pacchetto (01/01/2027, 20 voci e 5 in pacchetto): la lettura 29,9 ms a caldo, di cui
-  16,0 le app in pacchetto (16,3 la peggiore); la ricerca fuori da System32 (`runNetRun`) 3,5 ms;
+- con le app in pacchetto (02/01/2027, 24 voci di cui 5 in pacchetto, 12 letture a caldo): la lettura
+  22–28 ms, di cui 11–14 le app in pacchetto e 0,3–0,6 chi sta usando il PC; con un altro account
+  (`--utente-prova=altro`) 25–29 ms, di cui 12–14 e 1,1–1,8; la ricerca fuori da System32
+  (`runNetRun`) 3,5 ms;
 - `--parte=avvio`: il primo frame a 52–60 ms dall'avvio, senza righe, la tabella piena a
   **110–128 ms** (4 avvii);
 - accendere o spegnere una voce sul thread (`runSetRun`, F12 "accendi, spegni (thread)") **0,07–0,08
@@ -719,9 +756,9 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
   ciò da cui dipende. Lo controlla `devServiceOk` sull'handle aperto, sul thread delle azioni, subito
   prima di `ControlService` e `StartServiceW`; `svcAct` rifiuta prima, tutto o niente, sulla
   configurazione già letta (`devServiceName`, `devServicePath`), anche senza diritti.
-- **App di avvio** (`devRunKeyOk`): si scrive solo sotto `HKCU\Software\z-t-prova`, cioè con
-  `--avvio-prova=<chiave>`. Senza, le voci si leggono e l'interruttore è rifiutato; il controllo si
-  rifà sul thread subito prima di scrivere.
+- **App di avvio** (`devRunKeyOk`): si scrive solo sotto `Software\z-t-prova` di HKCU o di chi sta
+  usando il PC, cioè con `--avvio-prova=<chiave>`. Senza, le voci si leggono e l'interruttore è
+  rifiutato; il controllo si rifà sul thread subito prima di scrivere.
 - Un rifiuto dà l'avviso «Build di prova: …» e una riga in `build\z-t-log.txt`, senza il nome del
   processo.
 - **`--processi-veri`** toglie il blocco dei processi, e solo quello, per quel processo. È un
@@ -784,7 +821,8 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, Vai al processo (`procGoto`), Copia; il cambio di parte (`partSwap`, `partShow`) e `partViewRebuild`, comune a Servizi e App di avvio |
 | `app/z-t/servizi-azioni.cpp` | Avvia, Ferma e Riavvia: il thread (`SvcRun`), l'esito e il suo avviso, la finestra chiusa che aspetta la fine (`closeWaitStart`, `closeIfIdle`) |
 | `app/z-t/devservizi.cpp` | il gestore dei servizi in memoria per le prove (`ZF_DEV`, `--servizi-finti`) |
-| `app/z-t/pacchetti.cpp` | le App di avvio in pacchetto: lo stato dal registro, i pacchetti di una famiglia, il manifesto (`pkgRead`), in sola lettura |
+| `app/z-t/utente.cpp` | chi sta usando il PC (`userWho`, `userAsk`): il suo registro e le sue variabili quando i diritti sono di un altro account; i valori di una chiave (`runEachValue`), `--utente-prova` |
+| `app/z-t/pacchetti.cpp` | le App di avvio in pacchetto: lo stato dal registro, i pacchetti di una famiglia (anche di un altro account), il manifesto (`pkgRead`), in sola lettura |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, gli exe di un altro PC su un altro, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio), gli argomenti per riaprire [z]t com'è (`restartViewArgs`: diritti e aggiornamento) |
 | `app/z-t/nomi.cpp` | il percorso di un handle di un altro processo, da un thread di servizio con un'attesa massima (`nameResolve`); le forme di un percorso e i confronti (`holdPathOf`, `pathLong`, `pathOfNt`, `pathHit`) |
@@ -793,7 +831,7 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/barra.cpp` | la barra laterale con il componente del motore: le voci delle parti con il conteggio (`sidePartAt`), i totali con la barra d'uso, il loro tooltip e il clic (`sideTotalAt`, l'hover `sideHoverAt`), lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip; il pannellino di ⚙ con la riga della versione del motore (`updPanelToggle`, `drawUpdPanel`) |
 | `app/z-t/render.cpp` | misure della finestra (`layout`), righe, totali dei gruppi, barra in fondo con lo scudo, frame |
 | `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
-| `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la parte di partenza (`--parte=`), le chiavi di prova delle App di avvio (`--avvio-prova=`), `--processi-veri` (build di prova), la prova d'avvio (`--prova-avvio`) |
+| `app/z-t/main.cpp` | istanza unica, il passaggio da un [z]t senza diritti (`elevatedStart`, `takeOver`), avvio, impostazioni, la parte di partenza (`--parte=`), le chiavi di prova delle App di avvio (`--avvio-prova=`), `--processi-veri` (build di prova), la prova d'avvio (`--prova-avvio`) |
 
 ## Cosa si legge dei processi
 
