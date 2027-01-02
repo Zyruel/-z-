@@ -123,7 +123,8 @@ struct MergeWrite { std::string (*make)(bool& write); void (*done)(bool ok); };
 struct PendingWrite { std::wstring name; std::string data; const MergeWrite* merge = nullptr; };
 static std::vector<PendingWrite> g_pendingWrites;
 
-// Temporanei di un file lasciati da un processo finito a metà scrittura (<file>.<pid>.tmp): li toglie
+// Temporanei di un file lasciati da un processo finito a metà scrittura (<file>.<pid>.tmp, e le guardie di
+// dataDirGuard, <base>.<pid>-<n>.tmp): li toglie
 // la prima scrittura di quel file in questo processo, sul thread di scrittura (all'avvio sarebbe una
 // lettura in più della cartella; saveFlush, sul thread UI, la salta). Quello di un processo vivo, un'altra finestra che sta scrivendo,
 // resta; anche quello di un PID riusato da un altro programma, che resta piccolo e innocuo
@@ -140,6 +141,7 @@ static void saveTmpSweep(const std::wstring& fp) {
         if (_wcsnicmp(fd.cFileName, name.c_str(), name.size())) continue; // un nome breve 8.3 che corrisponde per caso
         wchar_t* end = nullptr;
         DWORD pid = wcstoul(fd.cFileName + name.size(), &end, 10);
+        if (*end == L'-') wcstoul(end + 1, &end, 10);
         if (!pid || _wcsicmp(end, L".tmp") || pid == GetCurrentProcessId()) continue;
         if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) { CloseHandle(p); continue; }
         if (GetLastError() == ERROR_INVALID_PARAMETER) DeleteFileW((dir + fd.cFileName).c_str()); // nessun processo con quel PID
@@ -179,6 +181,7 @@ static void saveFailClear(const std::wstring& name) {
 
 // flush (non nullo): saveFlush, sul thread UI all'uscita: lì niente pulizia dei temporanei, una
 // lettura della cartella in più (ARCHITETTURA, "Regole comuni del codice"); la fa la prossima scrittura, in un altro processo
+static void updExitWait(); static std::wstring updParentDir(const std::wstring& p); // core/update.cpp, dopo
 static DWORD WINAPI saveThread(void* flush) {
     EnterCriticalSection(&g_writeLock);
     std::vector<PendingWrite> todo;
@@ -220,7 +223,10 @@ static DWORD WINAPI saveThread(void* flush) {
                 else Sleep(ui::SAVE_RETRY);
             }
             if (!ok && !io.err) DeleteFileW(tmp.c_str());
-            if (!flush && !io.err) saveTmpSweep(fp);
+            if (!flush && !io.err) {
+                saveTmpSweep(fp);
+                if (!dataUser().me) for (const std::wstring& d : { updParentDir(fp), updParentDir(updParentDir(fp)) }) saveTmpSweep(dataGuardBase(d));
+            }
         }
         if (!ok) saveFailLog(w.name, err);
         else saveFailClear(w.name);
@@ -235,7 +241,6 @@ static DWORD WINAPI saveThread(void* flush) {
 // (un'operazione sui file finita mentre la finestra si chiudeva) andrebbe persa.
 // Dopo le scritture aspetta anche lo scambio dell'exe di un aggiornamento in corso (updExitWait): è l'ultima
 // cosa prima della fine del processo, e uscire a metà dello scambio potrebbe lasciare l'app senza exe
-static void updExitWait(); // core/update.cpp, dopo
 static void saveFlush() {
     if (dataUserExit()) saveThread((void*)1); // g_writeLock aspetta la scrittura in corso; poi scrive quello che resta
     else hitchLog("uscita: dati non salvati, utente non ancora noto", 0, (double)ui::DATA_WHO_WAIT); // anche la scrittura in corso lo aspetta

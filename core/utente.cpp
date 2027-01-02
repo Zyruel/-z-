@@ -288,12 +288,19 @@ static std::wstring zfDataPath(const wchar_t* name) {
 // --- la porta ------------------------------------------------------------------------------------------------
 // Un file vuoto che sparisce da sé, aperto nella cartella: con dentro qualcosa che nessuno può togliere, Windows non la
 // lascia diventare una giunzione. Tenerla aperta non basta: se è vuota lo diventa sul posto
+static std::wstring dataGuardBase(const std::wstring& dir) { return dir + L"\\" ZF_ID L"-guardia"; } // poi .<pid>-<n>.tmp
 static HANDLE dataDirGuard(const std::wstring& dir, DWORD& err) {
     static volatile LONG seq = 0;
-    const std::wstring p = dir + L"\\" ZF_ID L"-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(InterlockedIncrement(&seq)) + L".tmp";
-    HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE | DELETE, 0, nullptr, CREATE_NEW,
-                           FILE_ATTRIBUTE_TEMPORARY | FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    err = h == INVALID_HANDLE_VALUE ? GetLastError() : 0;
+    std::wstring p;
+    HANDLE h = INVALID_HANDLE_VALUE;
+    err = ERROR_FILE_EXISTS;
+    // Se il PC si spegne adesso il file resta (lo toglie saveTmpSweep, core/settings.cpp): col suo nome già preso, il numero dopo
+    for (int t = 0; t < ui::SAVE_TRIES && err == ERROR_FILE_EXISTS; t++) {
+        p = dataGuardBase(dir) + L"." + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(InterlockedIncrement(&seq)) + L".tmp";
+        h = CreateFileW(p.c_str(), GENERIC_WRITE | DELETE, 0, nullptr, CREATE_NEW,
+                        FILE_ATTRIBUTE_TEMPORARY | FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        err = h == INVALID_HANDLE_VALUE ? GetLastError() : 0;
+    }
     if (err || dataIsThat(h, p)) return h;
     CloseHandle(h);
     err = DATA_ELSEWHERE;
