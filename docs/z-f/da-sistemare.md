@@ -37,6 +37,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **[z]t: un'app di Windows sospesa può restare «App con finestre»** (prompt 238, da verificare). Ridotta a icona,
   la sua finestra può stare fuori dalla cornice, come finestra di primo livello: `winOwner` (`app/z-t/procs.cpp`) la
   conta come sua. Non visto: la prova usa una cornice finta. Per DESIGN di [z]t §4 una sospesa conta lo stesso.
+- [ ] **Motore: con i diritti di un altro account, impostazioni e tema sono dell'amministratore** (prompt 240; motore,
+  `dev-core`). `zfDataPath` e la lettura del tema (`core/settings.cpp`) usano l'account del processo: [z]t riaperto con
+  la password di un altro account ha le colonne e il tema dell'altro, e salva lì. Le app di avvio sono già di chi usa il PC.
 - [ ] **Motore: il percorso lungo è scritto due volte** (prompt 239). `longPath` (`app/z-f/listing.cpp`) e `pathLong`
   (`app/z-t/nomi.cpp`) mettono tutti e due `\\?\` davanti: vanno in `core/`, sul ramo `dev-core`, e le due app lo usano.
 
