@@ -3126,8 +3126,18 @@ static void dpCase(const std::wstring& which) {
 
     // La scrittura
     F.px = 24;
+    std::vector<std::wstring> guards; // rimaste da un PC spento: di un processo finito, e con i nomi che userebbe questo
+    if (is(L"altro")) {
+        for (const std::wstring& d : { his, roam }) guards.push_back(dataGuardBase(d) + L".999999996-1.tmp");
+        for (const std::wstring& g : guards) lpWrite(g, "");
+        for (int i = 1; i <= 20; i++) lpWrite(dataGuardBase(his) + L"." + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(i * 2) + L".tmp", "");
+    }
     lpSave();
     saveDataAsync(L"altro.txt", "prova");
+    if (is(L"altro")) { // le toglie il thread di scrittura, non la chiusura
+        for (t0 = nowMs(); nowMs() - t0 < 5000 && (lpExists(guards[0]) || lpExists(guards[1]));) Sleep(10);
+        dpCheck("le guardie di un processo finito si tolgono", !lpExists(guards[0]) && !lpExists(guards[1]));
+    }
     saveFlush();
     InterlockedExchange(&g_updSwap, 0);
     if (is(L"negata")) dpDeny(his, false, sid);
