@@ -37,22 +37,27 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   senza token: non sono file dei dati di [z]f e non si riscrive niente, ma la barra mostra cose di un altro. Lo stesso
   per i programmi scritti nel percorso: `runAppPaths` (`runcmd.cpp`) legge gli App Paths dell'HKEY_CURRENT_USER
   dell'amministratore.
+- [ ] **[z]t: un'app di Windows sospesa può restare «App con finestre»** (prompt 238, da verificare). Ridotta a icona,
+  la sua finestra può stare fuori dalla cornice, come finestra di primo livello: `winOwner` (`app/z-t/procs.cpp`) la
+  conta come sua. Non visto: la prova usa una cornice finta. Per DESIGN di [z]t §4 una sospesa conta lo stesso.
+- [ ] **Motore: il percorso lungo è scritto due volte** (prompt 239). `longPath` (`app/z-f/listing.cpp`) e `pathLong`
+  (`app/z-t/nomi.cpp`) mettono tutti e due `\\?\` davanti: vanno in `core/`, sul ramo `dev-core`, e le due app lo usano.
 
-- [ ] **[z]t: lo stesso per `impostazioni.txt`** (ramo `dev-zt`). `main.cpp`: `setLoadRun` con `settingsRead` e l'esito
-  a `settingsLoaded`; il ramo del thread che non parte passa `false`.
+- [ ] **[z]t e [z]f con i diritti: la pagina delle novità si apre nel browser predefinito, con i diritti** (prompt 233,
+  dedotto da «Apri percorso», dove la shell avviava il verbo di HKCU; non provato). `updOpenRelease` →
+  `shellOpenNow` (`core/update.cpp`) usa l'associazione scritta nel registro dell'utente, che un programma senza diritti
+  può riscrivere. Con i diritti: farlo aprire alla shell del desktop, che gira senza, con `shellDesktopOpen`
+  (`app/z-t/azioni.cpp`, provata), da portare nel motore. In `dev-core`.
+  In [z]t il programma eredita anche il privilegio di debug. Zyruel ha scelto di correggerla dopo la 0.1.0-beta.1.
+
+- [ ] **DESIGN comune §7, Interruttore: manca il colore di quello che [z]t non cambia** (01/01/2027). L'elenco dei colori
+  che l'app cambia dice solo selezionata e sparita; per le app in pacchetto [z]t lo attenua (acceso `C_DIM`, spento
+  `C_FAINT`, DESIGN [z]t §7). Una riga in `docs/core/DESIGN.md`, in `dev-core`.
 
 - [ ] **[z]f: «Vai a», il Tab sulla riga di uno zip con la cartella rinominata non dà segno mentre si riverifica**
   (revisione del 222; dubbio, non provato su una rete). `gotoComplete` (`goto.cpp`): sulla riga di uno zip il Tab rifà
   la verifica e non fa altro. Su disco la riga cambia subito; con una verifica lenta (zip su un server) fino all'esito
   non si vede niente (DESIGN §7, *Avvisi*) e il Tab va ripetuto.
-
-- [ ] **[z]t: la riga grigia di un processo finito resta in una vista filtrata** (218, visto da `zt-blocco-prova.py`; ramo
-  `dev-zt`). Con un filtro attivo e dopo aver usato la tastiera, la riga è rimasta oltre 15 secondi. Causa non cercata:
-  può essere l'ordine fermo mentre si usa la lista (`procs.cpp`). Lo script la salta.
-
-- [ ] **[z]t: `--scala` non vale per la finestra principale** (218, revisione; ramo `dev-zt`). `app/z-t/main.cpp` mette
-  `UI.scale` da `GetDpiForWindow` e non da `scaleInitial`, contro il DESIGN comune («Scala forzata»): le foto di [z]t a
-  175% partirebbero alla scala dello schermo. Letto nel codice, non provato.
 
 - [ ] **[z]f: la fermata delle suite a messaggi non copre la rinomina col clic lento** (223, `/controllo`). Due clic
   distanziati sul nome, il testo e Invio rinominano senza passare da un tasto o da un menu che `finti.Finestra` controlli
@@ -108,6 +113,46 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **`--prova-icone-menu` non vede se il posto resta vuoto mentre l'icona arriva** (revisione del 221,
   `prove/motore-minimo.cpp`): togliendo `iconFailed` dalla condizione la prova passa lo stesso, contro DESIGN comune §7.
+- [ ] **La prova dell'aggiornamento si rifà a mano ogni volta** (108: fatta due volte). Chiave di prova in
+  una `LOCALAPPDATA` finta, `ZF_UPD_KEY` di prova in `id.h`, due build, firma, `releases.json`, cartella
+  protetta con `icacls`. Uno script in `prove\` che prepara tutto e rimette `id.h` com'era.
+- [ ] **DESIGN comune §7: «prendono il posto delle barre di oggi» è storia** (controllo del prompt 095; motore,
+  `dev-core`).
+- [ ] **[z]t: riaperto durante lo scambio dell'exe non compare** (controllo del prompt 108; dedotto dal
+  codice, non provato, caso stretto). Finestra chiusa col consenso di amministratore ancora in attesa:
+  il processo resta nascosto col suo mutex (`WM_CLOSE`, `UI.closePending`), un secondo [z]t la trova in
+  `otherInstance` (`app/z-t/main.cpp`), la porta davanti senza mostrarla ed esce. **Scelta di Zyruel**
+  (prompt 231: serve un meccanismo nuovo tra le due istanze): **A** (*Proposta*) lasciare com'è, il caso
+  chiede di chiudere [z]t mentre il consenso è aperto e di riaprirlo prima di rispondere; **B** il secondo [z]t
+  manda al primo un messaggio registrato "rimostrati": il primo si rimostra e non esce a scambio finito. Dal
+  prompt 237 il meccanismo c'è, per la chiusura durante un'azione sui servizi (`kClosingProp`, `closeWaitUndo`,
+  `app/z-t/servizi-azioni.cpp`): per B basta mettere la proprietà anche durante lo scambio.
+- [ ] **[z]t: uscire da Windows a metà di un Riavvia può lasciare il servizio fermo** (`/code-review` del prompt 237,
+  dedotto dal codice). Nessuno gestisce `WM_QUERYENDSESSION`: chiudendo la sessione fra l'arresto e l'avvio il processo
+  muore e il servizio resta fermo fino a che qualcuno lo avvia (allo spegnimento non conta: i servizi ripartono col PC).
+  **Scelta di Zyruel:** **A** (*Proposta*) lasciare com'è, il caso è stretto; **B** chiedere a Windows di aspettare
+  (`ShutdownBlockReasonCreate`), cioè la sua schermata «un'app impedisce di uscire».
+- [ ] **[z]t: il secondo clic ricordato sull'interruttore si perde se si chiude subito** (`/code-review` del prompt 229,
+  dedotto dal codice). La richiesta si scrive quando torna la prima (`onRunDone`, `app/z-t/run.cpp`): chiusa la finestra
+  prima, la voce resta allo stato del primo clic. La scrittura dura meno di 1 ms: serve un registro fermo. Non corretto
+  (prompt 231): vuole un meccanismo nuovo alla chiusura, cioè nascondere la finestra e aspettare la scrittura (come fa
+  lo scambio dell'exe) o scrivere dal thread dell'interfaccia; un secondo thread non basta, muore col processo.
+- [ ] **[z]t resta appeso all'uscita se un altro programma chiude un handle su cui [z]t è fermo** (controllo del
+  prompt 232, riprodotto con uno script, non nell'uso). Un programma legge una cartella in modo sincrono e da un
+  altro thread ne chiude l'handle senza uscire: la copia di `nomi.cpp` resta l'ultima, e chiuderla (anche alla
+  fine del processo) aspetta il lock dell'oggetto. La finestra si chiude, il processo `z-t.exe` resta finché quella
+  lettura finisce. Chiudere un handle mentre si legge è un errore dell'altro programma, e senza copia il nome non si
+  chiede: *Proposta* lasciare così.
+- [ ] **Due casi di `zt-blocco-prova.py` caduti una volta nel giro intero, causa non dimostrata** (prompt 230 e
+  231): «chiusura gentile di una finestra che non si chiude: nessuna «Chiusura…»» e «figlio in vista: sparito il
+  padre il cursore va sul figlio che chiede». Passano da soli e nel giro intero del 231 (65 su 65). Ipotesi, non
+  provata: il PC era in uso in quel giro (il terzo caso caduto lo diceva), e il mouse vero sopra la finestra di prova
+  toglie la conferma, come in DESIGN. Se ricapitano, il primo ora stampa che cosa ha visto.
+- [ ] **Le due prove della casella del filtro rifanno le stesse parti** (controllo del prompt 184).
+  `filtro-casella-prova.py` ([z]f, su `dev-zf` dal prompt 183) e `zt-filtro-casella-prova.py` hanno ciascuna la
+  sua `Finestra` (messaggi, `lontano`, `vedi`, `resta`), `ritaglio`, `letti` e il giro di `--caso`. Una correzione
+  a una non arriva all'altra. Proposta: portare queste parti in `finestra-prova.py`, uguale nelle due app, e far
+  usare quelle ai due script.
 
 - [ ] **Il margine dell'ombra di un avviso a comparsa trattiene i clic** (revisione della 1.0.0-beta.19; motore,
   `dev-core`). La finestra è più grande del pannello di 2 × 3 punti a destra e sotto, e un clic lì non arriva a ciò che
