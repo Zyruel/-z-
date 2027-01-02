@@ -196,8 +196,9 @@ static void optionsOpen() {
     g_clipBoxGen = g_clipGen;
     OP.scroll = 0;
     OP.hover = OPT_NONE;
+    const bool known = dataUserNow() != nullptr; // prima della lettura: se la risposta arriva in mezzo, si rilegge lo stesso
     optionsRegRead();
-    if (!dataUserNow()) { // un dominio lontano: le due opzioni del registro si leggono quando si sa di chi è
+    if (!known) { // un dominio lontano: le due opzioni del registro si leggono quando si sa di chi è
         std::unique_ptr<RegWhoJob> j(new RegWhoJob{ A.hwnd });
         workStart<regWhoRun>(j);
     }

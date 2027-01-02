@@ -1143,6 +1143,7 @@ static void msgContextMenu(HWND hwnd, LPARAM lp) {
 static void msgWheel(HWND hwnd, WPARAM wp, LPARAM lp) {
     if (gestureBusy(true)) return; // un gesto in corso: né la lista né lo zoom si muovono sotto (tranne col rettangolo: serve ad allungarlo)
     tipHide();
+    if (GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) A.startHold = false; // un gesto che agisce, come in appInput
     float lines = (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
     // Durante il rettangolo la rotellina è della sua lista, ovunque sia il mouse (DESIGN §7,
     // "Rettangolo"): uscito sopra la barra laterale, l'anteprima o un altro riquadro, scorrerebbe

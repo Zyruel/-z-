@@ -42,6 +42,9 @@ INTERRUTTORE_EXPLORER = (971, 598)  # «[z]f al posto di Explorer», con le opzi
 SPIEGAZIONE = (390, 612, 1000, 636)  # la riga sotto
 BARRA = (520, 868, 1200, 890)  # l'avviso, nella barra di stato
 SCHEDE = (214, 0, 900, 34)  # la fila delle schede
+PROFILO = (36, 2, 210, 32)  # il pulsante dei profili col nome di quello in uso
+BARRA_LATERALE = (0, 60, 200, 800)
+ANTEPRIMA = (920, 60, 1190, 800)  # larga 300, a destra
 BORDO_TIPO =(1141, 156, -1)  # il bordo sinistro di Tipo nell'intestazione, a 175%, e il verso che la allarga
 
 
@@ -96,6 +99,25 @@ def foto(w, nome):
 
 def rotella_ctrl(w, x, y):
     w.post(0x20A, 120 << 16 | CTRL_ROTELLA, w.sullo_schermo(x, y))
+
+
+def finestre(w):
+    """Le finestre visibili del processo di w."""
+    trovate = []
+
+    @ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+    def una(h, _):
+        pid = W.DWORD()
+        Z.U.GetWindowThreadProcessId(W.HWND(h), ctypes.byref(pid))
+        if pid.value == w.p.pid and Z.U.IsWindowVisible(W.HWND(h)):
+            trovate.append(h)
+        return True
+    Z.U.EnumWindows(una, 0)
+    return trovate
+
+
+def aggiornato(w):
+    w.post(0x8000 + 54, 0, 0)  # WM_APP_UPDCLEAN: «Aggiornato a …»
 
 
 def righe(s):
@@ -418,9 +440,15 @@ def caso_riavvio(ok):
         prepara(**{"schede.txt": "aperto=%s,1\n%s" % (PID, SESSIONE), nome: SESSIONE if caso != "manca" else None})
         w = apri([nome] if caso != "manca" else [], altri=riavvio, cartella=BETA)
         foto(w, "riavvio-principale-" + caso.split()[-1])
+        if caso != "manca":
+            time.sleep(5)  # SIDE_RELOAD
+            w.post(0x1C, 1, 0)  # WM_ACTIVATEAPP
+            time.sleep(1)
         w.chiudi()
         ora = leggi("schede.txt")
         ok("riavvio, il file %s: la finestra principale riapre le schede da schede.txt" % caso, ALFA in ora and BETA in ora)
+        if caso != "manca":
+            ok("riavvio, il file è bloccato: la finestra principale poi lo toglie", leggi(nome) is None)
     altra = ("--scala=1", "--riavvio=" + PID)
     prepara(**{nome: SESSIONE})
     w = apri([nome], altri=altra, cartella=BETA)
@@ -436,11 +464,47 @@ def caso_riavvio(ok):
     prepara()
     w = apri(altri=("--scala=1",), cartella=BETA)
     vuota = w.resta(BARRA)
+    aggiornato(w)
+    time.sleep(0.3)
+    informata = w.resta(BARRA)  # dopo un riavvio compare comunque: non basta che la barra non sia vuota
     w.chiudi()
     w = apri(altri=altra, cartella=BETA)
     foto(w, "riavvio-altro-manca")
-    ok("riavvio, il file non c'è, un altro processo: lo si dice", w.resta(BARRA) != vuota)
+    ok("riavvio, il file non c'è, un altro processo: lo si dice", informata != vuota and w.resta(BARRA) not in (vuota, informata))
     w.chiudi()
+
+
+def caso_riavvio_tardi(ok):
+    """Le schede del riavvio rilette tornando sulla finestra: se ne aggiungono le schede, il resto è già dell'utente."""
+    nome = "riavvio-%s.txt" % PID
+    altra = ("--scala=1", "--riavvio=" + PID)
+    prepara(**{nome: SESSIONE + "profilo=Casa\nanteprima=0\nbarra_laterale=0\n"})
+    for divisa in (False, True):
+        Z.scrivi_dati(nome, SESSIONE + "profilo=Casa\nanteprima=0\nbarra_laterale=0\n")
+        w = apri([nome], altri=altra, cartella=BETA)
+        if divisa:
+            w.con((Z.ALT, Z.SHIFT), 0x27)
+            time.sleep(0.6)
+        w.lontano()
+        lati, schede = (w.resta(BARRA_LATERALE), w.resta(ANTEPRIMA)), w.resta(SCHEDE)
+        profilo = w.resta(PROFILO)
+        quante = len(finestre(w))
+        time.sleep(5)  # SIDE_RELOAD
+        w.post(0x1C, 1, 0)  # WM_ACTIVATEAPP
+        time.sleep(2)
+        foto(w, "riavvio-tardi-" + ("divisa" if divisa else "sola"))
+        ok("riavvio riletto tardi%s: il file si è letto" % (", finestra divisa" if divisa else ""), leggi(nome) is None)
+        if divisa:
+            ok("riavvio riletto tardi, finestra divisa: le schede restano le sue", w.resta(SCHEDE) == schede)
+            ok("riavvio riletto tardi, finestra divisa: il profilo resta il suo", w.resta(PROFILO) == profilo)
+            ok("riavvio riletto tardi, finestra divisa: le schede in una finestra nuova", len(finestre(w)) == quante + 1)
+        else:
+            ok("riavvio riletto tardi: le schede si aggiungono", w.resta(SCHEDE) != schede)
+            ok("riavvio riletto tardi: anteprima e barra laterale restano", (w.resta(BARRA_LATERALE), w.resta(ANTEPRIMA)) == lati)
+        for h in finestre(w):
+            if h != w.h:
+                Z.U.PostMessageW(W.HWND(h), 0x10, 0, 0)
+        w.chiudi()
 
 
 def caso_avviso(ok):
@@ -463,7 +527,6 @@ def caso_avviso(ok):
     imp = barra(["impostazioni.txt"], altri=uno)
     ok("profili e impostazioni bloccati: l'avviso non è quello delle impostazioni",
        barra(["impostazioni.txt", "profili.txt"], altri=uno, nome="profilo-impostazioni") not in (niente, imp))
-    aggiornato = lambda w: w.post(0x8000 + 54, 0, 0)  # WM_APP_UPDCLEAN: «Aggiornato a …»
     ok("«Aggiornato a …» si vede, senza errori", barra([], dopo=aggiornato, nome="aggiornato") != niente)
     ok("«Aggiornato a …» non copre l'errore delle schede", barra(["schede.txt"], dopo=aggiornato, nome="schede-aggiornato") == sch)
 
@@ -559,7 +622,7 @@ def caso_registro(ok):
     w.chiudi()
 
 
-CASI = {"chiusa": caso_chiusa, "riavvio": caso_riavvio, "avviso": caso_avviso, "annulla spento": caso_annulla_spento,
+CASI = {"chiusa": caso_chiusa, "riavvio": caso_riavvio, "riavvio tardi": caso_riavvio_tardi, "avviso": caso_avviso, "annulla spento": caso_annulla_spento,
         "griglia": caso_griglia, "registro": caso_registro, "impostazioni": caso_impostazioni, "preferiti": caso_preferiti, "viste": caso_viste, "recenti": caso_recenti,
         "annulla": caso_annulla, "più file": caso_piu, "schede": caso_schede, "bordi": caso_bordi, "utente": caso_utente, "cartella": caso_cartella}
 

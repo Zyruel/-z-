@@ -709,6 +709,7 @@ struct DropTarget : IDropTarget {
     }
     HRESULT STDMETHODCALLTYPE Drop(IDataObject* obj, DWORD keys, POINTL p, DWORD* pe) override {
         double t0 = nowMs();
+        A.startHold = false; // un gesto, come in appInput: da un'altra app qui non arriva nessun clic
         dropMove(keys, p);
         DWORD fx = DD.effect;
         POINT sp = { p.x, p.y };

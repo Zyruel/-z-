@@ -307,7 +307,9 @@ static void undoLoaded(const std::vector<std::wstring>& lines, bool read) {
 }
 
 // Opzione "Annullamento anche dopo il riavvio": spenta, il file si svuota. Con le impostazioni non lette
-// no, e nemmeno prima che arrivino: nel file l'opzione può essere accesa, e la cronologia ancora da leggere
+// no, e nemmeno prima che arrivino: nel file l'opzione può essere accesa, e la cronologia ancora da leggere. Lì sembra
+// spenta senza esserlo, e accesa e rispenta può essere una prova: meglio un file che resta (riaccendendola si riscrive)
+// della cronologia persa
 static void undoPersistToggle() {
     A.undoPersist = !A.undoPersist;
     settingsSave();

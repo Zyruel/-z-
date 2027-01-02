@@ -818,7 +818,7 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
     // Il nome appena perso per «fare altro»: la conferma di ciò che si è chiesto non copre il suo avviso
     if (info && renameDroppedShowing()) return;
     // Un'informazione che nessuno ha chiesto («Aggiornato a…») non copre un errore dell'avvio ancora nella barra:
-    // finché non c'è un tasto o un clic nessuno ha chiesto niente
+    // finché non c'è un gesto (un tasto, un clic, Ctrl+rotellina, un rilascio) nessuno ha chiesto niente
     if (info && A.startHold && nowMs() < A.note.until && !A.note.text.empty() && A.note.text == A.startNote) return;
     noticeSet(A.note, text, info, icon);
     // Arrivato durante un caricamento: dice qualcosa di nuovo (l'esito di un lavoro partito prima),

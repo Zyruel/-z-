@@ -354,6 +354,7 @@ struct StartTabs { // WM_APP_START
     bool unreadable = false;   // schede.txt c'è ma non si è aperto in nessun tentativo (l'antivirus lo tiene): questo non lo riscrive
     DWORD unreadCode = 0;      // l'errore dell'ultimo tentativo
     DWORD restartErr = 0;      // riavvio-<pid>.txt non letto, e nemmeno altre schede al suo posto: perché (ERROR_FILE_NOT_FOUND: non c'è)
+    bool restartLeft = false;  // …bloccato, ma le schede le ha date schede.txt: resta solo da togliere (sideRun)
     bool late = false;         // …riletto dopo (sideRun): la finestra è già aperta
     std::vector<std::wstring> lines;
     std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è…
@@ -914,6 +915,7 @@ static void onStartTabs(StartTabs* s) {
         dataUnread(L"schede", L"Schede non lette, in questa sessione non si salvano: " + dataWhy(s->unreadCode));
     }
     if (s->late) startErrDrop(A.restartUnread);
+    A.restartLeft = s->restartLeft;
     if (s->restartErr == ERROR_FILE_NOT_FOUND) startErr(L"Schede da riaprire non trovate");
     else if (s->restartErr) restartLate(s->restartErr);
     // Dopo un crash, prima di aprire le cartelle: "riaperto=" con le finestre di prima, così se questo
@@ -951,17 +953,23 @@ static void onStartTabs(StartTabs* s) {
     }
     SavedLayout lay;
     bool ok = layoutParse(s->lines, lay);
-    for (const std::wstring& l : s->lines) if (!l.compare(0, 8, L"profilo=")) { A.profile = l.substr(8); layout(); }
+    // Rilette tardi, la finestra è già dell'utente: ci si aggiungono solo le schede. Anteprima, barra laterale e il profilo
+    // aperto intanto restano; se l'ha già divisa, i riquadri di prima non ci stanno (panesRestore) e vanno in un'altra
+    if (s->late && ok) {
+        lay.panes[(size_t)lay.active].prev.clear();
+        if (A.panes.size() > 1) {
+            A.restartRest.insert(A.restartRest.begin(), RestartRest{ std::wstring(), std::move(s->lines) });
+            s->lines.clear();
+            ok = false;
+        }
+    }
+    if (!s->late || (ok && A.profile.empty()))
+        for (const std::wstring& l : s->lines) if (!l.compare(0, 8, L"profilo=")) { A.profile = l.substr(8); layout(); }
     if (!s->missing.empty())
         startErr(s->missingUnread ? L"Impossibile aprire il profilo " + s->missing + L": profili.txt non si legge"
                                   : L"Profilo " + s->missing + L" non trovato");
     else if (s->crashed) startErr(L"[z]f non si era chiuso bene: finestre e schede riaperte");
     else if (s->againCrashed) startErr(L"[z]f si era chiuso di nuovo riaprendo le finestre: non riaperte");
-    // Rilette quando l'utente ha già diviso la finestra: i loro riquadri non ci starebbero (panesRestore), vanno in un'altra
-    if (s->late && ok && A.panes.size() > 1) {
-        A.restartRest.insert(A.restartRest.begin(), RestartRest{ std::wstring(), std::move(s->lines) });
-        ok = false;
-    }
     delete s;
     if (A.startDeferred) {
         A.startDeferred = false;

@@ -501,6 +501,7 @@ struct App : UiState, PaneState, TableWin {
     bool startHold = false;           // nessun tasto né clic da quando è comparso: un'informazione non lo copre (notice)
     std::wstring favsUnread;          // preferiti.txt non letto: la sua frase (vuota: letto)
     std::wstring restartUnread;       // riavvio-<pid>.txt non letto, lo stesso: lo rilegge sideRun
+    bool restartLeft = false;         // riavvio-<pid>.txt rimasto sul disco senza servire più: lo toglie sideRun
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
 
     // Le colonne della finestra (larghezze scelte, quelle da mostrare, bordi, imbuto) sono nella base

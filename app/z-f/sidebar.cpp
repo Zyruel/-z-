@@ -38,6 +38,7 @@ struct SideLoad {
     bool startTabs = false;             // lettura veloce: cercare le schede da riaprire (WM_APP_START)
     bool main = false;                  // …della finestra principale: in schede.txt
     DWORD restartPid = 0;               // …in riavvio-<pid>.txt (riavvio dopo un aggiornamento); in sideRun, da rileggere
+    bool restartLeft = false;           // …in sideRun, solo da togliere: le schede le ha date schede.txt
     std::vector<std::wstring> startLines; // …o già lette (A.startLines: riavvio, crash, profilo)
     std::wstring profile;               // …o nel profilo di --profilo=<nome>, in profili.txt
     std::vector<std::wstring> profiles; // righe di profili.txt (solo lettura veloce)
@@ -237,6 +238,7 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
             // (sessionLeave). Un altro processo no: il file bloccato si rilegge dopo (restartLate)
             if (err && L->main) sessionRead(*L, *s);
             if (!linesHaveTabs(s->lines)) s->restartErr = err;
+            else s->restartLeft = err && err != ERROR_FILE_NOT_FOUND;
         } else if (L->main) sessionRead(*L, *s);
         startPrev(s->lines, L->settings); // l'anteprima del riquadro attivo e le impostazioni della finestra, anche con un riquadro solo
         // Non consegnato (la finestra non c'è più): come non letto, questo processo non salva la sessione
@@ -346,7 +348,8 @@ static std::wstring favShellName(const std::wstring& path) {
 // di Windows). Quelle di rete e ottiche le lascia come sono, per il thread delle voci lente.
 static void sideRun(std::unique_ptr<SideLoad> L) {
     double t0 = nowMs();
-    if (L->restartPid) {
+    if (L->restartLeft) dataDelete((L"riavvio-" + std::to_wstring(L->restartPid) + L".txt").c_str()); // ancora bloccato: al prossimo giro
+    else if (L->restartPid) {
         std::unique_ptr<StartTabs> s(new StartTabs);
         s->late = true;
         s->restartErr = restartRead(L->restartPid, s->lines);
@@ -555,7 +558,8 @@ static void sideLoad(bool media = false) {
     bool readFile = !A.favsReady;
     std::unique_ptr<SideLoad> L(new SideLoad{ A.hwnd, A.sideGen = workGen(), readFile, false });
     if (!readFile) L->favs = A.favs;
-    if (!A.restartUnread.empty()) L->restartPid = A.restartPid;
+    L->restartLeft = A.restartLeft;
+    if (!A.restartUnread.empty() || A.restartLeft) L->restartPid = A.restartPid;
     if (workStart<sideRun>(L)) g_sideRunning = true;
 }
 

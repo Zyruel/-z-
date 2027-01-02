@@ -2023,8 +2023,7 @@ pool e della shell, non un difetto.
   - **Chi aspetta:** una finestra entra nel file solo dopo aver creato il suo device (`A.sessionOn`,
     `winRun`): una che non parte non lascia un falso crash. Finché la principale non ha letto il
     file (`g_sessionStartWait`, da `sideStartFast` a `onStartTabs`, o finché il messaggio non
-    arriva) il timer non scrive: resta e riprova. Le chiusure (`sessionLeave`, `sessionEnd`)
-    scrivono comunque.
+    arriva) non scrive nessuno: il timer resta e riprova, e le chiusure lasciano il file com'è (sotto).
   - **Le parti del processo:** la tabella delle finestre (`g_session`) con `g_sessionLock`;
     `saveDataAsync` si chiama dentro il lock, così le versioni di due finestre vanno in coda
     nell'ordine giusto. Salva solo il processo principale (`g_sessionProc`): non quelli aperti con
@@ -2050,21 +2049,26 @@ pool e della shell, non un difetto.
     `hwnd` nullo); la prima finestra nuova non principale ne prende il posto. Il primo salvataggio
     dopo un aggiornamento o un crash non perde le altre finestre mentre aspettano la GPU.
   - **Lettura che non riesce:** un `schede.txt` che c'è ma non si apre (antivirus, un altro processo
-    che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastRun`, con `readDataRetry` del motore, la
+    che lo rinomina) si riprova `SAVE_TRIES` volte (`sessionRead`, con `readDataRetry` del motore, la
     stessa di `profili.txt`); senza il file non si aspetta. Se alla fine non si legge, `onStartTabs`
     dà un avviso e azzera `g_sessionProc` (`sessionUnread`): il processo non riscrive il file in quella sessione.
   - **Chiusura prima della lettura** (subito dopo l'avvio, o Windows che si spegne): finché
     `g_sessionStartWait` è acceso nessuno scrive `schede.txt`, e una finestra principale che si chiude lì
     lo lascia com'era (`sessionLeave`; nel registro «sessione: chiusa prima di leggere schede.txt»).
+    *Proposta:* le altre finestre di quel processo non salvano più la sessione, e l'avvio dopo riapre quella
+    di prima.
   - **Riavvio dopo un aggiornamento** (`A.restartOnExit`): nessuna finestra esce e la riga resta. Il
     processo nuovo legge `riavvio-<pid>.txt` (`restartRead`) e riscrive `schede.txt` al primo
     salvataggio; se non parte, l'avvio dopo riapre tutte le finestre come dopo un crash.
     - **Il file manca o non si legge, finestra principale:** le stesse finestre sono in `schede.txt`, con
       il segno del processo di prima, e si riaprono da lì (`sessionRead`). Il segno è del processo che si
-      è riavviato: non è un crash.
-    - **Non si legge, un altro processo** (`--new-window`): `schede.txt` non è suo. Un avviso lo dice, e
-      `sideRun` rilegge il file tornando sulla finestra (`restartLate`, `A.restartUnread`); se l'utente
-      l'ha già divisa, le schede vanno in una finestra nuova. Chiusa prima, non si riaprono.
+      è riavviato: non è un crash. Il file bloccato lo toglie poi `sideRun` (`A.restartLeft`).
+    - **Non si legge e `schede.txt` non aiuta** (un altro processo, `--new-window`: non è suo; o la
+      principale, se non ha schede o il thread veloce non parte): un avviso lo dice, e `sideRun` rilegge il
+      file tornando sulla finestra (`restartLate`, `A.restartUnread`). Chiusa prima, non si riaprono.
+    - **Rilette tardi** (`StartTabs::late`): la finestra è già dell'utente, e si aggiungono solo le schede.
+      Anteprima, barra laterale e profilo aperto intanto restano; se l'ha già divisa, le schede vanno in una
+      finestra nuova.
     - **Manca, un altro processo:** «Schede da riaprire non trovate».
   - **Lettura:** all'avvio senza cartella la prima lettura aspetta il thread veloce della barra
     laterale, che subito dopo `impostazioni.txt` legge sempre `schede.txt` (nella finestra
@@ -5325,8 +5329,8 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
     si salvano (`dataUnread`, `A.unread`: «Non letti, quindi non si salvano: viste, recenti»; un file da
     solo ha la sua frase), poi il resto (`startErr`: un profilo non trovato, un crash). Ciò che si legge
     dopo se ne va dall'avviso (`startErrDrop`).
-  - *Proposta:* un'informazione che nessuno ha chiesto («Aggiornato a…») non lo copre: finché non c'è un
-    tasto o un clic `notice()` tiene l'errore (`A.startHold`).
+  - Un'informazione non chiesta non lo copre (`docs/z-f/DESIGN.md` §7, "Avvisi"): `A.startHold`, spento dal
+    primo gesto (`appInput`, `msgWheel` con Ctrl, `Drop`).
   - impostazioni: `A.setBad` (motore). Non si sa se `riapri_schede` è acceso: le schede si riaprono,
     perché quelle nuove ne prenderebbero il posto in `schede.txt`. Nemmeno `annulla_dopo_riavvio` si
     sa: l'opzione accesa o spenta in quella finestra non tocca `annulla.txt`;

@@ -1320,6 +1320,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   di stato, alta una riga, stessa larghezza; i tempi misurati in `C_DIM` da `PAD_X`, con il
   tooltip che li spiega. Accesa, la lista si accorcia di una riga; l'anteprima no.
 - **Avvisi** di [z]f (le regole comuni in `docs/core/DESIGN.md` §7, "Avvisi"):
+  - **gli errori dell'avvio stanno in un avviso solo** (*Proposta*), perché arrivano uno alla volta e ognuno
+    coprirebbe quello prima. Prima i file che non si salvano («Non letti, quindi non si salvano: viste,
+    recenti»; uno solo ha la sua frase col motivo), poi il resto, divisi da un punto. Ciò che si riesce a
+    leggere dopo se ne va dall'avviso. Un'informazione che nessuno ha chiesto («Aggiornato a…») non lo copre
+    finché è nella barra e non c'è stato un gesto;
   - **l'esito di un lavoro non porta via da dove si è andati nel frattempo:** un lavoro il cui esito
     apre una cartella (uno zip dentro uno zip estratto, una voce di rete ricollegata) la apre solo se
     si è ancora nella scheda e nella cartella da cui lo si è chiesto (`hereNow`, `stillAt`);
