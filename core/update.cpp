@@ -7,7 +7,7 @@
 // GitHub) e firma ECDSA P-256 (chiave privata solo sul PC di chi pubblica: strumenti\firma.cpp), poi
 // lo mette al posto di quello in uso: z-f.old.exe resta la copia di prima (un collegamento fisico, o una
 // rinomina dove non ce ne sono) e il nuovo prende il nome z-f.exe (updReplaceExe). La versione nuova parte al prossimo avvio,
-// o subito dalle opzioni ("Aggiorna"), che chiude e riapre tutte le finestre dell'app, ognuna con il
+// o subito dalla riga della versione ("Aggiorna"), che chiude e riapre tutte le finestre dell'app, ognuna con il
 // suo stato (appRestartSave, riavvio-<pid>.txt).
 // Se la cartella dell'exe non è scrivibile (C:\Program Files: "accesso negato" scrivendo il .nuovo)
 // l'exe verificato aspetta nella cartella dei dati, tenuto aperto (UP_ADMIN, updStage), e lo scambio lo
@@ -459,7 +459,7 @@ static std::wstring updParentDir(const std::wstring& p) {
     return s == std::wstring::npos ? L"" : p.substr(0, s);
 }
 
-// %APPDATA%\<ZF_ID>, senza barra finale: dove aspetta l'exe pronto di UP_ADMIN e dove va la copia di prima
+// La cartella dei dati (zfDataPath), senza barra finale: dove aspetta l'exe pronto di UP_ADMIN e dove va la copia di prima
 static std::wstring updDataDir() { return updParentDir(zfDataPath(L"a")); }
 
 // L'exe pronto per lo scambio con i diritti, nella cartella dei dati. Un nome per processo: un'altra
@@ -667,9 +667,9 @@ static bool updGet(const UpdJob* j, const std::wstring& where, size_t maxBytes, 
 // condividere la scrittura, e dopo la chiusura del primo la lascerebbe a chiunque
 static bool updStage(UpdJob* j, const std::string& bin, const uint8_t* digest) {
     std::wstring path = updStagedPath();
-    if (path.empty()) return false;
-    CreateDirectoryW(updDataDir().c_str(), nullptr); // la prima volta può non esserci
-    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DataIo io(DATA_WRITE); // la prima volta la cartella può non esserci
+    if (path.empty() || io.err) return false;
+    HANDLE h = dataOpen(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD w = 0;
     if (!WriteFile(h, bin.data(), (DWORD)bin.size(), &w, nullptr) || w != bin.size()) {
@@ -961,7 +961,7 @@ static void updCheck(bool manual) {
         AcquireSRWLockExclusive(&g_updLock);
         if (U.gen == gen) { U.running = false; U.asker = nullptr; U.st = before; U.checkAt = 0; }
         ReleaseSRWLockExclusive(&g_updLock);
-        if (manual) { // chi l'ha chiesto dalle opzioni non resta senza risposta; il controllo di ogni giorno riprova da sé
+        if (manual) { // chi l'ha chiesto non resta senza risposta; il controllo di ogni giorno riprova da sé
             SetLastError(err);
             workStartFailed(L"Impossibile controllare gli aggiornamenti");
         }
@@ -1023,6 +1023,16 @@ static void updRestartAll();
     }
 }
 
+// L'avviso di una versione nuova: il motore dice che cosa è pronto, l'app dove si clicca (appUpdatePlace). Vuoto negli
+// altri stati
+static std::wstring updNewText(const UpdJob& j) {
+    const std::wstring v = std::wstring(ZF_NAME L" ") + j.version, place = appUpdatePlace();
+    if (j.st == UP_READY) return v + L" è pronto: parte al prossimo avvio, o subito " + place;
+    if (j.st == UP_ADMIN) return v + L" è pronto: per metterlo serve il consenso di amministratore, " + place;
+    if (j.st == UP_MANUAL) return L"C'è " + v + L", ma " + j.err + L": si scarica " + place;
+    return std::wstring();
+}
+
 static void onUpdate(UpdJob* j) {
     std::unique_ptr<UpdJob> own(j);
     if (!updStore(j)) return;
@@ -1045,12 +1055,9 @@ static void onUpdate(UpdJob* j) {
     if (j->downloadMs > 0) hitchLog("aggiornamento: download", (unsigned)j->st, j->downloadMs);
     if (!j->err.empty()) hitchLog(("aggiornamento: " + toUtf8(j->err)).c_str(), (unsigned)j->st, 0); // il perché, per chi legge il registro
     if (j->st != UP_ERROR) { UI.updLast = unixNow(); settingsSave(); }
-    std::wstring v = std::wstring(ZF_NAME L" ") + j->version;
-    if (j->st == UP_READY) notice(v + L" è pronto: parte al prossimo avvio, o subito dalle opzioni", true);
-    else if (j->st == UP_ADMIN) notice(v + L" è pronto: per metterlo serve il consenso di amministratore, dalle opzioni", true, IC_SHIELD);
-    else if (j->st == UP_MANUAL) notice(L"C'è " + v + L", ma " + j->err + L": si scarica dalle opzioni", false);
+    if (std::wstring text = updNewText(*j); !text.empty()) notice(text, j->st != UP_MANUAL, j->st == UP_ADMIN ? IC_SHIELD : 0);
     else if (j->manual && j->st == UP_CURRENT) notice(ZF_NAME L" " ZF_VERSION L" è l'ultima versione", true);
-    else if (j->rejected) notice(v + L" scaricato e scartato: " + j->err, false);
+    else if (j->rejected) notice(ZF_NAME L" " + j->version + L" scaricato e scartato: " + j->err, false);
     else if (j->manual) notice(L"Aggiornamenti non controllati: " + j->err, false);
     UI.dirty = true;
 }
@@ -1177,7 +1184,7 @@ static void updCleanRun(std::unique_ptr<UpdClean> c) {
     };
     sweep(oldExeName(*exe, L"*"), true, true);
     std::wstring data = updDataDir();
-    if (!data.empty()) {
+    if (DataIo io(DATA_REMOVE); !io.err) {
         sweep(oldExeName(data + exe->substr(exe->find_last_of(L'\\')), L"*"), true, false);
         sweep(data + L"\\" ZF_FILE L".nuovo*.exe", false, false); // l'exe pronto di UP_ADMIN, scambiato o non più nuovo
     }

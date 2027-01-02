@@ -99,6 +99,12 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
     i punti della barra del titolo che sono dell'app li dice `appTitleHit`;
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
     `winsShare`, `WinStart` e il posto con `winPlaceSet`;
+  - chi sta usando il PC (`core/utente.cpp`, prima di `settings.cpp`): `userWho`, una sola per la suite, su
+    un thread; di chi sono i dati, `dataUser` (su un thread) e `dataUserNow` (non aspetta, per
+    l'interfaccia). La cartella dei dati si tocca solo dentro un `DataIo` (`DATA_READ`, `DATA_REMOVE`,
+    `DATA_WRITE`), su un thread e per il tempo di un file, con `zfDataPath`, `dataOpen` e `dataDelete`,
+    mai con `%APPDATA%` o `HKEY_CURRENT_USER` a mano: con i diritti di un altro account sarebbero
+    dell'amministratore (DESIGN comune §7);
   - i file dei dati (`core/settings.cpp`): la cartella `zfDataPath` (da `ZF_ID`), letti con
     `readDataLines` su un thread (`readDataRetry` se il file può essere momentaneamente bloccato) e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
     `impostazioni.txt` le chiavi del motore e quelle dell'app (`appSettingsText`/
@@ -113,7 +119,8 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
     misura delle icone della shell `iconSetScaled` (al cambio di DPI la rifà il motore);
   - la riga della versione (`core/update.cpp`): `updRowLayout`/`updRowDraw`/`updRowAt`, con il
     clic sulla versione `updOpenRelease` (le novità) e sul glifo `updClick` (aggiorna, apre la
-    Release o controlla): non si riscrivono in un'app;
+    Release o controlla): non si riscrivono in un'app; dove sta lo dice l'app agli avvisi
+    (`appUpdatePlace`);
   - l'aggiornamento (`core/update.cpp`): `updCheck`, `drawUpdateIcon`, il riavvio di tutte le
     finestre (`updRestartAll`, `restartLaunch`, con `appRestartSave`/`appRestartArgs`); nomi e tag
     da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`);
@@ -137,7 +144,9 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
     `core/text.cpp`); l'intestazione
     (`tableHeadDraw`, con l'imbuto del filtro); i menu delle colonne, dei gruppi e del filtro
     (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`); le larghezze in `impostazioni.txt`
-    (`tableColsSettingsText`, `tableColsSettingsApply`, fino a `COL_MAX`);
+    (`tableColsSettingsText`, `tableColsSettingsApply`, fino a `COL_MAX`); la misura di un bordo qualsiasi
+    che si trascina si tiene con `edgeChosen`, si scrive con `edgeText` e si rilegge con `edgeRead`: mai
+    `lroundf` e `_wtoi`, che riaprono di un pixel diversa;
   - la tabella, le righe (`core/table-rows.cpp`): la geometria a linee di una lista `TableLines`
     (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
     `TableFilterBar`, che la lista dell'app eredita (casella dopo un clic, se l'app chiama
@@ -149,7 +158,8 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
     posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`/
     `tableSlotNearest`: la voce di un posto, i posti tra due posizioni, la posizione lungo l'asse, la voce
     più vicina a un posto, per il cursore che cambia lista; la usa il confronto di due cartelle), il disegno
-    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, col richiamo `appKeysElsewhere` e con
+    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con il numero di
+    righe del suggerimento dato dall'app, col richiamo `appKeysElsewhere` e con
     `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista
     (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla);
   - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con

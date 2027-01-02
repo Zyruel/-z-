@@ -165,6 +165,13 @@
 //     richiamo appUpdateSwapEnded arriva a ogni finestra, con la finestra che ha cliccato (round 1: 1 richiamo)
 //     e senza (round 2, updOrphan: 2 in tutto), e updSwapRunning torna 0; con una seconda finestra del
 //     processo (1 e 2 messaggi) e una già distrutta ancora nell'elenco (nessun danno)
+//   - --prova-misure: niente finestra; una larghezza trascinata riapre con gli stessi pixel, da 100% a 300% («…
+//     sbagliate» 0), il suggerimento del campo del filtro e gli avvisi di una versione nuova («prova misure: …», 1)
+//   - --prova-dati[=<caso>]: niente finestra; di chi sono impostazioni e tema (core/utente.cpp): stesso account, con i
+//     diritti (finti), un altro, non riconosciuto, cartella o registro negati, giunzioni e collegamenti, un dominio
+//     lontano. I profili sono finti, in una cartella temporanea; il registro anche, in una chiave volatile sotto
+//     HKCU\Software\z-t-prova (la radice delle prove della suite). «prova dati: …» nel registro dell'app, 1 se va;
+//     l'uscita è quanti controlli non vanno
 // Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -200,6 +207,7 @@
 #define ZF_WINDOW_MIN_H 320
 #define ZF_NOTICE_ERROR 6000
 #endif
+#define ZF_USER_TEST // --prova-dati: chi sta usando il PC si finge (core/utente.cpp)
 #define ZF_ICON 1 // nessuna risorsa: Windows lascia la sua icona generica
 
 #include "../core/base.h"
@@ -276,6 +284,7 @@ struct MenuExtra {};
 #include "../core/chrome.cpp"
 struct WinStartExtra {};
 #include "../core/windows.cpp"
+#include "../core/utente.cpp"
 #include "../core/settings.cpp"
 #include "../core/update.cpp"
 #include "../core/hybrid.cpp"
@@ -1896,7 +1905,7 @@ static void appDrawWindow(double dt, double) {
     // La barra in fondo, a destra della barra laterale: il filtro della tabella (del motore), poi l'avviso
     float y0 = M.footY - UI.statusH;
     drawBarBand(M.listX, W, y0, UI.statusH);
-    tableFilterBarDraw(M, M, M, M.listR, y0, dt, M.loaded, false);
+    tableFilterBarDraw(M, M, M, M.view.size(), M.listR, y0, dt, M.loaded, false);
     if (g_fltDrawProbe) { g_fltDrawProbe = false; filterDrawProbe(); }
     if (nowMs() < M.note.until) drawNotice(M.listR + UI.padX, y0, UI.statusH, W - UI.padX, M.note);
     else {
@@ -2303,6 +2312,8 @@ static void appFontSize(int px) { F.px = px; fontCreate(UI.scale); layout(); }
 static bool appSlowPath(const std::wstring&) { return false; } // qui nessun aggiornamento lo chiede
 static std::string appRestartSave() { return std::string(); }
 static std::wstring appRestartArgs() { return std::wstring(); }
+static const wchar_t* g_updPlace = L"dal pannello di prova"; // --prova-misure lo cambia
+static const wchar_t* appUpdatePlace() { return g_updPlace; }
 static volatile LONG g_swapEnded = 0; // --prova-scambio: quante volte è arrivato il richiamo (in [z]f closeIfIdle)
 static void appUpdateSwapEnded() { InterlockedIncrement(&g_swapEnded); }
 // --prova-scambio: una seconda finestra del processo (nascosta, senza messaggi dell'app) che conta il messaggio da sé
@@ -2375,7 +2386,7 @@ static bool appTipBuild() {
 static void appTipHide() {}
 static bool g_noticeFile = false; // --prova-aggiorna: gli avvisi anche in prova-avvisi.txt nella cartella dei dati (la prova li legge)
 static void notice(const std::wstring& text, bool info, uint32_t icon) {
-    if (g_noticeFile) {
+    if (g_noticeFile) { // senza DataIo: è la prova, che gira col suo account e vuole la riga subito
         std::string line = toUtf8(text) + "\n";
         HANDLE fh = CreateFileW((updDataDir() + L"\\prova-avvisi.txt").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
         if (fh != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(fh, line.data(), (DWORD)line.size(), &w, nullptr); CloseHandle(fh); }
@@ -2765,6 +2776,402 @@ static void readsProbe() {
     SetEnvironmentVariableW(L"APPDATA", oldN && oldN < MAX_PATH ? old : nullptr);
 }
 
+// --- --prova-misure ---------------------------------------------------------------------------------
+static void mpCheck(const char* what, bool ok) { hitchLogCount((std::string("prova misure: ") + what).c_str(), ok ? 1u : 0u, 0); }
+// Il suggerimento del campo del filtro: conta le righe che dice l'app, non quelle della vista
+static void hintProbe() {
+    TableFilterBar b;
+    b.fltOne = L"processo";
+    b.fltMany = L"processi";
+    auto hint = [&](size_t n, bool more) {
+        wchar_t t[96];
+        return std::wstring(t, tableFilterHint(b, n, more, t, 96));
+    };
+    mpCheck("suggerimento, tante", hint(290, false) == L"Filtra 290 processi\x2026");
+    mpCheck("suggerimento, una", hint(1, false) == L"Filtra 1 processo\x2026");
+    mpCheck("suggerimento, lette in parte", hint(1, true) == L"Filtra 1+ processi\x2026");
+    mpCheck("suggerimento, nessuna", hint(0, false).empty() && hint(0, true).empty());
+    std::wstring longWord(200, L'x');
+    b.fltMany = longWord.c_str();
+    mpCheck("suggerimento, parola troppo lunga", hint(2, false).size() == 95);
+}
+// Gli avvisi di una versione nuova: il posto è quello dell'app
+static void placeProbe() {
+    UpdJob j{ 0, false, false, L"" };
+    j.version = L"1.2.0";
+    j.err = L"motivo";
+    for (const wchar_t* place : { L"dalle opzioni", L"da un altro posto" }) {
+        g_updPlace = place;
+        const std::wstring end = std::wstring(L" ") + place, v = ZF_NAME L" 1.2.0";
+        j.st = UP_READY;
+        mpCheck("avviso, pronto", updNewText(j) == v + L" è pronto: parte al prossimo avvio, o subito" + end);
+        j.st = UP_ADMIN;
+        mpCheck("avviso, serve il consenso", updNewText(j) == v + L" è pronto: per metterlo serve il consenso di amministratore," + end);
+        j.st = UP_MANUAL;
+        mpCheck("avviso, da scaricare", updNewText(j) == L"C'è " + v + L", ma motivo: si scarica" + end);
+        j.st = UP_CURRENT;
+        mpCheck("avviso, negli altri stati niente", updNewText(j).empty());
+    }
+}
+// Senza finestra: ciò che si è scelto trascinando un bordo riapre con gli stessi pixel (tableEdgeSet,
+// edgeText, edgeRead), a ogni scala. Una riga per caso, col numero dei casi sbagliati: 0 se va
+static void edgeProbe() {
+    const float was = UI.scale;
+    for (int pct : { 100, 125, 150, 175, 200, 300 }) {
+        UI.scale = pct / 100.0f;
+        unsigned colBad = 0, sideBad = 0, againBad = 0;
+        for (int w = (int)px(ui::COL_MIN); w <= 1200; w++) {
+            TableWin win, back, again;
+            for (TableWin* t : { &win, &back, &again }) tableWinInit(kCols, *t);
+            auto reopen = [](const TableWin& from, TableWin& to) { // il file scritto e riletto
+                std::string d;
+                tableColsSettingsText(kCols, from, d, nullptr);
+                for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
+                    size_t eq = d.find('=', i);
+                    tableColsSettingsApply(kCols, to, fromUtf8(d.substr(i, eq - i)), fromUtf8(d.substr(eq + 1, e - eq - 1)));
+                }
+            };
+            float shown = tableColSetWidth(win, 1, (float)w, 1e6f);
+            reopen(win, back);
+            reopen(back, again);
+            if (shown != (float)w || px(win.colW[1]) != shown || px(back.colW[1]) != shown) colBad++;
+            if (again.colW[1] != back.colW[1]) againBad++;
+            if ((float)w < px(ui::SIDE_MIN)) continue;
+            UI.sidebar.maxW = 1e6f;
+            sidebarWidthSet((float)w);
+            std::string d = sidebarSettingsText();
+            size_t at = d.find("larghezza=") + 10;
+            UI.sidebar.width = 0;
+            sidebarSettingsKey(L"barra_laterale_larghezza", fromUtf8(d.substr(at, d.size() - at - 2)));
+            if (px(UI.sidebar.width) != (float)w) sideBad++;
+        }
+        std::string n = "prova misure: " + std::to_string(pct) + "%, ";
+        hitchLogCount((n + "colonne sbagliate").c_str(), colBad, 0);
+        hitchLogCount((n + "barra laterale sbagliata").c_str(), sideBad, 0);
+        hitchLogCount((n + "riscritte diverse").c_str(), againBad, 0);
+    }
+    // Le misure che nessuno ha trascinato: la predefinita e la minima restano il numero intero di theme.h
+    unsigned whole = 0, all = 0;
+    for (int pct = 100; pct <= 300; pct += 5) {
+        UI.scale = pct / 100.0f;
+        for (float v : { ui::COL_MIN, ui::SIDE_MIN, ui::SIDE_W }) if (edgeChosen(px(v)) > v || px(edgeChosen(px(v))) != px(v)) whole++;
+        for (int w = 40; w <= 2000; w++) {
+            float back = 0;
+            edgeRead(fromUtf8(edgeText(edgeChosen((float)w))), 1, ui::COL_MAX, back);
+            if (px(back) != (float)w) all++;
+        }
+    }
+    hitchLogCount("prova misure: minima e predefinita, cambiate", whole, 0);
+    hitchLogCount("prova misure: da 100% a 300% ogni 5, sbagliate", all, 0);
+    UI.scale = 1;
+    auto read = [](const wchar_t* t) { float v = 7; edgeRead(t, ui::COL_MIN, ui::COL_MAX, v); return v; };
+    mpCheck("il numero intero di una versione di prima", read(L"150") == 150);
+    mpCheck("un numero fuori misura o rovinato non vale", read(L"47") == 7 && read(L"4001") == 7 && read(L"abc") == 7 && read(L"") == 7 && read(L"nan") == 7);
+    mpCheck("un intero si scrive intero", edgeText(150) == "150" && edgeText(380.3f) == "380.3" && edgeText(100) == "100");
+    UI.scale = was;
+    UI.sidebar.width = ui::SIDE_W;
+}
+
+// --- --prova-dati ------------------------------------------------------------------------------------
+// I dati sono di chi sta usando il PC (core/utente.cpp). Un processo per caso, perché chi è si decide una volta: senza
+// argomento li lancia tutti, e l'uscita è quanti controlli non vanno. Niente di vero: una cartella temporanea con due
+// profili (amministratore, l'account del processo; persona, chi usa il PC) e un'esca dove i collegamenti portano; il
+// registro è una chiave che sparisce alla fine, al posto di HKCU, HKLM e HKEY_USERS di questo processo
+static const wchar_t* const kDpCases[] = { L"stesso", L"diritti", L"altro", L"prima", L"nessuno", L"negata", L"registro", L"registro-assente", L"spostata",
+                                           L"giunzione", L"giunzione-sopra", L"collegamenti", L"lento", L"esca-vuota", L"diritti-giunzione", L"lontano", L"nome", L"nome-ignoto", L"giunzione-pendente" };
+static std::string g_dpCase;
+static int g_dpBad = 0;
+static void dpCheck(const char* what, bool ok) {
+    if (!ok) g_dpBad++;
+    hitchLogCount(("prova dati: " + g_dpCase + ", " + what).c_str(), ok ? 1u : 0u, 0);
+}
+static DWORD dpRun(std::wstring cmd) { // senza finestra; l'uscita del programma
+    STARTUPINFOW si = { sizeof(si) };
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) return 1000;
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1000;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    return code;
+}
+static void dpDeny(const std::wstring& path, bool deny, const std::wstring& sid) {
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    std::wstring text = deny ? L"D:P(D;;0x1000ff;;;" + sid + L")(A;;FA;;;" + sid + L")" : L"D:P(A;OICI;FA;;;" + sid + L")";
+    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(text.c_str(), SDDL_REVISION_1, &sd, nullptr)) {
+        SetFileSecurityW(path.c_str(), DACL_SECURITY_INFORMATION, sd);
+        LocalFree(sd);
+    }
+}
+static void dpReg(HKEY root, const std::wstring& key, const wchar_t* name, const std::wstring* text, DWORD num) {
+    HKEY k;
+    if (RegCreateKeyExW(root, key.c_str(), 0, nullptr, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, nullptr, &k, nullptr)) return;
+    if (text) RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)text->c_str(), (DWORD)((text->size() + 1) * 2));
+    else RegSetValueExW(k, name, 0, REG_DWORD, (const BYTE*)&num, sizeof(num));
+    RegCloseKey(k);
+}
+// Una cartella vuota diventa una giunzione verso to senza spostarla, come può fare un programma senza diritti
+static bool dpTurn(const std::wstring& dir, const std::wstring& to) {
+    struct { ULONG tag; USHORT len, pad, subOff, subLen, printOff, printLen; wchar_t path[600]; } r = {}; // REPARSE_DATA_BUFFER, che è solo nel DDK
+    const std::wstring nt = L"\\??\\" + to;
+    r.tag = IO_REPARSE_TAG_MOUNT_POINT;
+    r.subLen = (USHORT)(nt.size() * 2);
+    r.printOff = (USHORT)(r.subLen + 2);
+    r.len = (USHORT)(8 + r.printOff + 2);
+    memcpy(r.path, nt.c_str(), r.subLen);
+    HANDLE h = CreateFileW(dir.c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    DWORD n;
+    bool ok = h != INVALID_HANDLE_VALUE && DeviceIoControl(h, 0x000900A4 /* FSCTL_SET_REPARSE_POINT */, &r, r.len + 8u, nullptr, 0, &n, nullptr);
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    return ok;
+}
+static void dpCase(const std::wstring& which) {
+    g_dpCase = toUtf8(which);
+    auto is = [&](const wchar_t* n) { return which == n; };
+    const bool same = is(L"stesso") || is(L"diritti") || is(L"diritti-giunzione") || is(L"nome"), none = is(L"nessuno") || is(L"nome-ignoto");
+    auto junction = [](const std::wstring& at, const std::wstring& to) {
+        wchar_t sys[MAX_PATH];
+        GetSystemDirectoryW(sys, MAX_PATH);
+        return dpRun(std::wstring(sys) + L"\\cmd.exe /d /c mklink /J \"" + at + L"\" \"" + to + L"\"") == 0;
+    };
+    wchar_t tmp[MAX_PATH], tmpLong[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    GetLongPathNameW(tmp, tmpLong, MAX_PATH);
+    const std::wstring root = std::wstring(tmpLong) + L"z-prova-dati-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring admin = root + L"\\amministratore", profile = root + L"\\persona", roam = profile + L"\\AppData\\Roaming", bait = root + L"\\esca";
+    const std::wstring his = roam + L"\\" ZF_ID, mine = admin + L"\\" ZF_ID, file = L"\\impostazioni.txt";
+    const std::wstring pidTmp = L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp", staged = L"\\" ZF_FILE L".nuovo-1.exe";
+    for (const std::wstring& d : { root, admin, mine, profile, profile + L"\\AppData", bait, bait + L"\\" ZF_ID }) CreateDirectoryW(d.c_str(), nullptr);
+    if (!is(L"giunzione-sopra")) CreateDirectoryW(roam.c_str(), nullptr);
+    const std::string adminText = "dimensione=20\r\n", hisText = "dimensione=16\r\n", baitText = "dimensione=18\r\nsegreto=esca\r\n";
+    const std::wstring away = root + L"\\altrove"; // chi usa il PC ha spostato la cartella su un altro disco: con i diritti si segue
+    bool moved = true;
+    if (is(L"diritti-giunzione")) {
+        CreateDirectoryW(away.c_str(), nullptr);
+        RemoveDirectoryW(mine.c_str());
+        moved = junction(mine, away);
+    }
+    lpWrite(mine + file, adminText);
+    SetEnvironmentVariableW(L"APPDATA", admin.c_str());
+
+    // Il registro finto: il tema dell'amministratore è scuro, quello di chi usa il PC chiaro
+    HANDLE tok;
+    union { TOKEN_USER u; BYTE b[256]; } who;
+    DWORD n;
+    OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok);
+    GetTokenInformation(tok, TokenUser, &who, sizeof(who), &n);
+    CloseHandle(tok);
+    LPWSTR s;
+    ConvertSidToStringSidW(who.u.User.Sid, &s);
+    const std::wstring sid = s, base = L"Software\\z-t-prova\\motore-" + std::to_wstring(GetCurrentProcessId());
+    LocalFree(s);
+    const std::wstring theme = L"\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    dpCheck("le variabili del sistema si sciolgono", userExpandSystem(L"%SystemDrive%\\x").find(L'%') == std::wstring::npos);
+    HKEY real, over[3] = {};
+    RegOpenCurrentUser(KEY_ALL_ACCESS, &real);
+    dpReg(real, base + L"\\HKCU" + theme, L"AppsUseLightTheme", nullptr, 0);
+    if (!is(L"registro-assente")) dpReg(real, base + L"\\HKU\\" + sid + theme, L"AppsUseLightTheme", nullptr, 1);
+    HKEY shut = nullptr; // il registro negato: la chiave si riapre a chi la deve togliere alla fine
+    auto shutSet = [&](const std::wstring& text) {
+        PSECURITY_DESCRIPTOR sd = nullptr;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(text.c_str(), SDDL_REVISION_1, &sd, nullptr)) return false;
+        const bool ok = !RegSetKeySecurity(shut, DACL_SECURITY_INFORMATION, sd);
+        LocalFree(sd);
+        return ok;
+    };
+    if (is(L"registro")) {
+        RegOpenKeyExW(real, (base + L"\\HKU\\" + sid + theme).c_str(), 0, KEY_ALL_ACCESS, &shut);
+        dpCheck("registro negato preparato", shutSet(L"D:P(D;;KR;;;" + sid + L")"));
+    }
+    std::wstring claimed = is(L"spostata") ? bait : roam;
+    dpReg(real, base + L"\\HKU\\" + sid + L"\\Volatile Environment", L"APPDATA", &claimed, 0);
+    dpReg(real, base + L"\\HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\" + sid, L"ProfileImagePath", &profile, 0);
+    const wchar_t* const names[] = { L"\\HKCU", L"\\HKU", L"\\HKLM" };
+    const HKEY roots[] = { HKEY_CURRENT_USER, HKEY_USERS, HKEY_LOCAL_MACHINE };
+    bool fake = true;
+    for (int i = 0; i < 3; i++) fake = fake && !RegOpenKeyExW(real, (base + names[i]).c_str(), 0, KEY_ALL_ACCESS, &over[i]) && !RegOverridePredefKey(roots[i], over[i]);
+    dpCheck("registro finto", fake);
+    if (!fake) { logFlush(); ExitProcess(1); } // con quello vero si scriverebbe nel profilo vero
+
+    // Ciò che si trova chi apre l'app
+    const std::wstring his2 = same ? mine : his;
+    bool link = moved;
+    lpWrite(bait + L"\\" ZF_ID + file, baitText);
+    lpWrite(bait + L"\\" ZF_ID + staged, baitText);
+    lpWrite(bait + L"\\" ZF_ID L"\\riavvio-1.txt", baitText);
+    if (is(L"giunzione") || is(L"esca-vuota")) link = junction(his, is(L"giunzione") ? bait + L"\\" ZF_ID : bait);
+    else if (is(L"giunzione-sopra")) link = junction(roam, bait);
+    else if (is(L"giunzione-pendente")) link = junction(his, bait + L"\\nuova"); // che non c'è: creare la cartella dei dati la farebbe nascere
+    else if (!same && !is(L"prima")) {
+        CreateDirectoryW(his.c_str(), nullptr);
+        lpWrite(his + file, hisText);
+        lpWrite(his + staged, "x");
+        lpWrite(his + L"\\riavvio-1.txt", "x");
+    }
+    dpCheck("preparata", link);
+    bool symbolic = false;
+    if (is(L"collegamenti")) { // il temporaneo di questo processo è già lì, ed è un secondo nome dell'esca
+        dpCheck("collegamento fisico preparato", CreateHardLinkW((his + file + pidTmp).c_str(), (bait + L"\\" ZF_ID + file).c_str(), nullptr) != 0);
+        symbolic = CreateSymbolicLinkW((his + L"\\simbolico.txt").c_str(), (bait + L"\\" ZF_ID + file).c_str(), 2 /* SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE */) != 0;
+        hitchLogCount("prova dati: collegamenti, collegamento simbolico provato (0: Windows non lo lascia creare)", symbolic, 0);
+    }
+    if (is(L"negata")) dpDeny(his, true, sid);
+
+    wchar_t name[256] = L"";
+    DWORD nameLen = _countof(name);
+    GetUserNameW(name, &nameLen);
+    g_devUserName = is(L"nome") ? name : L"z-nessuno-con-questo-nome"; // senza il dominio: un altro nome, lo stesso SID
+    g_devUser = is(L"stesso") ? DEVU_NO : is(L"nome") || is(L"nome-ignoto") ? DEVU_NAME : same ? DEVU_PLAIN : none ? DEVU_NONE : DEVU_OTHER;
+    if (is(L"lento")) g_devUserWait = 700;
+    if (is(L"lontano")) g_devUserWait = ui::DATA_WHO_WAIT + 2000;
+    dpCheck("tema provvisorio, quello del processo", !dataUserNow() && !themeSystemLight());
+    double t0 = nowMs();
+    themeStart();
+    dpCheck("il tema all'avvio non aspetta", nowMs() - t0 < 100);
+    if (is(L"lontano")) { // chiusa subito, con una scrittura in coda e una già partita
+        saveDataAsync(L"altro.txt", "prima");
+        t0 = nowMs();
+        saveFlush();
+        InterlockedExchange(&g_updSwap, 0);
+        saveFlush(); // un'app può chiamarla due volte (in [z]f la finestra e il main)
+        InterlockedExchange(&g_updSwap, 0);
+        dpCheck("la chiusura non aspetta il dominio", nowMs() - t0 < ui::DATA_WHO_WAIT + 500 && !dataUserNow());
+    }
+
+    // La lettura: di chi usa il PC, o niente
+    const bool refused = none || is(L"negata") || is(L"spostata") || is(L"giunzione") || is(L"giunzione-sopra") || is(L"esca-vuota") || is(L"giunzione-pendente");
+    lpFresh();
+    std::vector<std::wstring> lines;
+    dataUser(); // la domanda a Windows non entra nella misura dei tentativi
+    t0 = nowMs();
+    bool read = settingsRead(lines);
+    if (refused && !is(L"negata")) dpCheck("rifiutata subito, senza riprovare", nowMs() - t0 < ui::SAVE_RETRY * (ui::SAVE_TRIES - 1));
+    dpCheck("letta solo se si può", read == !refused && (!refused || lines.empty()));
+    settingsLoaded(lines, read);
+    dpCheck("le impostazioni sono le sue", F.px == (same ? 20 : refused || is(L"prima") ? ui::FONT_PX : 16));
+    dpCheck("il tema è il suo", themeSystemLight() == !(same || none || is(L"registro") || is(L"registro-assente")));
+    if (none) dpCheck("nessun percorso", zfDataPath(L"x").empty() && dataUser().err == USER_UNKNOWN);
+
+    if (is(L"diritti")) { // dentro la porta il thread non ha i diritti, fuori sì
+        auto level = [](bool& on) {
+            HANDLE t = nullptr;
+            on = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY | TOKEN_DUPLICATE, TRUE, &t) != 0;
+            if (!on) return 0ul;
+            union { TOKEN_MANDATORY_LABEL l; BYTE b[128]; } il;
+            DWORD m = 0, r = 0;
+            if (GetTokenInformation(t, TokenIntegrityLevel, &il, sizeof(il), &m)) r = *GetSidSubAuthority(il.l.Label.Sid, 0);
+            BOOL adm = TRUE;
+            BYTE asid[SECURITY_MAX_SID_SIZE];
+            DWORD al = sizeof(asid);
+            HANDLE chk = nullptr;
+            if (CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, asid, &al) && DuplicateToken(t, SecurityIdentification, &chk)) CheckTokenMembership(chk, asid, &adm);
+            if (chk) CloseHandle(chk);
+            CloseHandle(t);
+            return adm ? 0ul : r;
+        };
+        bool in, out;
+        DWORD il;
+        { DataIo io(DATA_READ); il = level(in); SetLastError(1234); }
+        dpCheck("l'errore di prima resta", GetLastError() == 1234);
+        dpCheck("dentro: integrità media, non amministratore", in && il == SECURITY_MANDATORY_MEDIUM_RID);
+        level(out);
+        dpCheck("fuori: il token del processo", !out);
+        {
+            DataIo a(DATA_READ);
+            { DataIo b(DATA_READ); }
+            level(in);
+        }
+        level(out);
+        dpCheck("una porta dentro l'altra: i diritti tornano solo alla fine", in && !out);
+    }
+    if (is(L"altro")) { // finché è aperta nessuno la sposta
+        {
+            DataIo io(DATA_WRITE);
+            dpCheck("tenuta ferma: non si rinomina", !io.err && !MoveFileW(his.c_str(), (his + L"2").c_str()) && !MoveFileW(roam.c_str(), (roam + L"2").c_str()));
+        }
+        dpCheck("poi si può", MoveFileW(his.c_str(), (his + L"2").c_str()) && MoveFileW((his + L"2").c_str(), his.c_str()));
+    }
+    if (is(L"prima")) { // la cartella appena creata è vuota: finché la si tiene non diventa una giunzione
+        {
+            DataIo io(DATA_WRITE);
+            dpCheck("tenuta ferma: non diventa una giunzione", !io.err && !dpTurn(his, bait));
+        }
+        WIN32_FIND_DATAW fd;
+        HANDLE f = FindFirstFileW((his + L"\\*").c_str(), &fd);
+        int files = 0;
+        if (f != INVALID_HANDLE_VALUE) {
+            do files += !(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY); while (FindNextFileW(f, &fd));
+            FindClose(f);
+        }
+        dpCheck("e non ci resta niente", !files);
+        dpCheck("poi lo può diventare", dpTurn(his, bait) && RemoveDirectoryW(his.c_str()) && CreateDirectoryW(his.c_str(), nullptr));
+    }
+    if (is(L"collegamenti")) {
+        std::vector<std::wstring> l;
+        dpCheck("collegamento fisico da leggere preparato", CreateHardLinkW((his + L"\\fisico.txt").c_str(), (bait + L"\\" ZF_ID + file).c_str(), nullptr) != 0);
+        dpCheck("un secondo nome di un altro file non si legge", !readDataLines(L"fisico.txt", l) && GetLastError() == DATA_ELSEWHERE && l.empty());
+    }
+    if (symbolic) {
+        std::vector<std::wstring> l;
+        dpCheck("un collegamento simbolico al posto del file non si legge", !readDataLines(L"simbolico.txt", l) && GetLastError() == DATA_ELSEWHERE && l.empty());
+    }
+
+    // La scrittura
+    F.px = 24;
+    lpSave();
+    saveDataAsync(L"altro.txt", "prova");
+    saveFlush();
+    InterlockedExchange(&g_updSwap, 0);
+    if (is(L"negata")) dpDeny(his, false, sid);
+    const bool wrote = lpRead(his2 + file).find("dimensione=24") != std::string::npos && lpRead(his2 + L"\\altro.txt") == "prova";
+    if (refused) dpCheck("non scritta", !wrote && (is(L"negata") || is(L"spostata") ? lpRead(his + file) == hisText : true) && !lpExists(mine + L"\\altro.txt"));
+    else dpCheck("scritta da lui", wrote && !lpExists(his2 + file + pidTmp));
+    if (!same) dpCheck("quelle dell'amministratore intatte", lpRead(mine + file) == adminText && !lpExists(mine + L"\\altro.txt"));
+
+    // L'exe in attesa, la pulizia, il file del riavvio
+    if (is(L"negata")) dpDeny(his, true, sid);
+    UpdJob j{ 0, false, false, L"" };
+    const uint8_t digest[32] = {};
+    bool put = updStage(&j, "exe", digest);
+    dpCheck("l'exe in attesa solo da lui", put == !refused && (!put || j.staged == updStagedPath()));
+    if (j.hold) CloseHandle(j.hold);
+    dataDelete(L"riavvio-1.txt");
+    CreateDirectoryW((root + L"\\exe").c_str(), nullptr);
+    updCleanRun(std::unique_ptr<UpdClean>(new UpdClean{ nullptr, root + L"\\exe\\x.exe", 0 }));
+    if (is(L"negata")) dpDeny(his, false, sid);
+    if (!refused) dpCheck("pulizia fatta", !lpExists(his2 + staged) && !lpExists(his2 + L"\\riavvio-1.txt") && !lpExists(j.staged));
+    dpCheck("l'esca è intatta", lpRead(bait + L"\\" ZF_ID + file) == baitText && lpRead(bait + L"\\" ZF_ID + staged) == baitText &&
+            lpRead(bait + L"\\" ZF_ID L"\\riavvio-1.txt") == baitText && !lpExists(bait + L"\\" ZF_ID L"\\altro.txt") &&
+            !lpExists(bait + file) && !lpExists(bait + L"\\nuova") && !lpExists(bait + L"\\altro.txt"));
+
+    for (int i = 0; i < 3; i++) { RegOverridePredefKey(roots[i], nullptr); RegCloseKey(over[i]); }
+    if (shut) { shutSet(L"D:(A;;KA;;;" + sid + L")"); RegCloseKey(shut); }
+    RegDeleteTreeW(real, base.c_str());
+    RegDeleteKeyW(real, base.c_str());
+    RegDeleteKeyW(real, L"Software\\z-t-prova"); // solo se vuota
+    RegCloseKey(real);
+    // I collegamenti prima, senza entrarci: RemoveDirectory toglie la giunzione, non ciò a cui porta
+    if (is(L"giunzione") || is(L"esca-vuota") || is(L"giunzione-pendente")) RemoveDirectoryW(his.c_str());
+    RemoveDirectoryW((bait + L"\\nuova").c_str()); // se è nata per sbaglio
+    if (is(L"giunzione-sopra")) RemoveDirectoryW(roam.c_str());
+    if (is(L"diritti-giunzione")) RemoveDirectoryW(mine.c_str());
+    for (const std::wstring& d : { mine, away, his, bait + L"\\" ZF_ID, bait, root + L"\\exe" }) { lpClear(d); RemoveDirectoryW(d.c_str()); }
+    for (const std::wstring& d : { roam, profile + L"\\AppData", profile, admin, root }) RemoveDirectoryW(d.c_str());
+    dpCheck("niente lasciato in giro", !lpExists(root));
+}
+static int dpAll() {
+    int bad = 0;
+    for (const wchar_t* c : kDpCases) {
+        DWORD r = dpRun(L"\"" + exePath() + L"\" --prova-dati=" + c);
+        if (r) hitchLogCount(("prova dati: " + toUtf8(c) + ", controlli che non vanno").c_str(), r, 0);
+        bad += (int)r;
+    }
+    hitchLogCount("prova dati: in tutto, controlli che non vanno", (unsigned)bad, 0);
+    return bad;
+}
+
 // --- avvio (core/avvio.cpp) -----------------------------------------------------------------------
 // --prova-scrittura-vuota (prompt 150): senza cartella dei dati (APPDATA tolta) una scrittura con MergeWrite
 // dice comunque l'esito, done(false) senza make; e il registro ha una riga sola per nome finché l'esito non
@@ -2883,7 +3290,7 @@ static void filterDrawProbe() {
         b.fltFocus = focus;
         tableFilterSync(b, st);
         g_fltAway = away == 1 ? &b : away == 2 ? static_cast<const TableFilterBar*>(&M) : nullptr;
-        tableFilterBarDraw(b, st, M, M.listR, y0, 0, true, false);
+        tableFilterBarDraw(b, st, M, st.view.size(), M.listR, y0, 0, true, false);
         g_fltAway = nullptr;
         return b;
     };
@@ -2893,6 +3300,16 @@ static void filterDrawProbe() {
     ok("prova filtro: stretto con posto per il testo, la × c'è", w.fltClearW == fh);
     ok("prova filtro: un pixel meno, la × sparisce", n.fltW == need - 1 && n.fltClearW == 0);
     ok("prova filtro: al minimo del campo la × non c'è", tiny.fltW > 0 && tiny.fltClearW == 0);
+    // Il suggerimento conta le righe dell'app, non quelle della vista (che qui ci sono): zero, nessun testo
+    st.filter.clear();
+    auto hintQuads = [&](size_t count) {
+        TableFilterBar b = M;
+        b.fltFocus = false;
+        const int from = G.base + G.nq;
+        tableFilterBarDraw(b, st, M, count, M.listR, y0, 0, true, false);
+        return G.base + G.nq - from;
+    };
+    ok("prova filtro: il suggerimento conta le righe che dice l'app", !st.view.empty() && hintQuads(5) > hintQuads(0) && hintQuads(290) == hintQuads(5) + 2);
     st.filter.clear(); // il tooltip c'è anche a campo vuoto: nomina la × solo se ci starebbe
     ok("prova filtro: vuoto, posto per la × solo se ci starebbe", draw(need, false).fltClearFits && !draw(need - 1, false).fltClearFits);
     st.filter = L"abc";
@@ -3357,6 +3774,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     g_qpcFreq = (double)f.QuadPart;
     bool writeEmpty = false, wordRows = false; // --prova-scrittura-vuota, --parola
     bool readsRun = false; // --prova-letture (prompt 235)
+    bool edgeRun = false;  // --prova-misure
+    bool dataAll = false;  // --prova-dati, --prova-dati=<caso>
+    std::wstring dataCase;
     bool colProbe = false; // --prova-colonne
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
@@ -3418,6 +3838,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-scrittura-vuota")) writeEmpty = true;
         if (!wcscmp(__wargv[i], L"--prova-letture")) readsRun = true;
+        if (!wcscmp(__wargv[i], L"--prova-misure")) edgeRun = true;
+        if (!wcscmp(__wargv[i], L"--prova-dati")) dataAll = true;
+        if (!wcsncmp(__wargv[i], L"--prova-dati=", 13)) dataCase = __wargv[i] + 13;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
         if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
     }
@@ -3443,6 +3866,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         }
         int r = trayRun();
         return g_traySoloFail ? 1 : r;
+    }
+    if (dataAll) {
+        int bad = dpAll();
+        logFlush();
+        return bad;
+    }
+    if (!dataCase.empty()) { // prima di themeStart: di chi sono i dati si decide una volta per processo
+        saveInit();
+        winsInit();
+        t_mini = new Mini();
+        tableWinInit(kCols, *t_mini);
+        t_ui = t_mini;
+        coreStateNew();
+        dpCase(dataCase);
+        logFlush();
+        return g_dpBad;
     }
     d3dPreloadStart();
     enableDpiAwareness();
@@ -3484,6 +3923,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (readsRun) { // senza finestra né Direct3D
         winsInit();
         readsProbe();
+        logFlush();
+        return 0;
+    }
+    if (edgeRun) {
+        hintProbe();
+        placeProbe();
+        edgeProbe();
         logFlush();
         return 0;
     }
@@ -4042,7 +4488,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 hitchLog("prova aggiornamento: stato", (unsigned)updRead(), 0);
                 hitchLog("prova aggiornamento: winhttp.dll caricata", GetModuleHandleW(L"winhttp.dll") ? 1u : 0u, 0); // da una cartella: 0
                 { // lo stesso nella cartella dei dati: con l'exe in una cartella protetta il registro, accanto all'exe, non si scrive
-                    std::wstring dir = updDataDir();
+                    std::wstring dir = updDataDir(); // senza DataIo, come in notice
                     char b[160];
                     int n = snprintf(b, sizeof b, "prova aggiornamento: stato 0x%x\nprova aggiornamento: winhttp.dll caricata 0x%x\n",
                                      (unsigned)updRead(), GetModuleHandleW(L"winhttp.dll") ? 1u : 0u);
