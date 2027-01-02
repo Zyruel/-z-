@@ -1024,12 +1024,12 @@ static void updRestartAll();
 }
 
 // L'avviso di una versione nuova: il motore dice che cosa è pronto, l'app dove si clicca (appUpdatePlace). Vuoto negli
-// altri stati
+// altri stati. Il posto viene prima del resto: in una finestra stretta l'avviso si tronca in fondo
 static std::wstring updNewText(const UpdJob& j) {
     const std::wstring v = std::wstring(ZF_NAME L" ") + j.version, place = appUpdatePlace();
-    if (j.st == UP_READY) return v + L" è pronto: parte al prossimo avvio, o subito " + place;
-    if (j.st == UP_ADMIN) return v + L" è pronto: per metterlo serve il consenso di amministratore, " + place;
-    if (j.st == UP_MANUAL) return L"C'è " + v + L", ma " + j.err + L": si scarica " + place;
+    if (j.st == UP_READY) return v + L" è pronto: parte subito " + place + L", o al prossimo avvio";
+    if (j.st == UP_ADMIN) return v + L" è pronto: si mette " + place + L", con il consenso di amministratore";
+    if (j.st == UP_MANUAL) return L"C'è " + v + L": si scarica " + place + L" (" + j.err + L")";
     return std::wstring();
 }
 

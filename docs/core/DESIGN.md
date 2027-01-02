@@ -352,8 +352,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
       linea `C_LINE` sopra, continua con quella delle barre in fondo; le voci finiscono sopra e la
       barra copre ciò che scorre sotto. ⚙ a sinistra, `IC_SETTINGS` in `C_TEXT`, con il fondo
       `C_HOVER_STRONG` in dissolvenza sotto il mouse (come i pulsanti della barra del titolo); il
-      pallino `C_ACCENT` se c'è una versione nuova pronta; il tooltip "Opzioni" con la scorciatoia
-      dell'app e, col pallino, che cosa c'è da fare;
+      pallino `C_ACCENT` se c'è una versione nuova pronta; il tooltip "Opzioni" (in un'app senza
+      opzioni dice ciò che ⚙ apre) con la scorciatoia dell'app e, col pallino, che cosa c'è da fare;
     - **banda** a barra nascosta: una colonna larga quanto un pulsante della barra del titolo
       (`UI.tabH`), superficie e bordo della barra, ⚙ in fondo nello stesso punto; niente voci né
       bordo da trascinare. In alto lo spazio è dell'app, per i pulsanti che ci disegna; il
@@ -720,8 +720,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     dell'aggiornamento (cliccabile, vedi `docs/z-f/DESIGN.md` §7, "Versione e aggiornamento"). La
     riga è del motore (`updRowLayout`, `updRowDraw`, `updRowAt`, `updClick`, `updOpenRelease`): un'app
     senza pannello delle opzioni la mette in un pannellino suo sopra il ⚙. Gli avvisi di una versione
-    nuova dicono il posto in cui si clicca in quell'app (`appUpdatePlace`, in [z]f "dalle opzioni"):
-    "… parte al prossimo avvio, o subito dalle opzioni";
+    nuova dicono il posto in cui si clicca in quell'app (`appUpdatePlace`, in [z]f "dalle opzioni"),
+    prima del resto perché in una finestra stretta l'avviso si tronca in fondo: "… è pronto: parte
+    subito dalle opzioni, o al prossimo avvio". *Proposta* l'ordine;
   - si chiude con Esc (prima svuota la ricerca), con la × o cliccando fuori.
 - **Titolo che apre e chiude** (`drawFoldArrow`, `drawFoldName`, `drawFold`, `core/draw.cpp`):
   l'intestazione di un gruppo della tabella, il titolo di una sezione della barra laterale, un titolo
