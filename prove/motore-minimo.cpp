@@ -166,7 +166,7 @@
 //     e senza (round 2, updOrphan: 2 in tutto), e updSwapRunning torna 0; con una seconda finestra del
 //     processo (1 e 2 messaggi) e una già distrutta ancora nell'elenco (nessun danno)
 //   - --prova-misure: niente finestra; una larghezza trascinata riapre con gli stessi pixel, da 100% a 300% («…
-//     sbagliate» 0), il suggerimento del campo del filtro («prova misure: …», 1)
+//     sbagliate» 0), il suggerimento del campo del filtro e gli avvisi di una versione nuova («prova misure: …», 1)
 // Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -2305,6 +2305,8 @@ static void appFontSize(int px) { F.px = px; fontCreate(UI.scale); layout(); }
 static bool appSlowPath(const std::wstring&) { return false; } // qui nessun aggiornamento lo chiede
 static std::string appRestartSave() { return std::string(); }
 static std::wstring appRestartArgs() { return std::wstring(); }
+static const wchar_t* g_updPlace = L"dal pannello di prova"; // --prova-misure lo cambia
+static const wchar_t* appUpdatePlace() { return g_updPlace; }
 static volatile LONG g_swapEnded = 0; // --prova-scambio: quante volte è arrivato il richiamo (in [z]f closeIfIdle)
 static void appUpdateSwapEnded() { InterlockedIncrement(&g_swapEnded); }
 // --prova-scambio: una seconda finestra del processo (nascosta, senza messaggi dell'app) che conta il messaggio da sé
@@ -2785,6 +2787,24 @@ static void hintProbe() {
     std::wstring longWord(200, L'x');
     b.fltMany = longWord.c_str();
     mpCheck("suggerimento, parola troppo lunga", hint(2, false).size() == 95);
+}
+// Gli avvisi di una versione nuova: il posto è quello dell'app
+static void placeProbe() {
+    UpdJob j{ 0, false, false, L"" };
+    j.version = L"1.2.0";
+    j.err = L"motivo";
+    for (const wchar_t* place : { L"dalle opzioni", L"da un altro posto" }) {
+        g_updPlace = place;
+        const std::wstring end = std::wstring(L" ") + place, v = ZF_NAME L" 1.2.0";
+        j.st = UP_READY;
+        mpCheck("avviso, pronto", updNewText(j) == v + L" è pronto: parte al prossimo avvio, o subito" + end);
+        j.st = UP_ADMIN;
+        mpCheck("avviso, serve il consenso", updNewText(j) == v + L" è pronto: per metterlo serve il consenso di amministratore," + end);
+        j.st = UP_MANUAL;
+        mpCheck("avviso, da scaricare", updNewText(j) == L"C'è " + v + L", ma motivo: si scarica" + end);
+        j.st = UP_CURRENT;
+        mpCheck("avviso, negli altri stati niente", updNewText(j).empty());
+    }
 }
 // Senza finestra: ciò che si è scelto trascinando un bordo riapre con gli stessi pixel (tableEdgeSet,
 // edgeText, edgeRead), a ogni scala. Una riga per caso, col numero dei casi sbagliati: 0 se va
@@ -3581,6 +3601,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     }
     if (edgeRun) {
         hintProbe();
+        placeProbe();
         edgeProbe();
         logFlush();
         return 0;

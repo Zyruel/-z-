@@ -113,7 +113,8 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
     misura delle icone della shell `iconSetScaled` (al cambio di DPI la rifà il motore);
   - la riga della versione (`core/update.cpp`): `updRowLayout`/`updRowDraw`/`updRowAt`, con il
     clic sulla versione `updOpenRelease` (le novità) e sul glifo `updClick` (aggiorna, apre la
-    Release o controlla): non si riscrivono in un'app;
+    Release o controlla): non si riscrivono in un'app; dove sta lo dice l'app agli avvisi
+    (`appUpdatePlace`);
   - l'aggiornamento (`core/update.cpp`): `updCheck`, `drawUpdateIcon`, il riavvio di tutte le
     finestre (`updRestartAll`, `restartLaunch`, con `appRestartSave`/`appRestartArgs`); nomi e tag
     da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`);

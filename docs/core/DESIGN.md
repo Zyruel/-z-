@@ -719,7 +719,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - in fondo la versione in `C_DIM` (collegamento alla sua Release), seguita dall'icona di stato
     dell'aggiornamento (cliccabile, vedi `docs/z-f/DESIGN.md` §7, "Versione e aggiornamento"). La
     riga è del motore (`updRowLayout`, `updRowDraw`, `updRowAt`, `updClick`, `updOpenRelease`): un'app
-    senza pannello delle opzioni la mette in un pannellino suo sopra il ⚙;
+    senza pannello delle opzioni la mette in un pannellino suo sopra il ⚙. Gli avvisi di una versione
+    nuova dicono il posto in cui si clicca in quell'app (`appUpdatePlace`, in [z]f "dalle opzioni"):
+    "… parte al prossimo avvio, o subito dalle opzioni";
   - si chiude con Esc (prima svuota la ricerca), con la × o cliccando fuori.
 - **Titolo che apre e chiude** (`drawFoldArrow`, `drawFoldName`, `drawFold`, `core/draw.cpp`):
   l'intestazione di un gruppo della tabella, il titolo di una sezione della barra laterale, un titolo
