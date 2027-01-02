@@ -565,7 +565,10 @@ static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     const bool nc = msg == WM_NCLBUTTONDOWN || msg == WM_NCMBUTTONDOWN || msg == WM_NCRBUTTONDOWN;
     const bool press = nc || side || second || msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_MBUTTONDOWN;
     // Non un modificatore da solo: con Ctrl o Maiusc tenuti la ripetizione arriva fra la pressione e il rilascio
-    if (!second && (press || ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && !keyIsModifier(wp)))) renameForget();
+    if (!second && (press || ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && !keyIsModifier(wp)))) {
+        renameForget();
+        A.startHold = false; // da qui un'informazione può essere la risposta a questo gesto: copre l'errore dell'avvio (notice)
+    }
     if (press && !gestureBusy() && !(msg == WM_LBUTTONDBLCLK && nowMs() - g_menuClickAt < GetDoubleClickTime())) {
         const int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         const TextField* f = nc || side || statsAt(x, y) ? nullptr : fieldAt(x, y);
@@ -1502,9 +1505,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_OPENTAB: {
         std::wstring* p = (std::wstring*)lp;
         renameForget(); // arriva da un thread (la cartella delle impostazioni): non è il clic che ha confermato un nome
-        // USER_UNKNOWN non è un codice di Windows: il numero non direbbe niente
-        if ((DWORD)wp == USER_UNKNOWN) notice(std::wstring(kSettingsDirFail) + L": Windows non dice chi sta usando il PC", false);
-        else if (wp) notice(std::wstring(kSettingsDirFail) + L" (codice " + std::to_wstring((DWORD)wp) + L")", false);
+        if (wp) notice(std::wstring(kSettingsDirFail) + L": " + dataWhy((DWORD)wp), false);
         else tabNew(*p, true);
         delete p;
         return 0;

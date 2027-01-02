@@ -1233,9 +1233,14 @@ static void viewsLoaded(const std::vector<std::wstring>& lines) {
         if (!A.viewFolders.count(k)) A.viewFolders[k] = { n - i, z, g };
     }
     A.viewUse = std::max(A.viewUse, n);
-    A.viewsReady = true;
     for (const std::wstring& k : early) A.viewFolders[k].use = ++A.viewUse;
-    if (!early.empty() || old) viewsSave();
+    // La misura delle righe "griglia" sta in impostazioni.txt: se non si è letto è quella predefinita, e riscriverle
+    // perderebbe quella vera. Valgono come non lette: viewsReady resta falso, e viewsSave non scrive
+    if (old && A.setBad) dataUnread(L"viste");
+    else {
+        A.viewsReady = true;
+        if (!early.empty() || old) viewsSave();
+    }
     if (A.cur && A.zoom == ZOOM_DETAILS && A.groupCol < 0) { // la prima cartella è arrivata prima del file
         int g, z = viewZoomOf(A.cur->path, &g);
         if (z != ZOOM_DETAILS || g >= 0) viewApply(z, g);

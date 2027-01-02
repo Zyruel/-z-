@@ -491,7 +491,16 @@ struct App : UiState, PaneState, TableWin {
     DWORD favOpenErr = 0;
     bool favsReady = false;          // preferiti letti dal file (o creati al primo avvio)
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
-    std::vector<std::wstring> unread; // i file dei dati che ci sono e non si sono letti, per l'avviso ("viste", "recenti"): dataUnread, sidebar.cpp
+    // L'avviso degli errori dell'avvio (sidebar.cpp, startErrShow). unread: i file dei dati che ci sono e non si sono
+    // letti ("viste", "recenti"), con l'avviso di quando è uno solo; startErrs: le altre frasi, finché non scade
+    struct Unread { std::wstring what, alone; };
+    std::vector<Unread> unread;
+    std::vector<std::wstring> startErrs;
+    std::wstring startNote;           // il testo dell'ultimo, per sapere se è ancora quello nella barra
+    double startUntil = 0;
+    bool startHold = false;           // nessun tasto né clic da quando è comparso: un'informazione non lo copre (notice)
+    std::wstring favsUnread;          // preferiti.txt non letto: la sua frase (vuota: letto)
+    std::wstring restartUnread;       // riavvio-<pid>.txt non letto, lo stesso: lo rilegge sideRun
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
 
     // Le colonne della finestra (larghezze scelte, quelle da mostrare, bordi, imbuto) sono nella base
@@ -880,6 +889,8 @@ static void renameApply(const std::wstring& from, const std::wstring& to, bool o
 static void pasteFiles(const std::wstring& dest = L""); // fileops.cpp: incolla i file degli appunti (vuoto: cartella aperta)
 static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path, DWORD fx, POINTL pt, HRESULT& hr); // drag.cpp: rilascio alla shell, su un thread
 static const wchar_t* errWhy(DWORD err);          // fileops.cpp: perché un elemento non si è potuto usare, per gli avvisi
+static std::wstring dataWhy(DWORD err);           // fileops.cpp: lo stesso per i file dei dati, col codice se dice qualcosa
+static const wchar_t kUserUnknown[] = L"Windows non dice chi sta usando il PC"; // dataWhy, e le opzioni del registro (integration.cpp)
 static void deleteSelected(bool permanent);       // fileops.cpp: selezione nel Cestino (permanent: Shift+Canc, alla shell)
 static void recyclePaths(std::vector<std::wstring> src); // fileops.cpp: questi percorsi nel Cestino
 static DelAsk delAsk(const std::wstring& dir);    // fileops.cpp: un'eliminazione chiesta nella lista di A che mostra dir
@@ -890,7 +901,10 @@ static void winsLeft();                           // main.cpp: WM_DESTROY, dopo 
 static void closeIfIdle();                        // fileops.cpp: chiusura rimandata, se non resta niente in corso
 static bool shellMenuBusy();                      // shell.cpp: un menu completo della shell, o un suo comando, in corso
 static void undoLoaded(const std::vector<std::wstring>& lines, bool read); // fileops.cpp: annulla.txt letto all'avvio (read false: c'è e non si è letto)
-static void dataUnread(const wchar_t* what, bool said = false); // sidebar.cpp: un file dei dati che c'è e non si è letto, nell'avviso
+static void dataUnread(const wchar_t* what, const std::wstring& alone = L""); // sidebar.cpp: un file dei dati che c'è e non si è letto, nell'avviso dell'avvio; alone: il testo se è il solo
+static void startErr(const std::wstring& text);   // sidebar.cpp: un altro errore dell'avvio, nello stesso avviso
+static void startErrDrop(std::wstring& text);     // sidebar.cpp: quello che non è più vero (il file si è letto) se ne va dall'avviso, e text si svuota
+static void restartLate(DWORD err);               // sidebar.cpp: riavvio-<pid>.txt non letto: si rilegge tornando sulla finestra
 static void profilesLoaded(const std::vector<std::wstring>& lines); // profiles.cpp: profili.txt letto
 static bool profilesReadFile(std::vector<std::wstring>& lines);   // profiles.cpp: su un thread; false se non si legge
 static bool profilesReadRetry(std::vector<std::wstring>& lines);  // profiles.cpp: lo stesso, riprovato SAVE_TRIES volte

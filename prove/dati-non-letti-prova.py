@@ -1,12 +1,14 @@
 # [z]f — un file dei dati bloccato all'avvio (un antivirus, un'altra finestra che lo sostituisce) non si riscrive con i
 # valori predefiniti; una larghezza trascinata riapre con gli stessi pixel; l'avvio non aspetta Windows per sapere chi
 # sta usando il PC, e la cartella delle impostazioni si apre senza fermare la finestra.
+# Anche: chiusa prima di aver letto le schede, riavvio dopo un aggiornamento, avviso unico dell'avvio, opzioni del
+# registro con un altro account (il registro non si tocca mai).
 # I dati sono in una cartella finta (APPDATA cambiata prima dell'avvio): né quelli di z-f né quelli di z-f-dev.
 # La prova tiene aperto il file senza condividerlo, lascia leggere alla finestra, lo lascia e poi fa il gesto che salva:
 # col file ancora bloccato la scrittura fallirebbe da sola, e il caso passerebbe anche con il difetto.
 #
 #   python -I -X utf8 prove/a-parte.py prove/dati-non-letti-prova.py [--caso <testo>] [--exe <z-f-dev.exe>]
-# Circa 3 minuti. Le foto in build\dati-non-letti\.
+# Circa 5 minuti. Le foto in build\dati-non-letti\.
 import ctypes, os, shutil, subprocess, sys, tempfile, time
 from ctypes import wintypes as W
 
@@ -36,7 +38,11 @@ TUTTI = {"preferiti.txt": PREFERITI, "viste.txt": VISTE, "recenti.txt": RECENTI,
 CTRL_ROTELLA = 0x0008
 INTERRUTTORE_ANNULLA = (971, 646)  # «Annullamento anche dopo il riavvio», con le opzioni scorse di tre scatti, a 100%
 CARTELLA_OPZIONI = (919, 789)  # «Cartella delle impostazioni», a 100%
-BORDO_TIPO = (1141, 156, -1)  # il bordo sinistro di Tipo nell'intestazione, a 175%, e il verso che la allarga
+INTERRUTTORE_EXPLORER = (971, 598)  # «[z]f al posto di Explorer», con le opzioni appena aperte, a 100%
+SPIEGAZIONE = (390, 612, 1000, 636)  # la riga sotto
+BARRA = (520, 868, 1200, 890)  # l'avviso, nella barra di stato
+SCHEDE = (214, 0, 900, 34)  # la fila delle schede
+BORDO_TIPO =(1141, 156, -1)  # il bordo sinistro di Tipo nell'intestazione, a 175%, e il verso che la allarga
 
 
 def leggi(nome):
@@ -96,6 +102,17 @@ def righe(s):
     return [r for r in (s or "").splitlines() if r]
 
 
+def interruttore_annulla(w, volte=1):
+    w.con((Z.CTRL,), 0xBC)
+    time.sleep(0.5)
+    w.post(0x20A, (-360 & 0xFFFF) << 16, w.sullo_schermo(700, 400))  # tre scatti in giù: l'opzione è sotto
+    time.sleep(0.5)
+    for _ in range(volte):
+        w.lontano()
+        w.clic(*INTERRUTTORE_ANNULLA)
+        time.sleep(0.4)
+
+
 def caso_impostazioni(ok):
     prepara("chiave_di_domani=7\n")
     prima = leggi("impostazioni.txt")
@@ -110,14 +127,7 @@ def caso_impostazioni(ok):
     prima = leggi("annulla.txt")
     for volte in (1, 2):
         w = apri(["impostazioni.txt"])
-        w.con((Z.CTRL,), 0xBC)
-        time.sleep(0.5)
-        w.post(0x20A, (-360 & 0xFFFF) << 16, w.sullo_schermo(700, 400))  # tre scatti in giù: l'opzione è sotto
-        time.sleep(0.5)
-        for _ in range(volte):
-            w.lontano()
-            w.clic(*INTERRUTTORE_ANNULLA)
-            time.sleep(0.4)
+        interruttore_annulla(w, volte)
         foto(w, "impostazioni-annulla-%d" % volte)
         w.chiudi()
         if leggi("annulla.txt") != prima:
@@ -258,12 +268,6 @@ def caso_schede(ok):
     foto(w, "schede")
     w.chiudi()
     ok("schede bloccate: la sessione di prima resta", leggi("schede.txt") == salvata)
-    # dopo un aggiornamento: riavvio-<pid>.txt non si legge
-    Z.scrivi_dati("riavvio-999999.txt", "%s\n" % alfa)
-    w = apri(["riavvio-999999.txt"], altri=("--scala=1", "--principale", "--riavvio=999999"), cartella=beta)
-    foto(w, "riavvio")
-    w.chiudi()
-    ok("riavvio bloccato: la sessione di prima resta", leggi("schede.txt") == salvata)
 
 
 def trascina_e_riapri(ok, nome, chiave, impostazioni, x, y, verso):
@@ -376,7 +380,187 @@ def caso_cartella(ok):
     ok("cartella delle impostazioni, chi usa il PC non si sa: resta la cartella aperta", os.path.normcase(dove) == os.path.normcase(LISTA))
 
 
-CASI = {"impostazioni": caso_impostazioni, "preferiti": caso_preferiti, "viste": caso_viste, "recenti": caso_recenti,
+PRINCIPALE = ("--scala=1", "--principale")
+ALFA, BETA = os.path.join(LISTA, "alfa"), os.path.join(LISTA, "beta")
+SESSIONE = "attiva=0\nscheda=%s|\n" % ALFA
+PID = "999999"  # il processo che si è riavviato: nessuno
+
+
+def caso_chiusa(ok):
+    """Chiusa (o Windows che si spegne) prima di aver letto schede.txt: Windows dice chi usa il PC dopo 3 s."""
+    for come in ("chiusa", "Windows si spegne"):
+        prepara("riapri_schede=1\n", **{"schede.txt": SESSIONE})
+        prima = leggi("schede.txt")
+        os.environ["ZF_PROVA_UTENTE_ATTESA"] = "3000"
+        w = apri(altri=PRINCIPALE, cartella=BETA)
+        del os.environ["ZF_PROVA_UTENTE_ATTESA"]
+        if come != "chiusa":
+            Z.U.SendMessageTimeoutW(w.h, 0x16, 1, 0, 2, 6000, ctypes.byref(ctypes.c_size_t()))  # WM_ENDSESSION
+            w.p.kill()  # come fa Windows: niente WM_DESTROY
+            w.p.wait(5)
+        else:
+            w.chiudi()
+        ok("%s prima di leggere le schede: quelle di prima restano" % come, leggi("schede.txt") == prima)
+    prepara("riapri_schede=1\n", **{"schede.txt": SESSIONE})
+    w = apri(altri=PRINCIPALE, cartella=BETA)
+    Z.U.SendMessageTimeoutW(w.h, 0x16, 1, 0, 2, 6000, ctypes.byref(ctypes.c_size_t()))
+    w.p.kill()
+    w.p.wait(5)
+    ora = leggi("schede.txt")
+    ok("Windows si spegne dopo la lettura: schede di prima e nuova, senza il segno", ALFA in ora and BETA in ora and "aperto=" not in ora)
+
+
+def caso_riavvio(ok):
+    """Il processo nuovo dopo un aggiornamento, con riavvio-<pid>.txt che manca o è bloccato."""
+    nome = "riavvio-%s.txt" % PID
+    riavvio = PRINCIPALE + ("--riavvio=" + PID,)
+    for caso in ("manca", "è bloccato"):
+        prepara(**{"schede.txt": "aperto=%s,1\n%s" % (PID, SESSIONE), nome: SESSIONE if caso != "manca" else None})
+        w = apri([nome] if caso != "manca" else [], altri=riavvio, cartella=BETA)
+        foto(w, "riavvio-principale-" + caso.split()[-1])
+        w.chiudi()
+        ora = leggi("schede.txt")
+        ok("riavvio, il file %s: la finestra principale riapre le schede da schede.txt" % caso, ALFA in ora and BETA in ora)
+    altra = ("--scala=1", "--riavvio=" + PID)
+    prepara(**{nome: SESSIONE})
+    w = apri([nome], altri=altra, cartella=BETA)
+    foto(w, "riavvio-altro")
+    schede = w.resta(SCHEDE)
+    ok("riavvio, file bloccato, un altro processo: il file resta", leggi(nome) is not None)
+    time.sleep(5)  # SIDE_RELOAD
+    w.post(0x1C, 1, 0)  # WM_ACTIVATEAPP
+    time.sleep(1.5)
+    foto(w, "riavvio-altro-riletto")
+    ok("riavvio, un altro processo: tornando sulla finestra le schede si riaprono", w.resta(SCHEDE) != schede and leggi(nome) is None)
+    w.chiudi()
+    prepara()
+    w = apri(altri=("--scala=1",), cartella=BETA)
+    vuota = w.resta(BARRA)
+    w.chiudi()
+    w = apri(altri=altra, cartella=BETA)
+    foto(w, "riavvio-altro-manca")
+    ok("riavvio, il file non c'è, un altro processo: lo si dice", w.resta(BARRA) != vuota)
+    w.chiudi()
+
+
+def caso_avviso(ok):
+    """L'avviso degli errori dell'avvio li dice tutti, e resta finché è vero."""
+    def barra(bloccati, altri=PRINCIPALE, nome=None, dopo=None, **dati):
+        prepara(**{"schede.txt": SESSIONE, "profili.txt": "profilo=Uno\n" + SESSIONE, **dati})
+        w = apri(bloccati, altri=altri, cartella=BETA)
+        if dopo:
+            dopo(w)
+        r = w.resta(BARRA)
+        if nome:
+            foto(w, "avviso-" + nome)
+        w.chiudi()
+        return r
+    niente = barra([])
+    imp, sch = barra(["impostazioni.txt"]), barra(["schede.txt"], nome="schede")
+    tutte = barra(["impostazioni.txt", "schede.txt"], nome="schede-impostazioni")
+    ok("schede e impostazioni bloccate: l'avviso non è quello di una sola", niente != imp != sch != niente and tutte not in (niente, imp, sch))
+    uno = ("--scala=1", "--profilo=Uno")
+    imp = barra(["impostazioni.txt"], altri=uno)
+    ok("profili e impostazioni bloccati: l'avviso non è quello delle impostazioni",
+       barra(["impostazioni.txt", "profili.txt"], altri=uno, nome="profilo-impostazioni") not in (niente, imp))
+    aggiornato = lambda w: w.post(0x8000 + 54, 0, 0)  # WM_APP_UPDCLEAN: «Aggiornato a …»
+    ok("«Aggiornato a …» si vede, senza errori", barra([], dopo=aggiornato, nome="aggiornato") != niente)
+    ok("«Aggiornato a …» non copre l'errore delle schede", barra(["schede.txt"], dopo=aggiornato, nome="schede-aggiornato") == sch)
+
+    def gesto(w):
+        w.tasto(Z.DOWN)
+        w.tasto(Z.HOME)
+        aggiornato(w)
+    ok("dopo un tasto un'informazione si vede", barra(["schede.txt"], dopo=gesto) != sch)
+    # I preferiti riletti subito (un'unità collegata): l'avviso se ne va prima di scadere
+    ok("preferiti bloccati: lo si dice", barra(["preferiti.txt"], nome="preferiti") not in (niente, barra(["viste.txt"])))
+
+    def riletti(w):
+        # WM_DEVICECHANGE, DBT_DEVICEARRIVAL di un volume senza lettera. Mandato, non in coda, e con la struttura: se no
+        # Windows lo rifiuta tra due processi
+        volume = (W.DWORD * 5)(20, 2)
+        letto = Z.U.SendMessageTimeoutW(w.h, 0x219, 0x8000, ctypes.addressof(volume), 2, 3000, ctypes.byref(ctypes.c_size_t()))
+        ok("WM_DEVICECHANGE arriva alla finestra", letto != 0)
+        time.sleep(0.5)
+    ok("preferiti riletti: l'avviso non resta", barra(["preferiti.txt"], dopo=riletti, nome="preferiti-riletti") == niente)
+
+
+def caso_annulla_spento(ok):
+    prepara()  # l'opzione è spenta
+    w = apri(["annulla.txt"])
+    interruttore_annulla(w)
+    foto(w, "annulla-acceso")
+    w.tasto(Z.ESC)
+    rinomina(w, "tre")
+    w.chiudi()
+    ok("annulla bloccato con l'opzione spenta, poi accesa: le operazioni si salvano", "tre.txt" in (leggi("annulla.txt") or ""))
+    # Accesa e rispenta mentre le impostazioni, dove è accesa, non sono ancora arrivate
+    prepara("annulla_dopo_riavvio=1\n")
+    prima = leggi("annulla.txt")
+    os.environ["ZF_PROVA_UTENTE_ATTESA"] = "8000"
+    w = apri()
+    del os.environ["ZF_PROVA_UTENTE_ATTESA"]
+    interruttore_annulla(w, 2)
+    foto(w, "annulla-prima-delle-impostazioni")
+    time.sleep(5)
+    w.chiudi()
+    ok("annulla acceso e rispento prima delle impostazioni: la cronologia resta", leggi("annulla.txt") == prima)
+
+
+def caso_griglia(ok):
+    """Le righe «griglia» di prima valgono la misura scritta in impostazioni.txt: senza, non si riscrivono."""
+    vecchie = {"viste.txt": "%s\tgriglia\n" % ALFA.lower()}
+    prepara("griglia_dimensione=2\n", **vecchie)
+    prima = leggi("viste.txt")
+    w = apri(["impostazioni.txt"])
+    ok("righe griglia, impostazioni bloccate: l'avvio non le riscrive", leggi("viste.txt") == prima)
+    rotella_ctrl(w, 600, 400)
+    time.sleep(0.8)
+    foto(w, "griglia")
+    w.chiudi()
+    ok("righe griglia, impostazioni bloccate: nemmeno un cambio di vista", leggi("viste.txt") == prima)
+    prepara("griglia_dimensione=2\n", **vecchie)
+    w = apri()
+    w.chiudi()
+    ok("righe griglia, impostazioni lette: si riscrivono", "icone" in leggi("viste.txt"))
+
+
+def caso_registro(ok):
+    """«[z]f al posto di Explorer» con un altro account. Nella build di prova l'interruttore non scrive mai nel registro
+    (kDefaultLocked): il clic si può dare. Quello dell'icona no, scriverebbe."""
+    def opzioni(chi, attesa=""):
+        prepara()
+        os.environ.update(ZF_PROVA_UTENTE=chi, ZF_PROVA_UTENTE_ATTESA=attesa)
+        w = apri()
+        os.environ.pop("ZF_PROVA_UTENTE"), os.environ.pop("ZF_PROVA_UTENTE_ATTESA")
+        w.con((Z.CTRL,), 0xBC)
+        time.sleep(0.3)
+        w.lontano()
+        return w
+    w = opzioni("")
+    solito = w.resta(SPIEGAZIONE)
+    w.chiudi()
+    visti = []
+    for chi in ("altro", "nessuno"):
+        w = opzioni(chi)
+        riga = w.resta(SPIEGAZIONE)
+        w.clic(*INTERRUTTORE_EXPLORER)
+        time.sleep(0.3)
+        foto(w, "registro-" + chi)
+        w.chiudi()
+        visti.append(riga)
+        ok("[z]f al posto di Explorer, %s: l'opzione dice perché non si può" % chi, riga != solito)
+    ok("[z]f al posto di Explorer: un altro account e nessuno hanno due perché", visti[0] != visti[1])
+    w = opzioni("", "4000")
+    riga = w.resta(SPIEGAZIONE)
+    foto(w, "registro-attesa")
+    time.sleep(3)
+    ok("[z]f al posto di Explorer, non si sa ancora chi: lo si dice, poi torna come sempre", riga != solito and w.resta(SPIEGAZIONE) == solito)
+    w.chiudi()
+
+
+CASI = {"chiusa": caso_chiusa, "riavvio": caso_riavvio, "avviso": caso_avviso, "annulla spento": caso_annulla_spento,
+        "griglia": caso_griglia, "registro": caso_registro, "impostazioni": caso_impostazioni, "preferiti": caso_preferiti, "viste": caso_viste, "recenti": caso_recenti,
         "annulla": caso_annulla, "più file": caso_piu, "schede": caso_schede, "bordi": caso_bordi, "utente": caso_utente, "cartella": caso_cartella}
 
 

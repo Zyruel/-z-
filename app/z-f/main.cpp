@@ -565,7 +565,7 @@ static int winRun(WinStart& s) {
             if (!s.first) hitchLog("finestra nuova: contenuto", 0, A.startupMs); // dalla partenza del suo thread
             A.sideStarted = true;
             if (A.startOptions) { A.startOptions = false; optionsOpen(); } // dal menu del launcher
-            if (!A.startNotice.empty()) { notice(A.startNotice, false); A.startNotice.clear(); }
+            if (!A.startNotice.empty()) { startErr(A.startNotice); A.startNotice.clear(); }
             winIconSet();
             sideLoad();
             dropRegister(); // OLE per ricevere i file trascinati: dopo il primo frame, non all'avvio

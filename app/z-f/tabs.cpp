@@ -353,6 +353,8 @@ struct StartTabs { // WM_APP_START
     bool otherLive = false;    // il segno è di un altro processo principale ancora vivo: questo non salva
     bool unreadable = false;   // schede.txt c'è ma non si è aperto in nessun tentativo (l'antivirus lo tiene): questo non lo riscrive
     DWORD unreadCode = 0;      // l'errore dell'ultimo tentativo
+    DWORD restartErr = 0;      // riavvio-<pid>.txt non letto, e nemmeno altre schede al suo posto: perché (ERROR_FILE_NOT_FOUND: non c'è)
+    bool late = false;         // …riletto dopo (sideRun): la finestra è già aperta
     std::vector<std::wstring> lines;
     std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è…
     bool missingUnread = false; // …o perché profili.txt non si è letto (profilesReadFile)
@@ -461,9 +463,15 @@ static SRWLOCK g_sessionLock = SRWLOCK_INIT;
 // Il processo principale (main.cpp): gli altri non salvano niente. Lo spegne onStartTabs se un altro
 // processo principale è ancora vivo (sessionStartLines): i due si sovrascriverebbero il file
 static volatile LONG g_sessionProc = 0;
-// La finestra principale non ha ancora letto schede.txt (sideStartFast → onStartTabs): finché non
-// l'ha letto nessuna finestra lo scrive, o la lettura troverebbe la sessione nuova al posto della vecchia
+// La finestra principale non ha ancora le schede di prima, di schede.txt o del riavvio (sideStartFast → onStartTabs):
+// finché non le ha nessuna finestra scrive il file, o la sessione nuova prenderebbe il posto della vecchia mai letta
 static volatile LONG g_sessionStartWait = 0;
+
+// Le schede di prima non si sono lette: questo processo non salva la sessione, e nel file resta quella di prima
+static void sessionUnread() {
+    InterlockedExchange(&g_sessionProc, 0);
+    InterlockedExchange(&g_sessionStartWait, 0);
+}
 
 // Quando è nato il processo: con il PID dice se il segno è proprio di quel processo (un PID si riusa)
 static uint64_t procCreated(HANDLE p) {
@@ -480,6 +488,8 @@ static std::string sessionMark(bool reopen) {
 // Con g_sessionLock: il testo del file e la scrittura, se è cambiato. Anche senza finestre (la sola
 // rimasta non ha ancora salvato): resta il segno, e il file non tiene una finestra già chiusa
 static void sessionWriteLocked() {
+    // Una finestra che chiude, o Windows che si spegne, prima che la principale abbia letto il file
+    if (InterlockedCompareExchange(&g_sessionStartWait, 0, 0)) return;
     bool reopen = GetTickCount64() < g_sessionReopenUntil;
     std::string d = (g_sessionClean ? std::string() : sessionMark(reopen)) + winsSerialize(g_session);
     if (d == g_sessionLast) return;
@@ -637,8 +647,11 @@ static void sessionEnd() {
 static void sessionLeave(bool last, bool shownLast) {
     KillTimer(A.hwnd, 23);
     KillTimer(A.hwnd, 24);
-    // Chiusa prima di aver letto schede.txt: le altre finestre non aspettano più
-    if (A.mainInstance) InterlockedExchange(&g_sessionStartWait, 0);
+    // La principale chiusa prima di aver letto schede.txt: nessuno lo leggerà più, e le altre finestre non lo scrivono
+    if (A.mainInstance && InterlockedCompareExchange(&g_sessionStartWait, 0, 0)) {
+        sessionUnread();
+        hitchLog("sessione: chiusa prima di leggere schede.txt", 0, 0);
+    }
     if (!g_sessionProc) return;
     AcquireSRWLockExclusive(&g_sessionLock);
     // Con più finestre nascoste resta l'ultima chiusa dall'utente (hideSeq), non la prima che finisce
@@ -691,14 +704,16 @@ static void sessionAbandon() {
 // sessione in corso (un secondo processo principale, quando la consegna della cartella non è
 // riuscita): non si riapre niente e questo processo non salva (otherLive). "riaperto=" di un
 // processo finito: è caduto riaprendo le finestre, e non si riaprono (againCrashed). Lo schede.txt
-// della versione di prima, senza segno, vale come allora
-static void sessionStartLines(std::vector<std::wstring>& lines, bool reopen, bool& crashed, bool& againCrashed, bool& otherLive) {
+// della versione di prima, senza segno, vale come allora. restarted: il processo che si è riavviato dopo un
+// aggiornamento e ha lasciato il suo segno (sessionLeave): non è caduto, anche se sta ancora uscendo
+static void sessionStartLines(std::vector<std::wstring>& lines, bool reopen, DWORD restarted, bool& crashed, bool& againCrashed, bool& otherLive) {
     crashed = againCrashed = otherLive = false;
     for (const std::wstring& l : lines) {
         bool re = !l.compare(0, 9, L"riaperto=");
         if (!re && l.compare(0, 7, L"aperto=")) continue;
         wchar_t* e = nullptr;
         DWORD pid = (DWORD)wcstoul(l.c_str() + (re ? 9 : 7), &e, 10);
+        if (pid && pid == restarted) return;
         uint64_t made = *e == L',' ? _wcstoui64(e + 1, nullptr, 10) : 0;
         // Vivo davvero: OpenProcess riesce anche con un processo finito di cui qualcuno tiene un
         // handle (la segnalazione degli errori di Windows dopo un crash); il PID può essere stato
@@ -895,11 +910,12 @@ static void tabsReplace(const std::vector<SavedTab>& saved, int active) {
 static void onStartTabs(StartTabs* s) {
     if (s->otherLive) InterlockedExchange(&g_sessionProc, 0); // il file è di un altro processo vivo
     if (s->unreadable) { // la sessione di prima è ancora nel file: non si sovrascrive (dato dell'utente)
-        InterlockedExchange(&g_sessionProc, 0);
-        notice(std::wstring(L"Impossibile leggere le schede salvate: ") + errWhy(s->unreadCode) + L" (codice " +
-                   std::to_wstring(s->unreadCode) + L"). In questa sessione non si salvano", false);
-        dataUnread(L"schede", true);
+        sessionUnread();
+        dataUnread(L"schede", L"Schede non lette, in questa sessione non si salvano: " + dataWhy(s->unreadCode));
     }
+    if (s->late) startErrDrop(A.restartUnread);
+    if (s->restartErr == ERROR_FILE_NOT_FOUND) startErr(L"Schede da riaprire non trovate");
+    else if (s->restartErr) restartLate(s->restartErr);
     // Dopo un crash, prima di aprire le cartelle: "riaperto=" con le finestre di prima, così se questo
     // processo cade riaprendole l'avvio dopo lo sa. Solo con il device (A.sessionOn): se Direct3D non
     // parte (il suo MessageBox serve anche questo messaggio) il file resta com'era, e l'avvio dopo
@@ -936,18 +952,15 @@ static void onStartTabs(StartTabs* s) {
     SavedLayout lay;
     bool ok = layoutParse(s->lines, lay);
     for (const std::wstring& l : s->lines) if (!l.compare(0, 8, L"profilo=")) { A.profile = l.substr(8); layout(); }
-    if (!s->missing.empty()) {
-        notice(s->missingUnread ? L"Impossibile aprire il profilo " + s->missing + L": profili.txt non si legge"
-                                : L"Profilo " + s->missing + L" non trovato", false);
-        // La prima cartella che arriva (la cartella utente, o una della riga di comando ancora in
-        // lettura) altrimenti lo cancellerebbe; se è già arrivata, resterebbe acceso per il cambio dopo
-        A.noticeKeep = !A.cur;
-    } else if (s->crashed) {
-        notice(L"[z]f non si era chiuso bene: finestre e schede riaperte", false);
-        A.noticeKeep = !A.cur; // come sopra
-    } else if (s->againCrashed) {
-        notice(L"[z]f si era chiuso di nuovo riaprendo le finestre: non riaperte", false);
-        A.noticeKeep = !A.cur;
+    if (!s->missing.empty())
+        startErr(s->missingUnread ? L"Impossibile aprire il profilo " + s->missing + L": profili.txt non si legge"
+                                  : L"Profilo " + s->missing + L" non trovato");
+    else if (s->crashed) startErr(L"[z]f non si era chiuso bene: finestre e schede riaperte");
+    else if (s->againCrashed) startErr(L"[z]f si era chiuso di nuovo riaprendo le finestre: non riaperte");
+    // Rilette quando l'utente ha già diviso la finestra: i loro riquadri non ci starebbero (panesRestore), vanno in un'altra
+    if (s->late && ok && A.panes.size() > 1) {
+        A.restartRest.insert(A.restartRest.begin(), RestartRest{ std::wstring(), std::move(s->lines) });
+        ok = false;
     }
     delete s;
     if (A.startDeferred) {

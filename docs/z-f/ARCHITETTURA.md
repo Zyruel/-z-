@@ -2050,10 +2050,20 @@ pool e della shell, non un difetto.
   - **Lettura che non riesce:** un `schede.txt` che c'è ma non si apre (antivirus, un altro processo
     che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastRun`, con `readDataRetry` del motore, la
     stessa di `profili.txt`); senza il file non si aspetta. Se alla fine non si legge, `onStartTabs`
-    dà un avviso e azzera `g_sessionProc`: il processo non riscrive il file in quella sessione.
+    dà un avviso e azzera `g_sessionProc` (`sessionUnread`): il processo non riscrive il file in quella sessione.
+  - **Chiusura prima della lettura** (subito dopo l'avvio, o Windows che si spegne): finché
+    `g_sessionStartWait` è acceso nessuno scrive `schede.txt`, e una finestra principale che si chiude lì
+    lo lascia com'era (`sessionLeave`; nel registro «sessione: chiusa prima di leggere schede.txt»).
   - **Riavvio dopo un aggiornamento** (`A.restartOnExit`): nessuna finestra esce e la riga resta. Il
-    processo nuovo legge `riavvio-<pid>.txt` e riscrive `schede.txt` al primo salvataggio; se non
-    parte, o se il file non si legge, l'avvio dopo riapre tutte le finestre come dopo un crash.
+    processo nuovo legge `riavvio-<pid>.txt` (`restartRead`) e riscrive `schede.txt` al primo
+    salvataggio; se non parte, l'avvio dopo riapre tutte le finestre come dopo un crash.
+    - **Il file manca o non si legge, finestra principale:** le stesse finestre sono in `schede.txt`, con
+      il segno del processo di prima, e si riaprono da lì (`sessionRead`). Il segno è del processo che si
+      è riavviato: non è un crash.
+    - **Non si legge, un altro processo** (`--new-window`): `schede.txt` non è suo. Un avviso lo dice, e
+      `sideRun` rilegge il file tornando sulla finestra (`restartLate`, `A.restartUnread`); se l'utente
+      l'ha già divisa, le schede vanno in una finestra nuova. Chiusa prima, non si riaprono.
+    - **Manca, un altro processo:** «Schede da riaprire non trovate».
   - **Lettura:** all'avvio senza cartella la prima lettura aspetta il thread veloce della barra
     laterale, che subito dopo `impostazioni.txt` legge sempre `schede.txt` (nella finestra
     principale) e lo consegna (`WM_APP_START`), con le righe solo se sono da riaprire
@@ -5302,18 +5312,26 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
 
   Dopo l'unione si salva una volta. Un avvio normale non scrive niente.
 - **Mai sovrascritti se non si sono letti:** un file che c'è e non si legge (un antivirus, un altro
-  processo) non è un file vuoto. `sideFastRun` lo riprova (`sideRead`) e la finestra non lo scrive;
-  un avviso solo li elenca (`dataUnread`, `A.unread`): «Non letti, quindi non si salvano: viste,
-  recenti».
+  processo) non è un file vuoto. `sideFastRun` lo riprova (`sideRead`) e la finestra non lo scrive.
+  - **L'avviso è uno solo** per tutti gli errori dell'avvio, che arrivano uno alla volta: prima i file che non
+    si salvano (`dataUnread`, `A.unread`: «Non letti, quindi non si salvano: viste, recenti»; un file da
+    solo ha la sua frase), poi il resto (`startErr`: un profilo non trovato, un crash). Ciò che si legge
+    dopo se ne va dall'avviso (`startErrDrop`).
+  - *Proposta:* un'informazione che nessuno ha chiesto («Aggiornato a…») non lo copre: finché non c'è un
+    tasto o un clic `notice()` tiene l'errore (`A.startHold`).
   - impostazioni: `A.setBad` (motore). Non si sa se `riapri_schede` è acceso: le schede si riaprono,
     perché quelle nuove ne prenderebbero il posto in `schede.txt`. Nemmeno `annulla_dopo_riavvio` si
     sa: l'opzione accesa o spenta in quella finestra non tocca `annulla.txt`;
   - preferiti: `readFavFile` distingue non letto da assente (`FavFile`): solo senza il file nascono
     quelli predefiniti. `A.favsReady` resta falso e li rilegge il `sideLoad` dopo (il ritorno sulla
-    finestra, un'aggiunta), che li unisce a quelli aggiunti intanto;
-  - viste: `A.viewsReady` resta falso; recenti: `RC.loaded`; annulla: `A.undoUnread`;
-  - `schede.txt` e `riavvio-<pid>.txt`: `StartTabs::unreadable` ("Lettura che non riesce", nelle
-    schede);
+    finestra, un'aggiunta), che li unisce a quelli aggiunti intanto. Si salveranno, quindi la loro frase è
+    un'altra: «Preferiti non letti: si rileggono tornando sulla finestra»;
+  - viste: `A.viewsReady` resta falso, anche quando si sono lette ma hanno righe `griglia` di prima e le
+    impostazioni no: la loro misura è lì (`viewsLoaded`);
+  - recenti: `RC.loaded`; annulla: `A.undoUnread`. Con l'opzione spenta il file non serve e non conta: si
+    svuota solo spegnendola con le impostazioni già lette;
+  - `schede.txt` e `riavvio-<pid>.txt`: «Lettura che non riesce» e «Riavvio dopo un aggiornamento», nelle
+    schede;
   - il thread che non parte vale come tutti non letti (`sideStartFast`).
 
   Prova: `prove\dati-non-letti-prova.py`.

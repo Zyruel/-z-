@@ -124,6 +124,13 @@ static const wchar_t* errWhy(DWORD err) {
                                                                    : L"errore";
 }
 
+// Perché la cartella o un file dei dati non si è potuto usare. USER_UNKNOWN non è un codice di Windows: il numero non
+// direbbe niente
+static std::wstring dataWhy(DWORD err) {
+    if (err == USER_UNKNOWN) return kUserUnknown;
+    return std::wstring(err == DATA_ELSEWHERE ? L"la cartella dei dati porta in un altro posto" : errWhy(err)) + L" (codice " + std::to_wstring(err) + L")";
+}
+
 // --- cronologia ------------------------------------------------------------------------------
 // I numeri finiscono in annulla.txt: uno nuovo si aggiunge in fondo
 enum UndoWhat { UW_MOVE, UW_COPY, UW_DELETE, UW_RENAME, UW_MKDIR, UW_LINK, UW_MKFILE, UW_COUNT };
@@ -256,9 +263,10 @@ static void undoSave() {
 
 // annulla.txt letto all'avvio dal thread veloce della barra laterale. Le operazioni fatte prima del
 // suo arrivo restano le più recenti. Senza impostazioni.txt (A.setBad) l'opzione sembra spenta anche se
-// nel file è accesa: accenderla qui non deve riscrivere la cronologia che c'è
+// nel file è accesa: accenderla qui non deve riscrivere la cronologia che c'è. Con l'opzione davvero spenta
+// annulla.txt non ha niente da tenere (undoPersistToggle lo svuota): letto o no, accendendola si scrive
 static void undoLoaded(const std::vector<std::wstring>& lines, bool read) {
-    A.undoUnread = !read || A.setBad;
+    A.undoUnread = A.setBad || (A.undoPersist && !read);
     if (!A.undoPersist) return;
     if (!read) { dataUnread(L"annullamenti"); return; }
     std::vector<UndoOp> und, red;
@@ -299,12 +307,13 @@ static void undoLoaded(const std::vector<std::wstring>& lines, bool read) {
 }
 
 // Opzione "Annullamento anche dopo il riavvio": spenta, il file si svuota. Con le impostazioni non lette
-// no: la scelta non si salva, e nel file l'opzione può essere accesa
+// no, e nemmeno prima che arrivino: nel file l'opzione può essere accesa, e la cronologia ancora da leggere
 static void undoPersistToggle() {
     A.undoPersist = !A.undoPersist;
     settingsSave();
-    if (A.undoPersist) undoSave();
-    else if (!A.setBad) {
+    if (A.undoPersist && A.undoUnread) dataUnread(L"annullamenti"); // accesa, ma qui la cronologia non si salva: lo si dice
+    else if (A.undoPersist) undoSave();
+    else if (A.setRead && !A.setBad) {
         A.undoUnread = false; // svuotato: da qui il file è quello che si scrive
         saveDataAsync(L"annulla.txt", std::string());
     }
