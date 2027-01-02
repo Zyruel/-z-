@@ -172,16 +172,24 @@ def avvia(exe, *args):
     return q
 
 
-def figlio_vero(pid, padre):
+def figlio_vero(pid, padre, quali=(PROVA, FINTO)):
     """Il processo pid come figlio di padre, o None: dev'essere un processo di prova nato dopo di lui (il ppid di un
     altro programma può essere quello di un padre morto, con il PID ripreso dal nostro)."""
     q = Proc.apri(pid)
-    if q and q.immagine().lower() in (PROVA.lower(), FINTO.lower()) and q.nato() >= padre.nato():
+    if q and q.immagine().lower() in [x.lower() for x in quali] and q.nato() >= padre.nato():
         return q
     if q:
         Proc.tutti.remove(q)  # non è della prova: non si terminerà mai
         K.CloseHandle(q.h)
     return None
+
+
+def chiudi_zt_di(padre):
+    """Termina i z-t-dev nati da padre (un Proc), anche quelli che non hanno ancora la finestra."""
+    for pid in figli_di(padre.pid):
+        q = figlio_vero(pid, padre, (ZT,))
+        if q:
+            K.TerminateProcess(q.h, 0)
 
 
 def discendenti(padre, quanti, secondi=6.0):

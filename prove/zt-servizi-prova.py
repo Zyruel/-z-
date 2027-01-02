@@ -521,6 +521,32 @@ def main():
         time.sleep(1.0)
         ok(nome, nascosta and uscito and torna and w.p.poll() is None and testo == P + "a1 riavviato", (nascosta, uscito, torna, w.p.poll(), testo))
 
+    @caso("riaperto dopo che il [z]t con i diritti l'ha chiuso: la fine dell'altro non vale «non è partito»")
+    def riaperto_diritti(nome):
+        w = apri(a1=dict(stato="avviato", arresto=14000))
+        w.fai(RESTART, "a1")
+        w.chiedi(82, 1)  # senza la richiesta di Windows
+        p = w.chiedi(36)
+        try:
+            w.clic(p & 0xFFFF, p >> 16)
+            nuovi = lambda: {t[1] for t in F["finestre"](("z-t-dev",))} - {w.p.pid}
+            nascosta = aspetta(lambda: not U.IsWindowVisible(w.h), 5)
+            altro = aspetta(nuovi, 9)  # ELEVATE_WAIT, poi si apre lo stesso
+            U.ShowWindowAsync(w.h, 4)
+            torna = aspetta(lambda: U.IsWindowVisible(w.h), 3)
+            # Una richiesta nuova, con il thread di quella di prima che aspetta ancora: la sua fine non la tocca
+            w.chiedi(82, 3)
+            w.clic(p & 0xFFFF, p >> 16)
+            B["chiudi_zt_di"](w.io)
+            aspetta(lambda: not nuovi(), 3)
+            detto = aspetta(lambda: "prima di aprirsi" in avviso(w), 1.5)
+            w.clic(p & 0xFFFF, p >> 16)
+            ancora = aspetta(lambda: "sta già partendo" in avviso(w), 1)
+            ok(nome, nascosta and altro and torna and w.p.poll() is None and not detto, (nascosta, altro, torna, w.p.poll(), avviso(w)))
+            ok(nome + ": la richiesta nuova resta la sua", ancora and aspetta(lambda: "non concessi" in avviso(w), 5), (ancora, avviso(w)))
+        finally:
+            B["chiudi_zt_di"](w.io)  # se il caso si è fermato prima
+
     # --- la configurazione letta scade -------------------------------------------------------------------------
     @caso("configurazione cambiata con la parte aperta: la riga la segue")
     def configurazione(nome):

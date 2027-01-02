@@ -1,6 +1,8 @@
 # [z]t — le App di avvio (app/z-t/run.cpp) lette da chiavi e cartelle finte: una sorgente che non si legge non vale
 # «non c'è niente», un exe su un server spento non ferma l'elenco, l'exe giusto del comando, il verso dello Spazio, le
-# app in pacchetto (chiavi e manifesti finti; quelle vere solo lette, e se ne stampano solo i numeri).
+# app in pacchetto (chiavi e manifesti finti; quelle vere solo lette, e se ne stampano solo i numeri), e le voci di chi
+# sta usando il PC quando [z]t gira con un altro account: con --utente-prova=altro l'account di [z]t vale come quello di
+# un altro, e HKEY_CURRENT_USER di z-t-dev è la chiave finta AMMINISTRATORE, che non si deve mai vedere.
 #
 # Niente di chi usa il PC: z-t-dev parte con --avvio-prova=avvio, quindi legge e scrive solo sotto
 # HKCU\Software\z-t-prova\avvio, creata e tolta qui, e in cartelle temporanee. Solo messaggi alla finestra.
@@ -25,8 +27,11 @@ APP_U, APP_T = (CHIAVE + "\\" + r + CV + r"\Explorer\StartupApproved\Run" for r 
 # po' chi non risponde e la seconda volta l'errore arriva subito
 SPENTI = [r"\\192.0.2.%d\zqj\spento.exe" % (1 + (int(time.time()) + i) % 250) for i in (0, 1)]
 NOME, EDITORE, DOVE, STATO, COMANDO, EXE, VOCE = range(7)  # RC_*, poi i due campi in più della domanda 46
+CAMPI = ("nome", "editore", "dove", "stato", "comando", "exe")
 IN_PACCHETTO = "App in pacchetto"
 PACCHETTI = CHIAVE + r"\HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData"
+REPOSITORY = PACCHETTI.replace("SystemAppData", r"Repository\Packages")
+AMMINISTRATORE = r"Software\z-t-prova\amministratore"
 WM_ACTIVATE = 0x0006
 ACCESA, SPENTA = b"\x02" + bytes(11), b"\x03" + bytes(11)
 
@@ -69,6 +74,16 @@ def manifesto(task, app="", exe="app.exe", nome="Zqj App", editore="Zqj Editore"
             '<Properties><DisplayName>%s</DisplayName><PublisherDisplayName>%s</PublisherDisplayName></Properties>\n'
             '<Applications>%s<Application Id="App" Executable="%s"><Extensions>%s</Extensions>'
             '<uap:VisualElements DisplayName="%s"/></Application></Applications></Package>' % (nome, editore, altro, exe, est, app))
+
+
+def nome_di(sid):
+    """"DOMINIO\\nome" di un account di Windows, nella lingua del PC."""
+    p, n, d = ctypes.c_void_p(), ctypes.create_unicode_buffer(256), ctypes.create_unicode_buffer(256)
+    ln, ld, uso = W.DWORD(256), W.DWORD(256), W.DWORD()
+    if not A.ConvertStringSidToSidW(W.LPCWSTR(sid), ctypes.byref(p)) or \
+       not A.LookupAccountSidW(None, p, n, ctypes.byref(ln), d, ctypes.byref(ld), ctypes.byref(uso)):
+        raise Fermo("l'account %s non ha un nome" % sid)
+    return d.value + "\\" + n.value
 
 
 class Negata:
@@ -156,8 +171,11 @@ class Avvio(Finestra):
 
     def vai(self, nome):
         """Il cursore sulla riga con questo nome."""
+        nomi = [self.campo(i, NOME) for i in range(self.chiedi(30) - 1)]
+        if nome not in nomi:
+            raise Fermo("la riga %s non c'è: %s" % (nome, nomi))
         self.tasto(HOME)
-        for _ in range(list(self.campo(i, NOME) for i in range(self.chiedi(30) - 1)).index(nome)):
+        for _ in range(nomi.index(nome)):
             self.tasto(B["DOWN"])
 
     def avviso(self):
@@ -614,6 +632,189 @@ def main():
             return
         ok(nome, all(x[0] and "ms-resource" not in x[0] + x[1] for x in v.values()))
 
+    # --- i diritti presi da un altro account (S10) -----------------------------------------------------
+    def altro(*args, chi="altro", vere=False, **ambiente):
+        """z-t-dev come se chi usa il PC avesse un altro account; ambiente: le variabili di [z]t, che non devono valere."""
+        prima = {k: os.environ.get(k) for k in ambiente}
+        os.environ.update(ambiente)
+        try:
+            st["w"] = w = Avvio("--parte=avvio", "--utente-prova=" + chi, *args, vere=vere)
+        finally:
+            for k, v in prima.items():
+                if v is None:
+                    del os.environ[k]
+                else:
+                    os.environ[k] = v
+        time.sleep(0.5)
+        return w
+
+    @caso("altro account: le voci e il loro stato sono di chi usa il PC, e accendere o spegnere scrive lì")
+    def altro_registro(nome):
+        valore(RUN_U, "zqj-mia", r"C:\zqj\a.exe")
+        valore(APP_U, "zqj-mia", SPENTA)
+        valore(RUN_T, "zqj-tutti", r"C:\zqj\b.exe")
+        valore(AMMINISTRATORE + "\\" + RUN_U, "zqj-amministratore", r"C:\zqj\c.exe")
+        valore(AMMINISTRATORE + "\\" + APP_U, "zqj-mia", ACCESA)
+        open(os.path.join(st["dir"], "utente", "zqj.bat"), "w").close()
+        w = altro()
+        viste = w.righe(STATO)
+        chiave = next((w.tooltip(i) for i in range(w.chiedi(30) - 1) if w.campo(i, VOCE) == "zqj-mia"), "")
+        ok("altro account: nel tooltip la chiave è la sua, con il SID", r"HKU\S-1-" in chiave and "HKCU" not in chiave.replace(CHIAVE + r"\HKCU", ""), chiave)
+        w.vai("zqj-mia")
+        w.tasto(SPACE)
+        time.sleep(0.8)
+        ok(nome, viste == {"zqj-mia": "Spenta", "zqj-tutti": "Accesa", "zqj.bat": "Accesa"} and approvata(APP_U, "zqj-mia") == 2 and
+           w.righe(STATO)["zqj-mia"] == "Accesa" and not w.avviso(), (viste, approvata(APP_U, "zqj-mia"), w.righe(STATO), w.avviso()))
+
+    @caso("altro account: le variabili dei comandi e il PATH sono di chi usa il PC, mai di [z]t")
+    def altro_variabili(nome):
+        vera, falsa = os.path.join(st["dir"], "vera"), os.path.join(st["dir"], "falsa")
+        sotto = os.path.relpath(vera, os.path.realpath(os.environ["LOCALAPPDATA"]))
+        if sotto.startswith(".."):
+            raise Fermo("la cartella temporanea non sta in LOCALAPPDATA")
+        for d in (vera, os.path.join(falsa, sotto), falsa):
+            os.makedirs(d, exist_ok=True)
+            shutil.copyfile(PROVA, os.path.join(d, "zqj-a.exe"))
+        locale = r"%LOCALAPPDATA%" + "\\" + sotto + r"\zqj-a.exe"
+        temp = r"%TEMP%" + "\\" + os.path.basename(st["dir"]) + r"\vera\zqj-a.exe"
+        valore(RUN_U, "a-locale", locale)
+        valore(RUN_T, "b-di-tutti", '"%s" /x' % locale)
+        valore(RUN_U, "c-temp", temp)  # una variabile scritta con dentro un'altra (%USERPROFILE%)
+        valore(RUN_U, "d-solo-di-zt", r"%ZQJ_MIA%\zqj-a.exe")
+        valore(RUN_U, "e-path-di-zt", "zqj-a.exe")
+        valore(RUN_U, "f-sistema", r"%SystemRoot%\System32\cmd.exe")
+        valore(CHIAVE + r"\HKCU\Environment", "Zqj_Path", r"%ZQJ_STRUMENTI%\vera", winreg.REG_EXPAND_SZ)  # prima della variabile che ha dentro
+        valore(CHIAVE + r"\HKCU\Environment", "Zqj_Strumenti", st["dir"])
+        nel_path = os.path.join(st["dir"], "nel-path")
+        os.makedirs(nel_path)
+        shutil.copyfile(PROVA, os.path.join(nel_path, "zqj-b.exe"))
+        valore(CHIAVE + r"\HKCU\Environment", "Path", r"%ZQJ_STRUMENTI%\nel-path", winreg.REG_EXPAND_SZ)
+        valore(RUN_U, "i-nel-suo-path", "zqj-b.exe")
+        valore(RUN_U, "h-una-nell-altra", r"%ZQJ_PATH%\zqj-a.exe")
+        valore(RUN_U, "g-percento", r"%LOCALAPPDATA%" + "\\" + sotto + r"\100%\%ZQJ%zqj.exe")
+        w = altro(LOCALAPPDATA=falsa, TEMP=falsa, ZQJ_MIA=vera, PATH=falsa + ";" + os.environ["PATH"])
+        aspetta(lambda: w.chiedi(47, 2) == 1, 10.0)  # fuori da System32 cerca un altro thread
+        time.sleep(0.5)
+        viste = {k: os.path.normcase(v) for k, v in w.righe(EXE).items()}
+        vero = os.path.normcase(os.path.join(vera, "zqj-a.exe"))
+        ok(nome, viste == {"a-locale": vero, "b-di-tutti": vero, "c-temp": vero, "h-una-nell-altra": vero, "d-solo-di-zt": "", "e-path-di-zt": "", "g-percento": "",
+                           "i-nel-suo-path": os.path.normcase(os.path.join(nel_path, "zqj-b.exe")),
+                           "f-sistema": os.path.normcase(os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe"))}, viste)
+
+    @caso("altro account: un collegamento porta dove dice il suo file, non nel profilo di [z]t")
+    def altro_collegamenti(nome):
+        d = os.path.join(st["dir"], "utente")
+        profilo = os.path.basename(os.environ["USERPROFILE"])
+        dentro = os.path.join(os.path.realpath(st["dir"]), "zqj-a.exe")
+        shutil.copyfile(PROVA, dentro)
+        cmd = os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe")
+        mete = {"a-di-lui": dentro, "b-variabile": "%TEMP%\\" + os.path.basename(st["dir"]) + r"\zqj-a.exe", "c-sistema": cmd, "d-rotto": dentro,
+                "e-corto": dentro, "f-blocco": dentro}
+        for n, m in mete.items():
+            subprocess.run(["powershell", "-NoProfile", "-Command", "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:ZQJ_L);"
+                            "$s.TargetPath=$env:ZQJ_M;$s.Arguments='/x';$s.Save()"], check=True,
+                           env={**os.environ, "ZQJ_L": os.path.join(d, n + ".lnk"), "ZQJ_M": m})
+        finto = "q" * len(profilo)
+
+        def dati(n, fn):
+            p = os.path.join(d, n + ".lnk")
+            b = open(p, "rb").read()
+            open(p, "wb").write(fn(b))
+        # LinkInfo col profilo di un altro: l'elenco degli ID resta riferito al profilo di chi legge
+        dati("a-di-lui", lambda b: b.replace(("\\" + profilo + "\\").encode("mbcs"), ("\\" + finto + "\\").encode("mbcs")))
+
+        def rompi(b):  # LinkInfo con una posizione fuori dal file
+            at = 0x4C + 2 + int.from_bytes(b[0x4C:0x4E], "little")
+            return b[:at + 0x10] + b"\xff\xff\xff\x7f" + b[at + 0x14:]
+        dati("d-rotto", rompi)
+        dati("e-corto", lambda b: b[:0x60])
+        # Il blocco della destinazione con le variabili, più corto di come dev'essere: non si legge oltre
+        dati("f-blocco", lambda b: b[:-4] + (16).to_bytes(4, "little") + b"\x01\0\0\xa0" + b"C:\\zqj.." + b"\0\0\0\0")
+        w = altro(TEMP=r"C:\zqj-falsa")
+        viste = {k[:-4]: v for k, v in w.righe(COMANDO).items()}
+        atteso = dentro.replace("\\" + profilo + "\\", "\\" + finto + "\\")
+        ok(nome, viste.get("a-di-lui", "").lower() == ('"%s" /x' % atteso).lower() and os.path.normcase(viste.get("b-variabile", "")) == os.path.normcase('"%s" /x' % dentro) and
+           viste.get("c-sistema", "").lower() == ('"%s" /x' % cmd).lower() and viste.get("d-rotto", "").endswith("d-rotto.lnk") and
+           viste.get("e-corto", "").endswith("e-corto.lnk") and viste.get("f-blocco", "").lower() == ('"%s" /x' % dentro).lower(), viste)
+
+    @caso("altro account: le app in pacchetto installate per chi usa il PC; senza l'elenco lo dice")
+    def altro_pacchetti(nome):
+        sua, solo, tolta = ("Zqj.%s_8wekyb3d8bbwe" % n for n in ("Sua", "Solo", "Tolta"))  # Windows controlla la forma del codice
+        for f, t in ((sua, "Zqj sua"), (solo, "Zqj solo di zt"), (tolta, "")):
+            pacchetto(f, {"T": 2}, manifesto([("T", t, "")]) if t else None)
+        pieno = lambda f: f.replace("_", "_1.0.0.0_x64__")
+        for f in (sua, tolta):  # solo: una cartella c'è, ma non tra i suoi pacchetti
+            valore(REPOSITORY + "\\" + pieno(f), "PackageRootFolder", "x")
+        w = altro()
+        viste, testo = w.righe(NOME), w.avviso()
+        ok(nome, viste == {sua + r"\T": "Zqj sua"} and not testo, (viste, testo))
+        C["togli_chiave"](REPOSITORY)
+        w.rileggi()
+        ok("altro account: senza l'elenco dei pacchetti le righe restano, e si dice", w.righe(NOME) == viste and IN_PACCHETTO in w.avviso(),
+           (w.righe(NOME), w.avviso()))
+
+    SUE = "quelle dell'utente, perché Windows non dice chi sta usando il PC"
+
+    @caso("utente non riconosciuto: le sue voci non si mostrano e si dice, quelle di tutti restano")
+    def ignoto(nome):
+        valore(RUN_U, "zqj-mia", r"C:\zqj\a.exe")
+        valore(RUN_T, "zqj-tutti", r"%LOCALAPPDATA%\zqj-a.exe")
+        open(os.path.join(st["dir"], "utente", "zqj.bat"), "w").close()
+        open(os.path.join(st["dir"], "tutti", "zqj-t.bat"), "w").close()
+        pacchetto("Zqj.I_abc", {"T": 2}, manifesto([("T", "Zqj pacchetto", "")]))
+        shutil.copyfile(PROVA, os.path.join(st["dir"], "zqj-a.exe"))
+        for chi in ("nessuno", r"ZQJ\non-esiste"):
+            w = altro(chi=chi, LOCALAPPDATA=st["dir"])
+            viste, testo = w.righe(STATO, EXE), w.avviso()
+            ok("%s (%s)" % (nome, "Windows non risponde" if chi == "nessuno" else "il nome non si risolve"),
+               set(viste) == {"zqj-tutti", "zqj-t.bat"} and viste["zqj-tutti"] == ("Accesa", "") and SUE in testo, (viste, testo))
+            w.chiudi()
+            st["w"] = None
+
+    @caso("utente che non si riconosce più: la riga non cambia, e si dice")
+    def ignoto_scrive(nome):
+        valore(RUN_U, "zqj-mia", r"C:\zqj\a.exe")
+        w = apri("--parte=avvio")
+        w.chiedi(83, 2)  # DEVU_NONE
+        w.vai("zqj-mia")
+        w.tasto(SPACE)
+        time.sleep(1.0)
+        ok(nome, w.righe(STATO) == {"zqj-mia": "Accesa"} and approvata(APP_U, "zqj-mia") is None and "chi sta usando il PC" in w.avviso(),
+           (w.righe(STATO), w.avviso()))
+
+    @caso("utente riconosciuto, ma il suo registro non si apre: «non lette», con l'errore")
+    def altro_negato(nome):
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            raise Fermo("la prova si fa senza diritti")
+        valore(RUN_U, "zqj-mia", r"C:\zqj\a.exe")
+        valore(RUN_T, "zqj-tutti", r"C:\zqj\b.exe")
+        w = altro(chi=nome_di("S-1-5-19"))  # il servizio locale: un account vero, con il registro chiuso a chi non ha i diritti
+        ok(nome, w.righe(STATO) == {"zqj-tutti": "Accesa"} and all(x in w.avviso() for x in ("Registro dell'utente", "Cartella dell'utente", IN_PACCHETTO, "errore 5")),
+           (w.righe(STATO), w.avviso()))
+
+    @caso("la cartella dell'utente su un'unità che [z]t non vede: non vale «non c'è niente»")
+    def unita_manca(nome):
+        libera = next(c for c in "QRSTUVWXYZ" if not ctypes.windll.kernel32.GetLogicalDrives() >> (ord(c) - 65) & 1)
+        valore(CHIAVE, "cartella_utente", libera + r":\zqj")
+        w = apri("--parte=avvio")
+        ok(nome, "Cartella dell'utente" in w.avviso(), w.avviso())
+
+    @caso("altro account, sulle voci vere, solo lette: le stesse righe che vede chi usa il PC")
+    def altro_vere(nome):
+        campi = (NOME, EDITORE, DOVE, STATO, COMANDO, EXE)
+        st["w"] = w = Avvio("--parte=avvio", vere=True)
+        fermo = lambda: aspetta(lambda: w.chiedi(47, 0) == 2 and w.chiedi(47, 2) == 1, 20.0) and time.sleep(1.0)
+        fermo()
+        sue = w.righe(*campi)
+        w.chiudi()
+        st["w"] = None
+        w = altro(vere=True)
+        fermo()
+        viste = w.righe(*campi)
+        diversi = [(CAMPI[c], a[2]) for k, a in sue.items() if k in viste for c in campi if a[c] != viste[k][c]]
+        print("      righe %d, in pacchetto %d, campi diversi %s" % (len(sue), sum(v[2] == IN_PACCHETTO for v in sue.values()), diversi))
+        ok(nome, sue and set(sue) == set(viste) and not diversi and not w.avviso(), (len(sue), len(viste), w.avviso()))
+
     scelti = [c for c in casi if not voluti or any(v in c[0].casefold() for v in voluti)]
     if not scelti:
         sys.exit("nessun caso. I casi:\n  " + "\n  ".join(c[0] for c in casi))
@@ -626,6 +827,7 @@ def main():
                 C["IMPOSTAZIONI"].replace("avvio_colonne=avvio_stato", "avvio_colonne=avvio_dove,avvio_stato"))
             st["dir"] = tempfile.mkdtemp(prefix="zt-avvio-")
             C["togli_chiave"](CHIAVE)
+            C["togli_chiave"](AMMINISTRATORE)
             for v in ("utente", "tutti", "pacchetti"):
                 os.makedirs(os.path.join(st["dir"], v))
                 valore(CHIAVE, "cartella_" + v, os.path.join(st["dir"], v))
@@ -646,6 +848,7 @@ def main():
         else:
             open(imp, "wb").write(prima)
         C["togli_chiave"](CHIAVE)
+        C["togli_chiave"](AMMINISTRATORE)
         try:
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, r"Software\z-t-prova")  # solo se è rimasta vuota
         except OSError:
