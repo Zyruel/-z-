@@ -525,9 +525,10 @@ struct ActDone {
     bool resume = false;         // kind 2
     std::vector<uint64_t> keys;  // kind 2: i processi toccati (chiavi, le righe si compattano)
     double ms = 0;               // kind 2: quanto ha impiegato il thread
+    uint64_t gen = 0;            // kind 1: quale richiesta (g_elevating)
 };
 ZF_WORK(WM_APP_ACTDONE, ActDone)
-struct ActReq { HWND hwnd; std::wstring path, name; bool elevated = false; int part = PART_PROCS; }; // part: la richiesta dei diritti
+struct ActReq { HWND hwnd; std::wstring path, name; bool elevated = false; int part = PART_PROCS; uint64_t gen = 0; }; // part, gen: la richiesta dei diritti
 
 // NtSuspendProcess e NtResumeProcess aspettano che ogni thread del processo si fermi o riparta: con molti
 // processi, o uno con molti thread, il thread dell'interfaccia resterebbe fermo. Quindi su un thread, con
@@ -898,43 +899,64 @@ static std::wstring restartViewArgs(int part, const std::wstring& path) {
     return args;
 }
 
-// La richiesta dei diritti: il [z]t con i diritti parte da solo, aspetta che questo finisca (--dopo,
-// così il mutex dell'istanza unica è libero e impostazioni.txt già scritto) e si riapre con lo stesso
-// filtro. ShellExecuteEx con "runas" aspetta la risposta di Windows: su un thread
+#ifdef ZF_DEV
+static int g_devElevate = 0; // la prova del passaggio senza la richiesta di Windows (devAsk 82)
+#endif
+// La richiesta dei diritti: il [z]t con i diritti parte, chiude questo (takeOver, main.cpp) e aspetta che
+// abbia finito (--dopo, così il mutex dell'istanza unica è libero e impostazioni.txt già scritto); poi si apre con lo
+// stesso filtro. Questo [z]t non si chiude da solo: se l'altro finisce senza averlo chiamato (l'antivirus, un exe che
+// l'altro account non può leggere) resta aperto e lo dice. ShellExecuteEx con "runas" aspetta la risposta di Windows,
+// e poi si aspetta il processo: su un thread
 static void elevateRun(std::unique_ptr<ActReq> r) {
     std::unique_ptr<ActDone> d(new ActDone);
     d->kind = 1;
+    d->gen = r->gen;
     wchar_t exe[MAX_PATH * 2];
     DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
     std::wstring args = L"--dopo=" + std::to_wstring(GetCurrentProcessId()) + restartViewArgs(r->part, r->path);
     SHELLEXECUTEINFOW sei = { sizeof(sei) };
-    sei.fMask = SEE_MASK_NOASYNC;
+    sei.fMask = SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS;
     sei.lpVerb = L"runas";
     sei.lpFile = exe;
     sei.lpParameters = args.c_str();
     sei.nShow = SW_SHOWNORMAL;
-    if (!n || n >= MAX_PATH * 2 || !ShellExecuteExW(&sei)) d->err = n ? GetLastError() : ERROR_FILE_NOT_FOUND;
+#ifdef ZF_DEV
+    if (g_devElevate) sei.lpVerb = L"open";
+    if (g_devElevate == 2) sei.lpFile = L"rundll32.exe"; // con questi argomenti finisce subito, senza finestre
+    if (g_devElevate == 3) { Sleep(4000); d->err = ERROR_CANCELLED; } else // la richiesta resta aperta, poi no
+#endif
+    if (!n || n >= MAX_PATH * 2) d->err = ERROR_FILE_NOT_FOUND;
+    else if (!ShellExecuteExW(&sei)) d->err = GetLastError();
+    else if (sei.hProcess) { // se questo [z]t si chiude, il thread finisce con lui
+        if (WaitForSingleObject(sei.hProcess, INFINITE) == WAIT_OBJECT_0) d->err = ERROR_PROCESS_ABORTED;
+        CloseHandle(sei.hProcess);
+    }
     HWND h = r->hwnd;
     workPost<WM_APP_ACTDONE>(h, d.release());
 }
-static bool g_elevating = false; // la richiesta di Windows è aperta: una seconda non parte
+// La richiesta di Windows aperta, o l'altro [z]t che sta partendo: una seconda non parte. 0: nessuna (anche quando
+// l'altro ha chiuso questo, WM_CLOSE: il suo thread aspetta ancora, e questo può tornare e chiederne una nuova)
+static uint64_t g_elevating = 0;
 static void actElevate() {
     if (A.elevated) { notice(L"[z]t ha già i diritti di amministratore", true); return; }
-    if (g_elevating) return;
-    std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, A.filter, L"", false, A.part });
-    if (workStart<elevateRun>(r)) g_elevating = true;
+    if (g_elevating) { notice(L"[z]t con i diritti sta già partendo", true); return; }
+    std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, A.filter, L"", false, A.part, workGen() });
+    const uint64_t gen = r->gen;
+    if (workStart<elevateRun>(r)) g_elevating = gen;
     else workStartFailed(L"Impossibile chiedere i diritti");
 }
 
-// Il thread ha finito. Diritti: se Windows li ha dati, questo [z]t si chiude (l'altro lo aspetta); se
-// l'utente ha detto no (ERROR_CANCELLED) resta com'è
+// Il thread ha finito. Diritti: questo [z]t resta com'è, perché l'utente ha detto no (ERROR_CANCELLED) o perché l'altro
+// non è partito; senza errore Windows non ha dato il processo da aspettare, e se parte chiude lui questo
 static void onActDone(ActDone* raw) {
     std::unique_ptr<ActDone> d(raw);
     if (d->kind == 2) { onSuspendDone(*d); return; }
     if (d->kind == 1) {
-        g_elevating = false;
-        if (!d->err) { PostMessageW(UI.hwnd, WM_CLOSE, 0, 0); return; }
+        if (d->gen != g_elevating) return; // l'altro era partito e aveva chiuso questo, che è tornato (closeWaitUndo)
+        g_elevating = 0;
+        if (!d->err) return;
         if (d->err == ERROR_CANCELLED) notice(L"Diritti non concessi: [z]t resta com'è", true);
+        else if (d->err == ERROR_PROCESS_ABORTED) notice(L"[z]t con i diritti si è chiuso prima di aprirsi: questo resta com'è", false);
         else notice(L"Impossibile chiedere i diritti (errore " + std::to_wstring(d->err) + L")", false);
         return;
     }

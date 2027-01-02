@@ -32,8 +32,20 @@ static void onSetLoad(SetLoad* raw) {
 // c'è ed esce, prima di creare finestre o Direct3D: chi avvia un programma può portare una finestra
 // in primo piano. Due avvii quasi insieme: il secondo aspetta che la finestra del primo esista
 static HANDLE g_instance = nullptr;
-static bool otherInstance() {
-    g_instance = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
+static void instanceTake() { g_instance = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza"); }
+// La finestra di un [z]t che non è il processo skip (0: di uno qualsiasi), o nullptr
+static HWND otherWindow(DWORD skip) {
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;) {
+        DWORD p = 0;
+        GetWindowThreadProcessId(w, &p);
+        if (p != skip) return w;
+    }
+    return nullptr;
+}
+// skip: il [z]t che ha chiesto i diritti e tarda a chiudersi (takeOver). Ha ancora il mutex e la finestra, ma non per
+// molto: non vale «già aperto», e un altro [z]t, se c'è, ha già la sua
+static bool otherInstance(DWORD skip) {
+    instanceTake();
     // Il [z]t con i diritti ha creato il mutex con la sicurezza di chi è elevato: uno senza diritti non
     // lo apre (accesso negato), e questo vuol dire che c'è (DESIGN §5, "Diritti"). Gli manda la richiesta
     // di venire avanti, ma Windows (UIPI) non lascia passare i messaggi dal livello basso all'alto: la
@@ -41,7 +53,7 @@ static bool otherInstance() {
     if (!g_instance ? GetLastError() != ERROR_ACCESS_DENIED : GetLastError() != ERROR_ALREADY_EXISTS) return false;
     HWND w = nullptr;
     ULONGLONG until = GetTickCount64() + ui::FWD_WAIT;
-    while (!(w = FindWindowW(ZF_ID, nullptr)) && GetTickCount64() < until) Sleep(ui::FWD_POLL);
+    while (!(w = otherWindow(skip)) && !skip && GetTickCount64() < until) Sleep(ui::FWD_POLL);
     if (!w) return false; // il primo non ha fatto la finestra: questo va avanti da solo
     // Chiuso, ma aspetta la fine di un'azione sui servizi: si fa tornare. Se non torna (è appena uscito, o ha i
     // diritti e Windows non lascia passare la richiesta) questo va avanti da solo
@@ -53,6 +65,62 @@ static bool otherInstance() {
     if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE); // senza aspettare: il primo [z]t può essere fermo
     SetForegroundWindow(w);
     return true;
+}
+
+// --- i diritti (DESIGN §5) ---------------------------------------------------------------------------
+// [z]t ha i diritti di amministratore? (il token di questo processo, una chiamata). Con i diritti accende il
+// privilegio di debug, che nel token c'è spento: si aprono anche i processi di sistema, come in Gestione attività, e
+// quelli di un altro account. I programmi avviati da qui lo ereditano acceso
+// err: perché non si è acceso, da scrivere dopo «--- avvio»
+static bool elevatedStart(DWORD& err) {
+    HANDLE tok = nullptr;
+    // Il diritto di cambiare i privilegi serve solo dopo: se Windows lo nega, l'elevazione si legge lo stesso
+    bool adjust = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_PRIVILEGES, &tok) != 0;
+    if (!adjust && !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) return false;
+    TOKEN_ELEVATION el = {};
+    DWORD n = 0;
+    const bool elevated = GetTokenInformation(tok, TokenElevation, &el, sizeof(el), &n) && el.TokenIsElevated;
+    if (elevated) {
+        TOKEN_PRIVILEGES tp = { 1, { { {}, SE_PRIVILEGE_ENABLED } } };
+        err = ERROR_ACCESS_DENIED;
+        if (adjust) { // AdjustTokenPrivileges riesce anche senza assegnare niente: lo dice GetLastError
+            BOOL done = LookupPrivilegeValueW(nullptr, SE_DEBUG_NAME, &tp.Privileges[0].Luid) &&
+                        AdjustTokenPrivileges(tok, FALSE, &tp, 0, nullptr, nullptr);
+            err = GetLastError(); // riuscito del tutto: ERROR_SUCCESS
+            if (!done && !err) err = ERROR_GEN_FAILURE;
+        }
+    }
+    CloseHandle(tok);
+    return elevated;
+}
+
+// --dopo=<pid>: il [z]t che ha chiesto i diritti è ancora aperto. Lo si chiude, adesso che questo è partito, e si aspetta
+// che finisca (e abbia scritto impostazioni.txt, e lasciato il mutex), al più ELEVATE_WAIT; anche senza la finestra,
+// perché può averla chiusa da poco chi usa il PC. Falso: il tempo è passato e la finestra c'era ancora
+static bool takeOver(DWORD pid) {
+    HWND w = nullptr;
+    for (DWORD p = 0; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;) {
+        GetWindowThreadProcessId(w, &p);
+        if (p == pid) break;
+    }
+    HANDLE prev = OpenProcess(SYNCHRONIZE, FALSE, pid);
+    if (w && !PostMessageW(w, WM_CLOSE, 0, 0)) {
+        if (IsWindow(w)) { if (prev) CloseHandle(prev); return true; } // resta aperto: lo trova otherInstance
+        w = nullptr; // chiusa proprio adesso
+    }
+    if (prev) {
+        const bool done = WaitForSingleObject(prev, ui::ELEVATE_WAIT) == WAIT_OBJECT_0;
+        CloseHandle(prev);
+        return done || !w;
+    }
+    // Di un altro account, e senza il privilegio di debug (un criterio può toglierlo) non si apre: finché Windows nega
+    // l'accesso il processo c'è
+    for (ULONGLONG until = GetTickCount64() + ui::ELEVATE_WAIT; GetTickCount64() < until; Sleep(ui::FWD_POLL)) {
+        prev = OpenProcess(SYNCHRONIZE, FALSE, pid);
+        if (prev) { CloseHandle(prev); return true; } // il numero è già di un altro processo
+        if (GetLastError() != ERROR_ACCESS_DENIED) return true;
+    }
+    return !w;
 }
 
 // --prova-avvio: dopo il primo frame, le letture e i frame di seguito con tutti i processi, poi le
@@ -71,7 +139,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     std::wstring startFilter;
     int startPart = PART_PROCS;
     WinStart place; // dove riaprire la finestra dopo un aggiornamento (--finestra=)
-    DWORD restartPid = 0;
+    DWORD restartPid = 0, prevPid = 0;
     for (int i = 1; i < __argc; i++) {
         if (!__wargv) break;
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe.on = true;
@@ -95,16 +163,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         // Il blocco della build di prova (devguard.cpp), tolto per i processi: solo a mano, mai in uno script
         else if (!wcscmp(__wargv[i], L"--processi-veri")) g_devRealProcs = true;
 #endif
-        // --dopo=<pid>: il [z]t che ha chiesto i diritti è ancora aperto; si aspetta che finisca (e
-        // abbia scritto impostazioni.txt, e lasciato il mutex dell'istanza unica), al più ELEVATE_WAIT
-        else if (!wcsncmp(__wargv[i], L"--dopo=", 7)) {
-            HANDLE prev = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)_wtoi(__wargv[i] + 7));
-            if (prev) { WaitForSingleObject(prev, ui::ELEVATE_WAIT); CloseHandle(prev); }
-        }
+        else if (!wcsncmp(__wargv[i], L"--dopo=", 7)) prevPid = wcstoul(__wargv[i] + 7, nullptr, 10); // takeOver
     }
-    if (otherInstance()) return 0;
+    DWORD debugErr = 0;
+    const bool elevated = elevatedStart(debugErr);
+    if (otherInstance(prevPid && !takeOver(prevPid) ? prevPid : 0)) return 0;
     d3dPreloadStart();
     hitchLog("--- avvio", GetCurrentProcessId(), 0);
+    if (debugErr) hitchLog("privilegio di debug non acceso", debugErr, 0); // resta il rifiuto di chi non si apre
     enableDpiAwareness();
     themeStart(); // il fondo che compare subito è già quello del tema
     winClassRegister(inst);
@@ -119,30 +185,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     t_app->sortCol = COL_CPU;    // ordine predefinito: CPU dal più alto (DESIGN §4)
     t_app->sortDesc = true;
     if (startPart == PART_PROCS) t_app->filter = startFilter; // il filtro di chi ha chiesto i diritti (di un'altra parte: sotto)
-    { // con i diritti di amministratore? (il token di questo processo, una chiamata)
-        HANDLE tok = nullptr;
-        // Il diritto di cambiare i privilegi serve solo dopo: se Windows lo nega, l'elevazione si legge lo stesso
-        bool adjust = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_PRIVILEGES, &tok) != 0;
-        if (adjust || OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
-            TOKEN_ELEVATION el = {};
-            DWORD n = 0;
-            if (GetTokenInformation(tok, TokenElevation, &el, sizeof(el), &n)) t_app->elevated = el.TokenIsElevated != 0;
-            // Con i diritti il privilegio di debug, che nel token c'è spento: si aprono anche i processi di sistema,
-            // come in Gestione attività (DESIGN §5). I programmi avviati da qui lo ereditano acceso
-            if (t_app->elevated) {
-                TOKEN_PRIVILEGES tp = { 1, { { {}, SE_PRIVILEGE_ENABLED } } };
-                DWORD err = ERROR_ACCESS_DENIED;
-                if (adjust) { // AdjustTokenPrivileges riesce anche senza assegnare niente: lo dice GetLastError
-                    BOOL done = LookupPrivilegeValueW(nullptr, SE_DEBUG_NAME, &tp.Privileges[0].Luid) &&
-                                AdjustTokenPrivileges(tok, FALSE, &tp, 0, nullptr, nullptr);
-                    err = GetLastError(); // riuscito del tutto: ERROR_SUCCESS
-                    if (!done && !err) err = ERROR_GEN_FAILURE;
-                }
-                if (err) hitchLog("privilegio di debug non acceso", err, 0); // resta il rifiuto di chi non si apre
-            }
-            CloseHandle(tok);
-        }
-    }
+    t_app->elevated = elevated;
     t_ui = t_app;
     coreStateNew();
     UI.inst = inst;
@@ -220,10 +263,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     }
 
     bool started = false;
-    int probeReads = 0;
+    int probeReads = 0, mutexReads = 0;
     for (;;) {
         bool drew = false;
         if (!loopStep(&drew)) break;
+        // Il [z]t di prima, di un altro account, tardava (takeOver): finché non finisce il suo mutex è negato. Si
+        // riprova a ogni lettura, se no un altro avvio non saprebbe di questo
+        if (!g_instance && A.reads != mutexReads) { mutexReads = A.reads; instanceTake(); }
         if (!started && UI.firstFrameDone) {
             started = true;
             winIconSet();

@@ -755,6 +755,11 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
             if (g_devOpened) r = (LRESULT)g_devOpened + 1;
             break;
         }
+    } else if (wp == 82) { // «Riavvia come amministratore» senza la richiesta di Windows (g_devElevate): lp 1 parte
+                           // un altro z-t-dev, 2 un programma che finisce subito, 3 la richiesta resta aperta 4 s e
+                           // poi si annulla, 0 come prima
+        g_devElevate = (int)lp;
+        r = 1;
     } else if (wp == 53) { // quante righe avrebbe un'azione, nella parte che si vede, + 1
         r = 1 + (LRESULT)(A.part == PART_SVC ? svcRows(true).size() : A.part == PART_RUN ? runRows(true).size() : actRows(true).size());
     } else if (wp == 6) { // 2 se lo Spazio cambierebbe la sola voce finta delle chiavi di prova, se no 1
@@ -1280,6 +1285,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     // stesso con un'azione sui servizi in corso (servizi-azioni.cpp)
     case WM_CLOSE:
         if (UI.closePending) return 0; // sta già aspettando
+        g_elevating = 0; // se lo chiude il [z]t con i diritti, è partito: la sua fine non dice più «si è chiuso prima»
         if (updSwapRunning() || A.svcJobs) { closeWaitStart(); return 0; }
         break;
     case WM_SHOWWINDOW:

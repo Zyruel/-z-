@@ -76,7 +76,7 @@ constexpr double LOG_OPT = 6;
 constexpr int PROBE_READS = 8, PROBE_FRAMES = 120, PROBE_READ_WAIT = 20000;
 // Azioni (DESIGN §5): dopo "Chiudi" il processo ha CLOSE_WAIT ms per chiudersi da solo; poi la riga
 // chiede la conferma. LOG_ACT: un'azione sul thread dell'interfaccia oltre questi ms va nel registro.
-// ELEVATE_WAIT: il [z]t con i diritti aspetta al più così che quello di prima finisca
+// ELEVATE_WAIT: il [z]t con i diritti aspetta al più così che quello di prima finisca, poi va avanti lo stesso
 constexpr int CLOSE_WAIT = 2000, ELEVATE_WAIT = 5000;
 constexpr double LOG_ACT = 4;
 constexpr double SUSPEND_HOLD = 2500; // dopo Sospendi/Riprendi la lettura non cambia lo stato per questi ms: una già in corso è di prima
