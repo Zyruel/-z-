@@ -13,7 +13,8 @@
 //   padre <exe>  aspetta e lancia <exe> in "dorme": l'albero misto, con un figlio che non è di prova
 //           (prove\zt-blocco-prova.py gli dà una sua copia)
 //   erede   come chiude, ma a WM_CLOSE lancia prima un figlio "dorme": un figlio nato durante la chiusura
-//   famiglia chiude|ignora  la finestra di quel modo, e un figlio in "dorme": l'albero con e senza finestre
+//   famiglia chiude|ignora [<file>]  la finestra di quel modo, e un figlio in "dorme": l'albero con e senza finestre;
+//           il file lo tiene aperto solo il padre
 //   tardi   come ignora, e un figlio in "dorme" ogni volta che compare build\processo-prova.nasci (poi il file
 //           sparisce): un figlio nato dopo il primo Canc
 //   modale  una finestra disattivata con un dialogo suo davanti, come un programma che chiede di salvare; a
@@ -31,11 +32,14 @@
 //           finestra dell'app, di un altro processo (prove\zt-letture-prova.py)
 //   blocca <cartella>  come dorme, con la cartella letta da un ReadDirectoryChangesW sincrono che non torna
 //           finché nessuno la cambia: chi chiede il nome di quell'handle aspetta il lock dell'oggetto (232)
+//   tiene <file o cartella>  come dorme, con quel percorso aperto (e condiviso);  carica <dll>  come dorme, con quella
+//           DLL caricata;  muto  come dorme, ma non si apre per leggerne handle e moduli (prove\zt-aperti-prova.py)
 //
 // Compilare (da Bash, nella cartella del progetto):  cmd //c '.\build.bat prova prove\processo-prova.cpp user32.lib advapi32.lib'
 #define NOMINMAX
 #include <windows.h>
 #include <aclapi.h>
+#include <sddl.h>
 #include <wchar.h>
 #include <algorithm>
 
@@ -121,6 +125,23 @@ static void block(const wchar_t* path) {
     if (t) CloseHandle(t);
 }
 
+// "muto": il processo si conosce, e si termina, ma non si apre per copiarne gli handle né per leggerne i moduli, come
+// uno di un altro utente o protetto da Windows
+static void mute() {
+    PACL acl = nullptr;
+    wchar_t everyone[] = L"S-1-1-0";
+    PSID sid = nullptr;
+    if (!ConvertStringSidToSidW(everyone, &sid)) return;
+    EXPLICIT_ACCESSW ea = {};
+    ea.grfAccessPermissions = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | SYNCHRONIZE;
+    ea.grfAccessMode = GRANT_ACCESS;
+    ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+    ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
+    ea.Trustee.ptstrName = (LPWSTR)sid;
+    if (SetEntriesInAclW(1, &ea, nullptr, &acl) == ERROR_SUCCESS)
+        SetSecurityInfo(GetCurrentProcess(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, acl, nullptr);
+}
+
 // Un servizio finto: i 2 s di START_PENDING e STOP_PENDING fanno vedere a [z]t i passaggi. Finisce con Ferma, dopo
 // 15 minuti o quando esiste il file che dice di finire
 static SERVICE_STATUS_HANDLE g_svcStatus;
@@ -168,6 +189,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (__argc > 2) g_mode = __wargv[2]; // con la finestra di quel modo (chiude, ignora)
     }
     if (!wcscmp(g_mode, L"blocca") && __argc > 2) block(__wargv[2]);
+    if (!wcscmp(g_mode, L"muto")) mute();
+    if (!wcscmp(g_mode, L"carica") && __argc > 2 && !LoadLibraryExW(__wargv[2], nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) return 2;
+    const int held = !wcscmp(g_mode, L"tiene") ? 2 : !wcscmp(g_mode, L"famiglia") ? 3 : 0; // l'argomento con il percorso da tenere
+    if (held && __argc > held && // l'handle resta aperto finché il processo vive, e i figli non lo ereditano
+        CreateFileW(__wargv[held], GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                    FILE_FLAG_BACKUP_SEMANTICS, nullptr) == INVALID_HANDLE_VALUE) return 2;
     if (!wcscmp(g_mode, L"lampo")) { // 60 ms di CPU, poi finisce: troppo breve per essere in due letture
         for (ULONGLONG until = GetTickCount64() + 60; GetTickCount64() < until;) {}
         return 0;

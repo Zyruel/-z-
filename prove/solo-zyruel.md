@@ -29,6 +29,18 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## [z]t: chi tiene aperto, in rete e con i diritti (z-t-dev, gennaio 2027)
+
+Il resto è provato a messaggi: `prove\zt-aperti-prova.py`.
+
+- (lavoro) Un file su una condivisione, tenuto aperto da un programma di questo PC: il suo percorso nel filtro, scritto
+  con il server e con l'unità mappata, lo trova, e l'avviso dice «Cercato solo su questo PC». Aperto solo da un altro PC:
+  «Nessun processo di questo PC lo tiene aperto».
+- (Zyruel) Con i diritti, il percorso di un'unità di rete mappata: se Windows non la mostra a chi ha i diritti la lista
+  dice «L'unità … non si raggiunge», non che il file non esiste.
+- (Zyruel) Un lettore di schede vuoto, o una chiavetta bloccata con BitLocker, e un file lì dentro: «L'unità … non si
+  raggiunge».
+
 ## [z]t: i numeri e l'elenco dicono il vero (z-t-dev, gennaio 2027)
 
 - (Zyruel) Sospendi il PC con [z]t aperto su Prestazioni e risveglialo: i grafici hanno un vuoto, senza zeri né picchi,
