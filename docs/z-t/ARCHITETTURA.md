@@ -301,9 +301,12 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     `iphlpapi.dll` si caricano una volta sul thread, solo da System32, alla prima lettura: dopo il
     primo frame (il cursore e `DETAIL_DELAY`), mai prima. Il processo si apre con `actOpenId`, che
     controlla l'ora di avvio: un PID riusato non dà i dati di un altro.
-  - Una richiesta per volta (`detAsked`, la prossima in `detQueued`: quella del pannello vale più di
-    quella di un tooltip), dopo `DETAIL_DELAY` (80 ms) dall'ultimo spostamento del cursore, con una
-    cache per chiave (64 voci) rinnovata dopo `DETAIL_REFRESH` (5 s).
+  - Una richiesta per volta (`detFly`; la prossima in `detQueued`: quella del pannello vale più di quella
+    di un tooltip), dopo `DETAIL_DELAY` (80 ms) dall'ultimo spostamento del cursore, con una cache per
+    chiave (64 voci) rinnovata dopo `DETAIL_REFRESH` (5 s).
+  - Una lettura che tarda più di `DETAIL_LATE` non ferma quella in coda (`TIMER_DETLATE`), fino a
+    `DETAIL_FLY` insieme. Una partita senza i file aperti si rifà se intanto si apre la sezione. Di un
+    processo finito (`DetailRes::over`) `onDetail` tiene comando e utente già in cache.
   - I grafici di CPU e Memoria sono i 60 campioni (`HIST_N`) che `procHistPut` scrive in
     `cpuH`/`memH` a ogni giro, anche i vuoti (`CPU_GAP`, `MEM_GAP`); `detHistFill` salta quelli in
     testa.
@@ -342,7 +345,11 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     servizio (`workStart`), per tutti gli handle in fila, e chi chiama (dettaglio o ricerca) lo
     sorveglia: fermo sullo stesso handle per `OPEN_NAME_WAIT`, lo abbandona e ne fa partire un altro dal
     successivo. La risposta torna al thread di lavoro con un evento, non con `workPost`: alla finestra
-    non va niente. Una lettura alla volta (`g_resolveLock`), o due abbandonerebbero lo stesso handle.
+    non va niente.
+  - **Una lettura di nomi alla volta** (`NameTurn`, preso prima di leggere l'elenco degli handle), o due
+    abbandonerebbero lo stesso handle. Ogni nome ha tre esiti (`nameAsk`): letto, non è un file, non si
+    sa; il terzo è `skipped`, e la ricerca non può dire «nessuno». Un file eliminato e ancora aperto un
+    nome ce l'ha (provato su NTFS).
   - **Limiti.** Il processo che ha l'handle fermo non si trova con quello. Se chiude il suo handle a
     lettura in corso, la copia di [z]t è l'ultima e il kernel fa aspettare anche l'uscita di [z]t
     finché la lettura finisce (`docs/z-f/da-sistemare.md`). Con una ricerca lunga in corso, il
@@ -355,18 +362,26 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     di tutti i nomi 42,8 ms di mediana sul thread che chiama, 43,1 ms con il thread di servizio. Con
     un handle fermo si aspetta tra una e due volte `OPEN_NAME_WAIT`, una volta sola.
   - **Chi tiene aperto un percorso:** il filtro che comincia come un percorso (`holdIsPath`) passa a
-    `holdCheck`, che dopo `HOLD_DELAY` (subito per un file trascinato, `WM_DROPFILES`) fa partire
-    `holdRun` con una generazione (`workGen`). Con le animazioni, `holdRun` aspetta fino a
-    `SPIN_PERIOD` dalla partenza prima di consegnare, così l'anello fa almeno un giro.
+    `holdCheck` (il percorso da cercare lo ricava `holdPathOf`), che dopo `HOLD_DELAY` (subito per un file
+    trascinato, `WM_DROPFILES`) fa partire `holdRun` con una generazione (`workGen`). Con le animazioni,
+    `holdRun` aspetta fino a `SPIN_PERIOD` dalla partenza prima di consegnare, così l'anello fa almeno un
+    giro.
+  - **C'è o non c'è** (`holdFind`): con l'unità assente, una giunzione rotta o una cartella che manca
+    Windows dà lo stesso errore (3), quindi si risale ai genitori: arrivati a uno che c'è, manca; se no
+    `HOLD_FAR`. Poi il percorso come lo dà Windows, in forma DOS e NT (unità mappata, `subst`, giunzione,
+    nome corto); se non si apre, quello del genitore più vicino che si apre e il resto.
   - **Sul thread:** un file con il Restart Manager (`rstrtmgr.dll` caricata lì al primo uso; dà PID e
-    ora di avvio, cioè la chiave); se risponde con un errore (le DLL di sistema: errore 6) i moduli
-    dei processi (`K32EnumProcessModulesEx`) e gli handle con lo stesso percorso; una cartella (il
-    Restart Manager dà errore 5) gli handle che cominciano con il suo percorso.
-  - **Moduli e handle:** il percorso si normalizza prima (`holdPathFinal`: un'unità mappata, un
-    `subst`, un nome corto) e ogni processo trovato dà la sua chiave sul thread (`holdKeyOf`, l'ora
-    di avvio): un PID riusato durante la ricerca non entra.
-  - **La lista vuota:** `holdEmptyText`. Con `partial` (un processo che non si apre o di cui non si leggono i
-    moduli; il Restart Manager non lo è) dice solo di quelli che Windows lascia leggere.
+    ora di avvio, cioè la chiave). Se risponde con un errore (una cartella: 5; una DLL di sistema: 6;
+    oltre 260 caratteri: 29), e sempre in rete, `holdModules` (l'exe di ogni processo, `ntExePath`, senza
+    aprirlo; i moduli con `K32GetMappedFileNameW`, che dà il file e non il nome con cui è stato caricato)
+    e `holdHandles`. Le chiavi hanno l'ora di avvio: un PID riusato durante la ricerca non entra.
+  - **Una ricerca superata smette:** `holdStopRun` alza `NameStopFlag`, che il thread guarda tra una fase
+    e l'altra, per processo e per handle; il Restart Manager non si può fermare.
+  - **La lista vuota:** `holdEmptyText`, dalle riserve `HD_*` (`holdNobodyText`).
+  - **La ricerca che riparte** (`holdTick`): dopo ogni lettura dei processi e tornando alla tabella, se i
+    trovati sono tutti finiti. Conta solo una lettura cominciata dopo la fine della ricerca (`readAt`,
+    `holdAt`): una di prima può non avere ancora un processo appena nato. `holdAgain` la ferma dopo una volta.
+    Aspetta un menu, un trascinamento e una chiusura in corso: `filterChanged` annulla il gesto.
   - **Il filtro:** `onHold` mette le chiavi in `holdKeys` (un processo non ancora nella
     lettura entra alla prossima) e `ProcRows::textHas`, finché il filtro è un percorso, mostra solo quelle.
     Il resto (Canc, conferma sul posto, filtri delle colonne) è quello della tabella.
@@ -436,9 +451,10 @@ della misura):
 schermo con `prove\finestra-prova.py`, un file tenuto aperto da un PowerShell di prova; F12, "chi tiene
 aperto (thread)" e "dettaglio (thread)"):
 
-- chi tiene aperto un file 67 ms (Restart Manager), `explorer.exe` 70 ms (Restart Manager), una
-  cartella 60–80 ms (gli handle), `kernel32.dll` 94 ms (Restart Manager con l'errore 6, poi moduli e
-  handle: 121 processi). L'interfaccia non aspetta: la lista ha l'anello finché il thread cerca e,
+- chi tiene aperto (02/01/2027, 313–318 processi, mediana di 5 ricerche): un file 111 ms e `explorer.exe`
+  93 ms (Restart Manager), una cartella 177 ms (gli exe e i moduli di tutti, e gli handle), `kernel32.dll`
+  66 ms (Restart Manager con l'errore 6, poi lo stesso), `shell32.dll` 2,6 s (quasi tutto il Restart
+  Manager), `C:\` 20 ms. L'interfaccia non aspetta: la lista ha l'anello finché il thread cerca e,
   con le animazioni, per almeno un giro (`SPIN_PERIOD`), quindi questi sono i tempi della ricerca e
   non quelli che si vedono;
 - la cache del dettaglio (`DETAIL_CACHE`, 64 processi) con gli elenchi dei file aperti non pesa
@@ -728,6 +744,11 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
   `--exe`): `devAsk` 20 guasta le letture dentro la finestra di prova (`DEV_*` in `totali.cpp`: una
   fonte che manca, un ritardo, una sospensione finta, i contatori indietro), 62–81 dicono che cosa
   si vede (`devAskRead`). Il PC non si sospende e nessuna impostazione vera cambia.
+- **Chi tiene aperto e il pannello** si provano con `prove\zt-aperti-prova.py` (circa 3 minuti; `--caso`,
+  `--exe`): file e cartelle finti, tenuti da `processo-prova.exe` (`tiene`, `carica`, `muto`). `devAsk` 56
+  guasta le letture (`DEVO_*` in `nomi.cpp`), 57 dà i testi dell'ultimo frame, 58 dice se un processo è
+  tra i trovati, 59 le ricerche in corso e i confronti dei nomi che non tornano (`holdSelfTest`: i
+  percorsi di rete si provano solo così).
 - **Il rifiuto di chi Windows non lascia terminare** si prova senza diritti (`zt-blocco-prova.py`) con
   `processo-prova.exe protetto`, anche con una finestra: `devAsk` 38 dice l'avviso che si vede, 39 la
   frase della lista vuota.
@@ -766,7 +787,7 @@ e una riga sbagliata agirebbe su un programma di chi usa il PC; il controllo neg
 | `app/z-t/pacchetti.cpp` | le App di avvio in pacchetto: lo stato dal registro, i pacchetti di una famiglia, il manifesto (`pkgRead`), in sola lettura |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, gli exe di un altro PC su un altro, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio), gli argomenti per riaprire [z]t com'è (`restartViewArgs`: diritti e aggiornamento) |
-| `app/z-t/nomi.cpp` | il percorso di un handle di un altro processo, da un thread di servizio con un'attesa massima (`nameResolve`) |
+| `app/z-t/nomi.cpp` | il percorso di un handle di un altro processo, da un thread di servizio con un'attesa massima (`nameResolve`); le forme di un percorso e i confronti (`holdPathOf`, `pathLong`, `pathOfNt`, `pathHit`) |
 | `app/z-t/aperti.cpp` | i file aperti: gli handle del sistema, i file di un processo (`openFilesOf`), chi tiene aperto un percorso (`holdRun`: Restart Manager, moduli, handle) e il filtro con un percorso |
 | `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, i grafici CPU e Memoria con il grafico del motore (`detHistFill`, `detGraphAt`, `detGraphTip`), collegamenti, bordo trascinabile; le letture lente per le colonne (`extraRun`) |
 | `app/z-t/barra.cpp` | la barra laterale con il componente del motore: le voci delle parti con il conteggio (`sidePartAt`), i totali con la barra d'uso, il loro tooltip e il clic (`sideTotalAt`, l'hover `sideHoverAt`), lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip; il pannellino di ⚙ con la riga della versione del motore (`updPanelToggle`, `drawUpdPanel`) |

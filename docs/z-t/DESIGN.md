@@ -399,8 +399,11 @@ scelte.
   caratteri; per il percorso e per padre e figli il testo intero è il titolo del tooltip del
   collegamento. *Deciso.* Se non sta nella finestra in altezza si ferma prima, con i puntini. *Proposta.*
 
-  Ciò che non si legge (un processo protetto) è "—"; la riga di comando che non si può leggere dice
-  "Accesso negato" in `C_FAINT`. Le letture lente stanno su un thread, con una
+  Ciò che non si legge (un processo protetto) è "—", anche i servizi e le connessioni; di un processo
+  finito restano comando, utente e avvio già letti, e servizi, connessioni e file aperti diventano "—",
+  mai "…". La riga di comando che non si può leggere dice "Accesso negato" in `C_FAINT`. *Proposta.*
+
+  Un dettaglio che tarda non ferma quello del processo su cui si passa dopo. Le letture lente stanno su un thread, con una
   cache per processo: il pannello mostra subito ciò che c'è e il resto arriva dopo; l'intestazione ha
   l'icona grande dell'exe (senza il percorso, la generica degli exe), che entra con la dissolvenza
   delle icone e fino ad allora lascia il posto vuoto. *Proposta.*
@@ -416,7 +419,8 @@ scelte.
   - Un file di cui il nome non arriva (Windows non risponde, per esempio una cartella che un programma
     sta aspettando) non ferma niente: in fondo all'elenco "Qualche file non risponde" in `C_DIM`, e il
     conto del titolo conta quelli che si leggono (senza nessuno, niente conto). *Proposta.*
-- **Chi tiene aperto un file:** un percorso scritto nel filtro (comincia con `C:\` o `\\`) mostra
+- **Chi tiene aperto un file:** un percorso scritto nel filtro (comincia con `C:\` o `\\`, anche tra
+  virgolette, con `/` o con `\\?\` davanti) mostra
   solo i processi che lo tengono aperto; un file trascinato su [z]t (anche da [z]f) scrive il suo
   percorso nel filtro e cerca subito. Si chiudono con Canc e la conferma sul posto delle azioni
   (§5). *Deciso.*
@@ -428,20 +432,38 @@ scelte.
     troppo lungo: non c'è un processo trovato, e Canc andrebbe a uno che non c'entra. *Proposta.*
   - Scrivendo, la ricerca parte dopo una pausa (`HOLD_DELAY`); la lista dice "Cerco chi lo tiene
     aperto…", con l'anello da quando il thread cerca, per almeno un giro (DESIGN comune §5; con le
-    animazioni spente niente attesa); poi, se non c'è nessuno, "Nessun processo lo tiene aperto", o "Il
-    percorso non esiste"; se la ricerca non parte, "Ricerca non partita" in `C_ERR` con l'avviso
-    dell'errore.
+    animazioni spente niente attesa); poi, se non c'è nessuno, "Nessun processo lo tiene aperto". Se la
+    ricerca non parte, "Ricerca non partita" in `C_ERR` con l'avviso dell'errore. Con un percorso nel
+    filtro e la lista vuota la barra in fondo non conta e il pannello resta vuoto: lo dice la lista, a
+    capo se non ci sta (`HOLD_TEXT_LINES`). *Proposta.*
   - **[z]t non dice "nessuno" se non lo sa:** se non trova nessuno e dei processi non si sono potuti
     leggere, la lista dice "Nessuno tra i processi che Windows lascia leggere". *Deciso. Proposta: le
-    parole.* Con dei risultati, e con i diritti, nessun avviso in più.
+    parole.* Con dei risultati, e con i diritti, la lista non aggiunge niente.
+  - **La frase dice anche la causa**, se è un'altra: "…, ma qualche file non risponde", "…, ma Windows
+    non apre il percorso", "…, ma qualcuno usa un altro nome del server"; di un file in rete dice "su
+    questo PC". *Proposta.*
+  - **"Il percorso non esiste" solo se manca davvero** dove l'unità e la cartella ci sono; se no "L'unità
+    Q: non si raggiunge", "Il percorso di rete non si raggiunge" o, per un collegamento verso ciò che non
+    c'è, "Il percorso non si raggiunge". *Proposta.*
+  - **Una cartella** trova anche chi ha l'exe o una DLL lì dentro, e [z]t compare se è lui. *Proposta.*
   - Avvisi: senza diritti, dove la ricerca vede solo i processi dell'utente (cartelle, DLL di
     sistema), "Senza diritti si cerca solo tra i processi dell'utente"; "Più file trascinati: cercato
     solo il primo"; "Percorso troppo lungo da cercare"; se di qualche file il nome non arriva, "Qualche
     file non risponde: ci possono essere altri processi" (senza diritti, con lo scudo, le due cose in un
     avviso solo). Il processo che ha quel file, se non ha altro sotto il percorso, non compare.
     *Proposta.*
+  - Avvisi in rete, anche con dei risultati (può tenerlo aperto un altro PC): "Cercato solo su questo PC"
+    e "Qualcuno usa un altro nome del server". Con i diritti, se l'unità non si raggiunge, "Con i diritti
+    di amministratore Windows può non vedere le unità di rete e di subst". *Proposta.*
   - L'elenco è quello del momento della ricerca: chi apre il file dopo non compare finché il filtro
     non si riscrive. *Deciso.*
+  - **Finiti tutti i processi trovati, la ricerca riparte da sola, una volta:** chi li ha chiusi vuole
+    sapere se ora il file è libero. *Deciso.* Chi compare così non è scelto: un Canc di troppo andrebbe a
+    lui. Un "Chiudi" su una riga trovata le permette di ripartire ancora; se no, finiti anche i secondi,
+    la lista dice "I processi trovati sono finiti". Un trovato che la tabella non mostra ancora: "Trovato,
+    entra nell'elenco alla prossima lettura". *Proposta.*
+  - La ricerca che riparte aspetta la fine di un gesto (un menu, un trascinamento, "Chiudi l'albero" con
+    dei figli ancora vivi) e non ripete gli avvisi della prima. *Proposta.*
 
 ---
 

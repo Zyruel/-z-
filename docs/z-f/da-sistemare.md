@@ -37,10 +37,8 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **[z]t: un'app di Windows sospesa può restare «App con finestre»** (prompt 238, da verificare). Ridotta a icona,
   la sua finestra può stare fuori dalla cornice, come finestra di primo livello: `winOwner` (`app/z-t/procs.cpp`) la
   conta come sua. Non visto: la prova usa una cornice finta. Per DESIGN di [z]t §4 una sospesa conta lo stesso.
-- [ ] **[z]t: chi tiene aperto, appena trovato e non ancora nella lista** (revisione del 01/01/2027, dedotto).
-  `onHold` (`app/z-t/aperti.cpp`) mette in `holdKeys` anche un processo avviato dopo l'ultima lettura: la vista è vuota
-  fino alla lettura dopo e `drawRows` scrive «Nessun processo lo tiene aperto», anche se la ricerca l'ha trovato.
-  Non scrivere la frase finché una chiave trovata non è passata da una lettura.
+- [ ] **Motore: il percorso lungo è scritto due volte** (prompt 239). `longPath` (`app/z-f/listing.cpp`) e `pathLong`
+  (`app/z-t/nomi.cpp`) mettono tutti e due `\\?\` davanti: vanno in `core/`, sul ramo `dev-core`, e le due app lo usano.
 
 - [ ] **[z]t e [z]f con i diritti: la pagina delle novità si apre nel browser predefinito, con i diritti** (prompt 233,
   dedotto da «Apri percorso», dove la shell avviava il verbo di HKCU; non provato). `updOpenRelease` →

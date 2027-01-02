@@ -91,9 +91,11 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   dell'utente.
 - **Chi tiene aperto un file:** un percorso scritto nel filtro (`C:\…`), o un file trascinato su
   [z]t, mostra solo i processi che tengono aperto il file o qualcosa nella cartella, anche un exe o
-  una DLL; si chiudono con Canc come sempre. Se non trova nessuno ma non ha potuto leggere tutti i
-  processi, lo dice. Un file trascinato porta [z]t davanti e toglie la
-  tastiera al campo del filtro, se ci stavi scrivendo.
+  una DLL; si chiudono con Canc come sempre, e quando sono finiti tutti la ricerca riparte da sola per
+  dire se ora il file è libero. Il percorso può essere tra virgolette, lungo quanto si vuole, su
+  un'unità `subst` o in rete (lì si guarda solo questo PC). Se non trova nessuno ma non ha potuto
+  guardare tutto, lo dice; e se l'unità o il server non c'è, non dice che il file non esiste. Un file
+  trascinato porta [z]t davanti e toglie la tastiera al campo del filtro, se ci stavi scrivendo.
 - **File che non rispondono:** non bloccano più l'elenco né la ricerca; il pannello e un avviso dicono
   che qualcosa manca.
 - **Un'azione tocca solo la riga che scegli:** con un clic, le frecce, Ctrl+A, o scrivendo nel
