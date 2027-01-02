@@ -665,8 +665,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     disegna (il filtro si scrive lo stesso);
   - **aspetto del campo del filtro:** fondo `C_INPUT`; l'imbuto sta nella colonna delle
     icone della lista e il testo in quella dei nomi; vuoto mostra "Filtra N elementi…" in
-    `C_FAINT`, con N le voci della vista, il punto delle migliaia, "+" se la lista è letta in
-    parte e il singolare per una ("Filtra 1 elemento…"); con la lista vuota niente suggerimento.
+    `C_FAINT`, con il punto delle migliaia, "+" se la lista è letta in parte e il singolare per una
+    ("Filtra 1 elemento…"). N lo dà l'app, ed è lo stesso numero del conteggio in fondo: la lista può
+    mostrare anche righe che il conteggio non ha (in [z]t i processi finiti); con zero righe niente
+    suggerimento.
     - Attivo ha la sottolineatura `C_ACCENT` e la × per toglierlo.
     - In un campo tanto stretto che la × lascerebbe al testo meno di un'altezza di testo, la × non
       c'è (Esc toglie il filtro lo stesso: il testo conta più di lei);

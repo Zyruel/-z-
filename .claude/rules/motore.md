@@ -151,7 +151,8 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
     posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`/
     `tableSlotNearest`: la voce di un posto, i posti tra due posizioni, la posizione lungo l'asse, la voce
     più vicina a un posto, per il cursore che cambia lista; la usa il confronto di due cartelle), il disegno
-    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, col richiamo `appKeysElsewhere` e con
+    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con il numero di
+    righe del suggerimento dato dall'app, col richiamo `appKeysElsewhere` e con
     `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista
     (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla);
   - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con

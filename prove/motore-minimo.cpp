@@ -166,7 +166,7 @@
 //     e senza (round 2, updOrphan: 2 in tutto), e updSwapRunning torna 0; con una seconda finestra del
 //     processo (1 e 2 messaggi) e una già distrutta ancora nell'elenco (nessun danno)
 //   - --prova-misure: niente finestra; una larghezza trascinata riapre con gli stessi pixel, da 100% a 300% («…
-//     sbagliate» 0); le altre righe «prova misure: …» valgono 1
+//     sbagliate» 0), il suggerimento del campo del filtro («prova misure: …», 1)
 // Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -1898,7 +1898,7 @@ static void appDrawWindow(double dt, double) {
     // La barra in fondo, a destra della barra laterale: il filtro della tabella (del motore), poi l'avviso
     float y0 = M.footY - UI.statusH;
     drawBarBand(M.listX, W, y0, UI.statusH);
-    tableFilterBarDraw(M, M, M, M.listR, y0, dt, M.loaded, false);
+    tableFilterBarDraw(M, M, M, M.view.size(), M.listR, y0, dt, M.loaded, false);
     if (g_fltDrawProbe) { g_fltDrawProbe = false; filterDrawProbe(); }
     if (nowMs() < M.note.until) drawNotice(M.listR + UI.padX, y0, UI.statusH, W - UI.padX, M.note);
     else {
@@ -2769,6 +2769,23 @@ static void readsProbe() {
 
 // --- --prova-misure ---------------------------------------------------------------------------------
 static void mpCheck(const char* what, bool ok) { hitchLogCount((std::string("prova misure: ") + what).c_str(), ok ? 1u : 0u, 0); }
+// Il suggerimento del campo del filtro: conta le righe che dice l'app, non quelle della vista
+static void hintProbe() {
+    TableFilterBar b;
+    b.fltOne = L"processo";
+    b.fltMany = L"processi";
+    auto hint = [&](size_t n, bool more) {
+        wchar_t t[96];
+        return std::wstring(t, tableFilterHint(b, n, more, t, 96));
+    };
+    mpCheck("suggerimento, tante", hint(290, false) == L"Filtra 290 processi\x2026");
+    mpCheck("suggerimento, una", hint(1, false) == L"Filtra 1 processo\x2026");
+    mpCheck("suggerimento, lette in parte", hint(1, true) == L"Filtra 1+ processi\x2026");
+    mpCheck("suggerimento, nessuna", hint(0, false).empty() && hint(0, true).empty());
+    std::wstring longWord(200, L'x');
+    b.fltMany = longWord.c_str();
+    mpCheck("suggerimento, parola troppo lunga", hint(2, false).size() == 95);
+}
 // Senza finestra: ciò che si è scelto trascinando un bordo riapre con gli stessi pixel (tableEdgeSet,
 // edgeText, edgeRead), a ogni scala. Una riga per caso, col numero dei casi sbagliati: 0 se va
 static void edgeProbe() {
@@ -2946,7 +2963,7 @@ static void filterDrawProbe() {
         b.fltFocus = focus;
         tableFilterSync(b, st);
         g_fltAway = away == 1 ? &b : away == 2 ? static_cast<const TableFilterBar*>(&M) : nullptr;
-        tableFilterBarDraw(b, st, M, M.listR, y0, 0, true, false);
+        tableFilterBarDraw(b, st, M, st.view.size(), M.listR, y0, 0, true, false);
         g_fltAway = nullptr;
         return b;
     };
@@ -2956,6 +2973,16 @@ static void filterDrawProbe() {
     ok("prova filtro: stretto con posto per il testo, la × c'è", w.fltClearW == fh);
     ok("prova filtro: un pixel meno, la × sparisce", n.fltW == need - 1 && n.fltClearW == 0);
     ok("prova filtro: al minimo del campo la × non c'è", tiny.fltW > 0 && tiny.fltClearW == 0);
+    // Il suggerimento conta le righe dell'app, non quelle della vista (che qui ci sono): zero, nessun testo
+    st.filter.clear();
+    auto hintQuads = [&](size_t count) {
+        TableFilterBar b = M;
+        b.fltFocus = false;
+        const int from = G.base + G.nq;
+        tableFilterBarDraw(b, st, M, count, M.listR, y0, 0, true, false);
+        return G.base + G.nq - from;
+    };
+    ok("prova filtro: il suggerimento conta le righe che dice l'app", !st.view.empty() && hintQuads(5) > hintQuads(0) && hintQuads(290) == hintQuads(5) + 2);
     st.filter.clear(); // il tooltip c'è anche a campo vuoto: nomina la × solo se ci starebbe
     ok("prova filtro: vuoto, posto per la × solo se ci starebbe", draw(need, false).fltClearFits && !draw(need - 1, false).fltClearFits);
     st.filter = L"abc";
@@ -3553,6 +3580,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         return 0;
     }
     if (edgeRun) {
+        hintProbe();
         edgeProbe();
         logFlush();
         return 0;
