@@ -2261,6 +2261,14 @@ def main():
         ok(nome, "dimensione=" in nuovo and "gruppo=app" in letto and letto != testo and "non lette" not in visto,
            (nuovo[:80], visto, letto[:120]))
 
+    @caso("versione nuova: gli avvisi dicono dov'è la riga della versione in [z]t, non «dalle opzioni»")
+    def posto_versione(nome):
+        w, v, posto = fresca(), "[z]t 9.9.9", " da ⚙ in basso a sinistra"
+        visti = [(w.chiedi(84, st), avviso())[1] for st in (3, 6, 4)]  # UP_READY, UP_ADMIN, UP_MANUAL (core/update.cpp)
+        ok(nome, visti == [v + " è pronto: parte al prossimo avvio, o subito" + posto,
+                           v + " è pronto: per metterlo serve il consenso di amministratore," + posto,
+                           "C'è " + v + ", ma questa è una build di prova: si scarica" + posto], visti)
+
     @caso("[z]t-dev chiude sé stesso")
     def se_stesso(nome):
         w = w_()

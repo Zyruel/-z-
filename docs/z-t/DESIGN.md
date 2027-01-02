@@ -73,6 +73,8 @@ servizi) e toglie i suoi quattro fastidi:
 - **La riga:** "[z]t 0.1.0-beta.1" (clic: la sua Release, con le novità) e il glifo (clic:
   controlla, o aggiorna). Con una versione nuova dice "Aggiorna a …" (o "Scarica …") ed è un
   controllo solo, con lo scudo se serve il consenso di amministratore. Come in [z]f non ha tooltip.
+  Gli avvisi di una versione nuova dicono dov'è: "… parte al prossimo avvio, o subito da ⚙ in basso a
+  sinistra". *Proposta: le parole.*
 - **Il pannellino si chiude** con Esc, con ⚙, cliccando fuori (il clic sinistro non fa altro, il
   destro apre il menu di ciò che tocca, come con i menu), col menu di
   sistema o quando un'altra applicazione viene davanti; ogni altro tasto lo chiude e fa il suo

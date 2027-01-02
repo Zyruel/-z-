@@ -760,6 +760,13 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
                            // poi si annulla, 0 come prima
         g_devElevate = (int)lp;
         r = 1;
+    } else if (wp == 84) { // l'avviso di una versione nuova, con lo stato lp (UP_*): il testo del motore col posto di [z]t
+        UpdJob j;
+        j.st = (int)lp;
+        j.version = L"9.9.9";
+        j.err = L"questa è una build di prova";
+        notice(updNewText(j), true);
+        r = 1;
     } else if (wp == 83) { // chi sta usando il PC, da adesso (DEVU_*, utente.cpp)
         InterlockedExchange(&g_devUser, (LONG)lp);
         r = 1;
@@ -1414,6 +1421,9 @@ static bool appSlowPath(const std::wstring& p) {
 }
 static std::string appRestartSave() { return std::string(); } // la parte e il filtro passano negli argomenti
 static std::wstring appRestartArgs() { return restartViewArgs(A.part, A.filter); }
+// La riga della versione sta nel pannellino di ⚙ (barra.cpp). Il segno e non «dall'ingranaggio», perché l'avviso si
+// tronca in fondo: più è corto, più spesso si legge dove andare. Se manca nel carattere, lo mette Windows
+static const wchar_t* appUpdatePlace() { return L"da \x2699 in basso a sinistra"; }
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
 static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
 // Il cursore del filtro si disegna solo dove va ciò che si scrive (DESIGN comune §7, "campo del filtro"). In [z]t

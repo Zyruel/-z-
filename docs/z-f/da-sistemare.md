@@ -27,9 +27,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **Motore: due avvisi dell'aggiornamento dicono «dalle opzioni»** (prompt 238, punto D14; motore, `dev-core`).
-  `core/update.cpp`, gli avvisi di `UP_READY`, `UP_ADMIN` e `UP_MANUAL`: [z]t non ha le opzioni, e chi legge non sa dove
-  andare. Il posto deve dirlo l'app.
 - [ ] **[z]t: un'app di Windows sospesa può restare «App con finestre»** (prompt 238, da verificare). Ridotta a icona,
   la sua finestra può stare fuori dalla cornice, come finestra di primo livello: `winOwner` (`app/z-t/procs.cpp`) la
   conta come sua. Non visto: la prova usa una cornice finta. Per DESIGN di [z]t §4 una sospesa conta lo stesso.
