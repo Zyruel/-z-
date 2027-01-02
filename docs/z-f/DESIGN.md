@@ -1435,6 +1435,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     scritta), un secondo clic mentre lavora dà "Modifica del registro in corso". Se spegnendola
     l'icona resta (la sua finestra c'è ancora: accesa con più diritti), la voce è tolta e
     l'avviso lo dice: "Voce di avvio tolta, ma l'icona c'è ancora (accesa con più diritti?)".
+  - *Proposta:* **con [z]f aperto con la password di un altro account** i due interruttori sono spenti, la
+    spiegazione, in `C_ACCENT`, dice perché («[z]f è aperto con un altro account: cambierebbe le impostazioni
+    di quello») e un clic lo ripete come avviso d'errore.
   - **Stati a metà:** se la voce c'è ma con un altro eseguibile (un [z]f spostato, una copia)
     l'interruttore è spento e la spiegazione, in `C_ACCENT`, dice che un clic la assegna a questo. In
     `z-f-dev` scrive una chiave di prova che Windows non legge, e la spiegazione, sempre in `C_ACCENT`,

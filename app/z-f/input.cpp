@@ -1539,12 +1539,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_STARTFAIL: onStartFail((DWORD)wp, (ProcStart*)lp); return 0;
     case WM_APP_DEFAULT:
         if (lp & 2) onDefaultDone(wp != 0, (lp & 1) != 0, (LONG)(lp >> 8)); // le altre finestre rileggono solo lo stato
-        if (OP.open) OP.defaultState = defaultState();
+        if (OP.open) optionsRegRead();
         A.dirty = true;
         return 0;
     case WM_APP_ICONAUTO:
         if (lp & 2) onIconAutoDone(wp != 0, (lp & 1) != 0, (lp & 4) != 0, (lp & 8) != 0, (LONG)(lp >> 8));
-        if constexpr (kIconAutoShown) if (OP.open) OP.iconAuto = iconAutoState();
+        if (OP.open) optionsRegRead();
         A.dirty = true;
         return 0;
     case WM_APP_DROPDONE:

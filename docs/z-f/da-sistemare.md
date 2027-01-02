@@ -30,7 +30,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **[z]f: con i diritti di un altro account, i percorsi di rete e le cartelle predefinite sono dell'amministratore**
   (unione del motore, gennaio 2027; letto nel codice, non provato). `netPlacesRead` (`lnk.cpp`) legge `Network
   Shortcuts` da `%APPDATA%` del processo, e i preferiti del primo avvio (`sideRun`) vengono da `SHGetKnownFolderPath`
-  senza token: non sono file dei dati di [z]f e non si riscrive niente, ma la barra mostra cose di un altro.
+  senza token: non sono file dei dati di [z]f e non si riscrive niente, ma la barra mostra cose di un altro. Lo stesso
+  per i programmi scritti nel percorso: `runAppPaths` (`runcmd.cpp`) legge gli App Paths dell'HKEY_CURRENT_USER
+  dell'amministratore.
 
 - [ ] **[z]t: lo stesso per `impostazioni.txt`** (ramo `dev-zt`). `main.cpp`: `setLoadRun` con `settingsRead` e l'esito
   a `settingsLoaded`; il ramo del thread che non parte passa `false`.

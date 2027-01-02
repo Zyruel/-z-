@@ -14,6 +14,22 @@
 // direttamente con Explorer (SHOpenFolderAndSelectItems).
 // In fondo, a parte: la voce di HKCU\...\Run che avvia l'icona del launcher a ogni accesso a Windows.
 
+// Con i diritti di un altro account HKEY_CURRENT_USER è il suo, non quello di chi sta usando il PC (core/utente.cpp): le
+// due opzioni non lo leggono e non lo scrivono. Perché, per l'interfaccia, che non aspetta; nullptr: è quello giusto.
+// Finché non si sa chi è, la risposta arriva con regWhoRun
+static const wchar_t* regWhy() {
+    const DataUser* u = dataUserNow();
+    if (!u) return L"Windows non ha ancora detto chi sta usando il PC";
+    if (u->me) return nullptr;
+    return u->sid.empty() ? kUserUnknown : L"[z]f è aperto con un altro account: cambierebbe le impostazioni di quello";
+}
+// Saputo chi sta usando il PC, il pannello aperto rilegge lo stato (WM_APP_DEFAULT senza un esito)
+struct RegWhoJob { HWND hwnd; };
+static void regWhoRun(std::unique_ptr<RegWhoJob> j) {
+    dataUser();
+    PostMessageW(j->hwnd, WM_APP_DEFAULT, 0, 0);
+}
+
 static const wchar_t* kVerb = L"z-f";
 static const wchar_t* kWinEKey = L"Software\\Classes\\CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
 static const wchar_t* kWinECmd = L"Software\\Classes\\CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\\shell\\opennewwindow\\command";
@@ -133,6 +149,7 @@ static constexpr bool kDefaultLocked = false;
 
 static bool setDefault(bool on) {
     if (kDefaultLocked) return false; // anche con --predefinito
+    if (!dataUser().me) return false; // su un thread, o con --predefinito, che non ha finestre: può aspettare
     // Senza il percorso dell'exe il comando sarebbe "" "%1": tutte le cartelle smetterebbero di aprirsi
     if (on && exePath().empty()) return false;
     bool ok = true;
@@ -221,6 +238,7 @@ static void defaultRun(std::unique_ptr<DefaultJob> p) {
 }
 
 static void toggleDefault() {
+    if (const wchar_t* why = regWhy()) { notice(why, false); return; }
     if (kDefaultLocked) { notice(L"Nella build di prova l'interruttore non cambia il registro: lo cambia z-f.exe", true); return; }
     // Il secondo clic (anche da un'altra finestra) non cambia niente, e lo dice (DESIGN §7, "Avvisi")
     if (InterlockedCompareExchange(&g_defaultBusy, 1, 0)) { notice(L"Modifica del registro in corso", true); return; }
@@ -264,6 +282,7 @@ static int iconAutoState() {
 }
 
 static bool iconAutoSet(bool on) {
+    if (!dataUser().me) return false; // come setDefault
     if (!on) { // senza la voce Windows risponde "non trovata": è già com'è voluto
         LONG r = regDelNote(RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, ZF_ID));
         return r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND || r == ERROR_PATH_NOT_FOUND;
@@ -292,6 +311,7 @@ static void iconAutoRun(std::unique_ptr<IconAutoJob> p) {
 }
 
 static void toggleIconAuto() {
+    if (const wchar_t* why = regWhy()) { notice(why, false); return; }
     if (InterlockedCompareExchange(&g_iconAutoBusy, 1, 0)) { notice(L"Modifica del registro in corso", true); return; }
     bool on = iconAutoState() != 1; // lettura del registro: microsecondi; con un altro eseguibile il clic lo assegna a questo
     std::unique_ptr<IconAutoJob> j(new IconAutoJob{ A.hwnd, on });

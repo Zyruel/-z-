@@ -134,8 +134,9 @@ struct OptionsPanel {
     std::vector<std::wstring> monoFaces; // lo stesso per il testo nell'anteprima
     int defaultState = 0;              // [z]f al posto di Explorer (letto all'apertura)
     int iconAuto = 0;                  // icona all'avvio di Windows: 0 spenta, 1 accesa, 2 con un altro eseguibile (letta all'apertura)
+    const wchar_t* regWhy = nullptr;   // perché le due non si possono usare qui (integration.cpp); nullptr: si può
     struct Hit { float x, y, w, h; int id; };
-    std::vector<Hit> hits;             // aree cliccabili dell'ultimo frame
+    std::vector<Hit> hits;            // aree cliccabili dell'ultimo frame
     std::vector<Hit> tips;             // scorciatoie troncate dell'ultimo frame (id: gruppo * 256 + voce): il tooltip ha il testo intero;
                                        // righe troncate o con una scorciatoia (id: OPT_TIP_ROW + indice in rowTips)
     struct RowTip { const wchar_t* label; int cmd, cmd2; }; // cmd: 0 se la riga non ha scorciatoia; cmd2: la riga "Predefinita" (Ctrl+0)
@@ -180,6 +181,14 @@ static std::wstring faceStep(const std::vector<std::wstring>& faces, const std::
     return n ? faces[(i + d + n) % n] : cur;
 }
 
+// Le due opzioni che stanno nel registro, all'apertura e dopo un cambio: spente, e non lette, se non è quello di chi sta
+// usando il PC (regWhy)
+static void optionsRegRead() {
+    OP.regWhy = regWhy();
+    OP.defaultState = OP.regWhy ? 0 : defaultState();
+    if constexpr (kIconAutoShown) OP.iconAuto = OP.regWhy ? 0 : iconAutoState(); // la riga non c'è: il registro non serve
+}
+
 static void optionsOpen() {
     OP.open = true;
     OP.openedAt = nowMs();
@@ -187,8 +196,11 @@ static void optionsOpen() {
     g_clipBoxGen = g_clipGen;
     OP.scroll = 0;
     OP.hover = OPT_NONE;
-    OP.defaultState = defaultState();
-    if constexpr (kIconAutoShown) OP.iconAuto = iconAutoState(); // la riga non c'è: il registro non serve
+    optionsRegRead();
+    if (!dataUserNow()) { // un dominio lontano: le due opzioni del registro si leggono quando si sa di chi è
+        std::unique_ptr<RegWhoJob> j(new RegWhoJob{ A.hwnd });
+        workStart<regWhoRun>(j);
+    }
     // Sotto zero: all'apertura ogni interruttore compare già nel suo stato (drawSwitch)
     for (float* kn : { &OP.knobAnim, &OP.knobSide, &OP.knobDefault, &OP.knobIconAuto, &OP.knobPreview, &OP.knobFormat,
                        &OP.knobUndo, &OP.knobMenu, &OP.knobDirSizes, &OP.knobExt, &OP.knobDialogs, &OP.knobTimes,
@@ -626,11 +638,12 @@ static void drawOptions(double dt) {
         // Negli stati a metà l'interruttore è spento (non fa tutto) e la spiegazione, in C_ACCENT
         // (informazione), dice cosa c'è e cosa fa il clic. La build di prova non lo cambia (kDefaultLocked)
         opt(L"[z]f al posto di Explorer",
-            kDefaultLocked ? L"Nella build di prova non cambia il registro: lo cambia z-f.exe"
+            OP.regWhy ? OP.regWhy
+            : kDefaultLocked ? L"Nella build di prova non cambia il registro: lo cambia z-f.exe"
             : OP.defaultState == 2 ? L"Attivo con un altro eseguibile di [z]f: un clic lo assegna a questo"
             : OP.defaultState == 3 ? L"Attivo senza gli zip: un clic li aggiunge"
                                    : L"Doppio clic sulle cartelle e sugli zip, Win+E, programmi che aprono una cartella",
-            OP.defaultState == 1, OP.knobDefault, OPT_DEFAULT, kDefaultLocked || OP.defaultState >= 2 ? C_ACCENT : C_DIM);
+            OP.defaultState == 1, OP.knobDefault, OPT_DEFAULT, OP.regWhy || kDefaultLocked || OP.defaultState >= 2 ? C_ACCENT : C_DIM);
         opt(L"Una finestra per ogni cartella aperta da fuori",
             L"Invece di una scheda nella finestra più in alto. Una finestra in più occupa circa 11 MB di memoria e 15 MB della scheda video, una scheda meno di 1 MB",
             A.separateWindows, OP.knobSeparate, OPT_SEPARATE);
@@ -659,9 +672,10 @@ static void drawOptions(double dt) {
         // Come "[z]f al posto di Explorer": con un altro eseguibile l'interruttore è spento e la spiegazione,
         // in C_ACCENT, dice cosa fa il clic. La build di prova scrive una chiave sua, non quella di Windows
         if constexpr (kIconAutoShown) { // nascosta nella versione pubblicata, finché il launcher non esce (integration.cpp)
-            bool iconNote = kIconAutoTest || OP.iconAuto == 2;
+            bool iconNote = OP.regWhy || kIconAutoTest || OP.iconAuto == 2;
             opt(L"Icona di [z]f all'avvio di Windows",
-                kIconAutoTest ? L"Build di prova: la voce va in una chiave di prova, Windows non la legge"
+                OP.regWhy ? OP.regWhy
+                : kIconAutoTest ? L"Build di prova: la voce va in una chiave di prova, Windows non la legge"
                 : OP.iconAuto == 2 ? L"Attiva con un altro eseguibile di [z]f: un clic la assegna a questo"
                                    : L"Vicino all'orologio, con i preferiti a un clic anche senza una finestra di [z]f",
                 OP.iconAuto == 1, OP.knobIconAuto, OPT_ICON_AUTO, iconNote ? C_ACCENT : C_DIM);

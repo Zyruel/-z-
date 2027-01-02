@@ -29,7 +29,9 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 - **File delle impostazioni occupato all'avvio:** se un altro programma lo tiene, [z]f avvisa e non lo riscrive più con i valori predefiniti.
 - **Preferiti, viste e annullamenti occupati all'avvio:** non si perdono più: un avviso li elenca, e i preferiti si rileggono tornando sulla finestra.
-- **Riavvio dopo un aggiornamento:** se le schede da riaprire non si leggono, quelle salvate restano e tornano all'avvio dopo.
+- **Riavvio dopo un aggiornamento:** se le schede da riaprire non si leggono, [z]f usa quelle salvate o le riapre quando torni sulla finestra.
+- **Chiuso appena aperto:** chiudere [z]f, o spegnere Windows, prima che le schede salvate siano lette non le cancella più.
+- **[z]f al posto di Explorer:** aperto con la password di un altro account, l'opzione non cambia più le impostazioni di quello e dice perché.
 - **Impostazioni di una versione più nuova:** tornando a una di prima, le righe che non conosce restano nel file.
 - **Larghezze trascinate:** colonne, barra laterale e anteprima riaprono uguali, non più di un pixel più larghe o più strette.
 - **Aperto con la password di un altro account:** impostazioni, preferiti e tema sono quelli di chi sta usando il PC.

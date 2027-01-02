@@ -5020,6 +5020,11 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
 - Emergenza senza [z]f: `prove\ripristina-explorer.bat`. Prova: `prove\predefinito.bat`.
 - La build di prova non scrive nel registro (`kDefaultLocked`; sezione "Nome tecnico"): mostra lo
   stato, e un clic sull'interruttore lo dice con un avviso.
+- *Proposta:* **aperto con la password di un altro account**, HKCU è il suo, non quello di chi sta usando il
+  PC. Questa opzione e l'icona all'avvio di Windows non lo leggono e non lo scrivono: la riga e il clic
+  dicono perché (`regWhy`), e con `--predefinito` non cambia niente (`setDefault`, `iconAutoSet`). Finché
+  non si sa chi è, la riga lo dice; lo chiede un thread (`regWhoRun`), poi il pannello rilegge
+  (`optionsRegRead`).
 
 ## Aggiornamento automatico
 
