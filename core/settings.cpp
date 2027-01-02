@@ -1,5 +1,5 @@
-// [z] — i file dei dati dell'app e le impostazioni comuni: la cartella %APPDATA%\<ZF_ID>, la lettura
-// delle righe di un file piccolo, il salvataggio su un thread (saveDataAsync), il tema, e
+// [z] — i file dei dati dell'app e le impostazioni comuni: la lettura delle righe di un file piccolo della
+// cartella dei dati (zfDataPath, core/utente.cpp), il salvataggio su un thread (saveDataAsync), il tema, e
 // impostazioni.txt con le chiavi del motore. Le chiavi dell'app le scrive e le legge l'app
 // (appSettingsText, appSettingsApply), nello stesso file.
 //
@@ -12,25 +12,22 @@
 //   barra_laterale_larghezza=210  la sua larghezza in pixel a scala 100% (della finestra)
 //                          le due solo se l'app compila core/sidebar.cpp (ZF_SIDEBAR): in un'altra,
 //                          una riga rimasta nel file va all'app come ogni chiave che non conosce e
-//                          sparisce al primo salvataggio
+//                          resta nel file
 //   aggiornamenti=1        0: niente controllo automatico degli aggiornamenti (in [z]f il clic sull'icona accanto alla versione, nelle opzioni, controlla lo stesso)
 //   aggiornamenti_beta=1   anche le beta; senza la riga: sì se la versione in uso è una beta
 //   aggiornamenti_ultimo=0 ultimo controllo degli aggiornamenti (secondi dal 1970): uno al giorno
-// Il file lo legge l'app su un thread (il thread UI non tocca il disco) e lo dà a settingsLoaded; si
-// salva su un thread a parte, scrivendo un file temporaneo e rinominandolo.
+// Il file lo legge l'app su un thread (il thread UI non tocca il disco) con settingsRead e lo dà, con
+// l'esito, a settingsLoaded; si salva su un thread a parte, scrivendo un file temporaneo e rinominandolo.
+// Un file che c'è e non si è letto non si riscrive. Le chiavi che questa versione non conosce restano.
 
 // Per core/sidebar.cpp, che lo trova già definito se è incluso dopo (#error): le chiavi della barra
 // laterale in settingsText e settingsApply dipendono da ZF_SIDEBAR, e un ordine sbagliato le toglierebbe
 // in silenzio
 #define ZF_SETTINGS_INCLUDED
 
-// %APPDATA%\<ZF_ID>: in [z]f z-f, o z-f-dev per la build di prova
-static std::wstring zfDataPath(const wchar_t* name) {
-    wchar_t buf[MAX_PATH];
-    DWORD n = GetEnvironmentVariableW(L"APPDATA", buf, MAX_PATH);
-    if (!n || n >= MAX_PATH) return L"";
-    return std::wstring(buf) + L"\\" ZF_ID L"\\" + name;
-}
+#ifndef ZF_UTENTE_INCLUDED
+#error "core/utente.cpp va incluso prima di core/settings.cpp"
+#endif
 
 // Righe di un file UTF-8 piccolo della cartella dei dati (senza fine riga e spazi finali). false se non esiste.
 // FILE_SHARE_DELETE: un'altra finestra (un altro processo) che intanto salva lo stesso file lo
@@ -39,9 +36,9 @@ static std::wstring zfDataPath(const wchar_t* name) {
 // whole, se dato: falso se il file c'è ma non si è letto tutto (lettura fermata, oltre 1 MB). Chi
 // riscrive il file da quello che legge (in [z]f profili.txt) non deve prendere un pezzo per il tutto
 static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, bool* whole = nullptr) {
-    std::wstring fp = zfDataPath(name);
-    if (fp.empty()) { SetLastError(ERROR_PATH_NOT_FOUND); return false; } // senza cartella dei dati non c'è niente da leggere né da riprovare
-    HANDLE h = CreateFileW(fp.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    DataIo io(DATA_READ);
+    if (io.err) { SetLastError(io.err); return false; } // senza cartella dei dati: ERROR_PATH_NOT_FOUND, non c'è niente da leggere
+    HANDLE h = dataOpen(zfDataPath(name), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, OPEN_EXISTING);
     if (h == INVALID_HANDLE_VALUE) return false;
     std::string data;
     LARGE_INTEGER sz;
@@ -93,11 +90,22 @@ static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, b
         }
         out.clear();
         failed++;
+        if (dataUser().err || last == DATA_ELSEWHERE) break; // non si sa di chi sono, o non sono lì: riprovare non cambia
         if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
     }
     if (err) *err = ok ? 0 : last;
     if (tries) *tries = failed;
     return ok;
+}
+
+// impostazioni.txt per l'avvio di una finestra, su un thread: riprovata, intera. false se il file c'è ma
+// non si è letto (lines vuoto): si passa a settingsLoaded, che da lì non lo riscrive più. Un file che
+// non c'è è letto (predefiniti)
+[[maybe_unused]] static bool settingsRead(std::vector<std::wstring>& lines) {
+    DWORD err = 0;
+    if (readDataRetry(L"impostazioni.txt", lines, true, &err)) return true;
+    hitchLog("impostazioni.txt non letto", err, 0);
+    return false;
 }
 
 // --- salvataggio asincrono: per ogni file vale l'ultima versione richiesta ----------------------
@@ -140,7 +148,8 @@ static void saveTmpSweep(const std::wstring& fp) {
 }
 
 // L'ultimo esito con cui un file non si è scritto: solo dal thread di scrittura, con g_writeLock. noDir:
-// la cartella dei dati manca (il codice è 0, come per una scrittura corta senza errore: due cause diverse)
+// la cartella dei dati manca o non si può usare (il codice dice perché; 0, come per una scrittura corta senza errore, se
+// manca la variabile: due cause diverse)
 struct SaveFail { std::wstring name; DWORD err; bool noDir; };
 static std::vector<SaveFail> g_saveFails;
 
@@ -178,8 +187,8 @@ static DWORD WINAPI saveThread(void* flush) {
     LeaveCriticalSection(&g_saveLock);
     for (const PendingWrite& w : todo) {
         std::wstring fp = zfDataPath(w.name.c_str());
-        if (fp.empty()) { // niente cartella dei dati: nessun codice di Windows da dire
-            saveFailLog(w.name, 0, true);
+        if (fp.empty()) { // niente cartella dei dati: il codice dice perché, 0 se manca la variabile
+            saveFailLog(w.name, dataUser().err, true);
             if (w.merge) w.merge->done(false); // senza make: chi aspetta l'esito tiene le sue modifiche (profilesDone, [z]f)
             continue;
         }
@@ -187,31 +196,35 @@ static DWORD WINAPI saveThread(void* flush) {
         std::string merged = w.merge ? w.merge->make(write) : std::string();
         if (!write) { saveFailClear(w.name); continue; } // l'esito di prima è chiuso: il prossimo fallimento, anche con lo stesso codice, ha la sua riga
         const std::string& data = w.merge ? merged : w.data;
-        CreateDirectoryW(fp.substr(0, fp.find_last_of(L'\\')).c_str(), nullptr);
-        // Il temporaneo è di questo processo: due finestre che salvano insieme lo stesso file
-        // (in [z]f profili.txt) non si contendono lo stesso .tmp
-        std::wstring tmp = fp + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
-        HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
         DWORD n = 0, err = 0; // err: il codice di Windows del primo passo fallito (0: una scrittura corta senza errore)
         bool ok = false;
-        if (h == INVALID_HANDLE_VALUE) err = GetLastError();
-        else {
-            BOOL wrote = WriteFile(h, data.data(), (DWORD)data.size(), &n, nullptr);
-            if (!wrote) err = GetLastError(); // subito, prima di CloseHandle: lo azzererebbe
-            ok = wrote && n == data.size();
-            CloseHandle(h);
+        {
+            DataIo io(DATA_WRITE); // crea la cartella se manca; make è già stato chiamato: può leggere, con un DataIo suo
+            // Il temporaneo è di questo processo: due finestre che salvano insieme lo stesso file
+            // (in [z]f profili.txt) non si contendono lo stesso .tmp
+            std::wstring tmp = fp + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+            HANDLE h = io.err ? INVALID_HANDLE_VALUE : dataOpen(tmp, GENERIC_WRITE, 0, CREATE_ALWAYS);
+            if (h == INVALID_HANDLE_VALUE) err = io.err ? io.err : GetLastError();
+            else {
+                BOOL wrote = WriteFile(h, data.data(), (DWORD)data.size(), &n, nullptr);
+                if (!wrote) err = GetLastError(); // subito, prima di CloseHandle: lo azzererebbe
+                ok = wrote && n == data.size();
+                CloseHandle(h);
+            }
+            // Mai un file a metà. Se un'altra finestra lo sta leggendo proprio adesso la rinomina può
+            // fallire: si riprova (è un thread, l'attesa non tocca l'interfaccia). Di un collegamento messo al posto
+            // del file prende il posto: non lo segue
+            for (int t = 0; ok && !MoveFileExW(tmp.c_str(), fp.c_str(), MOVEFILE_REPLACE_EXISTING); t++) {
+                DWORD e = GetLastError();
+                if (t + 1 >= ui::SAVE_TRIES || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) { ok = false; err = e; }
+                else Sleep(ui::SAVE_RETRY);
+            }
+            if (!ok && !io.err) DeleteFileW(tmp.c_str());
+            if (!flush && !io.err) saveTmpSweep(fp);
         }
-        // Mai un file a metà. Se un'altra finestra lo sta leggendo proprio adesso la rinomina può
-        // fallire: si riprova (è un thread, l'attesa non tocca l'interfaccia)
-        for (int t = 0; ok && !MoveFileExW(tmp.c_str(), fp.c_str(), MOVEFILE_REPLACE_EXISTING); t++) {
-            DWORD e = GetLastError();
-            if (t + 1 >= ui::SAVE_TRIES || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) { ok = false; err = e; }
-            else Sleep(ui::SAVE_RETRY);
-        }
-        if (!ok) { DeleteFileW(tmp.c_str()); saveFailLog(w.name, err); }
+        if (!ok) saveFailLog(w.name, err);
         else saveFailClear(w.name);
         if (w.merge) w.merge->done(ok);
-        if (!flush) saveTmpSweep(fp);
     }
     LeaveCriticalSection(&g_writeLock);
     return 0;
@@ -220,8 +233,13 @@ static DWORD WINAPI saveThread(void* flush) {
 // All'uscita, dopo il ciclo dei messaggi (la finestra non c'è più, nessuno aspetta): il ritorno da
 // wWinMain chiuderebbe il processo con i thread di salvataggio appena partiti, e l'ultima modifica
 // (un'operazione sui file finita mentre la finestra si chiudeva) andrebbe persa.
+// Dopo le scritture aspetta anche lo scambio dell'exe di un aggiornamento in corso (updExitWait): è l'ultima
+// cosa prima della fine del processo, e uscire a metà dello scambio potrebbe lasciare l'app senza exe
+static void updExitWait(); // core/update.cpp, dopo
 static void saveFlush() {
-    saveThread((void*)1); // g_writeLock aspetta la scrittura in corso; poi scrive quello che resta
+    if (dataUserExit()) saveThread((void*)1); // g_writeLock aspetta la scrittura in corso; poi scrive quello che resta
+    else hitchLog("uscita: dati non salvati, utente non ancora noto", 0, (double)ui::DATA_WHO_WAIT); // anche la scrittura in corso lo aspetta
+    updExitWait();
 }
 
 // Una volta per processo, prima della prima finestra
@@ -248,13 +266,21 @@ static void saveDataAsync(const wchar_t* name, std::string data, const MergeWrit
 static const wchar_t* const kThemeKeys[THEME_COUNT] = { L"sistema", L"scuro", L"chiaro" };    // impostazioni.txt
 static const wchar_t* const kThemeNames[THEME_COUNT] = { L"Come Windows", L"Scuro", L"Chiaro" }; // opzioni
 
-// Le app di Windows in chiaro? Il registro di HKCU è in memoria: è una lettura di qualche
-// microsecondo, non un accesso al disco, e si fa sul thread UI all'avvio e al cambio di tema.
-// Senza il valore (Windows 10 prima della 1809) resta lo scuro, il tema di sempre di [z]f.
+// Le app di Windows in chiaro, per chi sta usando il PC? Il registro di un utente è in memoria: è una lettura di
+// qualche microsecondo, non un accesso al disco, e si fa sul thread UI all'avvio e al cambio di tema.
+// Senza il valore (Windows 10 prima della 1809, un registro negato, un utente non riconosciuto) resta lo scuro, il
+// tema di sempre di [z]f. Finché non si sa chi è (dataUserNow, i primi millisecondi) vale l'account del processo: il
+// tema giusto arriva con impostazioni.txt (themeApply), che prima di leggere lo ha saputo
 static bool themeSystemLight() {
+    HKEY root = HKEY_CURRENT_USER;
+    std::wstring key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    if (const DataUser* u = dataUserNow(); u && !u->me) {
+        if (u->sid.empty()) return false;
+        root = HKEY_USERS;
+        key = u->sid + L"\\" + key;
+    }
     DWORD v = 0, size = sizeof(v);
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &size) != ERROR_SUCCESS) return false;
+    if (RegGetValueW(root, key.c_str(), L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &size) != ERROR_SUCCESS) return false;
     return v != 0;
 }
 
@@ -295,6 +321,7 @@ static HBRUSH themeBrush() {
 // predefinito; un tema scelto a mano arriva con impostazioni.txt. Il tempo va in F12 (winRun)
 static double g_themeStartMs = -1;
 static void themeStart() {
+    dataUserStart(); // su un thread: chi legge impostazioni.txt lo trova già saputo
     double t0 = nowMs();
     themeColors(themeSystemLight());
     g_themeStartMs = nowMs() - t0;
@@ -405,7 +432,13 @@ static void settingsShare(const std::string& shared) {
 static void settingsSave() {
     appSettingsSaving();
     std::string shared, d = settingsText(&shared);
-    if (UI.setRead) { settingsShare(shared); saveDataAsync(L"impostazioni.txt", std::move(d)); return; }
+    if (UI.setRead) {
+        settingsShare(shared); // le altre finestre le hanno lo stesso, anche se questa non scrive
+        // Un file che c'è e non si è letto non si riscrive: i predefiniti cancellerebbero quelli dell'utente
+        // Le righe conservate vanno prima: si applicano in ordine, e una chiave vecchia non deve vincere
+        if (!UI.setBad) saveDataAsync(L"impostazioni.txt", UI.setExtra + d);
+        return;
+    }
     for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
         std::string line = d.substr(i, e - i);
         if (UI.setStart.find("\r\n" + line + "\r\n") != std::string::npos) continue; // come all'avvio
@@ -469,11 +502,39 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
     return changed;
 }
 
-// impostazioni.txt letto (o non letto: lines vuoto): i valori del file, con sopra quelli cambiati
-// dall'utente prima del suo arrivo. Da qui settingsSave scrive il file. true se il carattere è
-// cambiato (va ricreato)
-static bool settingsLoaded(const std::vector<std::wstring>& lines) {
+// Una chiave "plausibile": lettere, cifre, _ . -, al massimo 64. Tutto il resto di un file rovinato
+// (righe senza "=", byte a caso) non è di nessuna versione e non si conserva
+static bool settingsKeyOk(const std::wstring& k) {
+    if (k.empty() || k.size() > 64) return false;
+    for (wchar_t c : k)
+        if (!((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || c == L'_' || c == L'.' || c == L'-')) return false;
+    return true;
+}
+
+// Le righe di lines che questa versione non scrive (di una più nuova, o di una vecchia): settingsSave
+// le rimette in testa al file, come sono. Le chiavi che l'app scrive devono esserci sempre in
+// appSettingsText, se no una tolta apposta tornerebbe da qui; la sola del motore scritta a condizione è
+// aggiornamenti_beta
+static std::string settingsUnknown(const std::vector<std::wstring>& lines) {
+    std::string known = "\r\n" + settingsText(), out;
+    for (const std::wstring& l : lines) {
+        size_t eq = l.find(L'=');
+        if (eq == std::wstring::npos) continue;
+        std::wstring k = l.substr(0, eq);
+        if (!settingsKeyOk(k) || k == L"aggiornamenti_beta") continue;
+        if (known.find("\r\n" + toUtf8(k) + "=") == std::string::npos) out += toUtf8(l) + "\r\n";
+    }
+    return out;
+}
+
+static void updSchedule(); // core/update.cpp, dopo
+
+// impostazioni.txt letto (read), o non letto perché c'è e non si apre (read false, lines vuoto: da
+// settingsRead): i valori del file, con sopra quelli cambiati dall'utente prima del suo arrivo. Da qui
+// settingsSave scrive il file, tranne se non si è letto. true se il carattere è cambiato (va ricreato)
+static bool settingsLoaded(const std::vector<std::wstring>& lines, bool read = true) {
     UI.setRead = true;
+    UI.setBad = !read;
     std::vector<std::wstring> early; // prima di settingsApply, che li sovrascrive
     if (!UI.setEarly.empty()) {
         std::string d = settingsText();
@@ -484,8 +545,11 @@ static bool settingsLoaded(const std::vector<std::wstring>& lines) {
         }
     }
     bool font = settingsApply(lines);
+    UI.setExtra = settingsUnknown(lines);
     UI.setShared.clear();
     settingsText(&UI.setShared); // come le altre finestre: dal file (le chiavi cambiate prima, sotto, partono)
+    if (!read) notice(L"Impostazioni non lette: non si salvano", false);
+    updSchedule(); // ora si sa quando è stato l'ultimo controllo degli aggiornamenti
     if (!early.empty()) {
         font = settingsApply(early) || font;
         settingsSave();

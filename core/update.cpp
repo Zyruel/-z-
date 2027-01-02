@@ -5,9 +5,9 @@
 // versione più alta del canale (stabili, o anche beta) tra quelle dell'app (il prefisso del tag,
 // ZF_TAG), scarica l'exe e la sua firma, controlla dimensione, impronta SHA-256 (quella che dà
 // GitHub) e firma ECDSA P-256 (chiave privata solo sul PC di chi pubblica: strumenti\firma.cpp), poi
-// lo mette al posto di quello in uso con due rinomine (Windows permette di rinominare un exe in
-// esecuzione): z-f.exe → z-f.old.exe, il nuovo → z-f.exe. La versione nuova parte al prossimo avvio,
-// o subito dalle opzioni ("Aggiorna"), che chiude e riapre tutte le finestre dell'app, ognuna con il
+// lo mette al posto di quello in uso: z-f.old.exe resta la copia di prima (un collegamento fisico, o una
+// rinomina dove non ce ne sono) e il nuovo prende il nome z-f.exe (updReplaceExe). La versione nuova parte al prossimo avvio,
+// o subito dalla riga della versione ("Aggiorna"), che chiude e riapre tutte le finestre dell'app, ognuna con il
 // suo stato (appRestartSave, riavvio-<pid>.txt).
 // Se la cartella dell'exe non è scrivibile (C:\Program Files: "accesso negato" scrivendo il .nuovo)
 // l'exe verificato aspetta nella cartella dei dati, tenuto aperto (UP_ADMIN, updStage), e lo scambio lo
@@ -20,8 +20,14 @@
 // ZF_TAG, ZF_TAG_OLD e, da GitHub, ZF_REPO e ZF_TAG_RELEASE. Un'app che non pubblica su GitHub
 // definisce invece ZF_UPD_SOURCE (una cartella: sotto) e, se la firma con una sua chiave, ZF_UPD_KEY.
 
+// Dopo un ripristino (updCleanRun) l'exe ha un altro nome di quello con cui il processo è partito, che
+// GetModuleFileNameW continua a dire. g_updRestored: g_exeRestored è scritto
+static std::wstring g_exeRestored;
+static volatile LONG g_updRestored = 0;
+
 // Percorso di questo eseguibile, anche oltre MAX_PATH; "" se non si riesce a leggerlo
 static std::wstring exePath() {
+    if (g_updRestored) return g_exeRestored;
     std::wstring b(MAX_PATH, L'\0');
     for (int i = 0; i < 6; i++) { // fino a 32.768 caratteri, il massimo di un percorso
         DWORD n = GetModuleFileNameW(nullptr, &b[0], (DWORD)b.size());
@@ -439,7 +445,8 @@ static bool writeWhole(const std::wstring& path, const std::string& data) {
     HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD w = 0;
-    bool ok = WriteFile(h, data.data(), (DWORD)data.size(), &w, nullptr) && w == data.size();
+    // Sul disco prima dello scambio: se il PC si spegne subito dopo, l'exe non resta di zeri
+    bool ok = WriteFile(h, data.data(), (DWORD)data.size(), &w, nullptr) && w == data.size() && FlushFileBuffers(h);
     DWORD err = ok ? 0 : GetLastError();
     CloseHandle(h);
     if (!ok) { DeleteFileW(path.c_str()); SetLastError(err ? err : ERROR_WRITE_FAULT); }
@@ -452,7 +459,7 @@ static std::wstring updParentDir(const std::wstring& p) {
     return s == std::wstring::npos ? L"" : p.substr(0, s);
 }
 
-// %APPDATA%\<ZF_ID>, senza barra finale: dove aspetta l'exe pronto di UP_ADMIN e dove va la copia di prima
+// La cartella dei dati (zfDataPath), senza barra finale: dove aspetta l'exe pronto di UP_ADMIN e dove va la copia di prima
 static std::wstring updDataDir() { return updParentDir(zfDataPath(L"a")); }
 
 // L'exe pronto per lo scambio con i diritti, nella cartella dei dati. Un nome per processo: un'altra
@@ -467,6 +474,94 @@ static std::wstring oldExeName(const std::wstring& exe, const wchar_t* suffix = 
     size_t dot = exe.find_last_of(L'.'), slash = exe.find_last_of(L'\\');
     std::wstring stem = dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash) ? exe.substr(0, dot) : exe;
     return stem + L".old" + suffix + L".exe";
+}
+
+// --- il controllo di ogni giorno ------------------------------------------------------------
+// Mai controllato, più di UPD_EVERY fa, o in una data futura (l'orologio è stato spostato): si controlla
+static bool updDue() {
+    long long now = unixNow();
+    return UI.updLast <= 0 || UI.updLast > now || now - UI.updLast >= ui::UPD_EVERY;
+}
+
+// --- lo scambio dell'exe senza diritti ------------------------------------------------------
+// Il processo finisce con l'ultima finestra anche se un thread sta scambiando l'exe: uno scambio in corso si
+// aspetta (updExitWait, dentro saveFlush), e da lì in poi non ne parte un altro
+enum { SWAP_IDLE, SWAP_BUSY, SWAP_CLOSED };
+static volatile LONG g_updSwap = SWAP_IDLE;
+
+// tmp (l'exe nuovo, verificato) al posto di exe, con la copia di prima in "<nome>.old.exe" (o ".old-<n>" se
+// quella è ancora in uso). Su NTFS la copia di prima è un collegamento fisico (un secondo nome dello stesso
+// file) e il nuovo prende il nome con una sola rinomina: l'exe non manca mai, nemmeno se il PC si spegne.
+// Senza collegamenti (FAT, exFAT) o se la rinomina non passa: due rinomine, e in mezzo l'exe non c'è
+// (updRecover). link false: solo per le prove, il ramo senza collegamenti
+static bool updReplaceNow(const std::wstring& exe, const std::wstring& tmp, bool link) {
+    auto unique = [&] { return oldExeName(exe, (L"-" + std::to_wstring(GetTickCount64())).c_str()); };
+    std::wstring old = oldExeName(exe);
+    bool linked = link && CreateHardLinkW(old.c_str(), exe.c_str(), nullptr);
+    if (link && !linked && GetLastError() == ERROR_ALREADY_EXISTS) {
+        if (!DeleteFileW(old.c_str())) old = unique();
+        linked = CreateHardLinkW(old.c_str(), exe.c_str(), nullptr) != 0;
+    }
+    if (linked) {
+        // Chi guarda l'exe anche solo per un istante (l'antivirus) la fa rifiutare: si riprova, come per i
+        // file dei dati (saveThread), prima di ripiegare sulle due rinomine
+        for (int t = 0;; t++) {
+            if (MoveFileExW(tmp.c_str(), exe.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+            DWORD e = GetLastError();
+            if (t + 1 >= ui::UPD_SWAP_TRIES || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) break;
+            Sleep(ui::SAVE_RETRY);
+        }
+        // Il collegamento non serve più. Se non si togliesse, serve un altro nome: rinominare l'exe su un
+        // suo secondo nome non farebbe niente
+        if (!DeleteFileW(old.c_str())) old = unique();
+    }
+    // Il file nuovo non c'è più (l'antivirus l'ha messo in quarantena): l'exe non si tocca nemmeno per un attimo
+    if (GetFileAttributesW(tmp.c_str()) == INVALID_FILE_ATTRIBUTES) return false;
+    if (!MoveFileExW(exe.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        old = unique();
+        if (!MoveFileExW(exe.c_str(), old.c_str(), 0)) return false;
+    }
+    if (MoveFileExW(tmp.c_str(), exe.c_str(), MOVEFILE_WRITE_THROUGH)) return true;
+    MoveFileExW(old.c_str(), exe.c_str(), 0); // si rimette com'era
+    return false;
+}
+
+static bool updReplaceExe(const std::wstring& exe, const std::wstring& tmp, bool link = true) {
+    bool ok = InterlockedCompareExchange(&g_updSwap, SWAP_BUSY, SWAP_IDLE) == SWAP_IDLE;
+    if (ok) {
+        ok = updReplaceNow(exe, tmp, link);
+        InterlockedExchange(&g_updSwap, SWAP_IDLE);
+    }
+    if (!ok) DeleteFileW(tmp.c_str());
+    return ok;
+}
+
+// L'ultima cosa di saveFlush: al massimo UPD_EXIT_WAIT per lo scambio in corso
+static void updExitWait() {
+    ULONGLONG until = GetTickCount64() + ui::UPD_EXIT_WAIT;
+    while (InterlockedCompareExchange(&g_updSwap, SWAP_CLOSED, SWAP_IDLE) == SWAP_BUSY) {
+        if (GetTickCount64() >= until) { hitchLog("uscita: scambio dell'exe non finito", 0, (double)ui::UPD_EXIT_WAIT); return; }
+        Sleep(ui::UPD_EXIT_POLL);
+    }
+}
+
+// Interrotto tra le due rinomine (PC spento, senza collegamenti fisici): restano "<nome>.old.exe" e
+// "<nome>.exe.nuovo", e "<nome>.exe" non c'è. Chi lancia la copia di prima la riporta al suo nome.
+// exe: quello in esecuzione. Il nome che ha adesso, o "" se non si è toccato niente
+static std::wstring updRecover(const std::wstring& exe) {
+    size_t slash = exe.find_last_of(L'\\'), dot = exe.find_last_of(L'.');
+    if (dot == std::wstring::npos || (slash != std::wstring::npos && dot < slash)) return L"";
+    std::wstring stem = exe.substr(0, dot), ext = exe.substr(dot);
+    size_t old = stem.rfind(L".old");
+    if (old == std::wstring::npos || (slash != std::wstring::npos && old < slash + 1)) return L"";
+    std::wstring tail = stem.substr(old + 4); // "" o "-<numero>"
+    if (!tail.empty() && (tail[0] != L'-' || tail.size() < 2 || tail.find_first_not_of(L"0123456789", 1) != std::wstring::npos)) return L"";
+    std::wstring primary = stem.substr(0, old) + ext, fresh = primary + L".nuovo";
+    // Il segno dello scambio interrotto sono tutti e due: l'exe manca e il nuovo è rimasto a metà strada
+    if (GetFileAttributesW(primary.c_str()) != INVALID_FILE_ATTRIBUTES || GetFileAttributesW(fresh.c_str()) == INVALID_FILE_ATTRIBUTES) return L"";
+    if (!MoveFileW(exe.c_str(), primary.c_str())) return L"";
+    DeleteFileW(fresh.c_str());
+    return primary;
 }
 
 // --- il lavoro sul thread -------------------------------------------------------------------
@@ -572,9 +667,9 @@ static bool updGet(const UpdJob* j, const std::wstring& where, size_t maxBytes, 
 // condividere la scrittura, e dopo la chiusura del primo la lascerebbe a chiunque
 static bool updStage(UpdJob* j, const std::string& bin, const uint8_t* digest) {
     std::wstring path = updStagedPath();
-    if (path.empty()) return false;
-    CreateDirectoryW(updDataDir().c_str(), nullptr); // la prima volta può non esserci
-    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DataIo io(DATA_WRITE); // la prima volta la cartella può non esserci
+    if (path.empty() || io.err) return false;
+    HANDLE h = dataOpen(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD w = 0;
     if (!WriteFile(h, bin.data(), (DWORD)bin.size(), &w, nullptr) || w != bin.size()) {
@@ -664,7 +759,6 @@ static void updRun(std::unique_ptr<UpdJob> own) {
     // Un'altra finestra dell'app ha già messo al suo posto la versione nuova: l'exe sul disco ha
     // l'impronta di quella pubblicata (si riconosce dall'impronta, non dalla copia di prima, che con lo
     // scambio fatto con i diritti sta nella cartella dei dati)
-    std::wstring old = oldExeName(j->exe);
     std::string disk;
     uint8_t h[32];
     if (readWhole(j->exe, disk) && sha256(disk.data(), disk.size(), h) && !memcmp(h, digest, 32)) {
@@ -691,7 +785,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
         updFinish(j);
         return;
     }
-    // Accanto all'exe (stesso disco), poi lo scambio: due rinomine. Se la copia precedente è ancora
+    // Accanto all'exe (stesso disco), poi lo scambio (updReplaceExe). Se la copia precedente è ancora
     // in uso (una finestra della versione di prima) non si può sostituire: se ne fa un'altra.
     std::wstring tmp = j->exe + L".nuovo";
     if (!writeWhole(tmp, bin)) {
@@ -702,18 +796,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
         updFinish(j);
         return;
     }
-    if (!MoveFileExW(j->exe.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        old = oldExeName(j->exe, (L"-" + std::to_wstring(GetTickCount64())).c_str());
-        if (!MoveFileExW(j->exe.c_str(), old.c_str(), 0)) {
-            DeleteFileW(tmp.c_str());
-            j->err = L"l'exe di " ZF_NAME L" non si può sostituire";
-            updFinish(j);
-            return;
-        }
-    }
-    if (!MoveFileExW(tmp.c_str(), j->exe.c_str(), 0)) {
-        MoveFileExW(old.c_str(), j->exe.c_str(), 0); // si rimette com'era
-        DeleteFileW(tmp.c_str());
+    if (!updReplaceExe(j->exe, tmp)) {
         j->err = L"l'exe di " ZF_NAME L" non si può sostituire";
         updFinish(j);
         return;
@@ -839,8 +922,9 @@ static void updCheck(bool manual) {
     // La build di prova si aggiorna ricompilando: controlla solo a richiesta, per provare l'icona
     if (U.base.empty()) { if (!manual) return; checkOnly = true; }
 #endif
-    // Il controllo automatico lo fa solo la finestra principale (con il server di prova, ogni finestra)
-    if (!manual && (!UI.updAuto || (!UI.mainInstance && U.base.empty()))) return;
+    // Il controllo automatico lo fa solo la finestra principale (con il server di prova, ogni finestra), e
+    // mai senza sapere se è acceso: impostazioni.txt non ancora letto, o che c'è e non si legge
+    if (!manual && (!UI.updAuto || UI.setBad || !UI.setRead || (!UI.mainInstance && U.base.empty()))) return;
     std::wstring exe = exePath();
     if (exe.empty() || appSlowPath(exe)) { // su una condivisione: lo scambio lo farebbe la rete, a metà
         if (manual) notice(ZF_NAME L" è su un'unità di rete: gli aggiornamenti si scaricano a mano", false);
@@ -877,7 +961,7 @@ static void updCheck(bool manual) {
         AcquireSRWLockExclusive(&g_updLock);
         if (U.gen == gen) { U.running = false; U.asker = nullptr; U.st = before; U.checkAt = 0; }
         ReleaseSRWLockExclusive(&g_updLock);
-        if (manual) { // chi l'ha chiesto dalle opzioni non resta senza risposta; il controllo di ogni giorno riprova da sé
+        if (manual) { // chi l'ha chiesto non resta senza risposta; il controllo di ogni giorno riprova da sé
             SetLastError(err);
             workStartFailed(L"Impossibile controllare gli aggiornamenti");
         }
@@ -939,6 +1023,16 @@ static void updRestartAll();
     }
 }
 
+// L'avviso di una versione nuova: il motore dice che cosa è pronto, l'app dove si clicca (appUpdatePlace). Vuoto negli
+// altri stati
+static std::wstring updNewText(const UpdJob& j) {
+    const std::wstring v = std::wstring(ZF_NAME L" ") + j.version, place = appUpdatePlace();
+    if (j.st == UP_READY) return v + L" è pronto: parte al prossimo avvio, o subito " + place;
+    if (j.st == UP_ADMIN) return v + L" è pronto: per metterlo serve il consenso di amministratore, " + place;
+    if (j.st == UP_MANUAL) return L"C'è " + v + L", ma " + j.err + L": si scarica " + place;
+    return std::wstring();
+}
+
 static void onUpdate(UpdJob* j) {
     std::unique_ptr<UpdJob> own(j);
     if (!updStore(j)) return;
@@ -961,12 +1055,9 @@ static void onUpdate(UpdJob* j) {
     if (j->downloadMs > 0) hitchLog("aggiornamento: download", (unsigned)j->st, j->downloadMs);
     if (!j->err.empty()) hitchLog(("aggiornamento: " + toUtf8(j->err)).c_str(), (unsigned)j->st, 0); // il perché, per chi legge il registro
     if (j->st != UP_ERROR) { UI.updLast = unixNow(); settingsSave(); }
-    std::wstring v = std::wstring(ZF_NAME L" ") + j->version;
-    if (j->st == UP_READY) notice(v + L" è pronto: parte al prossimo avvio, o subito dalle opzioni", true);
-    else if (j->st == UP_ADMIN) notice(v + L" è pronto: per metterlo serve il consenso di amministratore, dalle opzioni", true, IC_SHIELD);
-    else if (j->st == UP_MANUAL) notice(L"C'è " + v + L", ma " + j->err + L": si scarica dalle opzioni", false);
+    if (std::wstring text = updNewText(*j); !text.empty()) notice(text, j->st != UP_MANUAL, j->st == UP_ADMIN ? IC_SHIELD : 0);
     else if (j->manual && j->st == UP_CURRENT) notice(ZF_NAME L" " ZF_VERSION L" è l'ultima versione", true);
-    else if (j->rejected) notice(v + L" scaricato e scartato: " + j->err, false);
+    else if (j->rejected) notice(ZF_NAME L" " + j->version + L" scaricato e scartato: " + j->err, false);
     else if (j->manual) notice(L"Aggiornamenti non controllati: " + j->err, false);
     UI.dirty = true;
 }
@@ -1066,6 +1157,13 @@ static void updCleanRun(std::unique_ptr<UpdClean> c) {
         HANDLE old = OpenProcess(SYNCHRONIZE, FALSE, c->restartPid);
         if (old) { WaitForSingleObject(old, ui::UPD_OLD_WAIT); CloseHandle(old); }
     }
+    // Lanciata la copia di prima dopo uno scambio interrotto: torna al suo nome
+    if (std::wstring back = updRecover(*exe); !back.empty()) {
+        g_exeRestored = std::move(back);
+        InterlockedExchange(&g_updRestored, 1);
+        PostMessageW(c->hwnd, WM_APP_UPDCLEAN, 2, 0);
+        return;
+    }
     // Accanto all'exe, e nella cartella dei dati (dove lo scambio con i diritti mette la copia di
     // prima e dove aspetta l'exe pronto di UP_ADMIN, updStagedPath: uno ancora tenuto aperto da una
     // finestra non si cancella, e va bene). left: la copia di prima rimasta accanto all'exe in una
@@ -1086,11 +1184,13 @@ static void updCleanRun(std::unique_ptr<UpdClean> c) {
     };
     sweep(oldExeName(*exe, L"*"), true, true);
     std::wstring data = updDataDir();
-    if (!data.empty()) {
+    if (DataIo io(DATA_REMOVE); !io.err) {
         sweep(oldExeName(data + exe->substr(exe->find_last_of(L'\\')), L"*"), true, false);
         sweep(data + L"\\" ZF_FILE L".nuovo*.exe", false, false); // l'exe pronto di UP_ADMIN, scambiato o non più nuovo
     }
-    DeleteFileW((*exe + L".nuovo").c_str()); // rimasto da un aggiornamento interrotto
+    // Il .nuovo rimasto è di un aggiornamento interrotto. Con lui lì, se l'interruzione è tra il collegamento e
+    // la rinomina, la "copia" tolta era un secondo nome dell'exe di prima: non è cambiato niente
+    if (DeleteFileW((*exe + L".nuovo").c_str()) && !c->restartPid) removed = false;
     // "Aggiornato a …": dopo un riavvio dall'aggiornamento, o quando si toglie la copia di prima
     // La copia rimasta nella cartella protetta si dice solo al primo avvio dopo lo scambio (restartPid):
     // se resta lì per sempre, un avviso a ogni avvio direbbe "Aggiornato a …" senza che sia cambiato niente
@@ -1151,18 +1251,30 @@ static void updStartup() {
     // Con --aggiorna-da (prove) il controllo parte quasi subito e non aspetta un giorno dall'ultimo
     if (!U.base.empty()) UI.updLast = 0;
     SetTimer(UI.hwnd, TIMER_UPD, U.base.empty() ? ui::UPD_DELAY : ui::UPD_DELAY_TEST, nullptr);
+    UI.updArmed = true;
+    updSchedule();
+}
+
+// Chi tiene l'app pochi secondi non arriva a UPD_DELAY: se il controllo è in ritardo, il primo giro si
+// anticipa. Lo chiamano updStartup e settingsLoaded, in qualunque ordine arrivino: prima delle impostazioni non
+// si sa quando è stato l'ultimo
+static void updSchedule() {
+    if (UI.updArmed && UI.setRead && !UI.setBad && U.base.empty() && updDue()) SetTimer(UI.hwnd, TIMER_UPD, ui::UPD_DELAY_SOON, nullptr);
 }
 
 static void updOnTimer() { // ogni tanto: un giorno dopo l'ultimo controllo se ne fa un altro
     SetTimer(UI.hwnd, TIMER_UPD, ui::UPD_TICK, nullptr);
-    if (unixNow() - UI.updLast >= ui::UPD_EVERY) updCheck(false);
+    if (UI.setRead) UI.updArmed = false; // senza le impostazioni il primo giro resta da anticipare
+    if (updDue()) updCheck(false);
 }
 
-// left (wParam): la copia di prima è rimasta nella cartella dell'exe, che è protetta (updCleanRun)
-static void onUpdClean(WPARAM left) {
+// wParam (updCleanRun): 1 la copia di prima è rimasta nella cartella dell'exe, che è protetta; 2 uno
+// scambio interrotto, e l'exe è tornato al suo nome
+static void onUpdClean(WPARAM what) {
     // L'avviso sta in una riga di circa 40 caratteri e dura pochi secondi: con la copia rimasta dice solo
     // quella (che l'app si è aggiornata lo mostra già il riavvio); non c'è posto per «con i diritti di amministratore»
-    notice(left ? std::wstring(L"Togli la copia di prima accanto all'exe") : L"Aggiornato a " ZF_NAME L" " ZF_VERSION, true);
+    notice(what == 2 ? std::wstring(L"Ripristinato " ZF_FILE L".exe: riapri l'app")
+           : what ? std::wstring(L"Togli la copia di prima accanto all'exe") : L"Aggiornato a " ZF_NAME L" " ZF_VERSION, true);
 }
 
 // --- disegno --------------------------------------------------------------------------------
@@ -1232,7 +1344,7 @@ enum UpdRowHit { UPD_HIT_NONE, UPD_HIT_VERSION, UPD_HIT_ACTION };
 
 // "25/11/2026 09:30": la data di DESIGN §9 sempre intera, anche per oggi e ieri (una regola sola)
 static std::wstring updLastText() {
-    if (UI.updLast <= 0) return L"";
+    if (UI.updLast <= 0 || UI.updLast > unixNow()) return L""; // nel futuro: come mai controllato (updDue)
     uint64_t t = (uint64_t)(UI.updLast + 11644473600LL) * 10000000ULL;
     FILETIME ft = { (DWORD)t, (DWORD)(t >> 32) };
     SYSTEMTIME utc, s;

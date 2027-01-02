@@ -29,7 +29,7 @@ static bool appBusy();                          // onGpuReady: l'utente sta usan
 static void appDeviceChanged(Gfx& old, bool kept); // onGpuReady, gpuAdopt: la finestra è passata a un device nuovo (G): l'app rifà le sue risorse (glifi e icone li sistema il motore); kept: old è ancora valido e si può copiare
 
 // Impostazioni (core/settings.cpp)
-static void appSettingsText(std::string& d, std::string* shared); // settingsText: le righe dell'app in impostazioni.txt (settingsPut; con shared anche quelle che arrivano alle altre finestre)
+static void appSettingsText(std::string& d, std::string* shared); // settingsText: le righe dell'app in impostazioni.txt (settingsPut; con shared anche quelle che arrivano alle altre finestre). Le chiavi ci sono sempre, mai a condizione: una chiave del file che non è qui resta com'era (settingsUnknown)
 static void appSettingsApply(const std::wstring& k, const std::wstring& v); // settingsApply: una chiave letta che non è del motore
 static void appSettingsSaving();                // settingsSave: prima del testo (in [z]f le schede salvate, con l'anteprima di ogni riquadro)
 static void appSettingsOtherBefore();           // settingsFromOther: arrivano impostazioni da un'altra finestra; prima di applicarle, l'app si segna quello che le serve per riconoscere cosa cambia
@@ -40,6 +40,7 @@ static void appFontSize(int px);                // fontSizeStep: il testo cambia
 static bool appSlowPath(const std::wstring& p);  // updCheck, updStartup: il percorso dell'exe è su una rete o un disco lento (lì niente scambio dell'exe), senza toccare il disco
 static std::string appRestartSave();            // restartKeep: lo stato della finestra che si chiude per il riavvio (in [z]f le schede), in riavvio-<pid>.txt
 static std::wstring appRestartArgs();           // restartKeep: argomenti in più per il processo nuovo (" --principale"), "" se nessuno; finché la finestra c'è
+static const wchar_t* appUpdatePlace();         // updNewText: dove si clicca in quest'app per avere la versione nuova (la riga della versione, updRow*), come si legge in fondo alla frase "… parte al prossimo avvio, o subito": in [z]f "dalle opzioni"
 static void appUpdateSwapEnded();               // WM_APP_UPDSWAP (loop.cpp), sul thread di ogni finestra del processo: lo scambio dell'exe con i diritti è finito (riuscito, con o senza riavvio, rifiutato o fallito: una finestra nascosta in attesa non si riavvia). Chi aspettava la fine di updSwapRunning() per uscire richiude (in [z]f closeIfIdle)
 
 // Disegno (core/draw.cpp)

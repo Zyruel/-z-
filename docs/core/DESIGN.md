@@ -550,8 +550,11 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     torna compare dov'è, senza scivolare;
   - **colonne:** la prima prende lo spazio che avanza, le altre stanno a destra nell'ordine
     dell'app, larghe quanto scelto (minimo `COL_MIN`); con la finestra stretta cedono una dopo
-    l'altra fino al minimo, nell'ordine dell'app. Lo spazio tra due testi sta nella colonna di
-    sinistra, tranne dopo una allineata a destra, dove sta in quella di destra;
+    l'altra fino al minimo, nell'ordine dell'app. Il minimo è `COL_MIN`, o quello che l'app dà a una
+    colonna (`TableLayout::colMin`) se troncata direbbe il falso, come un numero senza
+    l'unità; trascinando il bordo si scende comunque fino a `COL_MIN` (*Proposta*). Lo spazio tra
+    due testi sta nella colonna di sinistra, tranne dopo una allineata a destra, dove sta in quella
+    di destra;
     - **colonne che non stanno nemmeno al minimo**, in un'app che lo accende
       (`TableCols::hideUnfit`): si nascondono una alla volta, nello stesso ordine in cui cedono,
       invece di restare troncate; lo spazio che lasciano torna alle altre; la prima non si nasconde
@@ -587,6 +590,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     - doppio clic sul bordo: la colonna si adatta al testo più largo tra intestazione (con la
       freccia) e voci della vista;
     - le larghezze valgono per tutte le liste della finestra e si salvano al rilascio;
+    - una misura trascinata riapre identica, a ogni scala: si tiene e si scrive lo stesso numero, in
+      px al 100%, intero quando basta e se no con un decimale ("380.3"). Vale per ogni bordo che si
+      trascina, anche dell'app (`edgeChosen`, `edgeText`, `edgeRead`, `core/table-cols.cpp`).
+      *Proposta* il decimale;
   - **filtro per colonna** (le colonne che l'app dice): col mouse sopra l'intestazione compare
     accanto al titolo l'**imbuto** (Filter, `C_DIM`, lo stesso del campo del filtro), a `GAP_XS`
     dal testo: a destra del titolo, a sinistra in una colonna allineata a destra, così il titolo
@@ -658,8 +665,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     disegna (il filtro si scrive lo stesso);
   - **aspetto del campo del filtro:** fondo `C_INPUT`; l'imbuto sta nella colonna delle
     icone della lista e il testo in quella dei nomi; vuoto mostra "Filtra N elementi…" in
-    `C_FAINT`, con N le voci della vista, il punto delle migliaia, "+" se la lista è letta in
-    parte e il singolare per una ("Filtra 1 elemento…"); con la lista vuota niente suggerimento.
+    `C_FAINT`, con il punto delle migliaia, "+" se la lista è letta in parte e il singolare per una
+    ("Filtra 1 elemento…"). N lo dà l'app, ed è lo stesso numero del conteggio in fondo: la lista può
+    mostrare anche righe che il conteggio non ha (in [z]t i processi finiti); con zero righe niente
+    suggerimento.
     - Attivo ha la sottolineatura `C_ACCENT` e la × per toglierlo.
     - In un campo tanto stretto che la × lascerebbe al testo meno di un'altezza di testo, la × non
       c'è (Esc toglie il filtro lo stesso: il testo conta più di lei);
@@ -710,7 +719,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - in fondo la versione in `C_DIM` (collegamento alla sua Release), seguita dall'icona di stato
     dell'aggiornamento (cliccabile, vedi `docs/z-f/DESIGN.md` §7, "Versione e aggiornamento"). La
     riga è del motore (`updRowLayout`, `updRowDraw`, `updRowAt`, `updClick`, `updOpenRelease`): un'app
-    senza pannello delle opzioni la mette in un pannellino suo sopra il ⚙;
+    senza pannello delle opzioni la mette in un pannellino suo sopra il ⚙. Gli avvisi di una versione
+    nuova dicono il posto in cui si clicca in quell'app (`appUpdatePlace`, in [z]f "dalle opzioni"):
+    "… parte al prossimo avvio, o subito dalle opzioni";
   - si chiude con Esc (prima svuota la ricerca), con la × o cliccando fuori.
 - **Titolo che apre e chiude** (`drawFoldArrow`, `drawFoldName`, `drawFold`, `core/draw.cpp`):
   l'intestazione di un gruppo della tabella, il titolo di una sezione della barra laterale, un titolo
@@ -825,6 +836,18 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     scrive le misure ingrandite in un PNG e non il `.ico`). I due colori lo script li legge da
     `theme.h`: se cambiano lì, basta rigenerarla. Un'app nuova aggiunge la sua lettera a
     `LETTERE` e i suoi disegni a 16 e 20 px.
+- **I dati sono di chi sta usando il PC** (`core/utente.cpp`): con i diritti presi dalla password di un
+  altro account, impostazioni, dati e tema «come Windows» restano quelli della persona davanti al PC,
+  non quelli dell'amministratore.
+  - **chi è** lo dice una funzione sola, `userWho`: chi ha aperto la sessione di Windows in cui gira
+    l'app. Si decide una volta per processo. *Proposta;*
+  - **Windows non lo dice:** valgono i predefiniti, il tema «come Windows» è quello scuro, e non si
+    legge né si salva niente. Mai i dati dell'amministratore al loro posto. *Proposta;*
+  - **mai fuori dalla sua cartella:** un programma senza diritti può cambiare quella cartella, e un
+    processo con i diritti non lo segue. Con lo stesso account i file si aprono senza i diritti; con
+    un altro account non si passa da collegamenti e giunzioni, e una AppData spostata altrove non si
+    legge né si scrive (valgono i predefiniti). Un file che ha anche un altro nome (collegamento
+    fisico) non si legge; un salvataggio prende il posto del collegamento senza seguirlo. *Proposta.*
 
 ---
 

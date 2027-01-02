@@ -4,12 +4,12 @@
 //
 // Una tabella ha la colonna 0, che prende lo spazio che avanza (in [z]f Nome), e le altre a destra,
 // nell'ordine di TableCols::order, ognuna larga quanto scelto (TableWin::colW). Con la finestra
-// stretta cedono nell'ordine di TableCols::yield, ognuna fino a COL_MIN; se l'app lo chiede
-// (TableCols::hideUnfit) quelle che non ci stanno nemmeno al minimo si nascondono, quelle con un
-// filtro per ultime. Lo spazio PAD_X tra due testi sta nella colonna di sinistra; dopo una colonna
-// allineata a destra in quella di destra. Quali colonne si vedono lo decide l'app (in [z]f
-// colWanted: Questo PC, l'anteprima…), che mette le larghezze volute in TableLayout::colWd prima di
-// tableColsPlace.
+// stretta cedono nell'ordine di TableCols::yield, ognuna fino al suo minimo (tableColMin: COL_MIN, o
+// quello che l'app dà in TableLayout::colMin); se l'app lo chiede (TableCols::hideUnfit) quelle che non
+// ci stanno nemmeno al minimo si nascondono, quelle con un filtro per ultime. Lo spazio PAD_X tra due
+// testi sta nella colonna di sinistra; dopo una colonna allineata a destra in quella di destra. Quali
+// colonne si vedono lo decide l'app (in [z]f colWanted: Questo PC, l'anteprima…), che mette le larghezze
+// volute in TableLayout::colWd prima di tableColsPlace.
 
 // Una colonna: titolo nell'intestazione, tooltip dell'ordinamento e dell'imbuto del filtro (nullptr:
 // la colonna non ha filtro), chiave in impostazioni.txt (nella riga delle colonne e nella larghezza),
@@ -27,7 +27,7 @@ struct TableColDef {
 };
 // Le colonne di una tabella: le definizioni, l'ordine da sinistra dopo la colonna 0 e quello in cui
 // cedono lo spazio (n - 1 voci ciascuno). hideUnfit, che l'app accende: una colonna che non ci sta
-// nemmeno a COL_MIN si nasconde, nell'ordine di yield, invece di restare troncata (tableColsPlace)
+// nemmeno al suo minimo si nasconde, nell'ordine di yield, invece di restare troncata (tableColsPlace)
 struct TableCols {
     const TableColDef* defs;
     int n;
@@ -38,11 +38,14 @@ struct TableCols {
 };
 
 // La disposizione di una lista (in [z]f anche quella dell'anteprima di una cartella, che ha la sua):
-// inizio e larghezza mostrata di ogni colonna dopo la 0; colWd 0: non si vede. want, keep e room sono
-// ciò con cui l'ultima tableColsPlace ha deciso chi sta (colonne volute, colonne con un filtro, spazio):
-// il menu delle colonne ci ripete il conto
+// inizio e larghezza mostrata di ogni colonna dopo la 0; colWd 0: non si vede. colMin, che l'app può
+// mettere insieme a colWd a ogni disposizione: il minimo di una colonna in px (0: COL_MIN), per una che
+// troncata direbbe il falso (un numero senza la sua unità); si mette anche per le colonne non scelte, di
+// cui il menu dice se ci starebbero. Lo legge tableColMin. want, keep e room sono ciò con cui l'ultima
+// tableColsPlace ha deciso chi sta (colonne volute, colonne con un filtro, spazio): il menu delle colonne
+// ci ripete il conto
 struct TableLayout {
-    float colX[TABLE_COLS] = {}, colWd[TABLE_COLS] = {};
+    float colX[TABLE_COLS] = {}, colWd[TABLE_COLS] = {}, colMin[TABLE_COLS] = {};
     uint32_t want = 0, keep = 0;
     float room = 0;
 };
@@ -87,34 +90,60 @@ static int tableColByKey(const TableCols& cols, const std::wstring& k) {
     return -1;
 }
 
+// --- la misura di un bordo (colonne, barra laterale, pannelli dell'app) ------------------------------------
+// Si tiene, si scrive e si rilegge lo stesso numero, in px a scala 100%: il più tondo che a questa scala mostra
+// proprio w pixel (px). A 100% è sempre intero; a 175% non ogni pixel ha un intero, e serve un decimale. Tenere
+// (w + 0,5) / scala e scrivere l'intero più vicino riapriva più larghi, o più stretti, di un pixel
+static float edgeChosen(float w) {
+    const float at = w / UI.scale, whole = ceilf(at - 0.001f); // 0,001: at di un intero può venire appena sopra
+    if (px(whole) == w) return whole;
+    const float tenths = ceilf(at * 10 - 0.001f);
+    return (px(tenths / 10) == w ? tenths : tenths + 1) / 10; // appena sotto per l'arrotondamento: il decimo dopo. Fino a 500% c'è sempre
+}
+// Il testo di impostazioni.txt: "380", o "380.3". Una versione di prima ne legge la parte intera
+static std::string edgeText(float chosen) {
+    char b[32];
+    int n = _snprintf(b, 31, "%.1f", chosen);
+    if (n > 2 && b[n - 1] == '0') n -= 2; // ".0"
+    return std::string(b, n > 0 ? n : 0);
+}
+// Il numero letto, in chosen se sta tra mn e mx; se no resta quello di prima
+static void edgeRead(const std::wstring& v, float mn, float mx, float& chosen) {
+    float n = wcstof(v.c_str(), nullptr);
+    if (n >= mn && n <= mx) chosen = n;
+}
+
 // Le larghezze scelte in impostazioni.txt, una chiave per colonna dopo la 0:
-//   colonna_<chiave>=150   px a scala 100% (trascinando il bordo, o col doppio clic che adatta)
+//   colonna_<chiave>=150   px a scala 100% (trascinando il bordo, o col doppio clic che adatta): edgeText
 // Arrivano anche alle altre finestre dell'app (shared, settingsShare)
 static void settingsPut(std::string& d, std::string* shared, const std::string& k, const std::string& v); // core/settings.cpp, dopo
 static void tableColsSettingsText(const TableCols& cols, const TableWin& win, std::string& d, std::string* shared) {
-    for (int c = 1; c < cols.n; c++) settingsPut(d, shared, std::string("colonna_") + cols[c].key, std::to_string(lroundf(win.colW[c])));
+    for (int c = 1; c < cols.n; c++) settingsPut(d, shared, std::string("colonna_") + cols[c].key, edgeText(win.colW[c]));
 }
 // Una chiave letta da impostazioni.txt: true se è la larghezza di una colonna (anche se il numero non
 // vale e resta la larghezza di prima: tra COL_MIN e COL_MAX)
 static bool tableColsSettingsApply(const TableCols& cols, TableWin& win, const std::wstring& k, const std::wstring& v) {
     if (k.compare(0, 8, L"colonna_") != 0) return false;
-    int c = tableColByKey(cols, k.substr(8)), w = _wtoi(v.c_str());
-    if (c > 0 && w >= ui::COL_MIN && w <= ui::COL_MAX) win.colW[c] = (float)w;
+    int c = tableColByKey(cols, k.substr(8));
+    if (c > 0) edgeRead(v, ui::COL_MIN, ui::COL_MAX, win.colW[c]);
     return c > 0;
 }
 
-// Le colonne (un bit ciascuna) che tra quelle volute (want) non stanno in room, contando ognuna a
-// COL_MIN: nell'ordine di yield, prima quelle senza filtro, poi, se ancora non basta, quelle in keep (le
-// colonne con un filtro: cedono per ultime, così il loro filtro resta in vista finché si può)
-static uint32_t tableColsUnfit(const TableCols& cols, uint32_t want, uint32_t keep, float room) {
-    float mn = px(ui::COL_MIN);
+// Il minimo della colonna c quando lo spazio manca: quello dell'app (colMin) se è più di COL_MIN
+static float tableColMin(const TableLayout& lay, int c) { return std::max(px(ui::COL_MIN), lay.colMin[c]); }
+// Le colonne (un bit ciascuna) che tra quelle volute (want) non stanno in lay.room, contando ognuna al suo
+// minimo: nell'ordine di yield, prima quelle senza filtro, poi, se ancora non basta, quelle in lay.keep (le
+// colonne con un filtro: cedono per ultime, così il loro filtro resta in vista finché si può). L'ordine vale
+// anche se in ciò che avanza una già tolta, con un minimo più piccolo, ci starebbe: stringendo la finestra
+// una colonna non torna mai
+static uint32_t tableColsUnfit(const TableCols& cols, const TableLayout& lay, uint32_t want) {
     uint32_t out = 0;
-    int shown = 0;
-    for (int c = 1; c < cols.n; c++) shown += (want >> c) & 1;
+    float need = 0;
+    for (int c = 1; c < cols.n; c++) if (want >> c & 1) need += tableColMin(lay, c);
     for (int pass = 0; pass < 2; pass++)
-        for (int i = 0; i < cols.n - 1 && shown * mn > room; i++) {
+        for (int i = 0; i < cols.n - 1 && need > lay.room; i++) {
             int c = cols.yield[i];
-            if ((want & ~out) >> c & 1 && (pass || !(keep >> c & 1))) { out |= 1u << c; shown--; }
+            if ((want & ~out) >> c & 1 && (pass || !(lay.keep >> c & 1))) { out |= 1u << c; need -= tableColMin(lay, c); }
         }
     return out;
 }
@@ -123,25 +152,28 @@ static uint32_t tableColsUnfit(const TableCols& cols, uint32_t want, uint32_t ke
 // delle colonne, di TableState::colFilter): quelle in più si nascondono (colWd 0); colOn e le larghezze
 // scelte non cambiano, quindi tornano da sole quando lo spazio c'è. Dopo un cambio dei filtri serve
 // quindi una disposizione nuova. Poi quelle rimaste, se non stanno in room, cedono nell'ordine di
-// yield, ognuna fino a COL_MIN. Infine da right verso sinistra: ogni colonna comincia dove finisce
+// yield, ognuna fino al suo minimo. Infine da right verso sinistra: ogni colonna comincia dove finisce
 // quella prima (una nascosta, larga 0, comincia dove comincia la successiva)
 static void tableColsPlace(const TableCols& cols, TableLayout& lay, float right, float room, const TableFilter* flt = nullptr) {
-    float mn = px(ui::COL_MIN), total = 0;
+    float total = 0;
     lay.want = lay.keep = 0;
     lay.room = room;
     for (int c = 1; c < cols.n; c++) {
-        if (lay.colWd[c] > 0) lay.want |= 1u << c;
+        if (lay.colWd[c] > 0) {
+            lay.want |= 1u << c;
+            lay.colMin[c] = std::min(lay.colMin[c], lay.colWd[c]); // cedere non la allarga: stretta a mano, vale la scelta
+        }
         if (flt && flt->on(c)) lay.keep |= 1u << c;
     }
     if (cols.hideUnfit) {
-        uint32_t out = tableColsUnfit(cols, lay.want, lay.keep, room);
+        uint32_t out = tableColsUnfit(cols, lay, lay.want);
         for (int c = 1; c < cols.n; c++) if (out >> c & 1) lay.colWd[c] = 0;
     }
     for (int c = 1; c < cols.n; c++) total += lay.colWd[c];
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.yield[i];
         if (lay.colWd[c] > 0 && total > room) {
-            float w = std::max(mn, lay.colWd[c] - (total - room));
+            float w = std::max(tableColMin(lay, c), lay.colWd[c] - (total - room));
             total -= lay.colWd[c] - w;
             lay.colWd[c] = w;
         }
@@ -237,10 +269,10 @@ static void settingsSave(); // core/settings.cpp, dopo
 static void tipHide();      // core/tooltip.cpp, dopo
 
 // La misura w (px) di un bordo qualsiasi, tra mn e mx (mx sotto mn: vale mn), in chosen a scala 100%
-// (px() la riporta esattamente a w). Restituisce la misura mostrata
+// (edgeChosen: px() la riporta esattamente a w). Restituisce la misura mostrata
 static float tableEdgeSet(float& chosen, float w, float mn, float mx) {
     w = std::max(mn, std::min(floorf(w), std::max(mn, mx)));
-    chosen = (w + 0.5f) / UI.scale;
+    chosen = edgeChosen(w);
     UI.dirty = true;
     return w;
 }
@@ -254,8 +286,9 @@ static float tableColMax(const TableCols& cols, const TableLayout& lay, int c, f
     }
     return room - others;
 }
-// La larghezza w per la colonna c, tra COL_MIN e mx (lo spazio che l'app le lascia: tableColMax, in
-// [z]f anche Destinazione non più larga di Nome); restituisce la larghezza mostrata
+// La larghezza w per la colonna c, scelta a mano: tra COL_MIN (non colMin: stretta a mano, una colonna può
+// troncarsi) e mx (lo spazio che l'app le lascia: tableColMax, in [z]f anche Destinazione non più larga di
+// Nome); restituisce la larghezza mostrata
 static float tableColSetWidth(TableWin& win, int c, float w, float mx) {
     return tableEdgeSet(win.colW[c], w, px(ui::COL_MIN), mx);
 }
@@ -440,7 +473,7 @@ static void tableMenuCols(const TableCols& cols, const TableWin& win, int kind, 
         int c = cols.order[i];
         if (hidden >> c & 1) continue;
         bool fx = (fixed >> c & 1) != 0;
-        bool unfit = lay && cols.hideUnfit && (tableColsUnfit(cols, lay->want | 1u << c, lay->keep, lay->room) >> c & 1);
+        bool unfit = lay && cols.hideUnfit && (tableColsUnfit(cols, *lay, lay->want | 1u << c) >> c & 1);
         menuAdd(cols[c].title, idCol + c, !fx, unfit ? L"non ci sta" : nullptr);
         if (fx || (win.colOn >> c & 1)) m.items.back().icon = MI_CHECK;
     }

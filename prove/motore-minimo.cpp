@@ -157,11 +157,21 @@
 //     "prova rete: codici sbagliati" 0). --prova-menu=N controlla anche i modificatori che lasciano aperto un menu
 //     semplice (5 su 5, il tasto Windows compreso) e l'hover di ⚙ rifatto dal layout (0 dopo); e (prompt 156) i
 //     modificatori che lasciano la conferma sul posto (5 su 5) e i tasti che la annullano (2 su 2: un tasto e Esc), la ripetizione di un tasto tenuto premuto che la lascia (1), e quella di un modificatore (1)
+//   - --prova-letture (prompt 235): niente finestra; impostazioni.txt assente, bloccato, troppo grande, rovinato e
+//     di una versione più nuova, il primo controllo degli aggiornamenti (il tempo del timer), lo scambio dell'exe
+//     con exe finti, l'attesa all'uscita e il nome ripristinato; «prova letture: …» nel registro, 1 se va
 //   - --prova-scambio (prompt 156): lo scambio dell'exe con i diritti, senza il consenso di Windows: un controllo
 //     in corso non è uno scambio (updSwapRunning 0), uno scambio in corso sì (1); a scambio finito, rifiutato, il
 //     richiamo appUpdateSwapEnded arriva a ogni finestra, con la finestra che ha cliccato (round 1: 1 richiamo)
 //     e senza (round 2, updOrphan: 2 in tutto), e updSwapRunning torna 0; con una seconda finestra del
 //     processo (1 e 2 messaggi) e una già distrutta ancora nell'elenco (nessun danno)
+//   - --prova-misure: niente finestra; una larghezza trascinata riapre con gli stessi pixel, da 100% a 300% («…
+//     sbagliate» 0), il suggerimento del campo del filtro e gli avvisi di una versione nuova («prova misure: …», 1)
+//   - --prova-dati[=<caso>]: niente finestra; di chi sono impostazioni e tema (core/utente.cpp): stesso account, con i
+//     diritti (finti), un altro, non riconosciuto, cartella o registro negati, giunzioni e collegamenti, un dominio
+//     lontano. I profili sono finti, in una cartella temporanea; il registro anche, in una chiave volatile sotto
+//     HKCU\Software\z-t-prova (la radice delle prove della suite). «prova dati: …» nel registro dell'app, 1 se va;
+//     l'uscita è quanti controlli non vanno
 // Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -197,6 +207,7 @@
 #define ZF_WINDOW_MIN_H 320
 #define ZF_NOTICE_ERROR 6000
 #endif
+#define ZF_USER_TEST // --prova-dati: chi sta usando il PC si finge (core/utente.cpp)
 #define ZF_ICON 1 // nessuna risorsa: Windows lascia la sua icona generica
 
 #include "../core/base.h"
@@ -273,6 +284,7 @@ struct MenuExtra {};
 #include "../core/chrome.cpp"
 struct WinStartExtra {};
 #include "../core/windows.cpp"
+#include "../core/utente.cpp"
 #include "../core/settings.cpp"
 #include "../core/update.cpp"
 #include "../core/hybrid.cpp"
@@ -1702,6 +1714,52 @@ static void columnsProbe() {
     TableLayout k5 = place(on, mn * n - 1, &f0);
     ok("prova colonne: senza filtri, come prima", k5.colWd[h] == 0 && k5.colWd[h2] > 0);
 
+    // Il minimo dato dall'app (TableLayout::colMin): Numero ne chiede uno suo, le altre restano a COL_MIN. A
+    // ogni spazio Numero si vede almeno al suo o non si vede, e chi si nasconde è ancora il primo di yield
+    const float own = mn + 20; // sotto la larghezza voluta di Numero (NUM_W)
+    auto placeOwn = [&](float room, const TableFilter* f = nullptr) {
+        TableLayout l;
+        for (int c = 1; c < COL_COUNT; c++) l.colWd[c] = px(kColDefs[c].w);
+        l.colMin[COL_NUM] = own;
+        tableColsPlace(on, l, right, room, f);
+        return l;
+    };
+    const float sumOwn = mn * (n - 1) + own;
+    bool ownOk = own < px(NUM_W), ownFits = true;
+    for (float room = big; room >= -20; room -= 1) {
+        TableLayout l = placeOwn(room);
+        float sum = 0;
+        int gone = 0;
+        while (gone < n && l.colWd[kColYield[gone]] <= 0) gone++;
+        for (int c = 1; c < COL_COUNT; c++) sum += l.colWd[c];
+        for (int k = gone; k < n; k++) ownOk = ownOk && l.colWd[kColYield[k]] >= (kColYield[k] == COL_NUM ? own : mn);
+        ownFits = ownFits && sum <= std::max(0.0f, room) && (room >= own || gone == n) && (room < sumOwn || gone == 0);
+    }
+    ok("prova colonne: minimo dell'app, almeno quello o nascosta", ownOk);
+    ok("prova colonne: minimo dell'app, le altre cedono e spariscono come prima", ownFits);
+    TableLayout m1 = placeOwn(sumOwn), m2 = placeOwn(sumOwn - 1);
+    ok("prova colonne: minimo dell'app, tutte al minimo prima di sparire", m1.colWd[COL_NUM] == own && m1.colWd[h] == mn && m1.colWd[h2] == mn);
+    ok("prova colonne: minimo dell'app, un pixel meno e sparisce la prima di yield", m2.colWd[h] == 0 && m2.colWd[h2] > 0 && m2.colWd[COL_NUM] >= own);
+    ok("prova colonne: minimo dell'app, la filtrata resta e Numero sparisce",
+       placeOwn(own, &f1).colWd[h] > 0 && placeOwn(own, &f1).colWd[COL_NUM] == 0);
+    // Chi cede si ferma al suo minimo e la successiva cede il resto: sulla prima di yield, che altrimenti
+    // scenderebbe a COL_MIN. E senza hideUnfit Numero non scende sotto il suo nemmeno senza spazio
+    TableLayout y, u, s1;
+    for (int c = 1; c < COL_COUNT; c++) y.colWd[c] = u.colWd[c] = s1.colWd[c] = px(kColDefs[c].w);
+    y.colMin[h] = own;
+    tableColsPlace(on, y, right, wanted - (px(kColDefs[h].w) - own) - 8);
+    u.colMin[COL_NUM] = own;
+    tableColsPlace(off, u, right, 0);
+    ok("prova colonne: minimo dell'app, chi cede si ferma lì e cede la successiva",
+       y.colWd[h] == own && y.colWd[h2] == px(kColDefs[h2].w) - 8 && u.colWd[COL_NUM] == own && u.colWd[h] == mn);
+    // Un minimo più grande della larghezza voluta (la colonna stretta a mano) non la allarga né la nasconde prima
+    s1.colWd[COL_NUM] = mn + 2;
+    s1.colMin[COL_NUM] = own;
+    TableLayout s2 = s1;
+    tableColsPlace(on, s1, right, mn * (n - 1) + mn + 2);
+    tableColsPlace(on, s2, right, mn + 2);
+    ok("prova colonne: minimo dell'app, stretta a mano vale la scelta", s1.colWd[COL_NUM] == mn + 2 && s1.colWd[h] == mn && s2.colWd[COL_NUM] == mn + 2);
+
     // Il menu delle colonne dice «non ci sta» a destra di ciò che non si vede per lo spazio
     TableWin mw;
     tableWinInit(on, mw);
@@ -1727,6 +1785,10 @@ static void columnsProbe() {
     ok("prova colonne: menu, una che cederebbe il posto a quella nuova", notes(onlyOn(1u << COL_KIND, mn), 1u << COL_KIND) == L"---");
     // Spuntata Numero (l'ultima di yield): Tipo e Dimensione non ci starebbero
     ok("prova colonne: menu, una non spuntata che non ci starebbe", notes(onlyOn(1u << COL_NUM, mn), 1u << COL_NUM) == L"x-x");
+    // Il menu conta con il minimo dell'app: con il posto di Numero la nota è sulle altre due, con un pixel meno su
+    // tutte (a COL_MIN Numero ci starebbe ancora)
+    ok("prova colonne: menu, conta con il minimo dell'app",
+       notes(placeOwn(own), all) == L"x-x" && notes(placeOwn(own - 1), all) == L"xxx");
     // Il conto del menu tiene i filtri della disposizione: la filtrata (Tipo) resta senza nota, le altre no
     mw.colOn = all;
     TableLayout lf = place(on, mn, &f1);
@@ -1843,7 +1905,7 @@ static void appDrawWindow(double dt, double) {
     // La barra in fondo, a destra della barra laterale: il filtro della tabella (del motore), poi l'avviso
     float y0 = M.footY - UI.statusH;
     drawBarBand(M.listX, W, y0, UI.statusH);
-    tableFilterBarDraw(M, M, M, M.listR, y0, dt, M.loaded, false);
+    tableFilterBarDraw(M, M, M, M.view.size(), M.listR, y0, dt, M.loaded, false);
     if (g_fltDrawProbe) { g_fltDrawProbe = false; filterDrawProbe(); }
     if (nowMs() < M.note.until) drawNotice(M.listR + UI.padX, y0, UI.statusH, W - UI.padX, M.note);
     else {
@@ -2250,6 +2312,8 @@ static void appFontSize(int px) { F.px = px; fontCreate(UI.scale); layout(); }
 static bool appSlowPath(const std::wstring&) { return false; } // qui nessun aggiornamento lo chiede
 static std::string appRestartSave() { return std::string(); }
 static std::wstring appRestartArgs() { return std::wstring(); }
+static const wchar_t* g_updPlace = L"dal pannello di prova"; // --prova-misure lo cambia
+static const wchar_t* appUpdatePlace() { return g_updPlace; }
 static volatile LONG g_swapEnded = 0; // --prova-scambio: quante volte è arrivato il richiamo (in [z]f closeIfIdle)
 static void appUpdateSwapEnded() { InterlockedIncrement(&g_swapEnded); }
 // --prova-scambio: una seconda finestra del processo (nascosta, senza messaggi dell'app) che conta il messaggio da sé
@@ -2322,7 +2386,7 @@ static bool appTipBuild() {
 static void appTipHide() {}
 static bool g_noticeFile = false; // --prova-aggiorna: gli avvisi anche in prova-avvisi.txt nella cartella dei dati (la prova li legge)
 static void notice(const std::wstring& text, bool info, uint32_t icon) {
-    if (g_noticeFile) {
+    if (g_noticeFile) { // senza DataIo: è la prova, che gira col suo account e vuole la riga subito
         std::string line = toUtf8(text) + "\n";
         HANDLE fh = CreateFileW((updDataDir() + L"\\prova-avvisi.txt").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
         if (fh != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(fh, line.data(), (DWORD)line.size(), &w, nullptr); CloseHandle(fh); }
@@ -2332,6 +2396,781 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
     UI.dirty = true;
 }
 static void optionsOpen() { notice(L"Qui si aprirebbero le opzioni dell'app", true); }
+
+// --- --prova-letture (prompt 235) -------------------------------------------------------------------
+// Senza finestra, con APPDATA in una cartella temporanea e exe finti: impostazioni.txt assente, bloccato,
+// troppo grande, rovinato, di una versione più nuova; il controllo degli aggiornamenti mai fatto, recente,
+// vecchio, futuro; lo scambio dell'exe, l'attesa all'uscita e il nome ripristinato. Una riga per caso, 1 se va
+static std::wstring g_lpDir; // la cartella della prova (senza barra finale)
+static HANDLE g_lpLocked = nullptr; // il file è bloccato
+static void lpCheck(const char* what, bool ok) {
+    std::string n = std::string("prova letture: ") + what;
+    hitchLogCount(n.c_str(), ok ? 1u : 0u, 0);
+}
+static bool lpExists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+static std::string lpRead(const std::wstring& p) {
+    std::string d;
+    HANDLE h = CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return "<assente>";
+    char buf[4096];
+    DWORD got = 0;
+    while (ReadFile(h, buf, sizeof(buf), &got, nullptr) && got) d.append(buf, got);
+    CloseHandle(h);
+    return d;
+}
+static void lpWrite(const std::wstring& p, const std::string& d) {
+    HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    DWORD w = 0;
+    WriteFile(h, d.data(), (DWORD)d.size(), &w, nullptr);
+    CloseHandle(h);
+}
+static size_t lpCount(const std::string& d, const char* needle) {
+    size_t c = 0;
+    for (size_t at = d.find(needle); at != std::string::npos; at = d.find(needle, at + 1)) c++;
+    return c;
+}
+// Lo stato di una finestra appena aperta: le impostazioni predefinite, niente letto
+static void lpFresh() {
+    F.px = ui::FONT_PX;
+    F.face = L"Segoe UI";
+    UI.theme = THEME_SYSTEM;
+    UI.animations = true;
+    UI.updAuto = true;
+    UI.updBeta = -1;
+    UI.updLast = 0;
+    UI.setRead = false;
+    UI.setEarly.clear();
+    UI.setShared.clear();
+    UI.setSeq.clear();
+    settingsMarkStart();
+}
+static void lpSave() { settingsSave(); saveFlush(); InterlockedExchange(&g_updSwap, 0); } // saveFlush è l'uscita: lo scambio si riapre per la prova
+static DWORD WINAPI lpLockThread(void* p) { // tiene il file per 40 ms (l'antivirus)
+    HANDLE h = CreateFileW((const wchar_t*)p, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    SetEvent(g_lpLocked);
+    if (h != INVALID_HANDLE_VALUE) { Sleep(40); CloseHandle(h); }
+    return 0;
+}
+static void lpSettings() {
+    std::wstring f = g_lpDir + L"\\" ZF_ID L"\\impostazioni.txt";
+    std::vector<std::wstring> lines;
+    // 1-3: assente, vuoto, leggibile
+    DeleteFileW(f.c_str());
+    lpCheck("file assente letto", settingsRead(lines) && lines.empty());
+    lpWrite(f, "");
+    lines.clear();
+    lpCheck("file vuoto letto", settingsRead(lines) && lines.empty());
+    lpWrite(f, "dimensione=15\r\n");
+    lines.clear();
+    lpCheck("file leggibile letto", settingsRead(lines) && lines.size() == 1);
+    // 4: bloccato per un attimo
+    g_lpLocked = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE th = CreateThread(nullptr, 0, lpLockThread, (void*)f.c_str(), 0, nullptr);
+    WaitForSingleObject(g_lpLocked, 2000);
+    lines.clear();
+    lpCheck("bloccato per un attimo, riprovato", settingsRead(lines) && lines.size() == 1);
+    WaitForSingleObject(th, 2000);
+    CloseHandle(th);
+    CloseHandle(g_lpLocked);
+    // 5 e 10: bloccato oltre le riprove; il file resta com'era, anche con una modifica prima e dopo
+    const std::string user = "dimensione=17\r\ntema=chiaro\r\naggiornamenti=0\r\n";
+    lpWrite(f, user);
+    HANDLE hold = CreateFileW(f.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    lines.clear();
+    lpFresh();
+    bool read = settingsRead(lines);
+    CloseHandle(hold);
+    lpCheck("bloccato: esito non letto", !read);
+    F.px = 14;
+    lpSave(); // una modifica prima dell'arrivo
+    settingsLoaded(lines, read);
+    F.px = 16;
+    lpSave(); // e una dopo
+    lpCheck("bloccato: file intatto", lpRead(f) == user);
+    // 5, h-j: senza il file, niente controllo automatico (il manuale sì)
+    U.base = g_lpDir + L"\\non-c-e";
+    UI.mainInstance = true;
+    UI.updLast = 0;
+    updCheck(false);
+    lpCheck("non letto: niente controllo automatico", updRead() == UP_IDLE);
+    U.base.clear();
+    // 6: oltre 1 MB
+    std::string big = user;
+    big.resize((1 << 20) + 10, 'x');
+    lpWrite(f, big);
+    lines.clear();
+    lpFresh();
+    read = settingsRead(lines);
+    settingsLoaded(lines, read);
+    F.px = 14;
+    lpSave();
+    lpCheck("oltre 1 MB: file intatto", !read && lpRead(f).size() == big.size());
+    // 7, 8, 9, 13: rovinato e di una versione più nuova
+    lpWrite(f, "riga senza uguale\r\n\x01\x02=zz\r\n=senza chiave\r\ndimensione=15\r\nnuova_chiave=valore con spazi\r\ncolonna_nuova=77\r\n"
+               "griglia_dimensione=1\r\naggiornamenti_beta=1\r\ntema=arcobaleno\r\n");
+    lines.clear();
+    lpFresh();
+    read = settingsRead(lines);
+    settingsLoaded(lines, read);
+    F.px = 16;
+    lpSave();
+    std::string d = lpRead(f);
+    lpCheck("rovinato: righe senza chiave tolte", d.find("senza uguale") == std::string::npos && d.find("=zz") == std::string::npos && d.find("senza chiave") == std::string::npos);
+    lpCheck("chiave sconosciuta resta", d.find("nuova_chiave=valore con spazi\r\n") != std::string::npos);
+    lpCheck("colonna sconosciuta resta", d.find("colonna_nuova=77\r\n") != std::string::npos);
+    lpCheck("chiave di prima resta", d.find("griglia_dimensione=1\r\n") != std::string::npos);
+    lpCheck("conservate prima delle correnti", d.find("nuova_chiave=") < d.find("dimensione=16\r\n") && d.find("griglia_dimensione=") < d.find("dimensione=16\r\n"));
+    lpCheck("chiave nota aggiornata, una volta", lpCount(d, "dimensione=16\r\n") == 1 && lpCount(d, "\ndimensione=") + (d.rfind("dimensione=", 0) == 0) == 1);
+    lpCheck("valore nuovo di una chiave nota: sostituito", d.find("tema=arcobaleno") == std::string::npos && d.find("tema=sistema\r\n") != std::string::npos);
+    lpSave();
+    lpCheck("due salvataggi: niente doppioni", lpCount(lpRead(f), "nuova_chiave=") == 1);
+    UI.updBeta = -1;
+    lpSave();
+    lpCheck("riga omessa apposta non ricompare", lpRead(f).find("aggiornamenti_beta") == std::string::npos);
+    // 12: un'impostazione da un'altra finestra in una che non ha letto
+    lpWrite(f, user);
+    hold = CreateFileW(f.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    lines.clear();
+    lpFresh();
+    read = settingsRead(lines);
+    CloseHandle(hold);
+    settingsLoaded(lines, read);
+    settingsFromOther(new std::string("animazioni=0\r\n"), 1);
+    lpSave();
+    lpCheck("da un'altra finestra: applicata, non scritta", !UI.animations && lpRead(f) == user);
+    // 11: cartella dei dati assente
+    SetEnvironmentVariableW(L"APPDATA", nullptr);
+    lines.clear();
+    lpCheck("senza APPDATA vale assente", settingsRead(lines) && lines.empty());
+    SetEnvironmentVariableW(L"APPDATA", g_lpDir.c_str());
+}
+
+// updStartup e il primo giro del timer: il tempo, in ms, fino a WM_TIMER di TIMER_UPD; -1 se non arriva entro 4,5 s.
+// lastAgo: quanti secondi fa l'ultimo controllo (negativo: nel futuro; LLONG_MAX: mai). before: le
+// impostazioni arrivano prima di updStartup
+static double lpFirstTick(long long lastAgo, bool before) {
+    lpFresh();
+    UI.mainInstance = true;
+    std::vector<std::wstring> lines;
+    if (lastAgo != LLONG_MAX) lines.push_back(L"aggiornamenti_ultimo=" + std::to_wstring(unixNow() - lastAgo));
+    KillTimer(UI.hwnd, TIMER_UPD);
+    if (before) settingsLoaded(lines);
+    double t0 = nowMs();
+    updStartup();
+    if (!before) settingsLoaded(lines);
+    MSG m;
+    double out = -1;
+    while (nowMs() - t0 < 4500) {
+        if (PeekMessageW(&m, UI.hwnd, WM_TIMER, WM_TIMER, PM_REMOVE) && m.wParam == TIMER_UPD) { out = nowMs() - t0; break; }
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, 20, QS_TIMER);
+    }
+    KillTimer(UI.hwnd, TIMER_UPD);
+    return out;
+}
+static void lpUpdates() {
+    HWND keep = UI.hwnd;
+    UI.hwnd = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+    // updStartup fa la pulizia accanto all'exe: qui ne ha uno finto nella cartella della prova, non quello vero
+    g_exeRestored = g_lpDir + L"\\finto.exe";
+    InterlockedExchange(&g_updRestored, 1);
+    auto soon = [](double ms) { return ms >= 0 && ms < 4500; };
+    lpCheck("mai controllato: presto", soon(lpFirstTick(LLONG_MAX, false)));
+    lpCheck("vecchio, impostazioni dopo: presto", soon(lpFirstTick(2 * 24 * 3600, false)));
+    lpCheck("vecchio, impostazioni prima: presto", soon(lpFirstTick(2 * 24 * 3600, true)));
+    lpCheck("nel futuro: presto", soon(lpFirstTick(-30 * 24 * 3600, false)));
+    lpCheck("recente: non presto", lpFirstTick(3600, false) < 0);
+    UI.updLast = unixNow() + 30 * 24 * 3600;
+    lpCheck("data futura: non si mostra", updLastText().empty());
+    UI.updLast = unixNow() - 3600;
+    lpCheck("data passata: si mostra", !updLastText().empty());
+    DestroyWindow(UI.hwnd);
+    UI.hwnd = keep;
+    InterlockedExchange(&g_updRestored, 0);
+}
+
+// Lo scambio dell'exe: exe finti (copie di programmi di Windows) in una cartella della prova
+static bool lpRun(const std::wstring& exe, PROCESS_INFORMATION& pi) {
+    std::wstring cmd = L"\"" + exe + L"\" -n 30 127.0.0.1";
+    STARTUPINFOW si = { sizeof(si) };
+    return CreateProcessW(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi) != 0;
+}
+static void lpKill(PROCESS_INFORMATION& pi) {
+    TerminateProcess(pi.hProcess, 0);
+    WaitForSingleObject(pi.hProcess, 5000);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+static void lpClear(const std::wstring& dir) {
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        std::wstring p = dir + L"\\" + fd.cFileName;
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) { SetFileAttributesW(p.c_str(), FILE_ATTRIBUTE_NORMAL); DeleteFileW(p.c_str()); }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
+static volatile LONG g_lpStop = 0, g_lpMissing = 0;
+static DWORD WINAPI lpWatchThread(void* p) {
+    while (!g_lpStop)
+        if (GetFileAttributesW((const wchar_t*)p) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND) InterlockedIncrement(&g_lpMissing);
+    return 0;
+}
+static DWORD WINAPI lpReleaseThread(void* ms) { Sleep((DWORD)(uintptr_t)ms); InterlockedExchange(&g_updSwap, 0); return 0; }
+static void lpSwap() {
+    std::wstring dir = g_lpDir + L"\\scambio", exe = dir + L"\\app.exe", tmp = exe + L".nuovo", old = dir + L"\\app.old.exe";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    wchar_t sys[MAX_PATH];
+    GetSystemDirectoryW(sys, MAX_PATH);
+    std::wstring ping = std::wstring(sys) + L"\\PING.EXE";
+    // s1: il nome dell'exe non manca mai (un thread lo guarda mentre si scambia 200 volte)
+    lpClear(dir);
+    lpWrite(exe, "versione 0");
+    InterlockedExchange(&g_lpStop, 0);
+    InterlockedExchange(&g_lpMissing, 0);
+    HANDLE th = CreateThread(nullptr, 0, lpWatchThread, (void*)exe.c_str(), 0, nullptr);
+    bool all = true;
+    for (int i = 1; i <= 200; i++) {
+        lpWrite(tmp, "versione " + std::to_string(i));
+        all = updReplaceExe(exe, tmp) && all;
+    }
+    InterlockedExchange(&g_lpStop, 1);
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    lpCheck("200 scambi riusciti", all && lpRead(exe) == "versione 200" && lpRead(old) == "versione 199");
+    lpCheck("il nome dell'exe non manca mai", g_lpMissing == 0);
+    // Il file nuovo è sparito (la quarantena dell'antivirus): niente rinomine, l'exe non si tocca
+    DeleteFileW(tmp.c_str());
+    InterlockedExchange(&g_lpStop, 0);
+    InterlockedExchange(&g_lpMissing, 0);
+    th = CreateThread(nullptr, 0, lpWatchThread, (void*)exe.c_str(), 0, nullptr);
+    bool none = true;
+    for (int i = 0; i < 200; i++) none = !updReplaceExe(exe, tmp) && none;
+    InterlockedExchange(&g_lpStop, 1);
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    lpCheck("nuovo sparito: l'exe non si tocca", none && g_lpMissing == 0 && lpRead(exe) == "versione 200");
+    // s2, s3: exe in uso; poi la copia di prima in uso
+    lpClear(dir);
+    CopyFileW(ping.c_str(), exe.c_str(), FALSE);
+    PROCESS_INFORMATION a, b;
+    bool ra = lpRun(exe, a);
+    lpWrite(tmp, "nuovo");
+    double at = nowMs();
+    bool replaced = updReplaceExe(exe, tmp);
+    double swapMs = nowMs() - at;
+    hitchLog("misura: scambio con l'exe in uso", 0, swapMs);
+    lpCheck("exe in uso: sostituito", ra && replaced && lpRead(exe) == "nuovo" && lpRead(old) == lpRead(ping));
+    // Il ripiego arriva solo dopo tutte le riprove: più breve di così, è passata la rinomina unica
+    lpCheck("exe in uso: con una sola rinomina", swapMs < (double)ui::UPD_SWAP_TRIES * ui::SAVE_RETRY);
+    CopyFileW(ping.c_str(), tmp.c_str(), FALSE);
+    bool again = updReplaceExe(exe, tmp); // la copia di prima è in uso: se ne fa un'altra
+    bool rb = lpRun(exe, b);
+    lpWrite(tmp, "terzo");
+    again = updReplaceExe(exe, tmp) && again;
+    WIN32_FIND_DATAW fd;
+    int olds = 0;
+    HANDLE f = FindFirstFileW((dir + L"\\app.old*.exe").c_str(), &fd);
+    if (f != INVALID_HANDLE_VALUE) { do olds++; while (FindNextFileW(f, &fd)); FindClose(f); }
+    lpCheck("copia di prima in uso: un'altra", rb && again && lpRead(exe) == "terzo" && olds >= 2);
+    if (ra) lpKill(a);
+    if (rb) lpKill(b);
+    // s4: senza collegamenti fisici (FAT): due rinomine
+    lpClear(dir);
+    lpWrite(exe, "uno");
+    lpWrite(tmp, "due");
+    lpCheck("senza collegamenti: sostituito", updReplaceExe(exe, tmp, false) && lpRead(exe) == "due" && lpRead(old) == "uno");
+    // s5: la sostituzione in un passo è rifiutata (exe in sola lettura): due rinomine
+    lpClear(dir);
+    lpWrite(exe, "uno");
+    lpWrite(tmp, "due");
+    SetFileAttributesW(exe.c_str(), FILE_ATTRIBUTE_READONLY);
+    lpCheck("sostituzione rifiutata: sostituito", updReplaceExe(exe, tmp) && lpRead(exe) == "due");
+    // s6: il file nuovo c'è ma non si rinomina (tenuto aperto senza condividere la cancellazione): anche
+    // le due rinomine falliscono alla seconda, e l'exe torna al suo nome
+    lpClear(dir);
+    lpWrite(exe, "uno");
+    lpWrite(tmp, "due");
+    HANDLE held = CreateFileW(tmp.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    lpCheck("scambio fallito: exe com'era", held != INVALID_HANDLE_VALUE && !updReplaceExe(exe, tmp) && lpRead(exe) == "uno");
+    if (held != INVALID_HANDLE_VALUE) CloseHandle(held);
+    DeleteFileW(tmp.c_str());
+    // s7: l'uscita aspetta lo scambio in corso (300 ms), e saveFlush è l'uscita
+    InterlockedExchange(&g_updSwap, 1);
+    th = CreateThread(nullptr, 0, lpReleaseThread, (void*)(uintptr_t)300, 0, nullptr);
+    double t0 = nowMs();
+    saveFlush();
+    double took = nowMs() - t0;
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    lpCheck("l'uscita aspetta lo scambio", took >= 250 && took < 2000);
+    // s8: dopo l'uscita lo scambio non parte, e il file nuovo si toglie
+    lpWrite(tmp, "due");
+    lpCheck("dopo l'uscita niente scambio", !updReplaceExe(exe, tmp) && lpRead(exe) == "uno" && !lpExists(tmp));
+    // s7 bis: uno scambio che non finisce si aspetta al massimo 5 s
+    InterlockedExchange(&g_updSwap, 1);
+    t0 = nowMs();
+    updExitWait();
+    took = nowMs() - t0;
+    lpCheck("attesa massima all'uscita", took >= 4000 && took < 7000);
+    InterlockedExchange(&g_updSwap, 0);
+    // s10: interrotto tra le due rinomine: resta .old e .nuovo, lanciando .old si ripristina
+    auto recover = [&](const wchar_t* oldName, bool primary, bool nuovo) {
+        lpClear(dir);
+        std::wstring o = dir + L"\\" + oldName;
+        lpWrite(o, "vecchio");
+        if (primary) lpWrite(exe, "nuovo");
+        if (nuovo) lpWrite(tmp, "nuovo");
+        return !updRecover(o).empty();
+    };
+    lpCheck("interrotto: nome ripristinato", recover(L"app.old.exe", false, true) && lpRead(exe) == "vecchio" && !lpExists(tmp) && !lpExists(old));
+    lpCheck("interrotto, copia numerata: ripristinato", recover(L"app.old-123.exe", false, true) && lpRead(exe) == "vecchio");
+    lpCheck("l'exe c'è: niente", !recover(L"app.old.exe", true, true) && lpRead(exe) == "nuovo" && lpExists(old));
+    lpCheck("senza .nuovo: niente", !recover(L"app.old.exe", false, false) && lpExists(old));
+    lpCheck("non è una copia di prima: niente", !recover(L"app-old.exe", false, true));
+    // La pulizia dopo il primo frame (updCleanRun), con una finestra che riceve il suo avviso: -1 se non ne manda
+    HWND w = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+    auto clean = [&](const std::wstring& run) {
+        std::unique_ptr<UpdClean> c(new UpdClean{ w, run, 0 });
+        updCleanRun(std::move(c));
+        MSG m;
+        return PeekMessageW(&m, w, WM_APP_UPDCLEAN, WM_APP_UPDCLEAN, PM_REMOVE) ? (int)m.wParam : -1;
+    };
+    lpClear(dir);
+    lpWrite(exe, "nuovo");
+    lpWrite(old, "vecchio");
+    lpCheck("dopo uno scambio: copia tolta, avviso", clean(exe) == 0 && !lpExists(old));
+    // Interrotto tra il collegamento e la rinomina: .old è un secondo nome dell'exe di prima, che c'è
+    lpClear(dir);
+    lpWrite(exe, "vecchio");
+    CreateHardLinkW(old.c_str(), exe.c_str(), nullptr);
+    lpWrite(tmp, "nuovo");
+    lpCheck("interrotto prima della rinomina: senza avviso", clean(exe) == -1 && !lpExists(old) && !lpExists(tmp) && lpRead(exe) == "vecchio");
+    // Dopo il ripristino exePath() dice il nome che l'exe ha adesso, non quello con cui è partito
+    lpClear(dir);
+    lpWrite(old, "vecchio");
+    lpWrite(tmp, "nuovo");
+    lpCheck("ripristino: avvisato", clean(old) == 2);
+    lpCheck("ripristino: exePath dice il nome nuovo", exePath() == exe);
+    InterlockedExchange(&g_updRestored, 0);
+    DestroyWindow(w);
+    lpClear(dir);
+    RemoveDirectoryW(dir.c_str());
+}
+static void readsProbe() {
+    wchar_t tmp[MAX_PATH], old[MAX_PATH];
+    DWORD n = GetTempPathW(MAX_PATH, tmp), oldN = GetEnvironmentVariableW(L"APPDATA", old, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
+    g_lpDir = std::wstring(tmp, n) + L"z-prova-letture-" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(g_lpDir.c_str(), nullptr);
+    CreateDirectoryW((g_lpDir + L"\\" ZF_ID).c_str(), nullptr);
+    SetEnvironmentVariableW(L"APPDATA", g_lpDir.c_str());
+    lpSettings();
+    lpUpdates();
+    lpSwap();
+    saveFlush();
+    lpClear(g_lpDir + L"\\" ZF_ID);
+    RemoveDirectoryW((g_lpDir + L"\\" ZF_ID).c_str());
+    RemoveDirectoryW(g_lpDir.c_str());
+    SetEnvironmentVariableW(L"APPDATA", oldN && oldN < MAX_PATH ? old : nullptr);
+}
+
+// --- --prova-misure ---------------------------------------------------------------------------------
+static void mpCheck(const char* what, bool ok) { hitchLogCount((std::string("prova misure: ") + what).c_str(), ok ? 1u : 0u, 0); }
+// Il suggerimento del campo del filtro: conta le righe che dice l'app, non quelle della vista
+static void hintProbe() {
+    TableFilterBar b;
+    b.fltOne = L"processo";
+    b.fltMany = L"processi";
+    auto hint = [&](size_t n, bool more) {
+        wchar_t t[96];
+        return std::wstring(t, tableFilterHint(b, n, more, t, 96));
+    };
+    mpCheck("suggerimento, tante", hint(290, false) == L"Filtra 290 processi\x2026");
+    mpCheck("suggerimento, una", hint(1, false) == L"Filtra 1 processo\x2026");
+    mpCheck("suggerimento, lette in parte", hint(1, true) == L"Filtra 1+ processi\x2026");
+    mpCheck("suggerimento, nessuna", hint(0, false).empty() && hint(0, true).empty());
+    std::wstring longWord(200, L'x');
+    b.fltMany = longWord.c_str();
+    mpCheck("suggerimento, parola troppo lunga", hint(2, false).size() == 95);
+}
+// Gli avvisi di una versione nuova: il posto è quello dell'app
+static void placeProbe() {
+    UpdJob j{ 0, false, false, L"" };
+    j.version = L"1.2.0";
+    j.err = L"motivo";
+    for (const wchar_t* place : { L"dalle opzioni", L"da un altro posto" }) {
+        g_updPlace = place;
+        const std::wstring end = std::wstring(L" ") + place, v = ZF_NAME L" 1.2.0";
+        j.st = UP_READY;
+        mpCheck("avviso, pronto", updNewText(j) == v + L" è pronto: parte al prossimo avvio, o subito" + end);
+        j.st = UP_ADMIN;
+        mpCheck("avviso, serve il consenso", updNewText(j) == v + L" è pronto: per metterlo serve il consenso di amministratore," + end);
+        j.st = UP_MANUAL;
+        mpCheck("avviso, da scaricare", updNewText(j) == L"C'è " + v + L", ma motivo: si scarica" + end);
+        j.st = UP_CURRENT;
+        mpCheck("avviso, negli altri stati niente", updNewText(j).empty());
+    }
+}
+// Senza finestra: ciò che si è scelto trascinando un bordo riapre con gli stessi pixel (tableEdgeSet,
+// edgeText, edgeRead), a ogni scala. Una riga per caso, col numero dei casi sbagliati: 0 se va
+static void edgeProbe() {
+    const float was = UI.scale;
+    for (int pct : { 100, 125, 150, 175, 200, 300 }) {
+        UI.scale = pct / 100.0f;
+        unsigned colBad = 0, sideBad = 0, againBad = 0;
+        for (int w = (int)px(ui::COL_MIN); w <= 1200; w++) {
+            TableWin win, back, again;
+            for (TableWin* t : { &win, &back, &again }) tableWinInit(kCols, *t);
+            auto reopen = [](const TableWin& from, TableWin& to) { // il file scritto e riletto
+                std::string d;
+                tableColsSettingsText(kCols, from, d, nullptr);
+                for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
+                    size_t eq = d.find('=', i);
+                    tableColsSettingsApply(kCols, to, fromUtf8(d.substr(i, eq - i)), fromUtf8(d.substr(eq + 1, e - eq - 1)));
+                }
+            };
+            float shown = tableColSetWidth(win, 1, (float)w, 1e6f);
+            reopen(win, back);
+            reopen(back, again);
+            if (shown != (float)w || px(win.colW[1]) != shown || px(back.colW[1]) != shown) colBad++;
+            if (again.colW[1] != back.colW[1]) againBad++;
+            if ((float)w < px(ui::SIDE_MIN)) continue;
+            UI.sidebar.maxW = 1e6f;
+            sidebarWidthSet((float)w);
+            std::string d = sidebarSettingsText();
+            size_t at = d.find("larghezza=") + 10;
+            UI.sidebar.width = 0;
+            sidebarSettingsKey(L"barra_laterale_larghezza", fromUtf8(d.substr(at, d.size() - at - 2)));
+            if (px(UI.sidebar.width) != (float)w) sideBad++;
+        }
+        std::string n = "prova misure: " + std::to_string(pct) + "%, ";
+        hitchLogCount((n + "colonne sbagliate").c_str(), colBad, 0);
+        hitchLogCount((n + "barra laterale sbagliata").c_str(), sideBad, 0);
+        hitchLogCount((n + "riscritte diverse").c_str(), againBad, 0);
+    }
+    // Le misure che nessuno ha trascinato: la predefinita e la minima restano il numero intero di theme.h
+    unsigned whole = 0, all = 0;
+    for (int pct = 100; pct <= 300; pct += 5) {
+        UI.scale = pct / 100.0f;
+        for (float v : { ui::COL_MIN, ui::SIDE_MIN, ui::SIDE_W }) if (edgeChosen(px(v)) > v || px(edgeChosen(px(v))) != px(v)) whole++;
+        for (int w = 40; w <= 2000; w++) {
+            float back = 0;
+            edgeRead(fromUtf8(edgeText(edgeChosen((float)w))), 1, ui::COL_MAX, back);
+            if (px(back) != (float)w) all++;
+        }
+    }
+    hitchLogCount("prova misure: minima e predefinita, cambiate", whole, 0);
+    hitchLogCount("prova misure: da 100% a 300% ogni 5, sbagliate", all, 0);
+    UI.scale = 1;
+    auto read = [](const wchar_t* t) { float v = 7; edgeRead(t, ui::COL_MIN, ui::COL_MAX, v); return v; };
+    mpCheck("il numero intero di una versione di prima", read(L"150") == 150);
+    mpCheck("un numero fuori misura o rovinato non vale", read(L"47") == 7 && read(L"4001") == 7 && read(L"abc") == 7 && read(L"") == 7 && read(L"nan") == 7);
+    mpCheck("un intero si scrive intero", edgeText(150) == "150" && edgeText(380.3f) == "380.3" && edgeText(100) == "100");
+    UI.scale = was;
+    UI.sidebar.width = ui::SIDE_W;
+}
+
+// --- --prova-dati ------------------------------------------------------------------------------------
+// I dati sono di chi sta usando il PC (core/utente.cpp). Un processo per caso, perché chi è si decide una volta: senza
+// argomento li lancia tutti, e l'uscita è quanti controlli non vanno. Niente di vero: una cartella temporanea con due
+// profili (amministratore, l'account del processo; persona, chi usa il PC) e un'esca dove i collegamenti portano; il
+// registro è una chiave che sparisce alla fine, al posto di HKCU, HKLM e HKEY_USERS di questo processo
+static const wchar_t* const kDpCases[] = { L"stesso", L"diritti", L"altro", L"prima", L"nessuno", L"negata", L"registro", L"registro-assente", L"spostata",
+                                           L"giunzione", L"giunzione-sopra", L"collegamenti", L"lento", L"esca-vuota", L"diritti-giunzione", L"lontano", L"nome", L"nome-ignoto", L"giunzione-pendente" };
+static std::string g_dpCase;
+static int g_dpBad = 0;
+static void dpCheck(const char* what, bool ok) {
+    if (!ok) g_dpBad++;
+    hitchLogCount(("prova dati: " + g_dpCase + ", " + what).c_str(), ok ? 1u : 0u, 0);
+}
+static DWORD dpRun(std::wstring cmd) { // senza finestra; l'uscita del programma
+    STARTUPINFOW si = { sizeof(si) };
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) return 1000;
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1000;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    return code;
+}
+static void dpDeny(const std::wstring& path, bool deny, const std::wstring& sid) {
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    std::wstring text = deny ? L"D:P(D;;0x1000ff;;;" + sid + L")(A;;FA;;;" + sid + L")" : L"D:P(A;OICI;FA;;;" + sid + L")";
+    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(text.c_str(), SDDL_REVISION_1, &sd, nullptr)) {
+        SetFileSecurityW(path.c_str(), DACL_SECURITY_INFORMATION, sd);
+        LocalFree(sd);
+    }
+}
+static void dpReg(HKEY root, const std::wstring& key, const wchar_t* name, const std::wstring* text, DWORD num) {
+    HKEY k;
+    if (RegCreateKeyExW(root, key.c_str(), 0, nullptr, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, nullptr, &k, nullptr)) return;
+    if (text) RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)text->c_str(), (DWORD)((text->size() + 1) * 2));
+    else RegSetValueExW(k, name, 0, REG_DWORD, (const BYTE*)&num, sizeof(num));
+    RegCloseKey(k);
+}
+// Una cartella vuota diventa una giunzione verso to senza spostarla, come può fare un programma senza diritti
+static bool dpTurn(const std::wstring& dir, const std::wstring& to) {
+    struct { ULONG tag; USHORT len, pad, subOff, subLen, printOff, printLen; wchar_t path[600]; } r = {}; // REPARSE_DATA_BUFFER, che è solo nel DDK
+    const std::wstring nt = L"\\??\\" + to;
+    r.tag = IO_REPARSE_TAG_MOUNT_POINT;
+    r.subLen = (USHORT)(nt.size() * 2);
+    r.printOff = (USHORT)(r.subLen + 2);
+    r.len = (USHORT)(8 + r.printOff + 2);
+    memcpy(r.path, nt.c_str(), r.subLen);
+    HANDLE h = CreateFileW(dir.c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    DWORD n;
+    bool ok = h != INVALID_HANDLE_VALUE && DeviceIoControl(h, 0x000900A4 /* FSCTL_SET_REPARSE_POINT */, &r, r.len + 8u, nullptr, 0, &n, nullptr);
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    return ok;
+}
+static void dpCase(const std::wstring& which) {
+    g_dpCase = toUtf8(which);
+    auto is = [&](const wchar_t* n) { return which == n; };
+    const bool same = is(L"stesso") || is(L"diritti") || is(L"diritti-giunzione") || is(L"nome"), none = is(L"nessuno") || is(L"nome-ignoto");
+    auto junction = [](const std::wstring& at, const std::wstring& to) {
+        wchar_t sys[MAX_PATH];
+        GetSystemDirectoryW(sys, MAX_PATH);
+        return dpRun(std::wstring(sys) + L"\\cmd.exe /d /c mklink /J \"" + at + L"\" \"" + to + L"\"") == 0;
+    };
+    wchar_t tmp[MAX_PATH], tmpLong[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    GetLongPathNameW(tmp, tmpLong, MAX_PATH);
+    const std::wstring root = std::wstring(tmpLong) + L"z-prova-dati-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring admin = root + L"\\amministratore", profile = root + L"\\persona", roam = profile + L"\\AppData\\Roaming", bait = root + L"\\esca";
+    const std::wstring his = roam + L"\\" ZF_ID, mine = admin + L"\\" ZF_ID, file = L"\\impostazioni.txt";
+    const std::wstring pidTmp = L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp", staged = L"\\" ZF_FILE L".nuovo-1.exe";
+    for (const std::wstring& d : { root, admin, mine, profile, profile + L"\\AppData", bait, bait + L"\\" ZF_ID }) CreateDirectoryW(d.c_str(), nullptr);
+    if (!is(L"giunzione-sopra")) CreateDirectoryW(roam.c_str(), nullptr);
+    const std::string adminText = "dimensione=20\r\n", hisText = "dimensione=16\r\n", baitText = "dimensione=18\r\nsegreto=esca\r\n";
+    const std::wstring away = root + L"\\altrove"; // chi usa il PC ha spostato la cartella su un altro disco: con i diritti si segue
+    bool moved = true;
+    if (is(L"diritti-giunzione")) {
+        CreateDirectoryW(away.c_str(), nullptr);
+        RemoveDirectoryW(mine.c_str());
+        moved = junction(mine, away);
+    }
+    lpWrite(mine + file, adminText);
+    SetEnvironmentVariableW(L"APPDATA", admin.c_str());
+
+    // Il registro finto: il tema dell'amministratore è scuro, quello di chi usa il PC chiaro
+    HANDLE tok;
+    union { TOKEN_USER u; BYTE b[256]; } who;
+    DWORD n;
+    OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok);
+    GetTokenInformation(tok, TokenUser, &who, sizeof(who), &n);
+    CloseHandle(tok);
+    LPWSTR s;
+    ConvertSidToStringSidW(who.u.User.Sid, &s);
+    const std::wstring sid = s, base = L"Software\\z-t-prova\\motore-" + std::to_wstring(GetCurrentProcessId());
+    LocalFree(s);
+    const std::wstring theme = L"\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    dpCheck("le variabili del sistema si sciolgono", userExpandSystem(L"%SystemDrive%\\x").find(L'%') == std::wstring::npos);
+    HKEY real, over[3] = {};
+    RegOpenCurrentUser(KEY_ALL_ACCESS, &real);
+    dpReg(real, base + L"\\HKCU" + theme, L"AppsUseLightTheme", nullptr, 0);
+    if (!is(L"registro-assente")) dpReg(real, base + L"\\HKU\\" + sid + theme, L"AppsUseLightTheme", nullptr, 1);
+    HKEY shut = nullptr; // il registro negato: la chiave si riapre a chi la deve togliere alla fine
+    auto shutSet = [&](const std::wstring& text) {
+        PSECURITY_DESCRIPTOR sd = nullptr;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(text.c_str(), SDDL_REVISION_1, &sd, nullptr)) return false;
+        const bool ok = !RegSetKeySecurity(shut, DACL_SECURITY_INFORMATION, sd);
+        LocalFree(sd);
+        return ok;
+    };
+    if (is(L"registro")) {
+        RegOpenKeyExW(real, (base + L"\\HKU\\" + sid + theme).c_str(), 0, KEY_ALL_ACCESS, &shut);
+        dpCheck("registro negato preparato", shutSet(L"D:P(D;;KR;;;" + sid + L")"));
+    }
+    std::wstring claimed = is(L"spostata") ? bait : roam;
+    dpReg(real, base + L"\\HKU\\" + sid + L"\\Volatile Environment", L"APPDATA", &claimed, 0);
+    dpReg(real, base + L"\\HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\" + sid, L"ProfileImagePath", &profile, 0);
+    const wchar_t* const names[] = { L"\\HKCU", L"\\HKU", L"\\HKLM" };
+    const HKEY roots[] = { HKEY_CURRENT_USER, HKEY_USERS, HKEY_LOCAL_MACHINE };
+    bool fake = true;
+    for (int i = 0; i < 3; i++) fake = fake && !RegOpenKeyExW(real, (base + names[i]).c_str(), 0, KEY_ALL_ACCESS, &over[i]) && !RegOverridePredefKey(roots[i], over[i]);
+    dpCheck("registro finto", fake);
+    if (!fake) { logFlush(); ExitProcess(1); } // con quello vero si scriverebbe nel profilo vero
+
+    // Ciò che si trova chi apre l'app
+    const std::wstring his2 = same ? mine : his;
+    bool link = moved;
+    lpWrite(bait + L"\\" ZF_ID + file, baitText);
+    lpWrite(bait + L"\\" ZF_ID + staged, baitText);
+    lpWrite(bait + L"\\" ZF_ID L"\\riavvio-1.txt", baitText);
+    if (is(L"giunzione") || is(L"esca-vuota")) link = junction(his, is(L"giunzione") ? bait + L"\\" ZF_ID : bait);
+    else if (is(L"giunzione-sopra")) link = junction(roam, bait);
+    else if (is(L"giunzione-pendente")) link = junction(his, bait + L"\\nuova"); // che non c'è: creare la cartella dei dati la farebbe nascere
+    else if (!same && !is(L"prima")) {
+        CreateDirectoryW(his.c_str(), nullptr);
+        lpWrite(his + file, hisText);
+        lpWrite(his + staged, "x");
+        lpWrite(his + L"\\riavvio-1.txt", "x");
+    }
+    dpCheck("preparata", link);
+    bool symbolic = false;
+    if (is(L"collegamenti")) { // il temporaneo di questo processo è già lì, ed è un secondo nome dell'esca
+        dpCheck("collegamento fisico preparato", CreateHardLinkW((his + file + pidTmp).c_str(), (bait + L"\\" ZF_ID + file).c_str(), nullptr) != 0);
+        symbolic = CreateSymbolicLinkW((his + L"\\simbolico.txt").c_str(), (bait + L"\\" ZF_ID + file).c_str(), 2 /* SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE */) != 0;
+        hitchLogCount("prova dati: collegamenti, collegamento simbolico provato (0: Windows non lo lascia creare)", symbolic, 0);
+    }
+    if (is(L"negata")) dpDeny(his, true, sid);
+
+    wchar_t name[256] = L"";
+    DWORD nameLen = _countof(name);
+    GetUserNameW(name, &nameLen);
+    g_devUserName = is(L"nome") ? name : L"z-nessuno-con-questo-nome"; // senza il dominio: un altro nome, lo stesso SID
+    g_devUser = is(L"stesso") ? DEVU_NO : is(L"nome") || is(L"nome-ignoto") ? DEVU_NAME : same ? DEVU_PLAIN : none ? DEVU_NONE : DEVU_OTHER;
+    if (is(L"lento")) g_devUserWait = 700;
+    if (is(L"lontano")) g_devUserWait = ui::DATA_WHO_WAIT + 2000;
+    dpCheck("tema provvisorio, quello del processo", !dataUserNow() && !themeSystemLight());
+    double t0 = nowMs();
+    themeStart();
+    dpCheck("il tema all'avvio non aspetta", nowMs() - t0 < 100);
+    if (is(L"lontano")) { // chiusa subito, con una scrittura in coda e una già partita
+        saveDataAsync(L"altro.txt", "prima");
+        t0 = nowMs();
+        saveFlush();
+        InterlockedExchange(&g_updSwap, 0);
+        saveFlush(); // un'app può chiamarla due volte (in [z]f la finestra e il main)
+        InterlockedExchange(&g_updSwap, 0);
+        dpCheck("la chiusura non aspetta il dominio", nowMs() - t0 < ui::DATA_WHO_WAIT + 500 && !dataUserNow());
+    }
+
+    // La lettura: di chi usa il PC, o niente
+    const bool refused = none || is(L"negata") || is(L"spostata") || is(L"giunzione") || is(L"giunzione-sopra") || is(L"esca-vuota") || is(L"giunzione-pendente");
+    lpFresh();
+    std::vector<std::wstring> lines;
+    dataUser(); // la domanda a Windows non entra nella misura dei tentativi
+    t0 = nowMs();
+    bool read = settingsRead(lines);
+    if (refused && !is(L"negata")) dpCheck("rifiutata subito, senza riprovare", nowMs() - t0 < ui::SAVE_RETRY * (ui::SAVE_TRIES - 1));
+    dpCheck("letta solo se si può", read == !refused && (!refused || lines.empty()));
+    settingsLoaded(lines, read);
+    dpCheck("le impostazioni sono le sue", F.px == (same ? 20 : refused || is(L"prima") ? ui::FONT_PX : 16));
+    dpCheck("il tema è il suo", themeSystemLight() == !(same || none || is(L"registro") || is(L"registro-assente")));
+    if (none) dpCheck("nessun percorso", zfDataPath(L"x").empty() && dataUser().err == USER_UNKNOWN);
+
+    if (is(L"diritti")) { // dentro la porta il thread non ha i diritti, fuori sì
+        auto level = [](bool& on) {
+            HANDLE t = nullptr;
+            on = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY | TOKEN_DUPLICATE, TRUE, &t) != 0;
+            if (!on) return 0ul;
+            union { TOKEN_MANDATORY_LABEL l; BYTE b[128]; } il;
+            DWORD m = 0, r = 0;
+            if (GetTokenInformation(t, TokenIntegrityLevel, &il, sizeof(il), &m)) r = *GetSidSubAuthority(il.l.Label.Sid, 0);
+            BOOL adm = TRUE;
+            BYTE asid[SECURITY_MAX_SID_SIZE];
+            DWORD al = sizeof(asid);
+            HANDLE chk = nullptr;
+            if (CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, asid, &al) && DuplicateToken(t, SecurityIdentification, &chk)) CheckTokenMembership(chk, asid, &adm);
+            if (chk) CloseHandle(chk);
+            CloseHandle(t);
+            return adm ? 0ul : r;
+        };
+        bool in, out;
+        DWORD il;
+        { DataIo io(DATA_READ); il = level(in); SetLastError(1234); }
+        dpCheck("l'errore di prima resta", GetLastError() == 1234);
+        dpCheck("dentro: integrità media, non amministratore", in && il == SECURITY_MANDATORY_MEDIUM_RID);
+        level(out);
+        dpCheck("fuori: il token del processo", !out);
+        {
+            DataIo a(DATA_READ);
+            { DataIo b(DATA_READ); }
+            level(in);
+        }
+        level(out);
+        dpCheck("una porta dentro l'altra: i diritti tornano solo alla fine", in && !out);
+    }
+    if (is(L"altro")) { // finché è aperta nessuno la sposta
+        {
+            DataIo io(DATA_WRITE);
+            dpCheck("tenuta ferma: non si rinomina", !io.err && !MoveFileW(his.c_str(), (his + L"2").c_str()) && !MoveFileW(roam.c_str(), (roam + L"2").c_str()));
+        }
+        dpCheck("poi si può", MoveFileW(his.c_str(), (his + L"2").c_str()) && MoveFileW((his + L"2").c_str(), his.c_str()));
+    }
+    if (is(L"prima")) { // la cartella appena creata è vuota: finché la si tiene non diventa una giunzione
+        {
+            DataIo io(DATA_WRITE);
+            dpCheck("tenuta ferma: non diventa una giunzione", !io.err && !dpTurn(his, bait));
+        }
+        WIN32_FIND_DATAW fd;
+        HANDLE f = FindFirstFileW((his + L"\\*").c_str(), &fd);
+        int files = 0;
+        if (f != INVALID_HANDLE_VALUE) {
+            do files += !(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY); while (FindNextFileW(f, &fd));
+            FindClose(f);
+        }
+        dpCheck("e non ci resta niente", !files);
+        dpCheck("poi lo può diventare", dpTurn(his, bait) && RemoveDirectoryW(his.c_str()) && CreateDirectoryW(his.c_str(), nullptr));
+    }
+    if (is(L"collegamenti")) {
+        std::vector<std::wstring> l;
+        dpCheck("collegamento fisico da leggere preparato", CreateHardLinkW((his + L"\\fisico.txt").c_str(), (bait + L"\\" ZF_ID + file).c_str(), nullptr) != 0);
+        dpCheck("un secondo nome di un altro file non si legge", !readDataLines(L"fisico.txt", l) && GetLastError() == DATA_ELSEWHERE && l.empty());
+    }
+    if (symbolic) {
+        std::vector<std::wstring> l;
+        dpCheck("un collegamento simbolico al posto del file non si legge", !readDataLines(L"simbolico.txt", l) && GetLastError() == DATA_ELSEWHERE && l.empty());
+    }
+
+    // La scrittura
+    F.px = 24;
+    lpSave();
+    saveDataAsync(L"altro.txt", "prova");
+    saveFlush();
+    InterlockedExchange(&g_updSwap, 0);
+    if (is(L"negata")) dpDeny(his, false, sid);
+    const bool wrote = lpRead(his2 + file).find("dimensione=24") != std::string::npos && lpRead(his2 + L"\\altro.txt") == "prova";
+    if (refused) dpCheck("non scritta", !wrote && (is(L"negata") || is(L"spostata") ? lpRead(his + file) == hisText : true) && !lpExists(mine + L"\\altro.txt"));
+    else dpCheck("scritta da lui", wrote && !lpExists(his2 + file + pidTmp));
+    if (!same) dpCheck("quelle dell'amministratore intatte", lpRead(mine + file) == adminText && !lpExists(mine + L"\\altro.txt"));
+
+    // L'exe in attesa, la pulizia, il file del riavvio
+    if (is(L"negata")) dpDeny(his, true, sid);
+    UpdJob j{ 0, false, false, L"" };
+    const uint8_t digest[32] = {};
+    bool put = updStage(&j, "exe", digest);
+    dpCheck("l'exe in attesa solo da lui", put == !refused && (!put || j.staged == updStagedPath()));
+    if (j.hold) CloseHandle(j.hold);
+    dataDelete(L"riavvio-1.txt");
+    CreateDirectoryW((root + L"\\exe").c_str(), nullptr);
+    updCleanRun(std::unique_ptr<UpdClean>(new UpdClean{ nullptr, root + L"\\exe\\x.exe", 0 }));
+    if (is(L"negata")) dpDeny(his, false, sid);
+    if (!refused) dpCheck("pulizia fatta", !lpExists(his2 + staged) && !lpExists(his2 + L"\\riavvio-1.txt") && !lpExists(j.staged));
+    dpCheck("l'esca è intatta", lpRead(bait + L"\\" ZF_ID + file) == baitText && lpRead(bait + L"\\" ZF_ID + staged) == baitText &&
+            lpRead(bait + L"\\" ZF_ID L"\\riavvio-1.txt") == baitText && !lpExists(bait + L"\\" ZF_ID L"\\altro.txt") &&
+            !lpExists(bait + file) && !lpExists(bait + L"\\nuova") && !lpExists(bait + L"\\altro.txt"));
+
+    for (int i = 0; i < 3; i++) { RegOverridePredefKey(roots[i], nullptr); RegCloseKey(over[i]); }
+    if (shut) { shutSet(L"D:(A;;KA;;;" + sid + L")"); RegCloseKey(shut); }
+    RegDeleteTreeW(real, base.c_str());
+    RegDeleteKeyW(real, base.c_str());
+    RegDeleteKeyW(real, L"Software\\z-t-prova"); // solo se vuota
+    RegCloseKey(real);
+    // I collegamenti prima, senza entrarci: RemoveDirectory toglie la giunzione, non ciò a cui porta
+    if (is(L"giunzione") || is(L"esca-vuota") || is(L"giunzione-pendente")) RemoveDirectoryW(his.c_str());
+    RemoveDirectoryW((bait + L"\\nuova").c_str()); // se è nata per sbaglio
+    if (is(L"giunzione-sopra")) RemoveDirectoryW(roam.c_str());
+    if (is(L"diritti-giunzione")) RemoveDirectoryW(mine.c_str());
+    for (const std::wstring& d : { mine, away, his, bait + L"\\" ZF_ID, bait, root + L"\\exe" }) { lpClear(d); RemoveDirectoryW(d.c_str()); }
+    for (const std::wstring& d : { roam, profile + L"\\AppData", profile, admin, root }) RemoveDirectoryW(d.c_str());
+    dpCheck("niente lasciato in giro", !lpExists(root));
+}
+static int dpAll() {
+    int bad = 0;
+    for (const wchar_t* c : kDpCases) {
+        DWORD r = dpRun(L"\"" + exePath() + L"\" --prova-dati=" + c);
+        if (r) hitchLogCount(("prova dati: " + toUtf8(c) + ", controlli che non vanno").c_str(), r, 0);
+        bad += (int)r;
+    }
+    hitchLogCount("prova dati: in tutto, controlli che non vanno", (unsigned)bad, 0);
+    return bad;
+}
 
 // --- avvio (core/avvio.cpp) -----------------------------------------------------------------------
 // --prova-scrittura-vuota (prompt 150): senza cartella dei dati (APPDATA tolta) una scrittura con MergeWrite
@@ -2451,7 +3290,7 @@ static void filterDrawProbe() {
         b.fltFocus = focus;
         tableFilterSync(b, st);
         g_fltAway = away == 1 ? &b : away == 2 ? static_cast<const TableFilterBar*>(&M) : nullptr;
-        tableFilterBarDraw(b, st, M, M.listR, y0, 0, true, false);
+        tableFilterBarDraw(b, st, M, st.view.size(), M.listR, y0, 0, true, false);
         g_fltAway = nullptr;
         return b;
     };
@@ -2461,6 +3300,16 @@ static void filterDrawProbe() {
     ok("prova filtro: stretto con posto per il testo, la × c'è", w.fltClearW == fh);
     ok("prova filtro: un pixel meno, la × sparisce", n.fltW == need - 1 && n.fltClearW == 0);
     ok("prova filtro: al minimo del campo la × non c'è", tiny.fltW > 0 && tiny.fltClearW == 0);
+    // Il suggerimento conta le righe dell'app, non quelle della vista (che qui ci sono): zero, nessun testo
+    st.filter.clear();
+    auto hintQuads = [&](size_t count) {
+        TableFilterBar b = M;
+        b.fltFocus = false;
+        const int from = G.base + G.nq;
+        tableFilterBarDraw(b, st, M, count, M.listR, y0, 0, true, false);
+        return G.base + G.nq - from;
+    };
+    ok("prova filtro: il suggerimento conta le righe che dice l'app", !st.view.empty() && hintQuads(5) > hintQuads(0) && hintQuads(290) == hintQuads(5) + 2);
     st.filter.clear(); // il tooltip c'è anche a campo vuoto: nomina la × solo se ci starebbe
     ok("prova filtro: vuoto, posto per la × solo se ci starebbe", draw(need, false).fltClearFits && !draw(need - 1, false).fltClearFits);
     st.filter = L"abc";
@@ -2924,6 +3773,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
     bool writeEmpty = false, wordRows = false; // --prova-scrittura-vuota, --parola
+    bool readsRun = false; // --prova-letture (prompt 235)
+    bool edgeRun = false;  // --prova-misure
+    bool dataAll = false;  // --prova-dati, --prova-dati=<caso>
+    std::wstring dataCase;
     bool colProbe = false; // --prova-colonne
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
@@ -2984,6 +3837,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--gpu=hw")) g_gpuPref = GPU_HW;
         if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-scrittura-vuota")) writeEmpty = true;
+        if (!wcscmp(__wargv[i], L"--prova-letture")) readsRun = true;
+        if (!wcscmp(__wargv[i], L"--prova-misure")) edgeRun = true;
+        if (!wcscmp(__wargv[i], L"--prova-dati")) dataAll = true;
+        if (!wcsncmp(__wargv[i], L"--prova-dati=", 13)) dataCase = __wargv[i] + 13;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
         if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
     }
@@ -3009,6 +3866,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         }
         int r = trayRun();
         return g_traySoloFail ? 1 : r;
+    }
+    if (dataAll) {
+        int bad = dpAll();
+        logFlush();
+        return bad;
+    }
+    if (!dataCase.empty()) { // prima di themeStart: di chi sono i dati si decide una volta per processo
+        saveInit();
+        winsInit();
+        t_mini = new Mini();
+        tableWinInit(kCols, *t_mini);
+        t_ui = t_mini;
+        coreStateNew();
+        dpCase(dataCase);
+        logFlush();
+        return g_dpBad;
     }
     d3dPreloadStart();
     enableDpiAwareness();
@@ -3047,6 +3920,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     tableWinInit(kCols, *t_mini);
     t_ui = t_mini;
     coreStateNew();
+    if (readsRun) { // senza finestra né Direct3D
+        winsInit();
+        readsProbe();
+        logFlush();
+        return 0;
+    }
+    if (edgeRun) {
+        hintProbe();
+        placeProbe();
+        edgeProbe();
+        logFlush();
+        return 0;
+    }
     if (noSide) UI.sidebar.visible = false;
     UI.inst = inst;
     UI.stMain = winAgeMs();
@@ -3602,7 +4488,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 hitchLog("prova aggiornamento: stato", (unsigned)updRead(), 0);
                 hitchLog("prova aggiornamento: winhttp.dll caricata", GetModuleHandleW(L"winhttp.dll") ? 1u : 0u, 0); // da una cartella: 0
                 { // lo stesso nella cartella dei dati: con l'exe in una cartella protetta il registro, accanto all'exe, non si scrive
-                    std::wstring dir = updDataDir();
+                    std::wstring dir = updDataDir(); // senza DataIo, come in notice
                     char b[160];
                     int n = snprintf(b, sizeof b, "prova aggiornamento: stato 0x%x\nprova aggiornamento: winhttp.dll caricata 0x%x\n",
                                      (unsigned)updRead(), GetModuleHandleW(L"winhttp.dll") ? 1u : 0u);

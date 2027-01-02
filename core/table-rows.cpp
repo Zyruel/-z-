@@ -557,6 +557,15 @@ static void tableFilterSync(TableFilterBar& b, const TableState& st) {
     tableFilterForget(b); // il testo in arrivo e l'esito di un taglio erano per il filtro di prima
 }
 
+// Il suggerimento del campo vuoto, "Filtra N elementi…", in buf (cap caratteri, lo zero compreso); quanti caratteri, 0
+// se niente da filtrare. count: le righe che il filtro può trovare; more: lette in parte, il numero è un minimo
+static int tableFilterHint(const TableFilterBar& b, size_t count, bool more, wchar_t* buf, int cap) {
+    if (!count) return 0;
+    int n = _snwprintf(buf, cap - 1, L"Filtra %s%s %s\x2026", withThousands(count).c_str(), more ? L"+" : L"", count == 1 && !more ? b.fltOne : b.fltMany);
+    buf[cap - 1] = 0;
+    return n < 0 ? cap - 1 : n; // una parola lunga dell'app tronca il suggerimento, non lo sfonda
+}
+
 // Il campo del filtro nella barra in fondo, alta la barra in y0: sempre visibile (si scrive ovunque
 // nella lista, qui si vede), largo quanto vuole il layout ma mai oltre right (i contatori, a GAP_L);
 // troppo stretto per servire, non si disegna. Imbuto nella colonna delle icone della lista e testo in
@@ -565,9 +574,10 @@ static void tableFilterSync(TableFilterBar& b, const TableState& st) {
 // toglie, ma non se lascerebbe al testo meno di un'altezza di testo (il testo conta più di lei: Esc
 // toglie il filtro). Col menu aperto, con la finestra senza tastiera (UI.keysAway), o se l'app dice che i
 // tasti vanno altrove (appKeysElsewhere), niente cursore, né nella casella né dopo il testo: il resto,
-// fuoco compreso, resta com'è. loaded: la lista ha delle righe da mostrare (in [z]f una cartella aperta);
-// more: righe lette in parte, il numero è un minimo
-static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const TableLines& ln, float right, float y0,
+// fuoco compreso, resta com'è. count: le righe del suggerimento (tableFilterHint), lo stesso numero dei conteggi in
+// fondo: la vista può averne in più (in [z]t i processi finiti, finché l'ordine è fermo), quindi lo dà l'app.
+// loaded: la lista ha delle righe da mostrare (in [z]f una cartella aperta); more: righe lette in parte
+static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const TableLines& ln, size_t count, float right, float y0,
                                double dt, bool loaded, bool more) {
     wchar_t buf[96];
     float y = y0 + floorf((UI.rowH - F.lineH) * 0.5f);
@@ -590,12 +600,7 @@ static void tableFilterBarDraw(TableFilterBar& b, const TableState& st, const Ta
     rrect(fx, fy, b.fltW, fh, px(ui::R_S), C_INPUT);
     drawUiIcon(ln.iconX, fy, (float)I.size, fh, IC_FILTER, filtering ? C_ACCENT : C_FAINT);
     b.fltTextX = tx;
-    int n = 0; // il suggerimento "Filtra N elementi…", se c'è
-    if (!filtering && loaded && !st.view.empty()) { // senza filtro la vista è ciò che si vede; vuota, niente da filtrare
-        size_t v = st.view.size();
-        n = _snwprintf(buf, 95, L"Filtra %s%s %s\x2026", withThousands(v).c_str(), more ? L"+" : L"", v == 1 && !more ? b.fltOne : b.fltMany);
-        if (n < 0) n = 95; // una parola lunga dell'app tronca il suggerimento, non lo sfonda
-    }
+    const int n = !filtering && loaded ? tableFilterHint(b, count, more, buf, _countof(buf)) : 0; // il suggerimento, se c'è
     if (b.fltFocus) { // la casella vera: testo, selezione e cursore dopo l'imbuto, fino alla ×
         tableFilterSync(b, st);
         float l = tx - px(ui::FIELD_PAD);
