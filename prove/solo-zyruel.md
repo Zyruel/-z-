@@ -41,6 +41,11 @@ Il resto è provato a messaggi: `prove\zt-aperti-prova.py`.
 - (Zyruel) Un lettore di schede vuoto, o una chiavetta bloccata con BitLocker, e un file lì dentro: «L'unità … non si
   raggiunge».
 
+## [z]t: con i diritti del proprio account (z-t, gennaio 2027)
+
+- (Zyruel, importante) Passa ai diritti dallo scudo, cambia la larghezza di una colonna, chiudi e riapri [z]t senza diritti: la
+  colonna è come l'hai lasciata. Poi cambiala senza diritti: si salva ancora (il file resta tuo).
+
 ## [z]t: i diritti con la password di un altro account (z-t, gennaio 2027)
 
 Serve un PC dove usi un account normale e i diritti si danno con la password di un altro account, amministratore. Il

@@ -394,9 +394,9 @@ static float colNeed(int c) {
 }
 // Le larghezze volute e i minimi delle colonne della parte che si vede, prima di tableColsPlace (layout): un
 // numero o una data si vede intero, con la sua unità, o la colonna si nasconde (DESIGN §4). La larghezza
-// predefinita si allarga a colNeed se non basta; quella scelta a mano resta com'è, anche più stretta (una che
-// impostazioni.txt arrotonda proprio alla predefinita, riaprendo vale come predefinita). Anche per le colonne
-// non scelte: il menu dice se ci starebbero
+// predefinita si allarga a colNeed se non basta; quella scelta a mano resta com'è, anche più stretta (ProcEdges::set
+// non la lascia mai uguale alla predefinita, quando conta). Anche per le colonne non scelte: il menu dice se ci
+// starebbero
 static void colsSize() {
     const TableCols& cols = partCols();
     for (int c = 1; c < cols.n; c++) {

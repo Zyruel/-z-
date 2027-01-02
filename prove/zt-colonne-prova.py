@@ -348,12 +348,12 @@ def main():
     def riaperta(nome):
         misure = lambda w: (w.chiedi(SPAZIO, MEM), w.chiedi(16, 1))  # la colonna Memoria, il pannello
         for scala in scale:
-            errori, righe = [], {"dettaglio": 1, **colonne(PROCESSI, SOLITE)}
+            errori, righe, attesa = [], {"dettaglio": 1, **colonne(PROCESSI, SOLITE)}, None
             for giro in range(3):
                 w = Finestra(scala, righe)
                 try:
                     w.larga(1700)
-                    if giro and misure(w) != attesa:
+                    if attesa and misure(w) != attesa:
                         errori.append("riaperto: %s, erano %s" % (misure(w), attesa))
                     for p, dx in ((w.chiedi(PUNTO, MEM), 11), (w.chiedi(16, 0), -7)):
                         x, y = p & 0xFFFF, p >> 16
@@ -363,7 +363,7 @@ def main():
                         time.sleep(0.1)
                         w.post(0x202, 0, lp(x + dx, y))
                         time.sleep(0.3)
-                    prima, attesa = attesa if giro else None, misure(w)
+                    prima, attesa = attesa, misure(w)
                     if attesa == prima or not all(attesa):
                         errori.append("il trascinamento non ha cambiato niente: %s" % (attesa,))
                 except B["Fermo"] as e:
@@ -372,6 +372,31 @@ def main():
                     w.chiudi()
                 with open(IMP, encoding="utf-8") as f:
                     righe = dict(r.split("=", 1) for r in f.read().splitlines() if "=" in r)
+            ok("%s (%g%%)" % (nome, scala * 100), errori)
+
+    @caso("trascinata proprio sulla larghezza predefinita: segue il mouse anche lì, e riapre uguale")
+    def sulla_predefinita(nome):
+        for scala in scale:
+            errori, righe = [], {"dimensione": 24, "colonna_memoria": 90, **colonne(PROCESSI, SOLITE)}  # il numero chiede più della predefinita
+            w = Finestra(scala, righe)
+            try:
+                w.larga(1900)
+                p = w.chiedi(PUNTO, MEM)
+                x, y = p & 0xFFFF, p >> 16
+                w.post(0x200, 0, p)
+                w.post(0x201, 1, p)
+                visti = []
+                for dx in range(0, int(45 * scala)):
+                    w.post(0x200, 1, lp(x + dx, y))
+                    time.sleep(0.03)
+                    visti.append(w.chiedi(SPAZIO, MEM))
+                salti = [(i, a, b) for i, (a, b) in enumerate(zip(visti, visti[1:])) if b != a - 1 and b > 1 and b != visti[-1]]
+                if salti or len(set(visti)) < 20 * scala:
+                    errori.append("non segue il mouse: %s, da %s a %s" % (salti[:4], visti[0], visti[-1]))
+            except B["Fermo"] as e:
+                errori.append("FERMO: %s" % e)
+            finally:
+                w.chiudi()
             ok("%s (%g%%)" % (nome, scala * 100), errori)
 
     @caso("il bordo trascinato torna indietro anche se intanto è ricomparsa un'altra colonna")

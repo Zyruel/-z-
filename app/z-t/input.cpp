@@ -86,6 +86,9 @@ struct ProcEdges {
             // Se basta la predefinita è lei, che segue il carattere (colsSize)
             if (need > 0 && w <= std::max(px(def), need)) { A.colW[b] = def; UI.dirty = true; }
             else tableColSetWidth(A, b, std::max(w, need), std::max({ tableColMax(partCols(), A, b, A.nameRoom), need, from }));
+            // Trascinata proprio sulla predefinita è una scelta come le altre, ma colsSize la allargherebbe: un decimo in
+            // più, o in meno, la distingue, anche nel file, e si vede uguale (sotto, al più un pixel più stretta)
+            if (!fit && A.colW[b] == def && colNeed(b) > px(def)) A.colW[b] = px(def + 0.1f) == px(def) ? def + 0.1f : def - 0.1f;
         }
         layout();
     }
