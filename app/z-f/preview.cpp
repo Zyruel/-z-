@@ -4072,7 +4072,7 @@ static void drawPvDir(const PvGeom& g, double dt, double now) {
     int dirs = o.info.dirs, files = o.info.files; // senza filtro quelli della lettura (di uno zip, tutti)
     if (!A.filter.empty()) { dirs = viewDirs(); files = (int)A.view.size() - dirs; }
     right = drawBarCounts(right, g.footY, dirs, files, o.more);
-    drawBarFilter(right, g.footY, dt, o.more);
+    drawBarFilter((size_t)(dirs + files), right, g.footY, dt, o.more); // di uno zip enorme tutti, come i contatori: la vista ne ha meno
 }
 
 static void drawPvInfo(const PvGeom& g) {

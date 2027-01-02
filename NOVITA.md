@@ -18,6 +18,19 @@ Resta ciò che l'utente vede o preme (menu, tasti, testi dell'interfaccia) e cos
 `#N` delle issue. Cade ciò che serve a chi legge il codice: misure, perché tecnico, com'era prima, nomi
 interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
 
+## 1.0.0-beta.20 (in corso)
+
+### Ottimizzazioni
+
+- **Aggiornamenti:** se l'ultimo controllo ha più di un giorno, [z]f controlla pochi secondi dopo l'apertura: basta tenerlo aperto poco.
+- **Avvisi di una versione nuova:** dicono anche dove si aggiorna, «dalle opzioni».
+
+### Correzioni
+
+- **Impostazioni di una versione più nuova:** tornando a una di prima, le righe che non conosce restano nel file.
+- **Aperto con la password di un altro account:** impostazioni, preferiti e tema sono quelli di chi sta usando il PC.
+- **Aggiornamento interrotto:** se il PC si spegne mentre [z]f si aggiorna, il programma non sparisce più dalla sua cartella.
+
 ## 1.0.0-beta.19 (dicembre 2026)
 
 ### Ottimizzazioni

@@ -318,9 +318,12 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
 // Campo del filtro della lista di App (anche l'anteprima, nel suo PaneScope) nella barra in fondo
 // a partire da fltX, alto la barra in y0: sempre visibile (si scrive ovunque nella lista, qui si
 // vede), largo quanto vuole il layout ma mai oltre right (i contatori, a GAP_L); troppo stretto per
-// servire, non si disegna. more: cartella letta in parte (anteprima), il numero è un minimo. Il campo
-// è del motore (core/table-rows.cpp)
-static void drawBarFilter(float right, float y0, double dt, bool more) { tableFilterBarDraw(A, A, lines(), right, y0, dt, A.cur != nullptr, more); }
+// servire, non si disegna. count: cartelle e file dei contatori accanto (drawBarCounts), così i due
+// numeri sono sempre lo stesso; more: cartella letta in parte (anteprima), il numero è un minimo. Il
+// campo è del motore (core/table-rows.cpp)
+static void drawBarFilter(size_t count, float right, float y0, double dt, bool more) {
+    tableFilterBarDraw(A, A, lines(), count, right, y0, dt, A.cur != nullptr, more);
+}
 
 // Un riquadro, quello di App (il riquadro attivo, o un altro nel suo PaneOn: panesDraw): lista,
 // intestazione, anteprima, fila di schede, riga del percorso, barre in fondo
@@ -454,7 +457,7 @@ static void paneDraw(double dt, double now) {
             fltRight = r < rightX ? r - selW : r;
             rightX = r;
         }
-        drawBarFilter(fltRight, sy0, dt, false);
+        drawBarFilter(A.view.size(), fltRight, sy0, dt, false);
         float leftX = fx + A.fltW + px(ui::GAP_L);
         if (selN) {
             float sx = std::max(leftX, rightX - textWidth(selText, selN));

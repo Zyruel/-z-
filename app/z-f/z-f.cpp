@@ -36,7 +36,8 @@
 #include "../../core/chrome.cpp" // la cornice: area non client, – □ ×, menu di sistema, icona della finestra
 #include "win-extra.h" // i campi di [z]f in una finestra da aprire (prima di core/windows.cpp)
 #include "../../core/windows.cpp" // le finestre del processo: elenco, impostazioni alle altre, posto
-#include "../../core/settings.cpp" // cartella dei dati, salvataggio su un thread, tema, impostazioni.txt con le chiavi del motore
+#include "../../core/utente.cpp" // chi sta usando il PC, e la porta dei suoi dati (prima di core/settings.cpp)
+#include "../../core/settings.cpp" // salvataggio su un thread, tema, impostazioni.txt con le chiavi del motore
 #include "../../core/update.cpp" // aggiornamento dalle Release di GitHub, riavvio di tutte le finestre, icona di stato
 #include "../../core/hybrid.cpp" // WARP all'avvio, poi GPU; GPU persa; il device di una finestra che parte
 #include "../../core/loop.cpp" // il frame, il ciclo e i messaggi comuni della finestra (uiWindowProc)

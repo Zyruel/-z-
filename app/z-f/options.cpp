@@ -246,6 +246,9 @@ static void settingsDirRun(std::unique_ptr<SettingsDirJob> j) {
 // (onCopyData), che può essere in un altro processo (questo aperto con --new-window). Le finestre di
 // questo processo lo sanno con le impostazioni (settingsSave), gli altri processi con un messaggio
 static void separateWindowsToggle() {
+// Dove si clicca per la versione nuova, in fondo agli avvisi del motore (core/update.cpp, updNewText)
+static const wchar_t* appUpdatePlace() { return L"dalle opzioni"; }
+
     A.separateWindows = !A.separateWindows;
     settingsSave();
     othersPost(g_msgSeparate, A.separateWindows ? 1 : 0);
