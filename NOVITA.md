@@ -23,7 +23,7 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 ### Ottimizzazioni
 
 - **Aggiornamenti:** se l'ultimo controllo ha più di un giorno, [z]f controlla pochi secondi dopo l'apertura: basta tenerlo aperto poco.
-- **Avvisi di una versione nuova:** dicono anche dove si aggiorna, «dalle opzioni».
+- **Avvisi di una versione nuova:** dicono subito dove si aggiorna, così si legge anche in una finestra stretta.
 
 ### Correzioni
 

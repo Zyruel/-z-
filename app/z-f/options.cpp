@@ -246,7 +246,7 @@ static void settingsDirRun(std::unique_ptr<SettingsDirJob> j) {
     workPost<WM_APP_OPENTAB>(j->hwnd, new std::wstring(std::move(dir)), (WPARAM)io.err);
 }
 
-// Dove si clicca per la versione nuova, in fondo agli avvisi del motore (core/update.cpp, updNewText)
+// Dove si clicca per la versione nuova, negli avvisi del motore (core/update.cpp, updNewText)
 static const wchar_t* appUpdatePlace() { return L"dalle opzioni"; }
 
 // "Una finestra per ogni cartella aperta da fuori": decide la finestra che riceve la cartella
