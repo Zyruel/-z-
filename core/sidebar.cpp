@@ -24,14 +24,11 @@
 [[maybe_unused]] static std::string sidebarSettingsText() {
     const bool shown = UI.sidebar.savedVisible < 0 ? UI.sidebar.visible : UI.sidebar.savedVisible != 0; // ui.h
     return std::string("barra_laterale=") + (shown ? "1" : "0") + "\r\n"
-         + "barra_laterale_larghezza=" + std::to_string(lroundf(UI.sidebar.width)) + "\r\n";
+         + "barra_laterale_larghezza=" + edgeText(UI.sidebar.width) + "\r\n";
 }
 [[maybe_unused]] static bool sidebarSettingsKey(const std::wstring& k, const std::wstring& v) {
     if (k == L"barra_laterale") UI.sidebar.visible = v != L"0";
-    else if (k == L"barra_laterale_larghezza") {
-        int n = _wtoi(v.c_str());
-        if (n >= (int)ui::SIDE_MIN && n <= (int)ui::COL_MAX) UI.sidebar.width = (float)n;
-    }
+    else if (k == L"barra_laterale_larghezza") edgeRead(v, ui::SIDE_MIN, ui::COL_MAX, UI.sidebar.width);
     else return false;
     return true;
 }

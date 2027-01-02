@@ -590,6 +590,10 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     - doppio clic sul bordo: la colonna si adatta al testo più largo tra intestazione (con la
       freccia) e voci della vista;
     - le larghezze valgono per tutte le liste della finestra e si salvano al rilascio;
+    - una misura trascinata riapre identica, a ogni scala: si tiene e si scrive lo stesso numero, in
+      px al 100%, intero quando basta e se no con un decimale ("380.3"). Vale per ogni bordo che si
+      trascina, anche dell'app (`edgeChosen`, `edgeText`, `edgeRead`, `core/table-cols.cpp`).
+      *Proposta* il decimale;
   - **filtro per colonna** (le colonne che l'app dice): col mouse sopra l'intestazione compare
     accanto al titolo l'**imbuto** (Filter, `C_DIM`, lo stesso del campo del filtro), a `GAP_XS`
     dal testo: a destra del titolo, a sinistra in una colonna allineata a destra, così il titolo

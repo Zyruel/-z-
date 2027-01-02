@@ -90,19 +90,42 @@ static int tableColByKey(const TableCols& cols, const std::wstring& k) {
     return -1;
 }
 
+// --- la misura di un bordo (colonne, barra laterale, pannelli dell'app) ------------------------------------
+// Si tiene, si scrive e si rilegge lo stesso numero, in px a scala 100%: il più tondo che a questa scala mostra
+// proprio w pixel (px). A 100% è sempre intero; a 175% non ogni pixel ha un intero, e serve un decimale. Tenere
+// (w + 0,5) / scala e scrivere l'intero più vicino riapriva più larghi, o più stretti, di un pixel
+static float edgeChosen(float w) {
+    const float at = w / UI.scale, whole = ceilf(at - 0.001f); // 0,001: at di un intero può venire appena sopra
+    if (px(whole) == w) return whole;
+    const float tenths = ceilf(at * 10 - 0.001f);
+    return (px(tenths / 10) == w ? tenths : tenths + 1) / 10; // appena sotto per l'arrotondamento: il decimo dopo. Fino a 500% c'è sempre
+}
+// Il testo di impostazioni.txt: "380", o "380.3". Una versione di prima ne legge la parte intera
+static std::string edgeText(float chosen) {
+    char b[32];
+    int n = _snprintf(b, 31, "%.1f", chosen);
+    if (n > 2 && b[n - 1] == '0') n -= 2; // ".0"
+    return std::string(b, n > 0 ? n : 0);
+}
+// Il numero letto, in chosen se sta tra mn e mx; se no resta quello di prima
+static void edgeRead(const std::wstring& v, float mn, float mx, float& chosen) {
+    float n = wcstof(v.c_str(), nullptr);
+    if (n >= mn && n <= mx) chosen = n;
+}
+
 // Le larghezze scelte in impostazioni.txt, una chiave per colonna dopo la 0:
-//   colonna_<chiave>=150   px a scala 100% (trascinando il bordo, o col doppio clic che adatta)
+//   colonna_<chiave>=150   px a scala 100% (trascinando il bordo, o col doppio clic che adatta): edgeText
 // Arrivano anche alle altre finestre dell'app (shared, settingsShare)
 static void settingsPut(std::string& d, std::string* shared, const std::string& k, const std::string& v); // core/settings.cpp, dopo
 static void tableColsSettingsText(const TableCols& cols, const TableWin& win, std::string& d, std::string* shared) {
-    for (int c = 1; c < cols.n; c++) settingsPut(d, shared, std::string("colonna_") + cols[c].key, std::to_string(lroundf(win.colW[c])));
+    for (int c = 1; c < cols.n; c++) settingsPut(d, shared, std::string("colonna_") + cols[c].key, edgeText(win.colW[c]));
 }
 // Una chiave letta da impostazioni.txt: true se è la larghezza di una colonna (anche se il numero non
 // vale e resta la larghezza di prima: tra COL_MIN e COL_MAX)
 static bool tableColsSettingsApply(const TableCols& cols, TableWin& win, const std::wstring& k, const std::wstring& v) {
     if (k.compare(0, 8, L"colonna_") != 0) return false;
-    int c = tableColByKey(cols, k.substr(8)), w = _wtoi(v.c_str());
-    if (c > 0 && w >= ui::COL_MIN && w <= ui::COL_MAX) win.colW[c] = (float)w;
+    int c = tableColByKey(cols, k.substr(8));
+    if (c > 0) edgeRead(v, ui::COL_MIN, ui::COL_MAX, win.colW[c]);
     return c > 0;
 }
 
@@ -246,10 +269,10 @@ static void settingsSave(); // core/settings.cpp, dopo
 static void tipHide();      // core/tooltip.cpp, dopo
 
 // La misura w (px) di un bordo qualsiasi, tra mn e mx (mx sotto mn: vale mn), in chosen a scala 100%
-// (px() la riporta esattamente a w). Restituisce la misura mostrata
+// (edgeChosen: px() la riporta esattamente a w). Restituisce la misura mostrata
 static float tableEdgeSet(float& chosen, float w, float mn, float mx) {
     w = std::max(mn, std::min(floorf(w), std::max(mn, mx)));
-    chosen = (w + 0.5f) / UI.scale;
+    chosen = edgeChosen(w);
     UI.dirty = true;
     return w;
 }

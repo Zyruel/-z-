@@ -78,6 +78,10 @@ PROVE = (
         "prova vuota: done(true)": [1], "prova vuota: righe non scritto": [3], "prova vuota: righe due fallite": [1],
         "prova vuota: righe fallita saltata fallita": [2], "prova vuota: make saltati": [1]}),
     prova("letture", ["--prova-letture"], SENZA, ("prova letture:",), almeno=47),
+    prova("misure", ["--prova-misure"], SENZA, ("prova misure:",), almeno=3, attesi=con("prova misure", dict(
+        {"%d%%, %s" % (s, n): [0] for s in (100, 125, 150, 175, 200, 300)
+         for n in ("colonne sbagliate", "barra laterale sbagliata", "riscritte diverse")},
+        **{"minima e predefinita, cambiate": [0], "da 100% a 300% ogni 5, sbagliate": [0]}))),
     prova("icona-mutex", ["--prova-icona-mutex"], SENZA, ("prova icona (mutex):",), almeno=10),
     prova("icone-menu", ["--prova-icone-menu"], DIETRO, ("prova icone menu:",), almeno=5),
     prova("popup", ["--prova-popup"], DAVANTI, ("prova popup:",), almeno=18),

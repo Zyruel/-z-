@@ -137,7 +137,9 @@ Parte delle convenzioni del codice di `CLAUDE.md`, caricata quando si legge il c
     `core/text.cpp`); l'intestazione
     (`tableHeadDraw`, con l'imbuto del filtro); i menu delle colonne, dei gruppi e del filtro
     (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`); le larghezze in `impostazioni.txt`
-    (`tableColsSettingsText`, `tableColsSettingsApply`, fino a `COL_MAX`);
+    (`tableColsSettingsText`, `tableColsSettingsApply`, fino a `COL_MAX`); la misura di un bordo qualsiasi
+    che si trascina si tiene con `edgeChosen`, si scrive con `edgeText` e si rilegge con `edgeRead`: mai
+    `lroundf` e `_wtoi`, che riaprono di un pixel diversa;
   - la tabella, le righe (`core/table-rows.cpp`): la geometria a linee di una lista `TableLines`
     (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
     `TableFilterBar`, che la lista dell'app eredita (casella dopo un clic, se l'app chiama

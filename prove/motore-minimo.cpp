@@ -165,6 +165,8 @@
 //     richiamo appUpdateSwapEnded arriva a ogni finestra, con la finestra che ha cliccato (round 1: 1 richiamo)
 //     e senza (round 2, updOrphan: 2 in tutto), e updSwapRunning torna 0; con una seconda finestra del
 //     processo (1 e 2 messaggi) e una già distrutta ancora nell'elenco (nessun danno)
+//   - --prova-misure: niente finestra; una larghezza trascinata riapre con gli stessi pixel, da 100% a 300% («…
+//     sbagliate» 0); le altre righe «prova misure: …» valgono 1
 // Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -2765,6 +2767,67 @@ static void readsProbe() {
     SetEnvironmentVariableW(L"APPDATA", oldN && oldN < MAX_PATH ? old : nullptr);
 }
 
+// --- --prova-misure ---------------------------------------------------------------------------------
+static void mpCheck(const char* what, bool ok) { hitchLogCount((std::string("prova misure: ") + what).c_str(), ok ? 1u : 0u, 0); }
+// Senza finestra: ciò che si è scelto trascinando un bordo riapre con gli stessi pixel (tableEdgeSet,
+// edgeText, edgeRead), a ogni scala. Una riga per caso, col numero dei casi sbagliati: 0 se va
+static void edgeProbe() {
+    const float was = UI.scale;
+    for (int pct : { 100, 125, 150, 175, 200, 300 }) {
+        UI.scale = pct / 100.0f;
+        unsigned colBad = 0, sideBad = 0, againBad = 0;
+        for (int w = (int)px(ui::COL_MIN); w <= 1200; w++) {
+            TableWin win, back, again;
+            for (TableWin* t : { &win, &back, &again }) tableWinInit(kCols, *t);
+            auto reopen = [](const TableWin& from, TableWin& to) { // il file scritto e riletto
+                std::string d;
+                tableColsSettingsText(kCols, from, d, nullptr);
+                for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
+                    size_t eq = d.find('=', i);
+                    tableColsSettingsApply(kCols, to, fromUtf8(d.substr(i, eq - i)), fromUtf8(d.substr(eq + 1, e - eq - 1)));
+                }
+            };
+            float shown = tableColSetWidth(win, 1, (float)w, 1e6f);
+            reopen(win, back);
+            reopen(back, again);
+            if (shown != (float)w || px(win.colW[1]) != shown || px(back.colW[1]) != shown) colBad++;
+            if (again.colW[1] != back.colW[1]) againBad++;
+            if ((float)w < px(ui::SIDE_MIN)) continue;
+            UI.sidebar.maxW = 1e6f;
+            sidebarWidthSet((float)w);
+            std::string d = sidebarSettingsText();
+            size_t at = d.find("larghezza=") + 10;
+            UI.sidebar.width = 0;
+            sidebarSettingsKey(L"barra_laterale_larghezza", fromUtf8(d.substr(at, d.size() - at - 2)));
+            if (px(UI.sidebar.width) != (float)w) sideBad++;
+        }
+        std::string n = "prova misure: " + std::to_string(pct) + "%, ";
+        hitchLogCount((n + "colonne sbagliate").c_str(), colBad, 0);
+        hitchLogCount((n + "barra laterale sbagliata").c_str(), sideBad, 0);
+        hitchLogCount((n + "riscritte diverse").c_str(), againBad, 0);
+    }
+    // Le misure che nessuno ha trascinato: la predefinita e la minima restano il numero intero di theme.h
+    unsigned whole = 0, all = 0;
+    for (int pct = 100; pct <= 300; pct += 5) {
+        UI.scale = pct / 100.0f;
+        for (float v : { ui::COL_MIN, ui::SIDE_MIN, ui::SIDE_W }) if (edgeChosen(px(v)) > v || px(edgeChosen(px(v))) != px(v)) whole++;
+        for (int w = 40; w <= 2000; w++) {
+            float back = 0;
+            edgeRead(fromUtf8(edgeText(edgeChosen((float)w))), 1, ui::COL_MAX, back);
+            if (px(back) != (float)w) all++;
+        }
+    }
+    hitchLogCount("prova misure: minima e predefinita, cambiate", whole, 0);
+    hitchLogCount("prova misure: da 100% a 300% ogni 5, sbagliate", all, 0);
+    UI.scale = 1;
+    auto read = [](const wchar_t* t) { float v = 7; edgeRead(t, ui::COL_MIN, ui::COL_MAX, v); return v; };
+    mpCheck("il numero intero di una versione di prima", read(L"150") == 150);
+    mpCheck("un numero fuori misura o rovinato non vale", read(L"47") == 7 && read(L"4001") == 7 && read(L"abc") == 7 && read(L"") == 7 && read(L"nan") == 7);
+    mpCheck("un intero si scrive intero", edgeText(150) == "150" && edgeText(380.3f) == "380.3" && edgeText(100) == "100");
+    UI.scale = was;
+    UI.sidebar.width = ui::SIDE_W;
+}
+
 // --- avvio (core/avvio.cpp) -----------------------------------------------------------------------
 // --prova-scrittura-vuota (prompt 150): senza cartella dei dati (APPDATA tolta) una scrittura con MergeWrite
 // dice comunque l'esito, done(false) senza make; e il registro ha una riga sola per nome finché l'esito non
@@ -3357,6 +3420,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     g_qpcFreq = (double)f.QuadPart;
     bool writeEmpty = false, wordRows = false; // --prova-scrittura-vuota, --parola
     bool readsRun = false; // --prova-letture (prompt 235)
+    bool edgeRun = false;  // --prova-misure
     bool colProbe = false; // --prova-colonne
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
@@ -3418,6 +3482,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-scrittura-vuota")) writeEmpty = true;
         if (!wcscmp(__wargv[i], L"--prova-letture")) readsRun = true;
+        if (!wcscmp(__wargv[i], L"--prova-misure")) edgeRun = true;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
         if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
     }
@@ -3484,6 +3549,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (readsRun) { // senza finestra né Direct3D
         winsInit();
         readsProbe();
+        logFlush();
+        return 0;
+    }
+    if (edgeRun) {
+        edgeProbe();
         logFlush();
         return 0;
     }
