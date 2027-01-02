@@ -27,6 +27,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z]f: la sessione di prima può perdersi aprendo con `--profilo` o riavviando subito** (revisione dell'unione del
+  motore, gennaio 2027; letto nel codice, c'era già). La finestra principale aperta con `--profilo` non legge `schede.txt` e
+  poi lo sostituisce: dopo un crash le finestre di prima non tornano (da decidere: il profilo scelto vale di più?). Un riavvio
+  per aggiornamento chiesto prima che la principale abbia letto le schede salva solo la cartella della riga di comando.
 - [ ] **[z]f: con i diritti di un altro account, i percorsi di rete e le cartelle predefinite sono dell'amministratore**
   (unione del motore, gennaio 2027; letto nel codice, non provato). `netPlacesRead` (`lnk.cpp`) legge `Network
   Shortcuts` da `%APPDATA%` del processo, e i preferiti del primo avvio (`sideRun`) vengono da `SHGetKnownFolderPath`

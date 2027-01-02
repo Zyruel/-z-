@@ -819,7 +819,7 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
     if (info && renameDroppedShowing()) return;
     // Un'informazione che nessuno ha chiesto («Aggiornato a…») non copre un errore dell'avvio ancora nella barra:
     // finché non c'è un tasto o un clic nessuno ha chiesto niente
-    if (info && A.startHold && !A.note.text.empty() && A.note.text == A.startNote) return;
+    if (info && A.startHold && nowMs() < A.note.until && !A.note.text.empty() && A.note.text == A.startNote) return;
     noticeSet(A.note, text, info, icon);
     // Arrivato durante un caricamento: dice qualcosa di nuovo (l'esito di un lavoro partito prima),
     // non della cartella che si lascia, e resta quando quel caricamento finisce (onListing)

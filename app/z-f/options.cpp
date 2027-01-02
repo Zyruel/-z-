@@ -136,7 +136,7 @@ struct OptionsPanel {
     int iconAuto = 0;                  // icona all'avvio di Windows: 0 spenta, 1 accesa, 2 con un altro eseguibile (letta all'apertura)
     const wchar_t* regWhy = nullptr;   // perché le due non si possono usare qui (integration.cpp); nullptr: si può
     struct Hit { float x, y, w, h; int id; };
-    std::vector<Hit> hits;            // aree cliccabili dell'ultimo frame
+    std::vector<Hit> hits;             // aree cliccabili dell'ultimo frame
     std::vector<Hit> tips;             // scorciatoie troncate dell'ultimo frame (id: gruppo * 256 + voce): il tooltip ha il testo intero;
                                        // righe troncate o con una scorciatoia (id: OPT_TIP_ROW + indice in rowTips)
     struct RowTip { const wchar_t* label; int cmd, cmd2; }; // cmd: 0 se la riga non ha scorciatoia; cmd2: la riga "Predefinita" (Ctrl+0)
