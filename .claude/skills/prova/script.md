@@ -109,6 +109,9 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
 - `zt-letture-prova.py`: i totali, i grafici e l'elenco di [z]t quando una lettura manca, arriva tardi, si pianta o il PC
   ha dormito (finto: `devAsk` 20 guasta le letture, `DEV_*` in `app/z-t/totali.cpp`), e chi entra e chi esce a ordine
   fermo. Senza diritti, `--caso <testo>` (ripetibile);
+- `zt-aperti-prova.py`: «chi tiene aperto» e il pannello di [z]t: ogni tipo di percorso, gli esiti, la ricerca che
+  riparte, il processo finito, le letture guaste e lente (`devAsk` 56, `DEVO_*` in `app/z-t/nomi.cpp`). Senza diritti,
+  circa 3 minuti, `--caso <testo>` (ripetibile), `--exe <file>` per un'altra build di prova;
 - `zt-blocco-prova.py` (218): il blocco della build di prova di [z]t (`app/z-t/devguard.cpp`), a soli messaggi: ogni
   gesto su una copia di `processo-prova.exe` con un altro nome o in un'altra cartella la lascia com'era e dà l'avviso,
   lo stesso gesto su `processo-prova.exe` funziona; servizi e app di avvio vere solo con la funzione che giudica.

@@ -1,5 +1,5 @@
 # 240 · [z]t: con i diritti presi da un altro account, i dati restano di chi usa il PC
-Stato: pronto · Dopo: 239 · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo medio · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Quando i diritti arrivano con la password di un altro account amministratore, [z]t si riapre davvero e mostra e cambia
