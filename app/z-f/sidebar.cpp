@@ -16,18 +16,25 @@
 // campo è una cartella, come nei file scritti prima che i file potessero esserci: se invece è un
 // file lo dice il thread della barra, che ne legge gli attributi. Si può modificare a mano.
 
+enum FavFile { FAV_NONE, FAV_READ, FAV_UNREAD }; // preferiti.txt: non c'è (primo avvio), letto, c'è e non si è letto
+
 struct SideLoad {
     HWND hwnd;
     uint64_t gen;
     bool readFile;                 // false: usa favs così come sono (dopo una modifica)
     bool fast = false;             // lettura veloce dell'avvio
-    bool fileFound = false;
+    // Com'è andato ogni file: *Read false se c'è ma non si è letto (un altro programma lo tiene). Allora in
+    // questa finestra non si riscrive: un elenco vuoto o predefinito prenderebbe il posto di quello dell'utente
+    FavFile favFile = FAV_NONE;
     std::vector<std::wstring> settings; // righe di impostazioni.txt (solo lettura veloce)
+    bool settingsRead = true;
     std::vector<SideItem> favs, drives;
     std::vector<std::wstring> recents;  // righe di recenti.txt (solo lettura veloce)
-    bool recentsRead = true;            // false: il file c'è ma non si è aperto (un altro programma): niente salvataggio parziale
+    bool recentsRead = true;
     std::vector<std::wstring> undo;     // righe di annulla.txt (solo lettura veloce; vuoto se l'opzione è spenta)
+    bool undoRead = true;
     std::vector<std::wstring> views;    // righe di viste.txt (solo lettura veloce)
+    bool viewsRead = true;
     bool startTabs = false;             // lettura veloce: cercare le schede da riaprire (WM_APP_START)
     DWORD restartPid = 0;               // …in riavvio-<pid>.txt (riavvio dopo un aggiornamento)
     std::vector<std::wstring> startLines; // …o già lette (A.startLines: riavvio, crash, profilo)
@@ -61,9 +68,23 @@ static std::wstring knownFolder(REFKNOWNFOLDERID id) {
     return r;
 }
 
-static bool readFavFile(std::vector<SideItem>& out) {
+// Le righe di un file dei dati, su un thread: riprovato, e intero. false se c'è ma non si è letto: chi
+// chiama non deve prendere l'elenco vuoto per quello dell'utente. Un file che non c'è è letto
+static bool sideRead(const wchar_t* name, std::vector<std::wstring>& lines) {
+    DWORD err = 0;
+    if (readDataRetry(name, lines, true, &err)) return true;
+    hitchLog((toUtf8(name) + " non letto").c_str(), err, 0);
+    return false;
+}
+
+static FavFile readFavFile(std::vector<SideItem>& out) {
     std::vector<std::wstring> lines;
-    if (!readDataLines(L"preferiti.txt", lines)) return false;
+    if (!sideRead(L"preferiti.txt", lines)) return FAV_UNREAD;
+    // Vuoto (li ha tolti tutti) o assente (primo avvio: quelli predefiniti): sideRead non li distingue
+    if (lines.empty() && !readDataLines(L"preferiti.txt", lines)) {
+        DWORD e = GetLastError();
+        return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? FAV_NONE : FAV_UNREAD;
+    }
     for (const std::wstring& w : lines) {
         SideItem it;
         size_t tab = w.find(L'\t');
@@ -79,7 +100,7 @@ static bool readFavFile(std::vector<SideItem>& out) {
         if (zipNameEnd(it.path, it.path.size())) it.file = true;
         if (!it.path.empty()) out.push_back(std::move(it));
     }
-    return true;
+    return FAV_READ;
 }
 
 // mpr.dll (unità di rete) si carica solo quando serve: non è tra le DLL dell'avvio
@@ -155,7 +176,7 @@ static void sideNoDiskBox() { SetThreadErrorMode(SEM_FAILCRITICALERRORS, nullptr
 // Avvio: solo operazioni economiche e senza shell (file piccolo, lettere delle unità, percorsi di rete)
 static void sideFastRun(std::unique_ptr<SideLoad> L) {
     migrateLegacyData();
-    readDataLines(L"impostazioni.txt", L->settings);
+    L->settingsRead = settingsRead(L->settings);
     // Le schede da riaprire, subito: la prima cartella le aspetta (main.cpp), il resto no
     if (L->startTabs) {
         StartTabs* s = new StartTabs;
@@ -175,8 +196,10 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
             profSplitPrev(s->lines, L->settings);
         } else if (L->restartPid) {
             std::wstring name = L"riavvio-" + std::to_wstring(L->restartPid) + L".txt";
-            readDataLines(name.c_str(), s->lines);
-            DeleteFileW(zfDataPath(name.c_str()).c_str());
+            // Non letto, come schede.txt: questo processo non riscrive la sessione, che ha ancora le finestre di
+            // prima con "aperto=", e l'avvio dopo le riapre
+            s->unreadable = !readDataRetry(name.c_str(), s->lines, true, &s->unreadCode);
+            if (!s->unreadable) dataDelete(name.c_str());
         } else {
             // La finestra principale: schede.txt si legge sempre, per sapere se il processo di prima
             // è finito senza chiudersi (sessionStartLines, tabs.cpp); le schede si riaprono allora,
@@ -190,10 +213,12 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
             // C'è ma non si apre: dopo l'ultimo tentativo resta "non letto", e questo processo non
             // lo riscrive (onStartTabs): la sessione salvata è un dato dell'utente, un blocco
             // momentaneo non deve cancellarla
-            s->unreadable = !readDataRetry(L"schede.txt", s->lines, false, &readErr, &tries);
+            s->unreadable = !readDataRetry(L"schede.txt", s->lines, true, &readErr, &tries);
             if (s->unreadable) s->unreadCode = readErr;
             if (tries) hitchLog("schede.txt non si apre: riletto", (unsigned)tries, nowMs() - tRead); // ritarda la prima cartella: sempre nel registro
-            bool reopen = false;
+            // Senza impostazioni.txt non si sa se riapri_schede è acceso: si riaprono. Una finestra in più si
+            // chiude, le schede sostituite da quella nuova in schede.txt non tornerebbero
+            bool reopen = !L->settingsRead;
             for (const std::wstring& l : L->settings) if (l == L"riapri_schede=1") reopen = true;
             sessionStartLines(s->lines, reopen, s->crashed, s->againCrashed, s->otherLive);
             session = true;
@@ -202,20 +227,34 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
         // Non consegnato: onStartTabs non arriverà, e le scritture non restano ferme per sempre
         if (!workPost<WM_APP_START>(L->hwnd, s) && session) InterlockedExchange(&g_sessionStartWait, 0);
     }
-    L->fileFound = readFavFile(L->favs);
-    L->recentsRead = readDataLines(L"recenti.txt", L->recents) || GetLastError() == ERROR_FILE_NOT_FOUND ||
-                     GetLastError() == ERROR_PATH_NOT_FOUND; // senza il file non c'è niente da leggere: va bene
-    readDataLines(L"annulla.txt", L->undo);
-    readDataLines(L"viste.txt", L->views);
+    L->favFile = readFavFile(L->favs);
+    L->recentsRead = sideRead(L"recenti.txt", L->recents);
+    L->undoRead = sideRead(L"annulla.txt", L->undo);
+    L->viewsRead = sideRead(L"viste.txt", L->views);
     if (!L->profilesRead) L->profilesOk = profilesReadFile(L->profiles);
     drivesList(L->drives);
     netPlacesAdd(L->drives);
     HWND h = L->hwnd;
     workPost<WM_APP_SIDEBAR>(h, L.release());
 }
+
+// Un file dei dati che c'è e non si è letto: in questa finestra non si salva, e un avviso solo li dice tutti (arrivano
+// uno alla volta, e ognuno coprirebbe quello prima). said: l'avviso per questo l'ha già dato chi chiama, qui si ricorda
+// soltanto, per quelli dopo
+static void dataUnread(const wchar_t* what, bool said) {
+    for (const std::wstring& u : A.unread) if (u == what) return; // i preferiti si riprovano a ogni ritorno sulla finestra
+    A.unread.push_back(what);
+    if (!said) {
+        std::wstring t;
+        for (const std::wstring& u : A.unread) t += (t.empty() ? L"" : L", ") + u;
+        notice(L"Non letti, quindi non si salvano: " + t, false);
+    }
+    A.noticeKeep = !A.cur; // la prima cartella che arriva altrimenti lo cancellerebbe (onStartTabs)
+}
+
 static void sideStartFast() {
     settingsMarkStart();
-    std::unique_ptr<SideLoad> L(new SideLoad{ A.hwnd, 0, true, true, false, {}, {}, {}, {}, {}, {} });
+    std::unique_ptr<SideLoad> L(new SideLoad{ A.hwnd, 0, true, true });
     // La finestra principale cerca le schede da riaprire; dopo un aggiornamento ogni finestra le sue
     L->startTabs = A.mainInstance || A.restartPid || !A.startLines.empty() || !A.startProfile.empty();
     L->restartPid = A.restartPid;
@@ -226,15 +265,17 @@ static void sideStartFast() {
     if (readsSession) InterlockedExchange(&g_sessionStartWait, 1);
     if (!workStart<sideFastRun>(L)) {
         A.sideFastDone = true;
-        A.setRead = true;
+        settingsLoaded({}, false);
         if (A.cmpWin) { A.sidebar.savedVisible = A.sidebar.visible; A.cmpPrevWas = A.prevOpen; A.cmpLoaded = true; } // come onSideLoaded: senza il file la finestra del confronto tiene chiuse barra e anteprima lo stesso (il layout di cmpWinSetup, dopo il font, le chiude)
-        if (readsSession) InterlockedExchange(&g_sessionStartWait, 0); // schede.txt non si legge: si può scrivere
-        // impostazioni.txt non letto: i valori di adesso sono il punto di partenza, e alle altre
-        // finestre vanno solo quelli cambiati dopo, non i predefiniti (settingsShare)
-        A.setShared.clear();
-        settingsText(&A.setShared);
-        recentLoaded({}, false); // non letto: niente salvataggio di un elenco parziale
-        viewsLoaded({}); // profili.txt no: non letto, lo rilegge la tendina (profilesRefresh)
+        // Nessun file letto, quindi nessuno si riscrive: le schede come in onStartTabs (g_sessionProc), le viste perché
+        // viewsReady resta falso, i recenti se non li ha letti un'altra finestra; i preferiti li legge sideRun,
+        // profili.txt la tendina (profilesRefresh)
+        if (A.mainInstance) { InterlockedExchange(&g_sessionProc, 0); dataUnread(L"schede", true); }
+        if (readsSession) InterlockedExchange(&g_sessionStartWait, 0);
+        dataUnread(L"impostazioni", true);
+        if (!recentLoaded({}, false)) dataUnread(L"recenti", true);
+        undoLoaded({}, false);
+        dataUnread(L"viste");
         if (A.startDeferred) { A.startDeferred = false; InterlockedExchange(&WIN_LIVE->starting, 0); navigate(A.startDefault, 0, L""); }
     }
 }
@@ -254,7 +295,7 @@ static void sideRun(std::unique_ptr<SideLoad> L) {
     sideNoDiskBox(); // anche un preferito su un lettore di schede vuoto
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     drivesList(L->drives); // prima di tutto: il tipo delle unità dice quali preferiti sono lenti
-    if (L->readFile && !readFavFile(L->favs)) { // primo avvio: cartelle di sistema
+    if (L->readFile && (L->favFile = readFavFile(L->favs)) == FAV_NONE) { // primo avvio: cartelle di sistema
         const KNOWNFOLDERID* ids[] = { &FOLDERID_Desktop, &FOLDERID_Downloads, &FOLDERID_Documents,
                                        &FOLDERID_Pictures, &FOLDERID_Profile };
         for (auto id : ids) {
@@ -452,7 +493,7 @@ static void sideLoad(bool media = false) {
     A.sideLoadedAt = nowMs();
     if (g_sideRunning) { g_sideAgain = true; return; }
     bool readFile = !A.favsReady;
-    std::unique_ptr<SideLoad> L(new SideLoad{ A.hwnd, A.sideGen = workGen(), readFile, false, false, {}, {}, {}, {}, {}, {} });
+    std::unique_ptr<SideLoad> L(new SideLoad{ A.hwnd, A.sideGen = workGen(), readFile, false });
     if (!readFile) L->favs = A.favs;
     if (workStart<sideRun>(L)) g_sideRunning = true;
 }
@@ -476,6 +517,7 @@ static bool favAdopt(std::vector<SideItem>& loaded) {
     }
     A.favs.swap(loaded);
     A.favsReady = true;
+    A.unread.erase(std::remove(A.unread.begin(), A.unread.end(), L"preferiti"), A.unread.end()); // riletti: da qui si salvano
     return early;
 }
 
@@ -483,7 +525,8 @@ static void onSideLoaded(SideLoad* L) {
     if (L->fast) {
         A.sideFastDone = true;
         const bool byContent = A.cmpByContent;
-        if (settingsLoaded(L->settings)) fontCreate(A.scale);
+        if (settingsLoaded(L->settings, L->settingsRead)) fontCreate(A.scale);
+        if (!L->settingsRead) dataUnread(L"impostazioni", true);
         // Le liste della finestra del confronto possono arrivare prima del file: il confronto chiesto finora ha il
         // «Per contenuto» predefinito e si rifà
         if (A.cmpByContent != byContent) cmpOptionChanged();
@@ -494,18 +537,23 @@ static void onSideLoaded(SideLoad* L) {
             layout();
         }
         themeApply(); // tema scelto a mano in impostazioni.txt
-        if (!A.favsReady && L->fileFound && favAdopt(L->favs)) favSave();
+        if (!A.favsReady && L->favFile == FAV_READ && favAdopt(L->favs)) favSave(); // non letto: ci riprova sideRun
         if (A.drives.empty()) A.drives.swap(L->drives);
-        recentLoaded(L->recents, L->recentsRead);
-        undoLoaded(L->undo); // dopo le impostazioni: vale solo con "Annullamento anche dopo il riavvio"
-        viewsLoaded(L->views);
+        if (!recentLoaded(L->recents, L->recentsRead)) dataUnread(L"recenti");
+        undoLoaded(L->undo, L->undoRead); // dopo le impostazioni: vale solo con "Annullamento anche dopo il riavvio"
+        if (L->viewsRead) viewsLoaded(L->views); // non letto: viewsReady resta falso, e viewsSave non scrive
+        else dataUnread(L"viste");
         if (L->profilesOk) profilesLoaded(L->profiles); // non letto: PF.loaded resta falso, lo rilegge la tendina
         A.dirty = true;
         delete L;
         return;
     }
     bool changed = false;
-    if (!A.favsReady) { // primo avvio: il file nasce con le cartelle predefinite
+    if (!A.favsReady && L->favFile == FAV_UNREAD) {
+        // Il file c'è: le cartelle predefinite lo cancellerebbero. favsReady resta falso (favSave non scrive, e quelli
+        // aggiunti intanto li unisce favAdopt) e il prossimo sideLoad lo rilegge
+        dataUnread(L"preferiti");
+    } else if (!A.favsReady) { // primo avvio: il file nasce con le cartelle predefinite
         favAdopt(L->favs);
         changed = true;
     } else {

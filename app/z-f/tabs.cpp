@@ -898,6 +898,7 @@ static void onStartTabs(StartTabs* s) {
         InterlockedExchange(&g_sessionProc, 0);
         notice(std::wstring(L"Impossibile leggere le schede salvate: ") + errWhy(s->unreadCode) + L" (codice " +
                    std::to_wstring(s->unreadCode) + L"). In questa sessione non si salvano", false);
+        dataUnread(L"schede", true);
     }
     // Dopo un crash, prima di aprire le cartelle: "riaperto=" con le finestre di prima, così se questo
     // processo cade riaprendole l'avvio dopo lo sa. Solo con il device (A.sessionOn): se Direct3D non

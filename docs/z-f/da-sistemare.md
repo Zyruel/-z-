@@ -27,11 +27,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **[z]f: all'unione del motore del prompt 235, leggere `impostazioni.txt` con `settingsRead`** (ramo `dev-zf`).
-  `sidebar.cpp` legge con `readDataLines` e `settingsLoaded(lines)` prende le righe per lette: un file bloccato
-  all'avvio si riscrive con i predefiniti. Passare l'esito a `settingsLoaded(lines, read)`. Nello stesso giro: il
-  commento di `griglia_dimensione` in `settings.cpp` («non si riscrive»: ora la riga resta nel file), la riga in
-  NOVITA.md e, in ARCHITETTURA, che [z]f la legge così.
+- [ ] **[z]f: con i diritti di un altro account, i percorsi di rete e le cartelle predefinite sono dell'amministratore**
+  (unione del motore, gennaio 2027; letto nel codice, non provato). `netPlacesRead` (`lnk.cpp`) legge `Network
+  Shortcuts` da `%APPDATA%` del processo, e i preferiti del primo avvio (`sideRun`) vengono da `SHGetKnownFolderPath`
+  senza token: non sono file dei dati di [z]f e non si riscrive niente, ma la barra mostra cose di un altro.
 
 - [ ] **[z]t: lo stesso per `impostazioni.txt`** (ramo `dev-zt`). `main.cpp`: `setLoadRun` con `settingsRead` e l'esito
   a `settingsLoaded`; il ramo del thread che non parte passa `false`.

@@ -2052,7 +2052,7 @@ pool e della shell, non un difetto.
     dà un avviso e azzera `g_sessionProc`: il processo non riscrive il file in quella sessione.
   - **Riavvio dopo un aggiornamento** (`A.restartOnExit`): nessuna finestra esce e la riga resta. Il
     processo nuovo legge `riavvio-<pid>.txt` e riscrive `schede.txt` al primo salvataggio; se non
-    parte, l'avvio dopo riapre tutte le finestre come dopo un crash.
+    parte, o se il file non si legge, l'avvio dopo riapre tutte le finestre come dopo un crash.
   - **Lettura:** all'avvio senza cartella la prima lettura aspetta il thread veloce della barra
     laterale, che subito dopo `impostazioni.txt` legge sempre `schede.txt` (nella finestra
     principale) e lo consegna (`WM_APP_START`), con le righe solo se sono da riaprire
@@ -5262,11 +5262,11 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   `menu_completo`, `dimensione_cartelle`, `confronto_contenuto`, `dialoghi`, `riapri_schede`, `finestre_separate`,
   `profili_apertura` (`schede` o `finestra`), `aggiornamenti`, `aggiornamenti_beta`,
   `aggiornamenti_ultimo` (e, solo in lettura, `griglia_dimensione` delle versioni fino alla
-  1.0.0-beta.5).
-  - Il motore offre `settingsRead`, riprovata, e l'app ne passa l'esito a `settingsLoaded` ([z]f
-    legge ancora con `readDataLines`): con un file che c'è e non si è letto (bloccato oltre le
-    riprove, più di 1 MB) quella finestra non lo riscrive, e avvisa «Impostazioni non lette: non si
-    salvano».
+  1.0.0-beta.5). Le larghezze sono in pixel a scala 100%, con un decimale dove serve per riaprire
+  con gli stessi pixel (`edgeChosen`, `edgeText`, `edgeRead`, `core/table-cols.cpp`).
+  - `settingsRead` (motore) riprova, e [z]f ne passa l'esito a `settingsLoaded`: con un file che c'è
+    e non si è letto (bloccato oltre le riprove, più di 1 MB) quella finestra non lo riscrive, e
+    avvisa «Impostazioni non lette: non si salvano».
   - Le righe che questa versione non scrive (di una più nuova, o di prima) restano in testa al file
     (`settingsUnknown`): `appSettingsText` deve quindi scrivere sempre tutte le sue chiavi.
 - **Il pannello delle opzioni** (`options.cpp`; sezioni e aspetto in `DESIGN.md`, "Pannello delle
@@ -5301,6 +5301,26 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   Dopo l'unione si salva una volta. Un avvio normale non scrive niente.
 
 **Perché così.** Con il disco lento (antivirus all'accesso, avvio a freddo) l'utente può cambiare
+- **Mai sovrascritti se non si sono letti:** un file che c'è e non si legge (un antivirus, un altro
+  processo) non è un file vuoto. `sideFastRun` lo riprova (`sideRead`) e la finestra non lo scrive;
+  un avviso solo li elenca (`dataUnread`, `A.unread`): «Non letti, quindi non si salvano: viste,
+  recenti».
+  - impostazioni: `A.setBad` (motore). Non si sa se `riapri_schede` è acceso: le schede si riaprono,
+    perché quelle nuove ne prenderebbero il posto in `schede.txt`. Nemmeno `annulla_dopo_riavvio` si
+    sa: l'opzione accesa o spenta in quella finestra non tocca `annulla.txt`;
+  - preferiti: `readFavFile` distingue non letto da assente (`FavFile`): solo senza il file nascono
+    quelli predefiniti. `A.favsReady` resta falso e li rilegge il `sideLoad` dopo (il ritorno sulla
+    finestra, un'aggiunta), che li unisce a quelli aggiunti intanto;
+  - viste: `A.viewsReady` resta falso; recenti: `RC.loaded`; annulla: `A.undoUnread`;
+  - `schede.txt` e `riavvio-<pid>.txt`: `StartTabs::unreadable` ("Lettura che non riesce", nelle
+    schede);
+  - il thread che non parte vale come tutti non letti (`sideStartFast`).
+
+  Prova: `prove\dati-non-letti-prova.py`.
+- **Di chi sono** (`core/utente.cpp`; DESIGN comune §7): la cartella la dà `zfDataPath`, e si tocca
+  solo su un thread e dentro un `DataIo`. Il thread dell'interfaccia non aspetta `dataUser()`: con
+  un dominio lontano arrivano tardi impostazioni e barra, la finestra risponde. Nella build di prova
+  `ZF_PROVA_UTENTE` e `ZF_PROVA_UTENTE_ATTESA` (`devUserFromEnv`, `main.cpp`) fingono i casi.
 qualcosa prima che i file arrivino, e salvare allora riscriverebbe il file con i valori
 predefiniti o con la sola modifica nuova: con la lettura ritardata di 4 s, impostazioni tornate ai
 predefiniti, tre preferiti diventati uno, due viste diventate una.

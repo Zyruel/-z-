@@ -26,8 +26,9 @@
 //   menu_completo=0        1: il tasto destro apre il menu completo della shell (Shift quello di [z]f)
 //   dimensione_cartelle=1  0: la colonna Dimensione non conta le cartelle (il tooltip sì)
 //   dialoghi=1             0: i dialoghi Apri e Salva degli altri programmi non saltano alla cartella di [z]f
-//   griglia_dimensione=1   (fino alla 1.0.0-beta.5) misura della griglia: si legge solo per le righe
-//                          "griglia" di viste.txt, che diventano Icone piccole, medie o grandi
+//   griglia_dimensione=1   (fino alla 1.0.0-beta.5) misura della griglia: decide solo le righe "griglia" di
+//                          viste.txt, che diventano Icone piccole, medie o grandi. Resta nel file come ogni
+//                          chiave che non si scrive più (settingsUnknown), e da allora non cambia niente
 //   riapri_schede=0        1: all'avvio si riaprono tutte le finestre con le schede che avevano alla chiusura (schede.txt)
 //   finestre_separate=0    1: una cartella aperta da fuori (doppio clic, altri programmi) apre una finestra nuova, non una scheda
 //   profili_apertura=schede  un profilo scelto prende il posto delle finestre aperte; finestra: le sue finestre si aprono nuove
@@ -172,7 +173,7 @@ static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
     else if (k == L"dimensione_cartelle") A.dirSizes = v != L"0";
     else if (k == L"confronto_contenuto") A.cmpByContent = v == L"1";
     else if (k == L"dialoghi") A.dialogJump = v != L"0";
-    else if (k == L"griglia_dimensione") { // fino alla 1.0.0-beta.5: non si riscrive, decide solo le righe "griglia" di viste.txt
+    else if (k == L"griglia_dimensione") { // fino alla 1.0.0-beta.5: decide solo le righe "griglia" di viste.txt
         static const int kOld[] = { ZOOM_SMALL, ZOOM_MEDIUM, ZOOM_LARGE };
         int n = _wtoi(v.c_str());
         if (n >= 0 && n <= 2) A.gridLegacyZoom = kOld[n];

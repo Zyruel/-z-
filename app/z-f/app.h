@@ -491,6 +491,7 @@ struct App : UiState, PaneState, TableWin {
     DWORD favOpenErr = 0;
     bool favsReady = false;          // preferiti letti dal file (o creati al primo avvio)
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
+    std::vector<std::wstring> unread; // i file dei dati che ci sono e non si sono letti, per l'avviso ("viste", "recenti"): dataUnread, sidebar.cpp
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
 
     // Le colonne della finestra (larghezze scelte, quelle da mostrare, bordi, imbuto) sono nella base
@@ -549,6 +550,7 @@ struct App : UiState, PaneState, TableWin {
 
     // Operazioni sui file e annulla (fileops.cpp)
     bool undoPersist = false;         // la cronologia sopravvive al riavvio (annulla.txt), in impostazioni.txt
+    bool undoUnread = false;          // annulla.txt c'è e non si è letto, o non si sa se l'opzione è accesa: non si riscrive
     bool shellMenu = false;           // tasto destro: menu completo della shell invece del nostro (Shift inverte)
     bool dirSizes = true;             // colonna Dimensione: totale delle cartelle contato in background (dirsize.cpp)
     bool cmpByContent = false;        // confronto: "diverso" dal contenuto e non da dimensione e data (compare.cpp), in impostazioni.txt
@@ -887,7 +889,8 @@ static bool winsLeaveClaim();                     // main.cpp: questa finestra p
 static void winsLeft();                           // main.cpp: WM_DESTROY, dopo winsClosingState: la prenotazione di winsLeaveClaim finisce
 static void closeIfIdle();                        // fileops.cpp: chiusura rimandata, se non resta niente in corso
 static bool shellMenuBusy();                      // shell.cpp: un menu completo della shell, o un suo comando, in corso
-static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio
+static void undoLoaded(const std::vector<std::wstring>& lines, bool read); // fileops.cpp: annulla.txt letto all'avvio (read false: c'è e non si è letto)
+static void dataUnread(const wchar_t* what, bool said = false); // sidebar.cpp: un file dei dati che c'è e non si è letto, nell'avviso
 static void profilesLoaded(const std::vector<std::wstring>& lines); // profiles.cpp: profili.txt letto
 static bool profilesReadFile(std::vector<std::wstring>& lines);   // profiles.cpp: su un thread; false se non si legge
 static bool profilesReadRetry(std::vector<std::wstring>& lines);  // profiles.cpp: lo stesso, riprovato SAVE_TRIES volte
@@ -947,7 +950,7 @@ static bool optionsTipBuild(int index);              // options.cpp: il suo tool
 static void drawCrumbs(float x0, float x1, float y, float h, float textY, double dt); // crumbs.cpp
 static void recentVisit(const std::wstring& path);   // goto.cpp: cartella aperta (cartelle recenti)
 static void recentForget(const std::wstring& path);  // goto.cpp: cartella che non esiste più
-static void recentLoaded(const std::vector<std::wstring>& lines, bool read = true); // goto.cpp: recenti.txt letto all'avvio
+static bool recentLoaded(const std::vector<std::wstring>& lines, bool read); // goto.cpp: recenti.txt letto all'avvio; false se non l'ha letto nessuna finestra, e non si salva
 static void gotoOpen();                              // goto.cpp
 static void gotoOpenHere();                          // goto.cpp: dalla cartella aperta (clic sul percorso, Ctrl+L, F4)
 static void gotoOpenCompare(const std::wstring& from); // goto.cpp: "Vai a" per scegliere la cartella di destra del confronto con from (solo cartelle; la scelta apre la finestra del confronto)

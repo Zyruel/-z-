@@ -110,11 +110,12 @@ static void recentSnapshot(std::vector<Recent>& out) {
 // recenti.txt letto all'avvio. Le cartelle aperte prima del suo arrivo (la cartella iniziale) si
 // sommano a quelle del file. Una volta sola nel processo: ogni finestra nuova rilegge il file, ma la
 // memoria ha già tutto (e anche le visite di dopo): sommarlo di nuovo raddoppierebbe le visite.
-// read false: il file non si è letto (il thread non è partito): non si segna come letto, così nessun
-// salvataggio lo riscrive con un elenco parziale (recentSaveLocked) e la finestra dopo lo legge davvero
-static void recentLoaded(const std::vector<std::wstring>& lines, bool read) {
+// read false: il file non si è letto (bloccato, o il thread non è partito): non si segna come letto, così nessun
+// salvataggio lo riscrive con un elenco parziale (recentSaveLocked) e la finestra dopo lo legge davvero.
+// false se non l'ha letto nessuna finestra
+static bool recentLoaded(const std::vector<std::wstring>& lines, bool read) {
     RcLock lk;
-    if (RC.loaded || !read) return;
+    if (RC.loaded || !read) return RC.loaded;
     size_t before = RC.v.size();
     for (const std::wstring& l : lines) {
         size_t a = l.find(L'\t'), b = a == std::wstring::npos ? a : l.find(L'\t', a + 1);
@@ -129,6 +130,7 @@ static void recentLoaded(const std::vector<std::wstring>& lines, bool read) {
     RC.loaded = true;
     recentTrimLocked();
     if (before) recentSaveLocked();
+    return true;
 }
 
 // --- stato del pannello -----------------------------------------------------------------------

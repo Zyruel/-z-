@@ -27,6 +27,9 @@ interni, casi limite. Le misure vanno in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTU
 
 ### Correzioni
 
+- **File delle impostazioni occupato all'avvio:** se un altro programma lo tiene, [z]f avvisa e non lo riscrive più con i valori predefiniti.
+- **Preferiti, viste e annullamenti occupati all'avvio:** non si perdono più: un avviso li elenca, e i preferiti si rileggono tornando sulla finestra.
+- **Riavvio dopo un aggiornamento:** se le schede da riaprire non si leggono, quelle salvate restano e tornano all'avvio dopo.
 - **Impostazioni di una versione più nuova:** tornando a una di prima, le righe che non conosce restano nel file.
 - **Larghezze trascinate:** colonne, barra laterale e anteprima riaprono uguali, non più di un pixel più larghe o più strette.
 - **Aperto con la password di un altro account:** impostazioni, preferiti e tema sono quelli di chi sta usando il PC.

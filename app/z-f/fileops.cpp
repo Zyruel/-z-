@@ -222,8 +222,8 @@ static void undoCounts(int& undo, int& redo) { undo = (int)UH.undo.size(); redo 
 // I nomi dei file non possono contenere tabulazioni.
 static void undoSave() {
     // Prima della lettura (opzione accesa nei primi istanti) si riscriverebbe il file con le sole
-    // operazioni nuove: ci pensa undoLoaded
-    if (!A.undoPersist || !A.sideFastDone) return;
+    // operazioni nuove: ci pensa undoLoaded. Non letto, resta com'è: la cronologia di prima è ancora lì
+    if (!A.undoPersist || !A.sideFastDone || A.undoUnread) return;
     std::vector<std::string> ops; // dalla più recente, finché il file resta piccolo
     size_t total = 0;
     // Il controllo del limite va fatto elemento per elemento: costruire prima tutta un'operazione
@@ -255,9 +255,12 @@ static void undoSave() {
 }
 
 // annulla.txt letto all'avvio dal thread veloce della barra laterale. Le operazioni fatte prima del
-// suo arrivo restano le più recenti.
-static void undoLoaded(const std::vector<std::wstring>& lines) {
+// suo arrivo restano le più recenti. Senza impostazioni.txt (A.setBad) l'opzione sembra spenta anche se
+// nel file è accesa: accenderla qui non deve riscrivere la cronologia che c'è
+static void undoLoaded(const std::vector<std::wstring>& lines, bool read) {
+    A.undoUnread = !read || A.setBad;
     if (!A.undoPersist) return;
+    if (!read) { dataUnread(L"annullamenti"); return; }
     std::vector<UndoOp> und, red;
     std::vector<UndoOp>* cur = nullptr;
     for (const std::wstring& l : lines) {
@@ -295,12 +298,16 @@ static void undoLoaded(const std::vector<std::wstring>& lines) {
     else undoSave(); // le operazioni di prima non sono ancora nel file
 }
 
-// Opzione "Annullamento anche dopo il riavvio": spenta, il file si svuota
+// Opzione "Annullamento anche dopo il riavvio": spenta, il file si svuota. Con le impostazioni non lette
+// no: la scelta non si salva, e nel file l'opzione può essere accesa
 static void undoPersistToggle() {
     A.undoPersist = !A.undoPersist;
     settingsSave();
     if (A.undoPersist) undoSave();
-    else saveDataAsync(L"annulla.txt", std::string());
+    else if (!A.setBad) {
+        A.undoUnread = false; // svuotato: da qui il file è quello che si scrive
+        saveDataAsync(L"annulla.txt", std::string());
+    }
 }
 
 // --- IFileOperation con l'esito di ogni elemento ---------------------------------------------

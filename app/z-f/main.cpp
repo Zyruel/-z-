@@ -718,8 +718,22 @@ static void appDeviceChanged(Gfx&, bool) {
 }
 
 #ifndef ZF_NO_MAIN // prove\tabella-misura.cpp compila [z]f intero, con il suo main
+#ifdef ZF_DEV
+// Per le prove (prove\dati-non-letti-prova.py), prima di ogni thread: ZF_PROVA_UTENTE dice chi sta usando il PC (altro: un
+// altro account; nessuno: Windows non lo dice; diritti: lo stesso, con i diritti), ZF_PROVA_UTENTE_ATTESA dopo quanti ms
+static void devUserFromEnv() {
+    wchar_t v[16];
+    if (GetEnvironmentVariableW(L"ZF_PROVA_UTENTE", v, _countof(v)))
+        g_devUser = !wcscmp(v, L"altro") ? DEVU_OTHER : !wcscmp(v, L"nessuno") ? DEVU_NONE : !wcscmp(v, L"diritti") ? DEVU_PLAIN : DEVU_NO;
+    if (GetEnvironmentVariableW(L"ZF_PROVA_UTENTE_ATTESA", v, _countof(v))) g_devUserWait = (DWORD)_wtoi(v);
+}
+#endif
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     SetUnhandledExceptionFilter(crashFilter);
+#ifdef ZF_DEV
+    devUserFromEnv();
+#endif
     t_winBorn = 0; // la prima finestra misura dalla creazione del processo
 
     // Argomenti già preparati dal runtime C: niente CommandLineToArgvW, che caricherebbe
