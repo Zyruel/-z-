@@ -367,6 +367,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   codice").
 - `updExitWait` (l'ultima cosa di `saveFlush`): lo scambio dell'exe in corso si aspetta al massimo
   `UPD_EXIT_WAIT` (ARCHITETTURA, "Attese sul thread UI").
+- `dataUserExit` (in `saveFlush`): chiudendo prima che Windows dica chi sta usando il PC si aspetta al massimo
+  `DATA_WHO_WAIT` (ARCHITETTURA, "Attese sul thread UI").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture (`firstWait`,
   `core/avvio.cpp`).
