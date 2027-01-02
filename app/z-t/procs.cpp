@@ -980,6 +980,7 @@ static void onProcs(ProcSnap* raw) {
         // Il filtro arrivato con i diritti (--filtro) è un percorso: chi lo tiene aperto si cerca anche qui
         if (procsShown() && holdIsPath(A.filter)) { holdCheck(true); filterChanged(false); }
     }
+    holdTick(); // chi teneva aperto il percorso è finito: la ricerca riparte
     A.reads++;
     A.readMs = s->readMs;
     A.readMax = std::max(A.readMax, A.readMs);

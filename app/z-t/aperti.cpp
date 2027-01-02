@@ -458,6 +458,7 @@ static void holdCheck(bool now) {
     }
     if (A.filter == A.holdPath && !now) return;
     A.holdPath = A.filter;
+    A.holdAgain = true;
     holdBusy();
     if (now) holdTimer();
     else SetTimer(UI.hwnd, TIMER_HOLD, ui::HOLD_DELAY, nullptr);
@@ -472,6 +473,23 @@ static void holdTimer() {
     UI.dirty = true; // l'anello compare da qui: WM_TIMER non ridisegna da solo
     if (workStart<holdRun>(r)) { A.holdGen = gen; A.holdStop = stop; }
     else { A.holdState = HOLD_FAILED; workStartFailed(L"Impossibile cercare chi tiene aperto il percorso"); }
+}
+
+// Finiti tutti i processi trovati, la ricerca riparte da sola, una volta: chi li ha chiusi vuole sapere se ora il file è
+// libero (DESIGN §6). Un «Chiudi» la riarma (actCloseCmd). Dopo ogni lettura dei processi, e tornando alla tabella;
+// una lettura cominciata prima della fine della ricerca può non avere ancora chi è stato trovato
+static void holdTick() {
+    if (A.holdState != HOLD_DONE || !A.holdAgain || A.holdKeys.empty() || A.readAt < A.holdAt || !procsShown() || A.minimized) return;
+    if (UI.menu.open || appBusy()) return; // la tabella non si rifà sotto un menu o un gesto: alla prossima lettura
+    // «Chiudi l'albero»: il padre trovato è finito, i figli aspettano ancora, e filterChanged annullerebbe il gesto
+    if (A.closeAt || actAny(ACT_CLOSING) || actAny(ACT_CONFIRM)) return;
+    if (holdAlive()) return;
+    A.holdAgain = false;
+    A.wrote = false; // nessuno ha scritto adesso: chi compare non è scelto (un Canc di troppo andrebbe a lui)
+    A.pick = -1;
+    holdBusy();
+    holdTimer();
+    filterChanged(false);
 }
 
 static void onHold(HoldRes* raw) {
@@ -499,7 +517,8 @@ static void onHold(HoldRes* raw) {
         else if (net) m = L"Cercato solo su questo PC";
         if (r->doubt & HD_FILES) m = m.empty() ? L"Qualche file non risponde: ci possono essere altri processi" : m + L"; qualche file non risponde";
         else if (r->doubt & HD_ALIAS) m = m.empty() ? L"Qualcuno usa un altro nome del server" : m + L"; qualcuno usa un altro nome del server";
-        if (!m.empty()) notice(m, true, rights ? IC_SHIELD : 0);
+        // Ripartita da sola (holdTick): le riserve le ha già dette la prima ricerca, e coprirebbero l'esito di un'azione
+        if (!m.empty() && A.holdAgain) notice(m, true, rights ? IC_SHIELD : 0);
     }
     if (procsShown()) filterChanged(false); // la vista con i processi trovati
     else A.procsStale = true;

@@ -615,6 +615,7 @@ static void partShow(int p) {
     }
     A.scrollY = A.scrollTarget = scroll;
     tableClampScroll(A, A);
+    holdTick(); // chi teneva aperto il percorso è finito mentre si guardava altro
     mouseAtCursor();
     UI.dirty = true;
 }

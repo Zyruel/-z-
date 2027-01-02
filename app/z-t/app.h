@@ -445,6 +445,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     uint8_t holdDoubt = 0;     // HD_*: il testo della lista vuota
     std::wstring holdFar;      // HOLD_FAR: che cosa non si raggiunge
     double holdAt = 0;         // quando la ricerca è finita (nowMs)
+    bool holdAgain = false;    // finiti tutti i trovati la ricerca può ripartire da sola, una volta (holdTick)
     double readAt = 0;         // l'istante dell'ultima lettura dei processi presa (onProcs)
 
     // Misure (F12, registro)
@@ -591,6 +592,7 @@ static void holdCheck(bool now);                    // aperti.cpp: il filtro è 
 static void holdTimer();
 static std::wstring holdEmptyText();
 static bool holdSaysEmpty();
+static void holdTick();                             // aperti.cpp: finiti tutti i processi trovati, la ricerca riparte
 static bool holdIsPath(const std::wstring& f);
 static void perfPush(const SysTotals& t, int slots, bool covers); // prestazioni.cpp: i campioni nuovi, nella presa
 static void perfCost(const SysCost& c, unsigned gpus);

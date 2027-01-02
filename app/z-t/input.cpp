@@ -1327,6 +1327,7 @@ static void appResized() {
         if (A.svcReader) workEveryPause(*A.svcReader, mini);
         if (!mini) {
             if (procsShown() && A.procsStale) { A.procsStale = false; procsRebuild(true); }
+            holdTick();
             detailTick();
             extraTick();
         }

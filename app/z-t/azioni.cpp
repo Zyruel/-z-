@@ -467,6 +467,7 @@ static void actCloseCmd(bool tree) {
     rows.resize(k);
     denied.erase(std::remove_if(denied.begin(), denied.end(), [&](uint32_t r) { return std::find(rows.begin(), rows.end(), r) == rows.end(); }), denied.end());
     if (rows.empty()) { actGestEnd(); notice(gone + L" non c'è più", false); return; }
+    if (A.holdState == HOLD_DONE) A.holdAgain = true; // finiti i trovati, la ricerca può ripartire (holdTick)
     // Solo [z]t: la sua finestra si chiude (salva le impostazioni)
     if (rows.size() == 1 && A.procs[rows.front()].pid == me) { actGestEnd(); PostMessageW(UI.hwnd, WM_CLOSE, 0, 0); return; }
     // PID → finestre a cui si è chiesto di chiudersi. A [z]t no: si chiude per ultimo. Prima a chi Windows non lascia terminare: se uno di loro non
