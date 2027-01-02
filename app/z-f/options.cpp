@@ -233,22 +233,26 @@ static void optionsMonoFace(int d) {
     settingsSave();
 }
 
-// "Cartella delle impostazioni": crearla tocca il disco, quindi qui; la scheda la apre la finestra
-struct SettingsDirJob { HWND hwnd; std::wstring dir; }; // la finestra che apre la scheda: il thread non legge A
-ZF_WORK(WM_APP_OPENTAB, std::wstring) // la cartella da aprire in una scheda
+// "Cartella delle impostazioni": sapere di chi è può aspettare Windows (dataUser) e crearla tocca il disco, quindi
+// qui; la scheda la apre la finestra
+struct SettingsDirJob { HWND hwnd; }; // la finestra che apre la scheda: il thread non legge A
+ZF_WORK(WM_APP_OPENTAB, std::wstring) // la cartella da aprire in una scheda; wParam, se non si può, il codice
 
+static const wchar_t kSettingsDirFail[] = L"Impossibile aprire la cartella delle impostazioni";
 static void settingsDirRun(std::unique_ptr<SettingsDirJob> j) {
-    CreateDirectoryW(j->dir.c_str(), nullptr);
-    workPost<WM_APP_OPENTAB>(j->hwnd, new std::wstring(std::move(j->dir)));
+    DataIo io(DATA_WRITE); // può non esserci ancora (nessuna impostazione salvata): si crea
+    std::wstring dir = io.err ? std::wstring() : zfDataPath(L"");
+    if (!dir.empty()) dir.pop_back(); // senza "\" finale
+    workPost<WM_APP_OPENTAB>(j->hwnd, new std::wstring(std::move(dir)), (WPARAM)io.err);
 }
+
+// Dove si clicca per la versione nuova, in fondo agli avvisi del motore (core/update.cpp, updNewText)
+static const wchar_t* appUpdatePlace() { return L"dalle opzioni"; }
 
 // "Una finestra per ogni cartella aperta da fuori": decide la finestra che riceve la cartella
 // (onCopyData), che può essere in un altro processo (questo aperto con --new-window). Le finestre di
 // questo processo lo sanno con le impostazioni (settingsSave), gli altri processi con un messaggio
 static void separateWindowsToggle() {
-// Dove si clicca per la versione nuova, in fondo agli avvisi del motore (core/update.cpp, updNewText)
-static const wchar_t* appUpdatePlace() { return L"dalle opzioni"; }
-
     A.separateWindows = !A.separateWindows;
     settingsSave();
     othersPost(g_msgSeparate, A.separateWindows ? 1 : 0);
@@ -328,13 +332,9 @@ static void optionsExec(int id) {
     case OPT_UPD_ACT:    updClick(); break; // controlla, aggiorna, o apre la Release
     case OPT_VERSION:    updOpenRelease(); break; // novità e download di questa versione
     case OPT_FOLDER: {
-        std::wstring p = zfDataPath(L"");
-        if (!p.empty()) p.pop_back(); // senza "\" finale
         optionsClose(true);
-        // La cartella può non esserci ancora (nessuna impostazione salvata): la crea un thread, che
-        // poi chiede alla finestra di aprirla (WM_APP_OPENTAB)
-        std::unique_ptr<SettingsDirJob> j(new SettingsDirJob{ A.hwnd, p });
-        if (!workStart<settingsDirRun>(j)) workStartFailed(L"Impossibile aprire la cartella delle impostazioni");
+        std::unique_ptr<SettingsDirJob> j(new SettingsDirJob{ A.hwnd });
+        if (!workStart<settingsDirRun>(j)) workStartFailed(kSettingsDirFail);
         break;
     }
     }

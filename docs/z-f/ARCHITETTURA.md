@@ -64,9 +64,10 @@ il controllo negli script non basta.
   Tra gli script di `prove\` lo usa solo `blocco-prova.py`, che prova il blocco, su cartelle finte.
 
 Il vecchio nome è zx (le copie `build\zx-0.N.exe`). Al primo avvio `migrateLegacyData`
-(`settings.cpp`) sposta `%APPDATA%\zx` in `%APPDATA%\z-f`; quando si attiva o disattiva "[z]f al
-posto di Explorer", `cleanupLegacyZx` (`integration.cpp`) toglie l'integrazione di zx rimettendo
-i valori originali.
+(`settings.cpp`) sposta `%APPDATA%\zx` in `%APPDATA%\z-f`, solo per l'account del processo e dentro
+un `DataIo(DATA_REMOVE)` (`DATA_WRITE` creerebbe prima la cartella nuova, e la vecchia resterebbe
+lì); quando si attiva o disattiva "[z]f al posto di Explorer", `cleanupLegacyZx`
+(`integration.cpp`) toglie l'integrazione di zx rimettendo i valori originali.
 
 ## Regole comuni del codice
 
@@ -5272,7 +5273,8 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
 - **Il pannello delle opzioni** (`options.cpp`; sezioni e aspetto in `DESIGN.md`, "Pannello delle
   opzioni") le cambia con effetto immediato. In fondo la versione apre la sua Release su GitHub
   (`updOpenRelease`, del motore, su un thread), accanto a un collegamento alla cartella delle
-  impostazioni.
+  impostazioni. La cerca e la crea un thread (`settingsDirRun`): sapere di chi è può aspettare
+  Windows (`dataUser`). L'esito è `WM_APP_OPENTAB`, con il codice se non si può.
   - Si dispone a ogni frame mentre si disegna (`drawOptions`): le aree cliccabili (`OP.hits`) e le
     scorciatoie troncate per il tooltip (`OP.tips`, lette da `optionsTipTarget`) sono quelle
     dell'ultimo frame, e l'altezza del contenuto (per lo scorrimento e la barra) si sa alla fine.
@@ -5299,8 +5301,6 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   - profili: nessun salvataggio prima della lettura (`PF.loaded`).
 
   Dopo l'unione si salva una volta. Un avvio normale non scrive niente.
-
-**Perché così.** Con il disco lento (antivirus all'accesso, avvio a freddo) l'utente può cambiare
 - **Mai sovrascritti se non si sono letti:** un file che c'è e non si legge (un antivirus, un altro
   processo) non è un file vuoto. `sideFastRun` lo riprova (`sideRead`) e la finestra non lo scrive;
   un avviso solo li elenca (`dataUnread`, `A.unread`): «Non letti, quindi non si salvano: viste,
@@ -5321,6 +5321,8 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   solo su un thread e dentro un `DataIo`. Il thread dell'interfaccia non aspetta `dataUser()`: con
   un dominio lontano arrivano tardi impostazioni e barra, la finestra risponde. Nella build di prova
   `ZF_PROVA_UTENTE` e `ZF_PROVA_UTENTE_ATTESA` (`devUserFromEnv`, `main.cpp`) fingono i casi.
+
+**Perché così.** Con il disco lento (antivirus all'accesso, avvio a freddo) l'utente può cambiare
 qualcosa prima che i file arrivino, e salvare allora riscriverebbe il file con i valori
 predefiniti o con la sola modifica nuova: con la lettura ritardata di 4 s, impostazioni tornate ai
 predefiniti, tre preferiti diventati uno, due viste diventate una.

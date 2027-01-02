@@ -37,8 +37,14 @@
 
 // Transizione dal vecchio nome: %APPDATA%\zx (fino alla 0.15) diventa %APPDATA%\z-f.
 // Si chiama dal thread d'avvio, prima di leggere preferiti e impostazioni.
+// Solo per l'account del processo: con i diritti di un altro, in un profilo non suo non si sposta una cartella intera.
+// Dentro un DataIo, che con i diritti li lascia: DATA_REMOVE e non DATA_WRITE, che creerebbe subito ...\z-f, e con la
+// cartella nuova già lì quella vecchia non si sposterebbe mai
 static void migrateLegacyData() {
 #ifndef ZF_DEV // la cartella vecchia è di chi usa [z]f, non della build di prova
+    if (!dataUser().me) return;
+    DataIo io(DATA_REMOVE);
+    if (io.err) return;
     std::wstring nw = zfDataPath(L"");
     if (nw.size() < 4) return;
     nw.pop_back();                                      // ...\z-f

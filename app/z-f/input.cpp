@@ -1502,7 +1502,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_OPENTAB: {
         std::wstring* p = (std::wstring*)lp;
         renameForget(); // arriva da un thread (la cartella delle impostazioni): non è il clic che ha confermato un nome
-        tabNew(*p, true);
+        // USER_UNKNOWN non è un codice di Windows: il numero non direbbe niente
+        if ((DWORD)wp == USER_UNKNOWN) notice(std::wstring(kSettingsDirFail) + L": Windows non dice chi sta usando il PC", false);
+        else if (wp) notice(std::wstring(kSettingsDirFail) + L" (codice " + std::to_wstring((DWORD)wp) + L")", false);
+        else tabNew(*p, true);
         delete p;
         return 0;
     }
