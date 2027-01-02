@@ -130,7 +130,7 @@ scriverne uno nuovo.
 - **Variabili solo di z-f-dev:** `ZF_DIETRO` (qui sotto), `ZF_LETTURA_LENTA`, `ZF_LNK_LENTO`, `ZF_GPU_PERSA`,
   `ZF_ICONA_FALLISCI`, `ZF_CONTENUTO_LENTO`, `ZF_TOTALE_LENTO`, `ZF_CACHE_PIENA`, `ZF_CONFRONTO_FILE_LENTO`,
   `ZF_CONTENUTO_FILE_LENTO`, `ZF_CARTELLA_LENTA`, `ZF_LOG_AVANZAMENTO`, `ZF_VERIFICA_LENTA`.
-- **Suite e prove a soli messaggi:** `filtro-casella-prova.py` (circa 10 minuti), `destinazione-vaia-prova.py` (circa 9),
+- **Suite e prove a soli messaggi:** `filtro-casella-prova.py` (circa 10 minuti), `destinazione-vaia-prova.py` (circa 9), `dati-non-letti-prova.py` (circa 5),
   `blocco-prova.py` (circa 3), `zt-avvio-prova.py` (circa 3), `zt-passaggio-prova.py` (circa 1), `zt-colonne-prova.py` (circa 1 per scala),
   `zt-servizi-prova.py` (circa 4), `zt-letture-prova.py` (circa 4), `zt-aperti-prova.py` (circa 3), `zt-blocco-prova.py` (circa 14; i casi
   «riga grigia» spostano la finestra sotto il mouse vero),
