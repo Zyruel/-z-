@@ -2265,9 +2265,9 @@ def main():
     def posto_versione(nome):
         w, v, posto = fresca(), "[z]t 9.9.9", " da ⚙ in basso a sinistra"
         visti = [(w.chiedi(84, st), avviso())[1] for st in (3, 6, 4)]  # UP_READY, UP_ADMIN, UP_MANUAL (core/update.cpp)
-        ok(nome, visti == [v + " è pronto: parte al prossimo avvio, o subito" + posto,
-                           v + " è pronto: per metterlo serve il consenso di amministratore," + posto,
-                           "C'è " + v + ", ma questa è una build di prova: si scarica" + posto], visti)
+        ok(nome, visti == [v + " è pronto: parte subito" + posto + ", o al prossimo avvio",
+                           v + " è pronto: si mette" + posto + ", con il consenso di amministratore",
+                           "C'è " + v + ": si scarica" + posto + " (questa è una build di prova)"], visti)
 
     @caso("[z]t-dev chiude sé stesso")
     def se_stesso(nome):

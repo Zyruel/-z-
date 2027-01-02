@@ -1446,8 +1446,8 @@ static bool appTipWait() {
 // I tooltip della tabella del motore, e quello dello scudo
 static bool appTipBuild() {
     switch (T.kind) {
-    case TIP_SIDE_OPTIONS: // ⚙: il tooltip è del motore (la versione nuova, se c'è il pallino)
-        sidebarTipOptions(std::wstring(), updBadge() ? updMenuLabel() : std::wstring());
+    case TIP_SIDE_OPTIONS: // ⚙: il tooltip è del motore (la versione nuova, se c'è il pallino). [z]t non ha opzioni: dice il pannellino
+        sidebarTipOptions(std::wstring(), updBadge() ? updMenuLabel() : std::wstring(), L"Versione e aggiornamenti");
         return true;
     case TIP_SHIELD:
         T.rows.clear(); // tipRow aggiunge: le righe del tooltip di prima non si svuotano da sole
