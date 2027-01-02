@@ -51,26 +51,57 @@ static bool ntAllSuspended(const NtProc& e) {
     return e.NumberOfThreads > 0;
 }
 
-// I PID sospesi adesso, per dire dopo "Riprendi" chi lo è ancora (sospeso più volte, Windows ne toglie una). Su un
-// thread: è la chiamata che legge tutti i processi. Vuoto anche se Windows non risponde
-static std::vector<DWORD> procsSuspendedNow() {
-    std::vector<DWORD> out;
-    PFN_NtQSI nt = (PFN_NtQSI)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation");
-    if (!nt) return out;
-    std::vector<BYTE> buf(1 << 20);
+// Tutti i processi di adesso (SystemProcessInformation) in buf, e fn(voce) per ognuno. Su un thread: è la chiamata che
+// legge tutti i processi. Falso se Windows non risponde
+static bool ntProcsRead(std::vector<BYTE>& buf, PFN_NtQSI& nt) {
+    nt = (PFN_NtQSI)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation");
+    if (!nt) return false;
+    buf.resize(1 << 20);
     LONG st = NT_LENGTH_MISMATCH;
     for (int tries = 0; tries < 4 && st == NT_LENGTH_MISMATCH; tries++) {
         ULONG need = 0;
         st = nt(NT_PROCESSES, buf.data(), (ULONG)buf.size(), &need);
         if (st == NT_LENGTH_MISMATCH) buf.resize(need + (64 << 10));
     }
-    if (st < 0) return out;
+    return st >= 0;
+}
+template <class Fn> static void ntProcsEach(const std::vector<BYTE>& buf, Fn fn) {
     for (const BYTE* p = buf.data();;) {
         const NtProc& e = *(const NtProc*)p;
-        if (ntAllSuspended(e)) out.push_back((DWORD)(ULONG_PTR)e.UniqueProcessId);
+        fn(e);
         if (!e.NextEntryOffset) break;
         p += e.NextEntryOffset;
     }
+}
+// Il percorso NT dell'exe senza aprire il processo (SystemProcessIdInformation, 0,13 ms per 270). Vero con out vuoto:
+// Registry e MemCompression, di cui Windows dà un nome e non un file (aperto varrebbe nella nostra cartella)
+static bool ntExePath(PFN_NtQSI nt, DWORD pid, std::wstring& out) {
+    wchar_t b[1024];
+    std::vector<wchar_t> big;
+    NtProcId info = {};
+    info.ProcessId = (HANDLE)(ULONG_PTR)pid;
+    info.ImageName.buf = b;
+    info.ImageName.max = (USHORT)sizeof(b);
+    LONG st = nt(NT_PROCESS_ID, &info, sizeof(info), nullptr);
+    if (st == NT_LENGTH_MISMATCH) { // un percorso più lungo: il più lungo che Windows può dare
+        big.resize(ui::PATH_MAX_W);
+        info.ImageName = { 0, (USHORT)(big.size() * sizeof(wchar_t)), big.data() };
+        st = nt(NT_PROCESS_ID, &info, sizeof(info), nullptr);
+    }
+    if (st < 0) return false;
+    const size_t n = info.ImageName.len / 2;
+    if (n && wmemchr(info.ImageName.buf, L'\\', n)) out.assign(info.ImageName.buf, n);
+    return true;
+}
+
+// I PID sospesi adesso, per dire dopo "Riprendi" chi lo è ancora (sospeso più volte, Windows ne toglie una). Vuoto
+// anche se Windows non risponde
+static std::vector<DWORD> procsSuspendedNow() {
+    std::vector<DWORD> out;
+    std::vector<BYTE> buf;
+    PFN_NtQSI nt = nullptr;
+    if (!ntProcsRead(buf, nt)) return out;
+    ntProcsEach(buf, [&](const NtProc& e) { if (ntAllSuspended(e)) out.push_back((DWORD)(ULONG_PTR)e.UniqueProcessId); });
     return out;
 }
 
@@ -162,11 +193,24 @@ static bool procDevMatch(const ProcReader& r, const wchar_t* s, size_t n, std::w
     }
     return false;
 }
+// Un file in rete in forma NT ("\Device\Mup\server\…", con in mezzo il provider e l'unità: ";Z:0…") come "\\server\…";
+// ogni altro percorso com'è
+static std::wstring pathOfNt(const std::wstring& p) {
+    for (const wchar_t* dev : { L"\\Device\\Mup\\", L"\\Device\\LanmanRedirector\\" }) {
+        size_t n = wcslen(dev);
+        if (p.size() <= n || _wcsnicmp(p.c_str(), dev, n)) continue;
+        while (n < p.size() && p[n] == L';') {
+            size_t cut = p.find(L'\\', n);
+            if (cut == std::wstring::npos) return p;
+            n = cut + 1;
+        }
+        return L"\\\\" + p.substr(n);
+    }
+    return p;
+}
 static std::wstring procDosPath(ProcReader& r, const wchar_t* s, size_t n) {
-    std::wstring out;
-    static const wchar_t kMup[] = L"\\Device\\Mup\\"; // una condivisione di rete: \\server\condivisione\…
-    const size_t mup = sizeof(kMup) / sizeof(kMup[0]) - 1;
-    if (n > mup && !_wcsnicmp(s, kMup, mup)) return L"\\\\" + std::wstring(s + mup, n - mup);
+    std::wstring out = pathOfNt(std::wstring(s, n));
+    if (!out.compare(0, 2, L"\\\\")) return out; // una condivisione di rete
     if (r.devs.empty()) procDevsRead(r);
     if (procDevMatch(r, s, n, out)) return out;
     if (!r.devsFresh) {
@@ -175,17 +219,9 @@ static std::wstring procDosPath(ProcReader& r, const wchar_t* s, size_t n) {
     }
     return std::wstring(s, n);
 }
-// Il percorso dell'exe senza aprire il processo (SystemProcessIdInformation, 0,13 ms per 270)
 static std::wstring procPath(ProcReader& r, DWORD pid) {
-    wchar_t b[1024];
-    NtProcId info = {};
-    info.ProcessId = (HANDLE)(ULONG_PTR)pid;
-    info.ImageName.buf = b;
-    info.ImageName.max = (USHORT)sizeof(b);
-    if (r.nt(NT_PROCESS_ID, &info, sizeof(info), nullptr) < 0 || !info.ImageName.len) return std::wstring();
-    // Registry e MemCompression: Windows dà un nome, non un file; aperto come percorso varrebbe nella nostra cartella
-    if (!wmemchr(b, L'\\', info.ImageName.len / 2)) return std::wstring();
-    return procDosPath(r, b, info.ImageName.len / 2);
+    std::wstring nt;
+    return ntExePath(r.nt, pid, nt) && !nt.empty() ? procDosPath(r, nt.c_str(), nt.size()) : std::wstring();
 }
 // L'exe è su una rete o su un disco ottico (appSlowPath), chiesto a Windows una volta per unità e per giro: alla prima
 // lettura i processi nuovi sono tutti
@@ -817,6 +853,7 @@ static void onProcs(ProcSnap* raw) {
     A.readErr = false;
     double t0 = nowMs();
     A.gen = s->gen;
+    A.readAt = s->at;
     bool first = !A.loaded;
     int slots = s->sample ? histSlots(s->at) : 0; // i campioni nuovi dei grafici, dei processi e di Prestazioni
     A.seenAt[AGE_LIST] = t0;

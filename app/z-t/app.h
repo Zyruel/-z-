@@ -154,8 +154,13 @@ struct DetLink { float x, y, w, h; int kind; uint64_t key; }; // LINK_PATH: Apri
 struct DetCut { float x, y, w, h; std::wstring full; };
 
 // Chi tiene aperto il percorso scritto nel filtro (aperti.cpp): nessun percorso, ricerca in corso, fatta, il
-// percorso non esiste, la ricerca non è partita (il thread)
-enum { HOLD_NONE, HOLD_BUSY, HOLD_DONE, HOLD_MISSING, HOLD_FAILED };
+// percorso non esiste, la ricerca non è partita o non si è fatta, non si sa se esiste (l'unità o il server non c'è)
+enum { HOLD_NONE, HOLD_BUSY, HOLD_DONE, HOLD_MISSING, HOLD_FAILED, HOLD_FAR };
+// Perché una ricerca che non trova nessuno non può dire «nessuno» (holdNobodyText): dei processi non si sono potuti
+// leggere; di qualche file il nome non è arrivato; il percorso non si apre, e può avere un altro nome; qualcuno ha lo
+// stesso percorso su un server con un altro nome; il file è in rete, e si guarda solo questo PC
+enum { HD_PROCS = 1, HD_FILES = 2, HD_PATH = 4, HD_ALIAS = 8, HD_NET = 16 };
+struct NameStopFlag; // nomi.cpp: una ricerca superata smette
 
 // --- le parti (DESIGN §3, §7) ----------------------------------------------------------------------
 // Le parti di [z]t, nell'ordine delle voci della barra laterale. Ognuna ha la sua tabella; quella che si
@@ -436,7 +441,11 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     std::wstring holdPath;     // il percorso cercato (il filtro com'era)
     std::unordered_set<uint64_t> holdKeys;
     uint64_t holdGen = 0;      // la ricerca in corso: un risultato con un'altra generazione si scarta
-    bool holdPartial = false;  // dei processi o dei file non si sono letti (il testo della lista vuota)
+    std::shared_ptr<NameStopFlag> holdStop; // per fermarla quando non serve più
+    uint8_t holdDoubt = 0;     // HD_*: il testo della lista vuota
+    std::wstring holdFar;      // HOLD_FAR: che cosa non si raggiunge
+    double holdAt = 0;         // quando la ricerca è finita (nowMs)
+    double readAt = 0;         // l'istante dell'ultima lettura dei processi presa (onProcs)
 
     // Misure (F12, registro)
     double readMs = 0, readMax = 0;   // una lettura sul thread
@@ -580,7 +589,8 @@ static void procsWantUpdate();                      // procs.cpp: le tabelle in 
 static void extraTick();                            // dettaglio.cpp: le letture lente che mancano
 static void holdCheck(bool now);                    // aperti.cpp: il filtro è un percorso? chi lo tiene aperto
 static void holdTimer();
-static const wchar_t* holdEmptyText();
+static std::wstring holdEmptyText();
+static bool holdSaysEmpty();
 static bool holdIsPath(const std::wstring& f);
 static void perfPush(const SysTotals& t, int slots, bool covers); // prestazioni.cpp: i campioni nuovi, nella presa
 static void perfCost(const SysCost& c, unsigned gpus);

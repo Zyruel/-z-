@@ -155,20 +155,31 @@ static void drawRows(double dt, double now) {
             drawText(A.iconX, ty, L"Servizi non letti", C_ERR);
         return;
     }
+#ifdef ZF_DEV
+    g_devText[0].clear();
+#endif
+    const float ty = A.listTop + floorf(rh * 0.5f);
+    const bool empty = A.loaded && A.view.empty() && A.groups.empty();
+    std::wstring t;
+    bool err = false;
     if (A.holdState == HOLD_BUSY) { // chi tiene aperto il percorso del filtro: l'anello solo da quando il thread cerca (non nella pausa HOLD_DELAY)
-        float d = floorf((float)F.lineH * ui::SPIN_SIZE), cy = A.listTop + floorf(rh * 0.5f);
-        if (A.holdGen) drawSpinner(A.iconX + d * 0.5f, cy + (float)F.lineH * 0.5f, d, C_DIM);
-        drawText(A.iconX + d + px(ui::GAP_M), cy, L"Cerco chi lo tiene aperto…", C_DIM);
-    } else if (A.loaded && A.view.empty() && A.groups.empty() && A.holdState == HOLD_MISSING)
-        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Il percorso non esiste", C_DIM);
-    else if (A.loaded && A.view.empty() && A.groups.empty() && A.holdState == HOLD_FAILED)
-        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Ricerca non partita", C_ERR); // l'avviso scade, la lista vuota no
-    else if (A.loaded && A.view.empty() && A.groups.empty() && A.holdState == HOLD_DONE && !A.colFilter.any())
-        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), holdEmptyText(), C_DIM);
-    else if (A.loaded && A.view.empty() && A.groups.empty() && (!A.filter.empty() || A.colFilter.any()))
-        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Nessun risultato per il filtro", C_DIM); // il testo comune (DESIGN comune §7)
-    else if (!A.loaded && !A.readErrText.empty()) // l'avviso scade, la lista vuota no: l'errore resta scritto lì
-        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), A.readErrText, C_ERR);
+        float d = floorf((float)F.lineH * ui::SPIN_SIZE);
+        if (A.holdGen) drawSpinner(A.iconX + d * 0.5f, ty + (float)F.lineH * 0.5f, d, C_DIM);
+        drawText(A.iconX + d + px(ui::GAP_M), ty, L"Cerco chi lo tiene aperto…", C_DIM);
+        DEV_SAY(0, L"Cerco chi lo tiene aperto…");
+    } else if (empty && A.holdState == HOLD_MISSING) t = L"Il percorso non esiste";
+    else if (empty && A.holdState == HOLD_FAR) t = A.holdFar; // non si sa se esiste
+    else if (empty && A.holdState == HOLD_FAILED) { t = L"Ricerca non partita"; err = true; }
+    else if (empty && holdSaysEmpty()) t = holdEmptyText();
+    else if (empty && (!A.filter.empty() || A.colFilter.any())) t = L"Nessun risultato per il filtro"; // il testo comune (DESIGN comune §7)
+    else if (!A.loaded) { t = A.readErrText; err = true; } // l'avviso scade, la lista vuota no: l'errore resta scritto lì
+    if (t.empty()) return;
+    DEV_SAY(0, t);
+    float y = ty;
+    for (const std::wstring& l : detWrap(t, A.detX - UI.padX - A.iconX, ui::HOLD_TEXT_LINES)) { // a capo come nel pannello
+        drawText(A.iconX, y, l, err ? C_ERR : C_DIM, A.detX - UI.padX);
+        y += (float)F.lineH + px(ui::GAP_XS);
+    }
 }
 
 // Il numero in fondo: le righe che si vedono, senza quelle finite che aspettano il riordino
@@ -209,6 +220,9 @@ static void drawFoot(double dt) {
     // comune §6). Se la lettura non è partita, o è fallita, non resta scritto
     bool busy = procs ? A.readErrText.empty() : run ? A.runBusy : A.svcReader && !A.svcErr;
     A.footLoading = false;
+#ifdef ZF_DEV
+    g_devText[2].clear();
+#endif
     if (loaded || !busy) A.loadPart = -1;
     else {
         if (A.loadPart != A.part) { A.loadPart = A.part; A.loadFrom = nowMs(); }
@@ -227,7 +241,7 @@ static void drawFoot(double dt) {
         float w = (float)textWidth(kOld, (int)wcslen(kOld));
         drawText(right - w, ty, kOld, (int)wcslen(kOld), C_ERR);
         right -= w;
-    } else if (loaded) {
+    } else if (loaded && !(procs && A.holdState != HOLD_NONE && A.view.empty() && A.groups.empty())) { // con un percorso nel filtro lo dice la lista: «0 processi» varrebbe per «nessuno»
         size_t n = footCount();
         std::wstring s = withThousands((uint64_t)n) + (procs ? (n == 1 ? L" processo" : L" processi")
                                                        : run ? L" app di avvio" // "app" non cambia al plurale
@@ -237,6 +251,7 @@ static void drawFoot(double dt) {
                                                                          : (sel == 1 ? L" selezionato" : L" selezionati"));
         float w = (float)textWidth(s.c_str(), (int)s.size());
         drawText(right - w, ty, s, C_DIM);
+        DEV_SAY(2, s);
         right -= w; // lo spazio prima del filtro lo mette tableFilterBarDraw, come con drawBarCount in [z]f
     }
     tableFilterBarDraw(A, A, A, right, y0, dt, loaded, false);

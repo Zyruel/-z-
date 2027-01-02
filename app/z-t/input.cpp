@@ -537,8 +537,8 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         r = A.note.until > nowMs() && !A.note.text.compare(0, 16, L"Accesso negato a") ? (A.note.icon ? 2 : 3) : 1;
     } else if (wp == 39) { // la lista vuota dopo una ricerca: 3 «…che Windows lascia leggere», 2 che nessuno lo tiene
                            // aperto, 1 la lista non è vuota o la ricerca non è finita
-        if (procsShown() && A.loaded && A.holdState == HOLD_DONE && A.view.empty() && A.groups.empty() && !A.colFilter.any())
-            r = wcsstr(holdEmptyText(), L"Windows lascia leggere") ? 3 : 2;
+        if (procsShown() && A.loaded && holdSaysEmpty() && A.view.empty() && A.groups.empty())
+            r = holdEmptyText().find(L"Windows lascia leggere") != std::wstring::npos ? 3 : 2;
         else r = 1;
     } else if (wp == 2) { // il comando della voce accesa del menu aperto, + 1
         if (UI.menu.open && UI.menu.hot >= 0) r = UI.menu.items[(size_t)UI.menu.hot].id + 1;
@@ -644,6 +644,17 @@ static bool devAsk(UINT msg, WPARAM wp, LPARAM lp, LRESULT& r) {
         AcquireSRWLockShared(&g_stuckLock);
         r = g_stuckN + 1;
         ReleaseSRWLockShared(&g_stuckLock);
+    } else if (wp == 56) { // i file aperti e il dettaglio guastati da adesso (DEVO_*, nomi.cpp); 0: come prima
+        InterlockedExchange(&g_devOpen, (LONG)lp);
+        r = 1;
+    } else if (wp == 57) { // il carattere LOWORD(lp) del testo HIWORD(lp) dell'ultimo frame: 0 la lista vuota, 1 il pannello, 2 il conteggio in fondo
+        if (HIWORD(lp) < 3 && LOWORD(lp) < g_devText[HIWORD(lp)].size()) r = g_devText[HIWORD(lp)][LOWORD(lp)];
+    } else if (wp == 58) { // 2 se il processo lp è tra quelli che la ricerca ha trovato, e vivo; se no 1
+        r = 1;
+        for (const Proc& p : A.procs) if (p.pid == (DWORD)lp && !p.gone && A.holdKeys.count(p.key)) r = 2;
+    } else if (wp == 59) { // le ricerche in corso sui loro thread, + 1; lp 1: i confronti dei nomi che non tornano, + 100
+        if (lp == 1) r = holdSelfTest() + 100;
+        else r = (LRESULT)InterlockedCompareExchange(&g_devHolds, 0, 0) + 1;
     } else if (wp == 19) { // 2 se si vede «caricamento…», se no 1
         r = A.footLoading ? 2 : 1;
     } else if (wp == 28) { // il carattere lp dell'avviso che si vede (0: finito, o nessun avviso)
@@ -780,7 +791,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (appBusy() || UI.menu.open) { DragFinish(drop); return 0; } // un gesto in corso: niente altro
         UINT len = DragQueryFileW(drop, 0, nullptr, 0), count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
         std::wstring p;
-        if (len && len < ui::OPEN_PATH_MAX) {
+        if (len && len < ui::PATH_MAX_W) {
             p.resize(len + 1);
             p.resize(DragQueryFileW(drop, 0, &p[0], len + 1));
         }
