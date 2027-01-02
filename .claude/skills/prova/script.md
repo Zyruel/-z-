@@ -102,6 +102,8 @@ Dettaglio della sezione 3: una voce per script o variabile; si cerca il nome. «
   `HKCU\Software\z-t-prova\avvio` (quelle vere solo lette): sorgenti che non si leggono, server spento, exe del
   comando, app in pacchetto. Vuole `build\z-t-dev.exe` e `build\processo-prova.exe`, senza diritti; circa 3 minuti,
   `--caso <testo>` (ripetibile) mentre si corregge;
+- `zt-passaggio-prova.py`: «Riavvia come amministratore» di [z]t, dal vecchio al nuovo, senza la richiesta di Windows;
+  l'altro account si imita negando il processo e il mutex. Circa 1 minuto, `--caso <testo>` (ripetibile);
 - `zt-servizi-prova.py`: Avvia, Ferma e Riavvia di [z]t su un gestore dei servizi finto, in memoria
   (`--servizi-finti=<file>`, `app/z-t/devservizi.cpp`), senza diritti e senza toccare servizi di Windows: esiti, tempi
   lunghi (accorciati con `ZF_FRETTA`), dipendenti, chiusura a metà. Circa 4 minuti, `--caso <testo>` (ripetibile). Gli
